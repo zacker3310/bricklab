@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "npm test && rm -rf _site && mkdir _site && cp -R site/. _site/ && cp -R dist _site/studio",
+  "outputDirectory": "_site",
+  "trailingSlash": true,
+  "headers": [
+    {
+      "source": "/studio/sw.js",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
+}
