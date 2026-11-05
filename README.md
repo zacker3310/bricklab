@@ -28,11 +28,17 @@ npm test
 - `dist/` is the studio itself. It's served as-is; there is nothing to compile.
 - `site/` is the marketing page served at the root of the GitHub Pages site.
 - `tests/` holds the Node test suite for the domain model.
+- `docs/ENGINEERING.md` is the capability matrix, roadmap, decisions and measurements. `.buildloop/` holds per-slice build records.
 - `.github/workflows/` runs the tests on every push and pull request, and deploys `site/` to `/` and `dist/` to `/studio/` on GitHub Pages from `main`.
 
 ## Architecture
 
-- `dist/src/model.js`: integer stud/plate domain model, validated transactions, undo/redo, versioned project serialization, part catalog and starter builds.
+- `dist/src/model.js`: integer stud/plate domain model, atomic validated transactions and batches, labelled undo/redo, assemblies, versioned project serialization, part catalog and starter builds.
+- `dist/src/cad.js`: nominal units, group turn, mirror and array, measuring, gizmo maths and typed-number parsing.
+- `dist/src/connect.js`: typed connectors and the connection graph.
+- `dist/src/snap.js`: the placement solver, which ranks nearby spots by distance and connection and explains its choice.
+- `dist/src/check.js`, `dist/src/bom.js`, `dist/src/steps.js`: build diagnostics, the parts list and support-ordered instruction steps.
+- `dist/src/commands.js`: the command palette and the HTML number inputs.
 - `dist/src/scene.js`: WebGPU renderer with Three.js automatic WebGL 2 fallback (and a report to `main.js` when WebGPU fails mid-session), geometry caches, instanced part batches, lighting, camera, raycasting and placement feedback.
 - `dist/src/hud.js`: responsive layout for the tools, piece catalog, colour palette and dialogs, plus hit zones, hover, press and keyboard focus. It produces a display list and draws nothing itself.
 - `dist/src/studio-ui.js`: builds that display list out of the same plastic as the bricks, in a second 3D scene drawn over the build. Panels and buttons are moulded tiles, labels and icons are printed decals, catalog pieces use the real part geometry and colour swatches are round plates, all under one light.
@@ -44,7 +50,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 ## Implemented scope
 
-54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; project import/export; PNG snapshots; local autosave; orbit, pan, zoom and top/front views; touch and keyboard controls.
+54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; project import/export; PNG snapshots; local autosave; orbit, pan, zoom and top/front/side views; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
 Rendering is invalidated on demand, pixel ratio is capped at 1.75, and geometry is shared and instanced by part type. The model is capped at 2,000 pieces.
 
@@ -63,6 +69,25 @@ The service worker (`dist/sw.js`) goes to the network first: online, every file 
 ## The piece wheel
 
 Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc. Actions the build would refuse are dimmed, and the hint line says why.
+
+## The Move tool
+
+Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the selection, Shift-drag draws a box (a piece is in if its centre is), and on touch each tap adds. Grouped pieces select as one.
+
+- **Gizmo:** drag an arrow to move along X, Y or Z, the square to slide across the plate, or the ring to turn in quarter turns. Pieces follow on the stud grid, the outline turns red and the hint says why if the spot would be refused, and nothing changes until you let go.
+- **Numbers:** click a value in the panel and type. `7` or `-2` is an absolute position, `+3` or `~-1` is relative, and units convert: `24mm`, `2 studs`, `5 plates`. Values that land between grid positions are refused.
+- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears.
+- **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show all. Hidden pieces still collide.
+
+Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
+
+## Snapping
+
+The Build tool keeps a spot that works exactly where you point. If the spot would be refused, it looks nearby: sliding back onto the plate, lifting onto whatever is in the way, or for pieces with side features, turning to fit. Connections it would make light up on the ghost, and the hint line says what it found, such as "Locks 8 studs onto Brick 2 × 4". Hold Alt to place without snapping.
+
+## Check, parts and steps
+
+**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, and structures that stand apart. Show selects and frames the pieces involved. Only floating is fact; the rest are marked as estimates, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date.
 
 ## Gravity and support
 
@@ -84,7 +109,15 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 - **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
 - **WebGL 2 fallback.** On one macOS machine, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. WebGPU rendered the same scene in about 0.5 seconds. It hasn't been tested on other machines yet; reports are welcome.
 
-## Verification status — 5 October 2026
+## Verification status: 4 November 2026
+
+PASS: 130 tests under `npm test`, including randomized undo and redo back through every earlier state, connector matching against the connection graph, and every solver answer in a sweep checked against the model.
+
+PASS (Chromium, macOS, WebGPU, and a click-through on `?renderer=webgl`): selecting, gizmo drag, typed values and refusals, box select, isolate, group surviving a reload, mirror copy undone exactly, array refusals, palette, check, parts, measure, step playback and generated print pages, snapping and the Alt override, with no console errors. Portrait and landscape phone layouts with touch selection.
+
+NOT YET VERIFIED: a real print dialog or PDF, frame timings at 2,000 pieces, gizmo dragging by touch, and Safari or Firefox.
+
+## Verification status: 5 October 2026
 
 PASS: Seven model tests covering collision/stacking, rotated bounds, history, atomic invalid-import rejection, starter round-trips and capacity.
 
@@ -112,7 +145,7 @@ NOT YET VERIFIED: the full checklist below, mobile touch interaction, frame timi
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep the studio dependency-free and build-free, run `npm test` before opening a pull request, and add a test to `tests/model.test.js` for any change to the domain model.
+Issues and pull requests are welcome. Keep the studio dependency-free and build-free, run `npm test` before opening a pull request, and add a test under `tests/` for any change to the domain model.
 
 ## License
 

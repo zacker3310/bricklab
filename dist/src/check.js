@@ -1,0 +1,15 @@
+import {bounds,columns,heldSet} from './model.js';
+import {graph,components} from './connect.js';
+// Buildability findings, most serious first. "Floating" is fact; the rest are rules of thumb about clutch power, marked
+// `estimate`, not structural analysis.
+const OVERHANG=4,ORDER={error:0,warning:1,info:2};
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+export function diagnose(bricks){if(!bricks.length)return [];const index=columns(bricks),holding=heldSet(bricks,index),g=graph(bricks),byId=new Map(bricks.map(b=>[b.id,b])),out=[];
+ const floating=bricks.filter(b=>!holding.has(b)).map(b=>b.id);if(floating.length)out.push({severity:'error',code:'floating',ids:floating,message:`${plural(floating.length,'piece')} floating`,why:'Nothing connects them to the plate, so they would fall.',fix:'Rest them on the plate or on another piece, or turn gravity on to drop them.'});
+ const float=new Set(floating),loose=components(bricks,g).filter(s=>![...s].some(id=>byId.get(id).y===0||float.has(id))).flatMap(s=>[...s]);if(loose.length)out.push({severity:'warning',code:'loose',ids:loose,message:`${plural(loose.length,'piece')} only resting`,why:'They sit on a smooth top with no studs gripping them, so they lift off.',fix:'Swap the piece beneath for one with studs, or join them to something gripped.',estimate:true});
+ const weak=[],over=[];for(const b of bricks){if(b.y===0||float.has(b.id))continue;const a=bounds(b),edges=g.get(b.id),under=edges.filter(e=>byId.get(e.id).y<b.y&&e.type==='stud'),top=edges.filter(e=>byId.get(e.id).y>=a.y2),side=edges.filter(e=>e.type==='side'),grip=(under.length?under:top.filter(e=>e.type==='stud')).reduce((t,e)=>t+e.count,0)+side.reduce((t,e)=>t+e.count,0);if(grip===1&&top.length)weak.push(b.id);
+  const cells=edges.filter(e=>byId.get(e.id).y<b.y).flatMap(e=>e.at);if(cells.length&&!side.length){const xs=cells.map(c=>c[0]-.5),zs=cells.map(c=>c[2]-.5),reach=Math.max(Math.min(...xs)-a.x,a.x2-1-Math.max(...xs),Math.min(...zs)-a.z,a.z2-1-Math.max(...zs));if(reach>=OVERHANG&&!top.some(e=>e.type==='stud'))over.push(b.id);}}
+ if(weak.length)out.push({severity:'warning',code:'weak',ids:weak,message:`${plural(weak.length,'load')} on a single stud`,why:'One stud can pivot, and these carry pieces above them.',fix:'Overlap the course by at least two studs, or brace it with a plate.',estimate:true});
+ if(over.length)out.push({severity:'warning',code:'cantilever',ids:over,message:`${plural(over.length,'long overhang')}`,why:`These reach ${OVERHANG} or more studs past their support with nothing tying them down.`,fix:'Add a support under the far end, or pin the near end with a piece on top.',estimate:true});
+ const parts=components(bricks,g,()=>true);if(parts.length>1){const largest=parts.reduce((m,s)=>s.size>m.size?s:m);out.push({severity:'info',code:'separate',ids:bricks.filter(b=>!largest.has(b.id)).map(b=>b.id),message:`${parts.length} separate structures`,why:'They stand apart on the plate, which may be what you intend.',fix:'Connect them if they should lift as one model.'});}
+ return out.sort((a,b)=>ORDER[a.severity]-ORDER[b.severity]);}
