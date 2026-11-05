@@ -6,3 +6,5 @@ _site/
 # Local hosting and agent configuration
 .openai/
 .claude/
+.vercel
+.env*
