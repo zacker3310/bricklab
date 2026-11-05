@@ -1,3 +1,4 @@
+import {resolve,patternCopies} from './params.js';
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
 export const UNIT=.4, LIMIT=2000, SIZE=32;
@@ -37,6 +38,7 @@ export function overlap(a,b){return a.x<b.x2&&a.x2>b.x&&a.z<b.z2&&a.z2>b.z&&a.y<
 // Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
 // A piece is held when a chain of grips and resting contacts reaches the baseplate; anything else falls.
+export const COPY_LOCKED='This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 export const UNHELD='Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH='Side studs need a matching hole or open space.';
 export const topStuds=p=>!p.tile&&!p.slope&&!p.dome;
@@ -88,18 +90,18 @@ export function settle(bricks){
  return {bricks:work,fallen:work.filter(b=>b.y!==start.get(b.id)).length};
 }
 export class Model{
- constructor({gravity=DEFAULT_GRAVITY}={}){this.bricks=[];this.past=[];this.future=[];this.name='Untitled build';this.revision=0;this.fallen=0;this.gravity=gravity;this.assemblies=[];this.extra={};this.lastAdded=[];this.listeners=new Set();}
+ constructor({gravity=DEFAULT_GRAVITY}={}){this.bricks=[];this.past=[];this.future=[];this.name='Untitled build';this.revision=0;this.fallen=0;this.gravity=gravity;this.assemblies=[];this.parameters=[];this.features=[];this.extra={};this.lastAdded=[];this.listeners=new Set();}
  onChange(fn){this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on.
- snapshot(){return {name:this.name,gravity:this.gravity,extra:this.extra,assemblies:this.assemblies.map(a=>({...a})),bricks:this.bricks.map(b=>({...b}))};}
+ snapshot(){return {name:this.name,gravity:this.gravity,extra:this.extra,assemblies:this.assemblies.map(a=>({...a})),parameters:this.parameters.map(p=>({...p})),features:this.features.map(f=>({...f,sources:[...f.sources]})),bricks:this.bricks.map(b=>({...b}))};}
  emit(){this.revision++;for(const fn of this.listeners)fn();}
  get undoLabel(){return this.past.at(-1)?.label||null;}
  get redoLabel(){return this.future.at(-1)?.label||null;}
  // One edit, atomic: if fn throws the document is restored and nothing is recorded, and an edit that changes nothing leaves
  // history (and any redo) alone. With gravity on, every edit ends by settling, so whatever lost its support falls; `fallen`
  // counts the pieces that moved. Successive edits sharing a `coalesce` key within a moment of each other are one undo step.
- transaction(fn,label='Edit',coalesce=null){const old=this.snapshot();this.spaceCache=null;try{fn();({bricks:this.bricks,fallen:this.fallen}=this.gravity?settle(this.bricks):{bricks:this.bricks,fallen:0});this.prune();}catch(err){Object.assign(this,old);this.spaceCache=null;throw err;}
-  if(old.name===this.name&&old.gravity===this.gravity&&JSON.stringify(old.bricks)===JSON.stringify(this.bricks)&&JSON.stringify(old.assemblies)===JSON.stringify(this.assemblies))return false;
+ transaction(fn,label='Edit',coalesce=null){const old=this.snapshot();this.spaceCache=null;try{fn();({bricks:this.bricks,fallen:this.fallen}=this.gravity?settle(this.bricks):{bricks:this.bricks,fallen:0});this.dissolved=0;if(this.fallen&&this.features.length){const kept=reconcile(this.bricks,this.features,this.parameters);this.dissolved=this.features.length-kept.features.length;this.bricks=kept.bricks;this.features=kept.features;}this.prune();}catch(err){Object.assign(this,old);this.spaceCache=null;throw err;}
+  if(old.name===this.name&&old.gravity===this.gravity&&JSON.stringify(old.bricks)===JSON.stringify(this.bricks)&&JSON.stringify(old.assemblies)===JSON.stringify(this.assemblies)&&JSON.stringify(old.parameters)===JSON.stringify(this.parameters)&&JSON.stringify(old.features)===JSON.stringify(this.features))return false;
   const now=performance.now();if(!(coalesce&&coalesce===this.coalesceKey&&now-this.coalesceAt<COALESCE&&this.past.length)){this.past.push({label,state:old});if(this.past.length>80)this.past.shift();}this.coalesceKey=coalesce;this.coalesceAt=now;this.future=[];this.emit();return true;}
  // Assemblies with no piece left in them or beneath them go away with their last piece.
  prune(){if(!this.assemblies.length)return;const live=new Set(),byId=new Map(this.assemblies.map(a=>[a.id,a]));for(const b of this.bricks)for(let a=byId.get(b.assembly);a&&!live.has(a.id);a=byId.get(a.parent))live.add(a.id);if(live.size!==this.assemblies.length)this.assemblies=this.assemblies.filter(a=>live.has(a.id));}
@@ -114,24 +116,37 @@ export class Model{
  addMany(list){return this.batch({add:list},`Place ${list.length} pieces`);}
  // Works out what a batch would leave behind, or why it can't happen. The batch is judged as a whole against the finished
  // result, so a group can move into the space it is leaving.
- plan({add=[],update=[],remove=[]}){const gone=new Set(remove),patches=new Map(update.map(u=>[u.id,u.patch]));for(const id of patches.keys())if(!this.bricks.some(b=>b.id===id))return {error:'Choose a brick first'};
+ plan({add=[],update=[],remove=[],parameters=this.parameters,features=this.features}){const gone=new Set(remove),patches=new Map(update.map(u=>[u.id,u.patch])),byId=new Map(this.bricks.map(b=>[b.id,b]));for(const id of patches.keys())if(!byId.has(id))return {error:'Choose a brick first'};
+  // Copies can't be edited alone, but an edit that also names their source (select all, then move) just leaves them to regenerate.
+  const named=id=>patches.has(id)||gone.has(id);for(const id of [...patches.keys(),...gone]){const copy=byId.get(id);if(!copy?.feature)continue;const f=this.features.find(o=>o.id===copy.feature);if(!f?.sources.some(named))return {error:COPY_LOCKED};patches.delete(id);gone.delete(id);}
   const size=this.bricks.reduce((n,b)=>n+(gone.has(b.id)?0:1),0)+add.length;if(add.length&&size>LIMIT)return {error:'The 2,000-piece limit is reached'};
   const after=[],changed=[];for(const b of this.bricks){if(gone.has(b.id))continue;const patch=patches.get(b.id);if(patch){const next={...b,...patch};after.push(next);changed.push(next);}else after.push(b);}
   const added=add.map(raw=>({part:raw.part,x:raw.x,y:raw.y,z:raw.z,r:raw.r,color:raw.color,id:crypto.randomUUID()}));after.push(...added);changed.push(...added);
+  // Patterns rebuild from their sources' final state, and every copy is judged like any other changed piece.
+  let nextFeatures=features,finished=after;const touching=parameters!==this.parameters||features!==this.features,{values,errors}=resolve(parameters),problem=Object.values(errors)[0];if(touching&&problem)return {error:problem};if(features.length||this.features.length){const live=new Map(after.filter(b=>!b.feature).map(b=>[b.id,b]));nextFeatures=features.map(f=>({...f,sources:f.sources.filter(id=>live.has(id))})).filter(f=>f.sources.length);const old=new Map(this.bricks.filter(b=>b.feature).map(b=>[b.id,b])),made=new Map();let total=after.filter(b=>!b.feature).length;for(const f of nextFeatures){const sources=f.sources.map(id=>live.get(id)),{copies,error}=patternCopies(f,sources,values),failure=error||(total+copies.length>LIMIT?'The 2,000-piece limit is reached':null);if(failure&&touching)return {error:failure};if(failure){for(const [id,b] of old)if(b.feature===f.id){made.set(id,b);total++;}continue;}total+=copies.length;for(const c of copies)made.set(c.id,old.has(c.id)?{...old.get(c.id),...c}:c);}
+   // Copies that still exist keep their place in the list, so regenerating to the same result is byte-identical.
+   finished=[];for(const b of after){if(!b.feature)finished.push(b);else if(made.has(b.id)){finished.push(made.get(b.id));made.delete(b.id);}}finished.push(...made.values());changed.length=0;const lastChanged=new Set();for(const b of finished){const before=b.feature?old.get(b.id):byId.get(b.id);if(!before||JSON.stringify(before)!==JSON.stringify(b))lastChanged.add(b);}changed.push(...lastChanged);}
   for(const b of changed){const err=this.fits(b,null,[]);if(err)return {error:err};}
-  const index=columns(after);for(const b of changed){const err=this.fits(b,null,neighbours(b,index));if(err)return {error:err};}
-  if(this.gravity&&changed.length){const holding=heldSet(after,index);if(!changed.every(b=>holding.has(b)))return {error:UNHELD};}
-  return {after,added};}
+  const index=columns(finished);for(const b of changed){const err=this.fits(b,null,neighbours(b,index));if(err)return {error:err};}
+  if(this.gravity&&changed.length){const holding=heldSet(finished,index);if(!changed.every(b=>holding.has(b)))return {error:UNHELD};}
+  return {after:finished,added,features:nextFeatures,parameters};}
  // A dry run: null if the batch would be accepted, otherwise why not.
  check(ops){return this.plan(ops).error||null;}
- batch(ops,label='Edit',coalesce=null){const plan=this.plan(ops);if(plan.error)return plan.error;this.transaction(()=>{this.bricks=plan.after;if(ops.assemblies)this.assemblies=ops.assemblies;},label,coalesce);this.lastAdded=plan.added.map(b=>b.id);return null;}
- update(id,patch){const b=this.bricks.find(b=>b.id===id);if(!b)return 'Choose a brick first';const next={...b,...patch};const err=this.valid(next,id);if(err)return err;this.transaction(()=>Object.assign(b,patch),describe(b,patch));return null;}
- remove(id){const b=this.bricks.find(b=>b.id===id);if(!b)return;this.transaction(()=>this.bricks=this.bricks.filter(o=>o.id!==id),`Delete ${fullName(part(b.part))}`);}
+ batch(ops,label='Edit',coalesce=null){const plan=this.plan(ops);if(plan.error)return plan.error;this.transaction(()=>{this.bricks=plan.after;this.features=plan.features;this.parameters=plan.parameters;if(ops.assemblies)this.assemblies=ops.assemblies;},label,coalesce);this.lastAdded=plan.added.map(b=>b.id);return null;}
+ update(id,patch){const b=this.bricks.find(b=>b.id===id);if(!b)return 'Choose a brick first';if(b.feature)return COPY_LOCKED;if(this.features.length)return this.batch({update:[{id,patch}]},describe(b,patch));const next={...b,...patch};const err=this.valid(next,id);if(err)return err;this.transaction(()=>Object.assign(b,patch),describe(b,patch));return null;}
+ remove(id){const b=this.bricks.find(b=>b.id===id);if(!b||b.feature)return;if(this.features.length){this.batch({remove:[id]},`Delete ${fullName(part(b.part))}`);return;}this.transaction(()=>this.bricks=this.bricks.filter(o=>o.id!==id),`Delete ${fullName(part(b.part))}`);}
  // Turning gravity on drops floating pieces as one undoable step; undo brings back both the setting and the positions.
  setGravity(on){if(on===this.gravity)return;this.transaction(()=>this.gravity=on,on?'Gravity on':'Gravity off');}
  undo(){if(!this.past.length)return false;const {label,state}=this.past.pop();this.future.push({label,state:this.snapshot()});Object.assign(this,state);this.coalesceKey=null;this.fallen=0;this.emit();return true;}
  redo(){if(!this.future.length)return false;const {label,state}=this.future.pop();this.past.push({label,state:this.snapshot()});Object.assign(this,state);this.coalesceKey=null;this.fallen=0;this.emit();return true;}
- replace(data){const clean=validateProject(data,{gravity:this.gravity});this.transaction(()=>Object.assign(this,{assemblies:[],extra:{}},clean),'Open project');}
+ replace(data){const clean=validateProject(data,{gravity:this.gravity});this.transaction(()=>Object.assign(this,{assemblies:[],parameters:[],features:[],extra:{}},clean),'Open project');}
+ // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
+ setParameters(list,label='Change parameters'){return this.batch({parameters:list.map(p=>({...p}))},label);}
+ // A linked linear pattern. Its expressions may name parameters; its copies stay derived from the sources until it's dissolved.
+ addPattern({sources,count,x,y,z,name}){for(const id of sources){const b=this.bricks.find(o=>o.id===id);if(!b)return 'Choose a brick first';if(b.feature)return COPY_LOCKED;}const f={id:crypto.randomUUID(),name:String(name||`Pattern ${this.features.length+1}`).slice(0,60),sources:[...sources],count:String(count),x:String(x),y:String(y),z:String(z)};return this.batch({features:[...this.features,f]},`Add ${f.name}`);}
+ editPattern(id,patch){const f=this.features.find(o=>o.id===id);if(!f)return 'That pattern is gone';return this.batch({features:this.features.map(o=>o===f?{...o,...patch}:o)},`Edit ${f.name}`);}
+ // Keeps the copies as ordinary pieces and forgets the link.
+ dissolvePattern(id){const f=this.features.find(o=>o.id===id);if(!f)return 'That pattern is gone';this.transaction(()=>{this.features=this.features.filter(o=>o!==f);for(const b of this.bricks)if(b.feature===id)delete b.feature;},`Dissolve ${f.name}`);return null;}
  // The topmost assembly a piece belongs to, or null.
  rootOf(b){const byId=new Map(this.assemblies.map(a=>[a.id,a]));let a=byId.get(b?.assembly)||null;while(a?.parent)a=byId.get(a.parent);return a;}
  // Every piece that moves with this one: its whole top-level assembly, or just itself.
@@ -142,14 +157,18 @@ export class Model{
  ungroup(id){const a=this.assemblies.find(a=>a.id===id);if(!a)return 'That group is gone';this.transaction(()=>{for(const o of this.assemblies)if(o.parent===id){if(a.parent)o.parent=a.parent;else delete o.parent;}for(const b of this.bricks)if(b.assembly===id){if(a.parent)b.assembly=a.parent;else delete b.assembly;}this.assemblies=this.assemblies.filter(o=>o.id!==id);},`Ungroup ${a.name}`);return null;}
  // Gravity is a workshop setting, not part of the project, so files never carry it. Files stay at version 1 until they hold
  // something version 1 can't say, so an older studio can still open them. Fields this version doesn't know pass through.
- serialize(){const out={format:'bricklab',version:this.assemblies.length?2:1,name:this.name,bricks:this.bricks.map(b=>({...b}))};if(this.assemblies.length)out.assemblies=this.assemblies.map(a=>({...a}));return {...out,...this.extra};}
+ serialize(){const out={format:'bricklab',version:this.assemblies.length||this.parameters.length||this.features.length?2:1,name:this.name,bricks:this.bricks.map(b=>({...b}))};if(this.assemblies.length)out.assemblies=this.assemblies.map(a=>({...a}));if(this.parameters.length)out.parameters=this.parameters.map(p=>({...p}));if(this.features.length)out.features=this.features.map(f=>({...f,sources:[...f.sources]}));return {...out,...this.extra};}
 }
 function describe(b,patch){const name=fullName(part(b.part)),differs=k=>k in patch&&patch[k]!==b[k];if(differs('color'))return `Paint ${name}`;if(differs('x')||differs('z'))return `Move ${name}`;if(differs('r'))return `Rotate ${name}`;if(differs('y'))return `${patch.y>b.y?'Raise':'Lower'} ${name}`;return `Edit ${name}`;}
-const KNOWN=new Set(['format','version','name','bricks','assemblies']);
+// Gravity can put pattern pieces somewhere their pattern wouldn't. Those patterns dissolve, keeping the pieces where they landed; otherwise every later edit would regenerate into a collision.
+function reconcile(bricks,features,parameters){const {values}=resolve(parameters),byId=new Map(bricks.map(b=>[b.id,b])),kept=[],gone=new Set();for(const f of features){const {copies,error}=patternCopies(f,f.sources.map(id=>byId.get(id)).filter(Boolean),values),same=error||copies.every(c=>{const b=byId.get(c.id);return b&&b.x===c.x&&b.y===c.y&&b.z===c.z;});if(same)kept.push(f);else gone.add(f.id);}if(!gone.size)return {bricks,features};return {features:kept,bricks:bricks.map(b=>{if(!gone.has(b.feature))return b;const {feature,...rest}=b;return rest;})};}
+const KNOWN=new Set(['format','version','name','bricks','assemblies','parameters','features']);
+function validParameters(raw){if(raw===undefined)return [];if(!Array.isArray(raw))throw Error('Invalid parameter list');for(const p of raw)if(typeof p?.name!=='string'||typeof p.expr!=='string')throw Error('Invalid parameter');return raw.map(p=>({...p}));}
+function validFeatures(raw,bricks){if(raw===undefined)return [];if(!Array.isArray(raw))throw Error('Invalid pattern list');const ids=new Set(),byId=new Map(bricks.map(b=>[b.id,b]));for(const f of raw){if(typeof f?.id!=='string'||ids.has(f.id)||!Array.isArray(f.sources)||!['count','x','y','z'].every(k=>typeof f[k]==='string'))throw Error('Invalid pattern');ids.add(f.id);for(const id of f.sources)if(!byId.has(id)||byId.get(id).feature)throw Error('A pattern refers to a source piece that is missing');for(const b of bricks)if(!b.feature&&b.id.startsWith(f.id+'/'))throw Error('A piece has an id that clashes with a pattern');}for(const b of bricks)if(b.feature!==undefined&&!ids.has(b.feature))throw Error('A piece refers to a pattern that is missing');return raw.map(f=>({...f,name:String(f.name||'Pattern').slice(0,60),sources:[...f.sources]}));}
 function validAssemblies(raw){if(raw===undefined)return [];if(!Array.isArray(raw))throw Error('Invalid assembly list');const ids=new Set(),out=[];for(const a of raw){if(typeof a?.id!=='string'||ids.has(a.id))throw Error('Invalid or duplicate assembly ID');ids.add(a.id);out.push({...a,name:String(a.name||'Group').slice(0,60)});}const byId=new Map(out.map(a=>[a.id,a]));for(const a of out){if(a.parent!==undefined&&!byId.has(a.parent))throw Error('An assembly refers to a parent that is missing');const seen=new Set([a.id]);for(let p=byId.get(a.parent);p;p=byId.get(p.parent)){if(seen.has(p.id))throw Error('Assembly parents form a loop');seen.add(p.id);}}return out;}
 export function validateProject(data,{gravity=DEFAULT_GRAVITY}={}){if(data?.format!=='bricklab'||![1,2].includes(data.version)||!Array.isArray(data.bricks)||data.bricks.length>LIMIT)throw Error('This is not a supported Bricklab project');const assemblies=validAssemblies(data.assemblies),known=new Set(assemblies.map(a=>a.id));const m=new Model();const ids=new Set();for(const raw of data.bricks){if(typeof raw.id!=='string'||ids.has(raw.id))throw Error('Invalid or duplicate brick ID');if(raw.assembly!==undefined&&!known.has(raw.assembly))throw Error('A piece refers to an assembly that is missing');const b={...raw};const err=m.fits(b);if(err)throw Error(err);m.bricks.push(b);ids.add(b.id);}
  // With gravity on, floating pieces settle onto whatever is below them rather than failing the import.
- const out={name:String(data.name||'Untitled build').slice(0,60),bricks:gravity?settle(m.bricks).bricks:m.bricks};if(assemblies.length)out.assemblies=assemblies;const extra=Object.fromEntries(Object.entries(data).filter(([k])=>!KNOWN.has(k)));if(Object.keys(extra).length)out.extra=extra;return out;}
+ const settled=gravity?settle(m.bricks):{bricks:m.bricks,fallen:0},out={name:String(data.name||'Untitled build').slice(0,60),bricks:settled.bricks};const parameters=validParameters(data.parameters);let features=validFeatures(data.features,out.bricks);if(settled.fallen&&features.length){const kept=reconcile(out.bricks,features,parameters);out.bricks=kept.bricks;features=kept.features;}if(assemblies.length)out.assemblies=assemblies;if(parameters.length)out.parameters=parameters;if(features.length)out.features=features;const extra=Object.fromEntries(Object.entries(data).filter(([k])=>!KNOWN.has(k)));if(Object.keys(extra).length)out.extra=extra;return out;}
 export function starter(kind='blank'){
  const m=new Model();m.name=kind==='blank'?'Untitled build':kind==='tower'?'Colour tower':'Sunshine studio';
  const add=(p,x,y,z,c,r=0)=>{const b={id:crypto.randomUUID(),part:p,x,y,z,color:COLORS[c][1],r};if(!m.fits(b))m.bricks.push(b);};

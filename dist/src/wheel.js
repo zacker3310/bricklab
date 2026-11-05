@@ -1,4 +1,4 @@
-import {COLORS} from './model.js';
+import {COLORS,COPY_LOCKED} from './model.js';
 // The piece wheel: eight actions around a selected piece, always in the same direction so a hand can learn them.
 // Up raises and down lowers, rotate sits on the clockwise side, and Delete is kept away from the actions people repeat.
 // `kind` says how an action behaves: tweaks apply at once and keep the wheel open, the picker opens a colour ring,
@@ -17,7 +17,7 @@ export function slotAt(dx,dy,deadZone){if(Math.hypot(dx,dy)<deadZone)return -1;r
 export function tweak(id,b){return id==='raise'?{y:b.y+1}:id==='lower'?{y:b.y-1}:id==='rotate'?{r:(b.r+1)%4}:null;}
 // Why each tweak would be refused right now, as slot id → message. It asks the model, so the wheel never offers what the
 // build would refuse: collisions, plate edges, side-stud clashes and, with gravity on, support.
-export function blockedSlots(model,b){const out={};for(const s of SLOTS){if(s.kind!=='tweak')continue;if(s.id==='lower'&&b.y===0){out.lower='The plate is in the way';continue;}const err=model.valid({...b,...tweak(s.id,b)},b.id);if(err)out[s.id]=err;}return out;}
+export function blockedSlots(model,b){const out={};if(b.feature){for(const s of SLOTS)if(s.id!=='copy'&&s.id!=='use')out[s.id]=COPY_LOCKED;return out;}for(const s of SLOTS){if(s.kind!=='tweak')continue;if(s.id==='lower'&&b.y===0){out.lower='The plate is in the way';continue;}const err=model.valid({...b,...tweak(s.id,b)},b.id);if(err)out[s.id]=err;}return out;}
 // The wheel's centre: on the piece, slid inward just enough to keep a wheel of the given radius on screen.
 export function wheelCentre(x,y,radius,w,h,margin=8){const r=radius+margin,clamp=(v,max)=>Math.max(r,Math.min(max-r,v));return {x:clamp(x,w),y:clamp(y,h)};}
 // What a sticky mode is called in its chip, e.g. "Painting Coral".

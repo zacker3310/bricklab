@@ -11,6 +11,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Geometry | `dist/src/cad.js` | Nominal units, group turn/mirror/array, measuring, gizmo maths, typed numbers |
 | Connections | `dist/src/connect.js` | Typed connectors, connection graph, grip components |
 | Placement | `dist/src/snap.js` | Ranked, explained placement search |
+| Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
 | Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
 | Interface | `dist/src/hud.js`, `studio-ui.js`, `wheel.js`, `commands.js`, `main.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette, input wiring |
@@ -38,7 +39,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Diagnostics | Floating (fact); loose, weak, overhang (estimates); separate structures; jump to pieces | B | Fix previews, reinforcement, seam analysis | Fix previews |
 | Parts list | Totals, by part and colour, CSV | A | Inventory, mass and price data: no source held, none invented | Inventory CSV |
 | Instructions | Support-ordered steps, playback, printable pages | B | Subassembly steps, callouts, editing, step cameras | Step editor |
-| Parametric modelling | None | | Parameters, feature timeline, dependency graph | Phase 2 |
+| Parametric modelling | Parameters with expressions, loop detection, linked linear patterns, feature list, deterministic regeneration | B | Circular and mirror features, conditional parts, configurations, editing feature order | Mirror features, then configurations |
 | Mechanisms and joints | None | | Catalog has no moving parts | Phase 3 |
 | Physics | Support and falling only | C | Mass, torque, tipping | After mechanisms |
 | Part library | 54 parametric parts, tabs | B | Search, favourites, real part geometry (LDraw licensing to confirm) | Catalog search |
@@ -55,7 +56,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 3. Done: connection graph and snap solver.
 4. Done: diagnostics and parts list.
 5. Done: support-ordered instructions.
-6. Parameters and pattern features with a dependency graph.
+6. Done: parameters and linked linear patterns.
 7. Partial instance buffer updates, then raise the piece cap.
 8. Orthographic camera and section views.
 9. Technic parts with real connector types and joints, then the kinematic solver.
@@ -90,5 +91,7 @@ Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at thi
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.
 - Diagnostics rerun in full half a second after an edit, not incrementally.
+- Group turn or mirror of a selection that includes pattern copies changes the source only; copies regenerate by their step.
+- With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Instruction edits don't exist yet, so steps are always regenerated.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.

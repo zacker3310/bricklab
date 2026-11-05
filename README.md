@@ -85,6 +85,12 @@ Every action is one undo step, whatever it touches, and repeated nudges count as
 
 The Build tool keeps a spot that works exactly where you point. If the spot would be refused, it looks nearby: sliding back onto the plate, lifting onto whatever is in the way, or for pieces with side features, turning to fit. Connections it would make light up on the ghost, and the hint line says what it found, such as "Locks 8 studs onto Brick 2 × 4". Hold Alt to place without snapping.
 
+## Parameters and patterns
+
+**Design** (or ⌘K) holds named parameters such as `gap = 2` or `posts = gap + 2`. Values can be arithmetic with `+ - * /`, parentheses, `min`, `max`, `round`, `floor` and `ceil`, and can name other parameters; a unit is just a label, with no conversion. Project files can only do arithmetic, since nothing is evaluated as code.
+
+In Array, turn on **Keep linked** and any field can use a parameter. The copies then stay derived from their source: move or repaint the source and they follow; change a parameter and they rebuild, as one undo step. Anything that wouldn't fit, like a pattern past the plate edge or a loop between parameters, is refused and changes nothing. Copies can't be edited alone, though a selection that includes their source can move or delete them together. Dissolve turns a pattern into plain pieces. With gravity on, a pattern whose pieces fall out of step dissolves itself and says so, and Undo brings it back. A pattern's copies follow its step only: they don't turn with the source's group, so turn a pattern by dissolving it first. Only linear patterns link so far.
+
 ## Check, parts and steps
 
 **Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, and structures that stand apart. Show selects and frames the pieces involved. Only floating is fact; the rest are marked as estimates, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date.
@@ -111,9 +117,11 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 
 ## Verification status: 4 November 2026
 
-PASS: 130 tests under `npm test`, including randomized undo and redo back through every earlier state, connector matching against the connection graph, and every solver answer in a sweep checked against the model.
+PASS: 170 tests under `npm test`, including randomized undo and redo back through every earlier state, connector matching against the connection graph, and every solver answer in a sweep checked against the model.
 
 PASS (Chromium, macOS, WebGPU, and a click-through on `?renderer=webgl`): selecting, gizmo drag, typed values and refusals, box select, isolate, group surviving a reload, mirror copy undone exactly, array refusals, palette, check, parts, measure, step playback and generated print pages, snapping and the Alt override, with no console errors. Portrait and landscape phone layouts with touch selection.
+
+PASS (Chromium): the Design panel adds parameters, refuses a dependency loop, an out-of-plate result and removing a parameter in use, regenerates a linked pattern, undoes exactly, survives a reload and dissolves keeping its pieces.
 
 NOT YET VERIFIED: a real print dialog or PDF, frame timings at 2,000 pieces, gizmo dragging by touch, and Safari or Firefox.
 
