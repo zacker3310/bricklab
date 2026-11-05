@@ -87,6 +87,8 @@ Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at thi
 
 ## Known limitations
 
+- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there are no inverted slopes, wedge plates or sub-stud offsets. It does not exercise the 2,000-piece cap, so frame timing at that size is still unmeasured.
+
 - `scene.sync()` rewrites every instance on every edit and drag step. Fine at 2,000; it is the first thing to fix before raising the cap.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.

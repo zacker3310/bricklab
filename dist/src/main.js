@@ -1,4 +1,5 @@
 import {Model,COLORS,part,dims,fullName,starter,validateProject,UNIT,LIMIT,DEFAULT_GRAVITY,COPY_LOCKED} from './model.js';
+import {MARQUEE} from './marquee.js';
 import {SLOTS,slotAt,tweak,blockedSlots} from './wheel.js';
 import {Workshop} from './scene.js';
 import {HUD} from './hud.js';
@@ -183,11 +184,15 @@ function action(id,{keep=false}={}){
  else if(id==='sound'){state.sound=!state.sound;saveSettings();toast(state.sound?'Brick sounds on':'Brick sounds off');}
  else if(id==='gravity'){model.setGravity(!model.gravity);carry(null);toast(!model.gravity?'Gravity off. Pieces stay where you put them.':model.fallen===1?'Gravity on. 1 piece fell. Undo to bring it back.':model.fallen?`Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`:'Gravity on');}
  else if(id.startsWith('starter:')){model.replace(starter(id.slice(8)));state.modal=null;carry(null);heightOffset=0;closeWheel();select(null);world.home();toast(id==='starter:blank'?'A fresh plate. What will you build?':'Ready for your own twist.');}
+ else if(id.startsWith('marquee:'))openMarquee(MARQUEE.find(m=>m.id===id.slice(8)));
  else if(id==='download'){download(new Blob([JSON.stringify(model.serialize(),null,2)],{type:'application/json'}),safeName()+'.bricklab');toast('Project downloaded');}
  else if(id==='photo')photo();
  else if(id==='import')document.querySelector('#file').click();
  hud.dirty=true;world.dirty=true;
 }
+// A showcase build is a project file like any other: it opens undoably, and a failed fetch leaves the current build alone.
+// The dialog stays up while it downloads; if the user closes it or edits meanwhile, they have moved on and it is dropped.
+async function openMarquee(m){const revision=model.revision;toast(`Opening ${m.title}...`);try{const res=await fetch('builds/'+m.file);if(!res.ok)throw Error();const data=await res.json();if(state.modal!=='projects'||model.revision!==revision)return;model.replace(data);state.modal=null;carry(null);heightOffset=0;closeWheel();select(null);world.home();toast(`${m.title}: ${model.bricks.length} pieces. Take it apart, or open Steps.`);}catch{toast(`Could not open ${m.title}. Check your connection and try again.`);}}
 document.querySelector('#file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>2_000_000)throw Error('Project file exceeds 2 MB');const data=JSON.parse(await file.text());model.replace(data);state.modal=null;closeWheel();carry(null);world.home();toast('Project opened — '+model.bricks.length+' pieces');}catch(err){toast('Could not open project: '+err.message);}e.target.value='';});
 // Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
 function makeCandidate(x,y){const hit=world.hit(x,y);if(!hit)return null;const c=state.carry,ignore=c?.mode==='move'?c.id:null,id=c?c.part:state.part,target=hit.id&&hit.id!==ignore?brickOf(hit.id):null,found=solve(model,{part:id,r:c?c.r:state.rotation,color:c?c.color:state.color,target,point:hit.point,ignore,offset:heightOffset,raw:noSnap});lastSolve=found;return {part:id,color:c?c.color:state.color,...found.spot};}

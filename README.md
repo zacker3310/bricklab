@@ -15,7 +15,7 @@ cd bricklab
 python3 -m http.server 4173 --directory dist
 ```
 
-Open `http://localhost:4173`. A new workshop starts on an empty plate; the starter builds are under **My builds**. To force the WebGL 2 fallback, open `http://localhost:4173/?renderer=webgl`; `?renderer=webgpu` forces WebGPU. Either one applies to that visit only.
+Open `http://localhost:4173`. A new workshop starts on an empty plate; the marquee and starter builds are under **My builds**. To force the WebGL 2 fallback, open `http://localhost:4173/?renderer=webgl`; `?renderer=webgpu` forces WebGPU. Either one applies to that visit only.
 
 Run the domain tests with Node 20 or later:
 
@@ -33,6 +33,7 @@ npm test
 
 ## Architecture
 
+- `dist/builds/` and `dist/src/marquee.js`: marquee builds, stored as ordinary project files and listed for **My builds**. `node tools/concorde.mjs` regenerates the Concorde.
 - `dist/src/model.js`: integer stud/plate domain model, atomic validated transactions and batches, labelled undo/redo, assemblies, versioned project serialization, part catalog and starter builds.
 - `dist/src/cad.js`: nominal units, group turn, mirror and array, measuring, gizmo maths and typed-number parsing.
 - `dist/src/connect.js`: typed connectors and the connection graph.
@@ -50,7 +51,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 ## Implemented scope
 
-54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; project import/export; PNG snapshots; local autosave; orbit, pan, zoom and top/front/side views; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
+54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; local autosave; orbit, pan, zoom and top/front/side views; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
 Rendering is invalidated on demand, pixel ratio is capped at 1.75, and geometry is shared and instanced by part type. The model is capped at 2,000 pieces.
 
