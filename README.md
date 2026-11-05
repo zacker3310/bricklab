@@ -2,15 +2,15 @@
 
 A free 3D brick workshop that runs in your browser. Snap pieces onto a 32 × 32 stud plate, stack and paint them, and pick up where you left off. No framework, external fonts, CDN dependency or build step. Three.js 0.186.1 is vendored with its MIT license, with one patch: on WebGPU devices in compatibility mode (such as Android phones with older GPUs), Three compared shadow depths by hand but still bound the shadow map as a comparison depth texture, so every shadowed material failed to compile. The patched lines in `dist/vendor/three.webgpu.js` are marked "Bricklab patch".
 
-- **Studio:** https://swiftugandan.github.io/bricklab/studio/
-- **Website:** https://swiftugandan.github.io/bricklab/
+- **Studio:** https://bricklab-three.vercel.app/studio/
+- **Website:** https://bricklab-three.vercel.app/
 
 ![The Bricklab studio showing the Sunshine studio starter build](site/assets/studio.jpg)
 
 ## Run locally
 
 ```sh
-git clone https://github.com/swiftugandan/bricklab.git
+git clone https://github.com/zacker3310/bricklab.git
 cd bricklab
 python3 -m http.server 4173 --directory dist
 ```
@@ -29,7 +29,7 @@ npm test
 - `site/` is the marketing page served at the root of the GitHub Pages site.
 - `tests/` holds the Node test suite for the domain model.
 - `docs/ENGINEERING.md` is the capability matrix, roadmap, decisions and measurements. `.buildloop/` holds per-slice build records.
-- `.github/workflows/` runs the tests on every push and pull request, and deploys `site/` to `/` and `dist/` to `/studio/` on GitHub Pages from `main`.
+- `.github/workflows/` runs the tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
 
 ## Architecture
 
@@ -125,7 +125,7 @@ PASS (Chromium): the Design panel adds parameters, refuses a dependency loop, an
 
 NOT YET VERIFIED: a real print dialog or PDF, frame timings at 2,000 pieces, gizmo dragging by touch, and Safari or Firefox.
 
-## Verification status: 5 October 2026
+## Verification status: 5 October 2026 (before the mouse buttons swapped)
 
 PASS: Seven model tests covering collision/stacking, rotated bounds, history, atomic invalid-import rejection, starter round-trips and capacity.
 
@@ -146,7 +146,7 @@ NOT YET VERIFIED: the full checklist below, mobile touch interaction, frame timi
 3. Select, paint, duplicate, move, raise/lower and delete; verify undo/redo for each.
 4. Export a project, replace the build, reimport and compare the model. Check malformed/oversized files are rejected without losing current work.
 5. Reload and verify autosave recovery. Download a PNG and inspect the image.
-6. Use mouse orbit/pan/zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports.
+6. Use mouse pan (left-drag), orbit (right-drag), zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports.
 7. Repeat core placement and snapshot checks with `?renderer=webgl`; verify `bricklabDiagnostics()` reports the actual backend.
 8. Exercise a 2,000-piece scene, record frame timings while orbiting, and verify idle render counts stop increasing.
 9. Validate optional WebMCP valid and invalid inputs when the browser exposes `document.modelContext`.

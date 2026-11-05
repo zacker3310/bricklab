@@ -1,14 +1,14 @@
 {
   "name": "bricklab",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "A free 3D brick workshop that runs in your browser.",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "homepage": "https://swiftugandan.github.io/bricklab/",
+  "homepage": "https://bricklab-three.vercel.app/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/swiftugandan/bricklab.git"
+    "url": "git+https://github.com/zacker3310/bricklab.git"
   },
   "engines": {
     "node": ">=20"
