@@ -3,7 +3,7 @@
 // Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, tests } from './shards.mjs';
+import { assign, plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
 // suite, a describe block is a suite inside it, and a spec holds one test for each project that runs it.
@@ -267,4 +267,67 @@ test('titles that look risky and are not: Playwright reads each of these lines a
     '',
   );
   assert.equal(refused(...LIST.suites), '');
+});
+
+// One file of desktop tests named by single words, and the times recorded for some of them.
+const suiteOf = (...titles) =>
+  tests(
+    list(
+      file(
+        'a.spec.js',
+        titles.map((title) => spec(title, 'desktop')),
+      ),
+    ),
+  );
+const k = (title) => `[desktop] › a.spec.js › ${title}`;
+const times = (seconds) => Object.fromEntries(Object.entries(seconds).map(([title, time]) => [k(title), time]));
+
+test('the longest test is dealt first, each test to the shard that is lightest so far', () => {
+  const shards = assign(suiteOf('a', 'b', 'c', 'd', 'e'), times({ a: 4, b: 8, c: 6, d: 5, e: 7 }), 2);
+  // 8 opens the first shard and 7 the second. 6 joins the 7, 5 joins the 8, and at 13 each the 4 goes to the first.
+  assert.deepEqual(shards, [
+    { keys: [k('b'), k('d'), k('a')], seconds: 17 },
+    { keys: [k('e'), k('c')], seconds: 13 },
+  ]);
+});
+
+test('tests that took the same time are dealt in the order of their keys, compared as plain strings', () => {
+  // A dictionary would put apple before Zebra. A plain comparison does not, and is the same on every machine.
+  for (const arriving of [
+    ['apple', 'Zebra', 'mango'],
+    ['mango', 'apple', 'Zebra'],
+  ]) {
+    const shards = assign(suiteOf(...arriving), times({ apple: 5, Zebra: 5, mango: 5 }), 3);
+    assert.deepEqual(
+      shards.map((shard) => shard.keys),
+      [[k('Zebra')], [k('apple')], [k('mango')]],
+    );
+  }
+});
+
+test('a test with no recorded time counts as the median of those that have one', () => {
+  // Between 3 and 5 the median is 4, far from the mean of 27.
+  const [even] = assign(suiteOf('a', 'b', 'c', 'd', 'new'), times({ a: 1, b: 3, c: 5, d: 100 }), 1);
+  assert.equal(even.seconds, 1 + 3 + 5 + 100 + 4);
+  assert.deepEqual(even.keys, [k('d'), k('c'), k('new'), k('b'), k('a')]);
+  const [odd] = assign(suiteOf('a', 'b', 'c', 'new', 'newer'), times({ a: 1, b: 3, c: 100 }), 1);
+  assert.equal(odd.seconds, 1 + 3 + 100 + 3 + 3);
+});
+
+test('a recorded time for a test that no longer exists is ignored', () => {
+  const recorded = times({ a: 1, b: 3, c: 5, gone: 1000, alsoGone: 2000 });
+  const [only] = assign(suiteOf('a', 'b', 'c', 'new'), recorded, 1);
+  assert.deepEqual(only, { keys: [k('c'), k('b'), k('new'), k('a')], seconds: 1 + 3 + 5 + 3 });
+});
+
+test('with no time recorded for any test, the shards fill by count', () => {
+  const shards = assign(suiteOf('a', 'b', 'c', 'd', 'e', 'f', 'g'), {}, 3);
+  assert.deepEqual(
+    shards.map((shard) => shard.keys),
+    [
+      [k('a'), k('d'), k('g')],
+      [k('b'), k('e')],
+      [k('c'), k('f')],
+    ],
+  );
 });
