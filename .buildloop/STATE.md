@@ -107,8 +107,11 @@ Last updated: 2026-12-24
 
 ## Decisions
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.
-- **New headless Chromium, not the headless shell.** The shell hangs on the first WebGL frame on macOS (both ANGLE Metal and
-  SwiftShader). `channel: 'chromium'` draws WebGL 2 and WebGPU on the M4, and SwiftShader in the Linux container.
+- **New headless Chromium, not the headless shell.** `channel: 'chromium'` draws on the M4's GPU through Metal (WebGL 2
+  and WebGPU), as a person's browser does, and in SwiftShader in the Linux container. The shell draws the studio too,
+  but in software even on the Mac: measured 2026-12-24, six loads of six drew a first frame in about 3 s through
+  SwiftShader, against 1.2 s on Metal in the full browser. (An earlier note here said the shell hangs on the first
+  WebGL frame. It does not; that was seen once on an overloaded machine and not reproduced.)
 - **Baselines per platform.** `-darwin` from this Mac, `-linux` from the Playwright container. CI runs that image as
   amd64 and this Mac as arm64; the first 11 pictures made on arm64 matched on amd64 at 20 pixels' tolerance, so the
   local container is a good first guess, and CI still decides (`node tools/baselines.mjs <run>`).
@@ -168,9 +171,6 @@ Last updated: 2026-12-24
 - After the first click or tap the browser's default focus outline frames the whole canvas (blue on macOS, near-black
   on Linux): `canvas#hud` has `tabindex="0"`, gets focus on pointer down, and has no outline style. Six screenshot
   baselines per platform contain it; they change when it is fixed.
-- `playwright.config.js` says the headless shell hangs on the first WebGL frame on macOS. The cad-6 visual author could
-  not reproduce that (about fifteen loads, all drawn, in SwiftShader). Re-check and correct the comment and the
-  decision above if it is wrong.
 
 ## Defects the cad-6 tests found in 0.12.0
 None is fixed in slice 0 (the studio does not change there). Each needs a failing test before its fix; the tests today

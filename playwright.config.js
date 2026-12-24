@@ -9,9 +9,11 @@ const port = Number(process.env.E2E_PORT || 4173);
 const deployed = process.env.BASE_URL;
 const ci = !!process.env.CI;
 
-// The studio draws its whole interface with the 3D renderer, so the browser needs a working GPU path. On macOS the default
-// headless shell hangs on the first WebGL frame, so every run uses the full browser in its new headless mode. Linux has no
-// GPU in CI, so it draws in software (SwiftShader), which recent Chromium only allows when asked.
+// The studio draws its whole interface with the 3D renderer, so the browser needs a working GPU path. Every run uses the
+// full browser in its new headless mode (channel: 'chromium'): on a Mac it draws on the GPU through Metal, as a person's
+// browser does, and it can start WebGPU. The default headless shell draws the studio too, but in software (SwiftShader)
+// even on a Mac, about three times slower to a first frame. Linux has no GPU in CI, so it draws in software there, which
+// recent Chromium only allows when asked.
 const gpu =
   process.platform === 'linux'
     ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
