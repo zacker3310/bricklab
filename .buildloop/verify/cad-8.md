@@ -854,5 +854,7 @@ Nothing changed that this can see.                                   # exit 0, t
 ```
 
 Other mistakes the reviewer planted are listed by the checker "for a person to read" without failing the run (a wrapper
-called from another wrapper, an extra listener inside a wrapper, `if (true) wrapper()`). Those lines were read for
-this split, and none of them is in it. They remain things a person has to read.
+called from another wrapper, an extra listener inside a wrapper, `if (true) wrapper()`). For this split the checker
+prints no line of that kind: its only lines for a person are the two values computed while a module loads and the
+nine names given their value later, which are explained above, and the entry calls each of its sixteen wrappers
+once, at its top level, in a row. Such lines remain things a person has to read.
