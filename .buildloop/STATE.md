@@ -63,14 +63,14 @@ Last updated: 2026-12-24
   nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Paused with
   cad-10; work in progress is commit `61d7795` (tests written, `library.js` part written). It was workflow
   `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
-  step. cad-10 and cad-11 are reserved for slice 1. **Resumed at 15:40 on 2026-12-24** under the same run id, with a
+  step. cad-10 and cad-11 are reserved for slice 1. **Resumed at 15:30 on 2026-12-24** under the same run id, with a
   note in its prompt about the two commits it inherits (mostly Node work, so it does not take a browser lane).
 - **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
   (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
   red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`, copied as it arrives
   to `.claude/design/` in this checkout (untracked, but it survives a reboot): the three designs and
   `ldraw-research.md` are there; the synthesis (`geometry-final.md`) and the red-team pass died on the usage limit and
-  were **resumed at 15:35 on 2026-12-24** under the same run id. Put the final design and the research into the
+  were **resumed at 15:22 on 2026-12-24** under the same run id. Put the final design and the research into the
   repository with the first slice 3 commit.
 
 ## Next
@@ -248,4 +248,19 @@ Speed and diagnostics
 ## Measurements
 - Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
   1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
-- Baseline for 0.12.0: pending (cad-6).
+- Baseline for 0.12.0: a run of three passes at 15:17 on 2026-12-24 (load average 16 falling to 10 from other work on
+  the machine, none of this session's agents running) is kept as `.claude/cad6/perf-0.12.0-run-1517.json`. It becomes
+  the official baseline in `docs/perf/` if the perf audit in lane B finds the instrument sound; otherwise it is retaken
+  after the fix. Medians, 200 pieces then 2,000, WebGPU / WebGL 2: orbit 60.0 frames a second in all four; frame CPU
+  p95 3.7 / 1.9 ms and 3.8 / 3.2 ms; place a piece p95 4.7 / 3.0 ms and 9.8 / 6.2 ms; undo p95 5.4 / 2.8 and 7.4 /
+  5.5 ms; hover p95 0.8 / 0.6 and 2.2 / 1.8 ms; first edit of a session 172 to 272 ms; JS heap 11 MB; GPU process 447 /
+  460 and 560 / 651 MB. So 0.12.0 already meets 60 frames a second and 16 ms an edit at its cap of 2,000 on this
+  machine; the numbers reported earlier in the day (frame CPU p95 24 ms) were the overloaded machine, not the studio.
+- The model alone, one single-piece edit, plain Node, cap and plate bounds lifted in a scratch copy
+  (`.claude/cad6/bench-model.mjs`, 2 by 2 bricks in gripping layers, medians, busy machine). Pieces: add / move / undo
+  / diagnose / steps, in ms. 2,000: 0.7 / 0.8 / 0.03 / 13 / 127. 5,000: 2.7 / 3.5 / 0.08 / 41 / 317. 10,000: 3.0 / 3.1
+  / 0.15 / 201 / 1,868. 20,000: 5.8 / 5.8 / 0.5 / 430 / not run. 50,000: 22 / 74 / 1.0 / not run. So the model's own
+  edit path is not what limits the cap up to 20,000; what grows badly is the diagnostics pass that runs half a second
+  after every edit (201 ms at 10,000), Steps (1.9 s at 10,000), the held-set walk every edit makes with gravity on (53
+  ms at 10,000), hover picking (linear in pieces) and history, which keeps 80 whole copies (about 60 MB of pieces at
+  10,000). Those, with the instance buffers, are slice 1's list.
