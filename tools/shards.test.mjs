@@ -732,6 +732,30 @@ test('plan stops and says why when a spec file does not load, though the other f
   );
 });
 
+test('plan trusts no list but the one Playwright has just written, and no exit but 0', (t) => {
+  const { root, run, write } = scratchTree(t);
+  write('e2e/durations.json', '{}\n');
+  mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
+  // What stands in for Playwright here does as this says and nothing else.
+  const playwright = (script) =>
+    writeFileSync(join(root, 'node_modules/.bin/playwright'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  const earlier = JSON.stringify(list(file('a.spec.js', [spec('a', 'desktop'), spec('b', 'desktop')])));
+  const writes = `printf '%s' '${earlier}' > "$PLAYWRIGHT_JSON_OUTPUT_FILE"`;
+
+  playwright(writes);
+  assert.equal(run('plan', '2').status, 0, 'the stand-in is good enough to plan from');
+  // It writes nothing this time: the list of the plan before is still there, and it is not this suite.
+  playwright('exit 0');
+  const none = run('plan', '2');
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /playwright test --list --reporter=json wrote no list/);
+  // It writes a list and fails without a reason in it.
+  playwright(`${writes}; exit 3`);
+  const failed = run('plan', '2');
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /playwright test --list --reporter=json exited 3/);
+});
+
 // The real suite, asked of the installed Playwright. `--list` starts no browser and no server. Its plain list names
 // each test on a line as a list file may: [project] › file:line:column › titles. The reporter is named because on CI
 // the configured ones would leave a report of the listing where the report of a run belongs.
