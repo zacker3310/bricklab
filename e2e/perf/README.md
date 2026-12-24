@@ -14,12 +14,12 @@ From the repository root:
 npx playwright test --config=e2e/perf/playwright.config.js
 ```
 
-| To | Add |
-|---|---|
-| measure one build size or one renderer | `-g '2000 pieces'` or `-g 'WebGL 2'` |
-| measure everything three times and report medians | `--repeat-each=3` |
-| use another port for the local server | `E2E_PORT=4217` in front |
-| measure a deployed studio instead of `dist/` | `BASE_URL=https://host/studio/` in front |
+| To                                                | Add                                      |
+| ------------------------------------------------- | ---------------------------------------- |
+| measure one build size or one renderer            | `-g '2000 pieces'` or `-g 'WebGL 2'`     |
+| measure everything three times and report medians | `--repeat-each=3`                        |
+| use another port for the local server             | `E2E_PORT=4217` in front                 |
+| measure a deployed studio instead of `dist/`      | `BASE_URL=https://host/studio/` in front |
 
 A run takes about five minutes: about a minute for each of its four measurements, and a few seconds for the checks
 of the recorder. A busy machine takes longer, and its numbers are not worth keeping. The run ends by printing a

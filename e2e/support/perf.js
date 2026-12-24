@@ -58,9 +58,18 @@ export function centreOf(bricks, sizeOf) {
   const spans = bricks.map((b) => ({ b, s: sizeOf(b) }));
   const middle = (low, high) => (Math.min(...spans.map(low)) + Math.max(...spans.map(high))) / 2;
   return [
-    middle(({ b }) => b.x, ({ b, s }) => b.x + s.w),
-    middle(({ b }) => b.y, ({ b, s }) => b.y + s.h) * UNIT,
-    middle(({ b }) => b.z, ({ b, s }) => b.z + s.d),
+    middle(
+      ({ b }) => b.x,
+      ({ b, s }) => b.x + s.w,
+    ),
+    middle(
+      ({ b }) => b.y,
+      ({ b, s }) => b.y + s.h,
+    ) * UNIT,
+    middle(
+      ({ b }) => b.z,
+      ({ b, s }) => b.z + s.d,
+    ),
   ];
 }
 
@@ -73,7 +82,12 @@ export function grip(d, viewport, handle, origin, at = 0.6) {
   const [base, tip] = d.gizmo.find((g) => g.id === handle).points;
   const length = Math.hypot(tip.x - base.x, tip.y - base.y);
   const press = { x: base.x + (tip.x - base.x) * at, y: base.y + (tip.y - base.y) * at };
-  const along = (t) => project(d.camera, viewport, origin.map((v, i) => v + axis[i] * t));
+  const along = (t) =>
+    project(
+      d.camera,
+      viewport,
+      origin.map((v, i) => v + axis[i] * t),
+    );
   // How far along the arrow, in pixels from its base, the world point at distance t from the gizmo shows up.
   const reach = (t) => {
     const p = along(t);
