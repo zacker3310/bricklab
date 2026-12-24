@@ -9,16 +9,22 @@ Last updated: 2026-12-24
 - Audit of 0.12.0 (see Decisions and Known issues).
 
 ## In flight
-- **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. Harness, smoke test, CI (`test`, four
-  `browser` shards in the Playwright container, `Vercel`) and `tools/ship.mjs` are in. The fork's first CI run was
-  green. Test authoring runs as workflow `wf_b0b7d732-12c` in worktrees `.claude/worktrees/cad-6-<area>` (branches
-  `cad-6/<area>`: build, wheel, move, files, panels, phone, perf, visual), each followed by a fresh reviewer that
-  breaks the studio on purpose, then a fixer. To do after it returns: merge the eight branches, fold good helpers into
-  the driver, run on macOS and in the Linux container, look at every baseline, record the 0.12.0 measurements, docs,
-  claims and verify, mark the PR ready, merge, smoke production. At 15:00 on 2026-12-24: `files`, `visual` and `move`
-  have returned and are merged into the branch (their reviewers have not run yet; merge again after the fixers). CI ran
-  those 123 browser tests green on amd64, all 11 pictures matching. The integrator has looked at the 11 macOS baselines.
-  The other five authors (build, wheel, panels, phone, perf) are in their last checks.
+- **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. In: the harness and driver, CI (`test`,
+  ten `browser` shards in the Playwright container running one test at a time, `Vercel`), `tools/ship.mjs`,
+  `tools/baselines.mjs`, and seven of the eight test areas (build, wheel, move, files, phone, perf, visual): 384
+  browser tests in 13 files, the performance harness (`npm run perf`), 22 pictures, 225 unit tests. The integrator has
+  looked at the 11 macOS pictures. The first fan-out (`wf_b0b7d732-12c`) died on the usage limit at 15:10 on
+  2026-12-24, before the panels author or any reviewer finished. The second run is three lanes of one browser agent
+  each (scripts in the scratchpad under `lanes/`; each author's report is `.claude/cad6/report-<area>.json`):
+  - lane A `wf_603c4c65-649`: finish panels (worktree `cad-6-panels`, branch `cad-6/panels`; the first author's draft
+    is commit `08b7ebb`, with the integration branch merged in), then a reviewer breaks move and panels, then a fixer
+    commits on `cad-6/panels`;
+  - lane B `wf_ce22d2e3-40e`: a reviewer audits the perf harness and the pictures, fixer on `cad-6/fix-perf-visual`;
+    then build and wheel, fixer on `cad-6/fix-build-wheel`;
+  - lane C `wf_78f36982-169`: files and phone, fixer on `cad-6/fix-files-phone`.
+  To do: merge each branch as it returns (they own disjoint files), CI green, record the 0.12.0 baseline once the perf
+  audit has passed (a run taken at 15:20 under load is preliminary), README, ENGINEERING, claims and verify, mark the
+  PR ready, `node tools/ship.mjs merge 1`, live check, production smoke.
 - **cad-7** (format and lint): **the branch to ship is `cad-7-next`** (worktree of the same name), rebuilt on the current
   cad-6 branch: tooling, a fresh `npm run format`, the lint job in CI, `lint` in the merge gate, and a stronger move
   checker (it now compares what a name means and where an import comes from; 23 self-tests; both splits still pass).
@@ -38,6 +44,11 @@ Last updated: 2026-12-24
   and 0.12.3, one PR at a time. Both splits are committed (`30ca9b2`: `main.js` is a 40-line entry over 22 modules in
   `dist/src/studio/`; `0d3c9f3`: `hud.js` is 139 lines over 8 modules in `dist/src/hud/`). The integrator re-ran both
   move proofs: exit 0, 65 of 65 and 36 of 36 functions unchanged, 64 of 64 and 5 of 5 statements, tooling untouched.
+  The workflow died on the usage limit at 15:10 on 2026-12-24: the hud author had returned (`882e3b4`, claims and
+  verify written, report in `.claude/cad6/report-hud.json`); the main author was cut off in its final checks
+  (`7f2ec36` committed, no claims or verify record yet); no reviewer finished (the hud reviewer's side-by-side harness
+  is in the scratchpad under `review-cad-9/`, its worktrees `review-cad-9-new` and `-old` still exist). Relaunch when
+  a cad-6 lane frees a browser slot: finish main, review main, fix; review hud, fix.
 
 - **cad-10** (slice 1, first step: draw only what changed): branch and worktree `cad-10-instances`, built on `fd61cd2`,
   spec committed there. **Paused at 14:13 on 2026-12-24** to relieve the machine; work in progress is commit `4a78af0`
@@ -52,13 +63,15 @@ Last updated: 2026-12-24
   nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Paused with
   cad-10; work in progress is commit `61d7795` (tests written, `library.js` part written). It was workflow
   `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
-  step. cad-10 and cad-11 are reserved for slice 1.
+  step. cad-10 and cad-11 are reserved for slice 1. **Resumed at 15:40 on 2026-12-24** under the same run id, with a
+  note in its prompt about the two commits it inherits (mostly Node work, so it does not take a browser lane).
 - **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
   (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
   red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`, copied as it arrives
   to `.claude/design/` in this checkout (untracked, but it survives a reboot): the three designs and
-  `ldraw-research.md` are there; the synthesis (`geometry-final.md`) and the red-team pass are still to come. Put the
-  final design and the research into the repository with the first slice 3 commit.
+  `ldraw-research.md` are there; the synthesis (`geometry-final.md`) and the red-team pass died on the usage limit and
+  were **resumed at 15:35 on 2026-12-24** under the same run id. Put the final design and the research into the
+  repository with the first slice 3 commit.
 
 ## Next
 1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
@@ -84,8 +97,13 @@ Last updated: 2026-12-24
 - **The machine is the limit, not the agents.** Five workflows with browsers put this Mac at load 50 on 10 cores with
   swap nearly full, and test authors saw timeouts that were the machine's, not the studio's. Rule from here: at most
   three agents that drive a browser at once, `--workers=2`, one Playwright run at a time per agent, no local Docker in
-  agent prompts. The repository is public, so GitHub Actions is free: a draft PR runs the whole suite on amd64 in four
-  shards, and that replaces local Linux runs.
+  agent prompts. The repository is public, so GitHub Actions is free: a draft PR runs the whole suite on amd64 in ten
+  shards, one test at a time on each (two at a time on four software-rendering cores ran orbits past their time
+  limits), and that replaces local Linux runs.
+- **A usage limit kills every agent at once.** It happened at 15:10 on 2026-12-24 with twelve agents in flight. Every
+  agent prompt now says to commit work in progress after each step, and work is launched as short sequential lanes
+  whose results are files and commits, so a cut-off lane is resumed from git, not from the agent's memory. If the
+  Fable limit is hit again, relaunch on Opus rather than wait.
 
 ## Decisions
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.
@@ -127,8 +145,8 @@ Last updated: 2026-12-24
   ships to the studio; `tests/tooling.test.js` keeps `npm test` free of them.
 
 ## Known issues (found by the audit; each gets a test before its fix)
-- README claims every phone target is at least 44 px. In the code, catalog tabs are 40 px tall, swatches in the landscape
-  sheet are 36 px and paint-ring swatches are 28 to 32 px. To be measured in the browser by the phone tests.
+- README claims every phone target is at least 44 px. Measured by the phone tests (see the list below): thirteen kinds
+  of control are smaller, and more shrink on short phones.
 - GitHub Actions has never run on this fork, although the workflows are registered.
 - `fits()` hardcodes the plate as -16..16 and 96 plates high; `scene.js` and `hud.js` hardcode 32 as well.
 - Picking raycasts every instance of every part on each pointer move. Unmeasured.
@@ -153,6 +171,79 @@ Last updated: 2026-12-24
 - `playwright.config.js` says the headless shell hangs on the first WebGL frame on macOS. The cad-6 visual author could
   not reproduce that (about fifteen loads, all drawn, in SwiftShader). Re-check and correct the comment and the
   decision above if it is wrong.
+
+## Defects the cad-6 tests found in 0.12.0
+None is fixed in slice 0 (the studio does not change there). Each needs a failing test before its fix; the tests today
+leave the wrong behaviour unasserted unless marked "pinned". Line numbers are 0.12.0's unformatted files. The full
+reports are `.claude/cad6/report-<area>.json`. Fix in one PR after slice 1, except where a slice is named.
+
+Keyboard
+- Shift+[ and Shift+] do nothing (`main.js:258` compares `e.key` with `[` and `]`; Shift sends `{` and `}`). README
+  promises a brick-height step. Tests must press `Shift+BracketRight`.
+- On the open wheel, Shift with a digit or bracket does nothing (`main.js:260`), though the hint says Shift keeps the
+  action going.
+- Shift+Tab jumps to the second-to-last control, and a bare Shift drops the focus (`main.js:252` resets focus on every
+  key but Tab, Enter and Space). Shift+Enter can therefore never reach a focused control.
+- The keyboard focus index is not reset when a dialog opens.
+- The wheel's arrow keys step round it; the comment at `main.js:249` says they pick by direction (pinned as stepping).
+- Enter to reopen the wheel on a selected piece looks unreachable (`main.js:267`).
+- `[` and `]` in the Move tool with nothing selected show the Build tool's "Placement offset" toast.
+
+Move, Measure, selection
+- Esc during a gizmo drag clears the selection, but the move still lands on release.
+- Undo during a drag undoes the previous edit and abandons the drag (pinned as it is by two tests).
+- Measure accepts the same piece twice.
+- After Isolate, clearing the selection removes the only "Show all" control.
+- On touch, any tap within 26 px of a gizmo handle becomes a gizmo drag (`main.js:223`), so a second tap on a selected
+  piece does not deselect it and taps on nearby pieces often do nothing.
+
+Camera
+- F, Home, T and View pressed while the camera is still gliding do not land on the named view (the orbit controls'
+  damping keeps applying the rest of the drag). A second press at rest does.
+- The View button's cycle does not know about F, Home and T. Help calls F "fit view"; it resets the view.
+
+Build
+- At the 2,000-piece limit the hint still offers a placement.
+- A piece above the 96-plate ceiling is refused as "Outside the build plate".
+- A hold is decided by a 450 ms timer, not by the press and release times, so a slow machine turns a click into a hold.
+- The canvas aria label describes controls the studio does not have.
+- A tap on the raised top of a ghost moves it instead of placing (`main.js:125-126` tests the plate behind it).
+
+Piece wheel
+- With gravity on, Delete and Move from the wheel never say how many pieces fell: `useSlot` and `dropCarried` replace
+  the toast in the same tick (`main.js:136`, `main.js:146`). Rotate does say it.
+- Shift+Use leaves a "Picking up" mode on that never picks anything up (`main.js:139`).
+- On a pattern copy, P or 2 opens the colour ring though Paint is dimmed, and a refused colour still changes the colour
+  in hand (`main.js:135`).
+- Lower on the plate gives "The plate is in the way" by click and "Outside the build plate" by key.
+- Esc with a copy in hand says "Put back".
+
+Phones
+- The command palette cannot be opened by touch: the click the browser sends after the tap lands on the dialog and
+  closes it (`commands.js:17`). For the same reason a form opened by a tap loses the focus on its first box.
+- Smaller than 44 px (width by height): every dialog's close 32 by 32; catalog tabs 83.5 by 40 upright and 64 by 40 on
+  its side; the sheet's grip 120 by 30; catalog colours 36 by 36 on its side; a toast's Undo 68 by 30; the Stop chip
+  64 by 34; Import in My builds 38 high; the gravity and sound toggles 84 by 36; and more in Check and Design. The
+  phone tests pin the list (`KNOWN_SMALL` in `e2e/phone.spec.js`) and fail when one grows or a new one appears.
+- On shorter phones the menu rows and catalog colours shrink further (menu rows 36 high at 568 by 320, colours 28.8).
+- The piece wheel and its paint ring ignore the safe areas (`wheel.js:22`); so does the aim bubble, which can also
+  cover the rail, the dock and the view buttons (`hud.js:145`).
+- The Stop chip moves up when the toast above it expires, and a tap in that moment misses (`hud.js:63-64`).
+- Turning from landscape back to portrait leaves the desktop layout at less than half size until a reload (seen in
+  emulation only; `scene.js:96`, `hud.js:17`).
+- The Steps bar shows one part card upright and up to four on its side, with no sign that more exist (`hud.js:143`).
+- Toasts and the Measure readout are drawn over other controls, and toasts say "Click" and "Esc" to touch users.
+- The first-use tip stays live under the Steps bar (`hud.js:100`) and comes back on every visit.
+- Check: the text overflows at 390 px and Show covers the finding.
+- README "On phones" and "The piece wheel" do not match what a phone shows (the dock also holds Move; the menu has
+  eleven entries; a held action lasts until Stop).
+
+Speed and diagnostics
+- The first edit of a session stalls while `new AudioContext()` starts (123 to 1,038 ms on a busy machine).
+- On WebGPU the page sometimes stood still for seconds after the first frame under heavy load (not confirmed).
+- `bricklabDiagnostics()` reports 0 draw calls and triangles except in the frame that drew, and carries no toast, hint,
+  grid, focus or version. The tests read drawn text through three separate `fillText` recorders because of it; adding
+  those five fields would let the recorders go.
 
 ## Measurements
 - Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
