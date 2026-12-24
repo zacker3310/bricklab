@@ -27,6 +27,11 @@ Last updated: 2026-12-24
   after: rebase on main once cad-7 is in, run the whole browser suite, add the new files to `sw.js`, versions 0.12.2
   and 0.12.3, one PR at a time.
 
+- **cad-10** (slice 1, first step: draw only what changed): branch and worktree `cad-10-instances`, built on `fd61cd2`,
+  spec committed there. Running as workflow `wf_baef049f-490`: pictures and upload counts on the old code first, then
+  an instance table (`dist/src/instances.js`, renderer-free) and the `scene.js` rewiring, then a fresh reviewer driving
+  old and new side by side, then a fixer. It owns the scene core; nothing else may touch `scene.js` until it lands.
+  The integrator measures before and after with the cad-6 harness. Lands after cad-9.
 - **cad-12** (slice 2, first step: the library's storage core, IndexedDB adapter and share-link codec, no interface,
   nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Running as
   workflow `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
@@ -97,5 +102,6 @@ Last updated: 2026-12-24
   a timed section.
 
 ## Measurements
-- Hardware for local numbers: Apple M4, macOS 27.0, 1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
+- Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
+  1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
 - Baseline for 0.12.0: pending (cad-6).
