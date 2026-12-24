@@ -21,16 +21,22 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
   movement sent together still lost to the hold timer on CI; `e40acee` (the key release, see Decisions, and the panel
   tests, which had never run on Linux) is running. Each author's report is `.claude/cad6/report-<area>.json`. Three
   lanes of one browser agent each:
-  - lane A `wf_603c4c65-649`: panels finished and merged (`e40acee`); a reviewer is now breaking move and panels,
-    then a fixer commits on `cad-6/panels`;
-  - lane B `wf_ce22d2e3-40e`: a reviewer audits the perf harness and the pictures, fixer on `cad-6/fix-perf-visual`;
-    then build and wheel, fixer on `cad-6/fix-build-wheel`;
+  - lane A `wf_603c4c65-649`: panels finished and merged (`e40acee`). Its reviewer of the move and panel tests was
+    STOPPED at 16:55, ten minutes in, to give its browser slot to the split of `main.js`, which is on the critical
+    path. Resume it (same script, same run id) when a slot is free; its fixer commits on `cad-6/panels`.
+  - lane B `wf_ce22d2e3-40e`: the review of the perf harness and the pictures is in
+    (`.claude/cad6/review-perf-visual.json`): 18 of 47 planted mistakes survived. The harness called handler plus
+    frame CPU a latency, measured nothing the studio does in timers after an edit, counted animation frames as drawn
+    frames, and left the buffers out of memory; the pictures' tolerance let a 3 percent colour shift through; three
+    parts of the service worker could be deleted with the offline tests green. The fixer is running on
+    `cad-6/fix-perf-visual`. Then build and wheel, fixer on `cad-6/fix-build-wheel`.
   - lane C `wf_78f36982-169`: files and phone, fixer on `cad-6/fix-files-phone`.
-  To do: merge each branch as it returns (they own disjoint files; they branched before the driver's drag changed),
-  CI green, confirm or retake the 0.12.0 baseline once the perf audit is in and write it to `docs/perf/`, README
-  verification status, ENGINEERING, claims and verify, mark the PR ready, `node tools/ship.mjs merge 1`,
-  `node tools/ship.mjs live`, production smoke. The smoke test and the live check both pass against production as it
-  is today.
+  **PR #1 merges when CI is green and the perf and picture fixes are in; reviews that finish later land as a
+  follow-up PR** (the tests change no studio file, so main stays shippable either way). To do: merge each branch as
+  it returns (they own disjoint files), CI green, RETAKE the 0.12.0 baseline with the fixed harness and write it to
+  `docs/perf/` (the 15:17 run does not go on record), README verification status, ENGINEERING, claims and verify,
+  mark the PR ready, `node tools/ship.mjs merge 1`, `node tools/ship.mjs live`, production smoke. The smoke test
+  and the live check both pass against production as it is today.
 - **cad-7** (format and lint): branch and worktree `cad-7-next`, at `0394957`, which has the cad-6 branch merged in up
   to `3c165ec`. Tooling, a fresh format, the lint job in CI, `lint` in the merge gate, the hardened move checker (23
   self-tests). Its `dist/` is byte-identical to `fd61cd2`. When cad-6 has merged (a squash): new branch from main,
@@ -40,9 +46,10 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
   records written): worktrees `cad-8-split-main` and `cad-9-split-hud`, both on `fd61cd2`. Both pass the branch's move
   checker and the hardened one. **Trial: PR #2** (`trial/cad-9`, worktree `trial`, a throwaway to close unmerged)
   stacks cad-7, cad-8 and cad-9 on the cad-6 tests with the new files listed in `sw.js`: unit tests, lint, the Vercel
-  preview and every browser test on Linux pass, bar the one wheel test that also failed without the splits. Review
-  lanes are written and dry-run but NOT launched: `.claude/cad6/lanes/split-main.js` (finish, break, fix) and
-  `split-hud.js` (break, fix). Launch them as cad-6 lanes free a browser slot. Then per branch:
+  preview and every browser test on Linux passed at `aa83e90` (384 tests), bar the one wheel test that also failed
+  without the splits; refreshed at `0df8df1` with the current tests (450), CI running. Review lanes:
+  `.claude/cad6/lanes/split-main.js` (finish, break, fix) LAUNCHED at 16:56 as `wf_f5f95730-416`; `split-hud.js`
+  (break, fix) is written and dry-run but NOT launched: launch it when lane C frees its slot. Then per branch:
   `git rebase --onto <cad-7 on main> fd61cd2 <branch>`, `python3 <scratchpad>/integ/shell.py <worktree> <version>`
   (rewrites the `sw.js` list and the three version fields), versions 0.12.2 and 0.12.3, one PR at a time.
 - **cad-10** (slice 1: draw only what changed): branch and worktree `cad-10-instances` on `11f3b3a`. Relaunched at
@@ -64,10 +71,15 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
   at `8238bf8`. Workflow `wf_b1acdc0c-14e` (author, fresh reviewer, fixer), Node only. `buildSteps` looks at every
   remaining piece for every step (1.9 s at 10,000 pieces); the rewrite returns the same steps in n log n, held to the
   old function as an oracle. It owns `steps.js`.
-- Still to write for slice 1, after the splits land: the build check off the main thread (it takes 201 ms at 10,000
-  pieces and runs half a second after every edit; decided: a module worker rather than an incremental check, with the
-  inline path as the fallback), picking that asks the cell index for candidates before testing triangles (hover is
-  linear in pieces today), then the measured cap, with the import size limit and the harness sizes that go with it.
+- **cad-14** (slice 1: the build check off the main thread): branch and worktree `cad-14-check-worker` on the
+  refreshed trial stack (`0df8df1`), spec at `5d0d8cc`. Workflow `wf_86ddf73d-d3c` (author, fresh reviewer, fixer),
+  launched 16:53; it runs only its own spec, `check-parts` and smoke locally. A module worker runs `diagnose` after
+  an edit; the Check and Parts buttons and startup stay inline; an inline fallback when the worker fails. Measured by
+  the perf reviewer in the page: the check stalls the main thread 30 to 65 ms at 2,000 pieces after every edit.
+- Still to write for slice 1: picking that asks the cell index for candidates before testing triangles (hover is
+  linear in pieces today; after cad-10, which owns `scene.js`), one scene sync instead of two on undo and on the
+  release of a gizmo drag (`main.js:178`), then the measured cap, with the import size limit and the harness sizes
+  that go with it.
 
 ## Next
 1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
@@ -263,6 +275,10 @@ Panels (Steps, Check, Parts, Design, the command palette, Help)
 - `diag.visOff` counts what Isolate or Hide hid; Steps hides pieces without touching it.
 
 Speed and diagnostics
+- Undo and the release of a gizmo drag each rebuild the whole scene twice: the action changes the model, which syncs,
+  and then calls `carry(null)`, which syncs again (`main.js:178`; `endDrag` does the same).
+- With the Build tool in hand, an open wheel does not clear the aim: the studio goes on aiming at the brick under the
+  pointer and three green pixels of the aim show beside the wheel's hub.
 - The first edit of a session stalls while `new AudioContext()` starts (123 to 1,038 ms on a busy machine).
 - On WebGPU the page sometimes stood still for seconds after the first frame under heavy load (not confirmed).
 - `bricklabDiagnostics()` reports 0 draw calls and triangles except in the frame that drew, and carries no toast, hint,
@@ -272,7 +288,12 @@ Speed and diagnostics
 ## Measurements
 - Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
   1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
-- Baseline for 0.12.0: a run of three passes at 15:17 on 2026-12-24 (load average 16 falling to 10 from other work on
+- **The 15:17 figures below are NOT the baseline.** The perf review showed what they leave out: the rows called
+  "latency" are handler CPU plus the next frame's CPU, not the time from the input to the frame that shows it (2.5 ms
+  printed against 15.5 ms measured at 200 pieces; 4.0 against 11 to 15 ms at 2,000); nothing in timers after an edit
+  is counted (the build check: 30 to 65 ms at 2,000 pieces); frames are counted whether or not the studio drew in
+  them; "JS heap" leaves out the 20 MB of buffers. The baseline is retaken with the fixed harness.
+- First run for 0.12.0: three passes at 15:17 on 2026-12-24 (load average 16 falling to 10 from other work on
   the machine, none of this session's agents running) is kept as `.claude/cad6/perf-0.12.0-run-1517.json`. It becomes
   the official baseline in `docs/perf/` if the perf audit in lane B finds the instrument sound; otherwise it is retaken
   after the fix. Medians, 200 pieces then 2,000, WebGPU / WebGL 2: orbit 60.0 frames a second in all four; frame CPU
