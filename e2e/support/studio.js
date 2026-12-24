@@ -315,7 +315,9 @@ export class Studio {
       await this.page.keyboard.press('Escape');
       await this.until((d) => !d.wheel, 'the wheel that a slowly delivered press opened to close');
       if (tries === 5) {
-        throw new Error('This machine is too busy to drag: five times over, a press rested on a piece until its wheel opened');
+        throw new Error(
+          'This machine is too busy to drag: five times over, a press rested on a piece until its wheel opened',
+        );
       }
       await this.page.mouse.move(from.x, from.y);
     }
