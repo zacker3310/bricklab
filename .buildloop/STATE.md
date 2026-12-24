@@ -9,20 +9,35 @@ Last updated: 2026-12-24
 - Audit of 0.12.0 (see Decisions and Known issues).
 
 ## In flight
-- **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`. Harness and smoke test pass on macOS and in the Linux
-  container. Test authoring is fanned out to worktrees under `.claude/worktrees/cad-6-*` (branches `cad-6/<area>`).
+- **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. Harness, smoke test, CI (`test`, four
+  `browser` shards in the Playwright container, `Vercel`) and `tools/ship.mjs` are in. The fork's first CI run was
+  green. Test authoring runs as workflow `wf_b0b7d732-12c` in worktrees `.claude/worktrees/cad-6-<area>` (branches
+  `cad-6/<area>`: build, wheel, move, files, panels, phone, perf, visual), each followed by a fresh reviewer that
+  breaks the studio on purpose, then a fixer. To do after it returns: merge the eight branches, fold good helpers into
+  the driver, run on macOS and in the Linux container, look at every baseline, record the 0.12.0 measurements, docs,
+  claims and verify, mark the PR ready, merge, smoke production.
+- **cad-7** (format and lint): branch `cad-7-format` at `fd61cd2`, built on cad-6. Done and committed: prettier and
+  eslint as dev tooling, the mechanical format of `dist/src`, `tests` and `tools` (syntax-identical, verified three
+  ways), two unused imports dropped, and `tools/moved.mjs`, a checker that proves code moved between modules unchanged
+  (17 self-tests). To do after cad-6 merges: rebase on main, `npm run format` for the new test files, add a `lint` CI
+  job (`npm ci && npm run check`) and `lint` to REQUIRED in `tools/ship.mjs`, version 0.12.1, docs, records, PR.
+- **cad-8** (split `main.js`) and **cad-9** (split `hud.js`): branches `cad-8-split-main` and `cad-9-split-hud`,
+  worktrees of the same names, both built on `fd61cd2`. Specs are committed there. Running as workflow
+  `wf_14dd3ef8-1a2`: author, then a fresh reviewer that drives old and new builds side by side, then a fixer. To do
+  after: rebase on main once cad-7 is in, run the whole browser suite, add the new files to `sw.js`, versions 0.12.2
+  and 0.12.3, one PR at a time.
 
 ## Next
-1. cad-7: format `dist/src` mechanically (syntax-identical, verified), prettier as dev tooling.
-2. cad-8, cad-9: split `main.js` and `hud.js` into modules, no behaviour change. In parallel.
-3. Slice 1: performance (measure first: picking, `sync()`, history snapshots), then raise the cap.
-4. Then: 2 project library ∥ 3 geometry masks ∥ 6 view; 3 parts; 4 ∥ 5 ∥ 8; 7; 9 on a branch; 10.
+1. Slice 1: performance (measure first: picking, `sync()`, history snapshots), then raise the cap.
+2. Then: 2 project library ∥ 3 geometry masks ∥ 6 view; 3 parts; 4 ∥ 5 ∥ 8; 7; 9 on a branch; 10.
 
 ## How this session works
 - Branch per PR, squash-merged into `main` by the integrator only. PRs target `zacker3310/bricklab` explicitly; never the
   upstream repo (`swiftugandan/bricklab`).
-- Merge gate: unit CI, browser CI and the Vercel preview all green on the PR's head commit.
-- After merge: confirm the version in production (`/studio/sw.js`), then run `@smoke` against production.
+- Merge gate: `node tools/ship.mjs merge <pr>`. It merges only when unit CI, browser CI and the Vercel preview are green
+  on the head commit and the branch contains main, and it merges exactly that commit.
+- After merge: `node tools/ship.mjs live` (every file in `dist/` equals what production serves), then
+  `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`.
 - Every PR that changes `dist/` bumps the version (package.json and `sw.js` VERSION) so "live" is checkable.
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).
@@ -37,6 +52,16 @@ Last updated: 2026-12-24
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every
   parallel change conflict and every review diff unreadable.
+- **ESLint with four rules** (cad-7): no undefined names, no unused variables, no writes to imports or constants. With no
+  bundler and no type checker, nothing else notices a missing import until the line that uses it runs.
+- **Splits are proven, not argued.** `tools/moved.mjs` compares syntax trees: every function, method and top-level
+  statement exists once with the same body, shared variables may move into one named object, and the entry runs the old
+  statements in the old order. Reviewers also drive the old and new builds side by side and compare diagnostics.
+- **HUD methods stay methods.** cad-9 moves them out as functions that still use `this`, attached by name. Bodies do not
+  change, so the move is provable. Turning them into functions that take the HUD is a later, separate change.
+- **No branch protection changes.** The gate is `tools/ship.mjs`, in the repository, not a setting on GitHub.
+- **Dev dependencies added (flagged):** `@playwright/test`, `prettier`, `eslint`, `globals`, `acorn`, `eslint-scope`. None
+  ships to the studio; `tests/tooling.test.js` keeps `npm test` free of them.
 
 ## Known issues (found by the audit; each gets a test before its fix)
 - README claims every phone target is at least 44 px. In the code, catalog tabs are 40 px tall, swatches in the landscape
