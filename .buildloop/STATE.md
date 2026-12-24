@@ -27,9 +27,21 @@ Last updated: 2026-12-24
   after: rebase on main once cad-7 is in, run the whole browser suite, add the new files to `sw.js`, versions 0.12.2
   and 0.12.3, one PR at a time.
 
+- **cad-12** (slice 2, first step: the library's storage core, IndexedDB adapter and share-link codec, no interface,
+  nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Running as
+  workflow `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
+  step. cad-10 and cad-11 are reserved for slice 1.
+- **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
+  (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
+  red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`: copy
+  `geometry-final.md` and `ldraw-research.md` into the slice 3 branch before the scratchpad is lost.
+
 ## Next
-1. Slice 1: performance (measure first: picking, `sync()`, history snapshots), then raise the cap.
-2. Then: 2 project library ∥ 3 geometry masks ∥ 6 view; 3 parts; 4 ∥ 5 ∥ 8; 7; 9 on a branch; 10.
+1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
+   path and history snapshots, measured against the cad-6 baseline; then raise the cap to what the numbers support.
+2. Slice 2: wire the library in (autosave to IndexedDB, migration, mirror to the old key), then its interface, versions
+   and share links, one PR each.
+3. Then: 3 geometry masks ∥ 6 view; 3 parts; 4 ∥ 5 ∥ 8; 7; 9 on a branch; 10.
 
 ## How this session works
 - Branch per PR, squash-merged into `main` by the integrator only. PRs target `zacker3310/bricklab` explicitly; never the
@@ -60,6 +72,12 @@ Last updated: 2026-12-24
 - **HUD methods stay methods.** cad-9 moves them out as functions that still use `this`, attached by name. Bodies do not
   change, so the move is provable. Turning them into functions that take the HUD is a later, separate change.
 - **No branch protection changes.** The gate is `tools/ship.mjs`, in the repository, not a setting on GitHub.
+- **The old storage key keeps working.** The library never deletes `bricklab.project.v1`, and the studio will keep
+  mirroring the current project into it, so a revert to an older version shows the latest work, not the build as it was
+  on migration day. Text in that key that the library did not write (an older version edited it after a revert) is
+  adopted as a new project, so neither copy is lost.
+- **A share link is hostile input.** Decoding validates everything, stops inflating at 2 MB and opens the build as a new
+  project, never over the current one.
 - **Dev dependencies added (flagged):** `@playwright/test`, `prettier`, `eslint`, `globals`, `acorn`, `eslint-scope`. None
   ships to the studio; `tests/tooling.test.js` keeps `npm test` free of them.
 
