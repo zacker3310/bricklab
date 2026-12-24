@@ -832,3 +832,27 @@ That is main's own copy of the checker, the hardened one, exit 0.
 
 Not run on this copy before the pull request: any browser. The whole browser suite runs on it in CI, and passed on
 the same code stacked with the other split (PR #2, run 51672913737, 450 tests).
+
+### Added at integration: the checker was blind to a dropped `await`
+
+The fresh reviewer planted 24 mistakes in the split and ran the checker on each. One got through without a word: the
+`await` in front of `startRenderer()` in the entry, dropped. Everything after it in `main.js` would then run before the
+renderer was ready. The split as written keeps the `await`, and the browser suite would not have started with it gone,
+but the tool that is offered as the proof said "Nothing changed that this can see".
+
+`tools/moved.mjs` now holds a wrapper to this: one that waits (`await` in its own body) is called as `await wrapper();`
+at the entry's top level, and no other is; an async wrapper with nothing to wait for is refused. The self-test was
+written first and seen failing (23 of 24), then passing (24 of 24).
+
+```
+$ node tools/moved.mjs --old git:origin/main:dist/src/main.js --entry dist/src/main.js --new dist/src/studio/*.js --shared session --pure Model
+functions and methods in the old file: 65, moved unchanged: 65
+other statements in the old file: 64, found unchanged: 64
+Nothing changed that this can see.                                   # exit 0, the split as it is
+...
+  wrapper startRenderer() waits, and the entry does not wait for it   # exit 1, with the await dropped
+```
+
+Other mistakes the reviewer planted are listed by the checker "for a person to read" without failing the run (a wrapper
+called from another wrapper, an extra listener inside a wrapper, `if (true) wrapper()`). Those lines were read for
+this split, and none of them is in it. They remain things a person has to read.
