@@ -57,6 +57,31 @@ function refusals(suite) {
   return problems;
 }
 
+// Deals the tests to `total` shards, as [{ keys, seconds }]: the longest test first, each to the shard that is lightest
+// so far, and to the first of them when several are. Tests that took the same time go in the order of their keys
+// compared as plain strings, so every machine makes the same plan whatever order it met the tests in. `seconds` is
+// e2e/durations.json. A test it does not know counts as the median of those it does, and a time for a test that no
+// longer exists is never looked at.
+export function assign(suite, seconds, total) {
+  const known = suite
+    .map((test) => seconds[test.key])
+    .filter((time) => time !== undefined)
+    .sort((a, b) => a - b);
+  const middle = known.length >> 1;
+  // With nothing recorded every test counts the same, and the shards fill by count.
+  const median = !known.length ? 1 : known.length % 2 ? known[middle] : (known[middle - 1] + known[middle]) / 2;
+  const longestFirst = suite
+    .map((test) => ({ key: test.key, seconds: seconds[test.key] ?? median }))
+    .sort((a, b) => b.seconds - a.seconds || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const shards = Array.from({ length: total }, () => ({ keys: [], seconds: 0 }));
+  for (const test of longestFirst) {
+    const lightest = shards.reduce((least, shard) => (shard.seconds < least.seconds ? shard : least));
+    lightest.keys.push(test.key);
+    lightest.seconds += test.seconds;
+  }
+  return shards;
+}
+
 // The plan for `total` shards. It throws rather than hand back lists that leave a test out.
 export function plan(list, seconds, total) {
   const problems = list.errors.map((error) => `Playwright could not list the suite: ${error.message}`);
