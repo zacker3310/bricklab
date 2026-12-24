@@ -274,6 +274,8 @@ test('arrow keys nudge the selection one stud the way they point on screen, and 
 test('arrow keys follow the camera: after each quarter-turn orbit they nudge along a different axis', async ({
   studio,
 }) => {
+  // Four orbits, each a few dozen drawn frames. In software on CI that once took just over the three minutes allowed.
+  test.slow();
   await openWithMove(studio, [a]);
   await clickPiece(studio, a);
   const { height } = studio.viewport();

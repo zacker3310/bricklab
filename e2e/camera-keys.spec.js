@@ -3,7 +3,7 @@
 //
 // The camera is checked by the numbers diagnostics reports: where it stands and the point it looks at. A new studio
 // looks at (0, 2.2, 0) from (34, 30, 42).
-import { test, expect, project, shape, COLOR } from './support/studio.js';
+import { test, expect, project, shape, COLOR, GLIDE } from './support/studio.js';
 import {
   CATALOG,
   FRONT,
@@ -128,6 +128,8 @@ test('F brings the default view back after orbiting, panning and zooming', async
 // Mouse: orbit, pan and zoom
 
 test('a right-drag orbits: the camera swings round the build and its target stays put', async ({ studio }) => {
+  // The glide after the drag is dozens of drawn frames, which CI draws in software.
+  test.slow();
   await studio.open();
   // The drag starts on a brick, where a right-click would open the piece's wheel.
   await place(studio, 2, 0, 1);
@@ -159,6 +161,8 @@ test('orbiting stops straight above the build, and just above the plate on the w
 });
 
 test('a left-drag pans: the build follows the pointer and nothing is placed', async ({ studio }) => {
+  // The glide after the drag is dozens of drawn frames, which CI draws in software.
+  test.slow();
   await studio.open();
   const viewport = studio.viewport();
   const by = { x: Math.round(viewport.width / 8), y: -Math.round(viewport.height / 10) };
@@ -176,7 +180,7 @@ test('a left-drag pans: the build follows the pointer and nothing is placed', as
     };
   };
   // The glide after the drag is counted in drawn frames, so a busy machine needs longer for it.
-  await expect.poll(seen, { message: 'the pan to finish', timeout: 30_000 }).toEqual({
+  await expect.poll(seen, { message: 'the pan to finish', timeout: GLIDE }).toEqual({
     moved: by,
     offset: HOME.position.map((value, i) => Number((value - HOME.target[i]).toFixed(3))),
   });

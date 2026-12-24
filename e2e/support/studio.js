@@ -12,6 +12,9 @@ const FOV = 38;
 // The piece wheel's slots, clockwise from the top. Mirrors SLOTS in dist/src/wheel.js.
 export const SLOTS = ['raise', 'paint', 'rotate', 'copy', 'lower', 'delete', 'move', 'use'];
 export const STORAGE = 'bricklab.project.v1';
+// How long to wait for the camera to stop gliding. A glide is a number of drawn frames, not of seconds, and CI draws in
+// software at a few frames a second, so the same glide that takes a second on a GPU takes most of a minute there.
+export const GLIDE = process.env.CI ? 120_000 : 30_000;
 export const SETTINGS = 'bricklab.settings.v1';
 // The catalog's colours by name. Mirrors COLORS in dist/src/model.js.
 export const COLOR = {

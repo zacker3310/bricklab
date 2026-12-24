@@ -1,6 +1,6 @@
 // Helpers for the Build tool and camera tests: what the shared driver in studio.js does not offer yet. Like the driver,
 // they send real input and read diagnostics, and never reach into the studio.
-import { expect, shape, project, UNIT, COLOR } from './studio.js';
+import { expect, shape, project, UNIT, COLOR, GLIDE } from './studio.js';
 
 // The view a new studio opens with, and the two others the View button visits. Mirrors home() in dist/src/scene.js.
 export const HOME = { position: [34, 30, 42], target: [0, 2.2, 0] };
@@ -208,7 +208,7 @@ export async function expectCamera(studio, expected, message = 'the camera to ar
     };
   };
   const arrived = { position: expected.position, target: expected.target };
-  await expect.poll(seen, { message, timeout: 30_000 }).toEqual(arrived);
+  await expect.poll(seen, { message, timeout: GLIDE }).toEqual(arrived);
 }
 
 // Takes pictures with `shot` until two in a row are identical, so the returned one shows a finished frame.

@@ -27,7 +27,9 @@ export default defineConfig({
   forbidOnly: ci,
   // No retries: a test that only passes the second time is a bug in the test or the studio, and should say so.
   retries: 0,
-  workers: Number(process.env.E2E_WORKERS || (ci ? 2 : 4)),
+  // One test at a time on a CI machine: it draws in software on four cores, and two tests sharing them ran orbits
+  // past their time limits. CI runs more shards instead.
+  workers: Number(process.env.E2E_WORKERS || (ci ? 1 : 4)),
   timeout: ci ? 180_000 : 60_000,
   // The JSON report says which baseline each failed picture belongs to; tools/baselines.mjs reads it.
   reporter: ci
