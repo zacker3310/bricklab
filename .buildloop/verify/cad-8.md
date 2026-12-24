@@ -808,3 +808,27 @@ the fourth were seen in the pictures.
 - In the comparison of diagnostics, `frames`, `lastSubmissionMs`, `drawCalls` and `triangles` are left out because
   they follow the clock, and so is the toast's Undo button while it is up.
 - A reviewer other than the two authors.
+
+## At integration
+
+By the integrator, 2026-12-24, on a copy of the branch rebased onto main at 0.12.1 (`0f6089d`, the squash of the format
+branch this one was cut from; `git diff fd61cd2 origin/main -- dist/src/main.js` prints nothing, so main's file is the
+file the author split).
+
+```
+$ node tools/moved.mjs --old git:origin/main:dist/src/main.js --entry dist/src/main.js --new dist/src/studio/*.js --shared session --pure Model
+functions and methods in the old file: 65, moved unchanged: 65
+other statements in the old file: 64, found unchanged: 64
+...
+Nothing changed that this can see.
+```
+
+That is main's own copy of the checker, the hardened one, exit 0.
+
+- `dist/sw.js` lists the 22 paths under `src/studio/` and says 0.12.2, as do `package.json` and the lock file.
+- `node --test tests/*.test.js`: 226 of 226, the service worker's list among them.
+- `npm run check`: lint and format clean, 23 of 23 tool tests.
+- README and `docs/ENGINEERING.md` name the entry and the 22 modules.
+
+Not run on this copy before the pull request: any browser. The whole browser suite runs on it in CI, and passed on
+the same code stacked with the other split (PR #2, run 51672913737, 450 tests).
