@@ -314,6 +314,29 @@ test('Enter on Workshop settings opens them', async ({ studio }) => {
   expect(said.rest.slice(0, SETTINGS_NOTE.length)).toBe(SETTINGS_NOTE);
 });
 
+test('the palette opens Design, Check, Parts, My builds, Help and Steps by name', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  const panels = [
+    ['parameters', 'Parameters and patterns', 'design'],
+    ['check', 'Check the build', 'check'],
+    ['parts list', 'Parts list', 'parts'],
+    ['my builds', 'My builds', 'projects'],
+    ['help', 'Help', 'help'],
+  ];
+  for (const [text, command, modal] of panels) {
+    await run(studio, text, command);
+    await studio.until((d) => d.modal === modal, `${command} to open`);
+    await studio.press('Escape');
+    await studio.until((d) => d.modal === null, `${command} to close`);
+  }
+  // Steps is not a dialog: the build starts playing back, and its three bricks all go down in the first step.
+  await run(studio, 'instructions', 'Step through instructions');
+  const playing = await studio.until((d) => d.steps !== null, 'Steps to open');
+  expect(playing.steps).toEqual({ i: 0, n: 1 });
+  expect(playing.modal).toBeNull();
+  expect(playing.project).toEqual(TRIO);
+});
+
 test('the arrow keys choose a command in the palette, and wrap around at the ends', async ({ studio, page }) => {
   await studio.open();
   await search(studio, 'view');
