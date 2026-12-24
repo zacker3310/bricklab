@@ -1,10 +1,10 @@
 // Steps: the build as instructions. The studio works out an order from what holds what up and plays it back a step at
 // a time, drawing only what has been built so far, and lays the same steps out as pages to print.
 import { expect, shape, COLOR } from './support/studio.js';
+import { HOME, expectCamera } from './support/build.js';
+import { piece, build } from './support/phone.js';
 import {
   test,
-  piece,
-  projectFile,
   openBuild,
   zoneIds,
   textShown,
@@ -14,6 +14,7 @@ import {
   shows,
   colourShown,
   printedPages,
+  printedTitle,
 } from './support/panels.js';
 
 // The Sunshine studio starter under My builds: 157 pieces, which the step order turns into 31 steps.
@@ -21,7 +22,7 @@ const SUNSHINE = { id: 'starter:studio', pieces: 157, steps: 31 };
 
 // A stair with one course to a step: two coral bricks side by side, a sunflower brick on the left one and a leaf plate
 // on top of that.
-const STAIR = projectFile('Stair', [
+const STAIR = build('Stair', [
   piece('base-left', 'b22', -2, 0, -1, COLOR.coral),
   piece('base-right', 'b22', 0, 0, -1, COLOR.coral),
   piece('middle', 'b22', -2, 3, -1, COLOR.sunflower),
@@ -36,7 +37,8 @@ const COURSES = [
   { at: [-1, 7, 0], color: COLOR.leaf },
 ];
 
-// Where those points are on screen. Steps leaves the camera alone, so they hold for a whole test.
+// Where those points are on screen. Steps leaves the camera alone, so a test works them out once, before it opens
+// Steps, and they hold for the rest of it.
 async function coursePoints(studio) {
   const points = [];
   for (const course of COURSES) {
@@ -46,16 +48,16 @@ async function coursePoints(studio) {
   return points;
 }
 
-// Which courses of the stair are drawn right now. Diagnostics does not report what Steps hides, so this looks.
-async function coursesDrawn(studio) {
-  const points = await coursePoints(studio);
+// Which courses of the stair are drawn right now. Diagnostics does not report what Steps hides (its visOff counts
+// only what the Move tool has hidden), so this looks.
+async function coursesDrawn(studio, points) {
   const shot = await picture(studio.page);
   return COURSES.map((course, i) => shows(shot.at(points[i].x, points[i].y), course.color));
 }
 
 // Three bricks on the plate, one azure and two coral, and a leaf plate on one of them. Everything on the plate goes
 // down in the first step, the azure brick first because the step order puts like with like; the plate is the second.
-const MIXED = projectFile('Mixed', [
+const MIXED = build('Mixed', [
   piece('odd', 'b22', -6, 0, 0, COLOR.azure),
   piece('twin-left', 'b22', -2, 0, 0, COLOR.coral),
   piece('twin-right', 'b22', 2, 0, 0, COLOR.coral),
@@ -104,6 +106,8 @@ async function countPrints(page) {
 const printsAsked = (page) => page.evaluate(() => window.printsAsked || 0);
 
 test('Steps opens the Sunshine studio at step 1 of 31 and the arrow keys walk through it', async ({ studio }) => {
+  // Some forty key presses on a build of 157 pieces, with the bar read after each.
+  test.slow();
   await studio.open();
   await openBuild(studio, SUNSHINE.id, SUNSHINE.pieces);
   const opened = await openSteps(studio);
@@ -135,6 +139,8 @@ test('Steps opens the Sunshine studio at step 1 of 31 and the arrow keys walk th
 });
 
 test('the Steps buttons go forward and back, and each one is disabled at its end', async ({ studio }) => {
+  // Thirty-odd clicks on a build of 157 pieces.
+  test.slow();
   await studio.open();
   await openBuild(studio, SUNSHINE.id, SUNSHINE.pieces);
   await openSteps(studio);
@@ -174,18 +180,25 @@ test('the Steps buttons go forward and back, and each one is disabled at its end
 
 test('Steps draws only what has been built so far', async ({ studio }) => {
   await studio.open({ project: STAIR });
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, true]);
+  const points = await coursePoints(studio);
+  const drawn = () => coursesDrawn(studio, points);
+  await expect.poll(drawn).toEqual([true, true, true]);
 
   expect((await openSteps(studio)).steps).toEqual({ i: 0, n: 3 });
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, false, false]);
+  await expect.poll(drawn).toEqual([true, false, false]);
   await studio.press('ArrowRight');
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, false]);
+  await expect.poll(drawn).toEqual([true, true, false]);
   await studio.press('ArrowRight');
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, true]);
+  await expect.poll(drawn).toEqual([true, true, true]);
   // Going back takes the later courses away again.
   await studio.press('ArrowLeft');
   await studio.press('ArrowLeft');
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, false, false]);
+  await expect.poll(drawn).toEqual([true, false, false]);
+  // Hiding pieces is all Steps does to them: none is moved, removed or marked hidden the way the Move tool hides.
+  const d = await studio.diag();
+  expect(d.project).toEqual(STAIR);
+  expect(d.visOff).toBe(0);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
 });
 
 test('the Steps bar shows the pieces each step adds, and how many', async ({ studio }) => {
@@ -208,25 +221,29 @@ test('the Steps bar shows the pieces each step adds, and how many', async ({ stu
 test('Done and Esc leave Steps and bring the whole build back', async ({ studio }) => {
   await studio.open({ project: STAIR });
   const controls = ['steps:prev', 'steps:next', 'steps:close', 'steps:print'];
+  const points = await coursePoints(studio);
+  const drawn = () => coursesDrawn(studio, points);
 
   const playing = await openSteps(studio);
   expect(zoneIds(playing)).toEqual(expect.arrayContaining(controls));
   expect(await textShown(studio)).toContain(HINT);
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, false, false]);
+  await expect.poll(drawn).toEqual([true, false, false]);
   await studio.click('steps:close');
   const done = await studio.until((d) => d.steps === null, 'Done to leave Steps');
   for (const id of controls) expect(zoneIds(done)).not.toContain(id);
   expect(await textShown(studio)).not.toContain(HINT);
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, true]);
+  await expect.poll(drawn).toEqual([true, true, true]);
 
   await openSteps(studio);
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, false, false]);
+  await expect.poll(drawn).toEqual([true, false, false]);
   await studio.press('Escape');
-  const escaped = await studio.diag();
-  expect(escaped.steps).toBeNull();
+  const escaped = await studio.until((d) => d.steps === null, 'Esc to leave Steps');
   for (const id of controls) expect(zoneIds(escaped)).not.toContain(id);
   expect(await textShown(studio)).not.toContain(HINT);
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, true]);
+  await expect.poll(drawn).toEqual([true, true, true]);
+  // Leaving is not an edit.
+  expect(escaped.project).toEqual(STAIR);
+  expect(escaped.history).toEqual({ undo: 0, redo: 0 });
 });
 
 test('while Steps is open, clicks on the build and the editing keys change nothing', async ({ studio }) => {
@@ -282,6 +299,29 @@ test('an edit made from the toolbar leaves Steps, and so does picking a tool', a
   expect(picked.steps).toBeNull();
 });
 
+test('while Steps is open the build can still be orbited, and F brings the default view back', async ({ studio }) => {
+  // The glide after the drag is dozens of drawn frames, which CI draws in software.
+  test.slow();
+  await studio.open({ project: STAIR });
+  // The drag starts on the base, where a right-click would open the piece's wheel if Steps were closed.
+  const from = await studio.worldPoint(1, 1.5, 1);
+  await openSteps(studio);
+  await studio.press('ArrowRight');
+
+  // A quarter of the window's height sideways is a quarter turn about the vertical axis.
+  await studio.drag(from, { x: from.x + studio.viewport().height / 4, y: from.y }, { button: 'right' });
+  await expectCamera(studio, { position: [-42, 30, 34], target: HOME.target });
+  const turned = await studio.settled();
+  expect(turned.steps).toEqual({ i: 1, n: 3 });
+  expect(turned.wheel).toBeNull();
+
+  await studio.press('f');
+  await expectCamera(studio, HOME);
+  const back = await studio.diag();
+  expect(back.steps).toEqual({ i: 1, n: 3 });
+  expect(back.project).toEqual(STAIR);
+});
+
 test('Steps has nothing to open on an empty plate, and says so', async ({ studio }) => {
   await studio.open();
   await studio.click('steps:open');
@@ -302,6 +342,7 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
 
   const pages = await printedPages(page, points);
   await expect.poll(() => printsAsked(page)).toBe(1);
+  expect(await printedTitle(page)).toBe('Stair: instructions');
   expect(pages.map(({ heading, summary, parts }) => ({ heading, summary, parts }))).toEqual([
     {
       heading: 'Stair',
@@ -333,10 +374,12 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   // Laying the pages out leaves playback on the step it was at.
   expect((await studio.diag()).steps).toEqual({ i: 1, n: 3 });
   expect((await barSays(studio)).title).toBe('Step 2 of 3');
-  await expect.poll(() => coursesDrawn(studio)).toEqual([true, true, false]);
+  await expect.poll(() => coursesDrawn(studio, points)).toEqual([true, true, false]);
 });
 
 test('Print covers the whole Sunshine studio: 157 pieces over 31 steps', async ({ studio, page }) => {
+  // The studio draws the build 31 times over to make the pictures.
+  test.slow();
   await countPrints(page);
   await studio.open();
   await openBuild(studio, SUNSHINE.id, SUNSHINE.pieces);
@@ -347,6 +390,7 @@ test('Print covers the whole Sunshine studio: 157 pieces over 31 steps', async (
   await expect.poll(() => printsAsked(page)).toBe(1);
   const quantity = (parts) => parts.reduce((total, line) => total + Number(line.split(' × ')[0]), 0);
   const [cover, ...steps] = pages;
+  expect(await printedTitle(page)).toBe('Sunshine studio: instructions');
   expect(cover.heading).toBe('Sunshine studio');
   expect(cover.summary).toBe('157 pieces in 31 steps');
   expect(quantity(cover.parts)).toBe(SUNSHINE.pieces);

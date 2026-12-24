@@ -1,10 +1,10 @@
 // Check and Parts: what the studio can tell you about a build. Check lists what would not hold together and takes you
 // to it; Parts counts the pieces by part and colour, on screen and as a CSV file.
 import { expect, shape, COLOR } from './support/studio.js';
+import { download } from './support/files.js';
+import { piece, build } from './support/phone.js';
 import {
   test,
-  piece,
-  projectFile,
   zoneIds,
   view,
   textShown,
@@ -15,20 +15,19 @@ import {
   picture,
   colourShown,
   lit,
-  downloaded,
   fillForm,
   applyForm,
 } from './support/panels.js';
 
 // A brick on the plate, and beside it two bricks hanging in the air, one above the other.
-const FLOATING = projectFile('Floating', [
+const FLOATING = build('Floating', [
   piece('base', 'b24', 0, 0, 0, COLOR.coral),
   piece('air-low', 'b22', 6, 6, 6, COLOR.azure),
   piece('air-high', 'b22', 6, 12, 6, COLOR.azure),
 ]);
 
 // Two bricks stacked on the plate: nothing to complain about.
-const SOUND = projectFile('Sound', [
+const SOUND = build('Sound', [
   piece('lower', 'b24', 0, 0, 0, COLOR.coral),
   piece('upper', 'b24', 0, 3, 0, COLOR.azure),
 ]);
@@ -36,7 +35,7 @@ const SOUND = projectFile('Sound', [
 // One of everything Check looks for in the pieces: a floating brick, a brick resting on a smooth tile, a brick that
 // carries a load on a single stud, a long overhang, and so four structures that stand apart. The file also brings a
 // parameter that can't be worked out, which Check finds last and has to report among the facts.
-const TROUBLED = projectFile(
+const TROUBLED = build(
   'Troubled',
   [
     piece('floating', 'b11', 12, 9, 12, COLOR.azure),
@@ -54,7 +53,7 @@ const TROUBLED = projectFile(
 // A fence as a linked pattern left it: a post and two copies of it, two studs apart. The pattern steps by `pitch`,
 // which the file does not bring.
 const fencePost = (id, x) => piece(id, 'b11', x, 0, 0, COLOR.coral);
-const ORPHANED = projectFile(
+const ORPHANED = build(
   'Fence',
   [
     fencePost('post', -8),
@@ -68,7 +67,7 @@ const ORPHANED = projectFile(
 );
 
 // A smooth tile on the plate, wide enough for two small bricks to rest on.
-const TILE = projectFile('Tile', [piece('tile', 't24', 0, 0, 0, COLOR.stone)]);
+const TILE = build('Tile', [piece('tile', 't24', 0, 0, 0, COLOR.stone)]);
 
 // The marker Check draws beside each kind of finding. Mirrors SEVERITY in dist/src/hud.js.
 const MARKER = { error: '#ef6454', warning: '#f4c747', info: '#98aab8' };
@@ -145,7 +144,7 @@ const SAMPLE_ROWS = [
   ['p11', sunflower, 2],
   ['n11o', azure, 1],
 ];
-const SAMPLE = projectFile('Parts sample', scattered(SAMPLE_ROWS));
+const SAMPLE = build('Parts sample', scattered(SAMPLE_ROWS));
 
 // Eighteen rows, so three pages of eight, eight and two. The colours are dealt so that no row has the colour of the
 // row at its place on another page.
@@ -170,7 +169,7 @@ const LONG_ROWS = [
   ['t11', sunflower, 1],
 ];
 // The pieces go into the file in another order than the list's, so the order on screen is the studio's doing.
-const LONG = projectFile('Long list', scattered([...LONG_ROWS].reverse()));
+const LONG = build('Long list', scattered([...LONG_ROWS].reverse()));
 
 // What the page of Parts that is showing says: its summary, each row's part, colour and quantity, and its place among
 // the pages when there are more than one. The list is printed between the dialog's title and its Download CSV button.
@@ -193,6 +192,12 @@ async function piecesDrawn(studio) {
 }
 
 const tints = (rows) => Array.from({ length: 8 }, (_, i) => (rows[i] ? tint(rows[i][1]) : null));
+
+// Presses Download CSV and returns the file the studio hands over: its name and its text.
+async function csv(studio) {
+  const file = await download(studio, () => studio.click('parts:csv'));
+  return { name: file.name, text: file.bytes.toString('utf8') };
+}
 
 test('Check reports pieces floating in mid-air and lights its button', async ({ studio }) => {
   await studio.open({ project: FLOATING });
@@ -245,7 +250,7 @@ test('Show closes Check, selects exactly the floating pieces with the Move tool 
 test('Show brings hidden pieces back into view so that it can select them', async ({ studio }) => {
   // The same two bricks in the air, with the one on the plate well clear of them so that a click on it is not a
   // click on one of them.
-  const apart = projectFile('Apart', [piece('base', 'b24', -10, 0, 6, COLOR.coral), ...FLOATING.bricks.slice(1)]);
+  const apart = build('Apart', [piece('base', 'b24', -10, 0, 6, COLOR.coral), ...FLOATING.bricks.slice(1)]);
   await studio.open({ project: apart });
   // Isolating the brick on the plate hides the two in the air.
   await studio.press('w');
@@ -259,6 +264,22 @@ test('Show brings hidden pieces back into view so that it can select them', asyn
   const shown = await studio.until((d) => d.modal === null, 'Show to close Check');
   expect(shown.visOff).toBe(0);
   expect([...shown.sel].sort()).toEqual(['air-high', 'air-low']);
+});
+
+test('Show leaves Steps, where the pieces it points at may not be drawn yet', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  // With the Move tool already in hand, so that it is Show that leaves Steps and not the change of tool.
+  await studio.press('w');
+  await studio.click('steps:open');
+  await studio.until((d) => d.steps !== null, 'Steps to open');
+  await studio.click('check');
+  await studio.until((d) => d.modal === 'check', 'Check to open over Steps');
+  await studio.click('check:show:0');
+  const shown = await studio.until((d) => d.modal === null, 'Show to close Check');
+  expect(shown.steps).toBeNull();
+  expect(shown.tool).toBe('transform');
+  expect([...shown.sel].sort()).toEqual(['air-high', 'air-low']);
+  expect(zoneIds(shown)).not.toContain('steps:next');
 });
 
 test('Check has nothing to report on a sound build', async ({ studio }) => {
@@ -296,24 +317,24 @@ test('the Check button counts what needs a look, and leaves notes out of the cou
     for (let i = 0; i < 3; i++) await studio.press(']');
   };
   expect(await checkSays(studio, [])).toEqual(['Check']);
-  expect(await lit(studio, 'check')).toBe(false);
+  await expect.poll(() => lit(studio, 'check')).toBe(false);
 
   // A brick left in mid-air is one thing to look at, and a fact, so the button also lights up. Taking the brick back
   // takes the count away again.
   await raise();
   await studio.clickWorld(-8, 0, 8);
   expect(await checkSays(studio, ['floating', 'separate'])).toEqual(['Check 1']);
-  expect(await lit(studio, 'check')).toBe(true);
+  await expect.poll(() => lit(studio, 'check')).toBe(true);
   await studio.press('ControlOrMeta+Z');
   expect(await checkSays(studio, [])).toEqual(['Check']);
-  expect(await lit(studio, 'check')).toBe(false);
+  await expect.poll(() => lit(studio, 'check')).toBe(false);
 
   // A brick resting on the smooth tile is one thing to look at too, but a rule of thumb: the button counts it and
   // stays unlit.
   await studio.click('part:b22');
   await studio.clickWorld(1, 1, 1);
   expect(await checkSays(studio, ['loose'])).toEqual(['Check 1']);
-  expect(await lit(studio, 'check')).toBe(false);
+  await expect.poll(() => lit(studio, 'check')).toBe(false);
 
   // A second brick resting beside it joins the same finding, and a brick standing apart on the plate only adds a
   // note. Neither is counted.
@@ -335,7 +356,7 @@ test('the Check button counts what needs a look, and leaves notes out of the cou
   await raise();
   await studio.clickWorld(-8, 0, 8);
   expect(await checkSays(studio, ['floating', 'loose', 'separate'])).toEqual(['Check 2']);
-  expect(await lit(studio, 'check')).toBe(true);
+  await expect.poll(() => lit(studio, 'check')).toBe(true);
 });
 
 test('Check lists the most serious findings first and splits a long list into pages', async ({ studio }) => {
@@ -455,10 +476,10 @@ test('Parts lists each part and colour once, most used first', async ({ studio }
   await expect.poll(() => piecesDrawn(studio)).toEqual(tints(SAMPLE_ROWS));
 });
 
-test('Download CSV saves the parts list with a row for each part and colour', async ({ studio, page }) => {
+test('Download CSV saves the parts list with a row for each part and colour', async ({ studio }) => {
   await studio.open({ project: SAMPLE });
   await studio.click('parts');
-  const file = await downloaded(page, () => studio.click('parts:csv'));
+  const file = await csv(studio);
   expect(file.name).toBe('parts-sample-parts.csv');
   expect(file.text).toBe(
     [
@@ -478,7 +499,7 @@ test('Download CSV saves the parts list with a row for each part and colour', as
   expect(d.project).toEqual(SAMPLE);
 });
 
-test('a long parts list is split into pages of eight', async ({ studio, page }) => {
+test('a long parts list is split into pages of eight', async ({ studio }) => {
   await studio.open({ project: LONG });
   await studio.click('parts');
   const open = await studio.until((d) => d.modal === 'parts', 'Parts to open');
@@ -508,7 +529,7 @@ test('a long parts list is split into pages of eight', async ({ studio, page }) 
   await shows(1);
 
   // The file has every row in the same order, whichever page is showing. None of these names needs quoting.
-  const file = await downloaded(page, () => studio.click('parts:csv'));
+  const file = await csv(studio);
   const line = ([part, color, quantity]) => [part, NAME[part], colourName(color), color, quantity].join(',');
   expect(file.text.trimEnd().split('\r\n').slice(1)).toEqual(LONG_ROWS.map(line));
 

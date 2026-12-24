@@ -1,14 +1,16 @@
-// Helpers for the panel tests (Steps, Check, Parts, Design, the command palette, Workshop settings and Help) that the
-// shared driver does not have yet. Like the driver, nothing here changes the studio behind its back: the helpers write
-// project files to seed, work the studio's few real HTML controls the way a person would, and read what is on screen.
-import { inflateSync } from 'node:zlib';
-import { readFile } from 'node:fs/promises';
-import { test as base, expect, SETTINGS } from './studio.js';
+// Helpers for the panel tests (Steps, Check, Parts, Design, the command palette, Workshop settings and Help) that
+// neither the shared driver nor another area's helpers have yet. Like the driver, nothing here changes the studio
+// behind its back: the helpers work the studio's few real HTML controls the way a person would, and read what is on
+// screen.
+import { test as base, expect } from './studio.js';
+import { decodePng } from './files.js';
 
 // The studio prints its own lettering, and diagnostics does not repeat it. But before the renderer draws a frame of
 // the interface it measures every label in it, in the order they are laid out, and that can be listened to. Like the
 // stub that stands in for the printer this goes in before the studio loads, and it changes nothing: every call is
 // passed straight on. A frame's labels are measured in one go, so a new list starts whenever the last one has ended.
+// The recorders in files.js, move.js and wheel.js listen to the printing instead, which the studio does once for each
+// text; this one hears a label every time it is drawn, so it can say what is on screen now and what no longer is.
 function listenForText() {
   const measure = CanvasRenderingContext2D.prototype.measureText;
   let measuring = false;
@@ -72,15 +74,6 @@ export function after(labels, heading, end = null) {
 // Which page of a long list an open dialog is on, as it prints it between its Back and More buttons: "2 of 3".
 export const pageShown = async (studio) => after(await textShown(studio), 'Back', 'More').join(' ');
 
-// A piece as a project file stores it. Ids only have to be unique within the file.
-export const piece = (id, part, x, y, z, color, r = 0) => ({ id, part, x, y, z, r, color });
-
-// A project file as the studio saves it, for seeding device storage. `more` adds parameters, features or assemblies,
-// which make the file version 2.
-export function projectFile(name, bricks, more = {}) {
-  return { format: 'bricklab', version: Object.keys(more).length ? 2 : 1, name, bricks, ...more };
-}
-
 // Opens one of the builds under My builds and waits for its pieces to be on the plate.
 export async function openBuild(studio, id, pieces) {
   await studio.click('projects');
@@ -89,17 +82,6 @@ export async function openBuild(studio, id, pieces) {
 }
 
 export const zoneIds = (d) => d.zones.map((zone) => zone.id);
-
-// Workshop settings as this device remembers them, or null before anything was saved.
-export function deviceSettings(page) {
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), SETTINGS);
-}
-
-// Runs `trigger` and returns the file the studio hands to the browser: its name and its text.
-export async function downloaded(page, trigger) {
-  const [download] = await Promise.all([page.waitForEvent('download'), trigger()]);
-  return { name: download.suggestedFilename(), text: await readFile(await download.path(), 'utf8') };
-}
 
 // How far the camera is from what it looks at, and in which direction it sits.
 export function view(camera) {
@@ -154,11 +136,20 @@ export const paletteInput = (page) => palette(page).locator('input');
 export const commands = (page) => palette(page).locator('li[role=option] span');
 export const highlighted = (page) => palette(page).locator('li[aria-selected=true] span');
 
+const printFrame = (page) => page.frameLocator('iframe[title="Printable instructions"]');
+
+// The title of the printable instructions, which a browser puts at the head of each sheet and offers as a file name.
+export function printedTitle(page) {
+  return printFrame(page)
+    .locator('body')
+    .evaluate((body) => body.ownerDocument.title);
+}
+
 // The printable instructions the studio lays out in a hidden frame, one entry per page. Every picture has to decode;
 // it comes back as its type, its size, a digest of its data (enough to tell two pictures apart) and its colour at each
 // of `points`. The pictures are of the studio's window, so the points are positions in that window, in CSS pixels.
 export async function printedPages(page, points = []) {
-  const frame = page.frameLocator('iframe[title="Printable instructions"]');
+  const frame = printFrame(page);
   await frame.locator('section').first().waitFor({ state: 'attached' });
   return frame.locator('body').evaluate(
     async (body, { points, across }) => {
@@ -209,64 +200,14 @@ export async function dialogBox(studio) {
   return { x: close.x + 50 - width, y, width, height: viewport.height - 2 * y };
 }
 
-// Turns a PNG from page.screenshot() (8-bit RGB or RGBA, not interlaced) into raw pixels.
-function decodePng(buffer) {
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let channels = 0;
-  const chunks = [];
-  while (offset < buffer.length) {
-    const length = buffer.readUInt32BE(offset);
-    const type = buffer.toString('latin1', offset + 4, offset + 8);
-    const body = buffer.subarray(offset + 8, offset + 8 + length);
-    if (type === 'IHDR') {
-      width = body.readUInt32BE(0);
-      height = body.readUInt32BE(4);
-      if (body[8] !== 8 || (body[9] !== 2 && body[9] !== 6) || body[12] !== 0) throw new Error('Unsupported PNG');
-      channels = body[9] === 6 ? 4 : 3;
-    } else if (type === 'IDAT') chunks.push(body);
-    offset += 12 + length;
-  }
-  const raw = inflateSync(Buffer.concat(chunks));
-  const stride = width * channels;
-  const pixels = Buffer.alloc(stride * height);
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let i = 0; i < stride; i++) {
-      const left = i >= channels ? pixels[y * stride + i - channels] : 0;
-      const up = y ? pixels[(y - 1) * stride + i] : 0;
-      const corner = y && i >= channels ? pixels[(y - 1) * stride + i - channels] : 0;
-      let predicted = 0;
-      if (filter === 1) predicted = left;
-      else if (filter === 2) predicted = up;
-      else if (filter === 3) predicted = (left + up) >> 1;
-      else if (filter === 4) {
-        const estimate = left + up - corner;
-        const a = Math.abs(estimate - left);
-        const b = Math.abs(estimate - up);
-        const c = Math.abs(estimate - corner);
-        predicted = a <= b && a <= c ? left : b <= c ? up : corner;
-      }
-      pixels[y * stride + i] = (line[i] + predicted) & 255;
-    }
-  }
-  return { width, height, channels, pixels };
-}
-
 // What is on screen right now, as pixels. Diagnostics describes the document and the controls but not what the renderer
 // drew, so this is how a test sees that a piece or a marker is (or is not) shown, and in which colour. Positions are
 // CSS pixels and colours are [red, green, blue].
 export async function picture(page) {
   const image = decodePng(await page.screenshot());
   const scale = image.width / page.viewportSize().width;
-  const pixel = (px, py) => {
-    const x = Math.min(image.width - 1, Math.max(0, px));
-    const y = Math.min(image.height - 1, Math.max(0, py));
-    const i = (y * image.width + x) * image.channels;
-    return [image.pixels[i], image.pixels[i + 1], image.pixels[i + 2]];
-  };
+  const clamp = (value, most) => Math.min(most, Math.max(0, value));
+  const pixel = (x, y) => image.at(clamp(x, image.width - 1), clamp(y, image.height - 1));
   return {
     // The average colour of the 3 x 3 block around a point.
     at(x, y) {
@@ -319,7 +260,7 @@ export function shows(rgb, hex) {
 
 // Whether a button is drawn switched on, which the studio does by filling it with its yellow: the Check button while
 // the build has a problem that is a fact, a Workshop settings switch that is on. The point looked at is on the
-// button's face, left of its label.
+// button's face, left of its label. Poll it: the picture is of the frame on screen, which may be a frame behind.
 export async function lit(studio, id) {
   const zone = await studio.zone(id);
   const shot = await picture(studio.page);
