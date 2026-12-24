@@ -61,3 +61,9 @@ test('every this.name(...) call in the HUD sources names a function on HUD.proto
 test('HUD.prototype has exactly the methods the class had as a single file', () => {
   assert.deepEqual(Object.getOwnPropertyNames(HUD.prototype).sort(), METHODS.toSorted());
 });
+
+// A method attached under another method's name (sheet: menu) would pass both tests above and draw the wrong thing.
+test('every HUD method is the function of its own name', () => {
+  for (const name of METHODS.slice(1))
+    assert.equal(HUD.prototype[name].name, name, `HUD.prototype.${name} is the function ${HUD.prototype[name].name}`);
+});

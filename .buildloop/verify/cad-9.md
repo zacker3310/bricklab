@@ -384,3 +384,18 @@ That is main's own copy of the checker, the hardened one, exit 0.
 Not run on this copy before the pull request: any browser. The whole browser suite runs on it in CI, and passed on
 the same code stacked with the other split (PR #2, run 51672913737, 450 tests; and again under four more branches,
 PR #5, run 51685031217).
+
+### Added at integration: a method attached under another's name
+
+The fresh reviewer planted twelve mistakes in the split. One got past both copies of the move checker, the test and
+the linter: two methods attached under each other's names (`sheet: menu, menu: sheet`). Its own side by side fuzz saw
+it (75 of 800 states drew differently), so the split as written is not affected, but nothing in the repository would
+have said so. `tests/hud.test.js` now has a third test, that every HUD method is the function of its own name.
+
+```
+$ node --test tests/hud.test.js                 # as the branch stands
+ℹ tests 3  ℹ pass 3  ℹ fail 0
+$ node --test tests/hud.test.js                 # with sheet and menu attached under each other's names
+✖ every HUD method is the function of its own name
+ℹ tests 3  ℹ pass 2  ℹ fail 1
+```
