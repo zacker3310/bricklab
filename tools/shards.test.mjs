@@ -3,7 +3,7 @@
 // Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assign, compare, holes, plan, tests } from './shards.mjs';
+import { assign, compare, durations, holes, plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
 // suite, a describe block is a suite inside it, and a spec holds one test for each project that runs it.
@@ -502,4 +502,76 @@ test('check catches a test that ran twice', () => {
     ]),
   );
   assert.deepEqual(compare(listFile(k('a'), k('b')), report), { missing: [], extra: [], twice: [k('a')] });
+});
+
+test('record writes one line a test, sorted by key, in seconds to one decimal', () => {
+  // Two shards of CI run 51679187076, with the times it reported in milliseconds, and a test that was switched off.
+  const early = list(
+    file(
+      'phone.spec.js',
+      [],
+      [block('layout', [reported('upright the controls are a top bar', ran('phone-landscape', 1888))])],
+    ),
+    file('build.spec.js', [reported('undo reaches back 80 steps and no further', ran('desktop', 164864))]),
+  );
+  const late = list(
+    file('build.spec.js', [
+      reported('a click between studs', ran('desktop', 10893)),
+      reported('not yet', ran('desktop', 0, 'skipped')),
+      // Named by the report and never reached: no time is known for it, so none is written.
+      spec('cut short', 'desktop'),
+    ]),
+  );
+  assert.equal(
+    durations([early, late]),
+    [
+      '{',
+      '  "[desktop] › build.spec.js › a click between studs": 10.9,',
+      '  "[desktop] › build.spec.js › not yet": 0.0,',
+      '  "[desktop] › build.spec.js › undo reaches back 80 steps and no further": 164.9,',
+      '  "[phone-landscape] › phone.spec.js › layout › upright the controls are a top bar": 1.9',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(durations([late, early]), durations([early, late]));
+});
+
+// The reports a run of a listed suite would leave, one a shard: the same suites, with a result for each test the
+// shard ran. `shardOf` says which shard a key ran in and `ms` how long it took.
+const reportsOf = (suite, shardOf, ms) =>
+  [0, 1, 2].map((shard) => {
+    const walk = (within, path) => ({
+      ...within,
+      specs: within.specs.map((one) => ({
+        ...one,
+        tests: one.tests
+          .map((entry) => [entry.projectName, [`[${entry.projectName}]`, ...path, one.title].join(' › ')])
+          .filter(([, name]) => shardOf[name] === shard)
+          .map(([project, name]) => ran(project, ms[name])),
+      })),
+      ...(within.suites && { suites: within.suites.map((inner) => walk(inner, [...path, inner.title])) }),
+    });
+    return list(...suite.suites.map((one) => walk(one, [one.file])));
+  });
+
+test('a recorded run comes back from the file as the time of each test, under the key plan looks it up by', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const roll = dice(seed);
+    const { suite, keys } = invent(roll);
+    const ms = Object.fromEntries(keys.map((name) => [name, Math.floor(roll() * 180000)]));
+    const shardOf = Object.fromEntries(keys.map((name) => [name, Math.floor(roll() * 3)]));
+    const text = durations(reportsOf(suite, shardOf, ms));
+    const back = JSON.parse(text);
+    assert.deepEqual(Object.keys(back), [...keys].sort(), `seed ${seed}`);
+    assert.equal(text.split('\n').length, keys.length + 3, 'one line a test between the braces');
+    for (const name of keys) assert.ok(Math.abs(back[name] - ms[name] / 1000) <= 0.05 + 1e-9, `seed ${seed} ${name}`);
+    // plan finds every test's own time: nothing falls back on the median, so one shard weighs the sum of the file.
+    const sum = Object.values(back).reduce((total, time) => total + time, 0);
+    const [whole] = assign(tests(suite), back, 1);
+    assert.ok(Math.abs(whole.seconds - sum) < 1e-6, `seed ${seed}`);
+    // A run that took exactly the recorded times is recorded as the same bytes.
+    const same = Object.fromEntries(keys.map((name) => [name, back[name] * 1000]));
+    assert.equal(durations(reportsOf(suite, shardOf, same)), text, `seed ${seed}`);
+  }
 });
