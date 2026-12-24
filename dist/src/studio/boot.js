@@ -6,8 +6,9 @@ import { model, state, canvas, hud, world } from './stage.js';
 
 const RENDERER = 'bricklab.renderer.v1',
   LOST = 'bricklab.webgpu-lost';
-// Found or decided while the entry boots, so they have no value until updateSplash() and chooseRenderer() run.
-let splash, splashText, askedRenderer;
+// Found or decided while the entry boots, so they have no value until updateSplash() and chooseRenderer() run. They are
+// exported as the other late bindings are, though so far only this module reads them, and `fallback` below likewise.
+export let splash, splashText, askedRenderer;
 export function updateSplash() {
   // The splash in index.html covers the download of the scripts; once this module runs they're here, and the renderer is next.
   splash = document.getElementById('splash');
@@ -29,7 +30,7 @@ export function hideSplash() {
   splash.addEventListener('transitionend', remove, { once: true });
   setTimeout(remove, 800);
 }
-let fallback = null;
+export let fallback = null;
 export function chooseRenderer() {
   // The renderer is WebGPU unless WebGPU has already failed in this browser: some phone GPUs reject pipelines desktop GPUs
   // accept, leaving the studio see-through and the build blank. Then it's WebGL 2 until the browser updates (its user agent
