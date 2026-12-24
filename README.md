@@ -31,6 +31,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+`npm run check` lints (names used but never imported, unused variables, writes to imports or constants), checks the format (`npm run format` writes it) and runs the tools' own tests. It needs the dev dependencies, so it is not part of `npm test`.
+
 `npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
 
 ## Repository layout
@@ -39,9 +41,9 @@ npm run test:e2e
 - `site/` is the marketing page served at the root of the GitHub Pages site.
 - `tests/` holds the Node test suite for the domain model, and `tests/fixtures/` the project files every version must keep opening.
 - `e2e/` holds the browser tests: the driver in `e2e/support/studio.js` (the interface has no DOM controls, so it clicks the zones the studio reports through `bricklabDiagnostics()`), the screenshot baselines in `e2e/__screenshots__/` (one set per platform), and the performance harness in `e2e/perf/`.
-- `tools/` holds the merge gate (`ship.mjs`), the baseline helper for pictures drawn on CI (`baselines.mjs`) and the generators for the marquee build and the performance scenes.
+- `tools/` holds the merge gate (`ship.mjs`), the baseline helper for pictures drawn on CI (`baselines.mjs`), the checker that proves code moved between modules unchanged (`moved.mjs`) and the generators for the marquee build and the performance scenes.
 - `docs/ENGINEERING.md` is the capability matrix, roadmap, decisions and measurements. `.buildloop/` holds per-slice build records.
-- `.github/workflows/` runs the Node tests and the browser tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
+- `.github/workflows/` runs the Node tests, the lint and format check and the browser tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
 
 ## Architecture
 

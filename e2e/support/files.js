@@ -136,7 +136,7 @@ export function decodePng(bytes) {
   if (!isPng(bytes)) throw new Error('Not a PNG: the file does not start with the PNG signature');
   let header = null;
   const packed = [];
-  for (let offset = 8; offset < bytes.length; ) {
+  for (let offset = 8; offset < bytes.length;) {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString('latin1', offset + 4, offset + 8);
     const body = bytes.subarray(offset + 8, offset + 8 + length);

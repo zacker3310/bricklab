@@ -454,9 +454,7 @@ test.describe('Move tool', () => {
 });
 
 test.describe('Steps', () => {
-  test('Next and Back walk through the build a step at a time, and Done shows all of it again', async ({
-    studio,
-  }) => {
+  test('Next and Back walk through the build a step at a time, and Done shows all of it again', async ({ studio }) => {
     await studio.open({ project: STACK });
     // The middle of each brick's top. A brick's own colour shows there only while it is the newest one on screen:
     // before its step the plate shows through, and after it the next brick sits on top.
@@ -663,9 +661,7 @@ test.describe('camera', () => {
     expect(d.pieces).toBe(0);
   });
 
-  test('Top view looks straight down at the plate, and Reset view goes back to the corner view', async ({
-    studio,
-  }) => {
+  test('Top view looks straight down at the plate, and Reset view goes back to the corner view', async ({ studio }) => {
     await studio.open();
     await studio.tap('topview');
     const top = await cameraAt(studio, [0, 52, 0.01], 'straight above the plate');

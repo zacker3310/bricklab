@@ -108,7 +108,13 @@ async function complaintsShown(studio, count) {
     places.push({ x: edit.x + edit.w + 6, y: edit.y, w: remove.x - edit.x - edit.w - 12, h: edit.h });
   }
   const shot = await picture(studio.page);
-  return places.map((place) => shot.box(place).flat().filter((rgb) => shows(rgb, '#ff9a8f')).length > 40);
+  return places.map(
+    (place) =>
+      shot
+        .box(place)
+        .flat()
+        .filter((rgb) => shows(rgb, '#ff9a8f')).length > 40,
+  );
 }
 
 test('Add parameter asks for a name and a value, and Design lists what each one comes to', async ({ studio, page }) => {

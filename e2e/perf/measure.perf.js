@@ -128,7 +128,11 @@ async function orbit(studio) {
   await drawn(page);
   let last = from;
   let moves = 0;
-  const { events, frames, drawn: framesDrawn } = await record(page, async () => {
+  const {
+    events,
+    frames,
+    drawn: framesDrawn,
+  } = await record(page, async () => {
     await page.mouse.down({ button: 'right' });
     moves = await glide(page, ORBIT_MS, (t) => (last = { x: from.x + (span * t) / ORBIT_MS, y: from.y }));
     await page.mouse.up({ button: 'right' });
