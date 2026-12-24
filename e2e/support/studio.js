@@ -278,9 +278,9 @@ export class Studio {
   // A drag is a press that moves at once, and the studio opens a piece's wheel when a press rests on the piece for 450 ms.
   // A browser hands pointer movement to a page only as a frame begins, so where a frame takes half a second to draw, as
   // in software on CI, movement sent after the press reaches the studio after that timer: the wheel opens and the rest of
-  // the drag slides onto one of its slots. So the press and a first movement go out together, with nothing waiting to be
-  // drawn. That first movement is 14 px: more than the 10 px at which the studio knows a drag, less than the 22 px at
-  // which a wheel that opened after all would take it for a flick onto a slot.
+  // the drag slides onto one of its slots. So the press and a first movement go out together (see pressAndMove). That
+  // first movement is 14 px: more than the 10 px at which the studio knows a drag, less than the 22 px at which a wheel
+  // that opened after all would take it for a flick onto a slot.
   async drag(from, to, { button = 'left', steps = 12, modifiers = [] } = {}) {
     const length = Math.hypot(to.x - from.x, to.y - from.y);
     const along = (part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
@@ -302,13 +302,22 @@ export class Studio {
   // Presses at `from` and moves to `first` in the same breath. If the studio read a hold all the same (a wheel is open
   // that was not), the press is let go, which picks nothing this close to where it began, the wheel is closed with Esc,
   // which also puts the selection back as it was, and the press is made again.
+  // Presses the mouse and moves it at once, leaving the button down.
+  //
+  // Movement waits in the browser for the next frame, but an event that cannot wait takes everything queued before it
+  // along. So three things are sent together: the press, the movement, and the release of a key that was never pressed.
+  // The key release carries the movement in right behind the press, and the studio does nothing with it: the only key it
+  // acts on the release of is Alt. If the studio read the press as a hold all the same, the press is let go, the wheel
+  // is closed and the press is made again.
   async pressAndMove(from, first, button) {
     for (let tries = 1; ; tries++) {
-      // Whatever the pointer's arrival set off is drawn first, so no frame stands between the press and the movement.
       await this.frames();
       const open = !!(await this.diag()).wheel;
-      await Promise.all([this.page.mouse.down({ button }), this.page.mouse.move(first.x, first.y)]);
-      // Movement is handed over as a frame begins; after two frames the studio has had it.
+      await Promise.all([
+        this.page.mouse.down({ button }),
+        this.page.mouse.move(first.x, first.y),
+        this.page.keyboard.up('ScrollLock'),
+      ]);
       await this.frames();
       if (open || !(await this.diag()).wheel) return;
       await this.page.mouse.up({ button });
