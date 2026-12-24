@@ -57,9 +57,14 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
 - **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`, resumed at 15:22. The three designs and the LDraw research
   are in `.claude/design/`; the synthesis (`geometry-final.md`) and the red-team pass are still to come. Put the final
   design into the repository with the first slice 3 commit.
-- Still to write for slice 1, after the splits land: checks and Steps that do not stall the studio at 10,000 pieces
-  (the check takes 201 ms there and runs after every edit; Steps takes 1.9 s), picking through the cell index, then a
-  measured cap.
+- **cad-13** (slice 1: instruction steps that keep up): branch and worktree `cad-13-steps` on the trial stack, spec
+  at `8238bf8`. Workflow `wf_b1acdc0c-14e` (author, fresh reviewer, fixer), Node only. `buildSteps` looks at every
+  remaining piece for every step (1.9 s at 10,000 pieces); the rewrite returns the same steps in n log n, held to the
+  old function as an oracle. It owns `steps.js`.
+- Still to write for slice 1, after the splits land: the build check off the main thread (it takes 201 ms at 10,000
+  pieces and runs half a second after every edit; decided: a module worker rather than an incremental check, with the
+  inline path as the fallback), picking that asks the cell index for candidates before testing triangles (hover is
+  linear in pieces today), then the measured cap, with the import size limit and the harness sizes that go with it.
 
 ## Next
 1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
