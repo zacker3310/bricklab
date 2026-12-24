@@ -1,0 +1,1088 @@
+// The piece wheel holds every per-piece action. These tests open it each way a person can, pick every action with the
+// mouse, the keyboard and a flick, and check the document and the studio's reported state after each step.
+import { test, expect, shape, COLOR, SLOTS } from './support/studio.js';
+import {
+  clickAt,
+  clickPiece,
+  clickSpot,
+  flick,
+  holdForWheel,
+  hoverSlot,
+  listenForWords,
+  openWheel,
+  pageWait,
+  pickColour,
+  pickSlot,
+  pressAndDragAway,
+  pressAndHold,
+  spotFor,
+  timesPrinted,
+  topOf,
+  unavailable,
+  undoZones,
+} from './support/wheel.js';
+
+const piece = (id, part, x, y, z, color = COLOR.sunflower, r = 0) => ({ id, part, x, y, z, r, color });
+// A project as an earlier visit would have left it on this device.
+const bench = (...bricks) => ({ format: 'bricklab', version: 1, name: 'Wheel bench', bricks });
+const UNTOUCHED = { undo: 0, redo: 0 };
+const TOOLS = [
+  ['build', 'Build'],
+  ['select', 'Select'],
+  ['transform', 'Move'],
+  ['measure', 'Measure'],
+];
+const title = (slot) => slot[0].toUpperCase() + slot.slice(1);
+// Why the studio refuses an edit. Mirrors COPY_LOCKED and UNHELD in dist/src/model.js.
+const LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
+const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
+
+// Three bricks far enough apart that one's wheel never covers another.
+const trio = () => [
+  piece('a', 'b22', 0, 0, 0),
+  piece('b', 'b22', 8, 0, -8, COLOR.ocean),
+  piece('c', 'b22', -8, 0, 8, COLOR.leaf),
+];
+
+// Waits until the studio has printed `text` in exactly `times` places.
+const expectPrinted = (studio, text, times = 1) =>
+  expect.poll(() => timesPrinted(studio, text), { message: `"${text}" printed on screen` }).toBe(times);
+
+const wheelIsOpen = (id) => (d) => d.wheel?.id === id && d.zones.some((zone) => zone.id === 'wheel:close');
+
+// The wheel reports the screen point of the top of its piece. Allow a pixel or so: the report is rounded, and the wheel
+// follows a moving piece one frame behind. Returns diagnostics with the wheel in place.
+async function expectWheelOn(studio, id) {
+  const brick = (await studio.bricks()).find((other) => other.id === id);
+  const top = await studio.screen(...topOf(brick));
+  return studio.until(
+    (d) => d.wheel?.id === id && Math.abs(d.wheel.x - top.x) < 2 && Math.abs(d.wheel.y - top.y) < 2,
+    `the wheel to sit on piece "${id}"`,
+  );
+}
+
+// ---- Opening and closing ----
+
+test('with Select, clicking a piece opens the wheel on it', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  const near = piece('near', 'b24', 0, 0, 0);
+  const far = piece('far', 'b22', 8, 0, -8, COLOR.ocean);
+  await studio.open({ project: bench(near, far) });
+  await studio.click('tool:select');
+
+  // The bare plate is not a piece, so nothing opens there.
+  await studio.clickWorld(-8, 0, 8);
+  expect((await studio.diag()).wheel).toBeNull();
+
+  // Wherever the piece is clicked, here near a corner of its top, the wheel centres on the piece.
+  const corner = { far: [8.4, 3, -7.6], near: [0.4, 3, 0.4] };
+  for (const brick of [far, near]) {
+    await clickSpot(studio, ...corner[brick.id]);
+    await studio.until(wheelIsOpen(brick.id), `the wheel to open on the piece "${brick.id}"`);
+    const opened = await expectWheelOn(studio, brick.id);
+    expect(opened.selected).toBe(brick.id);
+    // All eight actions and the centre are laid out around the piece, and the colour ring is not out yet.
+    expect(opened.zones.filter((zone) => zone.id.startsWith('slot:')).map((zone) => zone.id.slice(5))).toEqual(SLOTS);
+    expect(opened.wheel.ring).toBe(false);
+    expect(opened.zones.some((zone) => zone.id.startsWith('wheelcolor:'))).toBe(false);
+    const centre = await studio.zone('wheel:close');
+    expect(Math.abs(centre.cx - opened.wheel.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(centre.cy - opened.wheel.y)).toBeLessThanOrEqual(1);
+    await studio.press('Escape');
+    await studio.until((d) => !d.wheel, 'the wheel to close');
+  }
+
+  const end = await studio.diag();
+  expect(end.project.bricks).toEqual([near, far]);
+  expect(end.history).toEqual(UNTOUCHED);
+});
+
+for (const [tool, label] of TOOLS) {
+  test(`with ${label}, right-clicking a piece opens its wheel and does nothing else`, async ({ studio }) => {
+    const brick = piece('a', 'b24', 0, 0, 0);
+    await studio.open({ project: bench(brick) });
+    await studio.click(`tool:${tool}`);
+
+    // The bare plate is not a piece: a right-click there opens nothing and places nothing.
+    await studio.clickWorld(-8, 0, 8, { button: 'right' });
+    const bare = await studio.diag();
+    expect(bare.wheel).toBeNull();
+    expect(bare.project.bricks).toEqual([brick]);
+
+    const opened = await openWheel(studio, 'a', { button: 'right' });
+    expect(opened.tool).toBe(tool);
+    // No brick was stacked on it, and it was neither selected for the Move tool nor measured.
+    expect(opened.project.bricks).toEqual([brick]);
+    expect(opened.history).toEqual(UNTOUCHED);
+    expect(opened.sel).toEqual([]);
+    expect(opened.measure).toEqual([]);
+  });
+
+  test(`with ${label}, holding the mouse still on a piece for half a second opens its wheel`, async ({ studio }) => {
+    const brick = piece('a', 'b24', 0, 0, 0);
+    await studio.open({ project: bench(brick) });
+    await studio.click(`tool:${tool}`);
+    // The wheel comes up while the button is still down, about half a second into the press: it is not there yet
+    // after 350 ms, as it would be had the press itself opened it, and it is there by 600 ms.
+    const point = await studio.worldPoint(...topOf(brick));
+    expect(await holdForWheel(studio, point, 350, 600)).toEqual({ early: false, late: true });
+    expect((await studio.diag()).wheel?.id).toBe('a');
+    await studio.page.mouse.up();
+    await studio.frames();
+    // Letting go leaves it open and does nothing the tool would do on a click.
+    const released = await studio.diag();
+    expect(released.wheel?.id).toBe('a');
+    expect(released.tool).toBe(tool);
+    expect(released.project.bricks).toEqual([brick]);
+    expect(released.history).toEqual(UNTOUCHED);
+    expect(released.sel).toEqual([]);
+    expect(released.measure).toEqual([]);
+  });
+}
+
+test('after a long press, sliding to a slot and letting go picks it', async ({ studio }) => {
+  const brick = piece('a', 'b22', 0, 0, 0);
+  await studio.open({ project: bench(brick) });
+  const point = await studio.worldPoint(...topOf(brick));
+  await holdForWheel(studio, point, 350, 600);
+  await studio.until(wheelIsOpen('a'), 'the wheel to open under the held mouse');
+  // Rotate sits to the right. Slide onto it with the button still down, then let go.
+  await studio.page.mouse.move(point.x + 60, point.y, { steps: 6 });
+  await studio.page.mouse.up();
+  const picked = await studio.until((d) => d.history.undo === 1, 'Rotate to be picked on release');
+  expect(picked.project.bricks).toEqual([{ ...brick, r: 1 }]);
+  expect(picked.undoLabel).toBe('Rotate Brick 2 × 2');
+  expect(picked.wheel.id).toBe('a');
+  expect(picked.tool).toBe('build');
+});
+
+test('a press that drags away from a piece pans the view and never opens the wheel', async ({ studio }) => {
+  // On a busy machine the press may have to be made more than once: allow extra time.
+  test.slow();
+  const brick = piece('a', 'b24', 0, 0, 0);
+  await studio.open({ project: bench(brick) });
+  const before = await studio.settled();
+  await pressAndDragAway(studio, 'a');
+  // Keep the button down well past the half second a still press needs. The press moved, so it is not a hold.
+  await pageWait(studio, 700);
+  expect((await studio.diag()).wheel).toBeNull();
+  await studio.page.mouse.up();
+  const after = await studio.settled();
+  expect(after.wheel).toBeNull();
+  expect(after.project.bricks).toEqual([brick]);
+  expect(after.history).toEqual(UNTOUCHED);
+  // The drag moved the view instead.
+  expect(after.camera.target).not.toEqual(before.camera.target);
+});
+
+test('clicking the centre of the wheel closes it, and so does Esc', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+
+  await openWheel(studio, 'a');
+  await studio.click('wheel:close');
+  const closed = await studio.until((d) => !d.wheel, 'a click on the centre to close the wheel');
+  expect(closed.selected).toBeNull();
+  expect(closed.zones.some((zone) => zone.id.startsWith('slot:'))).toBe(false);
+
+  await openWheel(studio, 'a');
+  await studio.press('Escape');
+  const escaped = await studio.until((d) => !d.wheel, 'Esc to close the wheel');
+  expect(escaped.selected).toBeNull();
+  expect(escaped.project.bricks).toEqual([brick]);
+  expect(escaped.history).toEqual(UNTOUCHED);
+});
+
+test('clicking outside the wheel closes it without placing or picking anything', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  const other = piece('b', 'b22', 8, 0, -8, COLOR.ocean);
+  await studio.open({ project: bench(brick, other) });
+
+  // With Build in hand a click on the plate would place a brick. While the wheel is open it only closes the wheel.
+  await openWheel(studio, 'a', { button: 'right' });
+  await studio.clickWorld(-8, 0, 8);
+  const closed = await studio.until((d) => !d.wheel, 'a click on the plate to close the wheel');
+  expect(closed.project.bricks).toEqual([brick, other]);
+  expect(closed.history).toEqual(UNTOUCHED);
+  expect(closed.selected).toBeNull();
+
+  // With Select a click on a piece would open its wheel. While another wheel is open it only closes that one.
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await clickPiece(studio, 'b');
+  const again = await studio.until((d) => !d.wheel, 'a click on another piece to close the wheel');
+  expect(again.selected).toBeNull();
+  expect(again.project.bricks).toEqual([brick, other]);
+});
+
+test('the wheel closes when its piece is undone away', async ({ studio }) => {
+  await studio.open();
+  await studio.clickWorld(2, 0, 1);
+  const placed = await studio.until((d) => d.pieces === 1, 'a brick to be placed');
+  await openWheel(studio, placed.project.bricks[0].id, { button: 'right' });
+  await studio.press('Control+z');
+  const gone = await studio.until((d) => d.pieces === 0 && !d.wheel, 'the wheel to close with its piece');
+  expect(gone.selected).toBeNull();
+  expect(gone.zones.some((zone) => zone.id.startsWith('slot:'))).toBe(false);
+});
+
+test('the wheel follows its piece as the view zooms, and slides inward at the window edge', async ({ studio }) => {
+  const brick = piece('a', 'b22', 12, 0, -12);
+  await studio.open({ project: bench(brick) });
+  await openWheel(studio, 'a', { button: 'right' });
+  const { width } = studio.viewport();
+
+  // Zoom in until the piece is nearer the right edge than the wheel is wide. The wheel keeps reporting the piece.
+  let followed = await expectWheelOn(studio, 'a');
+  for (let zooms = 0; followed.wheel.x < width - 90 && zooms < 8; zooms++) {
+    await studio.click('plus');
+    followed = await expectWheelOn(studio, 'a');
+  }
+  expect(followed.wheel.x).toBeGreaterThan(width - 90);
+  expect(followed.wheel.x).toBeLessThan(width);
+
+  // The ring itself has slid left just far enough to stay on screen, and has not moved up or down.
+  const ring = followed.zones.find((zone) => zone.id === 'slot:raise');
+  const gap = width - (ring.x + ring.w);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(16);
+  expect(Math.abs(ring.y + ring.h / 2 - followed.wheel.y)).toBeLessThanOrEqual(1);
+
+  // Its slots work where they are drawn.
+  await pickSlot(studio, 'rotate');
+  const turned = await studio.until((d) => d.history.undo === 1, 'Rotate to apply at the edge');
+  expect(turned.project.bricks).toEqual([{ ...brick, r: 1 }]);
+});
+
+// ---- The eight actions, picked with a click ----
+
+test('Raise, Lower and Rotate apply at once, keep the wheel open and are one undo step each', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  const picks = [
+    ['raise', { y: 1 }],
+    ['raise', { y: 2 }],
+    ['rotate', { r: 1 }],
+    ['lower', { y: 1 }],
+  ];
+  const states = [brick];
+  for (const [slot, change] of picks) {
+    await pickSlot(studio, slot);
+    states.push({ ...states.at(-1), ...change });
+    // The wheel is still open, and it has moved with the piece.
+    const applied = await expectWheelOn(studio, 'a');
+    expect(applied.sticky).toBeNull();
+    expect(applied.project.bricks, `after ${slot}`).toEqual([states.at(-1)]);
+    expect(applied.history).toEqual({ undo: states.length - 1, redo: 0 });
+    expect(applied.undoLabel).toBe(`${title(slot)} Brick 2 × 4`);
+  }
+
+  // Each undo takes back exactly one of them, newest first, and the wheel stays on the piece.
+  for (let left = picks.length - 1; left >= 0; left--) {
+    await studio.press('Control+z');
+    const undone = await expectWheelOn(studio, 'a');
+    expect(undone.project.bricks, `with ${left} steps left`).toEqual([states[left]]);
+    expect(undone.history).toEqual({ undo: left, redo: picks.length - left });
+  }
+});
+
+test('Lower is unavailable for a piece on the plate and says why', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  const why = 'Lower: The plate is in the way';
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  const opened = await openWheel(studio, 'a');
+  expect(unavailable(opened)).toEqual(['lower']);
+
+  // The hint line gives the reason as soon as the pointer is on the dimmed slot.
+  expect(await timesPrinted(studio, why)).toBe(0);
+  await hoverSlot(studio, 'lower');
+  await expectPrinted(studio, why, 1);
+  // Clicking it says so again in a toast, and changes nothing.
+  await pickSlot(studio, 'lower');
+  await expectPrinted(studio, why, 2);
+  const refused = await studio.diag();
+  expect(refused.project.bricks).toEqual([brick]);
+  expect(refused.history).toEqual(UNTOUCHED);
+  expect(refused.wheel.id).toBe('a');
+
+  // One plate up there is room below, so Lower is offered and brings the piece back down.
+  await pickSlot(studio, 'raise');
+  await studio.until((d) => d.project.bricks[0].y === 1 && !unavailable(d).length, 'Lower to be offered once raised');
+  await pickSlot(studio, 'lower');
+  const lowered = await studio.until(
+    (d) => d.project.bricks[0].y === 0 && unavailable(d).length,
+    'Lower to apply and be dimmed again',
+  );
+  expect(lowered.project.bricks).toEqual([brick]);
+  expect(unavailable(lowered)).toEqual(['lower']);
+  expect(lowered.history).toEqual({ undo: 2, redo: 0 });
+});
+
+test('a piece on top dims Raise and a neighbour dims Rotate, and each says why', async ({ studio }) => {
+  const low = piece('low', 'b11', 0, 0, 0);
+  const high = piece('high', 'b11', 0, 3, 0, COLOR.coral);
+  const bar = piece('bar', 'b12', 8, 0, -8, COLOR.ocean);
+  const post = piece('post', 'b11', 8, 0, -7, COLOR.leaf);
+  await listenForWords(studio);
+  await studio.open({ project: bench(low, high, bar, post) });
+  await studio.click('tool:select');
+
+  // The brick above hides the top of the low one, so click its front face.
+  await clickSpot(studio, 0.5, 1.5, 1);
+  const onLow = await studio.until(wheelIsOpen('low'), 'the wheel to open on the low brick');
+  expect(unavailable(onLow)).toEqual(['raise', 'lower']);
+  await hoverSlot(studio, 'raise');
+  await expectPrinted(studio, 'Raise: Space is occupied', 1);
+  await pickSlot(studio, 'raise');
+  await expectPrinted(studio, 'Raise: Space is occupied', 2);
+  expect((await studio.diag()).history).toEqual(UNTOUCHED);
+  await studio.press('Escape');
+
+  // Turning the 1 × 2 would swing it into the post beside it.
+  const onBar = await openWheel(studio, 'bar');
+  expect(unavailable(onBar)).toEqual(['rotate', 'lower']);
+  await hoverSlot(studio, 'rotate');
+  await expectPrinted(studio, 'Rotate: Space is occupied', 1);
+  await pickSlot(studio, 'rotate');
+  await expectPrinted(studio, 'Rotate: Space is occupied', 2);
+  const refused = await studio.diag();
+  expect(refused.project.bricks).toEqual([low, high, bar, post]);
+  expect(refused.history).toEqual(UNTOUCHED);
+});
+
+test('Paint opens the colour ring, a colour paints the piece and closes the wheel, and undo takes it back', async ({
+  studio,
+}) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'paint');
+  const ring = await studio.until(
+    (d) => d.wheel?.ring && d.zones.some((zone) => zone.id.startsWith('wheelcolor:')),
+    'the colour ring to open',
+  );
+  // The ring offers every catalog colour, and nothing is painted until one is picked.
+  const offered = ring.zones.filter((zone) => zone.id.startsWith('wheelcolor:')).map((zone) => zone.id.slice(11));
+  expect(offered).toEqual(Object.values(COLOR));
+  expect(ring.project.bricks).toEqual([brick]);
+  expect(ring.history).toEqual(UNTOUCHED);
+
+  await pickColour(studio, COLOR.coral);
+  const painted = await studio.until((d) => d.history.undo === 1, 'the piece to be painted');
+  expect(painted.project.bricks).toEqual([{ ...brick, color: COLOR.coral }]);
+  expect(painted.wheel).toBeNull();
+  expect(painted.sticky).toBeNull();
+  expect(painted.undoLabel).toBe('Paint Brick 2 × 4');
+  await expectPrinted(studio, 'Painted Coral');
+
+  // Undo brings the old colour back.
+  await studio.press('Control+z');
+  const undone = await studio.until((d) => d.history.undo === 0, 'undo to take the paint back');
+  expect(undone.project.bricks).toEqual([brick]);
+  expect(undone.history).toEqual({ undo: 0, redo: 1 });
+  expect(undone.redoLabel).toBe('Paint Brick 2 × 4');
+});
+
+test('Copy picks up a copy and a click places it', async ({ studio }) => {
+  // Not the piece, colour or turn the Build tool starts with, so the copy can only have come from this piece.
+  const brick = piece('a', 'p24', 0, 0, 0, COLOR.lilac, 1);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'copy');
+  // A copy is in hand and the wheel has made way. The build has not changed yet.
+  const carrying = await studio.until((d) => d.carry, 'a copy to be picked up');
+  expect(carrying.carry).toEqual({ mode: 'copy' });
+  expect(carrying.wheel).toBeNull();
+  expect(carrying.project.bricks).toEqual([brick]);
+  expect(carrying.history).toEqual(UNTOUCHED);
+
+  await studio.clickWorld(...spotFor(brick, 8, -6));
+  const placed = await studio.until((d) => d.pieces === 2, 'the copy to be placed');
+  expect(placed.project.bricks[0]).toEqual(brick);
+  expect(shape(placed.project.bricks[1])).toEqual({ ...shape(brick), x: 8, z: -6 });
+  expect(placed.project.bricks[1].id).not.toBe('a');
+  expect(placed.carry).toBeNull();
+  expect(placed.sticky).toBeNull();
+  expect(placed.history).toEqual({ undo: 1, redo: 0 });
+  expect(placed.undoLabel).toBe('Place Plate 2 × 4');
+
+  // The hand is empty again, so another click places nothing.
+  await studio.clickWorld(...spotFor(brick, -8, 4));
+  expect((await studio.diag()).pieces).toBe(2);
+});
+
+test('Esc cancels a copy and leaves the build alone', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0, COLOR.coral, 1);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await pickSlot(studio, 'copy');
+  await studio.until((d) => d.carry?.mode === 'copy', 'a copy to be picked up');
+  await studio.hoverWorld(...spotFor(brick, 8, -6));
+
+  await studio.press('Escape');
+  const cancelled = await studio.until((d) => !d.carry, 'Esc to empty the hand');
+  expect(cancelled.project.bricks).toEqual([brick]);
+  expect(cancelled.history).toEqual(UNTOUCHED);
+  // With nothing in hand, a click where the copy was heading places nothing.
+  await studio.clickWorld(...spotFor(brick, 8, -6));
+  expect((await studio.diag()).project.bricks).toEqual([brick]);
+});
+
+test('Move carries the piece, and a click drops it at the new spot as one undo step', async ({ studio }) => {
+  const brick = piece('a', 'b22', 0, 0, 0, COLOR.coral, 1);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'move');
+  // The piece is in hand. Until it is dropped the document still has it where it was.
+  const carrying = await studio.until((d) => d.carry, 'the piece to be picked up');
+  expect(carrying.carry).toEqual({ mode: 'move' });
+  expect(carrying.wheel).toBeNull();
+  expect(carrying.project.bricks).toEqual([brick]);
+  expect(carrying.history).toEqual(UNTOUCHED);
+
+  await studio.clickWorld(...spotFor(brick, -8, 4));
+  const dropped = await studio.until((d) => !d.carry, 'the piece to be dropped');
+  expect(dropped.project.bricks).toEqual([{ ...brick, x: -8, z: 4 }]);
+  expect(dropped.sticky).toBeNull();
+  expect(dropped.history).toEqual({ undo: 1, redo: 0 });
+  expect(dropped.undoLabel).toBe('Move Brick 2 × 2');
+
+  await studio.press('Control+z');
+  const undone = await studio.until((d) => d.history.undo === 0, 'undo to take the move back');
+  expect(undone.project.bricks).toEqual([brick]);
+  expect(undone.history).toEqual({ undo: 0, redo: 1 });
+  expect(undone.redoLabel).toBe('Move Brick 2 × 2');
+});
+
+test('Esc puts a carried piece back exactly where it was', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0, COLOR.coral, 1);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await pickSlot(studio, 'move');
+  await studio.until((d) => d.carry?.mode === 'move', 'the piece to be picked up');
+  await studio.hoverWorld(...spotFor(brick, -8, 4));
+
+  await studio.press('Escape');
+  const back = await studio.until((d) => !d.carry, 'Esc to put the piece back');
+  expect(back.project.bricks).toEqual([brick]);
+  expect(back.history).toEqual(UNTOUCHED);
+  // It is back in the scene too: clicking where it stands opens its wheel again.
+  await openWheel(studio, 'a');
+});
+
+test('R turns a carried piece before it is dropped', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0, COLOR.coral, 1);
+  const turned = { ...brick, r: 2 };
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await pickSlot(studio, 'move');
+  await studio.until((d) => d.carry?.mode === 'move', 'the piece to be picked up');
+
+  await studio.press('r');
+  await studio.clickWorld(...spotFor(turned, -8, 4));
+  const dropped = await studio.until((d) => !d.carry, 'the piece to be dropped');
+  expect(dropped.project.bricks).toEqual([{ ...turned, x: -8, z: 4 }]);
+  // The turn and the move are one step together.
+  expect(dropped.history).toEqual({ undo: 1, redo: 0 });
+  await studio.press('Control+z');
+  const undone = await studio.until((d) => d.history.undo === 0, 'undo to take the move back');
+  expect(undone.project.bricks).toEqual([brick]);
+});
+
+test('Delete removes the piece and the toast offers Undo, which restores it', async ({ studio }) => {
+  const brick = piece('a', 'b24', 0, 0, 0);
+  const other = piece('b', 'b22', 8, 0, -8, COLOR.ocean);
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick, other) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'delete');
+  const deleted = await studio.until(
+    (d) => d.pieces === 1 && undoZones(d).length === 2,
+    'the piece to go and the toast to offer Undo',
+  );
+  expect(deleted.project.bricks).toEqual([other]);
+  expect(deleted.wheel).toBeNull();
+  expect(deleted.sticky).toBeNull();
+  expect(deleted.history).toEqual({ undo: 1, redo: 0 });
+  expect(deleted.undoLabel).toBe('Delete Brick 2 × 4');
+
+  // The second Undo on screen is the toast's own button, apart from the toolbar's.
+  const [toolbar, offered] = undoZones(deleted);
+  expect(offered).not.toEqual(toolbar);
+  await clickAt(studio, { x: offered.x + offered.w / 2, y: offered.y + offered.h / 2 });
+  const restored = await studio.until((d) => d.pieces === 2, 'Undo in the toast to bring the piece back');
+  expect(restored.project.bricks).toEqual([brick, other]);
+  expect(restored.history).toEqual({ undo: 0, redo: 1 });
+  await expectPrinted(studio, 'Brick 2 × 4 deleted');
+});
+
+test('Use switches to Build with that piece and colour in hand, so the next click places one like it', async ({
+  studio,
+}) => {
+  const brick = piece('a', 'p24', 0, 0, 0, COLOR.lilac, 1);
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick) });
+  // The catalog starts on Bricks, so this plate is not among the pieces on show.
+  expect(await studio.hasZone('part:p24')).toBe(false);
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'use');
+  const using = await studio.until(
+    (d) => d.tool === 'build' && d.zones.some((zone) => zone.id === 'part:p24'),
+    'Build to take over with the catalog on Plates',
+  );
+  expect(using.wheel).toBeNull();
+  expect(using.sticky).toBeNull();
+  expect(using.project.bricks).toEqual([brick]);
+  expect(using.history).toEqual(UNTOUCHED);
+  await expectPrinted(studio, 'Building with Lilac plate 2 × 4');
+
+  // The next click places the same plate, in the same colour, turned the same way.
+  await studio.clickWorld(...spotFor(brick, -8, 4));
+  const placed = await studio.until((d) => d.pieces === 2, 'a second plate to be placed');
+  expect(placed.project.bricks.map(shape)).toEqual([shape(brick), { ...shape(brick), x: -8, z: 4 }]);
+  expect(placed.undoLabel).toBe('Place Plate 2 × 4');
+});
+
+// ---- Keeping an action going ----
+
+test('holding Shift while picking Delete keeps deleting each piece clicked next, until Esc', async ({ studio }) => {
+  const [a, b, c] = trio();
+  await listenForWords(studio);
+  await studio.open({ project: bench(a, b, c) });
+  // Build is in hand, where a click on a piece would stack a brick on it.
+  await openWheel(studio, 'a', { button: 'right' });
+
+  await pickSlot(studio, 'delete', { modifiers: ['Shift'] });
+  const kept = await studio.until((d) => d.sticky, 'Delete to keep going');
+  expect(kept.sticky).toEqual({ id: 'delete' });
+  expect(kept.project.bricks).toEqual([b, c]);
+  expect(kept.wheel).toBeNull();
+  // Keeping an action going hands over to Select, so the clicks that follow land on pieces.
+  expect(kept.tool).toBe('select');
+  // A chip names what is going on and offers to stop it.
+  await studio.zone('sticky:stop');
+  await expectPrinted(studio, 'Deleting');
+
+  // The next piece clicked goes at once, with no wheel in between.
+  await clickPiece(studio, 'b');
+  const again = await studio.until((d) => d.pieces === 1, 'the next piece clicked to be deleted');
+  expect(again.project.bricks).toEqual([c]);
+  expect(again.wheel).toBeNull();
+  expect(again.sticky).toEqual({ id: 'delete' });
+  expect(again.history).toEqual({ undo: 2, redo: 0 });
+
+  await studio.press('Escape');
+  await studio.until(
+    (d) => !d.sticky && !d.zones.some((zone) => zone.id === 'sticky:stop'),
+    'Esc to stop deleting and clear the chip',
+  );
+  // A click is an ordinary click again: it opens the wheel and deletes nothing.
+  const opened = await openWheel(studio, 'c');
+  expect(opened.project.bricks).toEqual([c]);
+});
+
+test('holding Shift while picking a colour keeps painting each piece clicked next, until Esc', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  const [a, b, c] = trio();
+  const coral = (brick) => ({ ...brick, color: COLOR.coral });
+  await listenForWords(studio);
+  await studio.open({ project: bench(a, b, c) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await pickSlot(studio, 'paint');
+
+  await pickColour(studio, COLOR.coral, { modifiers: ['Shift'] });
+  const kept = await studio.until((d) => d.sticky, 'Paint to keep going');
+  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.coral });
+  expect(kept.project.bricks).toEqual([coral(a), b, c]);
+  expect(kept.wheel).toBeNull();
+  await expectPrinted(studio, 'Painting Coral');
+
+  // Each piece clicked next is painted at once, as its own undo step.
+  await clickPiece(studio, 'b');
+  const second = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be painted');
+  expect(second.project.bricks).toEqual([coral(a), coral(b), c]);
+  expect(second.wheel).toBeNull();
+  await clickPiece(studio, 'c');
+  const third = await studio.until((d) => d.history.undo === 3, 'the piece after that to be painted');
+  expect(third.project.bricks).toEqual([coral(a), coral(b), coral(c)]);
+  expect(third.undoLabel).toBe('Paint Brick 2 × 2');
+
+  await studio.press('Escape');
+  await studio.until((d) => !d.sticky, 'Esc to stop painting');
+  const opened = await openWheel(studio, 'b');
+  expect(opened.history).toEqual({ undo: 3, redo: 0 });
+});
+
+test('Shift on Paint itself keeps the colour picked next going, and the chip stops it', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  const [a, b] = trio();
+  const rose = (brick) => ({ ...brick, color: COLOR.rose });
+  await studio.open({ project: bench(a, b) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'paint', { modifiers: ['Shift'] });
+  const ring = await studio.until((d) => d.wheel?.ring, 'the colour ring to open');
+  expect(ring.sticky).toBeNull();
+  await pickColour(studio, COLOR.rose);
+  const kept = await studio.until((d) => d.sticky, 'the colour to keep going');
+  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.rose });
+  await clickPiece(studio, 'b');
+  const painted = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be painted');
+  expect(painted.project.bricks).toEqual([rose(a), rose(b)]);
+
+  // The chip sits lower while a toast shows. Let the toast clear so the chip holds still under the click.
+  await studio.until((d) => undoZones(d).length === 1, 'the toast to clear');
+  await studio.click('sticky:stop');
+  await studio.until(
+    (d) => !d.sticky && !d.zones.some((zone) => zone.id === 'sticky:stop'),
+    'Stop to end the painting and clear the chip',
+  );
+  const opened = await openWheel(studio, 'b');
+  expect(opened.project.bricks).toEqual([rose(a), rose(b)]);
+  expect(opened.history).toEqual({ undo: 2, redo: 0 });
+});
+
+test('with Shift, Copy stays in hand so each click places another copy', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  const brick = piece('a', 'b22', 0, 0, 0, COLOR.leaf);
+  const copyAt = (x, z) => ({ ...shape(brick), x, z });
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pickSlot(studio, 'copy', { modifiers: ['Shift'] });
+  const kept = await studio.until((d) => d.carry && d.sticky, 'Copy to keep going with a copy in hand');
+  expect(kept.carry).toEqual({ mode: 'copy' });
+  expect(kept.sticky).toEqual({ id: 'copy' });
+
+  await studio.clickWorld(...spotFor(brick, -6, -6));
+  const first = await studio.until((d) => d.pieces === 2, 'the first copy to be placed');
+  expect(first.carry).toEqual({ mode: 'copy' });
+  await studio.clickWorld(...spotFor(brick, 4, 8));
+  const second = await studio.until((d) => d.pieces === 3, 'the second copy to be placed');
+  expect(second.carry).toEqual({ mode: 'copy' });
+  expect(second.project.bricks.map(shape)).toEqual([shape(brick), copyAt(-6, -6), copyAt(4, 8)]);
+  expect(second.history).toEqual({ undo: 2, redo: 0 });
+
+  // Esc empties the hand but Copy is still going: clicking a piece picks up a copy of it. A second Esc ends it.
+  await studio.press('Escape');
+  const emptied = await studio.until((d) => !d.carry, 'Esc to empty the hand');
+  expect(emptied.sticky).toEqual({ id: 'copy' });
+  await clickPiece(studio, 'a');
+  const refilled = await studio.until((d) => d.carry, 'a click on a piece to pick up a copy of it');
+  expect(refilled.wheel).toBeNull();
+  await studio.press('Escape');
+  await studio.press('Escape');
+  const stopped = await studio.until((d) => !d.sticky && !d.carry, 'Esc to stop copying');
+  expect(stopped.pieces).toBe(3);
+});
+
+test('Shift with an action key keeps that action going too', async ({ studio }) => {
+  const [a, b] = trio();
+  await studio.open({ project: bench(a, b) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await studio.press('Shift+KeyR');
+  const kept = await studio.until((d) => d.sticky, 'Rotate to keep going');
+  expect(kept.sticky).toEqual({ id: 'rotate' });
+  expect(kept.project.bricks).toEqual([{ ...a, r: 1 }, b]);
+  expect(kept.wheel).toBeNull();
+
+  await clickPiece(studio, 'b');
+  const turned = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be turned');
+  expect(turned.project.bricks).toEqual([
+    { ...a, r: 1 },
+    { ...b, r: 1 },
+  ]);
+  expect(turned.undoLabel).toBe('Rotate Brick 2 × 2');
+});
+
+test('pressing and holding a slot keeps the action going, like Shift', async ({ studio }) => {
+  const [a, b, c] = trio();
+  await studio.open({ project: bench(a, b, c) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+
+  await pressAndHold(studio, await studio.slotPoint('delete'));
+  const kept = await studio.until((d) => d.pieces === 2, 'the held slot to delete the piece');
+  expect(kept.sticky).toEqual({ id: 'delete' });
+  expect(kept.project.bricks).toEqual([b, c]);
+
+  await clickPiece(studio, 'b');
+  const again = await studio.until((d) => d.pieces === 1, 'the next piece clicked to be deleted');
+  expect(again.project.bricks).toEqual([c]);
+});
+
+test('pressing and holding a colour keeps painting, like Shift', async ({ studio }) => {
+  const [a, b] = trio();
+  const rose = (brick) => ({ ...brick, color: COLOR.rose });
+  await studio.open({ project: bench(a, b) });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await pickSlot(studio, 'paint');
+  await studio.until((d) => d.wheel?.ring, 'the colour ring to open');
+
+  await pressAndHold(studio, await studio.pointOn(`wheelcolor:${COLOR.rose}`));
+  const kept = await studio.until((d) => d.history.undo === 1, 'the held colour to paint the piece');
+  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.rose });
+  expect(kept.project.bricks).toEqual([rose(a), b]);
+  expect(kept.wheel).toBeNull();
+
+  await clickPiece(studio, 'b');
+  const again = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be painted');
+  expect(again.project.bricks).toEqual([rose(a), rose(b)]);
+});
+
+// ---- Every way of picking: digits, letters, arrows and a flick ----
+
+// A lone brick floating one brick above the plate, so every action including Lower is available.
+const LONE = piece('a', 'b22', 0, 3, 0);
+
+// What the studio should report once `slot` has been picked for the lone brick, as it was in `before`.
+function picked(slot, before) {
+  const [brick] = before.project.bricks;
+  const idle = { bricks: [brick], steps: 0, label: null, wheel: null, carry: null, sticky: null, tool: 'select' };
+  const edit = (change) => ({
+    ...idle,
+    bricks: [{ ...brick, ...change }],
+    steps: 1,
+    label: `${title(slot)} Brick 2 × 2`,
+    wheel: { id: brick.id, ring: false },
+  });
+  return {
+    raise: () => edit({ y: brick.y + 1 }),
+    paint: () => ({ ...idle, wheel: { id: brick.id, ring: true } }),
+    rotate: () => edit({ r: (brick.r + 1) % 4 }),
+    copy: () => ({ ...idle, carry: { mode: 'copy' } }),
+    lower: () => edit({ y: brick.y - 1 }),
+    delete: () => ({ ...idle, bricks: [], steps: 1, label: 'Delete Brick 2 × 2' }),
+    move: () => ({ ...idle, carry: { mode: 'move' } }),
+    use: () => ({ ...idle, tool: 'build' }),
+  }[slot]();
+}
+
+// Waits for the whole effect of picking `slot`, and nothing more, since diagnostics `before`.
+async function expectPicked(studio, slot, before) {
+  const report = async () => {
+    const d = await studio.diag();
+    const steps = d.history.undo - before.history.undo;
+    return {
+      bricks: d.project.bricks,
+      steps,
+      label: steps ? d.undoLabel : null,
+      wheel: d.wheel && { id: d.wheel.id, ring: d.wheel.ring },
+      carry: d.carry,
+      sticky: d.sticky,
+      tool: d.tool,
+    };
+  };
+  await expect.poll(report, { message: `what picking ${title(slot)} leaves behind` }).toEqual(picked(slot, before));
+}
+
+// Returns the studio to the Select tool with the brick in the build and nothing open or in hand, whatever the last pick
+// left behind.
+async function putBack(studio, slot) {
+  if (slot === 'delete') await studio.press('Control+z');
+  else if (slot === 'use') await studio.click('tool:select');
+  else await studio.press('Escape');
+  await studio.until(
+    (d) => d.pieces === 1 && !d.wheel && !d.carry && d.tool === 'select',
+    `the studio to settle after ${title(slot)}`,
+  );
+}
+
+test('the digits 1 to 8 pick the eight actions, clockwise from Raise at the top', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  await studio.open({ project: bench(LONE) });
+  await studio.click('tool:select');
+  for (const [index, slot] of SLOTS.entries()) {
+    const before = await openWheel(studio, 'a');
+    await studio.press(String(index + 1));
+    await expectPicked(studio, slot, before);
+    await putBack(studio, slot);
+  }
+});
+
+test('each action has a key of its own: ] p r d [ x m u, and Delete or Backspace delete too', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  const keys = [
+    [']', 'raise'],
+    ['p', 'paint'],
+    ['r', 'rotate'],
+    ['d', 'copy'],
+    ['[', 'lower'],
+    ['x', 'delete'],
+    ['Delete', 'delete'],
+    ['Backspace', 'delete'],
+    ['m', 'move'],
+    ['u', 'use'],
+  ];
+  await studio.open({ project: bench(LONE) });
+  await studio.click('tool:select');
+  for (const [key, slot] of keys) {
+    const before = await openWheel(studio, 'a');
+    await studio.press(key);
+    await expectPicked(studio, slot, before);
+    await putBack(studio, slot);
+  }
+});
+
+test('the arrow keys walk a highlight around the wheel and Enter picks it', async ({ studio }) => {
+  await studio.open({ project: bench(LONE) });
+  await studio.click('tool:select');
+  const opened = await openWheel(studio, 'a');
+
+  // Nothing is highlighted at first, so Enter alone picks nothing.
+  await studio.press('Enter');
+  const idle = await studio.diag();
+  expect(idle.project.bricks).toEqual([LONE]);
+  expect(idle.history).toEqual(UNTOUCHED);
+  expect(idle.wheel).toEqual(opened.wheel);
+
+  // The walk starts from the top. Right and Down step clockwise, Left and Up step back.
+  const walks = [
+    [['ArrowRight', 'ArrowRight'], 'rotate'],
+    [['ArrowDown', 'ArrowDown'], 'lower'],
+    [['ArrowLeft', 'ArrowLeft'], 'rotate'],
+    [['ArrowUp', 'ArrowUp'], 'raise'],
+  ];
+  for (const [arrows, slot] of walks) {
+    const before = await studio.diag();
+    for (const arrow of arrows) await studio.press(arrow);
+    // Moving the highlight changes nothing by itself.
+    expect((await studio.diag()).project.bricks).toEqual(before.project.bricks);
+    await studio.press('Enter');
+    await expectPicked(studio, slot, before);
+  }
+});
+
+test('pressing on a piece with Select and flicking toward a slot picks it in one motion', async ({ studio }) => {
+  // Many steps on one page: allow extra time when the machine is busy.
+  test.slow();
+  await studio.open({ project: bench(LONE) });
+  await studio.click('tool:select');
+  const { camera } = await studio.settled();
+  // Every direction in turn: up is Raise, up and right is Paint, and so on round to Use.
+  for (const slot of SLOTS) {
+    const before = await studio.diag();
+    await flick(studio, 'a', slot);
+    await expectPicked(studio, slot, before);
+    await putBack(studio, slot);
+  }
+  // The presses never became a pan of the view.
+  expect((await studio.settled()).camera).toEqual(camera);
+});
+
+test('a flick toward an unavailable action changes nothing and says why', async ({ studio }) => {
+  const brick = piece('a', 'b22', 0, 0, 0);
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick) });
+  await studio.click('tool:select');
+
+  await flick(studio, 'a', 'lower');
+  await expectPrinted(studio, 'Lower: The plate is in the way');
+  // The flick opened the wheel and left it open, with the piece as it was.
+  const refused = await studio.until(wheelIsOpen('a'), 'the wheel to stay open after the flick');
+  expect(refused.project.bricks).toEqual([brick]);
+  expect(refused.history).toEqual(UNTOUCHED);
+});
+
+test('holding Shift during a flick keeps the action going', async ({ studio }) => {
+  const [a, b] = trio();
+  await studio.open({ project: bench(a, b) });
+  await studio.click('tool:select');
+
+  await flick(studio, 'a', 'raise', { modifiers: ['Shift'] });
+  const kept = await studio.until((d) => d.sticky, 'Raise to keep going');
+  expect(kept.sticky).toEqual({ id: 'raise' });
+  expect(kept.project.bricks).toEqual([{ ...a, y: 1 }, b]);
+  expect(kept.wheel).toBeNull();
+
+  await clickPiece(studio, 'b');
+  const raised = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be raised');
+  expect(raised.project.bricks).toEqual([
+    { ...a, y: 1 },
+    { ...b, y: 1 },
+  ]);
+});
+
+// ---- Linked patterns ----
+
+const source = piece('a', 'b22', -6, 0, 0, COLOR.coral);
+const copy = { ...piece('f/1/0', 'b22', 4, 0, 0, COLOR.coral), feature: 'f' };
+const pattern = { id: 'f', name: 'Row', sources: ['a'], count: '2', x: '10', y: '0', z: '0' };
+// A version 2 project: one brick and the copy a linked pattern makes of it, ten studs along.
+const row = () => ({ format: 'bricklab', version: 2, name: 'Row', bricks: [source, copy], features: [pattern] });
+
+test('a piece made by a linked pattern only offers Copy and Use, and says why for the rest', async ({ studio }) => {
+  const dimmed = ['raise', 'paint', 'rotate', 'lower', 'delete', 'move'];
+  await listenForWords(studio);
+  await studio.open({ project: row() });
+  await studio.click('tool:select');
+  const opened = await openWheel(studio, copy.id);
+  expect(unavailable(opened)).toEqual(dimmed);
+
+  for (const slot of dimmed) {
+    const why = `${title(slot)}: ${LOCKED}`;
+    // The hint line gives the reason on hover. A click repeats it in a toast and changes nothing.
+    await hoverSlot(studio, slot);
+    await expectPrinted(studio, why, 1);
+    await pickSlot(studio, slot);
+    await expectPrinted(studio, why, 2);
+    const refused = await studio.diag();
+    expect(refused.project, `after clicking ${title(slot)}`).toEqual(row());
+    expect(refused.history).toEqual(UNTOUCHED);
+    expect(refused.wheel).toEqual(opened.wheel);
+    expect(refused.carry).toBeNull();
+    expect(refused.tool).toBe('select');
+  }
+});
+
+test('Copy and Use still work on a piece from a pattern, and what they make is an ordinary piece', async ({
+  studio,
+}) => {
+  await studio.open({ project: row() });
+  await studio.click('tool:select');
+
+  await openWheel(studio, copy.id);
+  await pickSlot(studio, 'copy');
+  await studio.until((d) => d.carry?.mode === 'copy', 'a copy to be picked up');
+  await studio.clickWorld(...spotFor(copy, 0, 8));
+  const copied = await studio.until((d) => d.pieces === 3, 'the copy to be placed');
+  expect(shape(copied.project.bricks[2])).toEqual({ ...shape(copy), x: 0, z: 8 });
+  expect(copied.project.bricks[2]).not.toHaveProperty('feature');
+  // The pattern and its own two pieces are as they were.
+  expect(copied.project.bricks.slice(0, 2)).toEqual([source, copy]);
+  expect(copied.project.features).toEqual([pattern]);
+
+  await openWheel(studio, copy.id);
+  await pickSlot(studio, 'use');
+  await studio.until((d) => d.tool === 'build' && !d.wheel, 'Build to take over');
+  await studio.clickWorld(...spotFor(copy, -6, 8));
+  const built = await studio.until((d) => d.pieces === 4, 'a brick like it to be placed');
+  expect(shape(built.project.bricks[3])).toEqual({ ...shape(copy), x: -6, z: 8 });
+  expect(built.project.bricks[3]).not.toHaveProperty('feature');
+  expect(built.project.features).toEqual([pattern]);
+});
+
+test('the source of a pattern keeps every action, and its copy follows it', async ({ studio }) => {
+  const ocean = (brick) => ({ ...brick, color: COLOR.ocean });
+  await studio.open({ project: row() });
+  await studio.click('tool:select');
+  const opened = await openWheel(studio, source.id);
+  expect(unavailable(opened)).toEqual(['lower']);
+
+  await pickSlot(studio, 'paint');
+  await pickColour(studio, COLOR.ocean);
+  const painted = await studio.until((d) => d.history.undo === 1, 'the source to be painted');
+  expect(painted.project.bricks).toEqual([ocean(source), ocean(copy)]);
+  expect(painted.undoLabel).toBe('Paint Brick 2 × 2');
+
+  await studio.press('Control+z');
+  const undone = await studio.until((d) => d.history.undo === 0, 'undo to take the paint back');
+  expect(undone.project).toEqual(row());
+});
+
+// ---- Gravity ----
+
+const GRAVITY = { gravity: true, sound: true };
+
+test('with gravity on, deleting a supporting piece drops what stood on it, and one undo brings it all back', async ({
+  studio,
+}) => {
+  const base = piece('base', 'b22', 0, 0, 0, COLOR.stone);
+  const middle = piece('middle', 'b22', 0, 3, 0, COLOR.coral);
+  const cap = piece('cap', 'p22', 0, 6, 0, COLOR.ocean);
+  await studio.open({ project: bench(base, middle, cap), settings: GRAVITY });
+  await studio.click('tool:select');
+
+  // The stack hides the top of the bottom brick, so click its front face.
+  await clickSpot(studio, 1, 1.5, 2);
+  await studio.until(wheelIsOpen('base'), 'the wheel to open on the bottom brick');
+  await pickSlot(studio, 'delete');
+  const fallen = await studio.until((d) => d.pieces === 2, 'the bottom brick to go');
+  // Both pieces that stood on it are down by its height, as part of the same step.
+  expect(fallen.project.bricks).toEqual([
+    { ...middle, y: 0 },
+    { ...cap, y: 3 },
+  ]);
+  expect(fallen.history).toEqual({ undo: 1, redo: 0 });
+  expect(fallen.undoLabel).toBe('Delete Brick 2 × 2');
+
+  await studio.press('Control+z');
+  const restored = await studio.until((d) => d.pieces === 3, 'undo to bring the stack back');
+  expect(restored.project.bricks).toEqual([base, middle, cap]);
+  expect(restored.history).toEqual({ undo: 0, redo: 1 });
+});
+
+test('with gravity on, turning a support away drops the piece it held and a toast says how many fell', async ({
+  studio,
+}) => {
+  const beam = piece('beam', 'b14', 0, 0, 0, COLOR.ocean);
+  const rider = piece('rider', 'b11', 3, 3, 0, COLOR.coral);
+  await listenForWords(studio);
+  await studio.open({ project: bench(beam, rider), settings: GRAVITY });
+  await studio.click('tool:select');
+
+  // Click the beam's top away from the end the rider stands on.
+  await clickSpot(studio, 1, 3, 0.5);
+  await studio.until(wheelIsOpen('beam'), 'the wheel to open on the beam');
+  await pickSlot(studio, 'rotate');
+  const fallen = await studio.until((d) => d.history.undo === 1, 'the beam to turn');
+  expect(fallen.project.bricks).toEqual([
+    { ...beam, r: 1 },
+    { ...rider, y: 0 },
+  ]);
+  expect(fallen.undoLabel).toBe('Rotate Brick 1 × 4');
+  await expectPrinted(studio, '1 piece fell');
+
+  await studio.press('Control+z');
+  const restored = await studio.until((d) => d.history.undo === 0, 'undo to turn the beam back');
+  expect(restored.project.bricks).toEqual([beam, rider]);
+});
+
+test('with gravity on, Raise is unavailable for a piece nothing would hold, and says why', async ({ studio }) => {
+  const brick = piece('a', 'b22', 0, 0, 0);
+  await listenForWords(studio);
+  await studio.open({ project: bench(brick), settings: GRAVITY });
+  await studio.click('tool:select');
+  const opened = await openWheel(studio, 'a');
+  expect(unavailable(opened)).toEqual(['raise', 'lower']);
+
+  await hoverSlot(studio, 'raise');
+  await expectPrinted(studio, `Raise: ${UNHELD}`, 1);
+  await pickSlot(studio, 'raise');
+  await expectPrinted(studio, `Raise: ${UNHELD}`, 2);
+  const refused = await studio.diag();
+  expect(refused.project.bricks).toEqual([brick]);
+  expect(refused.history).toEqual(UNTOUCHED);
+});

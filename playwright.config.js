@@ -9,9 +9,11 @@ const port = Number(process.env.E2E_PORT || 4173);
 const deployed = process.env.BASE_URL;
 const ci = !!process.env.CI;
 
-// The studio draws its whole interface with the 3D renderer, so the browser needs a working GPU path. On macOS the default
-// headless shell hangs on the first WebGL frame, so every run uses the full browser in its new headless mode. Linux has no
-// GPU in CI, so it draws in software (SwiftShader), which recent Chromium only allows when asked.
+// The studio draws its whole interface with the 3D renderer, so the browser needs a working GPU path. Every run uses the
+// full browser in its new headless mode (channel: 'chromium'): on a Mac it draws on the GPU through Metal, as a person's
+// browser does, and it can start WebGPU. The default headless shell draws the studio too, but in software (SwiftShader)
+// even on a Mac, about three times slower to a first frame. Linux has no GPU in CI, so it draws in software there, which
+// recent Chromium only allows when asked.
 const gpu =
   process.platform === 'linux'
     ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -27,7 +29,9 @@ export default defineConfig({
   forbidOnly: ci,
   // No retries: a test that only passes the second time is a bug in the test or the studio, and should say so.
   retries: 0,
-  workers: Number(process.env.E2E_WORKERS || (ci ? 2 : 4)),
+  // One test at a time on a CI machine: it draws in software on four cores, and two tests sharing them ran orbits
+  // past their time limits. CI runs more shards instead.
+  workers: Number(process.env.E2E_WORKERS || (ci ? 1 : 4)),
   timeout: ci ? 180_000 : 60_000,
   // The JSON report says which baseline each failed picture belongs to; tools/baselines.mjs reads it.
   reporter: ci
