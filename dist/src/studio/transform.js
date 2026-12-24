@@ -1,0 +1,182 @@
+// What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
+// verbs that change the selection itself or what is hidden.
+import { COPY_LOCKED } from '../model.js';
+import { boxOf, moved, rotated, mirrored, arrayed, parseNumber } from '../cad.js';
+import { connectedTo } from '../connect.js';
+import { parseExpression, evaluate, resolve } from '../params.js';
+import { askFields, inlineInput } from '../commands.js';
+import { model, state, hud, world } from './stage.js';
+import { toast, clickSound } from './feedback.js';
+import { brickOf, selBricks, setSel } from './selection.js';
+import { hideOthers, applyHidden } from './visibility.js';
+
+// The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
+export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
+function edit(ops, label, coalesce = null) {
+  const err = model.batch(ops, label, coalesce);
+  if (err) {
+    toast(err);
+    return false;
+  }
+  clickSound();
+  return true;
+}
+function need() {
+  const list = selBricks();
+  if (!list.length) {
+    toast('Select some pieces with the Move tool first');
+    return null;
+  }
+  return list;
+}
+export function nudge(axis, by) {
+  const list = need();
+  if (list) edit({ update: moved(list, { [axis]: by }) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join());
+}
+function copySel() {
+  const list = need();
+  if (!list) return;
+  const b = boxOf(list),
+    steps = [{ x: b.x2 - b.x }, { z: b.z2 - b.z }, { y: b.y2 - b.y }],
+    add = steps.map((s) => arrayed(list, 2, s)).find((o) => !model.check({ add: o }));
+  if (!add) {
+    toast('No room for a copy right beside it');
+    return;
+  }
+  if (edit({ add }, `Copy ${plural(list.length)}`)) setSel(model.lastAdded);
+}
+function flip(axis) {
+  const list = need();
+  if (list) edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`);
+}
+function twin(axis) {
+  const list = need();
+  if (!list) return;
+  const b = boxOf(list),
+    out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
+    add = list.map((o, i) => ({ part: o.part, x: o.x, y: o.y, z: o.z, r: o.r, color: o.color, ...out[i].patch }));
+  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) setSel([...state.sel, ...model.lastAdded]);
+}
+// Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.
+async function arrayDialog() {
+  const list = need();
+  if (!list) return;
+  const b = boxOf(list),
+    known = resolve(model.parameters).values,
+    read = (v) => {
+      const n = evaluate(parseExpression(v), known);
+      if (!Number.isInteger(n)) throw Error(`${v} has to come to a whole number`);
+      return n;
+    },
+    plan = (v) => arrayed(list, read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
+    feature = (v) => ({
+      id: 'new',
+      name: 'Pattern',
+      sources: list.map((o) => o.id),
+      count: v.count,
+      x: v.x,
+      y: v.y,
+      z: v.z,
+    }),
+    values = await askFields(
+      'Array',
+      [
+        { name: 'count', label: 'How many in total', value: 3 },
+        { name: 'x', label: 'Step in X (studs)', value: b.x2 - b.x },
+        { name: 'y', label: 'Step in Y (plates)', value: 0 },
+        { name: 'z', label: 'Step in Z (studs)', value: 0 },
+        { name: 'link', label: 'Keep linked to the source', type: 'checkbox', value: false },
+      ],
+      (v) => {
+        try {
+          if (read(v.count) < 2) return 'An array needs at least 2';
+          if (v.link && list.some((o) => o.feature)) return COPY_LOCKED;
+          return v.link ? model.check({ features: [...model.features, feature(v)] }) : model.check({ add: plan(v) });
+        } catch (e) {
+          return e.message;
+        }
+      },
+    );
+  if (!values) return;
+  if (values.link) {
+    const err = model.addPattern(feature(values));
+    if (err) toast(err);
+    else {
+      clickSound();
+      toast('Linked. Change it any time in Design.');
+    }
+  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) setSel([...state.sel, ...model.lastAdded]);
+}
+// Typed positions move the whole selection so its corner lands on the value.
+export function typeField(axis) {
+  const list = need(),
+    zone = hud.zones.find((z) => z.id === 'field:' + axis);
+  if (!list || !zone) return;
+  const now = boxOf(list)[axis];
+  inlineInput(zone, now, (text) => {
+    let to;
+    try {
+      to = parseNumber(text, now, axis === 'y' ? 'plate' : 'stud');
+    } catch (e) {
+      return e.message;
+    }
+    if (to === now) return null;
+    const err = model.batch({ update: moved(list, { [axis]: to - now }) }, `Move ${plural(list.length)}`);
+    if (err) return err;
+    clickSound();
+    return null;
+  });
+}
+// One action per verb, so the toolbar, the panels, the keys and the command palette all do the same thing.
+export function transformAction(how) {
+  const [verb, a, b] = how.split(':');
+  if (verb === 'nudge') nudge(a, +b);
+  else if (verb === 'rotate') {
+    const list = need();
+    if (list) edit({ update: rotated(list) }, `Turn ${plural(list.length)}`);
+  } else if (verb === 'mirror') flip(a);
+  else if (verb === 'mirrorcopy') twin(a);
+  else if (verb === 'dup') copySel();
+  else if (verb === 'array') arrayDialog();
+  else if (verb === 'delete') {
+    const list = need();
+    if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
+      toast(`${plural(list.length)} deleted`, 'undo');
+  } else if (verb === 'group') {
+    const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
+    toast(err || 'Grouped. They now select and move as one.');
+  } else if (verb === 'ungroup') {
+    const r = model.rootOf(brickOf(state.sel[0]));
+    if (r) {
+      model.ungroup(r.id);
+      toast(`${r.name} ungrouped`);
+    }
+  } else if (verb === 'clear') setSel([]);
+  else if (verb === 'all') setSel(model.bricks.filter((o) => !state.visOff.has(o.id)).map((o) => o.id));
+  else if (verb === 'invert') {
+    const on = new Set(state.sel);
+    setSel(model.bricks.filter((o) => !on.has(o.id) && !state.visOff.has(o.id)).map((o) => o.id));
+  } else if (verb === 'connected') {
+    if (need()) setSel(state.sel.flatMap((id) => [...connectedTo(id, model.bricks)]));
+  } else if (verb === 'samepart') {
+    const parts = new Set((need() || []).map((o) => o.part));
+    setSel(model.bricks.filter((o) => parts.has(o.part) && !state.visOff.has(o.id)).map((o) => o.id));
+  } else if (verb === 'samecolor') {
+    const colours = new Set((need() || []).map((o) => o.color));
+    setSel(model.bricks.filter((o) => colours.has(o.color) && !state.visOff.has(o.id)).map((o) => o.id));
+  } else if (verb === 'isolate') {
+    if (need()) hideOthers();
+  } else if (verb === 'hide') {
+    if (need()) {
+      for (const id of state.sel) state.visOff.add(id);
+      setSel([]);
+      applyHidden();
+    }
+  } else if (verb === 'showall') {
+    state.visOff = new Set();
+    applyHidden();
+  } else if (verb === 'focus') {
+    const list = need();
+    if (list) world.focus(boxOf(list));
+  }
+}

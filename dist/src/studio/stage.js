@@ -1,0 +1,75 @@
+// What every other module works on: the document, the device settings, the state the interface is drawn from, the few
+// variables that more than one module writes, and the three things on the page (the interface's canvas, the interface
+// and the 3D world).
+import { Model, COLORS, DEFAULT_GRAVITY } from '../model.js';
+import { Workshop } from '../scene.js';
+import { HUD } from '../hud.js';
+import { restored } from './persist.js';
+import { action } from './actions.js';
+
+export const model = new Model();
+// Workshop settings are device preferences, kept apart from the project so exported files never carry them.
+export const settings = { gravity: DEFAULT_GRAVITY, sound: true };
+// Variables that more than one module writes. An imported binding can only be read, so these are properties of one
+// object instead: any module may set them.
+export const session = {
+  // Alt is held: the piece goes where the pointer is, without snapping.
+  noSnap: false,
+  // Where the piece in hand would go under the pointer, or null.
+  candidate: null,
+  // Plates added to where a piece lands, set with [ and ].
+  heightOffset: 0,
+  // Where the pointer last was on the canvas, or null once it has left.
+  lastPointer: null,
+  // The press in progress, from pointer down to release, or null.
+  start: null,
+};
+// These have no value until the entry calls makeState() and openStage(). Importers read them through live bindings.
+export let state, canvas, hud, world;
+export function makeState() {
+  state = {
+    sel: [],
+    visOff: new Set(),
+    measure: [],
+    steps: null,
+    findings: [],
+    page: 0,
+    box: null,
+    drag: null,
+    snapWhy: '',
+    model,
+    part: 'b24',
+    color: COLORS[0][1],
+    category: 'Bricks',
+    rotation: 0,
+    tool: 'build',
+    selected: null,
+    modal: null,
+    wheel: null,
+    carry: null,
+    sticky: null,
+    toastAction: null,
+    aim: null,
+    sheet: false,
+    menu: false,
+    coach: true,
+    saved: restored ? 'Restored on this device' : 'Autosave on this device',
+    backend: '',
+    toast: restored ? 'Welcome back. Your build is right here.' : 'Make yourself at home. Add your first brick.',
+    toastUntil: performance.now() + 5000,
+    sound: settings.sound,
+  };
+}
+export function openStage() {
+  canvas = document.querySelector('#hud');
+  hud = new HUD(state, action);
+  hud.draw();
+  world = new Workshop();
+}
+export function bindResize() {
+  window.addEventListener('resize', () => {
+    world.resize();
+    hud.resize();
+    world.ui?.resize(innerWidth, innerHeight);
+  });
+}
