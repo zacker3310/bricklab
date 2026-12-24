@@ -55,8 +55,10 @@ Last updated: 2026-12-24
   step. cad-10 and cad-11 are reserved for slice 1.
 - **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
   (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
-  red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`: copy
-  `geometry-final.md` and `ldraw-research.md` into the slice 3 branch before the scratchpad is lost.
+  red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`, copied as it arrives
+  to `.claude/design/` in this checkout (untracked, but it survives a reboot): the three designs and
+  `ldraw-research.md` are there; the synthesis (`geometry-final.md`) and the red-team pass are still to come. Put the
+  final design and the research into the repository with the first slice 3 commit.
 
 ## Next
 1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
@@ -112,6 +114,15 @@ Last updated: 2026-12-24
   adopted as a new project, so neither copy is lost.
 - **A share link is hostile input.** Decoding validates everything, stops inflating at 2 MB and opens the build as a new
   project, never over the current one.
+- **No LDraw geometry is bundled** (slice 8, decided from the research in `.claude/design/ldraw-research.md`). The
+  official library is CC BY 4.0, some files dual CC BY 2.0, licence stated in every part file (release 2026-11 read
+  file by file), so bundling would be allowed with attribution. Bricklab does not need it: import and export only name
+  parts by their library file name, which LDraw.org's own guidance treats as a reference, not a derivative work, as
+  long as no part's source is inlined. So: ship a table of file names against Bricklab's own part ids, with one credit
+  line; never inline a part into an exported file; never ship the stud-logo primitives. 42 of the 54 parts map to a
+  library file (checked by script against the release); the other 12, the six link parts among them, have none and
+  are reported as unsupported on export. Library file names are real design numbers, not invented ones, but
+  `docs/ENGINEERING.md` says no third-party part numbers are claimed: that sentence changes with slice 8.
 - **Dev dependencies added (flagged):** `@playwright/test`, `prettier`, `eslint`, `globals`, `acorn`, `eslint-scope`. None
   ships to the studio; `tests/tooling.test.js` keeps `npm test` free of them.
 
