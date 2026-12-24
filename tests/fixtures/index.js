@@ -1,0 +1,50 @@
+// The project files in this folder and what each one has to do. tests/fixtures.test.js opens them with the model and
+// e2e/files.spec.js opens them in the browser; generate.mjs says how they were made. They are the file format's
+// contract: a change to the format has to keep every one of these behaving as listed here.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Files written by Bricklab 0.12.0. Every later studio opens them exactly as written and saves them back unchanged.
+// floating-v1 does so where gravity is off, as it was when the file was saved; LANDS_AT says what gravity does to it.
+export const VALID = [
+  { file: 'plain-v1.bricklab', version: 1, name: 'Plain bricks', pieces: 13 },
+  { file: 'assemblies-v2.bricklab', version: 2, name: 'Nested groups', pieces: 9 },
+  { file: 'pattern-v2.bricklab', version: 2, name: 'Parametric fence', pieces: 12 },
+  { file: 'unknown-field-v1.bricklab', version: 1, name: 'Unknown field', pieces: 3 },
+  { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
+];
+
+// The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
+export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
+
+// Files the studio refuses, each a sound project broken in one way, with the reason it gives. `why` is null where the
+// reason is whatever the JSON parser says.
+export const REFUSED = [
+  { file: 'refused-not-json.bricklab', what: 'a file cut off part way through', why: null },
+  {
+    file: 'refused-wrong-format.bricklab',
+    what: 'a file of some other format',
+    why: 'This is not a supported Bricklab project',
+  },
+  {
+    file: 'refused-unknown-version.bricklab',
+    what: 'a file from a version this studio does not know',
+    why: 'This is not a supported Bricklab project',
+  },
+  {
+    file: 'refused-duplicate-id.bricklab',
+    what: 'a file with two pieces sharing one id',
+    why: 'Invalid or duplicate brick ID',
+  },
+  { file: 'refused-overlap.bricklab', what: 'a file with two pieces in the same space', why: 'Space is occupied' },
+  { file: 'refused-off-plate.bricklab', what: 'a file with a piece off the plate', why: 'Outside the build plate' },
+  {
+    file: 'refused-missing-source.bricklab',
+    what: 'a file whose pattern names a piece that is not there',
+    why: 'A pattern refers to a source piece that is missing',
+  },
+];
+
+export const pathOf = (file) => fileURLToPath(new URL(file, import.meta.url));
+export const textOf = (file) => readFileSync(pathOf(file), 'utf8');
+export const dataOf = (file) => JSON.parse(textOf(file));

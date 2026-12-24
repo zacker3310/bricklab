@@ -19,6 +19,27 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
 no renderer and run under plain Node, so everything except drawing and input is unit tested.
 
+### Tests and tools
+
+| What | Where | Runs |
+|---|---|---|
+| Domain tests | `tests/*.test.js`, fixtures of every file version in `tests/fixtures/` | `npm test`, plain Node, nothing installed. Vercel runs it in every deploy |
+| Browser tests | `e2e/*.spec.js`, driver in `e2e/support/studio.js` | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger |
+| Pictures | `e2e/__screenshots__/`, one per platform | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`) |
+| Performance harness | `e2e/perf/`, the builds from `tools/perf-scene.mjs` | `npm run perf`, by hand on a quiet machine. It records, it does not judge |
+| Merge gate | `tools/ship.mjs` | `gate` and `merge` before a merge, `live` after it |
+
+The browser tests drive the studio the way a person does: real pointer, touch and key events, the file chooser, downloads.
+The interface is drawn in 3D and has no DOM controls, so a test finds a control through the hit zones that
+`window.bricklabDiagnostics()` reports and a spot in the world by projecting it through the reported camera. No test
+changes studio state from inside the page; a test may leave data in device storage before the first load, as an earlier
+visit would have. Any console error or uncaught exception fails the test it happened in.
+
+CI (`.github/workflows/ci.yml`) runs the domain tests and the browser tests on every pull request and on main: the
+browser tests in the Playwright container, in software, one test at a time across ten shards. A deploy does not run the
+browser tests, so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `browser` and the Vercel
+preview are green on the commit it is about to merge.
+
 ## Capability matrix
 
 Quality: A solid and tested, B works with known gaps, C partial, none = not built.
@@ -71,10 +92,27 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **Files stay version 1 unless they use assemblies**, so older copies can still open them. Unknown fields pass through.
 - **No fabricated data.** Parts lists show no price, mass or availability, and no third-party part numbers are claimed.
 - **Numbers and search are real HTML**, so soft keyboards and screen readers work; the rest of the UI stays drawn in 3D.
+- **Browser tests act through input, never through the page.** A test that reached into the studio to set state would
+  pass on a studio whose controls were broken. The price is speed: about 70 minutes of test time on CI, spread over
+  ten machines.
+- **CI draws in software and runs one test at a time.** The Linux container has no GPU, a frame there takes about half
+  a second, and two studios at once starve each other. Tests wait on state, not on time, so slow is only slow.
+- **A drag is sent as a press and a first movement together.** The studio opens a piece's wheel when a press rests 450
+  ms, and a browser hands pointer movement to a page as a frame begins. On a slow renderer a movement sent after the
+  press arrives after the timer. The driver sends both at once, checks what the studio did, and makes the press again
+  if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a known limitation.
+- **Pictures are few and per platform.** Font and antialiasing differences between macOS and Linux are real, so each
+  platform has its own baseline and nothing is compared across them. A new Linux baseline is taken from the CI run
+  that lacked it, looked at, and committed.
+- **No LDraw geometry is bundled.** The LDraw parts library is CC BY 4.0 and bundling would be allowed with
+  attribution, but import and export only need to name parts, so Bricklab ships a table of file names and a credit
+  line, and never inlines a part into a file it writes.
 
 ## Measurements
 
-Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at this scale has not been profiled.
+Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at this scale has no record yet: the harness
+for frame time, edit latency and memory is in `e2e/perf/` (`npm run perf`), and its first record follows the fixes its
+review asked for.
 
 | Operation | Time |
 |---|---|
@@ -87,7 +125,11 @@ Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at thi
 
 ## Known limitations
 
-- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there are no inverted slopes, wedge plates or sub-stud offsets. It does not exercise the 2,000-piece cap, so frame timing at that size is still unmeasured.
+- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there are no inverted slopes, wedge plates or sub-stud offsets.
+- The browser tests run in Chromium only, on WebGL 2 only. WebGPU is measured by the performance harness on one Mac and
+  otherwise untested by a machine; Safari and Firefox are untested. Touch is emulated, not a real device.
+- A press is judged by a timer: the wheel opens when a press has rested 450 ms by the studio's clock, not by when the
+  input happened. On a device that delivers input late, a click or the start of a drag can open the wheel.
 
 - `scene.sync()` rewrites every instance on every edit and drag step. Fine at 2,000; it is the first thing to fix before raising the cap.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.

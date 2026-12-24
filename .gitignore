@@ -8,3 +8,7 @@ _site/
 .claude/
 .vercel
 .env*
+# Browser test output
+e2e/.results/
+e2e/.report/
+e2e/.ci/

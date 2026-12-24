@@ -23,13 +23,25 @@ Run the domain tests with Node 20 or later:
 npm test
 ```
 
+The browser tests drive the real studio in headless Chromium with a mouse, a finger and a keyboard, on the WebGL 2 renderer. They need the dev dependencies and a browser once:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
+
 ## Repository layout
 
 - `dist/` is the studio itself. It's served as-is; there is nothing to compile.
 - `site/` is the marketing page served at the root of the GitHub Pages site.
-- `tests/` holds the Node test suite for the domain model.
+- `tests/` holds the Node test suite for the domain model, and `tests/fixtures/` the project files every version must keep opening.
+- `e2e/` holds the browser tests: the driver in `e2e/support/studio.js` (the interface has no DOM controls, so it clicks the zones the studio reports through `bricklabDiagnostics()`), the screenshot baselines in `e2e/__screenshots__/` (one set per platform), and the performance harness in `e2e/perf/`.
+- `tools/` holds the merge gate (`ship.mjs`), the baseline helper for pictures drawn on CI (`baselines.mjs`) and the generators for the marquee build and the performance scenes.
 - `docs/ENGINEERING.md` is the capability matrix, roadmap, decisions and measurements. `.buildloop/` holds per-slice build records.
-- `.github/workflows/` runs the tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
+- `.github/workflows/` runs the Node tests and the browser tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
 
 ## Architecture
 
@@ -57,9 +69,9 @@ Rendering is invalidated on demand, pixel ratio is capped at 1.75, and geometry 
 
 ## On phones
 
-On small screens the studio switches to a phone layout, chosen by the space available. In portrait, a slim top bar holds the menu, project name, Undo and Redo, and a dock at thumb height holds Build, Select, the piece in hand and Turn. In landscape, the dock becomes a rail down the left edge and Undo, Redo and the menu sit in the top-right corner. The catalog is a sheet you open by tapping the piece in hand; picking a shape puts it away. My builds, Export, Snapshot, Workshop settings and Help live in the ⋯ menu. Controls stay inside the device's safe areas and every target is at least 44 px.
+On small screens the studio switches to a phone layout, chosen by the space available. In portrait, a slim top bar holds the menu, project name, Undo and Redo, and a dock at thumb height holds Build, Select, Move, the piece in hand and Turn. In landscape, the dock becomes a rail down the left edge and Undo, Redo and the menu sit in the top-right corner. The catalog is a sheet you open by tapping the piece in hand; picking a shape puts it away. Everything else lives in the ⋯ menu: My builds, Export, Snapshot, Workshop settings, Help, Check, Parts, Steps, Measure, Design and Commands. The bars, the dock, the rail, the sheet and the dialogs stay inside the device's safe areas, and the main controls are at least 44 px; the exceptions are listed under Known limitations.
 
-Touch has no hover, so a finger places pieces in two taps: the first aims (the ghost appears on the studs you tapped, red if it can't go there, with a bubble to turn, raise, lower, place or cancel) and tapping the ghost or Place puts it down. One-finger drag turns the camera, pinch zooms, two fingers pan, and pressing and holding a piece opens its wheel. A mouse keeps its hover ghost and one-click placing at any window size.
+Touch has no hover, so a finger places pieces in two taps: the first aims (the ghost appears on the studs you tapped, red if it can't go there, with a bubble to turn, raise, lower, place or cancel) and tapping the ghost where it stands or Place puts it down. One-finger drag turns the camera, pinch zooms, two fingers pan, and pressing and holding a piece opens its wheel. A mouse keeps its hover ghost and one-click placing at any window size.
 
 ## Install and offline
 
@@ -69,7 +81,7 @@ The service worker (`dist/sw.js`) goes to the network first: online, every file 
 
 ## The piece wheel
 
-Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc. Actions the build would refuse are dimmed, and the hint line says why.
+Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc or Stop on the chip that names it. Actions the build would refuse are dimmed, and the hint line says why.
 
 ## The Move tool
 
@@ -114,7 +126,30 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 
 ## Known limitations
 - **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
-- **WebGL 2 fallback.** On one macOS machine, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. WebGPU rendered the same scene in about 0.5 seconds. It hasn't been tested on other machines yet; reports are welcome.
+- **WebGL 2 fallback.** On one macOS machine in October 2026, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. The same machine no longer shows it: with Chromium 161 in December 2026 the WebGL 2 studio draws its first frame in about half a second and orbits a 2,000-piece build at 60 frames a second, and every browser test runs on WebGL 2. Reports from other machines are welcome.
+- **Phone controls smaller than 44 px.** Every dialog's close button (32 by 32), the catalog tabs (40 high), the catalog sheet's grip (30 high), the catalog colours in landscape (36 by 36), Undo on a toast (68 by 30), the Stop chip (64 by 34), Import in My builds (38 high), the gravity and sound switches (84 by 36) and several controls in Check and Design. On phones shorter than 390 px the menu rows and colours shrink further. The phone tests hold the full list and fail when a control shrinks or a new small one appears.
+- **Outside the safe areas on a phone.** The piece wheel, its colour ring and the aim bubble can open under a notch or the home indicator, and the aim bubble can cover the dock or the rail.
+- **The command palette does not open by touch.** The tap that opens it also closes it. It opens from a keyboard.
+- **Shift with `[` or `]` does nothing** on layouts where Shift changes the character, which includes US keyboards. Shift with Page Up or Page Down gives the brick-height step.
+- **A press is judged by a timer.** A piece's wheel opens when a press has rested 450 ms by the studio's own clock, so on a device slow enough to deliver input late, a click or the start of a drag can open the wheel.
+
+## Verification status: 24 December 2026
+
+This round added the browser tests; the studio itself is 0.12.0 unchanged.
+
+PASS: 225 tests under `npm test`, on this machine and on CI.
+
+PASS (headless Chromium 161 on WebGL 2; macOS on an Apple M4, and Linux drawn in software on CI): 450 browser tests in 18 files, driven by real pointer, touch and key events, with any console error failing the test it happened in. They cover placing, stacking, turning, the plate edge and refused placements; paint, copy, raise and lower, delete, with undo and redo; the piece wheel by click, right-click, hold and flick; the Move tool's handles, typed values, box select, group, isolate, mirror and array; Measure; the camera by mouse, wheel, keys and buttons; autosave and reload, the five fixture files of both format versions, damaged and oversized files, a full device store, project export and import, PNG and CSV downloads; the starters and the Concorde; Steps and its printed pages; Check, Parts, Design, the command palette, Workshop settings and Help; opening with no network; and the phone layouts upright and on their side by tap, hold, drag and pinch.
+
+PASS: 11 pictures of the studio at rest per platform (5 desktop, 6 phone), compared on every run.
+
+PASS (production, 0.12.0): the smoke test (load, place, undo, save, reload, no console errors), and every file of `dist/` equal to what production serves.
+
+REVIEWED SO FAR: a fresh reviewer planted 47 mistakes in the studio and the harness to see whether the performance harness and the pictures would notice. 18 survived, and they are being fixed: the harness's "latency" rows are CPU time, not the wait from an input to its frame; it does not see work in timers after an edit; and the pictures tolerate a 3 percent colour shift. The other test areas each caught their own author's planted mistakes; their independent reviews are still to come.
+
+NOT YET VERIFIED: a performance baseline (the harness in `e2e/perf/` runs, but its first record waits for the fixes above); Safari and Firefox; a real phone or tablet (touch is emulated, at a pixel ratio of 1, and 768 by 1024 is not among the layouts); WebGPU anywhere but the performance harness on one Mac; a lost graphics device; the WebMCP tools; a real print dialog; sound reaching a speaker.
+
+The tests leave some of what the studio does unasserted because it looks wrong; those are listed in `.buildloop/STATE.md` and summarised under Known limitations.
 
 ## Verification status: 4 November 2026
 
@@ -142,15 +177,17 @@ NOT YET VERIFIED: the full checklist below, mobile touch interaction, frame timi
 
 ## Browser acceptance checks
 
+Checks 1 to 5 and 7 are automated by `npm run test:e2e`, on `?renderer=webgl`. The rest are partly automated, as noted.
+
 1. Open a normal URL and verify the starter scene, readable trays, responsive layout and absence of runtime errors.
 2. Place a brick, stack another, rotate at the plate boundary and confirm occupied space is rejected.
 3. Select, paint, duplicate, move, raise/lower and delete; verify undo/redo for each.
 4. Export a project, replace the build, reimport and compare the model. Check malformed/oversized files are rejected without losing current work.
 5. Reload and verify autosave recovery. Download a PNG and inspect the image.
-6. Use mouse pan (left-drag), orbit (right-drag), zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports.
+6. Use mouse pan (left-drag), orbit (right-drag), zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports. Automated at 390×844, 844×390 and 1440×900 with emulated touch; 768×1024 and a real touchscreen are still by hand.
 7. Repeat core placement and snapshot checks with `?renderer=webgl`; verify `bricklabDiagnostics()` reports the actual backend.
-8. Exercise a 2,000-piece scene, record frame timings while orbiting, and verify idle render counts stop increasing.
-9. Validate optional WebMCP valid and invalid inputs when the browser exposes `document.modelContext`.
+8. Exercise a 2,000-piece scene, record frame timings while orbiting, and verify idle render counts stop increasing. `npm run perf` does this on both renderers; it is run by hand, not on CI.
+9. Validate optional WebMCP valid and invalid inputs when the browser exposes `document.modelContext`. Still by hand.
 
 ## Contributing
 
