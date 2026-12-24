@@ -9,7 +9,7 @@ Last updated: 2026-12-24
 - Audit of 0.12.0 (see Decisions and Known issues).
 
 ## In flight
-State at 16:50 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 17:10 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. Nothing is merged to main yet; production is still 0.12.0.
 
 - **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. In: the harness and driver, CI (`test`,
@@ -31,12 +31,16 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
     parts of the service worker could be deleted with the offline tests green. The fixer is running on
     `cad-6/fix-perf-visual`. Then build and wheel, fixer on `cad-6/fix-build-wheel`.
   - lane C `wf_78f36982-169`: files and phone, fixer on `cad-6/fix-files-phone`.
-  **PR #1 merges when CI is green and the perf and picture fixes are in; reviews that finish later land as a
-  follow-up PR** (the tests change no studio file, so main stays shippable either way). To do: merge each branch as
-  it returns (they own disjoint files), CI green, RETAKE the 0.12.0 baseline with the fixed harness and write it to
-  `docs/perf/` (the 15:17 run does not go on record), README verification status, ENGINEERING, claims and verify,
-  mark the PR ready, `node tools/ship.mjs merge 1`, `node tools/ship.mjs live`, production smoke. The smoke test
-  and the live check both pass against production as it is today.
+  **PR #1 merges as soon as CI is green on its docs commit** (decided 17:10: `e40acee` was the first run with all
+  450 tests green on Linux; the tests change no studio file, so main stays shippable, and format and the splits wait
+  on this merge). What is still out lands as follow-up PRs of tests and docs only, numbered cad-6b onward:
+  1. `cad-6/fix-perf-visual` when its fixer returns, then RETAKE the 0.12.0 baseline with the fixed harness on a
+     quiet machine and write it to `docs/perf/` and the Measurements table (the 15:17 run does not go on record).
+     Take it against 0.12.0's own `dist` (a worktree at the 0.12.0 commit served on another port) if format or a
+     split has merged by then. This one must land before any slice 1 change to the studio merges.
+  2. The reviews of files and phone (lane C), move and panels (lane A, stopped), build and wheel (lane B, second
+     half), each with its fixer's branch. Once format has merged these branches need `npm run format` on merging.
+  After the merge: `node tools/ship.mjs live`, production smoke. Both pass against production as it is today.
 - **cad-7** (format and lint): branch and worktree `cad-7-next`, at `0394957`, which has the cad-6 branch merged in up
   to `3c165ec`. Tooling, a fresh format, the lint job in CI, `lint` in the merge gate, the hardened move checker (23
   self-tests). Its `dist/` is byte-identical to `fd61cd2`. When cad-6 has merged (a squash): new branch from main,
