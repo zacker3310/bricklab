@@ -9,17 +9,20 @@ Last updated: 2026-12-24
 - Audit of 0.12.0 (see Decisions and Known issues).
 
 ## In flight
-State at 16:10 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 16:50 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. Nothing is merged to main yet; production is still 0.12.0.
 
 - **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. In: the harness and driver, CI (`test`,
   ten `browser` shards in the Playwright container, one test at a time, `Vercel`), `tools/ship.mjs`,
-  `tools/baselines.mjs`, seven of eight test areas (build, wheel, move, files, phone, perf, visual): 385 browser tests
-  in 14 files, the performance harness, 22 pictures, 225 unit tests. The integrator has looked at the 11 macOS pictures,
-  not yet the Linux ones. CI on `3c165ec`: everything green except one wheel test, whose helper is fixed in `139d97d`
-  (CI running). Each author's report is `.claude/cad6/report-<area>.json`. Three lanes of one browser agent each:
-  - lane A `wf_603c4c65-649`: finish panels (worktree `cad-6-panels`, branch `cad-6/panels`), then a reviewer breaks
-    move and panels, then a fixer commits on `cad-6/panels`;
+  `tools/baselines.mjs`, all eight test areas (build, wheel, move, files, phone, perf, visual, panels) and the
+  driver's own tests: 450 browser tests in 18 files, the performance harness, 22 pictures, 225 unit tests. The
+  integrator has looked at the 11 macOS pictures and two of the Linux ones. CI history: `3c165ec` green bar one wheel
+  test (its helper, fixed in `139d97d`); `139d97d` green bar the driver's own test, which showed that press and
+  movement sent together still lost to the hold timer on CI; `e40acee` (the key release, see Decisions, and the panel
+  tests, which had never run on Linux) is running. Each author's report is `.claude/cad6/report-<area>.json`. Three
+  lanes of one browser agent each:
+  - lane A `wf_603c4c65-649`: panels finished and merged (`e40acee`); a reviewer is now breaking move and panels,
+    then a fixer commits on `cad-6/panels`;
   - lane B `wf_ce22d2e3-40e`: a reviewer audits the perf harness and the pictures, fixer on `cad-6/fix-perf-visual`;
     then build and wheel, fixer on `cad-6/fix-build-wheel`;
   - lane C `wf_78f36982-169`: files and phone, fixer on `cad-6/fix-files-phone`.
@@ -110,6 +113,13 @@ workflow resumes with its run id. Nothing is merged to main yet; production is s
   local container is a good first guess, and CI still decides (`node tools/baselines.mjs <run>`).
 - **A click in the driver is one browser call.** Press and release sent separately drifted past the studio's 450 ms hold
   on a busy machine and opened the piece wheel.
+- **A drag in the driver is a press, a first movement and a key release, sent together.** A browser keeps pointer
+  movement until its next frame begins; in software on CI that can be later than the 450 ms hold, so a drag that
+  starts on a piece opened its wheel. Sending press and movement together was not enough (CI on `139d97d`: two
+  presses in three still read as holds). An event that cannot wait takes everything queued before it along, so the
+  driver also sends the release of Scroll Lock, a key nobody pressed and the studio ignores. If a wheel opens all
+  the same, the driver backs out and presses again, up to five times. `e2e/driver.spec.js` holds both halves: a drag
+  from a piece is exactly one press, and a deliberately late movement is backed out and made again.
 - **No retries in browser tests.** A flake is a defect to fix, not to hide.
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every
@@ -230,6 +240,27 @@ Phones
 - Check: the text overflows at 390 px and Show covers the finding.
 - README "On phones" and "The piece wheel" do not match what a phone shows (the dock also holds Move; the menu has
   eleven entries; a held action lasts until Stop).
+
+Panels (Steps, Check, Parts, Design, the command palette, Help)
+- The command palette runs commands on the build behind an open dialog: with Help open, Ctrl or Cmd K then Select all,
+  Delete selection or Top view all act. The same things as shortcut keys and clicks are blocked.
+- With a dialog open over Steps, the arrow keys still step the build behind it and Esc closes Steps before the dialog
+  (`main.js:252`: the Steps branch comes before the line that gives an open dialog the keyboard).
+- In Steps the Undo button undoes and leaves Steps, but the undo shortcut does nothing (both pinned as they are).
+- A pattern that gravity dissolves says so only when the edit has no message of its own: after a delete, or after
+  switching gravity on, the pattern is gone from Design and nothing said so (`main.js:53`). README promises it says so.
+- One broken parameter blocks every other change in Design, with a message about an expression the user did not type;
+  an unused parameter cannot be removed while another is broken, and the message says it "is still in use"
+  (`main.js:84`).
+- Add parameter with an empty name answers " can't be a parameter name" (`params.js`).
+- The field for typing a parameter's expression carries the Move tool's aria label ("Position: a number, ...").
+- Parts and the printed cover say "1 pieces", "1 different parts", "1 colours", "1 steps".
+- The palette and Help name shortcuts with the Mac command sign on every platform (`main.js:112`), while Help's own
+  undo line says "Ctrl / Cmd".
+- The Sunshine studio starter does not pass the studio's own Check (2 pieces only resting, 9 loads on a single stud,
+  10 separate structures; all estimates or notes).
+- README says only floating is fact in Check, but parameter and pattern problems are reported as facts too.
+- `diag.visOff` counts what Isolate or Hide hid; Steps hides pieces without touching it.
 
 Speed and diagnostics
 - The first edit of a session stalls while `new AudioContext()` starts (123 to 1,038 ms on a busy machine).
