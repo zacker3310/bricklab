@@ -39,7 +39,7 @@ $ echo $?
 
 The hardened copy of the checker (the one in the `cad-7-next` worktree, 23 self-tests, which also refuses a forgotten
 import, a new module-level name that hides a browser global, and an import taken from a different module than before)
-was run from this worktree with the same arguments. It printed the same 20 lines and exited 0:
+was run from this worktree with the same arguments. It printed the same 19 lines and exited 0:
 
 ```
 $ node /Volumes/silver/dev/bricklab/.claude/worktrees/cad-7-next/tools/moved.mjs --old git:fd61cd2:dist/src/main.js --entry dist/src/main.js --new dist/src/studio/*.js --shared session --pure Model
@@ -210,7 +210,7 @@ A	dist/src/studio/wheel-actions.js
 ```
 
 All of these were run once more at the end, with the two records in the tree and nothing else changed: both checkers
-exit 0 with the same 20 lines, `npm run check` exits 0, `npm test` is 184 of 185 with the same one failure naming the
+exit 0 with the same 19 lines, `npm run check` exits 0, `npm test` is 184 of 185 with the same one failure naming the
 same 22 files, the smoke test passes (`1 passed (7.6s)`), and the diff of the checks is still empty.
 
 ## What the checker does not look at, checked another way
