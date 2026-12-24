@@ -359,3 +359,28 @@ describe `hud.js` as the whole HUD. Neither file is in this slice.
 - Frame timing or any other measure of speed.
 - The 15 fallback spans listed above, in a browser.
 - The seven screenshots that differ were explained by reading them, not by a rerun that made them match.
+
+## At integration
+
+By the integrator, 2026-12-24, on a copy of the branch rebased onto main at 0.12.1 (`0f6089d`, the squash of the format
+branch this one was cut from; `git diff fd61cd2 origin/main -- dist/src/hud.js` prints nothing, so main's file is the
+file the author split).
+
+```
+$ node tools/moved.mjs --old git:origin/main:dist/src/hud.js --entry dist/src/hud.js --new dist/src/hud/*.js
+functions and methods in the old file: 36, moved unchanged: 36
+other statements in the old file: 5, found unchanged: 5
+...
+Nothing changed that this can see.
+```
+
+That is main's own copy of the checker, the hardened one, exit 0.
+
+- `dist/sw.js` lists the eight paths under `src/hud/`, and it, `package.json` and the lock file carry the new version.
+- `node --test tests/*.test.js`: 228 of 228, the service worker's list among them.
+- `npm run check`: lint and format clean, 23 of 23 tool tests.
+- README and `docs/ENGINEERING.md` name `hud.js` and the eight modules.
+
+Not run on this copy before the pull request: any browser. The whole browser suite runs on it in CI, and passed on
+the same code stacked with the other split (PR #2, run 51672913737, 450 tests; and again under four more branches,
+PR #5, run 51685031217).
