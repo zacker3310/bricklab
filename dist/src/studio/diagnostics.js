@@ -1,5 +1,6 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
 import { model, state, hud, world } from './stage.js';
+import { lastCheck } from './changes.js';
 
 export function exposeDiagnostics() {
   // Read-only diagnostics describe the current visible workshop; no test-only mutations.
@@ -14,6 +15,7 @@ export function exposeDiagnostics() {
     measure: state.measure,
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),
+    check: { ...lastCheck },
     undoLabel: model.undoLabel,
     redoLabel: model.redoLabel,
     backend: world.backend,
