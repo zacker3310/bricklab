@@ -115,8 +115,8 @@ const LIST = {
 
 // The same shape, written short, for suites made up here.
 const spec = (title, ...projects) => ({ title, tests: projects.map(listed) });
-const suite = (title, specs, suites) => ({ title, file: 'a.spec.js', specs, ...(suites && { suites }) });
-const file = (name, specs, suites) => ({ title: name, file: name, specs, ...(suites && { suites }) });
+const block = (title, specs, suites) => ({ title, specs, ...(suites && { suites }) });
+const file = (name, specs, suites) => ({ ...block(name, specs, suites), file: name });
 const list = (...suites) => ({ suites, errors: [] });
 
 test("a test's key is its project, its file and its title path, as a list file names it", () => {
@@ -146,8 +146,8 @@ test('describe blocks nest to any depth, and the same title in two blocks or two
         'a.spec.js',
         [spec('same', 'desktop')],
         [
-          suite('outer', [spec('same', 'desktop')], [suite('middle', [], [suite('inner', [spec('deep', 'desktop')])])]),
-          suite('other', [spec('same', 'desktop')]),
+          block('outer', [spec('same', 'desktop')], [block('middle', [], [block('inner', [spec('deep', 'desktop')])])]),
+          block('other', [spec('same', 'desktop')]),
         ],
       ),
       file('sub/b.spec.js', [spec('same', 'desktop')]),
@@ -167,7 +167,7 @@ test('describe blocks nest to any depth, and the same title in two blocks or two
 
 test('a describe block with no title adds nothing to the key, as it adds nothing to the path Playwright matches', () => {
   // test.describe(() => { ... }) is listed as a suite whose title is empty.
-  const found = tests(list(file('a.spec.js', [], [suite('', [spec('inside a block with no title', 'desktop')])])));
+  const found = tests(list(file('a.spec.js', [], [block('', [spec('inside a block with no title', 'desktop')])])));
   assert.deepEqual(found[0].titles, ['inside a block with no title']);
   assert.equal(found[0].key, '[desktop] › a.spec.js › inside a block with no title');
 });
