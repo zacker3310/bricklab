@@ -1,0 +1,193 @@
+// Makes the project files in this folder by running the studio's own model, with fixed ids so the files are stable.
+//
+//   node tests/fixtures/generate.mjs
+//
+// The files hold what the model of Bricklab 0.12.0 saves, with the keys of each piece put in one tidy order, and they
+// are frozen. They stand for files people already have on disk, so every later studio has to keep opening them
+// (tests/fixtures.test.js and e2e/files.spec.js check that). A file that is already here is never rewritten: this
+// script only reports whether today's model would still write the same thing. To add a fixture, add it below and to
+// index.js, then run the script. Never regenerate one to make a test pass.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { COLORS, Model, validateProject } from '../../dist/src/model.js';
+
+const colour = Object.fromEntries(COLORS.map(([name, hex]) => [name.toLowerCase(), hex]));
+
+// The model names new pieces, groups and patterns with crypto.randomUUID. Here each one is handed its name instead.
+const names = [];
+crypto.randomUUID = () => {
+  if (!names.length) throw new Error('The model asked for an id the generator did not name');
+  return names.shift();
+};
+const refuse = (error) => {
+  if (error) throw new Error(error);
+};
+
+// A workshop as the studio starts one: gravity off, so a piece may sit anywhere that is free.
+function workshop(name) {
+  const model = new Model({ gravity: false });
+  model.name = name;
+  return model;
+}
+
+function put(model, id, part, x, y, z, r, color) {
+  names.push(id);
+  refuse(model.add({ part, x, y, z, r, color }));
+}
+
+function group(model, id, name, ids) {
+  names.push(id);
+  refuse(model.group(ids, name));
+}
+
+// Pieces as a file lists them: the id first, then shape and place, then what the piece belongs to.
+const KEYS = ['id', 'part', 'x', 'y', 'z', 'r', 'color', 'assembly', 'feature'];
+const tidy = (brick) => Object.fromEntries(KEYS.filter((key) => key in brick).map((key) => [key, brick[key]]));
+const saved = (model, extra = {}) => {
+  const out = { ...model.serialize(), ...extra };
+  return { ...out, bricks: out.bricks.map(tidy) };
+};
+
+// Version 1: nothing but pieces. One or more from each of the eight part families, every quarter turn and every colour,
+// stacked and side by side, with a side stud in a side hole and two links joined end to end.
+function plain() {
+  const m = workshop('Plain bricks');
+  put(m, 'plain-01', 'b24', 0, 0, 0, 0, colour.sunflower);
+  put(m, 'plain-02', 'b24', 0, 3, 0, 0, colour.coral);
+  put(m, 'plain-03', 'b24', 4, 0, 0, 1, colour.ocean);
+  put(m, 'plain-04', 'b12', 4, 3, 0, 2, colour.azure);
+  put(m, 'plain-05', 'p22', -4, 0, -4, 0, colour.leaf);
+  put(m, 'plain-06', 't22', -4, 1, -4, 3, colour.cream);
+  put(m, 'plain-07', 's22', 0, 6, 0, 1, colour.snow);
+  put(m, 'plain-08', 'r11', 2, 6, 0, 0, colour.ink);
+  put(m, 'plain-09', 'c11', 2, 9, 0, 0, colour.stone);
+  put(m, 'plain-10', 'n12o', -8, 0, 0, 0, colour.cocoa);
+  put(m, 'plain-11', 'h12o', -8, 0, 1, 0, colour.lilac);
+  put(m, 'plain-12', 'l12e', -8, 0, 6, 0, colour.rose);
+  put(m, 'plain-13', 'l12e', -6, 0, 6, 0, colour.sunflower);
+  return saved(m);
+}
+
+// Version 2 because of its groups, three levels deep: two posts inside a gate, the gate and a path inside an entrance,
+// and one flower that belongs to nothing.
+function assemblies() {
+  const m = workshop('Nested groups');
+  put(m, 'post-01', 'b22', -4, 0, 0, 0, colour.stone);
+  put(m, 'post-02', 'b22', -4, 3, 0, 0, colour.stone);
+  put(m, 'post-03', 'b22', 2, 0, 0, 0, colour.stone);
+  put(m, 'post-04', 'b22', 2, 3, 0, 0, colour.stone);
+  put(m, 'lintel-01', 'b18', -4, 6, 0, 0, colour.coral);
+  put(m, 'path-01', 't22', -2, 0, 2, 0, colour.cream);
+  put(m, 'path-02', 't22', 0, 0, 2, 0, colour.cream);
+  put(m, 'path-03', 't24', -2, 0, 4, 0, colour.cream);
+  put(m, 'flower-01', 'rp11', 6, 0, 6, 0, colour.rose);
+  group(m, 'group-left-post', 'Left post', ['post-01', 'post-02']);
+  group(m, 'group-right-post', 'Right post', ['post-03', 'post-04']);
+  group(m, 'group-gate', 'Gate', ['post-01', 'post-02', 'post-03', 'post-04', 'lintel-01']);
+  group(m, 'group-path', 'Path', ['path-01', 'path-02', 'path-03']);
+  group(m, 'group-entrance', 'Entrance', ['post-01', 'path-01']);
+  return saved(m);
+}
+
+// Version 2 because of its design: parameters that build on each other, and two linked patterns whose copies the file
+// carries. One pattern repeats two pieces along a row; the other climbs as a stair.
+function pattern() {
+  const m = workshop('Parametric fence');
+  put(m, 'post-01', 'b11', -8, 0, -2, 0, colour.cocoa);
+  put(m, 'cap-01', 'rp11', -8, 3, -2, 0, colour.snow);
+  put(m, 'stair-01', 'b14', -8, 0, 4, 0, colour.leaf);
+  put(m, 'gatepost-01', 'r22', 6, 0, -3, 0, colour.ink);
+  refuse(
+    m.setParameters([
+      { name: 'gap', expr: '3', unit: 'studs' },
+      { name: 'posts', expr: 'max(3, gap + 1)' },
+      { name: 'rise', expr: '3', unit: 'plates' },
+    ]),
+  );
+  names.push('fence');
+  const fence = { name: 'Fence posts', sources: ['post-01', 'cap-01'], count: 'posts', x: 'gap', y: '0', z: '0' };
+  refuse(m.addPattern(fence));
+  names.push('stairs');
+  refuse(m.addPattern({ name: 'Stairs', sources: ['stair-01'], count: '3', x: '2', y: 'rise', z: '0' }));
+  return saved(m);
+}
+
+// Version 1 with fields this studio has never heard of. They have to come back out of every save untouched.
+function unknownField() {
+  const m = workshop('Unknown field');
+  put(m, 'known-01', 'b24', -2, 0, -1, 0, colour.azure);
+  put(m, 'known-02', 'p22', -2, 3, -1, 0, colour.snow);
+  put(m, 'known-03', 's22', 0, 3, -1, 0, colour.coral);
+  return saved(m, { thirdParty: { tool: 'fixture', tags: ['kept', 'as', 'written'], nested: { count: 3, on: true } } });
+}
+
+// Version 1 with pieces in mid-air, which a workshop with gravity off allows. They are part of the file as written; a
+// workshop with gravity on lets them land instead of refusing the file.
+function floating() {
+  const m = workshop('Floating pieces');
+  put(m, 'ground-01', 'b24', 0, 0, 0, 0, colour.leaf);
+  put(m, 'air-01', 'b24', 0, 9, 0, 0, colour.azure);
+  put(m, 'air-02', 'p22', -6, 6, 4, 0, colour.rose);
+  return saved(m);
+}
+
+// Files that have to be refused. Each one is a small sound project broken in exactly one way.
+function refused() {
+  const m = workshop('Refused');
+  put(m, 'sound-01', 'b24', 0, 0, 0, 0, colour.sunflower);
+  put(m, 'sound-02', 'b24', 0, 3, 0, 0, colour.coral);
+  const sound = saved(m);
+  const [first, second] = sound.bricks;
+  const row = { id: 'row', name: 'Row', sources: ['gone-01'], count: '3', x: '4', y: '0', z: '0' };
+  return {
+    'refused-not-json.bricklab': JSON.stringify(sound, null, 2).slice(0, 180),
+    'refused-wrong-format.bricklab': { ...sound, format: 'brickworks' },
+    'refused-unknown-version.bricklab': { ...sound, version: 99 },
+    'refused-duplicate-id.bricklab': { ...sound, bricks: [first, { ...second, id: first.id }] },
+    'refused-overlap.bricklab': { ...sound, bricks: [first, { ...second, x: 2, y: 0 }] },
+    'refused-off-plate.bricklab': { ...sound, bricks: [first, { ...second, x: 14, y: 0 }] },
+    'refused-missing-source.bricklab': { ...sound, version: 2, features: [row] },
+  };
+}
+
+const opens = (data) => {
+  const model = new Model({ gravity: false });
+  model.replace(data);
+  if (JSON.stringify(saved(model)) !== JSON.stringify(data)) {
+    throw new Error(`${data.name} does not save back unchanged`);
+  }
+  return data;
+};
+
+const files = {
+  'plain-v1.bricklab': opens(plain()),
+  'assemblies-v2.bricklab': opens(assemblies()),
+  'pattern-v2.bricklab': opens(pattern()),
+  'unknown-field-v1.bricklab': opens(unknownField()),
+  'floating-v1.bricklab': opens(floating()),
+  ...refused(),
+};
+
+for (const [name, content] of Object.entries(files)) {
+  const path = new URL(name, import.meta.url);
+  // The studio's own Download project writes JSON indented by two spaces, with no newline at the end.
+  const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+  if (typeof content !== 'string' && name.startsWith('refused-')) {
+    let why = null;
+    try {
+      validateProject(content, { gravity: false });
+    } catch (error) {
+      why = error.message;
+    }
+    if (!why) throw new Error(`${name} was meant to be refused, but it opens`);
+    console.log(`${name}: refused with "${why}"`);
+  }
+  if (!existsSync(path)) {
+    writeFileSync(path, text);
+    console.log(`${name}: written`);
+  } else if (readFileSync(path, 'utf8') === text) {
+    console.log(`${name}: unchanged`);
+  } else {
+    console.log(`${name}: DIFFERS from what the model writes today (the file on disk was kept)`);
+    process.exitCode = 1;
+  }
+}

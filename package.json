@@ -15,7 +15,8 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "perf": "playwright test --config=e2e/perf/playwright.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

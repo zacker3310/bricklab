@@ -1,0 +1,122 @@
+{
+  "format": "bricklab",
+  "version": 2,
+  "name": "Nested groups",
+  "bricks": [
+    {
+      "id": "post-01",
+      "part": "b22",
+      "x": -4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "group-left-post"
+    },
+    {
+      "id": "post-02",
+      "part": "b22",
+      "x": -4,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "group-left-post"
+    },
+    {
+      "id": "post-03",
+      "part": "b22",
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "group-right-post"
+    },
+    {
+      "id": "post-04",
+      "part": "b22",
+      "x": 2,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "group-right-post"
+    },
+    {
+      "id": "lintel-01",
+      "part": "b18",
+      "x": -4,
+      "y": 6,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454",
+      "assembly": "group-gate"
+    },
+    {
+      "id": "path-01",
+      "part": "t22",
+      "x": -2,
+      "y": 0,
+      "z": 2,
+      "r": 0,
+      "color": "#eee7d3",
+      "assembly": "group-path"
+    },
+    {
+      "id": "path-02",
+      "part": "t22",
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "r": 0,
+      "color": "#eee7d3",
+      "assembly": "group-path"
+    },
+    {
+      "id": "path-03",
+      "part": "t24",
+      "x": -2,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#eee7d3",
+      "assembly": "group-path"
+    },
+    {
+      "id": "flower-01",
+      "part": "rp11",
+      "x": 6,
+      "y": 0,
+      "z": 6,
+      "r": 0,
+      "color": "#ed9db5"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "group-left-post",
+      "name": "Left post",
+      "parent": "group-gate"
+    },
+    {
+      "id": "group-right-post",
+      "name": "Right post",
+      "parent": "group-gate"
+    },
+    {
+      "id": "group-gate",
+      "name": "Gate",
+      "parent": "group-entrance"
+    },
+    {
+      "id": "group-path",
+      "name": "Path",
+      "parent": "group-entrance"
+    },
+    {
+      "id": "group-entrance",
+      "name": "Entrance"
+    }
+  ]
+}

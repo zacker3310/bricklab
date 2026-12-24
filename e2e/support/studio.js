@@ -12,6 +12,9 @@ const FOV = 38;
 // The piece wheel's slots, clockwise from the top. Mirrors SLOTS in dist/src/wheel.js.
 export const SLOTS = ['raise', 'paint', 'rotate', 'copy', 'lower', 'delete', 'move', 'use'];
 export const STORAGE = 'bricklab.project.v1';
+// How long to wait for the camera to stop gliding. A glide is a number of drawn frames, not of seconds, and CI draws in
+// software at a few frames a second, so the same glide that takes a second on a GPU takes most of a minute there.
+export const GLIDE = process.env.CI ? 120_000 : 30_000;
 export const SETTINGS = 'bricklab.settings.v1';
 // The catalog's colours by name. Mirrors COLORS in dist/src/model.js.
 export const COLOR = {
@@ -191,11 +194,12 @@ export class Studio {
     await this.frames();
   }
 
+  // The press and the release go to the browser as one call. Sent one after the other, a busy machine can leave them
+  // more than 450 ms apart, and the studio rightly takes that for a hold and opens the piece wheel.
   async mouseClick(x, y, { modifiers = [], button = 'left' } = {}) {
     for (const key of modifiers) await this.page.keyboard.down(key);
     await this.page.mouse.move(x, y);
-    await this.page.mouse.down({ button });
-    await this.page.mouse.up({ button });
+    await this.page.mouse.click(x, y, { button });
     for (const key of modifiers) await this.page.keyboard.up(key);
     await this.frames();
   }

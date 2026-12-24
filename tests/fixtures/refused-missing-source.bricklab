@@ -1,0 +1,38 @@
+{
+  "format": "bricklab",
+  "version": 2,
+  "name": "Refused",
+  "bricks": [
+    {
+      "id": "sound-01",
+      "part": "b24",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f4c747"
+    },
+    {
+      "id": "sound-02",
+      "part": "b24",
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    }
+  ],
+  "features": [
+    {
+      "id": "row",
+      "name": "Row",
+      "sources": [
+        "gone-01"
+      ],
+      "count": "3",
+      "x": "4",
+      "y": "0",
+      "z": "0"
+    }
+  ]
+}

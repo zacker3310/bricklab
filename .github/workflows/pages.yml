@@ -1,8 +1,8 @@
 name: Deploy to GitHub Pages
 
+# Manual only. Production is served by Vercel (see vercel.json), and GitHub Pages is not configured on this repository,
+# so running this on every push to main would only fail. It is kept for anyone who hosts a copy on Pages.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

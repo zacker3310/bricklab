@@ -1,0 +1,46 @@
+{
+  "format": "bricklab",
+  "version": 1,
+  "name": "Unknown field",
+  "bricks": [
+    {
+      "id": "known-01",
+      "part": "b24",
+      "x": -2,
+      "y": 0,
+      "z": -1,
+      "r": 0,
+      "color": "#397bd6"
+    },
+    {
+      "id": "known-02",
+      "part": "p22",
+      "x": -2,
+      "y": 3,
+      "z": -1,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "known-03",
+      "part": "s22",
+      "x": 0,
+      "y": 3,
+      "z": -1,
+      "r": 0,
+      "color": "#ef6454"
+    }
+  ],
+  "thirdParty": {
+    "tool": "fixture",
+    "tags": [
+      "kept",
+      "as",
+      "written"
+    ],
+    "nested": {
+      "count": 3,
+      "on": true
+    }
+  }
+}
