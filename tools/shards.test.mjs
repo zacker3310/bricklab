@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assign, compare, durations, holes, plan, tests } from './shards.mjs';
@@ -697,11 +697,47 @@ test('the command line says how it is called when it is called wrongly', (t) => 
   }
 });
 
+// A throwaway Playwright project around a copy of the tool, for what only the installed Playwright can say of a suite
+// this repository must never hold. It is listed and nothing more: no test in it runs.
+function scratchSuite(t, specs) {
+  const tree = scratchTree(t);
+  symlinkSync(join(ROOT, 'node_modules'), join(tree.root, 'node_modules'));
+  tree.write('playwright.config.js', "export default { testDir: 'e2e', projects: [{ name: 'desktop' }] };\n");
+  tree.write('e2e/durations.json', '{}\n');
+  for (const [name, body] of Object.entries(specs))
+    tree.write(`e2e/${name}`, `import { test } from '@playwright/test';\n\n${body}\n`);
+  return tree;
+}
+
+test('plan reads the list whatever a spec file prints while it loads', (t) => {
+  const { root, run } = scratchSuite(t, {
+    'loud.spec.js': "console.log('loading');\ntest('a', () => {});\ntest('b', () => {});",
+  });
+  const said = run('plan', '2');
+  assert.equal(said.status, 0, said.stderr.slice(0, 300));
+  const texts = [1, 2].map((shard) => readFileSync(join(root, `e2e/.shards/${shard}-of-2.txt`), 'utf8'));
+  assert.deepEqual(texts.flatMap(lines), ['[desktop] › loud.spec.js › a', '[desktop] › loud.spec.js › b']);
+});
+
+test('plan stops and says why when a spec file does not load, though the other files are fine', (t) => {
+  const { run } = scratchSuite(t, {
+    'fine.spec.js': "test('a', () => {});",
+    'twins.spec.js': "test('twin', () => {});\ntest('twin', () => {});",
+  });
+  const said = run('plan', '2');
+  assert.equal(said.status, 1);
+  assert.match(
+    said.stderr,
+    /^No plan was made:\n {2}Playwright could not list the suite: Error: duplicate test title "twin"/,
+  );
+});
+
 // The real suite, asked of the installed Playwright. `--list` starts no browser and no server. Its plain list names
-// each test on a line as a list file may: [project] › file:line:column › titles.
+// each test on a line as a list file may: [project] › file:line:column › titles. The reporter is named because on CI
+// the configured ones would leave a report of the listing where the report of a run belongs.
 const listedBy = (...args) => {
   const bin = join(ROOT, 'node_modules/.bin/playwright');
-  const out = execFileSync(bin, ['test', '--list', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const out = execFileSync(bin, ['test', '--list', '--reporter=list', ...args], { cwd: ROOT, encoding: 'utf8' });
   const found = out
     .split('\n')
     .filter((line) => line.startsWith('  ['))
