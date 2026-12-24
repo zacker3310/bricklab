@@ -1,0 +1,339 @@
+// Helpers for the phone tests: touch gestures the shared driver does not have yet, and the measurements the layout
+// checks are built on. Like the driver, nothing here changes the studio except through a finger.
+import zlib from 'node:zlib';
+import { expect, SETTINGS, SLOTS } from './studio.js';
+
+// The smallest touch target the README promises on phones, in CSS pixels.
+export const TARGET = 44;
+// How long a finger has to rest before it counts as a hold, in milliseconds. Mirrors LONG_PRESS in dist/src/main.js.
+const LONG_PRESS = 450;
+// How near a Move gizmo handle a finger still grabs it, in pixels. Mirrors the touch tolerance in dist/src/main.js.
+const GRAB = 26;
+
+export const isLandscape = (studio) => studio.viewport().width > studio.viewport().height;
+
+// A piece and a project file, as an earlier visit would have left them in device storage.
+export const piece = (id, part, x, y, z, color, r = 0) => ({ id, part, x, y, z, r, color });
+export const build = (name, bricks, more = {}) => ({
+  format: 'bricklab',
+  version: more.parameters || more.features ? 2 : 1,
+  name,
+  bricks,
+  ...more,
+});
+
+// The workshop settings saved on this device, or null.
+export function savedSettings(studio) {
+  return studio.page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), SETTINGS);
+}
+
+const within = (zone, x, y) => x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h;
+const round = (value) => Math.round(value * 10) / 10;
+
+// The zone a press at this point lands on, or undefined for open build area. Later zones are drawn over earlier ones.
+export const topZone = (zones, x, y) => zones.findLast((zone) => within(zone, x, y));
+
+// Zones that reach past the edge of the screen, as readable strings (empty when everything fits).
+export function offScreen(zones, viewport) {
+  const slack = 0.01;
+  return zones
+    .filter(
+      (zone) =>
+        zone.x < -slack ||
+        zone.y < -slack ||
+        zone.x + zone.w > viewport.width + slack ||
+        zone.y + zone.h > viewport.height + slack,
+    )
+    .map((zone) => `${zone.id} at ${round(zone.x)}, ${round(zone.y)} size ${round(zone.w)} x ${round(zone.h)}`);
+}
+
+// Zones narrower or shorter than a 44 px target, as "id: 32 wide, 32 high" naming only the sides that fall short, and
+// sorted so two lists compare cleanly.
+export function smallTargets(zones) {
+  return zones
+    .filter((zone) => zone.w < TARGET || zone.h < TARGET)
+    .map((zone) => {
+      const short = [zone.w < TARGET && `${round(zone.w)} wide`, zone.h < TARGET && `${round(zone.h)} high`];
+      return `${zone.id}: ${short.filter(Boolean).join(', ')}`;
+    })
+    .sort();
+}
+
+// The widest circle that fits inside one slot of the piece wheel, in pixels. A slot is one wedge of a ring, so its
+// zone's box (the whole wheel) says nothing about how big a target it is. The ring runs from the centre button to the
+// edge of the zone.
+export function slotTarget(slotZone, centreZone) {
+  const outer = slotZone.w / 2;
+  const inner = centreZone.w / 2;
+  const half = Math.sin(Math.PI / SLOTS.length);
+  // A circle of radius r, centred c from the middle, fits when c - r >= inner, c + r <= outer and c * half >= r.
+  const radius = Math.min((outer - inner) / 2, (outer * half) / (1 + half));
+  return round(radius * 2);
+}
+
+// Diagnostics, after checking that no control reaches past the edge of the screen. The phone tests read the studio
+// through this, so every state they look at is also checked for fit.
+export async function view(studio) {
+  const d = await studio.diag();
+  expect(offScreen(d.zones, studio.viewport()), 'controls reaching past the edge of the screen').toEqual([]);
+  return d;
+}
+
+// Waits until diagnostics satisfies `check`, then reads the studio with the same on-screen check as `view`.
+export async function viewWhen(studio, check, what) {
+  await studio.until(check, what);
+  return view(studio);
+}
+
+// Every zone with this id, in drawing order. A toast's Undo shares its id with the Undo button, so there can be two.
+export async function zonesWithId(studio, id) {
+  return (await studio.diag()).zones.filter((zone) => zone.id === id);
+}
+
+// Taps a screen point after checking that the press lands on `expected`: a zone id, or null for open build area.
+export async function tapAt(studio, x, y, expected) {
+  const top = topZone((await studio.diag()).zones, x, y);
+  if ((top?.id ?? null) !== expected) {
+    const found = top ? `"${top.id}"` : 'the open build area';
+    throw new Error(`A tap at ${Math.round(x)}, ${Math.round(y)} lands on ${found}, not on "${expected}"`);
+  }
+  await studio.page.touchscreen.tap(x, y);
+  await studio.frames();
+}
+
+// Taps the middle of one particular zone: for a disabled control, which the driver's tap refuses, and for when two
+// zones share an id and the driver's tap would take the top one.
+export async function tapZone(studio, zone) {
+  await tapAt(studio, zone.x + zone.w / 2, zone.y + zone.h / 2, zone.id);
+}
+
+// Taps the Undo button in the bar. A toast can carry a second Undo with the same id, which is drawn after it.
+export async function tapUndo(studio) {
+  await tapZone(studio, (await zonesWithId(studio, 'undo'))[0]);
+}
+
+// Taps the Undo on the toast that follows an edit, and fails if no toast is offering one.
+export async function tapToastUndo(studio) {
+  const zones = await zonesWithId(studio, 'undo');
+  if (zones.length < 2) throw new Error('No toast is offering Undo');
+  await tapZone(studio, zones.at(-1));
+}
+
+// Taps a zone where nothing is drawn over it. A scrim lies under the sheet or menu it belongs to, so its middle is
+// usually covered and the driver's tap would refuse it.
+export async function tapUncovered(studio, id) {
+  const zones = (await studio.diag()).zones;
+  const zone = zones.findLast((candidate) => candidate.id === id);
+  if (!zone) throw new Error(`No zone "${id}" on screen`);
+  const step = 24;
+  for (let y = zone.y + step / 2; y < zone.y + zone.h; y += step) {
+    for (let x = zone.x + step / 2; x < zone.x + zone.w; x += step) {
+      if (topZone(zones, x, y) === zone) {
+        await studio.page.touchscreen.tap(x, y);
+        await studio.frames();
+        return { x, y };
+      }
+    }
+  }
+  throw new Error(`Zone "${id}" is covered everywhere`);
+}
+
+// Opens the phone menu and taps one of its entries, such as 'projects' or 'steps:open'.
+export async function menu(studio, entry) {
+  await studio.tap('menu:toggle');
+  await studio.tap(`menu:${entry}`);
+}
+
+async function touch(studio, run) {
+  const client = await studio.page.context().newCDPSession(studio.page);
+  const send = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  try {
+    return await run(send);
+  } finally {
+    await client.detach();
+  }
+}
+
+const fingers = (...points) => points.map((point, id) => ({ x: Math.round(point.x), y: Math.round(point.y), id }));
+const between = (from, to, t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+
+// Presses a finger on a screen point and keeps it there until diagnostics satisfies `check`, then lifts it and returns
+// what the studio reports once the finger is up. The studio's long press is a timer, so this waits for what the hold
+// causes instead of guessing how long the timer takes. With `slideTo`, the finger slides there before it lifts.
+export async function holdUntil(studio, point, check, what = 'the hold to take effect', { slideTo = null } = {}) {
+  await touch(studio, async (send) => {
+    await send('touchStart', fingers(point));
+    try {
+      await studio.until(check, what);
+      for (let i = 1; slideTo && i <= 8; i++) {
+        await send('touchMove', fingers(between(point, slideTo, i / 8)));
+      }
+    } finally {
+      await send('touchEnd', []);
+    }
+  });
+  await studio.frames();
+  return studio.diag();
+}
+
+// Holds a finger on a piece until its wheel opens, and returns diagnostics once the wheel is laid out. x and z are in
+// studs and y in plates, like the document.
+export async function holdWorld(studio, x, y, z) {
+  const point = await studio.worldPoint(x, y, z);
+  await holdUntil(studio, point, (d) => !!d.wheel, 'the piece wheel to open under a held finger');
+  const laidOut = (d) => !!d.wheel && d.zones.some((zone) => zone.id === 'wheel:close');
+  return studio.until(laidOut, 'the open wheel to be laid out');
+}
+
+// Rests a finger on a screen point for longer than a long press, then lifts it. Nothing the studio reports changes
+// while a control is held, so there is no state to wait for. Instead the wait is a timer in the page itself, started
+// once the press has arrived: it is longer than the studio's own, so it cannot end first however busy the machine is.
+export async function longPress(studio, point) {
+  await touch(studio, async (send) => {
+    await send('touchStart', fingers(point));
+    try {
+      await studio.frames();
+      await studio.page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), LONG_PRESS + 100);
+    } finally {
+      await send('touchEnd', []);
+    }
+  });
+  await studio.frames();
+}
+
+// Drags one finger between two screen points in small steps and lifts it.
+export async function swipe(studio, from, to, { steps = 10 } = {}) {
+  await touch(studio, async (send) => {
+    await send('touchStart', fingers(from));
+    for (let i = 1; i <= steps; i++) {
+      await send('touchMove', fingers(between(from, to, i / steps)));
+    }
+    await send('touchEnd', []);
+  });
+  await studio.frames();
+}
+
+// Moves two fingers together, each from its own start to its own end, and lifts them: a pinch or a two-finger drag.
+export async function twoFingers(studio, [fromA, fromB], [toA, toB], { steps = 10 } = {}) {
+  await touch(studio, async (send) => {
+    await send('touchStart', fingers(fromA, fromB));
+    for (let i = 1; i <= steps; i++) {
+      await send('touchMove', fingers(between(fromA, toA, i / steps), between(fromB, toB, i / steps)));
+    }
+    await send('touchEnd', []);
+  });
+  await studio.frames();
+}
+
+function toSegment(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+  const t = Math.max(0, Math.min(1, along));
+  return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+}
+
+// How far a screen point is from the nearest handle of the Move gizmo, in pixels. Infinity when no gizmo is showing.
+export function gizmoDistance(gizmo, point) {
+  let nearest = Infinity;
+  for (const handle of gizmo) {
+    for (let i = 1; i < handle.points.length; i++) {
+      nearest = Math.min(nearest, toSegment(point, handle.points[i - 1], handle.points[i]));
+    }
+  }
+  return nearest;
+}
+
+// Taps a world point with the Move tool. With a selection up, the gizmo takes any touch that starts near one of its
+// handles, so this refuses a point the gizmo would swallow instead of letting the tap vanish without a word.
+export async function tapClearOfGizmo(studio, x, y, z) {
+  const point = await studio.worldPoint(x, y, z);
+  const gap = gizmoDistance((await studio.diag()).gizmo, point);
+  if (gap < GRAB * 2) {
+    throw new Error(
+      `World point (${x}, ${y}, ${z}) is ${Math.round(gap)} px from the Move gizmo, which takes touches within ` +
+        `${GRAB} px of a handle; pick a spot further from the selection`,
+    );
+  }
+  await studio.page.touchscreen.tap(point.x, point.y);
+  await studio.frames();
+}
+
+// The text boxes, tick boxes and buttons of an HTML dialog (a form or the inline number box), with where each sits.
+export function domControls(studio, selector) {
+  return studio.page.locator(`${selector} :is(input, button)`).evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { id: element.name || element.textContent, x: box.x, y: box.y, w: box.width, h: box.height };
+    }),
+  );
+}
+
+// The controls of an HTML dialog that are narrower or shorter than a 44 px target, by name. Text boxes take their
+// height from the font, which differs between machines, so this names them without their size.
+export async function smallControls(studio, selector) {
+  const controls = await domControls(studio, selector);
+  return controls.filter((control) => control.w < TARGET || control.h < TARGET).map((control) => control.id);
+}
+
+// Types into a box of an HTML form the way a finger and a keyboard do: tap it, select what is there, type over it.
+export async function typeOver(studio, selector, text) {
+  await studio.page.locator(selector).tap();
+  await studio.page.keyboard.press('ControlOrMeta+a');
+  await studio.page.keyboard.type(text);
+}
+
+// The box of an HTML element as a zone, so it can go through the same checks as the drawn controls.
+export async function domBox(studio, selector) {
+  const box = await studio.page.locator(selector).boundingBox();
+  if (!box) throw new Error(`Nothing on the page matches ${selector}`);
+  return { id: selector, x: box.x, y: box.y, w: box.width, h: box.height };
+}
+
+// The colour drawn at one screen point, as [red, green, blue]. A picture one pixel in size is a PNG with one row of one
+// pixel, whose bytes follow the row's filter byte unchanged whichever filter the encoder chose.
+export async function pixelAt(studio, x, y) {
+  const clip = { x: Math.round(x), y: Math.round(y), width: 1, height: 1 };
+  const png = await studio.page.screenshot({ clip, scale: 'css' });
+  const packed = [];
+  let depth = 0;
+  let kind = -1;
+  for (let at = 8; at < png.length; ) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString('latin1', at + 4, at + 8);
+    if (type === 'IHDR') [depth, kind] = [png[at + 16], png[at + 17]];
+    if (type === 'IDAT') packed.push(png.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  if (depth !== 8 || (kind !== 2 && kind !== 6)) throw new Error(`Unexpected PNG format: depth ${depth}, type ${kind}`);
+  const row = zlib.inflateSync(Buffer.concat(packed));
+  return [row[1], row[2], row[3]];
+}
+
+// Where a colour sits on the colour wheel in degrees, or null for a grey with no hue to speak of.
+export function hueOf([red, green, blue]) {
+  const max = Math.max(red, green, blue);
+  const spread = max - Math.min(red, green, blue);
+  if (max === 0 || spread / max < 0.15) return null;
+  let sixth = (red - green) / spread + 4;
+  if (max === red) sixth = ((green - blue) / spread + 6) % 6;
+  else if (max === green) sixth = (blue - red) / spread + 2;
+  return sixth * 60;
+}
+
+const rgbOf = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+// Which of a few named colours is drawn at a screen point, or 'none'. `palette` maps names to hex colours, like COLOR.
+// Light and shade change how bright a piece is drawn but hardly its hue, so the match is by hue, within 30 degrees.
+export async function colourAt(studio, point, palette) {
+  const hue = hueOf(await pixelAt(studio, point.x, point.y));
+  if (hue === null) return 'none';
+  let best = 'none';
+  let nearest = 30;
+  for (const [name, hex] of Object.entries(palette)) {
+    const apart = Math.abs(hueOf(rgbOf(hex)) - hue);
+    const gap = Math.min(apart, 360 - apart);
+    if (gap <= nearest) [best, nearest] = [name, gap];
+  }
+  return best;
+}
