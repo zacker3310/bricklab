@@ -31,3 +31,46 @@ test('the CI browser container matches the installed Playwright, so Linux baseli
   assert.ok(image, 'the browser job runs in the Playwright container');
   assert.equal(image[1], installed);
 });
+
+test('a picture CI drew is matched to the Linux baseline it belongs to', async () => {
+  const { pairs } = await import('../tools/baselines.mjs');
+  const at = '/__w/bricklab/bricklab/e2e/';
+  const shot = (arg, dir) => [
+    { name: `${arg}-expected.png`, path: `${at}__screenshots__/visual.spec.js/${arg}-desktop-linux.png` },
+    { name: `${arg}-actual.png`, path: `${at}.results/${dir}/${arg}-actual.png` },
+    { name: `${arg}-diff.png`, path: `${at}.results/${dir}/${arg}-diff.png` },
+  ];
+  const result = (attachments) => ({ tests: [{ results: [{ attachments }] }] });
+  const report = {
+    suites: [
+      {
+        specs: [result([...shot('empty-plate', 'visual-empty-desktop'), { name: 'trace', path: `${at}.results/t.zip` }])],
+        // A second run of the same test (repeat-each): the later picture is the one to keep.
+        suites: [{ specs: [result(shot('wheel', 'visual-wheel-desktop')), result(shot('wheel', 'visual-wheel-desktop-repeat1'))] }],
+      },
+      { specs: [result([{ name: 'screenshot', path: `${at}.results/x/test-failed-1.png` }])] },
+    ],
+  };
+  assert.deepEqual(pairs(report), [
+    {
+      baseline: 'e2e/__screenshots__/visual.spec.js/empty-plate-desktop-linux.png',
+      actual: 'e2e/.results/visual-empty-desktop/empty-plate-actual.png',
+    },
+    {
+      baseline: 'e2e/__screenshots__/visual.spec.js/wheel-desktop-linux.png',
+      actual: 'e2e/.results/visual-wheel-desktop-repeat1/wheel-actual.png',
+    },
+  ]);
+  // Only Linux baselines are CI's to decide: a Mac picture in a CI report means the report is not what it seems.
+  const mac = [{ name: 'a-expected.png', path: `${at}__screenshots__/v.spec.js/a-desktop-darwin.png` }];
+  mac.push({ name: 'a-actual.png', path: `${at}.results/v/a-actual.png` });
+  assert.throws(() => pairs({ suites: [{ specs: [result(mac)] }] }), /not a Linux baseline/);
+});
+
+test('CI keeps what a failed browser run leaves behind', () => {
+  const ci = read('.github/workflows/ci.yml');
+  // The results live in dot-directories, which the upload step leaves out unless told otherwise, and says nothing.
+  assert.match(ci, /include-hidden-files: true/);
+  assert.match(ci, /if-no-files-found: error/);
+  assert.match(read('playwright.config.js'), /\['json', \{ outputFile: 'e2e\/\.results\/results\.json' \}\]/);
+});

@@ -29,7 +29,15 @@ export default defineConfig({
   retries: 0,
   workers: Number(process.env.E2E_WORKERS || (ci ? 2 : 4)),
   timeout: ci ? 180_000 : 60_000,
-  reporter: ci ? [['github'], ['list'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]] : [['list']],
+  // The JSON report says which baseline each failed picture belongs to; tools/baselines.mjs reads it.
+  reporter: ci
+    ? [
+        ['github'],
+        ['list'],
+        ['html', { open: 'never', outputFolder: 'e2e/.report' }],
+        ['json', { outputFile: 'e2e/.results/results.json' }],
+      ]
+    : [['list']],
   expect: {
     timeout: ci ? 30_000 : 10_000,
     toHaveScreenshot: {

@@ -48,8 +48,11 @@ jobs:
           path: |
             e2e/.report
             e2e/.results
+          # Both are dot-directories, which this step leaves out unless told otherwise. A run always writes the
+          # report, so finding nothing means the step is broken, and that has to be loud.
+          include-hidden-files: true
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # One check to gate merges on, however many shards there are.
   browser:
