@@ -82,10 +82,48 @@ export function assign(suite, seconds, total) {
   return shards;
 }
 
-// The plan for `total` shards. It throws rather than hand back lists that leave a test out.
+// The tests a list file names, one a line. Blank lines and # comments are not names, to Playwright or to this.
+const named = (text) => text.split('\n').filter((line) => line && !line.startsWith('#'));
+
+// How the tests that were found differ from the tests that were wanted, each once.
+function difference(wanted, found) {
+  const times = new Map();
+  for (const name of found) times.set(name, (times.get(name) || 0) + 1);
+  const want = new Set(wanted);
+  return {
+    missing: wanted.filter((name) => !times.has(name)),
+    extra: [...times.keys()].filter((name) => !want.has(name)),
+    twice: [...times].filter(([, count]) => count > 1).map(([name]) => name),
+  };
+}
+
+// What keeps a set of list files from being a plan for a suite: every test has to be named once, in one file.
+export function holes(keys, texts) {
+  const { missing, extra, twice } = difference(keys, texts.flatMap(named));
+  return [
+    ...missing.map((name) => `in no list: ${name}`),
+    ...twice.map((name) => `in a list more than once: ${name}`),
+    ...extra.map((name) => `not a test of the suite: ${name}`),
+  ];
+}
+
+// The plan for `total` shards, as [{ keys, seconds, text }] where text is the shard's list file. `list` is what
+// playwright test --list --reporter=json printed. It throws rather than hand back lists that leave a test out.
 export function plan(list, seconds, total) {
+  const suite = tests(list);
+  // A spec file that fails to load empties the whole list, and a plan made from it would run nothing and stay green.
   const problems = list.errors.map((error) => `Playwright could not list the suite: ${error.message}`);
-  problems.push(...refusals(tests(list)));
+  problems.push(...refusals(suite));
   if (problems.length) throw new Error(`No plan was made:\n  ${problems.join('\n  ')}`);
-  return [];
+  const shards = assign(suite, seconds, total).map((shard, index) => {
+    const says = `# Shard ${index + 1} of ${total}. Tests: ${shard.keys.length}. Planned: ${shard.seconds.toFixed(1)} s.`;
+    return { ...shard, text: [`${says} Written by tools/shards.mjs.`, ...[...shard.keys].sort()].join('\n') + '\n' };
+  });
+  // The proof is made on the text about to be written, not on the dealing that led to it.
+  const wrong = holes(
+    suite.map((test) => test.key),
+    shards.map((shard) => shard.text),
+  );
+  if (wrong.length) throw new Error(`The lists would not hold the suite:\n  ${wrong.join('\n  ')}`);
+  return shards;
 }
