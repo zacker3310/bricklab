@@ -115,37 +115,13 @@ export async function holdForWheel(studio, point, early, late) {
 }
 
 // Presses the mouse on a piece that stands on the plate and at once drags it a little way down the screen, keeping the
-// button down: a press that becomes a drag well inside the half second a hold takes. Press and movement are sent
-// together, yet a very busy machine can still deliver the movement late, and the studio then rightly reads the press as
-// a hold. So the page's own clock times how long the press rested, and a press that rested too long is let go and made
-// again. Letting go there is harmless: straight below the piece is Lower, which a piece on the plate does not offer.
+// button down: a press that becomes a drag well inside the half second a hold takes. The driver sends press and movement
+// together and makes the press again if the studio read it as a hold all the same. Letting go there is harmless:
+// straight below the piece is Lower, which a piece on the plate does not offer.
 export async function pressAndDragAway(studio, id) {
-  for (let tries = 0; tries < 5; tries++) {
-    const point = await studio.worldPoint(...topOf(await find(studio, id)));
-    await studio.page.mouse.move(point.x, point.y);
-    await studio.page.evaluate(() => {
-      window.e2eRested = new Promise((resolve) => {
-        const pressed = (down) => {
-          const from = performance.now();
-          const moved = (move) => {
-            if (Math.hypot(move.clientX - down.clientX, move.clientY - down.clientY) <= 10) return;
-            removeEventListener('pointermove', moved, true);
-            resolve(performance.now() - from);
-          };
-          addEventListener('pointermove', moved, true);
-          setTimeout(() => resolve(null), 3000);
-        };
-        addEventListener('pointerdown', pressed, { capture: true, once: true });
-      });
-    });
-    await Promise.all([studio.page.mouse.down(), studio.page.mouse.move(point.x, point.y + 30)]);
-    const rested = await studio.page.evaluate(() => window.e2eRested);
-    if (rested !== null && rested < 400) return;
-    await studio.page.mouse.up();
-    await studio.press('Escape');
-    await studio.until((d) => !d.wheel, 'the wheel to close after a press that was delivered too slowly');
-  }
-  throw new Error('The machine is too busy: five times over, a press rested 400 ms or more before its drag arrived');
+  const point = await studio.worldPoint(...topOf(await find(studio, id)));
+  await studio.page.mouse.move(point.x, point.y);
+  await studio.pressAndMove(point, { x: point.x, y: point.y + 30 }, 'left');
 }
 
 // Presses a screen point, keeps the button down long enough for the studio to count the press as held, and lets go.
