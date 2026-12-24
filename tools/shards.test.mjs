@@ -746,3 +746,39 @@ test("on the real suite, Playwright's own reading of a list file selects exactly
   // Between them the three lists reach every project, a describe block and a file of top-level tests.
   assert.deepEqual([...projects].sort(), ['[desktop]', '[phone-landscape]', '[phone-portrait]']);
 });
+
+test('CI runs every shard of one plan: plan, then the tests of its list, then the check, with one total', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const total = Number(ci.match(/node tools\/shards\.mjs plan (\d+)/)?.[1]);
+  assert.ok(total > 1, 'the browser job plans its shards');
+  // A shard with no job is a list of tests that nothing runs, and every job that exists would be green.
+  const matrix = ci
+    .match(/^ {8}shard: \[([\d, ]+)\]$/m)[1]
+    .split(', ')
+    .map(Number);
+  assert.deepEqual(
+    matrix,
+    Array.from({ length: total }, (_, index) => index + 1),
+  );
+  assert.ok(ci.includes(`    name: browser (\${{ matrix.shard }}/${total})\n`), 'the jobs are named browser (K/total)');
+  const steps = [
+    `node tools/shards.mjs plan ${total}`,
+    `npm run test:e2e -- --test-list e2e/.shards/\${{ matrix.shard }}-of-${total}.txt`,
+    `node tools/shards.mjs check \${{ matrix.shard }} ${total}`,
+  ];
+  // Each is a step of one line, so no condition and no continue-on-error can let a red one pass or skip the check.
+  const at = steps.map((step) =>
+    ci.search(new RegExp(`^ {6}- run: ${step.replace(/[$(){}.|/]/g, '\\$&')}\\n( *#.*\\n)* {6}- `, 'm')),
+  );
+  assert.ok(
+    at.every((index) => index > 0),
+    `steps found at ${at}`,
+  );
+  // The check comes straight after the tests and before the upload, which may fail without taking the check with it.
+  const upload = ci.indexOf('- uses: actions/upload-artifact');
+  assert.deepEqual(
+    [...at, upload],
+    [...at, upload].sort((a, b) => a - b),
+  );
+  assert.doesNotMatch(ci, /--shard[= ]/, 'nothing still fills a shard by count');
+});
