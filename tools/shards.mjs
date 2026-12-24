@@ -10,6 +10,21 @@
 //   node tools/shards.mjs record <folder>...    rewrite e2e/durations.json from the reports of a finished CI run:
 //                                               gh run download <run> --dir e2e/.ci/<run> --pattern 'browser-results-*'
 //                                               node tools/shards.mjs record e2e/.ci/<run>/browser-results-*
+//
+// A test that no shard runs fails nothing, so neither half of this is taken on trust. plan refuses a suite that a list
+// file could not name, and proves on the text it is about to write that every test is in exactly one list. check
+// refuses a shard whose report differs from its list: given a list that names a test it cannot find, Playwright runs
+// the rest and exits 0. Every CI job makes the plan for itself, which is safe only because the plan depends on
+// nothing but the checked-out tree.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = new URL('../', import.meta.url).pathname;
+const TIMES = 'e2e/durations.json';
+const REPORT = 'e2e/.results/results.json';
+const listFile = (k, total) => `e2e/.shards/${k}-of-${total}.txt`;
 
 const key = (project, file, titles) => [`[${project}]`, file, ...titles].join(' › ');
 
@@ -113,6 +128,7 @@ export function plan(list, seconds, total) {
   const suite = tests(list);
   // A spec file that fails to load empties the whole list, and a plan made from it would run nothing and stay green.
   const problems = list.errors.map((error) => `Playwright could not list the suite: ${error.message}`);
+  if (!suite.length && !problems.length) problems.push('Playwright listed no tests');
   problems.push(...refusals(suite));
   if (problems.length) throw new Error(`No plan was made:\n  ${problems.join('\n  ')}`);
   const shards = assign(suite, seconds, total).map((shard, index) => {
@@ -152,4 +168,94 @@ export function durations(reports) {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([name, time]) => `  ${JSON.stringify(name)}: ${time.toFixed(1)}`);
   return `{\n${lines.join(',\n')}\n}\n`;
+}
+
+// Playwright's own list of the suite, which starts no browser and no server. When a spec file fails to load, the list
+// still comes as JSON with the reason in it, and plan() refuses it for that reason.
+function listSuite() {
+  const args = ['test', '--list', '--reporter=json'];
+  const options = { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 };
+  const asked = spawnSync(join(ROOT, 'node_modules/.bin/playwright'), args, options);
+  if (asked.error) throw asked.error;
+  let list;
+  try {
+    list = JSON.parse(asked.stdout);
+  } catch {
+    throw new Error(`playwright ${args.join(' ')} printed no list:\n${asked.stdout}${asked.stderr}`);
+  }
+  if (asked.status !== 0 && !list.errors.length) throw new Error(`playwright ${args.join(' ')} exited ${asked.status}`);
+  return list;
+}
+
+function writePlan(total) {
+  const list = listSuite();
+  const seconds = JSON.parse(readFileSync(join(ROOT, TIMES), 'utf8'));
+  const shards = plan(list, seconds, total);
+  mkdirSync(join(ROOT, 'e2e/.shards'), { recursive: true });
+  shards.forEach((shard, index) => writeFileSync(join(ROOT, listFile(index + 1, total)), shard.text));
+  const row = (...cells) => console.log(cells.map((cell) => String(cell).padStart(9)).join(''));
+  row('shard', 'tests', 'seconds');
+  shards.forEach((shard, index) => row(index + 1, shard.keys.length, shard.seconds.toFixed(1)));
+  const count = shards.reduce((sum, shard) => sum + shard.keys.length, 0);
+  const planned = shards.reduce((sum, shard) => sum + shard.seconds, 0);
+  const heaviest = Math.max(...shards.map((shard) => shard.seconds));
+  console.log(
+    `${count} tests, ${planned.toFixed(1)} s planned: ${(planned / total).toFixed(1)} s a shard on average, ` +
+      `${heaviest.toFixed(1)} s the heaviest. The lists are in e2e/.shards/.`,
+  );
+  const untimed = tests(list).filter((test) => seconds[test.key] === undefined).length;
+  if (untimed) console.log(`${untimed} of them have no recorded time and count as the median of the others.`);
+}
+
+function checkShard(k, total) {
+  if (!existsSync(join(ROOT, REPORT)))
+    throw new Error(`Shard ${k} of ${total} left no report at ${REPORT}, so nothing shows that its tests ran.`);
+  const text = readFileSync(join(ROOT, listFile(k, total)), 'utf8');
+  const { missing, extra, twice } = compare(text, JSON.parse(readFileSync(join(ROOT, REPORT), 'utf8')));
+  const wrong = [
+    ...missing.map((name) => `planned and not run: ${name}`),
+    ...extra.map((name) => `run and not planned: ${name}`),
+    ...twice.map((name) => `run more than once: ${name}`),
+  ];
+  if (wrong.length) throw new Error(`Shard ${k} of ${total} did not run its plan:\n  ${wrong.join('\n  ')}`);
+  console.log(`Shard ${k} of ${total} ran the ${named(text).length} tests planned for it, each once.`);
+}
+
+function writeTimes(folders) {
+  const reports = folders.map((folder) => {
+    const json = join(folder, '.results/results.json');
+    if (!existsSync(json))
+      throw new Error(
+        `${folder} holds no .results/results.json. Give the browser-results-* folders of one run, as gh run download unpacks them.`,
+      );
+    return JSON.parse(readFileSync(json, 'utf8'));
+  });
+  const text = durations(reports);
+  writeFileSync(join(ROOT, TIMES), text);
+  const times = Object.values(JSON.parse(text));
+  const sum = times.reduce((total, time) => total + time, 0);
+  console.log(`${TIMES}: ${times.length} tests, ${sum.toFixed(1)} s, from ${reports.length} reports.`);
+}
+
+function main() {
+  const [command, ...args] = process.argv.slice(2);
+  const [k, total] = args.map((arg) => (/^[1-9]\d*$/.test(arg) ? Number(arg) : NaN));
+  if (command === 'plan' && args.length === 1 && k) writePlan(k);
+  else if (command === 'check' && args.length === 2 && k <= total) checkShard(k, total);
+  else if (command === 'record' && args.length) writeTimes(args);
+  else {
+    console.error('usage: node tools/shards.mjs plan <total> | check <k> <total> | record <folder>...');
+    process.exit(2);
+  }
+}
+
+// Node knows this file by its real path. Asked for through a link, it would otherwise take itself for an import, do
+// nothing and exit 0, which for a check is the worst answer there is.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
