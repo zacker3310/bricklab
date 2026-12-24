@@ -282,6 +282,39 @@ test('while Steps is open, clicks on the build and the editing keys change nothi
   expect((await studio.diag()).tool).toBe('select');
 });
 
+test('Steps puts the Move tool away: its panel and handles go, and its keys move and remove nothing', async ({
+  studio,
+}) => {
+  await studio.open({ project: STAIR });
+  await studio.press('w');
+  await studio.clickWorld(-1, 7, 0);
+  const selected = await studio.until((d) => d.gizmo.length > 0, 'the handles to be drawn round the cap');
+  expect(selected.sel).toEqual(['cap']);
+  expect(zoneIds(selected)).toEqual(expect.arrayContaining(['xf:delete', 'field:x']));
+
+  const playing = await openSteps(studio);
+  expect(playing.gizmo).toEqual([]);
+  expect(zoneIds(playing).filter((id) => id.startsWith('xf:') || id.startsWith('field:'))).toEqual([]);
+  // With the Move tool these keys would nudge the cap, remove it, copy it and turn it. Here the arrow steps and the
+  // rest do nothing.
+  await studio.press('ArrowRight');
+  for (const key of ['Delete', 'Backspace', 'ControlOrMeta+D', 'r']) await studio.press(key);
+  const during = await studio.diag();
+  expect(during.steps).toEqual({ i: 1, n: 3 });
+  expect(during.project).toEqual(STAIR);
+  expect(during.history).toEqual({ undo: 0, redo: 0 });
+
+  // Leaving Steps hands the selection back as it was, and Delete works on it again.
+  await studio.press('Escape');
+  const left = await studio.until((d) => d.steps === null && d.gizmo.length > 0, 'the handles to come back');
+  expect(left.sel).toEqual(['cap']);
+  expect(left.tool).toBe('transform');
+  await studio.press('Delete');
+  const removed = await studio.until((d) => d.pieces === 3, 'Delete to remove the cap once Steps is closed');
+  expect(removed.project.bricks).toEqual(STAIR.bricks.slice(0, 3));
+  expect(removed.undoLabel).toBe('Delete 1 piece');
+});
+
 test('an edit made from the toolbar leaves Steps, and so does picking a tool', async ({ studio }) => {
   await studio.open({ project: STAIR });
   await studio.clickWorld(8, 0, 8);
