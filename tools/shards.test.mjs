@@ -1,8 +1,12 @@
 // The shard plan decides which CI machine runs which browser test, so a mistake here is a test that no machine runs
 // while every check stays green. Each test is one way that could happen, or one way two machines could disagree.
-// Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
+// Run with `npm run check`, not `npm test`: the last tests ask the installed Playwright what it makes of the lists.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { assign, compare, durations, holes, plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
@@ -574,4 +578,162 @@ test('a recorded run comes back from the file as the time of each test, under th
     const same = Object.fromEntries(keys.map((name) => [name, back[name] * 1000]));
     assert.equal(durations(reportsOf(suite, shardOf, same)), text, `seed ${seed}`);
   }
+});
+
+const ROOT = new URL('../', import.meta.url).pathname;
+
+test('with the recorded times, the heaviest of twenty shards is within 10 percent of the mean', () => {
+  const recorded = JSON.parse(readFileSync(join(ROOT, 'e2e/durations.json'), 'utf8'));
+  // The suite as it was when it was recorded: one test a line of the file.
+  const shards = assign(
+    Object.keys(recorded).map((name) => ({ key: name })),
+    recorded,
+    20,
+  );
+  const mean = Object.values(recorded).reduce((total, time) => total + time, 0) / 20;
+  const heaviest = Math.max(...shards.map((shard) => shard.seconds));
+  assert.ok(mean > 60, `a mean of ${mean} s is no record of this suite`);
+  assert.ok(heaviest <= mean * 1.1, `the heaviest shard is planned at ${heaviest} s against a mean of ${mean} s`);
+});
+
+// The command line, run for real on a copy of the tool in a scratch tree: it looks for e2e/ beside its own folder,
+// so nothing here touches the results of a real run.
+function scratchTree(t) {
+  const root = mkdtempSync(join(tmpdir(), 'shards-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  for (const folder of ['tools', 'e2e/.shards', 'e2e/.results', 'run/browser-results-1/.results', 'run/empty'])
+    mkdirSync(join(root, folder), { recursive: true });
+  copyFileSync(join(ROOT, 'tools/shards.mjs'), join(root, 'tools/shards.mjs'));
+  const run = (...args) => spawnSync(process.execPath, [join(root, 'tools/shards.mjs'), ...args], { encoding: 'utf8' });
+  const write = (path, content) => writeFileSync(join(root, path), content);
+  return { root, run, write };
+}
+
+test('check exits 0 for a shard that ran its list, and 1 with the names when it did not', (t) => {
+  const { run, write } = scratchTree(t);
+  write('e2e/.shards/2-of-3.txt', listFile(k('a'), k('b')));
+  const both = [reported('a', ran('desktop', 8335)), reported('b', ran('desktop', 10893))];
+  write('e2e/.results/results.json', JSON.stringify(list(file('a.spec.js', both))));
+  const fine = run('check', '2', '3');
+  assert.equal(fine.status, 0, fine.stderr);
+  assert.match(fine.stdout, /Shard 2 of 3 ran the 2 tests planned for it, each once\./);
+
+  write(
+    'e2e/.results/results.json',
+    JSON.stringify(list(file('a.spec.js', [both[0], reported('c', ran('desktop', 5))]))),
+  );
+  const wrong = run('check', '2', '3');
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /Shard 2 of 3 did not run its plan/);
+  assert.match(wrong.stderr, /planned and not run: \[desktop\] › a\.spec\.js › b\n/);
+  assert.match(wrong.stderr, /run and not planned: \[desktop\] › a\.spec\.js › c\n/);
+
+  write('e2e/.results/results.json', JSON.stringify(list(file('a.spec.js', [...both, both[0]]))));
+  const twice = run('check', '2', '3');
+  assert.equal(twice.status, 1);
+  assert.match(twice.stderr, /run more than once: \[desktop\] › a\.spec\.js › a\n/);
+});
+
+test('check fails a shard that left no report, and one that was never planned', (t) => {
+  const { run, write } = scratchTree(t);
+  write('e2e/.shards/1-of-3.txt', listFile(k('a')));
+  const silent = run('check', '1', '3');
+  assert.equal(silent.status, 1);
+  assert.match(silent.stderr, /Shard 1 of 3 left no report at e2e\/\.results\/results\.json/);
+  // An empty list and an empty report are a shard with nothing to do, which is not a failure.
+  write('e2e/.shards/3-of-3.txt', '# Shard 3 of 3. Tests: 0. Planned: 0.0 s.\n');
+  write('e2e/.results/results.json', JSON.stringify(list()));
+  assert.equal(run('check', '3', '3').status, 0);
+  const unplanned = run('check', '2', '3');
+  assert.equal(unplanned.status, 1);
+  assert.match(unplanned.stderr, /2-of-3\.txt/);
+});
+
+test('record rewrites e2e/durations.json from the folders of a run, and refuses a folder with no report', (t) => {
+  const { root, run, write } = scratchTree(t);
+  const report = list(file('a.spec.js', [reported('b', ran('desktop', 10893)), reported('a', ran('desktop', 8335))]));
+  write('run/browser-results-1/.results/results.json', JSON.stringify(report));
+  const done = run('record', join(root, 'run/browser-results-1'));
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /2 tests, 19\.2 s/);
+  assert.equal(
+    readFileSync(join(root, 'e2e/durations.json'), 'utf8'),
+    `{\n  "${k('a')}": 8.3,\n  "${k('b')}": 10.9\n}\n`,
+  );
+  const refused = run('record', join(root, 'run/browser-results-1'), join(root, 'run/empty'));
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /run\/empty holds no \.results\/results\.json/);
+  assert.match(readFileSync(join(root, 'e2e/durations.json'), 'utf8'), /8\.3/, 'the file is left as it was');
+});
+
+test('the command line says how it is called when it is called wrongly', (t) => {
+  const { run } = scratchTree(t);
+  for (const args of [
+    [],
+    ['plan'],
+    ['plan', '0'],
+    ['plan', 'x'],
+    ['check', '3'],
+    ['check', '4', '3'],
+    ['check', '0', '3'],
+    ['record'],
+    ['shuffle', '3'],
+  ]) {
+    const said = run(...args);
+    assert.equal(said.status, 2, args.join(' '));
+    assert.match(
+      said.stderr,
+      /usage: node tools\/shards\.mjs plan <total> \| check <k> <total> \| record <folder>\.\.\./,
+    );
+  }
+});
+
+// The real suite, asked of the installed Playwright. `--list` starts no browser and no server. Its plain list names
+// each test on a line as a list file may: [project] › file:line:column › titles.
+const listedBy = (...args) => {
+  const bin = join(ROOT, 'node_modules/.bin/playwright');
+  const out = execFileSync(bin, ['test', '--list', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const found = out
+    .split('\n')
+    .filter((line) => line.startsWith('  ['))
+    .map((line) => {
+      const [project, at, ...titles] = line.trim().split(' › ');
+      return [project, at.replace(/:\d+:\d+$/, ''), ...titles].join(' › ');
+    });
+  assert.equal(found.length, Number(out.match(/^Total: (\d+) tests? in/m)[1]), 'every line of the list was read');
+  return found;
+};
+let planned;
+const realPlan = () => {
+  if (planned) return planned;
+  const said = execFileSync(process.execPath, ['tools/shards.mjs', 'plan', '20'], { cwd: ROOT, encoding: 'utf8' });
+  const texts = Array.from({ length: 20 }, (_, index) =>
+    readFileSync(join(ROOT, `e2e/.shards/${index + 1}-of-20.txt`), 'utf8'),
+  );
+  return (planned = { said, texts });
+};
+
+test('on the real suite, the twenty lists together hold exactly the tests Playwright lists', () => {
+  const every = listedBy();
+  const { said, texts } = realPlan();
+  assert.ok(every.length >= 450, `${every.length} tests`);
+  assert.deepEqual(texts.flatMap(lines).sort(), [...every].sort());
+  assert.equal(said.match(/^ *\d+ +\d+ +[\d.]+$/gm).length, 20, 'a row of the table for each shard');
+});
+
+test("on the real suite, Playwright's own reading of a list file selects exactly the tests it names", () => {
+  const { texts } = realPlan();
+  const projects = new Set();
+  for (const shard of [1, 10, 20]) {
+    const names = lines(texts[shard - 1]);
+    assert.ok(names.length > 0, `shard ${shard} has tests`);
+    assert.deepEqual(
+      listedBy('--test-list', `e2e/.shards/${shard}-of-20.txt`).sort(),
+      [...names].sort(),
+      `shard ${shard}`,
+    );
+    for (const name of names) projects.add(name.slice(0, name.indexOf(']') + 1));
+  }
+  // Between them the three lists reach every project, a describe block and a file of top-level tests.
+  assert.deepEqual([...projects].sort(), ['[desktop]', '[phone-landscape]', '[phone-portrait]']);
 });
