@@ -15,7 +15,8 @@ Last updated: 2026-12-24
   `cad-6/<area>`: build, wheel, move, files, panels, phone, perf, visual), each followed by a fresh reviewer that
   breaks the studio on purpose, then a fixer. To do after it returns: merge the eight branches, fold good helpers into
   the driver, run on macOS and in the Linux container, look at every baseline, record the 0.12.0 measurements, docs,
-  claims and verify, mark the PR ready, merge, smoke production.
+  claims and verify, mark the PR ready, merge, smoke production. At 14:15 on 2026-12-24: `files`, `visual` and `phone`
+  are committed (clean of skips, retries and sleeps); the other five authors are still writing; no reviewer has started.
 - **cad-7** (format and lint): branch `cad-7-format` at `fd61cd2`, built on cad-6. Done and committed: prettier and
   eslint as dev tooling, the mechanical format of `dist/src`, `tests` and `tools` (syntax-identical, verified three
   ways), two unused imports dropped, and `tools/moved.mjs`, a checker that proves code moved between modules unchanged
@@ -25,16 +26,23 @@ Last updated: 2026-12-24
   worktrees of the same names, both built on `fd61cd2`. Specs are committed there. Running as workflow
   `wf_14dd3ef8-1a2`: author, then a fresh reviewer that drives old and new builds side by side, then a fixer. To do
   after: rebase on main once cad-7 is in, run the whole browser suite, add the new files to `sw.js`, versions 0.12.2
-  and 0.12.3, one PR at a time.
+  and 0.12.3, one PR at a time. Both splits are committed (`30ca9b2`: `main.js` is a 40-line entry over 22 modules in
+  `dist/src/studio/`; `0d3c9f3`: `hud.js` is 139 lines over 8 modules in `dist/src/hud/`). The integrator re-ran both
+  move proofs: exit 0, 65 of 65 and 36 of 36 functions unchanged, 64 of 64 and 5 of 5 statements, tooling untouched.
 
 - **cad-10** (slice 1, first step: draw only what changed): branch and worktree `cad-10-instances`, built on `fd61cd2`,
-  spec committed there. Running as workflow `wf_baef049f-490`: pictures and upload counts on the old code first, then
+  spec committed there. **Paused at 14:13 on 2026-12-24** to relieve the machine; work in progress is commit `4a78af0`
+  (the instance table, its tests, the growth spec and its macOS pictures; `scene.js` not yet touched). Resume when the
+  cad-6 authors are done: edit the build prompt to say a paused run left that commit, drop the local Docker step (Linux
+  pictures come from CI, see How this session works), and relaunch the script with `resumeFromRunId`. It was workflow
+  `wf_baef049f-490`: pictures and upload counts on the old code first, then
   an instance table (`dist/src/instances.js`, renderer-free) and the `scene.js` rewiring, then a fresh reviewer driving
   old and new side by side, then a fixer. It owns the scene core; nothing else may touch `scene.js` until it lands.
   The integrator measures before and after with the cad-6 harness. Lands after cad-9.
 - **cad-12** (slice 2, first step: the library's storage core, IndexedDB adapter and share-link codec, no interface,
-  nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Running as
-  workflow `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
+  nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Paused with
+  cad-10; work in progress is commit `61d7795` (tests written, `library.js` part written). It was workflow
+  `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
   step. cad-10 and cad-11 are reserved for slice 1.
 - **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
   (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
@@ -59,12 +67,21 @@ Last updated: 2026-12-24
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).
 - Linux runs: `docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test`
+  On this Mac that container is linux/arm64; CI runs the same image as linux/amd64. CI is the authority for the
+  `-linux` pictures: when a comparison fails there, the picture CI drew is in the `browser-results-N` artifact
+  (`e2e/.results/**/*-actual.png`); look at it, and commit it as the baseline if it shows what the test says.
+- **The machine is the limit, not the agents.** Five workflows with browsers put this Mac at load 50 on 10 cores with
+  swap nearly full, and test authors saw timeouts that were the machine's, not the studio's. Rule from here: at most
+  three agents that drive a browser at once, `--workers=2`, one Playwright run at a time per agent, no local Docker in
+  agent prompts. The repository is public, so GitHub Actions is free: a draft PR runs the whole suite on amd64 in four
+  shards, and that replaces local Linux runs.
 
 ## Decisions
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.
 - **New headless Chromium, not the headless shell.** The shell hangs on the first WebGL frame on macOS (both ANGLE Metal and
   SwiftShader). `channel: 'chromium'` draws WebGL 2 and WebGPU on the M4, and SwiftShader in the Linux container.
-- **Baselines per platform.** `-darwin` from this Mac, `-linux` from the Playwright container, which CI also runs in.
+- **Baselines per platform.** `-darwin` from this Mac, `-linux` from the Playwright container as CI runs it (amd64; the
+  local container is arm64 and is only a first approximation).
 - **No retries in browser tests.** A flake is a defect to fix, not to hide.
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every
@@ -100,6 +117,19 @@ Last updated: 2026-12-24
   3.9 ms with static usage (6.8 ms to 3.1 ms on WebGPU). Slice 1 starts here, after the baseline is on record.
 - `bricklabDiagnostics()` serialises the whole project, about 5 ms at 2,000 pieces. Measurements must not call it inside
   a timed section.
+- **A saved build the studio cannot read is dropped without a word, then overwritten** (found by the cad-6 files tests).
+  With a copy in `bricklab.project.v1` from a newer format version, or a damaged one, the studio opens on an empty
+  plate with only a console warning, and leaving the page saves the empty build over it. A rollback or a stale cached
+  studio would destroy work this way. Fix with the library wiring (slice 2): keep the unreadable copy, say so, and
+  never autosave over it; regression test first. Until then the library's mirror must not put a newer format in that key.
+- A first visit that is reloaded untouched is greeted with "Welcome back. Your build is right here." on an empty plate.
+- The status line says "1 pieces".
+- After the first click or tap the browser's default focus outline frames the whole canvas (blue on macOS, near-black
+  on Linux): `canvas#hud` has `tabindex="0"`, gets focus on pointer down, and has no outline style. Six screenshot
+  baselines per platform contain it; they change when it is fixed.
+- `playwright.config.js` says the headless shell hangs on the first WebGL frame on macOS. The cad-6 visual author could
+  not reproduce that (about fifteen loads, all drawn, in SwiftShader). Re-check and correct the comment and the
+  decision above if it is wrong.
 
 ## Measurements
 - Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
