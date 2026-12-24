@@ -191,11 +191,12 @@ export class Studio {
     await this.frames();
   }
 
+  // The press and the release go to the browser as one call. Sent one after the other, a busy machine can leave them
+  // more than 450 ms apart, and the studio rightly takes that for a hold and opens the piece wheel.
   async mouseClick(x, y, { modifiers = [], button = 'left' } = {}) {
     for (const key of modifiers) await this.page.keyboard.down(key);
     await this.page.mouse.move(x, y);
-    await this.page.mouse.down({ button });
-    await this.page.mouse.up({ button });
+    await this.page.mouse.click(x, y, { button });
     for (const key of modifiers) await this.page.keyboard.up(key);
     await this.frames();
   }
