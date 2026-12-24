@@ -73,6 +73,7 @@ const run = (changes = {}, extra = {}) => {
       .filter(([, source]) => source !== null)
       .map(([file, source]) => ({ file, source })),
     shared: ['session'],
+    pure: ['Model'],
     ...extra,
   });
 };
@@ -163,6 +164,19 @@ test('a wrapper that runs twice, or never, is caught', () => {
 test('a wrapper that takes parameters is refused', () => {
   const report = run({ 'src/input.js': INPUT.replace('bindPointer()', 'bindPointer(target)') });
   assert.match(report.problems.join(), /takes parameters/);
+});
+
+test('a value computed while a module loads may not read the page, a shared variable or a late binding', () => {
+  const reads = (line) => run({ 'src/input.js': INPUT + `\n${line}\n` }).problems.join();
+  assert.match(reads("export const box = document.querySelector('#box');"), /calls document\.querySelector/);
+  assert.match(reads('export const wide = innerWidth > 700;'), /reads the global innerWidth/);
+  assert.match(reads('export const first = session.count;'), /reads session\.count/);
+  assert.match(reads('export const target = canvas;'), /reads canvas, which has no value until the entry runs/);
+  assert.equal(reads('export const table = { limit: LIMIT, round: (n) => document.title + n };'), '');
+});
+
+test('a constructor is only trusted to be pure when named', () => {
+  assert.match(run({}, { pure: [] }).problems.join(), /model is computed while its module loads and calls Model/);
 });
 
 test('a module other than the entry may not run statements when it loads', () => {

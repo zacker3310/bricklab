@@ -1,6 +1,6 @@
 // Proves that code was moved between modules without being changed.
 //
-//   node tools/moved.mjs --old <file | git:REF:PATH> --entry <file> --new <file>... [--shared name,name]
+//   node tools/moved.mjs --old <file | git:REF:PATH> --entry <file> --new <file>... [--shared a,b] [--pure a,b]
 //
 // Splitting a file by hand is where behaviour drifts: a literal edited in passing, a variable that used to be shared and
 // is now two, a handler that lost a line. This reads the old file and the new modules as syntax trees and checks, piece
@@ -19,6 +19,10 @@
 //   - A class method may become a plain function of the same name that still uses `this`.
 //   - Only the entry module may run statements at its top level; the others only declare. The tool checks that the
 //     statements the entry runs, wrappers expanded, come in the old order.
+//   - A module other than the entry is loaded before the entry runs anything, so a value it computes while loading has
+//     jumped the queue. That is allowed only for values that cannot tell the difference: literals, functions, and calls
+//     named with --pure (say `new Model()`). Reading the page, storage, a shared variable or a binding that a wrapper
+//     assigns later is refused.
 // An old statement with no identical twin fails the check. New statements with no twin (the glue a split needs) are
 // listed for a person to read. Exit code 1 when anything is changed, missing, duplicated, out of order or a problem.
 import { parse } from 'acorn';
@@ -30,6 +34,18 @@ import { pathToFileURL } from 'node:url';
 
 const SKIP = new Set(['start', 'end', 'loc', 'range', 'raw', 'shorthand']);
 const FUNCTIONS = new Set(['FunctionExpression', 'ArrowFunctionExpression']);
+// Globals a value may read while its module loads, because they are the language, not the page.
+const LANGUAGE = new Set('undefined NaN Infinity Math Number String Boolean Object Array JSON Symbol'.split(' '));
+const PURE = [
+  'Set',
+  'Map',
+  'WeakMap',
+  'WeakSet',
+  'Object.freeze',
+  'Object.fromEntries',
+  'Object.entries',
+  'Object.keys',
+];
 
 export function readSource(spec) {
   if (!spec.startsWith('git:')) return readFileSync(spec, 'utf8');
@@ -57,9 +73,11 @@ function load(file, source, shared, knownCallables) {
   const outer = new Set([moduleScope, ...wrappers.map((node) => manager.acquire(node))]);
   for (const node of topLevel) if (node.type === 'ClassDeclaration') outer.add(manager.acquire(node));
   const tags = new Map();
+  const globals = new Set();
   for (const scope of manager.scopes)
     for (const reference of scope.references) {
       const variable = reference.resolved;
+      if (!variable || variable.scope.type === 'global') globals.add(reference.identifier);
       tags.set(
         reference.identifier,
         !variable || variable.scope.type === 'global' || outer.has(variable.scope) ? 'M' : 'L',
@@ -73,7 +91,7 @@ function load(file, source, shared, knownCallables) {
     if (node.type === 'VariableDeclaration')
       for (const declarator of node.declarations)
         if (declarator.id.type === 'Identifier' && !declarator.init) uninitialised.add(declarator.id.name);
-  return { file, source, ast, topLevel, tags, shared, wrappers, moduleNames, uninitialised };
+  return { file, source, ast, topLevel, tags, globals, shared, wrappers, moduleNames, uninitialised };
 }
 
 function canon(node, module) {
@@ -262,9 +280,10 @@ const exportedNames = (module) => {
 let problems = [];
 
 // Compares one old source with the new modules. Sources are { file, source } pairs so tests can pass text directly.
-export function compare({ old, entry, modules, shared = [] }) {
+export function compare({ old, entry, modules, shared = [], pure = [] }) {
   problems = [];
   const sharedNames = new Set(shared);
+  const pureNames = new Set([...PURE, ...pure]);
   const before = load(old.file, old.source, new Set(), null);
   const oldPieces = pieces(before, false);
   const known = new Set(
@@ -345,6 +364,7 @@ export function compare({ old, entry, modules, shared = [] }) {
     if (count !== 1) problems.push(`wrapper ${name}() is called ${count} times, not once`);
 
   // Only the entry runs statements at its top level; the others only declare.
+  const late = new Set(after.flatMap((module) => [...module.uninitialised]));
   const entryModule = after.find((module) => module.file === entry);
   if (!entryModule) problems.push(`the entry ${entry} is not among the new modules`);
   for (const module of after) {
@@ -361,13 +381,15 @@ export function compare({ old, entry, modules, shared = [] }) {
       if (!declaration && module !== entryModule)
         problems.push(`${where(module, node)} runs at import time outside the entry: ${snippet(module, node)}`);
       if (node.type === 'VariableDeclaration' && module !== entryModule)
-        for (const declarator of node.declarations)
-          if (
-            declarator.init &&
-            !FUNCTIONS.has(declarator.init.type) &&
-            /"type":"(Call|New|Await|TaggedTemplate)Expression"/.test(JSON.stringify(withoutFunctions(declarator.init)))
-          )
-            report.importTime.push(`${where(module, declarator)} ${snippet(module, declarator)}`);
+        for (const declarator of node.declarations) {
+          if (!declarator.init) continue;
+          const trouble = whileLoading(declarator.init, module, pureNames, late);
+          if (trouble.refused.length)
+            problems.push(
+              `${where(module, declarator)} ${declarator.id.name || 'a value'} is computed while its module loads and ${trouble.refused.join(', ')}`,
+            );
+          else if (trouble.calls) report.importTime.push(`${where(module, declarator)} ${snippet(module, declarator)}`);
+        }
     }
   }
 
@@ -420,17 +442,31 @@ export function compare({ old, entry, modules, shared = [] }) {
 
 const contains = (outer, inner) => outer.start <= inner.start && inner.end <= outer.end;
 
-// A copy of a tree with function bodies removed: what is left is what runs when the statement itself runs.
-function withoutFunctions(node) {
-  if (Array.isArray(node)) return node.map(withoutFunctions);
-  if (!node || typeof node !== 'object' || typeof node === 'bigint' || node instanceof RegExp)
-    return typeof node === 'bigint' ? String(node) : node;
-  if (FUNCTIONS.has(node.type) || node.type === 'FunctionDeclaration') return { type: 'Function' };
-  return Object.fromEntries(
-    Object.entries(node)
-      .filter(([key]) => !SKIP.has(key))
-      .map(([key, value]) => [key, withoutFunctions(value)]),
-  );
+// What an initialiser does at the moment it runs, function bodies excluded because they run later.
+function whileLoading(init, module, pure, late) {
+  const refused = [];
+  let calls = 0;
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object' || node instanceof RegExp) return;
+    if (FUNCTIONS.has(node.type) || node.type === 'FunctionDeclaration') return;
+    if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+      const name = module.source.slice(node.callee.start, node.callee.end);
+      calls++;
+      if (!pure.has(name)) refused.push(`calls ${name}`);
+    }
+    if (node.type === 'AwaitExpression') refused.push('awaits');
+    if (node.type === 'TaggedTemplateExpression') refused.push('calls a template tag');
+    if (node.type === 'Identifier' && module.globals.has(node) && !LANGUAGE.has(node.name) && !pure.has(node.name))
+      refused.push(`reads the global ${node.name}`);
+    if (node.type === 'Identifier' && module.tags.get(node) === 'M' && late.has(node.name))
+      refused.push(`reads ${node.name}, which has no value until the entry runs`);
+    if (node.type === 'MemberExpression' && node.object.type === 'Identifier' && module.shared.has(node.object.name))
+      refused.push(`reads ${module.source.slice(node.start, node.end)}`);
+    for (const [key, value] of Object.entries(node)) if (!SKIP.has(key)) walk(value);
+  };
+  walk(init);
+  return { refused: [...new Set(refused)], calls };
 }
 
 function print(report) {
@@ -449,7 +485,7 @@ function print(report) {
   section('OLD STATEMENTS WITH NO IDENTICAL TWIN', report.unmatchedOld);
   section('For a person to read: new statements with no identical twin', report.unmatchedNew);
   section('For a person to read: new functions', report.added);
-  section('For a person to read: values computed when a module other than the entry loads', report.importTime);
+  section('For a person to read: values computed while a module other than the entry loads', report.importTime);
   section('Declared without a value, given one later', report.declaredLater);
   console.log(report.ok ? '\nNothing changed that this can see.' : '\nNot a pure move.');
 }
@@ -470,7 +506,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const files = [...new Set([option('--entry'), ...list('--new')].filter(Boolean))];
   if (!old || !option('--entry') || !files.length) {
     console.error(
-      'Usage: node tools/moved.mjs --old <file | git:REF:PATH> --entry <file> --new <file>... [--shared a,b]',
+      'Usage: node tools/moved.mjs --old <file | git:REF:PATH> --entry <file> --new <file>... [--shared a,b] [--pure a,b]',
     );
     process.exit(2);
   }
@@ -479,6 +515,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     entry: option('--entry'),
     modules: files.map((file) => ({ file, source: readSource(file) })),
     shared: (option('--shared') || '').split(',').filter(Boolean),
+    pure: (option('--pure') || '').split(',').filter(Boolean),
   });
   print(report);
   process.exit(report.ok ? 0 : 1);
