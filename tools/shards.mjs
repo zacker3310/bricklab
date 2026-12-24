@@ -127,3 +127,14 @@ export function plan(list, seconds, total) {
   if (wrong.length) throw new Error(`The lists would not hold the suite:\n  ${wrong.join('\n  ')}`);
   return shards;
 }
+
+// What a shard ran against the list file it was given, as { missing, extra, twice }. `report` is the JSON report of
+// its run. A test ran if the report holds a result for it. One that test.skip or test.fixme switches off counts,
+// because Playwright reports it as skipped; one the run was cut short before does not.
+export function compare(text, report) {
+  const ran = tests(report).filter((test) => test.results.length);
+  return difference(
+    named(text),
+    ran.map((test) => test.key),
+  );
+}
