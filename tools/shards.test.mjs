@@ -257,6 +257,11 @@ test('plan refuses a list that Playwright could not finish, which holds no tests
   assert.throws(() => plan(broken, {}, 2), /Playwright could not list the suite: Error: duplicate test title "twin"/);
 });
 
+test('plan refuses a list with no tests in it, which would be twenty green shards that ran nothing', () => {
+  assert.throws(() => plan(list(), {}, 20), /Playwright listed no tests/);
+  assert.throws(() => plan(list(file('a.spec.js', [])), {}, 20), /Playwright listed no tests/);
+});
+
 test('titles that look risky and are not: Playwright reads each of these lines as the one test', () => {
   const awkward = ['a > b is greater', '[brackets] at the start', 'lunch is at 12:30', '# not a comment'];
   awkward.push('two  spaces in the middle', '] raises and [ lowers', '');
@@ -387,6 +392,10 @@ function invent(roll) {
     const phone = roll() < 0.3;
     const name = `${phone ? 'phone-' : 'sub/'}${files.length}.spec.js`;
     files.push(file(name, ...fill([name], phone ? ['phone-portrait', 'phone-landscape'] : ['desktop'], 0)));
+  }
+  if (!keys.length) {
+    files[0].specs.push(spec('the only test', 'desktop'));
+    keys.push(`[desktop] › ${files[0].file} › the only test`);
   }
   // Times for about two tests in three, many of them equal, so that ties and unknown tests are the usual case.
   const recorded = {};
@@ -625,13 +634,13 @@ test('check exits 0 for a shard that ran its list, and 1 with the names when it 
   const wrong = run('check', '2', '3');
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /Shard 2 of 3 did not run its plan/);
-  assert.match(wrong.stderr, /planned and not run: \[desktop\] › a\.spec\.js › b\n/);
-  assert.match(wrong.stderr, /run and not planned: \[desktop\] › a\.spec\.js › c\n/);
+  assert.match(wrong.stderr, /planned and not run: \[desktop\] › a\.spec\.js › b$/m);
+  assert.match(wrong.stderr, /run and not planned: \[desktop\] › a\.spec\.js › c$/m);
 
   write('e2e/.results/results.json', JSON.stringify(list(file('a.spec.js', [...both, both[0]]))));
   const twice = run('check', '2', '3');
   assert.equal(twice.status, 1);
-  assert.match(twice.stderr, /run more than once: \[desktop\] › a\.spec\.js › a\n/);
+  assert.match(twice.stderr, /run more than once: \[desktop\] › a\.spec\.js › a$/m);
 });
 
 test('check fails a shard that left no report, and one that was never planned', (t) => {
