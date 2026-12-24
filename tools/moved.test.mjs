@@ -67,7 +67,8 @@ const run = (changes = {}, extra = {}) => {
     ...changes,
   };
   return compare({
-    old: { file: 'old.js', source: OLD },
+    // The old file sat where the entry sits now, so './model.js' there and in a module beside it are the same file.
+    old: { file: 'src/main.js', source: OLD },
     entry: 'src/main.js',
     modules: Object.entries(sources)
       .filter(([, source]) => source !== null)
@@ -202,4 +203,73 @@ test('a constructor may not leave its class', () => {
   const report = run({ 'src/main.js': ENTRY.replace('constructor(state) { this.state = state; }', '') });
   assert.equal(report.ok, false);
   assert.match(report.missing.join(), /Panel\.constructor constructor/);
+});
+
+// The remaining tests are about what a name means, which a body compared as text cannot show.
+const BEFORE = `
+import { part } from './model.js';
+const history = [];
+function note(step) { history.push(part(step)); }
+function label(n) { return String(n); }
+window.addEventListener('keydown', () => note(label(1)));
+`;
+const MAIN = `
+import { note, label } from './note.js';
+window.addEventListener('keydown', () => note(label(1)));
+`;
+const LOG = `
+export const history = [];
+`;
+const NOTE = `
+import { part } from './model.js';
+import { history } from './log.js';
+export function note(step) { history.push(part(step)); }
+export function label(n) { return String(n); }
+`;
+const names = (changes = {}) =>
+  compare({
+    old: { file: 'git:abc123:src/main.js', source: BEFORE },
+    entry: 'src/main.js',
+    modules: Object.entries({ 'src/main.js': MAIN, 'src/log.js': LOG, 'src/note.js': NOTE, ...changes }).map(
+      ([file, source]) => ({ file, source }),
+    ),
+  });
+
+test('names that keep their meaning pass', () => {
+  const report = names();
+  assert.equal(report.ok, true, JSON.stringify(report, null, 1));
+});
+
+test('a forgotten import is caught even when the browser has a global of that name', () => {
+  // Without the import, `history` in note() is window.history. Lint cannot see it: the name is defined, just not ours.
+  const report = names({ 'src/note.js': NOTE.replace("import { history } from './log.js';\n", '') });
+  assert.equal(report.ok, false);
+  assert.match(report.changed.join(), /note/);
+});
+
+test('a new name that hides a global the moved code reads is caught', () => {
+  const report = names({ 'src/note.js': NOTE + 'const String = (value) => value;\n' });
+  assert.equal(report.ok, false);
+  assert.match(report.changed.join(), /label/);
+});
+
+test('a name imported from a different module than before is caught', () => {
+  const report = names({ 'src/note.js': NOTE.replace("from './model.js'", "from './cad.js'") });
+  assert.equal(report.ok, false);
+  assert.match(report.problems.join(), /part.*cad\.js.*model\.js/);
+});
+
+test('an import the old file never had is caught', () => {
+  const report = names({ 'src/note.js': "import { snap } from './snap.js';\n" + NOTE });
+  assert.equal(report.ok, false);
+  assert.match(report.problems.join(), /snap.*did not import/);
+});
+
+test('an import under another name between the new modules is caught', () => {
+  const report = names({
+    'src/log.js': LOG + 'export const other = [];\n',
+    'src/note.js': NOTE.replace('{ history }', '{ other as history }'),
+  });
+  assert.equal(report.ok, false);
+  assert.match(report.problems.join(), /other.*another name/);
 });

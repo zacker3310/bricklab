@@ -29,7 +29,7 @@ import { parse } from 'acorn';
 import { analyze } from 'eslint-scope';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const SKIP = new Set(['start', 'end', 'loc', 'range', 'raw', 'shorthand']);
@@ -53,8 +53,9 @@ export function readSource(spec) {
   return execFileSync('git', ['show', `${ref}:${path.join(':')}`], { maxBuffer: 1 << 26 }).toString();
 }
 
-// One module, parsed, with every identifier that is a reference tagged as meaning something outside its function ('M')
-// or a local ('L'). `knownCallables` is null for the old file. For a new file it is the old file's function names, and
+// One module, parsed, with every identifier that is a reference tagged by what it means: a name this module declares or
+// imports ('M'), a name nothing here declares, so the browser's ('G'), or a local ('L'). The tags are part of what is
+// compared, so a body that reads `history` from an import and one that reads window.history are different bodies. `knownCallables` is null for the old file. For a new file it is the old file's function names, and
 // any other top-level function is taken to be a wrapper around statements that used to sit at the top level.
 function load(file, source, shared, knownCallables) {
   const ast = parse(source, {
@@ -78,10 +79,8 @@ function load(file, source, shared, knownCallables) {
     for (const reference of scope.references) {
       const variable = reference.resolved;
       if (!variable || variable.scope.type === 'global') globals.add(reference.identifier);
-      tags.set(
-        reference.identifier,
-        !variable || variable.scope.type === 'global' || outer.has(variable.scope) ? 'M' : 'L',
-      );
+      const ours = variable && variable.scope.type !== 'global';
+      tags.set(reference.identifier, !ours ? 'G' : outer.has(variable.scope) ? 'M' : 'L');
     }
   const moduleNames = moduleScope.variables
     .filter((variable) => variable.defs.some((def) => def.type !== 'ImportBinding'))
@@ -433,6 +432,26 @@ export function compare({ old, entry, modules, shared = [], pure = [] }) {
             `${where(module, node)} imports ${specifier.imported.name}, which ${target.file} does not export`,
           );
     }
+  // An imported name means what it meant only if it still comes from the same place under the same name.
+  const was = new Map(importsOf(before).map((binding) => [binding.local, binding]));
+  for (const module of after)
+    for (const binding of importsOf(module)) {
+      const { node, local, imported, source } = binding;
+      if (byPath.has(source)) {
+        if (imported !== local && imported !== '*')
+          problems.push(`${where(module, node)} imports ${imported} under another name, ${local}`);
+        continue;
+      }
+      const old = was.get(local);
+      if (!old)
+        problems.push(
+          `${where(module, node)} imports ${local} from ${shown(source)}, which the old file did not import`,
+        );
+      else if (old.source !== source || old.imported !== imported)
+        problems.push(
+          `${where(module, node)} takes ${local} from ${shown(source)}; the old file took it from ${shown(old.source)}`,
+        );
+    }
   const failures = [report.changed, report.missing, report.duplicated, report.order, report.unmatchedOld, problems];
   report.ok = failures.every((list) => !list.length);
   report.total = oldPieces.callables.length;
@@ -441,6 +460,25 @@ export function compare({ old, entry, modules, shared = [], pure = [] }) {
 }
 
 const contains = (outer, inner) => outer.start <= inner.start && inner.end <= outer.end;
+
+const shown = (source) => (isAbsolute(source) ? relative(process.cwd(), source) : source);
+
+// Every name a module imports, with the file it comes from. An old file read from git still has its place on disk.
+function importsOf(module) {
+  const file = module.file.startsWith('git:') ? module.file.split(':').slice(2).join(':') : module.file;
+  const bindings = [];
+  for (const node of module.ast.body) {
+    if (node.type !== 'ImportDeclaration') continue;
+    const from = node.source.value;
+    const source = from.startsWith('.') ? resolve(dirname(file), from) : from;
+    for (const specifier of node.specifiers) {
+      const kind =
+        { ImportSpecifier: specifier.imported?.name, ImportDefaultSpecifier: 'default' }[specifier.type] || '*';
+      bindings.push({ node, local: specifier.local.name, imported: kind, source });
+    }
+  }
+  return bindings;
+}
 
 // What an initialiser does at the moment it runs, function bodies excluded because they run later.
 function whileLoading(init, module, pure, late) {
