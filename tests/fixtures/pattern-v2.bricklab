@@ -1,0 +1,164 @@
+{
+  "format": "bricklab",
+  "version": 2,
+  "name": "Parametric fence",
+  "bricks": [
+    {
+      "id": "post-01",
+      "part": "b11",
+      "x": -8,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#85593f"
+    },
+    {
+      "id": "cap-01",
+      "part": "rp11",
+      "x": -8,
+      "y": 3,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "stair-01",
+      "part": "b14",
+      "x": -8,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#65a45b"
+    },
+    {
+      "id": "gatepost-01",
+      "part": "r22",
+      "x": 6,
+      "y": 0,
+      "z": -3,
+      "r": 0,
+      "color": "#29333d"
+    },
+    {
+      "id": "fence/1/0",
+      "part": "b11",
+      "x": -5,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#85593f",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/1/1",
+      "part": "rp11",
+      "x": -5,
+      "y": 3,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/2/0",
+      "part": "b11",
+      "x": -2,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#85593f",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/2/1",
+      "part": "rp11",
+      "x": -2,
+      "y": 3,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/3/0",
+      "part": "b11",
+      "x": 1,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#85593f",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/3/1",
+      "part": "rp11",
+      "x": 1,
+      "y": 3,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8",
+      "feature": "fence"
+    },
+    {
+      "id": "stairs/1/0",
+      "part": "b14",
+      "x": -6,
+      "y": 3,
+      "z": 4,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "stairs"
+    },
+    {
+      "id": "stairs/2/0",
+      "part": "b14",
+      "x": -4,
+      "y": 6,
+      "z": 4,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "stairs"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "gap",
+      "expr": "3",
+      "unit": "studs"
+    },
+    {
+      "name": "posts",
+      "expr": "max(3, gap + 1)"
+    },
+    {
+      "name": "rise",
+      "expr": "3",
+      "unit": "plates"
+    }
+  ],
+  "features": [
+    {
+      "id": "fence",
+      "name": "Fence posts",
+      "sources": [
+        "post-01",
+        "cap-01"
+      ],
+      "count": "posts",
+      "x": "gap",
+      "y": "0",
+      "z": "0"
+    },
+    {
+      "id": "stairs",
+      "name": "Stairs",
+      "sources": [
+        "stair-01"
+      ],
+      "count": "3",
+      "x": "2",
+      "y": "rise",
+      "z": "0"
+    }
+  ]
+}
