@@ -278,12 +278,22 @@ test('typing in the palette filters the commands by their names and by what they
   await expect(commands(page)).toHaveText(NAMES);
 });
 
-test('Enter on Measure two pieces switches to the Measure tool', async ({ studio }) => {
-  await studio.open();
-  await run(studio, 'measure', 'Measure two pieces');
-  const d = await studio.diag();
-  expect(d.tool).toBe('measure');
-  expect(zoneIds(d)).toContain('tool:measure');
+test('Enter on a tool in the palette puts that tool in hand', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  const tools = [
+    ['measure', 'Measure two pieces', 'measure'],
+    ['select tool', 'Select tool', 'select'],
+    ['move tool', 'Move tool', 'transform'],
+    ['build tool', 'Build tool', 'build'],
+  ];
+  for (const [text, command, tool] of tools) {
+    await run(studio, text, command);
+    await studio.until((d) => d.tool === tool, `${command} to be in hand`);
+  }
+  // Back with the Build tool, a click on the plate places a brick again.
+  await studio.clickWorld(8, 0, 8);
+  const placed = await studio.until((d) => d.pieces === 4, 'the Build tool to place a brick');
+  expect(shape(placed.project.bricks[3])).toEqual({ part: 'b24', x: 6, y: 0, z: 7, r: 0, color: COLOR.sunflower });
 });
 
 test('Enter on Select all selects every piece with the Move tool', async ({ studio }) => {
