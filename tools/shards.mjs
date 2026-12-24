@@ -17,7 +17,7 @@
 // the rest and exits 0. Every CI job makes the plan for itself, which is safe only because the plan depends on
 // nothing but the checked-out tree.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -170,28 +170,28 @@ export function durations(reports) {
   return `{\n${lines.join(',\n')}\n}\n`;
 }
 
-// Playwright's own list of the suite, which starts no browser and no server. When a spec file fails to load, the list
-// still comes as JSON with the reason in it, and plan() refuses it for that reason.
+// Playwright's own list of the suite, which starts no browser and no server. It is told to write the list to a file,
+// because what a spec file prints while it loads would land on stdout in front of it. The file of an earlier plan is
+// removed first, so that a list is never read that this call did not make. When a spec file fails to load, the list
+// still comes, with the reason in it, and plan() refuses it for that reason.
 function listSuite() {
   const args = ['test', '--list', '--reporter=json'];
-  const options = { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 };
-  const asked = spawnSync(join(ROOT, 'node_modules/.bin/playwright'), args, options);
+  const json = join(ROOT, 'e2e/.shards/list.json');
+  rmSync(json, { force: true });
+  const env = { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: json };
+  const asked = spawnSync(join(ROOT, 'node_modules/.bin/playwright'), args, { cwd: ROOT, encoding: 'utf8', env });
   if (asked.error) throw asked.error;
-  let list;
-  try {
-    list = JSON.parse(asked.stdout);
-  } catch {
-    throw new Error(`playwright ${args.join(' ')} printed no list:\n${asked.stdout}${asked.stderr}`);
-  }
+  if (!existsSync(json)) throw new Error(`playwright ${args.join(' ')} wrote no list:\n${asked.stdout}${asked.stderr}`);
+  const list = JSON.parse(readFileSync(json, 'utf8'));
   if (asked.status !== 0 && !list.errors.length) throw new Error(`playwright ${args.join(' ')} exited ${asked.status}`);
   return list;
 }
 
 function writePlan(total) {
+  mkdirSync(join(ROOT, 'e2e/.shards'), { recursive: true });
   const list = listSuite();
   const seconds = JSON.parse(readFileSync(join(ROOT, TIMES), 'utf8'));
   const shards = plan(list, seconds, total);
-  mkdirSync(join(ROOT, 'e2e/.shards'), { recursive: true });
   shards.forEach((shard, index) => writeFileSync(join(ROOT, listFile(index + 1, total)), shard.text));
   const row = (...cells) => console.log(cells.map((cell) => String(cell).padStart(9)).join(''));
   row('shard', 'tests', 'seconds');
