@@ -138,3 +138,18 @@ export function compare(text, report) {
     ran.map((test) => test.key),
   );
 }
+
+// The text of e2e/durations.json from the JSON reports of one CI run, a report a shard: one line a test, sorted by
+// key, in seconds to one decimal, so that a new recording reads in a diff as the tests whose time moved. A test a
+// report holds no result for has no time to write.
+export function durations(reports) {
+  const seconds = new Map();
+  for (const report of reports)
+    for (const test of tests(report))
+      if (test.results.length)
+        seconds.set(test.key, test.results.reduce((sum, result) => sum + result.duration, 0) / 1000);
+  const lines = [...seconds]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([name, time]) => `  ${JSON.stringify(name)}: ${time.toFixed(1)}`);
+  return `{\n${lines.join(',\n')}\n}\n`;
+}
