@@ -3,7 +3,7 @@
 // Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tests } from './shards.mjs';
+import { plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
 // suite, a describe block is a suite inside it, and a spec holds one test for each project that runs it.
@@ -170,4 +170,101 @@ test('a describe block with no title adds nothing to the key, as it adds nothing
   const found = tests(list(file('a.spec.js', [], [block('', [spec('inside a block with no title', 'desktop')])])));
   assert.deepEqual(found[0].titles, ['inside a block with no title']);
   assert.equal(found[0].key, '[desktop] › a.spec.js › inside a block with no title');
+});
+
+// A list file names a test by a line of text, and Playwright reads that line its own way: it cuts it at every ›, trims
+// each piece, and takes a line with fewer titles than a test has to mean every test under them. A test whose name does
+// not survive that is run by no shard, or by the wrong one, and Playwright says nothing. So plan refuses to start.
+const refused = (...suites) => {
+  try {
+    plan(list(...suites), {}, 2);
+  } catch (error) {
+    return error.message;
+  }
+  return '';
+};
+
+test('plan refuses two tests that share a key, naming them', () => {
+  const message = refused(
+    file('a.spec.js', [spec('twin', 'desktop'), spec('twin', 'desktop'), spec('only', 'desktop')]),
+  );
+  assert.match(message, /two tests share a key: \[desktop\] › a\.spec\.js › twin/);
+  assert.doesNotMatch(message, /only/);
+  // The same title in two projects is two tests with two keys.
+  assert.equal(refused(file('phone.spec.js', [spec('twin', 'phone-portrait', 'phone-landscape')])), '');
+});
+
+test('plan refuses a title with › in it, which is where Playwright cuts the line', () => {
+  assert.match(
+    refused(file('a.spec.js', [spec('a › b', 'desktop')])),
+    /a title has › in it: desktop a\.spec\.js \["a › b"\]/,
+  );
+  assert.match(
+    refused(file('a.spec.js', [], [block('bad › block', [spec('fine', 'desktop')])])),
+    /a title has › in it: desktop a\.spec\.js \["bad › block","fine"\]/,
+  );
+});
+
+test('plan refuses a title that starts or ends with white space, which Playwright trims away', () => {
+  for (const title of [' leading', 'trailing ', '\ttab', '\u00a0no-break space', 'ends the line\n'])
+    assert.match(
+      refused(file('a.spec.js', [spec(title, 'desktop'), spec('fine', 'desktop')])),
+      /a title starts or ends with white space: desktop a\.spec\.js \[".*"\]$/,
+      JSON.stringify(title),
+    );
+  assert.match(
+    refused(file('a.spec.js', [], [block(' padded block', [spec('fine', 'desktop')])])),
+    /a title starts or ends with white space: desktop a\.spec\.js \[" padded block","fine"\]/,
+  );
+});
+
+test('plan refuses a title with a line break in it, because a list file names one test a line', () => {
+  assert.match(
+    refused(file('a.spec.js', [spec('line one\nline two', 'desktop')])),
+    /a title has a line break in it: desktop a\.spec\.js \["line one\\nline two"\]/,
+  );
+});
+
+test('plan refuses a test named as the describe block beside it, whose tests its line would select too', () => {
+  const message = refused(
+    file(
+      'a.spec.js',
+      [spec('group', 'desktop'), spec('alone', 'desktop')],
+      [block('group', [spec('inside', 'desktop')])],
+    ),
+  );
+  assert.match(message, /a test has the name of a describe block: \[desktop\] › a\.spec\.js › group$/);
+  // In another project or another file the same words name something else.
+  assert.equal(
+    refused(
+      file('phone.spec.js', [spec('group', 'phone-portrait')], [block('group', [spec('inside', 'phone-landscape')])]),
+      file('b.spec.js', [], [block('group', [spec('inside', 'phone-portrait')])]),
+    ),
+    '',
+  );
+});
+
+test('plan refuses a list that Playwright could not finish, which holds no tests at all', () => {
+  // What the list is when one spec file has a mistake in it: every file is left out, not only that one.
+  const broken = {
+    suites: [],
+    errors: [{ message: 'Error: duplicate test title "twin", first declared in bad.spec.js:3' }],
+  };
+  assert.throws(() => plan(broken, {}, 2), /Playwright could not list the suite: Error: duplicate test title "twin"/);
+});
+
+test('titles that look risky and are not: Playwright reads each of these lines as the one test', () => {
+  const awkward = ['a > b is greater', '[brackets] at the start', 'lunch is at 12:30', '# not a comment'];
+  awkward.push('two  spaces in the middle', '] raises and [ lowers', '');
+  assert.equal(
+    refused(
+      file(
+        'a.spec.js',
+        awkward.map((title) => spec(title, 'desktop')),
+        [block('outer', [spec('same', 'desktop')]), block('other', [spec('same', 'desktop')])],
+      ),
+    ),
+    '',
+  );
+  assert.equal(refused(...LIST.suites), '');
 });
