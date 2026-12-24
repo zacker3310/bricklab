@@ -274,16 +274,51 @@ export class Studio {
   }
 
   // Drags the mouse between two screen points in small steps, the way a hand does.
+  //
+  // A drag is a press that moves at once, and the studio opens a piece's wheel when a press rests on the piece for 450 ms.
+  // A browser hands pointer movement to a page only as a frame begins, so where a frame takes half a second to draw, as
+  // in software on CI, movement sent after the press reaches the studio after that timer: the wheel opens and the rest of
+  // the drag slides onto one of its slots. So the press and a first movement go out together, with nothing waiting to be
+  // drawn. That first movement is 14 px: more than the 10 px at which the studio knows a drag, less than the 22 px at
+  // which a wheel that opened after all would take it for a flick onto a slot.
   async drag(from, to, { button = 'left', steps = 12, modifiers = [] } = {}) {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const along = (part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
+    const lead = length > 14 ? 14 / length : 0;
     for (const key of modifiers) await this.page.keyboard.down(key);
     await this.page.mouse.move(from.x, from.y);
-    await this.page.mouse.down({ button });
+    if (lead) await this.pressAndMove(from, along(lead), button);
+    else await this.page.mouse.down({ button });
     for (let i = 1; i <= steps; i++) {
-      await this.page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+      if (i / steps <= lead) continue;
+      const point = along(i / steps);
+      await this.page.mouse.move(point.x, point.y);
     }
     await this.page.mouse.up({ button });
     for (const key of modifiers) await this.page.keyboard.up(key);
     await this.frames();
+  }
+
+  // Presses at `from` and moves to `first` in the same breath. If the studio read a hold all the same (a wheel is open
+  // that was not), the press is let go, which picks nothing this close to where it began, the wheel is closed with Esc,
+  // which also puts the selection back as it was, and the press is made again.
+  async pressAndMove(from, first, button) {
+    for (let tries = 1; ; tries++) {
+      // Whatever the pointer's arrival set off is drawn first, so no frame stands between the press and the movement.
+      await this.frames();
+      const open = !!(await this.diag()).wheel;
+      await Promise.all([this.page.mouse.down({ button }), this.page.mouse.move(first.x, first.y)]);
+      // Movement is handed over as a frame begins; after two frames the studio has had it.
+      await this.frames();
+      if (open || !(await this.diag()).wheel) return;
+      await this.page.mouse.up({ button });
+      await this.page.keyboard.press('Escape');
+      await this.until((d) => !d.wheel, 'the wheel that a slowly delivered press opened to close');
+      if (tries === 5) {
+        throw new Error('This machine is too busy to drag: five times over, a press rested on a piece until its wheel opened');
+      }
+      await this.page.mouse.move(from.x, from.y);
+    }
   }
 
   // Takes the pointer off the build, so no hover ghost or highlight is left in a picture.
