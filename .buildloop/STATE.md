@@ -9,69 +9,65 @@ Last updated: 2026-12-24
 - Audit of 0.12.0 (see Decisions and Known issues).
 
 ## In flight
+State at 16:50 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+workflow resumes with its run id. Nothing is merged to main yet; production is still 0.12.0.
+
 - **cad-6** (slice 0, safety net): branch `cad-6-browser-tests`, draft PR #1. In: the harness and driver, CI (`test`,
-  ten `browser` shards in the Playwright container running one test at a time, `Vercel`), `tools/ship.mjs`,
-  `tools/baselines.mjs`, and seven of the eight test areas (build, wheel, move, files, phone, perf, visual): 384
-  browser tests in 13 files, the performance harness (`npm run perf`), 22 pictures, 225 unit tests. The integrator has
-  looked at the 11 macOS pictures. The first fan-out (`wf_b0b7d732-12c`) died on the usage limit at 15:10 on
-  2026-12-24, before the panels author or any reviewer finished. The second run is three lanes of one browser agent
-  each (scripts in the scratchpad under `lanes/`; each author's report is `.claude/cad6/report-<area>.json`):
-  - lane A `wf_603c4c65-649`: finish panels (worktree `cad-6-panels`, branch `cad-6/panels`; the first author's draft
-    is commit `08b7ebb`, with the integration branch merged in), then a reviewer breaks move and panels, then a fixer
-    commits on `cad-6/panels`;
+  ten `browser` shards in the Playwright container, one test at a time, `Vercel`), `tools/ship.mjs`,
+  `tools/baselines.mjs`, all eight test areas (build, wheel, move, files, phone, perf, visual, panels) and the
+  driver's own tests: 450 browser tests in 18 files, the performance harness, 22 pictures, 225 unit tests. The
+  integrator has looked at the 11 macOS pictures and two of the Linux ones. CI history: `3c165ec` green bar one wheel
+  test (its helper, fixed in `139d97d`); `139d97d` green bar the driver's own test, which showed that press and
+  movement sent together still lost to the hold timer on CI; `e40acee` (the key release, see Decisions, and the panel
+  tests, which had never run on Linux) is running. Each author's report is `.claude/cad6/report-<area>.json`. Three
+  lanes of one browser agent each:
+  - lane A `wf_603c4c65-649`: panels finished and merged (`e40acee`); a reviewer is now breaking move and panels,
+    then a fixer commits on `cad-6/panels`;
   - lane B `wf_ce22d2e3-40e`: a reviewer audits the perf harness and the pictures, fixer on `cad-6/fix-perf-visual`;
     then build and wheel, fixer on `cad-6/fix-build-wheel`;
   - lane C `wf_78f36982-169`: files and phone, fixer on `cad-6/fix-files-phone`.
-  To do: merge each branch as it returns (they own disjoint files), CI green, record the 0.12.0 baseline once the perf
-  audit has passed (a run taken at 15:20 under load is preliminary), README, ENGINEERING, claims and verify, mark the
-  PR ready, `node tools/ship.mjs merge 1`, live check, production smoke.
-- **cad-7** (format and lint): **the branch to ship is `cad-7-next`** (worktree of the same name), rebuilt on the current
-  cad-6 branch: tooling, a fresh `npm run format`, the lint job in CI, `lint` in the merge gate, and a stronger move
-  checker (it now compares what a name means and where an import comes from; 23 self-tests; both splits still pass).
-  Its `dist/` is byte-identical to `fd61cd2`, so the branches built on `fd61cd2` move over with
-  `git rebase --onto <cad-7 on main> fd61cd2 <branch>`. Still to do when cad-6 is final: merge cad-6 in again,
-  `npm run format`, version 0.12.1, README and ENGINEERING, claims and verify (re-run the three format proofs against
-  main), PR. The first build of it was `cad-7-format` at `fd61cd2`, which stays as the base of cad-8, 9, 10 and 12.
-  Done and committed there: prettier and
-  eslint as dev tooling, the mechanical format of `dist/src`, `tests` and `tools` (syntax-identical, verified three
-  ways), two unused imports dropped, and `tools/moved.mjs`, a checker that proves code moved between modules unchanged
-  (17 self-tests). To do after cad-6 merges: rebase on main, `npm run format` for the new test files, add a `lint` CI
-  job (`npm ci && npm run check`) and `lint` to REQUIRED in `tools/ship.mjs`, version 0.12.1, docs, records, PR.
-- **cad-8** (split `main.js`) and **cad-9** (split `hud.js`): branches `cad-8-split-main` and `cad-9-split-hud`,
-  worktrees of the same names, both built on `fd61cd2`. Specs are committed there. Running as workflow
-  `wf_14dd3ef8-1a2`: author, then a fresh reviewer that drives old and new builds side by side, then a fixer. To do
-  after: rebase on main once cad-7 is in, run the whole browser suite, add the new files to `sw.js`, versions 0.12.2
-  and 0.12.3, one PR at a time. Both splits are committed (`30ca9b2`: `main.js` is a 40-line entry over 22 modules in
-  `dist/src/studio/`; `0d3c9f3`: `hud.js` is 139 lines over 8 modules in `dist/src/hud/`). The integrator re-ran both
-  move proofs: exit 0, 65 of 65 and 36 of 36 functions unchanged, 64 of 64 and 5 of 5 statements, tooling untouched.
-  The workflow died on the usage limit at 15:10 on 2026-12-24: the hud author had returned (`882e3b4`, claims and
-  verify written, report in `.claude/cad6/report-hud.json`); the main author was cut off in its final checks
-  (`7f2ec36` committed, no claims or verify record yet); no reviewer finished (the hud reviewer's side-by-side harness
-  is in the scratchpad under `review-cad-9/`, its worktrees `review-cad-9-new` and `-old` still exist). Relaunch when
-  a cad-6 lane frees a browser slot: finish main, review main, fix; review hud, fix.
-
-- **cad-10** (slice 1, first step: draw only what changed): branch and worktree `cad-10-instances`, built on `fd61cd2`,
-  spec committed there. **Paused at 14:13 on 2026-12-24** to relieve the machine; work in progress is commit `4a78af0`
-  (the instance table, its tests, the growth spec and its macOS pictures; `scene.js` not yet touched). Resume when the
-  cad-6 authors are done: edit the build prompt to say a paused run left that commit, drop the local Docker step (Linux
-  pictures come from CI, see How this session works), and relaunch the script with `resumeFromRunId`. It was workflow
-  `wf_baef049f-490`: pictures and upload counts on the old code first, then
-  an instance table (`dist/src/instances.js`, renderer-free) and the `scene.js` rewiring, then a fresh reviewer driving
-  old and new side by side, then a fixer. It owns the scene core; nothing else may touch `scene.js` until it lands.
-  The integrator measures before and after with the cad-6 harness. Lands after cad-9.
-- **cad-12** (slice 2, first step: the library's storage core, IndexedDB adapter and share-link codec, no interface,
-  nothing wired in): branch and worktree `cad-12-library-core`, built on `fd61cd2`, spec committed there. Paused with
-  cad-10; work in progress is commit `61d7795` (tests written, `library.js` part written). It was workflow
-  `wf_2334c3e4-6f9`: tests first, then a fresh reviewer, then a fixer. It lands after slice 1, with the wiring
-  step. cad-10 and cad-11 are reserved for slice 1. **Resumed at 15:30 on 2026-12-24** under the same run id, with a
-  note in its prompt about the two commits it inherits (mostly Node work, so it does not take a browser lane).
-- **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`. Three independent designs of the per-cell geometry model
-  (smallest safe change, the right lattice, fast at ten thousand pieces), a synthesis checked against the code, a
-  red-team pass, and LDraw licence and format research. Output in the scratchpad under `design/`, copied as it arrives
-  to `.claude/design/` in this checkout (untracked, but it survives a reboot): the three designs and
-  `ldraw-research.md` are there; the synthesis (`geometry-final.md`) and the red-team pass died on the usage limit and
-  were **resumed at 15:22 on 2026-12-24** under the same run id. Put the final design and the research into the
-  repository with the first slice 3 commit.
+  To do: merge each branch as it returns (they own disjoint files; they branched before the driver's drag changed),
+  CI green, confirm or retake the 0.12.0 baseline once the perf audit is in and write it to `docs/perf/`, README
+  verification status, ENGINEERING, claims and verify, mark the PR ready, `node tools/ship.mjs merge 1`,
+  `node tools/ship.mjs live`, production smoke. The smoke test and the live check both pass against production as it
+  is today.
+- **cad-7** (format and lint): branch and worktree `cad-7-next`, at `0394957`, which has the cad-6 branch merged in up
+  to `3c165ec`. Tooling, a fresh format, the lint job in CI, `lint` in the merge gate, the hardened move checker (23
+  self-tests). Its `dist/` is byte-identical to `fd61cd2`. When cad-6 has merged (a squash): new branch from main,
+  take `cad-7-next`'s tree, `npm run format`, version 0.12.1, docs, claims and verify, PR. `cad-7-format` at `11f3b3a`
+  stays as the base of cad-8, 9, 10 and 12.
+- **cad-8** (split `main.js`, `7f2ec36`, no claims or verify record yet) and **cad-9** (split `hud.js`, `882e3b4`,
+  records written): worktrees `cad-8-split-main` and `cad-9-split-hud`, both on `fd61cd2`. Both pass the branch's move
+  checker and the hardened one. **Trial: PR #2** (`trial/cad-9`, worktree `trial`, a throwaway to close unmerged)
+  stacks cad-7, cad-8 and cad-9 on the cad-6 tests with the new files listed in `sw.js`: unit tests, lint, the Vercel
+  preview and every browser test on Linux pass, bar the one wheel test that also failed without the splits. Review
+  lanes are written and dry-run but NOT launched: `.claude/cad6/lanes/split-main.js` (finish, break, fix) and
+  `split-hud.js` (break, fix). Launch them as cad-6 lanes free a browser slot. Then per branch:
+  `git rebase --onto <cad-7 on main> fd61cd2 <branch>`, `python3 <scratchpad>/integ/shell.py <worktree> <version>`
+  (rewrites the `sw.js` list and the three version fields), versions 0.12.2 and 0.12.3, one PR at a time.
+- **cad-10** (slice 1: draw only what changed): branch and worktree `cad-10-instances` on `11f3b3a`. Relaunched at
+  15:57 as `wf_baef049f-490` (author, fresh reviewer, fixer) with the paused work (`4a78af0`) named in its prompt, no
+  Docker, and only its own render specs run locally; the integrator runs the rest on CI. It owns `scene.js`.
+- **cad-11** (slice 1: an edit costs what it changed): branch and worktree `cad-11-edit-path`, built on the trial
+  stack (`aa83e90`), spec at `7c909b9`. Workflow `wf_f43486a1-6b7` (author, fresh reviewer, fixer), Node only. Pieces
+  become values (never written in place), undo history shares them, "did anything change" walks instead of
+  serialising, `model.piece(id)`, and gravity skips the whole-build pass when an edit only adds or recolours. Held to
+  0.12.0's model, kept byte for byte as an oracle under `tests/oracle/`. It owns `model.js`: slice 3 does not start
+  coding until it lands.
+- **cad-12** (slice 2, first step: the library's storage core, IndexedDB adapter and share-link codec, nothing wired
+  in): branch and worktree `cad-12-library-core` on `11f3b3a`. Resumed at 15:30 as `wf_2334c3e4-6f9`. Lands after
+  slice 1, with the wiring step.
+- **Slice 3 design** (no code): workflow `wf_3eca9aa7-8b7`, resumed at 15:22. The three designs and the LDraw research
+  are in `.claude/design/`; the synthesis (`geometry-final.md`) and the red-team pass are still to come. Put the final
+  design into the repository with the first slice 3 commit.
+- **cad-13** (slice 1: instruction steps that keep up): branch and worktree `cad-13-steps` on the trial stack, spec
+  at `8238bf8`. Workflow `wf_b1acdc0c-14e` (author, fresh reviewer, fixer), Node only. `buildSteps` looks at every
+  remaining piece for every step (1.9 s at 10,000 pieces); the rewrite returns the same steps in n log n, held to the
+  old function as an oracle. It owns `steps.js`.
+- Still to write for slice 1, after the splits land: the build check off the main thread (it takes 201 ms at 10,000
+  pieces and runs half a second after every edit; decided: a module worker rather than an incremental check, with the
+  inline path as the fallback), picking that asks the cell index for candidates before testing triangles (hover is
+  linear in pieces today), then the measured cap, with the import size limit and the harness sizes that go with it.
 
 ## Next
 1. Slice 1 (cad-10, cad-11): performance. Start with the instance buffers (see Known issues), then picking, the edit
@@ -117,6 +113,13 @@ Last updated: 2026-12-24
   local container is a good first guess, and CI still decides (`node tools/baselines.mjs <run>`).
 - **A click in the driver is one browser call.** Press and release sent separately drifted past the studio's 450 ms hold
   on a busy machine and opened the piece wheel.
+- **A drag in the driver is a press, a first movement and a key release, sent together.** A browser keeps pointer
+  movement until its next frame begins; in software on CI that can be later than the 450 ms hold, so a drag that
+  starts on a piece opened its wheel. Sending press and movement together was not enough (CI on `139d97d`: two
+  presses in three still read as holds). An event that cannot wait takes everything queued before it along, so the
+  driver also sends the release of Scroll Lock, a key nobody pressed and the studio ignores. If a wheel opens all
+  the same, the driver backs out and presses again, up to five times. `e2e/driver.spec.js` holds both halves: a drag
+  from a piece is exactly one press, and a deliberately late movement is backed out and made again.
 - **No retries in browser tests.** A flake is a defect to fix, not to hide.
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every
@@ -237,6 +240,27 @@ Phones
 - Check: the text overflows at 390 px and Show covers the finding.
 - README "On phones" and "The piece wheel" do not match what a phone shows (the dock also holds Move; the menu has
   eleven entries; a held action lasts until Stop).
+
+Panels (Steps, Check, Parts, Design, the command palette, Help)
+- The command palette runs commands on the build behind an open dialog: with Help open, Ctrl or Cmd K then Select all,
+  Delete selection or Top view all act. The same things as shortcut keys and clicks are blocked.
+- With a dialog open over Steps, the arrow keys still step the build behind it and Esc closes Steps before the dialog
+  (`main.js:252`: the Steps branch comes before the line that gives an open dialog the keyboard).
+- In Steps the Undo button undoes and leaves Steps, but the undo shortcut does nothing (both pinned as they are).
+- A pattern that gravity dissolves says so only when the edit has no message of its own: after a delete, or after
+  switching gravity on, the pattern is gone from Design and nothing said so (`main.js:53`). README promises it says so.
+- One broken parameter blocks every other change in Design, with a message about an expression the user did not type;
+  an unused parameter cannot be removed while another is broken, and the message says it "is still in use"
+  (`main.js:84`).
+- Add parameter with an empty name answers " can't be a parameter name" (`params.js`).
+- The field for typing a parameter's expression carries the Move tool's aria label ("Position: a number, ...").
+- Parts and the printed cover say "1 pieces", "1 different parts", "1 colours", "1 steps".
+- The palette and Help name shortcuts with the Mac command sign on every platform (`main.js:112`), while Help's own
+  undo line says "Ctrl / Cmd".
+- The Sunshine studio starter does not pass the studio's own Check (2 pieces only resting, 9 loads on a single stud,
+  10 separate structures; all estimates or notes).
+- README says only floating is fact in Check, but parameter and pattern problems are reported as facts too.
+- `diag.visOff` counts what Isolate or Hide hid; Steps hides pieces without touching it.
 
 Speed and diagnostics
 - The first edit of a session stalls while `new AudioContext()` starts (123 to 1,038 ms on a busy machine).

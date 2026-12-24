@@ -1,0 +1,721 @@
+// The command palette, Workshop settings and Help, and what an open dialog does to the build behind it.
+import { expect, shape, COLOR } from './support/studio.js';
+import { HOME, TOP, FRONT, expectCamera, pressTimes } from './support/build.js';
+import { download } from './support/files.js';
+import { piece, build, savedSettings } from './support/phone.js';
+import { pressAndHold } from './support/wheel.js';
+import {
+  test,
+  zoneIds,
+  view,
+  textShown,
+  textSeen,
+  after,
+  palette,
+  paletteInput,
+  commands,
+  highlighted,
+  dialogBox,
+  lit,
+} from './support/panels.js';
+
+// Every command, in the order the palette lists them, with the shortcut it shows beside it. Mirrors COMMANDS in
+// dist/src/main.js. A shortcut that takes the Command key is held to its letter only: the palette prints those with
+// the Mac's sign on every platform, which is reported rather than held in place here.
+const COMMANDS = [
+  ['Build tool', 'B'],
+  ['Select tool', 'V'],
+  ['Move tool', 'W'],
+  ['Measure two pieces', 'M'],
+  ['Select all', /.A$/],
+  ['Invert selection', /.I$/],
+  ['Clear selection', 'Esc'],
+  ['Select linked pieces', ''],
+  ['Select same part', ''],
+  ['Select same colour', ''],
+  ['Turn selection a quarter', 'R'],
+  ['Mirror selection in X', ''],
+  ['Mirror selection in Z', ''],
+  ['Mirror copy in X', ''],
+  ['Mirror copy in Z', ''],
+  ['Copy selection', /.D$/],
+  ['Array selection…', ''],
+  ['Group selection', /.G$/],
+  ['Ungroup', /.G$/],
+  ['Delete selection', 'Del'],
+  ['Hide selection', ''],
+  ['Isolate selection', ''],
+  ['Show all pieces', ''],
+  ['Frame selection', ''],
+  ['Parameters and patterns', ''],
+  ['Check the build', ''],
+  ['Parts list', ''],
+  ['Download parts list as CSV', ''],
+  ['Step through instructions', ''],
+  ['Undo', /.Z$/],
+  ['Redo', /.Z$/],
+  ['Reset view', 'F'],
+  ['Top view', 'T'],
+  ['Front view', ''],
+  ['Back view', ''],
+  ['Left view', ''],
+  ['Right view', ''],
+  ['Toggle grid', ''],
+  ['My builds', ''],
+  ['Download project', /.S$/],
+  ['Save a snapshot', ''],
+  ['Workshop settings', ''],
+  ['Help', 'H'],
+];
+const NAMES = COMMANDS.map(([name]) => name);
+
+// What commands are about beyond their names: a word to type, and every command it brings up.
+const ABOUT = [
+  ['everything', ['Select all']],
+  ['deselect', ['Clear selection']],
+  ['connected', ['Select linked pieces']],
+  ['color', ['Select same colour']],
+  ['rotate', ['Turn selection a quarter']],
+  ['flip', ['Mirror selection in X', 'Mirror selection in Z']],
+  ['twin', ['Mirror copy in X', 'Mirror copy in Z']],
+  ['duplicate', ['Copy selection']],
+  ['repeat', ['Array selection…']],
+  ['assembly', ['Select linked pieces', 'Group selection', 'Ungroup', 'Step through instructions']],
+  ['remove', ['Delete selection']],
+  ['others', ['Isolate selection']],
+  ['unhide', ['Show all pieces']],
+  ['zoom', ['Frame selection']],
+  ['parametric', ['Parameters and patterns']],
+  ['floating', ['Check the build']],
+  ['bom', ['Parts list', 'Download parts list as CSV']],
+  ['playback', ['Step through instructions']],
+  ['starter', ['My builds']],
+  ['export', ['Download parts list as CSV', 'Download project']],
+  ['png', ['Save a snapshot']],
+  ['sound', ['Workshop settings']],
+];
+
+// Three bricks standing apart on the plate.
+const TRIO = build('Trio', [
+  piece('left', 'b22', -6, 0, 0, COLOR.coral),
+  piece('middle', 'b22', 0, 0, 0, COLOR.azure),
+  piece('right', 'b22', 6, 0, 0, COLOR.leaf),
+]);
+
+// A brick on the plate, and beside it two bricks hanging in the air, one above the other.
+const FLOATING = build('Floating', [
+  piece('base', 'b24', 0, 0, 0, COLOR.coral),
+  piece('air-low', 'b22', 6, 6, 6, COLOR.azure),
+  piece('air-high', 'b22', 6, 12, 6, COLOR.azure),
+]);
+
+// The same build once gravity has had its way: the lower brick on the plate and the upper one on top of it.
+const FALLEN = {
+  ...FLOATING,
+  bricks: [FLOATING.bricks[0], { ...FLOATING.bricks[1], y: 0 }, { ...FLOATING.bricks[2], y: 3 }],
+};
+
+// Opens the palette from the keyboard and types into it.
+async function search(studio, text) {
+  await studio.press('ControlOrMeta+K');
+  await expect(paletteInput(studio.page)).toBeFocused();
+  await studio.page.keyboard.type(text);
+}
+
+// Types `text` into the palette, checks that it leaves `command` highlighted, and presses Enter.
+async function run(studio, text, command) {
+  await search(studio, text);
+  await expect(highlighted(studio.page)).toHaveText([command]);
+  await studio.page.keyboard.press('Enter');
+  await expect(palette(studio.page)).toHaveCount(0);
+  await studio.frames();
+}
+
+async function openSettings(studio) {
+  await studio.click('settings');
+  return studio.until((d) => d.modal === 'settings', 'Workshop settings to open');
+}
+
+// What Workshop settings says, in the order it says it: each switch's name, what it does as it stands and whether it
+// is on, and then the note under them. The studio breaks a long sentence into lines to fit the dialog, and where a
+// line breaks depends on the font, so the lines are put back together here.
+async function settingsRead(studio) {
+  const said = after(await textShown(studio), 'Workshop settings');
+  const switches = [];
+  let from = 0;
+  for (let i = 0; i < said.length && switches.length < 2; i++) {
+    if (said[i] !== 'On' && said[i] !== 'Off') continue;
+    switches.push([said[from], said.slice(from + 1, i).join(' '), said[i]]);
+    from = i + 1;
+  }
+  // A message that is showing is printed after the dialog, so the note is what the rest starts with.
+  return { gravity: switches[0], sound: switches[1], rest: said.slice(from).join(' ') };
+}
+
+async function settingsSaid(studio) {
+  const { gravity, sound } = await settingsRead(studio);
+  return { gravity, sound };
+}
+
+const GRAVITY_OFF = ['Gravity', 'Pieces stay wherever you put them, even in mid-air.', 'Off'];
+const GRAVITY_ON = ['Gravity', 'Pieces need something to hold them up, and unsupported pieces fall.', 'On'];
+const SOUND_ON = ['Brick sounds', 'A soft click when you place, paint or remove a piece.', 'On'];
+const SOUND_OFF = [...SOUND_ON.slice(0, 2), 'Off'];
+// The note under the switches. It ends with the renderer in use, which the driver sets to WebGL 2.
+const SETTINGS_NOTE =
+  'Turning gravity on drops floating pieces into place. Undo brings them back. Settings are saved in this browser. ' +
+  'Drawing with WebGL 2.';
+
+// What the sound button at the foot of the screen says. It is printed just before the autosave note.
+async function soundButtonSays(studio) {
+  const labels = await textShown(studio);
+  return labels[labels.lastIndexOf('Autosave') - 1];
+}
+
+// Counts the sounds the studio starts. Hearing them is the browser's business, so this wraps the one call every sound
+// goes through before the studio loads, the way the print test stands in for the printer.
+async function countSounds(page) {
+  await page.addInitScript(() => {
+    window.soundsStarted = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args) {
+      window.soundsStarted += 1;
+      return start.apply(this, args);
+    };
+  });
+}
+
+const soundsStarted = (page) => page.evaluate(() => window.soundsStarted);
+
+// Raises (or, with [, lowers) where the next brick goes by a brick's height: three plates.
+const offset = (studio, key) => pressTimes(studio, key, 3);
+
+const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
+
+// What Help explains: a heading and a line for each topic, printed after its title. Three lines are held to by a
+// pattern: one has a dash in it that this file does without; the one about commands names the palette's shortcut with
+// the Mac's sign on every platform; and the one about views says F fits the view, where F brings the default view
+// back. The last two are reported rather than held in place here.
+const HELP = [
+  ['Place a brick', 'Build tool, then click the plate or a brick'],
+  ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
+  ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
+  ['Change tools', 'B build · V select'],
+  ['Act on a piece', expect.stringMatching(/^Click it with Select, or right-click it, for the wheel · 1.8 pick$/)],
+  ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
+  ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
+  ['Undo / redo', 'Ctrl / ⌘ Z · Ctrl / ⌘ Shift Z'],
+  ['Quick views', expect.stringMatching(/^F .+ · T top view · Esc cancel$/)],
+  ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
+  ['Measure and commands', expect.stringMatching(/^M measures two pieces · \S+ searches every command$/)],
+  ['Keep your work', 'Autosave is local to this browser and device'],
+];
+
+async function helpSaid(studio) {
+  const said = after(await textShown(studio), 'A little help. A lot of possibility.');
+  return HELP.map((_, i) => said.slice(2 * i, 2 * i + 2));
+}
+
+test('the command palette opens with the keyboard shortcut and with the Commands button', async ({ studio, page }) => {
+  await studio.open();
+  await studio.press('ControlOrMeta+K');
+  await expect(palette(page)).toBeVisible();
+  await expect(paletteInput(page)).toBeFocused();
+  await expect(commands(page)).toHaveText(NAMES);
+  await expect(highlighted(page)).toHaveText(['Build tool']);
+  // Each command shows its shortcut, where it has one.
+  const hints = await palette(page).locator('li[role=option] kbd').allTextContents();
+  const hint = ([, keys]) => (typeof keys === 'string' ? keys : expect.stringMatching(keys));
+  expect(hints).toEqual(COMMANDS.map(hint));
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toHaveCount(0);
+
+  await studio.click('palette');
+  await expect(palette(page)).toBeVisible();
+  await expect(paletteInput(page)).toBeFocused();
+  await expect(commands(page)).toHaveText(NAMES);
+});
+
+test('typing in the palette filters the commands by their names and by what they are about', async ({
+  studio,
+  page,
+}) => {
+  await studio.open();
+  const retype = async (text) => {
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(text);
+  };
+
+  await search(studio, 'view');
+  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view'];
+  await expect(commands(page)).toHaveText(views);
+  await expect(highlighted(page)).toHaveText(['Reset view']);
+
+  // Workshop settings is about gravity and sound, though neither word is in its name.
+  await retype('gravity');
+  await expect(commands(page)).toHaveText(['Workshop settings']);
+  for (const [word, found] of ABOUT) {
+    await retype(word);
+    await expect(commands(page)).toHaveText(found);
+  }
+  // Capitals, spacing and the order of the words don't matter.
+  await retype('ALL   select');
+  await expect(commands(page)).toHaveText(['Select all']);
+  await expect(highlighted(page)).toHaveText(['Select all']);
+
+  // Nothing matches, so there is nothing for Enter to run: the palette stays open and the studio is as it was.
+  await retype('zzz');
+  await expect(commands(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(palette(page)).toBeVisible();
+  const d = await studio.diag();
+  expect(d.tool).toBe('build');
+  expect(d.modal).toBeNull();
+
+  // Clearing what was typed brings every command back.
+  await retype('');
+  await page.keyboard.press('Backspace');
+  await expect(commands(page)).toHaveText(NAMES);
+});
+
+test('Enter on a tool in the palette puts that tool in hand', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  const tools = [
+    ['measure', 'Measure two pieces', 'measure'],
+    ['select tool', 'Select tool', 'select'],
+    ['move tool', 'Move tool', 'transform'],
+    ['build tool', 'Build tool', 'build'],
+  ];
+  for (const [text, command, tool] of tools) {
+    await run(studio, text, command);
+    await studio.until((d) => d.tool === tool, `${command} to be in hand`);
+  }
+  // Back with the Build tool, a click on the plate places a brick again.
+  await studio.clickWorld(8, 0, 8);
+  const placed = await studio.until((d) => d.pieces === 4, 'the Build tool to place a brick');
+  expect(shape(placed.project.bricks[3])).toEqual({ part: 'b24', x: 6, y: 0, z: 7, r: 0, color: COLOR.sunflower });
+});
+
+test('Enter on Select all selects every piece with the Move tool', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  await run(studio, 'select all', 'Select all');
+  const d = await studio.diag();
+  expect(d.tool).toBe('transform');
+  expect([...d.sel].sort()).toEqual(['left', 'middle', 'right']);
+  expect(d.project).toEqual(TRIO);
+});
+
+test('Enter on Top view looks straight down at the plate', async ({ studio }) => {
+  await studio.open();
+  await run(studio, 'top', 'Top view');
+  await expectCamera(studio, TOP);
+});
+
+test('Enter on Workshop settings opens them', async ({ studio }) => {
+  await studio.open();
+  await run(studio, 'workshop', 'Workshop settings');
+  const d = await studio.diag();
+  expect(d.modal).toBe('settings');
+  expect(zoneIds(d)).toEqual(['close', 'gravity', 'sound']);
+  const said = await settingsRead(studio);
+  expect(said.gravity).toEqual(GRAVITY_OFF);
+  expect(said.sound).toEqual(SOUND_ON);
+  // Under the switches it says what gravity will do, where the settings are kept and which renderer is drawing.
+  expect(said.rest.slice(0, SETTINGS_NOTE.length)).toBe(SETTINGS_NOTE);
+});
+
+test('the palette opens Design, Check, Parts, My builds, Help and Steps by name', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  const panels = [
+    ['parameters', 'Parameters and patterns', 'design'],
+    ['check', 'Check the build', 'check'],
+    ['parts list', 'Parts list', 'parts'],
+    ['my builds', 'My builds', 'projects'],
+    ['help', 'Help', 'help'],
+  ];
+  for (const [text, command, modal] of panels) {
+    await run(studio, text, command);
+    await studio.until((d) => d.modal === modal, `${command} to open`);
+    await studio.press('Escape');
+    await studio.until((d) => d.modal === null, `${command} to close`);
+  }
+  // Steps is not a dialog: the build starts playing back, and its three bricks all go down in the first step.
+  await run(studio, 'instructions', 'Step through instructions');
+  const playing = await studio.until((d) => d.steps !== null, 'Steps to open');
+  expect(playing.steps).toEqual({ i: 0, n: 1 });
+  expect(playing.modal).toBeNull();
+  expect(playing.project).toEqual(TRIO);
+});
+
+test('the arrow keys choose a command in the palette, and wrap around at the ends', async ({ studio, page }) => {
+  await studio.open();
+  await search(studio, 'view');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(highlighted(page)).toHaveText(['Front view']);
+  await page.keyboard.press('ArrowUp');
+  await expect(highlighted(page)).toHaveText(['Top view']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(palette(page)).toHaveCount(0);
+  await expectCamera(studio, FRONT);
+
+  await studio.press('ControlOrMeta+K');
+  await expect(highlighted(page)).toHaveText(['Build tool']);
+  await page.keyboard.press('ArrowUp');
+  await expect(highlighted(page)).toHaveText(['Help']);
+  await page.keyboard.press('ArrowDown');
+  await expect(highlighted(page)).toHaveText(['Build tool']);
+
+  // Typing puts the highlight back on the first match, wherever it had got to.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(highlighted(page)).toHaveText(['Move tool']);
+  await page.keyboard.type('view');
+  await expect(highlighted(page)).toHaveText(['Reset view']);
+});
+
+test('clicking a command in the palette runs it', async ({ studio, page }) => {
+  await studio.open();
+  await studio.press('ControlOrMeta+K');
+  await palette(page).locator('li[role=option]', { hasText: 'Move tool' }).click();
+  await expect(palette(page)).toHaveCount(0);
+  expect((await studio.diag()).tool).toBe('transform');
+});
+
+test('Esc closes the palette and gives the keyboard back to the studio', async ({ studio, page }) => {
+  await studio.open();
+  // While the palette is open a letter is something to search for, not a shortcut: V would pick the Select tool.
+  await search(studio, 'v');
+  await expect(paletteInput(page)).toHaveValue('v');
+  expect((await studio.diag()).tool).toBe('build');
+
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('hud');
+  // Nothing was run on the way out, and the same key is a shortcut again.
+  expect((await studio.diag()).tool).toBe('build');
+  await studio.press('v');
+  expect((await studio.diag()).tool).toBe('select');
+});
+
+test('a click beside the palette closes it without touching the build', async ({ studio, page }) => {
+  await studio.open();
+  const spot = await studio.worldPoint(-10, 0, 12);
+  await studio.press('ControlOrMeta+K');
+  await expect(palette(page)).toBeVisible();
+  await studio.mouseClick(spot.x, spot.y);
+  await expect(palette(page)).toHaveCount(0);
+  const d = await studio.diag();
+  expect(d.pieces).toBe(0);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+
+  // The same click, with nothing in the way, places a brick.
+  await studio.mouseClick(spot.x, spot.y);
+  await studio.until((x) => x.pieces === 1, 'the click to place a brick once the palette is gone');
+});
+
+test('gravity on drops floating pieces as one step, and undo brings back the pieces and the setting', async ({
+  studio,
+}) => {
+  await studio.open({ project: FLOATING });
+  expect(await savedSettings(studio)).toBeNull();
+  expect(zoneIds(await openSettings(studio))).toEqual(['close', 'gravity', 'sound']);
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
+  await expect.poll(() => lit(studio, 'gravity')).toBe(false);
+  await expect.poll(() => lit(studio, 'sound')).toBe(true);
+
+  await studio.click('gravity');
+  const fallen = await studio.until((d) => d.history.undo === 1, 'gravity to be switched on');
+  expect(fallen.project).toEqual(FALLEN);
+  expect(fallen.undoLabel).toBe('Gravity on');
+  expect(fallen.history).toEqual({ undo: 1, redo: 0 });
+  expect(await savedSettings(studio)).toEqual({ gravity: true, sound: true });
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_ON, sound: SOUND_ON });
+  expect(await textSeen(studio)).toContain('Gravity on. 2 pieces fell. Undo to bring them back.');
+  await expect.poll(() => lit(studio, 'gravity')).toBe(true);
+
+  // One undo puts both bricks back in the air and switches gravity off again, on the switch and on the device.
+  await studio.press('ControlOrMeta+Z');
+  const restored = await studio.until((d) => d.history.undo === 0, 'undo to take gravity back');
+  expect(restored.project).toEqual(FLOATING);
+  expect(restored.history).toEqual({ undo: 0, redo: 1 });
+  expect(restored.redoLabel).toBe('Gravity on');
+  expect(await savedSettings(studio)).toEqual({ gravity: false, sound: true });
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
+  expect(await textSeen(studio)).toContain('Undone: Gravity on');
+  await expect.poll(() => lit(studio, 'gravity')).toBe(false);
+
+  // Redo is the whole step again, and undo takes it back once more.
+  await studio.press('ControlOrMeta+Shift+Z');
+  const again = await studio.until((d) => d.history.undo === 1, 'redo to switch gravity on again');
+  expect(again.project).toEqual(FALLEN);
+  expect(await savedSettings(studio)).toEqual({ gravity: true, sound: true });
+  await studio.press('ControlOrMeta+Z');
+  await studio.until((d) => d.history.undo === 0, 'undo to take gravity back again');
+
+  // Gravity really is off: the next edit leaves the floating bricks where they are.
+  await studio.click('close');
+  await studio.clickWorld(-8, 0, 8);
+  const edited = await studio.until((d) => d.pieces === 4, 'a brick to be placed');
+  expect(heights(edited.project.bricks)).toEqual({
+    base: 0,
+    'air-low': 6,
+    'air-high': 12,
+    [edited.project.bricks[3].id]: 0,
+  });
+});
+
+test('with gravity on a brick cannot be left in mid-air, and switching it off allows it again', async ({ studio }) => {
+  await studio.open();
+  await openSettings(studio);
+  await studio.click('gravity');
+  await studio.until((d) => d.undoLabel === 'Gravity on', 'gravity to be switched on');
+  await studio.click('close');
+
+  // With nothing in the air to drop, the studio only says that gravity is on.
+  expect(await textSeen(studio)).toContain('Gravity on');
+
+  await offset(studio, ']');
+  await studio.clickWorld(8, 0, 8);
+  const refused = await studio.diag();
+  expect(refused.pieces).toBe(0);
+  expect(refused.history).toEqual({ undo: 1, redo: 0 });
+  expect(await textSeen(studio)).toContain('Nothing is holding this up. Rest it on the plate or on another piece.');
+
+  // Switching gravity off is a step of its own, and then the same click leaves the brick three plates up.
+  await openSettings(studio);
+  await studio.click('gravity');
+  const off = await studio.until((d) => d.undoLabel === 'Gravity off', 'gravity to be switched off');
+  expect(off.history).toEqual({ undo: 2, redo: 0 });
+  expect(await textSeen(studio)).toContain('Gravity off. Pieces stay where you put them.');
+  await studio.click('close');
+  await studio.clickWorld(8, 0, 8);
+  const placed = await studio.until((d) => d.pieces === 1, 'the brick to be placed in mid-air');
+  expect(shape(placed.project.bricks[0])).toEqual({ part: 'b24', x: 6, y: 3, z: 7, r: 0, color: COLOR.sunflower });
+});
+
+test('the gravity and sound settings are still there after a reload', async ({ studio, page }) => {
+  await countSounds(page);
+  await studio.open();
+  await openSettings(studio);
+  await studio.click('gravity');
+  await studio.click('sound');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: false });
+  await studio.reload();
+
+  expect(await savedSettings(studio)).toEqual({ gravity: true, sound: false });
+  expect(await soundButtonSays(studio)).toBe('Sound off');
+  await openSettings(studio);
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_ON, sound: SOUND_OFF });
+  await expect.poll(() => lit(studio, 'gravity')).toBe(true);
+  await expect.poll(() => lit(studio, 'sound')).toBe(false);
+  await studio.click('close');
+
+  // Both are in force, not only shown: a brick can't be left in mid-air, and one put on the plate makes no sound.
+  await offset(studio, ']');
+  await studio.clickWorld(8, 0, 8);
+  expect((await studio.diag()).pieces).toBe(0);
+  await offset(studio, '[');
+  await studio.clickWorld(8, 0, 8);
+  const placed = await studio.until((d) => d.pieces === 1, 'the brick to be placed on the plate');
+  expect(shape(placed.project.bricks[0])).toEqual({ part: 'b24', x: 6, y: 0, z: 7, r: 0, color: COLOR.sunflower });
+  expect(await soundsStarted(page)).toBe(0);
+});
+
+test('a build with floating pieces opens settled on a device that has gravity on', async ({ studio }) => {
+  await studio.open({ project: FLOATING, settings: { gravity: true, sound: false } });
+  const d = await studio.diag();
+  expect(d.project).toEqual(FALLEN);
+  // Settling on the way in is not an edit: there is nothing to undo.
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+
+  await openSettings(studio);
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_ON, sound: SOUND_OFF });
+  await expect.poll(() => lit(studio, 'gravity')).toBe(true);
+  await expect.poll(() => lit(studio, 'sound')).toBe(false);
+});
+
+test('saved settings that are not a plain on or off are ignored', async ({ studio }) => {
+  await studio.open({ project: FLOATING, settings: { gravity: 'yes', sound: 0 } });
+  // Gravity is off, as it is on a new device: the floating bricks stay up.
+  expect((await studio.diag()).project).toEqual(FLOATING);
+  await openSettings(studio);
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
+  await expect.poll(() => lit(studio, 'sound')).toBe(true);
+  await expect.poll(() => lit(studio, 'gravity')).toBe(false);
+
+  // The first real choice replaces what was there.
+  await studio.click('sound');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: false });
+});
+
+test('an exported project file and the autosave hold the build but not the settings', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await openSettings(studio);
+  await studio.click('gravity');
+  await studio.click('sound');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: false });
+  await studio.click('close');
+
+  await studio.click('export');
+  await studio.until((d) => d.modal === 'export', 'Export to open');
+  const file = await download(studio, () => studio.click('download'));
+  expect(file.name).toBe('floating.bricklab');
+  expect(await textSeen(studio)).toContain('Project downloaded');
+  const text = file.bytes.toString('utf8');
+  const exported = JSON.parse(text);
+  expect(exported).toEqual(FALLEN);
+  expect(Object.keys(exported).sort()).toEqual(['bricks', 'format', 'name', 'version']);
+  expect(text).not.toMatch(/gravity|sound/i);
+
+  await studio.autosaved();
+  const saved = await studio.saved();
+  expect(saved).toEqual(FALLEN);
+  expect(Object.keys(saved).sort()).toEqual(['bricks', 'format', 'name', 'version']);
+});
+
+test('Brick sounds off silences the click of a piece going down', async ({ studio, page }) => {
+  await countSounds(page);
+  await studio.open();
+  expect(await soundButtonSays(studio)).toBe('Sound on');
+  await studio.clickWorld(8, 0, 8);
+  await studio.until((d) => d.pieces === 1, 'the first brick');
+  expect(await soundsStarted(page)).toBe(1);
+
+  await openSettings(studio);
+  await studio.click('sound');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: false });
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_OFF });
+  expect(await textSeen(studio)).toContain('Brick sounds off');
+  await expect.poll(() => lit(studio, 'sound')).toBe(false);
+  await studio.click('close');
+  expect(await soundButtonSays(studio)).toBe('Sound off');
+  await studio.clickWorld(-8, 0, 8);
+  await studio.until((d) => d.pieces === 2, 'the second brick');
+  expect(await soundsStarted(page)).toBe(1);
+
+  // The button at the foot of the screen is the same switch, and says which way it is.
+  await studio.click('sound');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true });
+  expect(await soundButtonSays(studio)).toBe('Sound on');
+  expect(await textSeen(studio)).toContain('Brick sounds on');
+  await studio.clickWorld(0, 0, -8);
+  await studio.until((d) => d.pieces === 3, 'the third brick');
+  expect(await soundsStarted(page)).toBe(2);
+
+  // Sound is not part of the build: switching it is not something to undo.
+  expect((await studio.diag()).history).toEqual({ undo: 3, redo: 0 });
+});
+
+test('Help opens from its button and the H key, and closes with its button and Esc', async ({ studio }) => {
+  await studio.open();
+  await studio.click('help');
+  const open = await studio.until((d) => d.modal === 'help', 'Help to open');
+  expect(zoneIds(open)).toEqual(['close']);
+  expect(await helpSaid(studio)).toEqual(HELP);
+
+  await studio.click('close');
+  const closed = await studio.until((d) => d.modal === null, 'Help to close');
+  expect(zoneIds(closed)).toEqual(expect.arrayContaining(['tool:build', 'help', 'settings']));
+
+  await studio.press('h');
+  expect((await studio.diag()).modal).toBe('help');
+  expect(await helpSaid(studio)).toEqual(HELP);
+  await studio.press('Escape');
+  const after = await studio.diag();
+  expect(after.modal).toBeNull();
+  expect(after.pieces).toBe(0);
+  expect(after.history).toEqual({ undo: 0, redo: 0 });
+});
+
+test('an open dialog blocks clicks, holds, drags and scrolling on the build behind it', async ({ studio, page }) => {
+  await studio.open({ project: TRIO });
+  // One point on the plate that Help covers, one beside Help on the dimmed build, and one on top of a brick.
+  const covered = await studio.worldPoint(8, 0, 8);
+  const beside = await studio.worldPoint(-10, 0, 12);
+  const brick = await studio.worldPoint(1, 3, 1);
+  const before = await studio.settled();
+
+  await studio.click('help');
+  await studio.until((d) => d.modal === 'help', 'Help to open');
+  const box = await dialogBox(studio);
+  const under = (point) =>
+    point.x > box.x && point.x < box.x + box.width && point.y > box.y && point.y < box.y + box.height;
+  expect([under(covered), under(beside), under(brick)]).toEqual([true, false, true]);
+
+  await studio.mouseClick(covered.x, covered.y);
+  await studio.mouseClick(beside.x, beside.y);
+  await studio.mouseClick(brick.x, brick.y, { button: 'right' });
+  // Held for longer than the 450 ms that opens a piece's wheel.
+  await pressAndHold(studio, brick);
+  await studio.drag(beside, { x: beside.x + 60, y: beside.y + 40 });
+  await studio.drag(beside, { x: beside.x + 60, y: beside.y + 40 }, { button: 'right' });
+  await page.mouse.move(beside.x, beside.y);
+  await page.mouse.wheel(0, -400);
+  const during = await studio.settled();
+  expect(during.modal).toBe('help');
+  expect(during.project).toEqual(TRIO);
+  expect(during.history).toEqual({ undo: 0, redo: 0 });
+  expect(during.wheel).toBeNull();
+  expect(during.camera).toEqual(before.camera);
+
+  // With Help closed the same scroll zooms in. Back at the view the points were taken from, the same right-click
+  // and the same hold each open that brick's wheel and, once the wheel is put away, the same click places a brick.
+  await studio.press('Escape');
+  await page.mouse.move(beside.x, beside.y);
+  await page.mouse.wheel(0, -400);
+  const zoomed = await studio.settled();
+  expect(view(zoomed.camera).distance).toBeLessThan(view(before.camera).distance);
+  await studio.press('f');
+  await expectCamera(studio, HOME);
+  await studio.mouseClick(brick.x, brick.y, { button: 'right' });
+  expect((await studio.diag()).wheel.id).toBe('middle');
+  await studio.press('Escape');
+  expect((await studio.diag()).wheel).toBeNull();
+  await page.mouse.move(brick.x, brick.y);
+  await page.mouse.down();
+  await studio.until((d) => d.wheel?.id === 'middle', 'holding the brick to open its wheel');
+  await page.mouse.up();
+  await studio.press('Escape');
+  await studio.mouseClick(covered.x, covered.y);
+  await studio.until((d) => d.pieces === 4, 'the click to place a brick once Help is closed');
+});
+
+test('the tool and view shortcuts do nothing while a dialog is open', async ({ studio }) => {
+  await studio.open({ project: TRIO });
+  const before = await studio.settled();
+  await openSettings(studio);
+
+  // Select, Move, Measure, top view and Help are each a key away, but not from inside a dialog.
+  for (const key of ['v', 'w', 'm', 't', 'h']) await studio.press(key);
+  const during = await studio.settled();
+  expect(during.modal).toBe('settings');
+  expect(during.tool).toBe('build');
+  expect(during.camera).toEqual(before.camera);
+
+  // With the dialog closed the same keys are shortcuts again.
+  await studio.press('Escape');
+  await studio.press('v');
+  expect((await studio.diag()).tool).toBe('select');
+  await studio.press('t');
+  await expectCamera(studio, TOP);
+});
+
+test('every dialog keeps a click on the dimmed build beside it from placing a piece', async ({ studio }) => {
+  await studio.open();
+  const beside = await studio.worldPoint(-10, 0, 12);
+  for (const id of ['projects', 'export', 'settings', 'help', 'check', 'parts', 'design']) {
+    await studio.click(id);
+    await studio.until((d) => d.modal === id, `${id} to open`);
+    expect(beside.x).toBeLessThan((await dialogBox(studio)).x);
+    await studio.mouseClick(beside.x, beside.y);
+    const d = await studio.diag();
+    expect(d.modal).toBe(id);
+    expect(d.pieces).toBe(0);
+    await studio.press('Escape');
+    expect((await studio.diag()).modal).toBeNull();
+  }
+  await studio.mouseClick(beside.x, beside.y);
+  await studio.until((d) => d.pieces === 1, 'the click to place a brick with no dialog open');
+});
