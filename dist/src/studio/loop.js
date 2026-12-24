@@ -1,0 +1,29 @@
+// The frame loop: keeps the wheel and the aimed ghost on their pieces, redraws the interface and hands it to the 3D
+// renderer, and lets go of the splash and of a toast that has had its time.
+import { state, hud, world } from './stage.js';
+import { splashGone, hideSplash } from './boot.js';
+import { followWheel } from './wheel-actions.js';
+import { followAim } from './aim.js';
+
+let lastHud = 0;
+export function loop(t) {
+  followWheel();
+  followAim();
+  hud.draw();
+  if (world.ui && world.ui.version !== hud.version) {
+    world.ui.update(hud.items);
+    world.ui.version = hud.version;
+    world.dirty = true;
+  }
+  world.tick(t);
+  if (!splashGone && world.ui && world.frames) hideSplash();
+  if (t - lastHud > 1000) {
+    lastHud = t;
+    if (state.toast && t > state.toastUntil) {
+      state.toast = '';
+      hud.dirty = true;
+    }
+  }
+  hud.draw();
+  requestAnimationFrame(loop);
+}
