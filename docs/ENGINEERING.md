@@ -110,7 +110,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 
 ## Measurements
 
-Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at this scale has not been profiled.
+Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at this scale has no record yet: the harness
+for frame time, edit latency and memory is in `e2e/perf/` (`npm run perf`), and its first record follows the fixes its
+review asked for.
 
 | Operation | Time |
 |---|---|

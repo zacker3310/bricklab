@@ -133,6 +133,24 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 - **Shift with `[` or `]` does nothing** on layouts where Shift changes the character, which includes US keyboards. Shift with Page Up or Page Down gives the brick-height step.
 - **A press is judged by a timer.** A piece's wheel opens when a press has rested 450 ms by the studio's own clock, so on a device slow enough to deliver input late, a click or the start of a drag can open the wheel.
 
+## Verification status: 24 December 2026
+
+This round added the browser tests; the studio itself is 0.12.0 unchanged.
+
+PASS: 225 tests under `npm test`, on this machine and on CI.
+
+PASS (headless Chromium 161 on WebGL 2; macOS on an Apple M4, and Linux drawn in software on CI): 450 browser tests in 18 files, driven by real pointer, touch and key events, with any console error failing the test it happened in. They cover placing, stacking, turning, the plate edge and refused placements; paint, copy, raise and lower, delete, with undo and redo; the piece wheel by click, right-click, hold and flick; the Move tool's handles, typed values, box select, group, isolate, mirror and array; Measure; the camera by mouse, wheel, keys and buttons; autosave and reload, the five fixture files of both format versions, damaged and oversized files, a full device store, project export and import, PNG and CSV downloads; the starters and the Concorde; Steps and its printed pages; Check, Parts, Design, the command palette, Workshop settings and Help; opening with no network; and the phone layouts upright and on their side by tap, hold, drag and pinch.
+
+PASS: 11 pictures of the studio at rest per platform (5 desktop, 6 phone), compared on every run.
+
+PASS (production, 0.12.0): the smoke test (load, place, undo, save, reload, no console errors), and every file of `dist/` equal to what production serves.
+
+REVIEWED SO FAR: a fresh reviewer planted 47 mistakes in the studio and the harness to see whether the performance harness and the pictures would notice. 18 survived, and they are being fixed: the harness's "latency" rows are CPU time, not the wait from an input to its frame; it does not see work in timers after an edit; and the pictures tolerate a 3 percent colour shift. The other test areas each caught their own author's planted mistakes; their independent reviews are still to come.
+
+NOT YET VERIFIED: a performance baseline (the harness in `e2e/perf/` runs, but its first record waits for the fixes above); Safari and Firefox; a real phone or tablet (touch is emulated, at a pixel ratio of 1, and 768 by 1024 is not among the layouts); WebGPU anywhere but the performance harness on one Mac; a lost graphics device; the WebMCP tools; a real print dialog; sound reaching a speaker.
+
+The tests leave some of what the studio does unasserted because it looks wrong; those are listed in `.buildloop/STATE.md` and summarised under Known limitations.
+
 ## Verification status: 4 November 2026
 
 PASS: 170 tests under `npm test`, including randomized undo and redo back through every earlier state, connector matching against the connection graph, and every solver answer in a sweep checked against the model.
@@ -159,15 +177,17 @@ NOT YET VERIFIED: the full checklist below, mobile touch interaction, frame timi
 
 ## Browser acceptance checks
 
+Checks 1 to 5 and 7 are automated by `npm run test:e2e`, on `?renderer=webgl`. The rest are partly automated, as noted.
+
 1. Open a normal URL and verify the starter scene, readable trays, responsive layout and absence of runtime errors.
 2. Place a brick, stack another, rotate at the plate boundary and confirm occupied space is rejected.
 3. Select, paint, duplicate, move, raise/lower and delete; verify undo/redo for each.
 4. Export a project, replace the build, reimport and compare the model. Check malformed/oversized files are rejected without losing current work.
 5. Reload and verify autosave recovery. Download a PNG and inspect the image.
-6. Use mouse pan (left-drag), orbit (right-drag), zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports.
+6. Use mouse pan (left-drag), orbit (right-drag), zoom and a mobile touchscreen with tap, drag and pinch. Check 390×844, 768×1024 and 1440×900 viewports. Automated at 390×844, 844×390 and 1440×900 with emulated touch; 768×1024 and a real touchscreen are still by hand.
 7. Repeat core placement and snapshot checks with `?renderer=webgl`; verify `bricklabDiagnostics()` reports the actual backend.
-8. Exercise a 2,000-piece scene, record frame timings while orbiting, and verify idle render counts stop increasing.
-9. Validate optional WebMCP valid and invalid inputs when the browser exposes `document.modelContext`.
+8. Exercise a 2,000-piece scene, record frame timings while orbiting, and verify idle render counts stop increasing. `npm run perf` does this on both renderers; it is run by hand, not on CI.
+9. Validate optional WebMCP valid and invalid inputs when the browser exposes `document.modelContext`. Still by hand.
 
 ## Contributing
 

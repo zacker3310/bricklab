@@ -20,15 +20,16 @@ function countPresses(studio) {
 
 // A drag that starts on a piece must reach the studio as a drag at the first attempt, however slowly this machine
 // draws: if the first movement trailed the press by the 450 ms a hold takes, the driver would have to press again.
-// The drags are short and go back and forth, so the brick stays under the pointer and the test stays brief where a
-// frame takes half a second.
+// The drags are short and go back and forth, so the brick stays under the pointer. There are three of them because
+// each costs a minute where frames are drawn in software, which is also where the test has its teeth: before the key
+// release, two presses in three were read as holds there.
 test('a drag that starts on a piece is one press, and the wheel never opens', async ({ studio }) => {
   test.slow();
   await studio.open();
   await place(studio, 2, 0, 1);
   const before = await studio.settled();
   const seen = countPresses(studio);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 3; i++) {
     // The middle of the brick's top, wherever the view has it now: the spot the test below proves a resting press
     // opens the wheel on.
     const from = await studio.worldPoint(...TOP);
