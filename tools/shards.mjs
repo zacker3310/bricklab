@@ -31,3 +31,36 @@ export function tests(report) {
   for (const suite of report.suites) visit(suite, suite.file, []);
   return found;
 }
+
+// Why a list file could not name every test of a suite, one line a reason. Playwright reads a list its own way: a line
+// at a time, each line cut at every › and the pieces trimmed, and a line with fewer titles than a test has means every
+// test under those titles. A name that does not survive that selects nothing, or another test, or too many, and
+// Playwright runs what it found and says nothing.
+function refusals(suite) {
+  const problems = [];
+  const count = new Map();
+  const blocks = new Set();
+  for (const test of suite) {
+    const shown = `${test.project} ${test.file} ${JSON.stringify(test.titles)}`;
+    count.set(test.key, (count.get(test.key) || 0) + 1);
+    for (let depth = 1; depth < test.titles.length; depth++)
+      blocks.add(key(test.project, test.file, test.titles.slice(0, depth)));
+    if (test.titles.some((title) => title.includes('›'))) problems.push(`a title has › in it: ${shown}`);
+    if (test.titles.some((title) => title.trim().includes('\n')))
+      problems.push(`a title has a line break in it: ${shown}`);
+    if (test.titles.some((title) => title !== title.trim()))
+      problems.push(`a title starts or ends with white space: ${shown}`);
+  }
+  for (const [name, times] of count) if (times > 1) problems.push(`two tests share a key: ${name}`);
+  for (const name of count.keys())
+    if (blocks.has(name)) problems.push(`a test has the name of a describe block: ${name}`);
+  return problems;
+}
+
+// The plan for `total` shards. It throws rather than hand back lists that leave a test out.
+export function plan(list, seconds, total) {
+  const problems = list.errors.map((error) => `Playwright could not list the suite: ${error.message}`);
+  problems.push(...refusals(tests(list)));
+  if (problems.length) throw new Error(`No plan was made:\n  ${problems.join('\n  ')}`);
+  return [];
+}
