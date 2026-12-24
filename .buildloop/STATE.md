@@ -15,9 +15,18 @@ Last updated: 2026-12-24
   `cad-6/<area>`: build, wheel, move, files, panels, phone, perf, visual), each followed by a fresh reviewer that
   breaks the studio on purpose, then a fixer. To do after it returns: merge the eight branches, fold good helpers into
   the driver, run on macOS and in the Linux container, look at every baseline, record the 0.12.0 measurements, docs,
-  claims and verify, mark the PR ready, merge, smoke production. At 14:15 on 2026-12-24: `files`, `visual` and `phone`
-  are committed (clean of skips, retries and sleeps); the other five authors are still writing; no reviewer has started.
-- **cad-7** (format and lint): branch `cad-7-format` at `fd61cd2`, built on cad-6. Done and committed: prettier and
+  claims and verify, mark the PR ready, merge, smoke production. At 15:00 on 2026-12-24: `files`, `visual` and `move`
+  have returned and are merged into the branch (their reviewers have not run yet; merge again after the fixers). CI ran
+  those 123 browser tests green on amd64, all 11 pictures matching. The integrator has looked at the 11 macOS baselines.
+  The other five authors (build, wheel, panels, phone, perf) are in their last checks.
+- **cad-7** (format and lint): **the branch to ship is `cad-7-next`** (worktree of the same name), rebuilt on the current
+  cad-6 branch: tooling, a fresh `npm run format`, the lint job in CI, `lint` in the merge gate, and a stronger move
+  checker (it now compares what a name means and where an import comes from; 23 self-tests; both splits still pass).
+  Its `dist/` is byte-identical to `fd61cd2`, so the branches built on `fd61cd2` move over with
+  `git rebase --onto <cad-7 on main> fd61cd2 <branch>`. Still to do when cad-6 is final: merge cad-6 in again,
+  `npm run format`, version 0.12.1, README and ENGINEERING, claims and verify (re-run the three format proofs against
+  main), PR. The first build of it was `cad-7-format` at `fd61cd2`, which stays as the base of cad-8, 9, 10 and 12.
+  Done and committed there: prettier and
   eslint as dev tooling, the mechanical format of `dist/src`, `tests` and `tools` (syntax-identical, verified three
   ways), two unused imports dropped, and `tools/moved.mjs`, a checker that proves code moved between modules unchanged
   (17 self-tests). To do after cad-6 merges: rebase on main, `npm run format` for the new test files, add a `lint` CI
@@ -80,8 +89,11 @@ Last updated: 2026-12-24
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.
 - **New headless Chromium, not the headless shell.** The shell hangs on the first WebGL frame on macOS (both ANGLE Metal and
   SwiftShader). `channel: 'chromium'` draws WebGL 2 and WebGPU on the M4, and SwiftShader in the Linux container.
-- **Baselines per platform.** `-darwin` from this Mac, `-linux` from the Playwright container as CI runs it (amd64; the
-  local container is arm64 and is only a first approximation).
+- **Baselines per platform.** `-darwin` from this Mac, `-linux` from the Playwright container. CI runs that image as
+  amd64 and this Mac as arm64; the first 11 pictures made on arm64 matched on amd64 at 20 pixels' tolerance, so the
+  local container is a good first guess, and CI still decides (`node tools/baselines.mjs <run>`).
+- **A click in the driver is one browser call.** Press and release sent separately drifted past the studio's 450 ms hold
+  on a busy machine and opened the piece wheel.
 - **No retries in browser tests.** A flake is a defect to fix, not to hide.
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every
