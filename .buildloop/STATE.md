@@ -70,6 +70,13 @@ Last updated: 2026-12-24
 - `fits()` hardcodes the plate as -16..16 and 96 plates high; `scene.js` and `hud.js` hardcode 32 as well.
 - Picking raycasts every instance of every part on each pointer move. Unmeasured.
 - Each edit clones and stringifies the whole build; history keeps 80 full snapshots.
+- **Every frame re-uploads every instance buffer, even when only the camera moved.** `scene.js` marks the instance
+  matrix and colour attributes `DynamicDrawUsage`, and the vendored renderer uploads dynamic attributes on every draw
+  regardless of version (`dist/vendor/three.webgpu.js:31878`). A first profile at 2,000 pieces on WebGL 2 (busy
+  machine, so indicative only): `bufferSubData` took 10.6 s of a 12.3 s orbit, and frame CPU p95 fell from 26.7 ms to
+  3.9 ms with static usage (6.8 ms to 3.1 ms on WebGPU). Slice 1 starts here, after the baseline is on record.
+- `bricklabDiagnostics()` serialises the whole project, about 5 ms at 2,000 pieces. Measurements must not call it inside
+  a timed section.
 
 ## Measurements
 - Hardware for local numbers: Apple M4, macOS 27.0, 1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
