@@ -17,7 +17,7 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const REPO = pkg.repository.url.match(/github\.com\/(.+?)(?:\.git)?$/)[1];
 const STUDIO = new URL('studio/', pkg.homepage).href;
 // The checks a merge needs, by the name GitHub reports them under.
-const REQUIRED = ['test', 'browser', 'Vercel'];
+const REQUIRED = ['test', 'lint', 'browser', 'Vercel'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

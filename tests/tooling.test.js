@@ -86,3 +86,13 @@ test('CI keeps what a failed browser run leaves behind', () => {
   assert.match(ci, /if-no-files-found: error/);
   assert.match(read('playwright.config.js'), /\['json', \{ outputFile: 'e2e\/\.results\/results\.json' \}\]/);
 });
+
+test('a merge needs every CI job that guards the code', () => {
+  const ci = read('.github/workflows/ci.yml');
+  const required = read('tools/ship.mjs').match(/const REQUIRED = \[([^\]]+)\]/)[1];
+  for (const job of ['test', 'lint', 'browser']) {
+    assert.match(ci, new RegExp(`^  ${job}:$`, 'm'), `CI has a ${job} job`);
+    assert.ok(required.includes(`'${job}'`), `the merge gate waits for ${job}`);
+  }
+  assert.equal(pkg.scripts.check, 'npm run lint && npm run format:check && node --test tools/*.test.mjs');
+});

@@ -23,6 +23,18 @@ jobs:
           node-version: 22
       - run: npm test
 
+  # Names that are used but never imported, the format, and the move checker's own tests. These need the dev
+  # dependencies, which is why they are not part of npm test.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+
   # The studio in a real browser. It runs in the Playwright container so that fonts and the software renderer match the
   # machine the Linux screenshot baselines were made on. The image tag follows the @playwright/test version in
   # package.json; tests/tooling.test.js fails if they drift.
