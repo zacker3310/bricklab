@@ -70,14 +70,21 @@ const barUndo = (d) => d.zones.find((zone) => zone.id === 'undo');
 const reach = (camera) => Math.hypot(...camera.position.map((value, i) => value - camera.target[i]));
 
 test.describe('piece wheel', () => {
-  test('holding a finger on a piece opens its wheel around the finger, and nothing else moves', async ({ studio }) => {
+  test('holding a finger on a piece opens its wheel around the piece, and nothing else moves', async ({ studio }) => {
     await studio.open({ project: TRIO });
-    const finger = await studio.worldPoint(2, 3, 1);
-    await holdWorld(studio, 2, 3, 1);
+    // The finger rests on the brick's side, near one end. The wheel does not open under it but over the middle of the
+    // brick's top, where it stays however the piece was touched.
+    const middle = await studio.screen(2, 3, 1);
+    const finger = await studio.worldPoint(0.5, 1.5, 2);
+    expect(Math.hypot(finger.x - middle.x, finger.y - middle.y), 'the finger is off the middle').toBeGreaterThan(12);
+    await holdWorld(studio, 0.5, 1.5, 2);
     const d = await view(studio);
     expect(d.wheel).toMatchObject({ id: 'a', ring: false });
-    expect(Math.abs(d.wheel.x - finger.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(d.wheel.y - finger.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.wheel.x - middle.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.wheel.y - middle.y)).toBeLessThanOrEqual(1);
+    const hub = zoneOf(d, 'wheel:close');
+    expect(Math.abs(hub.x + hub.w / 2 - middle.x), 'the wheel is drawn there too').toBeLessThanOrEqual(1);
+    expect(Math.abs(hub.y + hub.h / 2 - middle.y)).toBeLessThanOrEqual(1);
     expect(withPrefix(d, 'slot:')).toEqual(SLOTS.map((slot) => `slot:${slot}`));
     // The piece sits on the plate, so the one thing it cannot do is go lower.
     const off = d.zones.filter((zone) => zone.id.startsWith('slot:') && zone.disabled);

@@ -33,18 +33,43 @@ const round = (value) => Math.round(value * 10) / 10;
 // The zone a press at this point lands on, or undefined for open build area. Later zones are drawn over earlier ones.
 export const topZone = (zones, x, y) => zones.findLast((zone) => within(zone, x, y));
 
-// Zones that reach past the edge of the screen, as readable strings (empty when everything fits).
-export function offScreen(zones, viewport) {
+// Zones that reach outside a frame given by its four edges, as readable strings (empty when everything fits).
+function outside(zones, { left, top, right, bottom }) {
   const slack = 0.01;
   return zones
     .filter(
       (zone) =>
-        zone.x < -slack ||
-        zone.y < -slack ||
-        zone.x + zone.w > viewport.width + slack ||
-        zone.y + zone.h > viewport.height + slack,
+        zone.x < left - slack ||
+        zone.y < top - slack ||
+        zone.x + zone.w > right + slack ||
+        zone.y + zone.h > bottom + slack,
     )
     .map((zone) => `${zone.id} at ${round(zone.x)}, ${round(zone.y)} size ${round(zone.w)} x ${round(zone.h)}`);
+}
+
+// Zones that reach past the edge of the screen.
+export function offScreen(zones, viewport) {
+  return outside(zones, { left: 0, top: 0, right: viewport.width, bottom: viewport.height });
+}
+
+// Zones that reach into the strips a phone keeps for itself. `insets` is how deep each strip is: {top, right, bottom,
+// left} in pixels.
+export function outsideSafeArea(zones, viewport, insets) {
+  return outside(zones, {
+    left: insets.left,
+    top: insets.top,
+    right: viewport.width - insets.right,
+    bottom: viewport.height - insets.bottom,
+  });
+}
+
+// Gives the phone a camera island, rounded corners or a home indicator: the safe-area insets a page reads through
+// env(), in pixels. Call it before `studio.open`, because the studio reads them as it starts. The browser keeps the
+// override for as long as this connection to the page stays open, so it is left open until the page goes.
+export async function setSafeAreas(studio, { top = 0, right = 0, bottom = 0, left = 0 }) {
+  const client = await studio.page.context().newCDPSession(studio.page);
+  const insets = { top, right, bottom, left, topMax: top, rightMax: right, bottomMax: bottom, leftMax: left };
+  await client.send('Emulation.setSafeAreaInsetsOverride', { insets });
 }
 
 // Zones narrower or shorter than a 44 px target, as "id: 32 wide, 32 high" naming only the sides that fall short, and

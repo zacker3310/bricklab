@@ -24,6 +24,8 @@ import {
   smallControls,
   typeOver,
   tapUndo,
+  setSafeAreas,
+  outsideSafeArea,
 } from './support/phone.js';
 
 // The controls that are always there, and the bubble that sits over an aimed ghost.
@@ -254,17 +256,26 @@ test.describe('placing by touch', () => {
   });
 
   test('a tap on a placed piece aims the next one on top of it', async ({ studio }) => {
-    await studio.open({ project: build('One brick', [piece('a', 'b24', 0, 0, 0, COLOR.coral)]) });
+    // One brick on the plate and one left hanging in the air, with room for a brick underneath it.
+    const seeded = [piece('a', 'b24', 0, 0, 0, COLOR.coral), piece('b', 'b24', 6, 5, 8, COLOR.ocean)];
+    await studio.open({ project: build('Two bricks', seeded) });
     await studio.tapWorld(2, 3, 1);
     const aimed = await viewWhen(studio, (d) => !!d.aim, 'the tap to aim');
     expect(aimed.aim).toMatchObject({ x: 0, y: 3, z: 0, r: 0, ok: true });
-    expect(aimed.pieces).toBe(1);
-
+    expect(aimed.pieces).toBe(2);
     await studio.tap('aim:place');
-    const placed = await studio.until((d) => d.pieces === 2, 'Place to stack the piece');
+    await studio.until((d) => d.pieces === 3, 'Place to stack the piece');
+
+    // On top means on top, not the lowest free spot under the finger, which here would be the plate.
+    await studio.tapWorld(8, 8, 9);
+    const above = await viewWhen(studio, (d) => !!d.aim, 'the tap to aim on the hanging brick');
+    expect(above.aim).toMatchObject({ x: 6, y: 8, z: 8, r: 0, ok: true });
+    await studio.tap('aim:place');
+    const placed = await studio.until((d) => d.pieces === 4, 'Place to stack on the hanging brick');
     expect(placed.project.bricks.map(shape)).toEqual([
-      { ...brick24, color: COLOR.coral },
+      ...seeded.map(shape),
       { ...brick24, y: 3 },
+      { ...brick24, x: 6, y: 8, z: 8 },
     ]);
   });
 
@@ -389,7 +400,7 @@ test.describe('placing by touch', () => {
 });
 
 test.describe('coach mark', () => {
-  test('a first-time builder is told to tap the plate, and the tip goes for good once a piece is aimed', async ({
+  test('a first-time builder is told to tap the plate, and the tip stays away once a piece has been aimed', async ({
     studio,
   }) => {
     await studio.open();
@@ -820,6 +831,101 @@ test.describe('menu and dialogs', () => {
   });
 });
 
+// The README promises that on phones "controls stay inside the device's safe areas". These are the strips an iPhone
+// keeps for itself: the camera island above and the home indicator below when it is upright, and on its side the
+// island at one end, the same strip at the other, and the indicator below.
+const NOTCH = {
+  upright: { top: 47, right: 0, bottom: 34, left: 0 },
+  sideways: { top: 0, right: 47, bottom: 21, left: 47 },
+};
+// Meant to run to the edge of the glass: the scrims behind the catalog and the menu, and the catalog's own panel.
+const EDGE_TO_EDGE = ['sheet:close', 'menu:close', 'sheet:panel'];
+
+test.describe('safe areas', () => {
+  // Opens the studio on a phone with a camera island and a home indicator. Returns a check that every control laid
+  // out at that moment keeps clear of both.
+  async function openWithNotch(studio, options) {
+    const insets = isLandscape(studio) ? NOTCH.sideways : NOTCH.upright;
+    await setSafeAreas(studio, insets);
+    await studio.open(options);
+    return async (where) => {
+      const d = await view(studio);
+      const controls = d.zones.filter((zone) => !EDGE_TO_EDGE.includes(zone.id));
+      const strayed = outsideSafeArea(controls, studio.viewport(), insets);
+      expect.soft(strayed, `${where}: controls outside the safe area`).toEqual([]);
+      return d;
+    };
+  }
+
+  test('the bars, the dock or rail and the aim bubble mid-plate keep clear of the island and the indicator', async ({
+    studio,
+  }) => {
+    const safe = await openWithNotch(studio);
+    const home = await safe('home');
+    expect(ids(home).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
+
+    // Mid-plate only. The bubble is kept on the screen, not inside the safe area, so zoomed in and aimed beside the
+    // edge of the screen it does reach into the strips.
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
+    await safe('aiming');
+    await studio.tap('aim:place');
+    await studio.until((d) => d.pieces === 1 && ids(d).filter((id) => id === 'undo').length === 2, 'the toast');
+    await safe('just placed');
+  });
+
+  test('the catalog and the menu keep clear of the island and the indicator', async ({ studio }) => {
+    const safe = await openWithNotch(studio);
+    await studio.tap('sheet:toggle');
+    for (const group of GROUPS) {
+      await studio.tap(`category:${group}`);
+      await studio.until((d) => partsShown(d)[0] === CATALOG[group][0], `the ${group} tab to show its pieces`);
+      await safe(`catalog, ${group}`);
+    }
+    await studio.tap('sheet:handle');
+    await studio.until((d) => !d.sheet, 'the handle to put the sheet away');
+    await studio.tap('menu:toggle');
+    const open = await studio.until((d) => ids(d).includes('menu:palette'), 'the menu to open');
+    expect(ids(open).filter((id) => id.startsWith('menu:'))).toHaveLength(MENU.length + 2);
+    await safe('menu');
+  });
+
+  test('every dialog from the menu keeps clear of the island and the indicator', async ({ studio }) => {
+    const safe = await openWithNotch(studio, { project: BUSY });
+    for (const entry of ['projects', 'export', 'settings', 'help', 'check', 'parts', 'design']) {
+      await menu(studio, entry);
+      await studio.until((d) => d.modal === entry && ids(d).includes('close'), `${entry} to open`);
+      await safe(entry);
+      await studio.tap('close');
+      await studio.until((d) => d.modal === null, `${entry} to close`);
+    }
+  });
+
+  test('the transform bar, the Steps bar and the Stop chip keep clear of the island and the indicator', async ({
+    studio,
+  }) => {
+    const safe = await openWithNotch(studio, { project: BUSY });
+    await studio.tap('tool:transform');
+    await studio.tapWorld(9, 4, 1);
+    await studio.until((d) => d.sel.length === 1 && ids(d).includes('xf:clear'), 'the transform bar');
+    await safe('transform bar');
+    await studio.tap('xf:clear');
+
+    await menu(studio, 'steps:open');
+    await studio.until((d) => !!d.steps && ids(d).includes('steps:close'), 'Steps to open');
+    await safe('steps bar');
+    await studio.tap('steps:close');
+    await studio.until((d) => !d.steps, 'Steps to close');
+
+    // The wheel that leads to the chip is left out of the check. It is kept on the screen, not inside the safe area,
+    // so beside an edge its outer slots can sit under the island or the indicator.
+    await holdWorld(studio, 9, 4, 1);
+    await longPress(studio, await studio.slotPoint('rotate'));
+    await studio.until((d) => d.sticky?.id === 'rotate' && ids(d).includes('sticky:stop'), 'Rotate to keep going');
+    await safe('sticky');
+  });
+});
+
 // The README promises that on phones "every target is at least 44 px". These are the controls the studio draws smaller
 // than that, each with the sides that fall short as measured. Every one is a finding, not a goal: the checks below
 // fail when a listed control grows to 44 px, so that it has to come off this list, and when a control that is not
@@ -865,19 +971,23 @@ test.describe('target sizes and fit', () => {
     expect(ids(d).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
   });
 
-  test('aiming: the bubble stays on screen and every button on it is at least 44 px', async ({ studio }) => {
+  test('aiming: the bubble stays on screen and off the other controls, with every button at least 44 px', async ({
+    studio,
+  }) => {
     await studio.open();
     // A ghost at the left of the plate, which upright is at the very edge of the screen.
     await studio.tapWorld(-9, 0, 3);
     await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
-    await audit(studio, 'aiming at the left');
+    const left = await audit(studio, 'aiming at the left');
+    expect(ids(left).sort()).toEqual([...HOME, ...AIM].sort());
+    expectApart(left.zones);
     await studio.tap('aim:cancel');
     await studio.until((d) => !d.aim, 'Cancel to put the ghost away');
     // A ghost in the far corner, which on a phone's side is right under the top of the screen.
     await studio.tapWorld(-14, 0, -15);
     const far = await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
     expect(far.aim).toMatchObject({ x: -16, y: 0, z: -16, ok: true });
-    await audit(studio, 'aiming in the far corner');
+    expectApart((await audit(studio, 'aiming in the far corner')).zones);
   });
 
   test('just after placing: only the Undo on the toast is under 44 px', async ({ studio }) => {
