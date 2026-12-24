@@ -24,8 +24,8 @@
 - The studio does the same as before. The old file and the split, driven side by side in Chromium through every tool
   on desktop (1440 x 900) and on a phone both ways up (390 x 844 and 844 x 390, touch), and through WebGPU, the WebMCP
   tools, renderer failures, unreadable and full storage, the service worker and printing, said the same about
-  themselves at all 421 steps, with no page error, and their 209 pictures are the same pixel for pixel. Every line of
-  the new files ran in those sessions.
+  themselves at all 421 steps, with no error but the ones the sessions provoke (the same on both sides), and their
+  209 pictures are the same pixel for pixel. Every line of the new files ran in those sessions.
 - It starts in the same order. Written down from inside the page, the registrations, storage reads, lookups,
   listeners and console lines of twelve different starts come in the same order on both sides, including a start that
   fails and three that are sent events in the middle. One thing moved, as expected from `await startRenderer()`: a

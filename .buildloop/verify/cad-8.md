@@ -532,8 +532,9 @@ uncaught errors on each side, the same lines at the same steps. Every error is o
 GPU validation error five times in the two `gpu-error` sessions, `WebGPU Device Lost` twice in `gpu-lost`,
 `[Bricklab] Renderer initialization failed` three times in `missing` with the same `TypeError` uncaught each time
 (no WebGL 2), and the 404 for the worker's script in `service-worker-fails`. No other error, and no uncaught error
-anywhere else. 45 of the warnings are `Service Worker registration blocked by Playwright`: outside the two service
-worker sessions and the offline probe below, the studio asks for its worker as always and Playwright blocks it.
+anywhere else. The harness's `0 page errors` counts the errors a session did not ask for. 45 of the warnings are
+`Service Worker registration blocked by Playwright`: outside the two service worker sessions and the offline probe
+below, the studio asks for its worker as always and Playwright blocks it.
 
 Sixteen pictures of the split were read by eye. Desktop: the wheel open with the colour ring out, the Move tool with
 its gizmo and inspector, the command palette, Measure with its panel, the Design dialog with two parameters, Steps at
@@ -541,7 +542,18 @@ step 3 of 6, and My builds. Phone portrait: the wheel and ring, the Move bar whi
 with its eleven entries. Phone landscape: the catalog sheet, the wheel, the Move bar, and Steps. And two from the
 other sessions: the splash saying `3D could not start. Enable WebGL 2, then reload.`, and the studio reopened on
 WebGL 2 after a GPU error with its notice and the build. All were as they should be, but for the two things under
-"Defects noticed". The other pictures were compared, not read.
+"Defects noticed". The other pictures were compared, not read. Six of the sixteen (the palette, Measure, My builds,
+the phone's menu, the catalog sheet and the sideways wheel) are from a second run of the split alone over the same
+steps, made because the run without pictures further down had emptied the first run's folder:
+
+```
+$ JOBS=2 node scratch/drive.mjs --new-only desktop phone-portrait phone-landscape
+[new phone-portrait] 66 steps, 0 failed, 0 page errors, 41 pictures, 236s
+[new desktop] 218 steps, 0 failed, 0 page errors, 87 pictures, 396s
+[new phone-landscape] 66 steps, 0 failed, 0 page errors, 41 pictures, 483s
+...
+new side: 0 failed steps or page errors
+```
 
 ### The order of start-up
 
@@ -791,7 +803,8 @@ the fourth were seen in the pictures.
   `wheel-actions.js` 14 `return;`, 50 `return;`, 59 `openWheel(id);`, 94 `|| ''`, 106 `return;`.
   The names in them (`toast`, `endDrag`, `openWheel`) are imported where they are used: ESLint and the hardened checker
   both check that without running the line.
-- Pictures: 209 were compared pixel for pixel between the two sides; sixteen were read by eye.
+- Pictures: 209 were compared pixel for pixel between the two sides; sixteen were read by eye, six of them from a
+  second run of the split whose pictures were not compared with anything.
 - In the comparison of diagnostics, `frames`, `lastSubmissionMs`, `drawCalls` and `triangles` are left out because
   they follow the clock, and so is the toast's Undo button while it is up.
 - A reviewer other than the two authors.
