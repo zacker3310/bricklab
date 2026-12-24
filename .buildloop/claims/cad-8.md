@@ -45,4 +45,4 @@
   `src/studio/transform.js`, `src/studio/visibility.js`, `src/studio/webmcp.js`, `src/studio/wheel-actions.js`.
 - Not claimed: a real phone or tablet, Safari or Firefox, a browser with real WebMCP, sound as heard, a real print
   dialog, an update over an installed older version, load or frame times, the whole browser suite (the integrator runs
-  it), or that the studio is free of defects: four that were already there are listed in the verify record, unfixed.
+  it), or that the studio is free of defects: five that were already there are listed in the verify record, unfixed.

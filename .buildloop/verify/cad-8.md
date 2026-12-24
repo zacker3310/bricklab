@@ -85,10 +85,10 @@ first, so none of them may be computed while a module loads (rule 4).
 | `splashGone` | 101 | `let splashGone = !splash` | `updateSplash()`, and `hideSplash()` as before | needs `splash` |
 | `askedRenderer` | 112 | `const askedRenderer = new URLSearchParams(location.search).get('renderer')` | `chooseRenderer()` | reads the address |
 | `COMMANDS` | 670 | `const COMMANDS = [ ... ].map(...)` | `defineCommands()` | it is computed (a call to `map`), and a studio module may only declare |
-| `state` | 59 | `const state = { ... }` | `makeState()` | reads `restored`, `settings.sound` and the model, all set by `restore()` |
+| `state` | 59 | `const state = { ... }` | `makeState()` | reads `restored` and `settings.sound`, both set by `restore()`, and the clock |
 | `canvas` | 158 | `const canvas = document.querySelector('#hud')` | `openStage()` | reads the page |
-| `hud` | 159 | `const hud = new HUD(state, action)` | `openStage()` | needs `state`, and draws on the page |
-| `world` | 161 | `const world = new Workshop()` | `openStage()` | makes the 3D scene; must follow `hud.draw()` as before |
+| `hud` | 159 | `const hud = new HUD(state, action)` | `openStage()` | needs `state`; measures the window and makes a canvas to measure text with |
+| `world` | 161 | `const world = new Workshop()` | `openStage()` | a constructor other than `Model`; it stays where it stood, after `hud.draw()` |
 
 `fallback` is the tenth boot value the spec names. It keeps its starting value (`export let fallback = null` at
 `boot.js:33`, as at old line 113) and is assigned in `chooseRenderer()`, so the checker does not list it.
@@ -209,6 +209,10 @@ A	dist/src/studio/webmcp.js
 A	dist/src/studio/wheel-actions.js
 ```
 
+All of these were run once more at the end, with the two records in the tree and nothing else changed: both checkers
+exit 0 with the same 20 lines, `npm run check` exits 0, `npm test` is 184 of 185 with the same one failure naming the
+same 22 files, the smoke test passes (`1 passed (7.6s)`), and the diff of the checks is still empty.
+
 ## What the checker does not look at, checked another way
 
 The checker compares syntax trees. `scratch/audit.mjs` (acorn and eslint-scope from this worktree's `node_modules`) went
@@ -221,8 +225,8 @@ over what a tree comparison leaves out.
 - **The text itself.** A tree comparison would pass a number or a string retyped in another spelling. Token for token,
   with `session.` taken off the five shared names and `export` dropped, and with a declaration compared by its name
   and its initialiser (so that `const splash = ...` matches `splash = ...` in its wrapper), 64 of the 65 functions and
-  all 64 statements are the same text as written. The one that is not is `dropCarried`, where prettier added a trailing comma when
-  `{ x: candidate.x, ... }` became four lines of `session.candidate.x`.
+  all 64 statements are the same text as written. The one that is not is `dropCarried`, where prettier added a
+  trailing comma when `{ x: candidate.x, ... }` became four lines of `session.candidate.x`.
   `functions: 65 in the old file, 64 the same token for token, 1 not` and
   `statements: 64 in the old file, 64 the same token for token, 0 not`
 - **Em-dashes.** The old file has two U+2014 characters, both inside strings the user sees (old lines 233 and 1134).
@@ -245,18 +249,19 @@ over what a tree comparison leaves out.
   line 185 (`lastSolve`, `noSnap`, `candidate`, `start`, `lastHud` and so on) did not exist while the renderer was
   starting. Now they exist from load. A function that touches one would have thrown then and would not now, so the
   question is what can call a studio function before the entry has finished. Nothing can: the HUD keeps `action` and
-  never calls it on its own, no listener is attached before the renderer is up, `window.bricklabDiagnostics` and the
-  WebMCP tools are set up at the end, and the one function the renderer does call back while it starts,
-  `onRendererFailure`, reads only bindings that were made before line 162 in the old file and are assigned before
-  `startRenderer()` in the new one. The start-up traces under "Driven for real" show the same from the outside.
+  never calls it on its own, none of the studio's listeners is attached before the renderer is up (the 3D scene
+  attaches its own, and `scene.js` imports nothing of the studio's), `window.bricklabDiagnostics` and the WebMCP
+  tools are set up at the end, and the one function the renderer does call back while it starts, `onRendererFailure`,
+  reads only bindings that were made before line 162 in the old file and are assigned before `startRenderer()` in the
+  new one. The start-up traces under "Driven for real" show the same from the outside.
 - **One more turn of the microtask queue.** The old `try { await world.init(...) ... } catch` stood at the top level of
   the module. It is now the body of `async function startRenderer()`, which the entry awaits, as the spec names it.
   When the renderer is ready the old file ran the rest of the boot in the same job. The split finishes
   `startRenderer()`, and the entry carries on one microtask later. A promise callback queued while the renderer-ready
   block runs would therefore now run before `watchModel()` instead of after the last line of the boot. The studio
-  queues none there: `dist/` has no `queueMicrotask` and no `MutationObserver`, and `hud.js` and `studio-ui.js`, the
-  two modules that block calls, use no promise. Whatever the 3D library may queue touches only its own objects: its one
-  way back into the studio is `onRendererFailure`, covered above. The start-up traces below show a marker queued at
+  queues none there: `dist/` has no `queueMicrotask` and no `MutationObserver`, and `studio-ui.js`, the one module
+  that block calls into, uses no promise. Whatever the 3D library may queue touches only its own objects: its one way
+  back into the studio is `onRendererFailure`, covered above. The start-up traces below show a marker queued at
   that moment landing one step earlier and nothing else moving. If start-up fails, the error still reaches the page
   as an uncaught error from the module, with the splash showing the message.
 
@@ -484,8 +489,9 @@ $ echo $?
 That is 421 steps in 17 sessions, each run on both sides. What the sessions do:
 
 - **desktop** (1440 x 900, mouse and keyboard, WebGL 2): Build (hover, place, stack, turn, raise and lower, Alt for
-  no snapping, the catalog, a refused overlap), pan, orbit and zoom, undo and redo by button and key, Select and all
-  eight wheel slots by click, by key and by flick, the colour ring, sticky actions, carrying and dropping, the Move
+  no snapping, the catalog, a refused overlap), pan, orbit and zoom, undo and redo by button and key, Select and the
+  wheel (all eight slots by click, several by key and by flick), the colour ring, sticky actions, carrying and
+  dropping, the Move
   tool (gizmo arrows, squares and ring, the selection box, nudges, typed positions, the inspector's turn, flip, twin,
   copy, array, group, ungroup, delete, select all, invert, linked, same part, same colour, isolate, show all), the
   command palette, Measure, the view buttons and keys, Help and Tab focus, Settings (sound, gravity and what falls),
@@ -520,11 +526,22 @@ The coverage is V8's precise coverage of the new side, merged over all sessions:
 least once, in a session where the old file did the same thing at every step. The 31 lines that ran only in part are
 listed under "Not tested".
 
-Read by eye, from the split: desktop with the wheel open and the colour ring out, the Move tool with its gizmo and
-inspector, the Design dialog with two parameters, Steps at step 3 of 6; phone portrait with the wheel and ring, and
-with the Move bar while a handle is dragged; phone landscape with the Move bar, and with Steps; the splash saying
-`3D could not start. Enable WebGL 2, then reload.`; and the studio reopened on WebGL 2 after a GPU error with its
-notice and the build. All were as they should be. The other pictures were compared, not read.
+The console was kept on both sides and compared with everything else: 47 `info` lines, 82 warnings, 12 errors and 3
+uncaught errors on each side, the same lines at the same steps. Every error is one a session asks for:
+`Failed to load resource: net::ERR_FAILED` once on desktop (the download the session makes fail in My builds), the
+GPU validation error five times in the two `gpu-error` sessions, `WebGPU Device Lost` twice in `gpu-lost`,
+`[Bricklab] Renderer initialization failed` three times in `missing` with the same `TypeError` uncaught each time
+(no WebGL 2), and the 404 for the worker's script in `service-worker-fails`. No other error, and no uncaught error
+anywhere else. 45 of the warnings are `Service Worker registration blocked by Playwright`: outside the two service
+worker sessions and the offline probe below, the studio asks for its worker as always and Playwright blocks it.
+
+Sixteen pictures of the split were read by eye. Desktop: the wheel open with the colour ring out, the Move tool with
+its gizmo and inspector, the command palette, Measure with its panel, the Design dialog with two parameters, Steps at
+step 3 of 6, and My builds. Phone portrait: the wheel and ring, the Move bar while a handle is dragged, and the menu
+with its eleven entries. Phone landscape: the catalog sheet, the wheel, the Move bar, and Steps. And two from the
+other sessions: the splash saying `3D could not start. Enable WebGL 2, then reload.`, and the studio reopened on
+WebGL 2 after a GPU error with its notice and the build. All were as they should be, but for the two things under
+"Defects noticed". The other pictures were compared, not read.
 
 ### The order of start-up
 
@@ -733,7 +750,8 @@ D. bindKeyboard() moved to the top of the entry: checker ok=false changed=0 orde
 
 ## Defects noticed in the studio, not fixed
 
-None comes from the split: each is the same in the old file, and a body may not change in this slice.
+None comes from the split: each is the same in the old file, and a body may not change in this slice. The first and
+the fourth were seen in the pictures.
 
 1. The status bar says `1 pieces` when the build has one piece (`dist/src/hud.js:497`, untouched by this slice). The
    toast after opening a one-piece project says the same (`files.js:71`, old line 1134).
@@ -744,6 +762,9 @@ None comes from the split: each is the same in the old file, and a body may not 
    depends on 42 scripts arriving instead of 20.
 4. On a phone held sideways (844 x 390) the Move gizmo's upward arrow can run off the top of the screen when the
    selection sits high in the view. Seen once in a picture and not looked into. The bar's `Y+` and `Y-` still work.
+5. The sticky bar (the one with Stop on it) sits under a toast and moves up when the toast goes, so a press aimed at
+   Stop can land where the button no longer is. Noted by the first author, whose scripts press Stop until it takes;
+   not looked into further.
 
 ## Not tested
 
@@ -770,7 +791,7 @@ None comes from the split: each is the same in the old file, and a body may not 
   `wheel-actions.js` 14 `return;`, 50 `return;`, 59 `openWheel(id);`, 94 `|| ''`, 106 `return;`.
   The names in them (`toast`, `endDrag`, `openWheel`) are imported where they are used: ESLint and the hardened checker
   both check that without running the line.
-- Pictures: 209 were compared pixel for pixel between the two sides; ten were read by eye.
+- Pictures: 209 were compared pixel for pixel between the two sides; sixteen were read by eye.
 - In the comparison of diagnostics, `frames`, `lastSubmissionMs`, `drawCalls` and `triangles` are left out because
   they follow the clock, and so is the toast's Undo button while it is up.
 - A reviewer other than the two authors.
