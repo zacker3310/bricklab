@@ -232,7 +232,12 @@ export async function ringDrag(studio, quarters) {
 export function arrowStep(camera, viewport, at, key) {
   const want = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
   const from = project(camera, viewport, world(at));
-  const scored = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => {
+  const scored = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].map(([x, z]) => {
     const to = project(camera, viewport, world({ x: at.x + x, y: at.y, z: at.z + z }));
     return { x, z, score: (to.x - from.x) * want[0] + (to.y - from.y) * want[1] };
   });

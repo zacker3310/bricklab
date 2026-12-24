@@ -252,7 +252,10 @@ async function expectArrowsToFollow(studio, camera, from) {
   let at = from;
   for (const key of ARROWS) {
     const step = arrowStep(camera, studio.viewport(), middle([{ ...a, x: at.x, z: at.z }]), key);
-    for (const [pressed, studs] of [[key, 1], [`Shift+${key}`, 4]]) {
+    for (const [pressed, studs] of [
+      [key, 1],
+      [`Shift+${key}`, 4],
+    ]) {
       at = { x: at.x + step.x * studs, z: at.z + step.z * studs };
       await studio.press(pressed);
       await expect.poll(() => layout(studio), `where ${pressed} leaves the piece`).toEqual({ a: [at.x, 0, at.z, 0] });

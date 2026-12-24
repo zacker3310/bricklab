@@ -63,8 +63,16 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', testIgnore: /phone[^/]*\.spec\.js$/, use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'phone-portrait', testMatch: /phone[^/]*\.spec\.js$/, use: { ...phone, viewport: { width: 390, height: 844 } } },
-    { name: 'phone-landscape', testMatch: /phone[^/]*\.spec\.js$/, use: { ...phone, viewport: { width: 844, height: 390 } } },
+    {
+      name: 'phone-portrait',
+      testMatch: /phone[^/]*\.spec\.js$/,
+      use: { ...phone, viewport: { width: 390, height: 844 } },
+    },
+    {
+      name: 'phone-landscape',
+      testMatch: /phone[^/]*\.spec\.js$/,
+      use: { ...phone, viewport: { width: 844, height: 390 } },
+    },
   ],
   webServer: deployed
     ? undefined
