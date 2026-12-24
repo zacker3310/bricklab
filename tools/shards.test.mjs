@@ -3,7 +3,7 @@
 // Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assign, plan, tests } from './shards.mjs';
+import { assign, holes, plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
 // suite, a describe block is a suite inside it, and a spec holds one test for each project that runs it.
@@ -330,4 +330,116 @@ test('with no time recorded for any test, the shards fill by count', () => {
       [k('c'), k('f')],
     ],
   );
+});
+
+// A list file as Playwright reads one: a line at a time, trimmed, with blank lines and # comments left out.
+const lines = (text) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+
+test('a list file says in a comment what it is, then names its tests one a line', () => {
+  const suite = list(file('a.spec.js', [spec('quick', 'desktop'), spec('slow', 'desktop'), spec('slower', 'desktop')]));
+  const [first, second, third] = plan(suite, times({ quick: 1.5, slow: 8, slower: 9.2 }), 3).map((shard) => shard.text);
+  assert.match(first, /^# Shard 1 of 3\. Tests: 1\. Planned: 9\.2 s\..*\n\[desktop\] › a\.spec\.js › slower\n$/);
+  assert.deepEqual(lines(second), [k('slow')]);
+  assert.deepEqual(lines(third), [k('quick')]);
+  // More shards than tests: the spare lists name nothing, and Playwright runs nothing for them.
+  const spare = plan(suite, {}, 5).map((shard) => lines(shard.text).length);
+  assert.deepEqual(spare, [1, 1, 1, 0, 0]);
+});
+
+// A small seeded generator (mulberry32), so a failure can be run again from the seed it names.
+const dice = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// A made-up suite in the shape Playwright lists one, and the keys it holds, worked out here and not by the tool.
+// Titles repeat across blocks and files, blocks nest three deep, and a phone file runs in two projects.
+function invent(roll) {
+  const pick = (n) => Math.floor(roll() * n);
+  const words = ['places a brick', 'undo', 'a > b', '[x] marks it', 'at 12:30', '# hash', 'two  spaces', '] and ['];
+  const keys = [];
+  const fill = (path, projects, depth) => {
+    const specs = new Map();
+    for (let n = pick(5) + (depth ? 1 : 0); n > 0; n--) {
+      const title = `${words[pick(words.length)]} ${pick(6)}`;
+      if (!specs.has(title)) for (const project of projects) keys.push([`[${project}]`, ...path, title].join(' › '));
+      specs.set(title, spec(title, ...projects));
+    }
+    const blocks = new Map();
+    for (let n = depth < 3 ? pick(3) : 0; n > 0; n--) {
+      const title = `block ${pick(3)}`;
+      if (!blocks.has(title)) blocks.set(title, block(title, ...fill([...path, title], projects, depth + 1)));
+    }
+    return [[...specs.values()], [...blocks.values()]];
+  };
+  const files = [];
+  for (let n = pick(6) + 1; n > 0; n--) {
+    const phone = roll() < 0.3;
+    const name = `${phone ? 'phone-' : 'sub/'}${files.length}.spec.js`;
+    files.push(file(name, ...fill([name], phone ? ['phone-portrait', 'phone-landscape'] : ['desktop'], 0)));
+  }
+  // Times for about two tests in three, many of them equal, so that ties and unknown tests are the usual case.
+  const recorded = {};
+  for (const name of keys) if (roll() < 0.66) recorded[name] = roll() < 0.5 ? pick(4) : Math.round(roll() * 1800) / 10;
+  return { suite: list(...files), keys, recorded, total: 1 + pick(25) };
+}
+
+test('every test is in exactly one shard, for suites of any shape and for more shards than tests', () => {
+  let most = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { suite, keys, recorded, total } = invent(dice(seed));
+    const shards = plan(suite, recorded, total);
+    assert.equal(shards.length, total, `seed ${seed}`);
+    assert.deepEqual(shards.flatMap((shard) => lines(shard.text)).sort(), [...keys].sort(), `seed ${seed}`);
+    for (const shard of shards) assert.deepEqual(lines(shard.text), [...shard.keys].sort(), `seed ${seed}`);
+    most = Math.max(most, keys.length);
+  }
+  assert.ok(most > 100, 'the made-up suites are big enough to mean something');
+});
+
+const shuffle = (items, roll) => {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(roll() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+const reorder = (within, roll) => ({
+  ...within,
+  specs: shuffle(within.specs, roll).map((one) => ({ ...one, tests: shuffle(one.tests, roll) })),
+  ...(within.suites && { suites: shuffle(within.suites, roll).map((inner) => reorder(inner, roll)) }),
+});
+
+test('the same suite and times met in another order give the same lists, so every CI job plans alike', () => {
+  let moved = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const roll = dice(seed);
+    const { suite, recorded, total } = invent(roll);
+    const again = list(...shuffle(suite.suites, roll).map((one) => reorder(one, roll)));
+    if (JSON.stringify(again) !== JSON.stringify(suite)) moved++;
+    assert.deepEqual(
+      plan(again, Object.fromEntries(shuffle(Object.entries(recorded), roll)), total).map((shard) => shard.text),
+      plan(suite, recorded, total).map((shard) => shard.text),
+      `seed ${seed}`,
+    );
+  }
+  assert.ok(moved > 90, 'the shuffle changes the order nearly every time');
+});
+
+test('lists that leave a test out, hold one twice or hold a stranger are not a plan', () => {
+  const keys = [k('a'), k('b'), k('c')];
+  const text = (...names) => ['# Shard 1 of 2.', '', ...names].join('\n') + '\n';
+  assert.deepEqual(holes(keys, [text(k('a'), k('b')), text(k('c'))]), []);
+  assert.deepEqual(holes(keys, [text(k('a')), text(k('c'))]), [`in no list: ${k('b')}`]);
+  assert.deepEqual(holes(keys, [text(k('a'), k('b')), text(k('c'), k('b'))]), [`in a list more than once: ${k('b')}`]);
+  assert.deepEqual(holes(keys, [text(k('a'), k('a'), k('b')), text(k('c'))]), [`in a list more than once: ${k('a')}`]);
+  assert.deepEqual(holes(keys, [text(k('a'), k('b')), text(k('c'), k('d'))]), [`not a test of the suite: ${k('d')}`]);
+  assert.deepEqual(holes(keys, [text(), text()]).length, 3);
 });
