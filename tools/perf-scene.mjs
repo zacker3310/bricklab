@@ -47,9 +47,38 @@ const COLORS = Object.values(COLOR);
 const family = (prefix, group, h, sizes) => sizes.map(([d, w]) => [`${prefix}${d}${w}`, { group, w, d, h }]);
 const one = (id, group, w, d, h) => [id, { group, w, d, h }];
 export const CATALOG = new Map([
-  ...family('b', 'Bricks', 3, [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [2, 2], [2, 3], [2, 4], [2, 6]]),
-  ...family('p', 'Plates', 1, [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [2, 2], [2, 3], [2, 4], [2, 6], [4, 4], [6, 6]]),
-  ...family('t', 'Tiles', 1, [[1, 1], [1, 2], [1, 4], [2, 2], [2, 4]]),
+  ...family('b', 'Bricks', 3, [
+    [1, 1],
+    [1, 2],
+    [1, 3],
+    [1, 4],
+    [1, 6],
+    [1, 8],
+    [2, 2],
+    [2, 3],
+    [2, 4],
+    [2, 6],
+  ]),
+  ...family('p', 'Plates', 1, [
+    [1, 1],
+    [1, 2],
+    [1, 3],
+    [1, 4],
+    [1, 6],
+    [2, 2],
+    [2, 3],
+    [2, 4],
+    [2, 6],
+    [4, 4],
+    [6, 6],
+  ]),
+  ...family('t', 'Tiles', 1, [
+    [1, 1],
+    [1, 2],
+    [1, 4],
+    [2, 2],
+    [2, 4],
+  ]),
   one('tr22', 'Tiles', 2, 2, 1),
   one('s12', 'Slopes', 1, 2, 3),
   one('s13', 'Slopes', 1, 3, 3),
@@ -102,37 +131,137 @@ export function summit(bricks) {
 // What a course is laid from, largest first, each with how often it is picked. When the pick does not fit the space
 // that is left, the largest part that does goes in its place.
 const BRICKS = [
-  ['b26', 1], ['b24', 5], ['b18', 1], ['b23', 2], ['b16', 2], ['b22', 5], ['r22', 1],
-  ['b14', 4], ['b13', 3], ['b12', 7], ['b11', 2], ['r11', 1],
+  ['b26', 1],
+  ['b24', 5],
+  ['b18', 1],
+  ['b23', 2],
+  ['b16', 2],
+  ['b22', 5],
+  ['r22', 1],
+  ['b14', 4],
+  ['b13', 3],
+  ['b12', 7],
+  ['b11', 2],
+  ['r11', 1],
 ];
 const PLATES = [
-  ['p66', 1], ['p44', 1], ['p26', 2], ['p24', 4], ['p23', 2], ['p16', 2], ['p22', 5], ['rp22', 1],
-  ['p14', 3], ['p13', 2], ['p12', 5], ['p11', 2], ['rp11', 1],
+  ['p66', 1],
+  ['p44', 1],
+  ['p26', 2],
+  ['p24', 4],
+  ['p23', 2],
+  ['p16', 2],
+  ['p22', 5],
+  ['rp22', 1],
+  ['p14', 3],
+  ['p13', 2],
+  ['p12', 5],
+  ['p11', 2],
+  ['rp11', 1],
 ];
 // A flat roof: tiles, with a dome, a chimney (a round brick under a cone) or a round plate here and there.
 const TILES = [
-  ['t24', 2], ['t22', 4], ['tr22', 2], ['d22', 1], ['rp22', 1],
-  ['t14', 3], ['t12', 5], ['t11', 2], ['r11', 1], ['rp11', 1],
+  ['t24', 2],
+  ['t22', 4],
+  ['tr22', 2],
+  ['d22', 1],
+  ['rp22', 1],
+  ['t14', 3],
+  ['t12', 5],
+  ['t11', 2],
+  ['r11', 1],
+  ['rp11', 1],
 ];
 // Slopes by how deep the eave is, as width along the eave to part.
-const SLOPES = { 2: [[4, 's24'], [2, 's22'], [1, 's12']], 3: [[2, 's23'], [1, 's13']] };
+const SLOPES = {
+  2: [
+    [4, 's24'],
+    [2, 's22'],
+    [1, 's12'],
+  ],
+  3: [
+    [2, 's23'],
+    [1, 's13'],
+  ],
+};
 
 // Pieces with side studs only go in as sets in which every stud sits in a hole of the same set, so no stud ever faces
 // a neighbour and nothing the studio calls a side clash can happen. Each entry is part, x, z, r from the set's corner.
 const SETS = {
-  studs2: [['h12o', 0, 0, 0], ['n12o', 0, 1, 0], ['h12o', 0, 2, 0]],
-  studs2x2: [['h12o', 0, 0, 0], ['n12o', 0, 1, 0], ['h12o', 0, 2, 0], ['n12o', 0, 3, 0], ['h12o', 0, 4, 0]],
-  studs4: [['h14o', 0, 0, 0], ['n14o', 0, 1, 0], ['h14o', 0, 2, 0]],
-  studs1: [['h11o', 0, 0, 0], ['n11o', 1, 0, 0], ['h11o', 2, 0, 0]],
-  studs1x2: [['h11o', 0, 0, 0], ['n11o', 1, 0, 0], ['h11o', 2, 0, 0], ['n11o', 3, 0, 0], ['h11o', 4, 0, 0]],
-  cross1: [['h11a', 1, 0, 0], ['h11a', 0, 1, 0], ['n11a', 1, 1, 0], ['h11a', 2, 1, 0], ['h11a', 1, 2, 0]],
-  cross2: [['h12o', 1, 0, 0], ['h12o', 0, 1, 1], ['n22a', 1, 1, 0], ['h12o', 3, 1, 1], ['h12o', 1, 3, 0]],
-  ends: [['h11o', 0, 0, 0], ['l12e', 1, 0, 0], ['l12e', 3, 0, 0]],
-  sides2: [['h12o', 0, 0, 0], ['l12s', 0, 1, 0], ['l12s', 0, 2, 0]],
-  sides4: [['h14o', 0, 0, 0], ['l14s', 0, 1, 0], ['l14s', 0, 2, 0]],
-  row: [['h11o', 0, 0, 0], ['l11r', 1, 0, 0], ['l11r', 2, 0, 0], ['l11r', 3, 0, 0]],
-  grid1: [['h11a', 1, 0, 0], ['h11a', 0, 1, 0], ['l11g', 1, 1, 0]],
-  grid2: [['h22a', 2, 0, 0], ['h22a', 0, 2, 0], ['l22g', 2, 2, 0]],
+  studs2: [
+    ['h12o', 0, 0, 0],
+    ['n12o', 0, 1, 0],
+    ['h12o', 0, 2, 0],
+  ],
+  studs2x2: [
+    ['h12o', 0, 0, 0],
+    ['n12o', 0, 1, 0],
+    ['h12o', 0, 2, 0],
+    ['n12o', 0, 3, 0],
+    ['h12o', 0, 4, 0],
+  ],
+  studs4: [
+    ['h14o', 0, 0, 0],
+    ['n14o', 0, 1, 0],
+    ['h14o', 0, 2, 0],
+  ],
+  studs1: [
+    ['h11o', 0, 0, 0],
+    ['n11o', 1, 0, 0],
+    ['h11o', 2, 0, 0],
+  ],
+  studs1x2: [
+    ['h11o', 0, 0, 0],
+    ['n11o', 1, 0, 0],
+    ['h11o', 2, 0, 0],
+    ['n11o', 3, 0, 0],
+    ['h11o', 4, 0, 0],
+  ],
+  cross1: [
+    ['h11a', 1, 0, 0],
+    ['h11a', 0, 1, 0],
+    ['n11a', 1, 1, 0],
+    ['h11a', 2, 1, 0],
+    ['h11a', 1, 2, 0],
+  ],
+  cross2: [
+    ['h12o', 1, 0, 0],
+    ['h12o', 0, 1, 1],
+    ['n22a', 1, 1, 0],
+    ['h12o', 3, 1, 1],
+    ['h12o', 1, 3, 0],
+  ],
+  ends: [
+    ['h11o', 0, 0, 0],
+    ['l12e', 1, 0, 0],
+    ['l12e', 3, 0, 0],
+  ],
+  sides2: [
+    ['h12o', 0, 0, 0],
+    ['l12s', 0, 1, 0],
+    ['l12s', 0, 2, 0],
+  ],
+  sides4: [
+    ['h14o', 0, 0, 0],
+    ['l14s', 0, 1, 0],
+    ['l14s', 0, 2, 0],
+  ],
+  row: [
+    ['h11o', 0, 0, 0],
+    ['l11r', 1, 0, 0],
+    ['l11r', 2, 0, 0],
+    ['l11r', 3, 0, 0],
+  ],
+  grid1: [
+    ['h11a', 1, 0, 0],
+    ['h11a', 0, 1, 0],
+    ['l11g', 1, 1, 0],
+  ],
+  grid2: [
+    ['h22a', 2, 0, 0],
+    ['h22a', 0, 2, 0],
+    ['l22g', 2, 2, 0],
+  ],
 };
 // Sets with plain side studs are tried twice as often as sets of links: they hold fewer of the parts they are named
 // for.
@@ -221,7 +350,12 @@ function generate(n, seed) {
     storey();
     course('p', wall, 1, Array(10).fill(2), y++, COLOR.snow);
     add('p66', -3, y++, -3, COLOR.ink);
-    for (const [x, z] of [[-3, -3], [2, -3], [2, 2], [-3, 2]]) {
+    for (const [x, z] of [
+      [-3, -3],
+      [2, -3],
+      [2, 2],
+      [-3, 2],
+    ]) {
       add('r11', x, y, z, COLOR.lilac);
       add('rp11', x, y + 3, z, COLOR.lilac);
     }
@@ -294,7 +428,7 @@ function generate(n, seed) {
 
   // Slopes along one edge of a roof, their low side facing out: r is 0 for +z, 1 for +x, 2 for -z and 3 for -x.
   const eaves = (x, z, length, depth, r, y, color) => {
-    for (let done = 0; done < length; ) {
+    for (let done = 0; done < length;) {
       const [width, part] = SLOPES[depth].filter(([w]) => w <= length - done)[int(2)] || SLOPES[depth].at(-1);
       add(part, r % 2 ? x : x + done, y, r % 2 ? z + done : z, color, r);
       done += width;
@@ -362,8 +496,15 @@ function generate(n, seed) {
     building(gatehouse, {
       sloped: true,
       sets: [
-        [[SETS.studs2, -4, 4], [SETS.sides2, 2, 4], [SETS.studs1x2, -2, 7]],
-        [[SETS.studs4, -2, 4], [SETS.row, -4, 7]],
+        [
+          [SETS.studs2, -4, 4],
+          [SETS.sides2, 2, 4],
+          [SETS.studs1x2, -2, 7],
+        ],
+        [
+          [SETS.studs4, -2, 4],
+          [SETS.row, -4, 7],
+        ],
       ],
     });
     for (const ground of [

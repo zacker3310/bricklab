@@ -108,7 +108,10 @@ const ids = (d) => d.zones.map((zone) => zone.id);
 const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
 const right = (zone) => zone.x + zone.w;
 const bottom = (zone) => zone.y + zone.h;
-const partsShown = (d) => ids(d).filter((id) => id.startsWith('part:')).map((id) => id.slice(5));
+const partsShown = (d) =>
+  ids(d)
+    .filter((id) => id.startsWith('part:'))
+    .map((id) => id.slice(5));
 const apart = (a, b) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y;
 const inside = (zone, frame) =>
   zone.x >= frame.x && zone.y >= frame.y && right(zone) <= right(frame) + 0.01 && bottom(zone) <= bottom(frame) + 0.01;
@@ -458,7 +461,10 @@ test.describe('catalog sheet', () => {
     const contents = sheet.slice(2);
     expectApart(contents);
     const outside = contents.filter((zone) => !inside(zone, panel));
-    expect(outside.map((zone) => zone.id), 'catalog controls outside its panel').toEqual([]);
+    expect(
+      outside.map((zone) => zone.id),
+      'catalog controls outside its panel',
+    ).toEqual([]);
 
     if (isLandscape(studio)) {
       // On its side there is no height to rise into, so the catalog is a full-height panel beside the rail.
@@ -735,7 +741,10 @@ test.describe('menu and dialogs', () => {
   test('Check the build pages through its findings, and Show selects the pieces behind one', async ({ studio }) => {
     await studio.open({ project: BUSY });
     await menu(studio, 'check');
-    const shown = (d) => ids(d).filter((id) => id.startsWith('check:show:')).map((id) => Number(id.slice(11)));
+    const shown = (d) =>
+      ids(d)
+        .filter((id) => id.startsWith('check:show:'))
+        .map((id) => Number(id.slice(11)));
     const first = await viewWhen(studio, (d) => d.modal === 'check', 'Check to open');
     expect(first.findings).toEqual(['floating', 'loose', 'weak', 'cantilever', 'separate']);
     expect(zoneOf(first, 'page:prev').disabled).toBe(true);
@@ -769,7 +778,10 @@ test.describe('menu and dialogs', () => {
 
     const [download] = await Promise.all([studio.page.waitForEvent('download'), studio.tap('parts:csv')]);
     expect(download.suggestedFilename()).toBe('busy-build-parts.csv');
-    const rows = fs.readFileSync(await download.path(), 'utf8').trim().split('\r\n');
+    const rows = fs
+      .readFileSync(await download.path(), 'utf8')
+      .trim()
+      .split('\r\n');
     expect(rows[0]).toBe('part,name,colour,hex,quantity');
     expect(rows).toHaveLength(11);
     expect(rows).toContain('b24,Brick 2 × 4,Sunflower,#f4c747,1');
@@ -1079,9 +1091,7 @@ test.describe('target sizes and fit', () => {
     await audit(studio, 'sticky');
   });
 
-  test('the Move tool: the transform bar is on screen and every button on it is at least 44 px', async ({
-    studio,
-  }) => {
+  test('the Move tool: the transform bar is on screen and every button on it is at least 44 px', async ({ studio }) => {
     await studio.open({ project: build('One brick', [piece('a', 'b24', 0, 0, 0, COLOR.sunflower)]) });
     await studio.tap('tool:transform');
     await studio.tapWorld(2, 3, 1);

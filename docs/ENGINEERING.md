@@ -27,6 +27,8 @@ no renderer and run under plain Node, so everything except drawing and input is 
 | Browser tests | `e2e/*.spec.js`, driver in `e2e/support/studio.js` | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger |
 | Pictures | `e2e/__screenshots__/`, one per platform | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`) |
 | Performance harness | `e2e/perf/`, the builds from `tools/perf-scene.mjs` | `npm run perf`, by hand on a quiet machine. It records, it does not judge |
+| Lint and format | `eslint.config.js`, `.prettierrc.json`, `tools/*.test.mjs` | `npm run check`, with the dev dependencies installed. The `lint` job on CI |
+| Move checker | `tools/moved.mjs` | By hand when a file is split: it compares the old file with the new modules as syntax trees |
 | Merge gate | `tools/ship.mjs` | `gate` and `merge` before a merge, `live` after it |
 
 The browser tests drive the studio the way a person does: real pointer, touch and key events, the file chooser, downloads.
@@ -36,9 +38,10 @@ changes studio state from inside the page; a test may leave data in device stora
 visit would have. Any console error or uncaught exception fails the test it happened in.
 
 CI (`.github/workflows/ci.yml`) runs the domain tests and the browser tests on every pull request and on main: the
-browser tests in the Playwright container, in software, one test at a time across ten shards. A deploy does not run the
-browser tests, so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `browser` and the Vercel
-preview are green on the commit it is about to merge.
+browser tests in the Playwright container, in software, one test at a time across sixteen shards (with ten, the slowest
+took seventeen minutes, and every merge waits for the run). A deploy does not run the browser tests, so the merge gate
+does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `lint`, `browser` and the Vercel preview are green on the
+commit it is about to merge.
 
 ## Capability matrix
 
@@ -90,6 +93,16 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **Plate height is now .4 of a stud pitch** (3.2 mm / 8 mm), up from .32. Bricks drew 20% too flat. Document data is unaffected:
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
 - **Files stay version 1 unless they use assemblies**, so older copies can still open them. Unknown fields pass through.
+- **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
+  characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
+  layout only: the syntax tree and the comments of every file are the same before and after.
+- **ESLint with four rules and no style opinions**: names used but never defined, unused variables, writes to imports
+  and to constants. With no bundler and no type checker, nothing else notices a missing import until the line that
+  uses it runs.
+- **A split is proven, not argued.** `tools/moved.mjs` compares the old file with the modules it became, as syntax
+  trees: every function, method and top-level statement exists once with the same body, a shared variable lives in
+  one named place, a name means what it meant (the module's own, the browser's or a local), and the entry runs the
+  old statements in the old order.
 - **No fabricated data.** Parts lists show no price, mass or availability, and no third-party part numbers are claimed.
 - **Numbers and search are real HTML**, so soft keyboards and screen readers work; the rest of the UI stays drawn in 3D.
 - **Browser tests act through input, never through the page.** A test that reached into the studio to set state would

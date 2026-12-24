@@ -17,7 +17,7 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const REPO = pkg.repository.url.match(/github\.com\/(.+?)(?:\.git)?$/)[1];
 const STUDIO = new URL('studio/', pkg.homepage).href;
 // The checks a merge needs, by the name GitHub reports them under.
-const REQUIRED = ['test', 'browser', 'Vercel'];
+const REQUIRED = ['test', 'lint', 'browser', 'Vercel'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -94,7 +94,9 @@ async function live(base = STUDIO) {
       return;
     }
     if (Date.now() > deadline) {
-      console.error(`${base} differs from dist/ in ${different.length} files:\n  ${different.slice(0, 20).join('\n  ')}`);
+      console.error(
+        `${base} differs from dist/ in ${different.length} files:\n  ${different.slice(0, 20).join('\n  ')}`,
+      );
       process.exit(1);
     }
     console.log(`Waiting for the deploy: ${different.length} files differ (${different.slice(0, 3).join(', ')} ...)`);

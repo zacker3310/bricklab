@@ -31,7 +31,8 @@ export function pairs(report) {
             const expected = attachments.find((a) => a.name === name);
             if (!expected) throw new Error(`${actual.name} has no baseline beside it in the report`);
             const baseline = inRepo(expected.path);
-            if (!/^e2e\/__screenshots__\/.+-linux\.png$/.test(baseline)) throw new Error(`${baseline} is not a Linux baseline`);
+            if (!/^e2e\/__screenshots__\/.+-linux\.png$/.test(baseline))
+              throw new Error(`${baseline} is not a Linux baseline`);
             found.set(baseline, inRepo(actual.path));
           }
         }

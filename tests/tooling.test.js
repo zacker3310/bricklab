@@ -15,7 +15,10 @@ test('npm test stays on plain Node, because the deploy runs it without installin
     const imports = [...read('tests/' + file).matchAll(/from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)];
     for (const [, a, b] of imports) {
       const name = a || b;
-      assert.ok(name.startsWith('node:') || name.startsWith('.'), `${file} imports ${name}, which a deploy cannot load`);
+      assert.ok(
+        name.startsWith('node:') || name.startsWith('.'),
+        `${file} imports ${name}, which a deploy cannot load`,
+      );
     }
   }
 });
@@ -44,9 +47,18 @@ test('a picture CI drew is matched to the Linux baseline it belongs to', async (
   const report = {
     suites: [
       {
-        specs: [result([...shot('empty-plate', 'visual-empty-desktop'), { name: 'trace', path: `${at}.results/t.zip` }])],
+        specs: [
+          result([...shot('empty-plate', 'visual-empty-desktop'), { name: 'trace', path: `${at}.results/t.zip` }]),
+        ],
         // A second run of the same test (repeat-each): the later picture is the one to keep.
-        suites: [{ specs: [result(shot('wheel', 'visual-wheel-desktop')), result(shot('wheel', 'visual-wheel-desktop-repeat1'))] }],
+        suites: [
+          {
+            specs: [
+              result(shot('wheel', 'visual-wheel-desktop')),
+              result(shot('wheel', 'visual-wheel-desktop-repeat1')),
+            ],
+          },
+        ],
       },
       { specs: [result([{ name: 'screenshot', path: `${at}.results/x/test-failed-1.png` }])] },
     ],
@@ -73,4 +85,14 @@ test('CI keeps what a failed browser run leaves behind', () => {
   assert.match(ci, /include-hidden-files: true/);
   assert.match(ci, /if-no-files-found: error/);
   assert.match(read('playwright.config.js'), /\['json', \{ outputFile: 'e2e\/\.results\/results\.json' \}\]/);
+});
+
+test('a merge needs every CI job that guards the code', () => {
+  const ci = read('.github/workflows/ci.yml');
+  const required = read('tools/ship.mjs').match(/const REQUIRED = \[([^\]]+)\]/)[1];
+  for (const job of ['test', 'lint', 'browser']) {
+    assert.match(ci, new RegExp(`^  ${job}:$`, 'm'), `CI has a ${job} job`);
+    assert.ok(required.includes(`'${job}'`), `the merge gate waits for ${job}`);
+  }
+  assert.equal(pkg.scripts.check, 'npm run lint && npm run format:check && node --test tools/*.test.mjs');
 });

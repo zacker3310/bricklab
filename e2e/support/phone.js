@@ -323,7 +323,7 @@ export async function pixelAt(studio, x, y) {
   const packed = [];
   let depth = 0;
   let kind = -1;
-  for (let at = 8; at < png.length; ) {
+  for (let at = 8; at < png.length;) {
     const length = png.readUInt32BE(at);
     const type = png.toString('latin1', at + 4, at + 8);
     if (type === 'IHDR') [depth, kind] = [png[at + 16], png[at + 17]];

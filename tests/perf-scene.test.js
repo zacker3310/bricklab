@@ -77,7 +77,14 @@ test('every piece is inside the 32 x 32 plate and under 96 plates high', () => {
 
 test('the mix is a believable build: every group and colour, many different parts, few 1 x 1 pieces', () => {
   const least = {
-    Bricks: 0.3, Plates: 0.1, Tiles: 0.03, Slopes: 0.02, Round: 0.03, Studs: 0.02, Holes: 0.03, Links: 0.015,
+    Bricks: 0.3,
+    Plates: 0.1,
+    Tiles: 0.03,
+    Slopes: 0.02,
+    Round: 0.03,
+    Studs: 0.02,
+    Holes: 0.03,
+    Links: 0.015,
   };
   assert.deepEqual(Object.keys(least), GROUPS);
   for (const [n, data] of scenes) {
@@ -99,7 +106,10 @@ test('the mix is a believable build: every group and colour, many different part
     assert.ok(kinds.size >= 30, `only ${kinds.size} different parts in ${n} pieces`);
   }
   const used = new Set(scenes.get(2000).bricks.map((b) => b.part));
-  assert.deepEqual(PARTS.map((p) => p.id).filter((id) => !used.has(id)), []);
+  assert.deepEqual(
+    PARTS.map((p) => p.id).filter((id) => !used.has(id)),
+    [],
+  );
 });
 
 test('the rows nearest the camera stay clear, with room for a 2 x 4 brick on each of the spots', () => {
@@ -124,7 +134,10 @@ test('the tower is a hundred linked pieces under the single highest piece, a dom
     const dome = summit(data.bricks);
     const reach = bounds(dome);
     assert.equal(dome.part, 'd22');
-    assert.deepEqual(data.bricks.filter((b) => bounds(b).y2 >= reach.y2).map((b) => b.id), [dome.id]);
+    assert.deepEqual(
+      data.bricks.filter((b) => bounds(b).y2 >= reach.y2).map((b) => b.id),
+      [dome.id],
+    );
     // Nothing else is as high as the middle of the dome, so from above nothing can be in front of it.
     for (const b of data.bricks) if (b !== dome) assert.ok(bounds(b).y2 < dome.y + size(dome).h / 2, b.id);
     // It stands on the next highest thing, a plate that covers all of its underside.
@@ -132,11 +145,20 @@ test('the tower is a hundred linked pieces under the single highest piece, a dom
       const a = bounds(b);
       return a.y2 === dome.y && a.x <= reach.x && a.x2 >= reach.x2 && a.z <= reach.z && a.z2 >= reach.z2;
     });
-    assert.deepEqual(under.map((b) => b.part), ['p44']);
+    assert.deepEqual(
+      under.map((b) => b.part),
+      ['p44'],
+    );
 
     const linked = connectedTo(dome.id, data.bricks);
     assert.equal(linked.size, TOWER_PIECES);
-    assert.deepEqual(data.bricks.slice(0, TOWER_PIECES).map((b) => b.id).sort(), [...linked].sort());
+    assert.deepEqual(
+      data.bricks
+        .slice(0, TOWER_PIECES)
+        .map((b) => b.id)
+        .sort(),
+      [...linked].sort(),
+    );
   }
 });
 
@@ -156,7 +178,12 @@ test('the generator knows every part at the size the studio gives it', () => {
     [...CATALOG].map(([id, p]) => [id, p.group, p.w, p.d, p.h]),
     PARTS.map((p) => [p.id, p.group, p.w, p.d, p.h]),
   );
-  for (const b of [{ part: 'b24', r: 0 }, { part: 'b24', r: 1 }, { part: 's13', r: 3 }, { part: 'p66', r: 2 }]) {
+  for (const b of [
+    { part: 'b24', r: 0 },
+    { part: 'b24', r: 1 },
+    { part: 's13', r: 3 },
+    { part: 'p66', r: 2 },
+  ]) {
     const a = bounds({ ...b, x: 0, y: 0, z: 0 });
     assert.deepEqual(size(b), { w: a.x2, d: a.z2, h: a.y2 });
   }
