@@ -8,7 +8,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # The domain tests. Vercel runs the same command during a deploy, with no dependencies installed.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -17,3 +22,39 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+
+  # The studio in a real browser. It runs in the Playwright container so that fonts and the software renderer match the
+  # machine the Linux screenshot baselines were made on. The image tag follows the @playwright/test version in
+  # package.json; tests/tooling.test.js fails if they drift.
+  browser-shard:
+    name: browser (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --user 1001 --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-results-${{ matrix.shard }}
+          path: |
+            e2e/.report
+            e2e/.results
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # One check to gate merges on, however many shards there are.
+  browser:
+    needs: browser-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.browser-shard.result }}" = "success"
