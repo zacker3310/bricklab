@@ -3,7 +3,7 @@
 // Run with `npm run check`, not `npm test`: it needs dev dependencies, which a deploy does not install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assign, holes, plan, tests } from './shards.mjs';
+import { assign, compare, holes, plan, tests } from './shards.mjs';
 
 // What `playwright test --list --reporter=json` printed for this suite at 0.12.1, cut down to four specs. A file is a
 // suite, a describe block is a suite inside it, and a spec holds one test for each project that runs it.
@@ -442,4 +442,64 @@ test('lists that leave a test out, hold one twice or hold a stranger are not a p
   assert.deepEqual(holes(keys, [text(k('a'), k('a'), k('b')), text(k('c'))]), [`in a list more than once: ${k('a')}`]);
   assert.deepEqual(holes(keys, [text(k('a'), k('b')), text(k('c'), k('d'))]), [`not a test of the suite: ${k('d')}`]);
   assert.deepEqual(holes(keys, [text(), text()]).length, 3);
+});
+
+// The report of a run is the list with results in it. This is a test as CI run 51679187076 reported it, without the
+// output and attachments. A test that test.skip or test.fixme switches off is reported too, with one skipped result:
+// seen by running Playwright 1.66.1 on a throwaway suite.
+const ran = (projectName, duration, status = 'passed') => ({
+  timeout: 180000,
+  annotations: [],
+  expectedStatus: status,
+  projectId: projectName,
+  projectName,
+  results: [{ workerIndex: 0, parallelIndex: 0, status, duration, retry: 0, startTime: '2026-12-24T22:35:17.604Z' }],
+  status: status === 'passed' ? 'expected' : 'skipped',
+});
+const reported = (title, ...entries) => ({ title, tests: entries });
+const listFile = (...names) => ['# Shard 1 of 2. Tests: 3. Planned: 19.2 s.', ...names].join('\n') + '\n';
+
+test('check passes a shard that ran exactly its list, tests that are switched off included', () => {
+  const report = list(
+    file(
+      'a.spec.js',
+      [reported('a', ran('desktop', 8335)), reported('fixme', ran('desktop', 0, 'skipped'))],
+      [block('outer', [reported('b', ran('desktop', 10893))])],
+    ),
+  );
+  const shard = listFile(k('a'), k('fixme'), k('outer › b'));
+  assert.deepEqual(compare(shard, report), { missing: [], extra: [], twice: [] });
+});
+
+test('check catches a planned test that did not run', () => {
+  // Playwright runs what it can find of a list and exits 0 without a word about the rest.
+  const report = list(file('a.spec.js', [reported('a', ran('desktop', 8335))]));
+  assert.deepEqual(compare(listFile(k('a'), k('b')), report), { missing: [k('b')], extra: [], twice: [] });
+  // A test the report names but holds no result for did not run either: the run was cut short before it.
+  const cut = list(file('a.spec.js', [reported('a', ran('desktop', 8335)), spec('b', 'desktop')]));
+  assert.deepEqual(compare(listFile(k('a'), k('b')), cut), { missing: [k('b')], extra: [], twice: [] });
+  assert.deepEqual(compare(listFile(k('a'), k('b')), list()), { missing: [k('a'), k('b')], extra: [], twice: [] });
+});
+
+test('check catches a test that ran and was not planned', () => {
+  const report = list(file('a.spec.js', [reported('a', ran('desktop', 8335)), reported('b', ran('desktop', 10893))]));
+  assert.deepEqual(compare(listFile(k('a')), report), { missing: [], extra: [k('b')], twice: [] });
+  // The right title in the wrong project is another test.
+  const phone = list(file('a.spec.js', [reported('a', ran('phone-portrait', 2100))]));
+  assert.deepEqual(compare(listFile(k('a')), phone), {
+    missing: [k('a')],
+    extra: ['[phone-portrait] › a.spec.js › a'],
+    twice: [],
+  });
+});
+
+test('check catches a test that ran twice', () => {
+  // How --repeat-each=2 is reported: one spec holding two tests of the same project.
+  const report = list(
+    file('a.spec.js', [
+      reported('a', ran('desktop', 8335), ran('desktop', 8112)),
+      reported('b', ran('desktop', 10893)),
+    ]),
+  );
+  assert.deepEqual(compare(listFile(k('a'), k('b')), report), { missing: [], extra: [], twice: [k('a')] });
 });
