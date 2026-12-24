@@ -12,7 +12,7 @@ const rules = {
 };
 
 export default defineConfig([
-  globalIgnores(['dist/vendor/', 'e2e/.results/', 'e2e/.report/', 'e2e/perf/.out/', '_site/', '.claude/', '.vercel/']),
+  globalIgnores(['dist/vendor/', 'e2e/.results/', 'e2e/.report/', 'e2e/perf/.out/', 'e2e/.ci/', '_site/', '.claude/', '.vercel/']),
   {
     files: ['dist/**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },

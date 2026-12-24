@@ -1,6 +1,6 @@
 # Data and generated files keep their bytes.
-tests/fixtures/
 e2e/__screenshots__/
 e2e/.results/
 e2e/.report/
 e2e/perf/.out/
+e2e/.ci/
