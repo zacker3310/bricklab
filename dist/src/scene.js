@@ -2,7 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { PARTS, part, dims, UNIT, LIMIT, topStuds } from './model.js';
+import { PARTS, dims, UNIT, LIMIT, topStuds } from './model.js';
 const dummy = new T.Object3D(),
   color = new T.Color();
 // Turns a geometry inside out (reversed winding, inward normals) so a tube reads as the wall of a hole.

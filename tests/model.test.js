@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model, starter, validateProject, COLORS, PARTS } from '../dist/src/model.js';
+import { Model, starter, validateProject, COLORS } from '../dist/src/model.js';
 const b = { part: 'b24', x: 0, y: 0, z: 0, r: 0, color: COLORS[0][1] };
 test('snapping volumes reject overlap and allow exact stacking', () => {
   const m = new Model();
