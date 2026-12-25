@@ -208,8 +208,7 @@ test('a part chosen in the catalog while Replace is open keeps the selection and
 test('Replace works from the keyboard alone', async ({ studio }) => {
   await move(studio);
   await studio.press('ControlOrMeta+a');
-  for (let i = 0; i < 80 && (await studio.diag()).focus !== 'edit:replace'; i++)
-    await studio.press('Shift+Tab');
+  for (let i = 0; i < 80 && (await studio.diag()).focus !== 'edit:replace'; i++) await studio.press('Shift+Tab');
   expect((await studio.diag()).focus).toBe('edit:replace');
   await studio.press('Enter');
   expect((await studio.diag()).focus).toBe('edit:replace:part');
