@@ -37,9 +37,10 @@ export function tests(report) {
   const found = [];
   const visit = (suite, file, blocks) => {
     for (const spec of suite.specs || [])
-      for (const { projectName: project, results } of spec.tests) {
+      for (const { projectName: project, expectedStatus, results } of spec.tests) {
         const titles = [...blocks, spec.title];
-        found.push({ key: key(project, file, titles), project, file, declared: spec.file, titles, results });
+        const name = key(project, file, titles);
+        found.push({ key: name, project, file, declared: spec.file, titles, expectedStatus, results });
       }
     // A describe block with no title is not part of the path Playwright matches a list file against.
     for (const block of suite.suites || []) visit(block, file, block.title ? [...blocks, block.title] : blocks);
@@ -149,11 +150,14 @@ export function plan(list, seconds, total) {
 
 // What a shard ran against the list file it was given, as { missing, extra, twice }. `report` is the JSON report of
 // its run. A test ran once for every result the report holds for it, so a retry is a second time. One that test.skip or
-// test.fixme switches off counts, because Playwright reports it as skipped; one the run was cut short before, or in the
-// middle of, does not. One that failed counts too: Playwright's own exit says that, and this only says what ran.
+// test.fixme switches off counts: Playwright reports it as skipped and expects it to be. One it expected to pass and
+// reports as skipped was never reached, and one that was interrupted never finished, so those do not. One that failed
+// counts: Playwright's own exit says that it failed, and this only says what ran.
 export function compare(text, report) {
   const ran = tests(report).flatMap((test) =>
-    test.results.filter((result) => result.status !== 'interrupted').map(() => test.key),
+    test.results
+      .filter(({ status }) => status !== 'interrupted' && (status !== 'skipped' || test.expectedStatus === 'skipped'))
+      .map(() => test.key),
   );
   return difference(named(text), ran);
 }
