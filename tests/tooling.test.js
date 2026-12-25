@@ -87,6 +87,20 @@ test('CI keeps what a failed browser run leaves behind', () => {
   assert.match(read('playwright.config.js'), /\['json', \{ outputFile: 'e2e\/\.results\/results\.json' \}\]/);
 });
 
+test('CI runs for every pull request, once for each tree, and on request against a deployed studio', () => {
+  const ci = read('.github/workflows/ci.yml').replace(/^ *#.*\n/gm, '');
+  const block = (name) => ci.match(new RegExp(`^${name}:\\n((?: .*\\n)*)`, 'm'))?.[1];
+  // Main gets the tree its pull request was tested as (tools/ship.mjs refuses a branch that is behind), so a push to
+  // main is not a reason to test it again.
+  const on = block('on').match(/^ {2}\w+/gm);
+  assert.deepEqual(on, ['  pull_request', '  workflow_dispatch']);
+  assert.match(block('on'), /^ {2}pull_request:$/m, 'no branch or path is left out');
+  // The address is a value the tests read. In a command it would be code that whoever starts the run could write.
+  assert.match(ci, /^ {4}env:\n {6}BASE_URL: \$\{\{ inputs\.address \}\}$/m);
+  assert.equal(ci.match(/inputs\./g).length, 1);
+  assert.match(block('concurrency'), /^ {2}group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}$/m);
+});
+
 test('a merge needs every CI job that guards the code', () => {
   const ci = read('.github/workflows/ci.yml');
   const required = read('tools/ship.mjs').match(/const REQUIRED = \[([^\]]+)\]/)[1];
