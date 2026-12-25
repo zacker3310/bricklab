@@ -159,11 +159,11 @@ test('the handles go by halves with half steps on, Undo in the middle of a drag 
   await release(studio);
   expect(await where(studio, 'a')).toEqual([2, 0, 0, 10, 0]);
   await hold(studio, await squareDrag(studio, -1, 1.5));
+  // Undo lets go of the drag, and takes back nothing that was there before it.
   await studio.press('ControlOrMeta+Z');
   await release(studio);
-  const d = await studio.diag();
-  expect([0, 1, 2]).toContain(d.history.undo);
-  for (const b of d.project.bricks) expect([undefined, 10]).toContain(b.dx);
+  expect((await studio.diag()).history.undo).toBe(1);
+  expect(await where(studio, 'a')).toEqual([2, 0, 0, 10, 0]);
   await studio.press('Escape');
   const b = { ...TABLE.bricks[1] };
   await clickPiece(studio, b);
