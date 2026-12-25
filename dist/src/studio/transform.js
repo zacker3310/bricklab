@@ -1,7 +1,7 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
 import { COPY_LOCKED } from '../model.js';
-import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
+import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { joinedTo } from '../outline.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
@@ -39,14 +39,16 @@ export function need() {
   return list;
 }
 export function nudge(axis, by) {
-  const list = need();
-  if (list) edit({ update: moved(list, { [axis]: by }) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join());
+  const list = need(),
+    // With half steps every step along the studs is half as long.
+    step = state.half && axis !== 'y' ? { [axis.toUpperCase()]: by } : { [axis]: by };
+  if (list) edit({ update: moved(list, step) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join());
 }
 function copySel() {
   const list = need();
   if (!list) return;
-  const b = boxOf(list),
-    steps = [{ x: b.x2 - b.x }, { z: b.z2 - b.z }, { y: b.y2 - b.y }],
+  const b = exactBox(list),
+    steps = [{ x: Math.ceil(b.x2 - b.x) }, { z: Math.ceil(b.z2 - b.z) }, { y: b.y2 - b.y }],
     add = steps.map((s) => arrayed(list, 2, s)).find((o) => !model.check({ add: o }));
   if (!add) {
     toast('No room for a copy right beside it');
@@ -61,7 +63,7 @@ function flip(axis) {
 function twin(axis) {
   const list = need();
   if (!list) return;
-  const b = boxOf(list),
+  const b = exactBox(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
     add = list.map((o, i) => ({ ...fresh(o), ...out[i].patch }));
   if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(model.lastAdded);
@@ -70,7 +72,7 @@ function twin(axis) {
 async function arrayDialog() {
   const list = need();
   if (!list) return;
-  const b = boxOf(list),
+  const b = exactBox(list),
     known = resolve(model.parameters).values,
     read = (v) => {
       const n = evaluate(parseExpression(v), known);
@@ -91,7 +93,7 @@ async function arrayDialog() {
       'Array',
       [
         { name: 'count', label: 'How many in total', value: 3 },
-        { name: 'x', label: 'Step in X (studs)', value: b.x2 - b.x },
+        { name: 'x', label: 'Step in X (studs)', value: Math.ceil(b.x2 - b.x) },
         { name: 'y', label: 'Step in Y (plates)', value: 0 },
         { name: 'z', label: 'Step in Z (studs)', value: 0 },
         { name: 'link', label: 'Keep linked to the source', type: 'checkbox', value: false },
@@ -116,43 +118,48 @@ async function arrayDialog() {
     }
   } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(model.lastAdded);
 }
+// A step as it was typed or read, in studs and plates, as moved() takes it: half a stud is the least there is.
+const typed = ({ x = 0, y = 0, z = 0 }) => ({ X: 2 * x, y, Z: 2 * z });
+const AXES = [
+  ['x', 'stud', 0.5],
+  ['y', 'plate', 1],
+  ['z', 'stud', 0.5],
+];
 // Typed positions move the whole selection so its corner lands on the value.
 export function typeField(axis) {
   const list = need(),
     zone = hud.zones.find((z) => z.id === 'field:' + axis);
   if (!list || !zone) return;
-  const now = boxOf(list)[axis];
+  const now = exactBox(list)[axis];
   inlineInput(zone, now, (text) => {
     let to;
     try {
-      to = parseNumber(text, now, axis === 'y' ? 'plate' : 'stud');
+      to = parseNumber(text, now, ...AXES.find(([a]) => a === axis).slice(1));
     } catch (e) {
       return e.message;
     }
     if (to === now) return null;
-    const err = model.batch({ update: moved(list, { [axis]: to - now }) }, `Move ${plural(list.length)}`);
+    const err = model.batch({ update: moved(list, typed({ [axis]: to - now })) }, `Move ${plural(list.length)}`);
     if (err) return err;
     clickSound();
     return null;
   });
 }
-// The same for all three axes at once, in a form: the touch layouts have no panel with numbers to click.
-async function positionDialog() {
+// The same for all three axes at once, in a form: the touch layouts have no panel with numbers to click. With `by` it asks
+// how far to go and not where to. Both go there in one step, which is the way to a spot half a stud off along x and along
+// z where half of the way is no place for the pieces.
+async function positionDialog(by = false) {
   const list = need();
   if (!list) return;
-  const now = boxOf(list),
-    read = (v) => {
-      const by = {};
-      for (const [axis, unit] of [
-        ['x', 'stud'],
-        ['y', 'plate'],
-        ['z', 'stud'],
-      ])
-        by[axis] = parseNumber(v[axis], now[axis], unit) - now[axis];
-      return by;
-    },
+  const now = by ? { x: 0, y: 0, z: 0 } : exactBox(list),
+    read = (v) =>
+      typed(
+        Object.fromEntries(
+          AXES.map(([axis, unit, step]) => [axis, parseNumber(v[axis], now[axis], unit, step) - now[axis]]),
+        ),
+      ),
     values = await askFields(
-      'Position',
+      by ? 'Move by' : 'Position',
       [
         { name: 'x', label: 'X (studs)', value: now.x },
         { name: 'y', label: 'Y (plates)', value: now.y },
@@ -167,8 +174,8 @@ async function positionDialog() {
       },
     );
   if (!values) return;
-  const by = read(values);
-  if (by.x || by.y || by.z) edit({ update: moved(list, by) }, `Move ${plural(list.length)}`);
+  const step = read(values);
+  if (step.X || step.y || step.Z) edit({ update: moved(list, step) }, `Move ${plural(list.length)}`);
 }
 // Locks pieces or takes their locks off, as one step. Copies of a pattern have no lock of their own: they are held by
 // their source, so a selection with both locks the source.
@@ -199,6 +206,7 @@ export function transformAction(how) {
   else if (verb === 'dup') copySel();
   else if (verb === 'array') arrayDialog();
   else if (verb === 'position') positionDialog();
+  else if (verb === 'moveby') positionDialog(true);
   else if (verb === 'delete') {
     const list = need();
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))

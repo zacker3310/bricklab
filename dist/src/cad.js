@@ -50,10 +50,17 @@ export const moved = (list, { x = 0, y = 0, z = 0, X = 0, Z = 0 }) =>
       patch: offset({ x: Math.floor(toX / 2), y: b.y + y, z: Math.floor(toZ / 2) }, b, toX & 1, toZ & 1),
     };
   });
+// The patch that puts a piece at a spot, as the solver names one: without an offset the spot is on whole studs.
+export const putAt = (b, { x, y, z, r, dx, dz }) => offset({ x, y, z, r }, b, half(dx), half(dz));
 // One quarter turn about the lattice point (px,pz). A piece's new corner comes from its old far edge, as the scene turns it,
-// and its two offsets change places.
-const quarter = (b, px = 0, pz = 0) =>
-  offset({ x: px + b.z - pz, z: pz + px - bounds(b).x2, r: (b.r + 1) % 4 }, b, half(b.dz), half(b.dx));
+// and its two offsets change places. It counts in half studs: a pivot that went along with pieces that moved by a half is
+// half a stud off on one axis alone.
+const quarter = (b, px = 0, pz = 0) => {
+  const a = bounds(b),
+    X = 2 * (px - pz) + a.Z,
+    Z = 2 * (pz + px) - a.X2;
+  return offset({ x: Math.floor(X / 2), z: Math.floor(Z / 2), r: (b.r + 1) % 4 }, b, X & 1, Z & 1);
+};
 // Turns a group a quarter turn in place. The box keeps its corner when its sides are the same parity, and otherwise moves by
 // the truncated half-difference, so the offsets of two turns cancel and four turns always come home with no drift.
 // With a pivot, as pivotAt gives them, the group swings about that point instead.

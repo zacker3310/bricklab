@@ -10,12 +10,13 @@ import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
 import { plateDialog, plateHeight } from './plate.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
+// Where the window is too low for them a card has its text under the switch, and in one that is wide the three stand beside
+// each other. The last way is without the text.
 export function settingsLayout(mw) {
   const s = this.s,
     size = this.w < 500 ? 12 : 13,
-    noteSize = this.w < 500 ? 11 : 13,
-    toggle = 84;
-  const rows = [
+    noteSize = this.w < 500 ? 11 : 13;
+  const cards = [
     [
       'gravity',
       'Gravity',
@@ -25,23 +26,42 @@ export function settingsLayout(mw) {
         : 'Pieces stay wherever you put them, even in mid-air.',
     ],
     ['sound', 'Brick sounds', s.sound, 'A soft click when you place, paint or remove a piece.'],
-  ].map(([id, label, on, about]) => {
-    const lines = this.lines(about, mw - 72 - toggle - 16, size);
-    return { id, label, on, lines, height: Math.max(96, 62 + (lines.length - 1) * size * 1.45 + 20) };
-  });
+    [
+      'half',
+      'Half steps',
+      s.half,
+      s.half
+        ? 'Pieces you move or place go by half a stud.'
+        : 'Pieces go by whole studs. Only a jumper puts them half a stud off.',
+    ],
+  ];
   const note = this.lines(
     `Turning gravity on drops floating pieces into place. Undo brings them back. Settings are saved in this browser. Drawing with ${s.backend || '…'}.${s.rendererNote ? ' ' + s.rendererNote : ''}`,
     mw - 48,
     noteSize,
   );
-  return {
-    rows,
-    note,
-    size,
-    noteSize,
-    toggle,
-    height: 84 + rows.reduce((t, r) => t + r.height + 12, 0) + note.length * noteSize * 1.45 + 30,
+  const layout = (across, low, words = true) => {
+    const wide = (mw - 40 - (across - 1) * 8) / across,
+      toggle = across > 1 ? 52 : 84,
+      gap = low ? 6 : 12,
+      rows = cards.map(([id, label, on, about], i) => {
+        const lines = words ? this.lines(about, low ? wide - 24 : mw - 72 - toggle - 16, size) : [],
+          under = Math.max(0, lines.length - 1) * size * (low ? 1.35 : 1.45),
+          height = low ? (lines.length ? 70 : 54) + under : Math.max(96, 82 + under);
+        return { id, label, on, lines, x: 20 + (i % across) * (wide + 8), y: 0, w: wide, height };
+      }),
+      highest = Math.max(...rows.map((row) => row.height));
+    let y = low ? 66 : 84;
+    rows.forEach((row, i) => {
+      row.y = y;
+      if (across > 1) row.height = highest;
+      if ((i + 1) % across === 0) y += row.height + gap;
+    });
+    const height = y + note.length * noteSize * 1.45 + (low ? 18 : 30);
+    return { rows, note, size, noteSize, toggle, low, foot: y, height };
   };
+  const ways = [layout(1, false), layout(1, true), ...(mw < 500 ? [] : [layout(3, true)]), layout(1, true, false)];
+  return ways.find((way) => way.height <= this.h - 32) || ways.at(-2);
 }
 // What Check says about each finding, set for a finger: the heading beside Show, and under the two of them why it matters
 // and what to do about it. A card is as high as the longest finding needs, so every page holds the same number of them.
@@ -216,19 +236,23 @@ export function modal(type) {
     this.button('parts:csv', 'Download CSV', x + left, y + mh - 56, mw - 24 - left, touch ? 44 : 40, { small: true });
   }
   if (type === 'settings') {
-    const { rows, note, size, noteSize, toggle } = this.settingsLayout(mw),
-      th = touch ? 44 : 36;
-    let yy = y + 84;
-    for (const { id, label, on, lines, height } of rows) {
-      this.rr(x + 20, yy, mw - 40, height, 12, '#253644', null, { role: 'card' });
-      this.text(label, x + 36, yy + 26, 16, C.text, 650);
-      lines.forEach((line, i) => this.text(line, x + 36, yy + 52 + i * size * 1.45, size, C.muted));
-      this.button(id, on ? 'On' : 'Off', x + mw - 36 - toggle, yy + (height - th) / 2, toggle, th, {
+    const { rows, note, size, noteSize, toggle, low, foot } = this.settingsLayout(mw),
+      th = touch ? 44 : 36,
+      inset = low ? 12 : 16;
+    for (const { id, label, on, lines, x: left, y: down, w: wide, height } of rows) {
+      const xx = x + left,
+        yy = y + down,
+        room = wide - 2 * inset - toggle - 6;
+      this.rr(xx, yy, wide, height, 12, '#253644', null, { role: 'card' });
+      this.text(label, xx + inset, yy + 26, this.fit(label, room, 16, 650), C.text, 650);
+      lines.forEach((line, i) =>
+        this.text(line, xx + inset, yy + (low ? 60 : 52) + i * size * (low ? 1.35 : 1.45), size, C.muted),
+      );
+      this.button(id, on ? 'On' : 'Off', xx + wide - inset - toggle, yy + (low ? 5 : (height - th) / 2), toggle, th, {
         active: on,
         aria: `${label}: ${on ? 'on' : 'off'}`,
       });
-      yy += height + 12;
     }
-    note.forEach((line, i) => this.text(line, x + 24, yy + 14 + i * noteSize * 1.45, noteSize, C.muted));
+    note.forEach((line, i) => this.text(line, x + 24, y + foot + 14 + i * noteSize * 1.45, noteSize, C.muted));
   }
 }

@@ -48,12 +48,14 @@ export function restore() {
 export function saveSettings() {
   settings.gravity = model.gravity;
   settings.sound = state.sound;
+  settings.half = state.half;
   settings.coach = state.coach;
-  // The tip is only written down once it has gone.
-  const { coach, ...kept } = settings;
+  // The tip is only written down once it has gone, and half steps while they are on.
+  const { coach, half, ...rest } = settings,
+    kept = { ...rest, ...(half && { half }), ...(!coach && { coach }) };
   keeper.makeRoom(() => {
     try {
-      localStorage.setItem(SETTINGS, JSON.stringify(coach ? kept : settings));
+      localStorage.setItem(SETTINGS, JSON.stringify(kept));
       return true;
     } catch (err) {
       console.warn('[Bricklab] Settings could not be saved', err);

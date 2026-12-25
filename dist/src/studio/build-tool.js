@@ -1,6 +1,7 @@
 // Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
 // plain click does with each tool.
 import { LIMIT, LIMIT_REACHED } from '../model.js';
+import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
 import { model, session, state, hud, world } from './stage.js';
 import { armed } from '../wheel.js';
@@ -22,14 +23,7 @@ function dropCarried() {
   session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
   if (!session.candidate) return;
   const err =
-    c.mode === 'move'
-      ? model.update(c.id, {
-          x: session.candidate.x,
-          y: session.candidate.y,
-          z: session.candidate.z,
-          r: session.candidate.r,
-        })
-      : model.add(session.candidate);
+    c.mode === 'move' ? model.update(c.id, putAt(brickOf(c.id), session.candidate)) : model.add(session.candidate);
   if (err) {
     toast(err);
     return;
@@ -58,6 +52,7 @@ export function makeCandidate(x, y) {
       ignore,
       offset: session.heightOffset,
       raw: session.noSnap,
+      half: state.half,
     },
     found = chosen(asked, solve(model, asked));
   lastSolve = found;

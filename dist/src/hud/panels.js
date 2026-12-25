@@ -4,7 +4,7 @@
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
-import { boxOf, measure, STUD_MM, PLATE_MM } from '../cad.js';
+import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
@@ -14,7 +14,8 @@ import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, 
 export function hint() {
   const s = this.s,
     slot = this.hover?.startsWith('slot:') ? SLOTS.find((x) => 'slot:' + x.id === this.hover) : null,
-    b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id);
+    b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id),
+    halves = s.half ? '  ·  Half steps on' : '';
   if (s.drag?.note) return s.drag.note;
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
@@ -26,11 +27,11 @@ export function hint() {
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
   if (s.tool === 'transform' && !s.wheel)
     return s.sel.length
-      ? `Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ${shortcut('K')} commands`
+      ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  Shift-drag a box  ·  ${shortcut('K')} commands`
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
-    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}`;
+    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
   }
   if (slot && b) {
     const why = blockedSlots(s.model, b)[slot.id];
@@ -43,8 +44,8 @@ export function hint() {
   if (s.sticky) return `${stickyLabel(s.sticky)} each piece you click  ·  Esc stops`;
   return s.tool === 'build'
     ? s.snapWhy
-      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}`
-      : 'Click to place  ·  Right-click a piece for actions  ·  R to rotate'
+      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}${halves}`
+      : `Click to place  ·  Right-click a piece for actions  ·  R to rotate${halves}`
     : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
 }
 export function selected() {
@@ -56,7 +57,7 @@ export function inspector() {
   const s = this.s,
     list = this.selected();
   if (!list.length) return;
-  const box = boxOf(list),
+  const box = exactBox(list),
     w = this.w,
     pw = 212,
     x = w - pw - 72,
@@ -86,8 +87,9 @@ export function inspector() {
     ['y', 'Y', box.y, 'plates'],
     ['z', 'Z', box.z, 'studs'],
   ].forEach(([a, label, v, unit]) => {
+    const by = s.half && a !== 'y' ? 'half a stud' : 'one';
     this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
-    this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down one` });
+    this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
     this.field(
       'field:' + a,
       v,
@@ -97,7 +99,7 @@ export function inspector() {
       rh,
       `${label} position in ${unit}. Click to type.`,
     );
-    this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up one` });
+    this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
     y += rh + 4;
   });
   const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
@@ -181,11 +183,12 @@ export function transformBar() {
     y0 = this.dockY - height - (land ? 4 : 6) + 6;
   if (more) acts.push(['edit:more', 'More', MORE_BUTTON]);
   this.rr(left, y0 - 6, width, height, 16, '#172330f5', null);
-  nudges.forEach(([a, d, label], i) =>
-    this.button(`xf:nudge:${a}:${d}`, label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
-      aria: `Move ${a.toUpperCase()} by ${d}`,
-    }),
-  );
+  nudges.forEach(([a, d, label], i) => {
+    const half = s.half && a !== 'y';
+    this.button(`xf:nudge:${a}:${d}`, half ? `${label}½` : label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
+      aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
+    });
+  });
   acts.forEach(([id, label, options], i) =>
     this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,

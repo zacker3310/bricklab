@@ -47,6 +47,8 @@ export const CATALOG = {
     ['t22', 'Tile 2 × 2', 2, 2],
     ['t24', 'Tile 2 × 4', 4, 2],
     ['tr22', 'Tile 2 × 2 round', 2, 2],
+    ['j12', 'Jumper plate 1 × 2', 2, 1],
+    ['j22', 'Jumper plate 2 × 2', 2, 2],
   ],
   Slopes: [
     ['s12', 'Slope 1 × 2', 1, 2],

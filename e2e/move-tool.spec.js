@@ -837,8 +837,10 @@ test('a typed value that lands between grid positions is refused with a message 
   await clickPiece(studio, a);
   const before = await studio.diag();
   const refusals = [
-    ['x', '2.5', 'Positions are whole studs; 2.5 lands between them'],
-    ['x', '10mm', 'Positions are whole studs; 10mm lands between them'],
+    ['x', '2.25', 'Positions are whole or half studs; 2.25 lands between them'],
+    ['x', '2.5', 'Half a stud off, it cannot stand on the plate'],
+    ['x', '10mm', 'Positions are whole or half studs; 10mm lands between them'],
+    ['y', '0.5', 'Positions are whole plates; 0.5 lands between them'],
     ['y', '1 stud', 'Positions are whole plates; 1 stud lands between them'],
     ['z', 'far', 'Enter a number, like 4, +2, 24mm or 3 plates'],
   ];

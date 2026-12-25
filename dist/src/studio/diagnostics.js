@@ -1,5 +1,5 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
-import { lockedIds } from '../model.js';
+import { lockedIds, offsetsOf } from '../model.js';
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
@@ -98,6 +98,7 @@ export function exposeDiagnostics() {
       y: state.aim.y,
       z: state.aim.z,
       r: state.aim.r,
+      ...offsetsOf(state.aim),
       ok: state.aim.ok,
       sx: Math.round(state.aim.screen?.x),
       sy: Math.round(state.aim.screen?.y),

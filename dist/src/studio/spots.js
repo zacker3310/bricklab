@@ -10,8 +10,8 @@ import { model, session, state } from './stage.js';
 // What the solver was last asked about the piece in hand, and what it said.
 let last = null;
 const keyOf = (asked, found) => {
-  const { part, r, color, ignore, offset, raw } = asked;
-  return JSON.stringify([part, r, color, ignore, offset, raw, found.spot, model.revision]);
+  const { part, r, color, ignore, offset, raw, half } = asked;
+  return JSON.stringify([part, r, color, ignore, offset, raw, half, found.spot, model.revision]);
 };
 // The spots there are now. A full build takes no new piece anywhere, and the piece that was pointed at may be gone.
 function find(asked) {
@@ -25,7 +25,7 @@ export function chosen(asked, found) {
   if (session.pick?.key !== last.key) session.pick = null;
   return session.pick ? session.pick.list[session.pick.i] : found;
 }
-const sameSpot = (a, b) => ['x', 'y', 'z', 'r'].every((k) => a[k] === b[k]);
+const sameSpot = (a, b) => ['x', 'y', 'z', 'r', 'dx', 'dz'].every((k) => a[k] === b[k]);
 // Goes on to the next spot under the pointer. Answers whether there was one.
 export function nextUnderPointer() {
   if (!session.candidate || !last) return false;
@@ -48,11 +48,12 @@ export function spotReport() {
 // The spots round a ghost: worked out afresh when the piece, its turn or the build is another than they were found for.
 // `asked` is what the solver was asked when the ghost was aimed.
 export function spotsFor(asked, { part, r, spots, found }) {
-  const key = JSON.stringify([part, asked.r, model.revision]);
+  const { half } = state,
+    key = JSON.stringify([part, asked.r, half, model.revision]);
   if (spots && found === key) return { spots, found };
   return {
     found: key,
-    spots: find({ ...asked, part }).map((s) => s.spot),
+    spots: find({ ...asked, part, half }).map((s) => s.spot),
   };
 }
 // What the solver was asked last.

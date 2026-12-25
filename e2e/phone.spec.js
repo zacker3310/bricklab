@@ -931,7 +931,7 @@ test.describe('menu and dialogs', () => {
       zones: () => ['close', 'lib:tab:builds', 'lib:tab:new', 'lib:tab:trash', 'lib:open:plate', 'lib:more:plate'],
     },
     { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
-    { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound'] },
+    { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
     { entry: 'help', name: 'Help', zones: () => ['close'] },
     {
       entry: 'check',

@@ -1,7 +1,7 @@
 // The pieces that are picked out: the one the wheel is open on, the Move tool's selection, the piece in hand and the two
 // being measured, with the outline, gizmo and line that show them in the scene.
-import { UNIT, lockedIds } from '../model.js';
-import { boxOf } from '../cad.js';
+import { UNIT, bounds, lockedIds } from '../model.js';
+import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
@@ -54,7 +54,7 @@ export function showSelection() {
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
-      const q = boxOf([o]);
+      const q = exactBox([o]);
       return { x: (q.x + q.x2) / 2, y: ((q.y + q.y2) / 2) * UNIT, z: (q.z + q.z2) / 2 };
     };
     world.line(mid(a), mid(c));
@@ -62,7 +62,7 @@ export function showSelection() {
 }
 // Where the Move tool's handles stand: on the pivot, or in the middle of the pieces, and always half way up them.
 export function gizmoPoint(list, pivot = state.pivot) {
-  const b = boxOf(list);
+  const b = exactBox(list);
   return { x: pivot?.x ?? (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: pivot?.z ?? (b.z + b.z2) / 2 };
 }
 // The selected pieces as they stood when they were last looked at, while there is a pivot.
@@ -70,12 +70,16 @@ let standing = [];
 // The pivot after the pieces `before` have become `after`. It goes along when all of them were moved together, and not
 // when they were turned.
 export function pivotMoved(before, after) {
-  const { pivot } = state,
-    [dx, dz] = after[0] && before[0] ? [after[0].x - before[0].x, after[0].z - before[0].z] : [0, 0],
+  const { pivot } = state;
+  if (!pivot) return pivot;
+  const from = before.map((b) => bounds(b)),
+    to = after.map((b) => b && bounds(b)),
+    // How far the first of them went, in half studs.
+    [X, Z] = from[0] && to[0] ? [to[0].X - from[0].X, to[0].Z - from[0].Z] : [0, 0],
     together = before.every(
-      (b, i) => after[i] && after[i].r === b.r && after[i].x - b.x === dx && after[i].z - b.z === dz,
+      (b, i) => after[i] && after[i].r === b.r && to[i].X - from[i].X === X && to[i].Z - from[i].Z === Z,
     );
-  return pivot && together ? { x: pivot.x + dx, z: pivot.z + dz } : pivot;
+  return together ? { x: pivot.x + X / 2, z: pivot.z + Z / 2 } : pivot;
 }
 // Called after every edit, so undo and redo take the pivot back and forth as well.
 export function followPivot() {

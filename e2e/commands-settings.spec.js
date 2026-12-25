@@ -43,6 +43,7 @@ const COMMANDS = [
   ['Copy selection', 'MOD+D'],
   ['Array selection…', ''],
   ['Set position…', ''],
+  ['Move selection by…', ''],
   ['Group selection', 'MOD+G'],
   ['Ungroup', 'MOD+Shift+G'],
   ['Lock selection', 'L'],
@@ -100,6 +101,7 @@ const COMMANDS = [
   ['Export as a 3D model', ''],
   ['Save a snapshot', ''],
   ['Workshop settings', ''],
+  ['Half steps on or off', ''],
   ['Help', 'H'],
 ];
 const NAMES = COMMANDS.map(([name]) => name);
@@ -426,7 +428,7 @@ test('Enter on Workshop settings opens them', async ({ studio }) => {
   await run(studio, 'workshop', 'Workshop settings');
   const d = await studio.diag();
   expect(d.modal).toBe('settings');
-  expect(zoneIds(d)).toEqual(['close', 'gravity', 'sound']);
+  expect(zoneIds(d)).toEqual(['close', 'gravity', 'sound', 'half']);
   const said = await settingsRead(studio);
   expect(said.gravity).toEqual(GRAVITY_OFF);
   expect(said.sound).toEqual(SOUND_ON);
@@ -588,7 +590,7 @@ test('gravity on drops floating pieces as one step, and undo brings back the pie
 }) => {
   await studio.open({ project: FLOATING });
   expect(await savedSettings(studio)).toBeNull();
-  expect(zoneIds(await openSettings(studio))).toEqual(['close', 'gravity', 'sound']);
+  expect(zoneIds(await openSettings(studio))).toEqual(['close', 'gravity', 'sound', 'half']);
   expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
   await expect.poll(() => lit(studio, 'gravity')).toBe(false);
   await expect.poll(() => lit(studio, 'sound')).toBe(true);

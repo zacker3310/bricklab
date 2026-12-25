@@ -625,6 +625,34 @@ test('glTF: a piece stands half a stud on', () => {
   assert.deepEqual([half[0] - whole[0], half[1] - whole[1], half[2] - whole[2]], [0.5, 0, 0.5]);
 });
 
+// ---- What the hand does with them
+
+test('a pivot that went half a stud along with its pieces turns them as it did before', () => {
+  const list = [at('b24', 0, 0, 0), at('b11', 4, 0, 1, X)],
+    pivot = { x: 2, z: 3 },
+    along = cad.moved(list, { X: 1 }).map((p, i) => ({ ...list[i], ...p.patch })),
+    turn = (of, about) => cad.rotated(of, about).map((p, i) => exact({ ...of[i], ...p.patch }));
+  assert.deepEqual(
+    turn(along, { x: 2.5, z: 3 }),
+    turn(list, pivot).map(([X1, X2, ...rest]) => [X1 + 1, X2 + 1, ...rest]),
+  );
+});
+test('a twin made at the exact side of a piece stands against it, half a stud off or not', () => {
+  const one = at('b12', 0, 0, 0, X),
+    { x2 } = cad.exactBox([one]),
+    [{ patch }] = cad.mirrored([one], 'x', { plane: x2 }),
+    twin = exact({ ...one, ...patch });
+  assert.equal(x2, 2.5);
+  assert.deepEqual(twin.slice(0, 2), [5, 9]);
+});
+test('a piece put at a spot takes the offsets of the spot, and loses its own where that has none', () => {
+  const on = at('b11', 0, 0, 0),
+    off = at('b11', 0, 0, 0, XZ);
+  assert.deepEqual(cad.putAt(on, { x: 1, y: 2, z: 3, r: 1 }), { x: 1, y: 2, z: 3, r: 1 });
+  assert.deepEqual(cad.putAt(on, { x: 1, y: 2, z: 3, r: 1, dz: 10 }), { x: 1, y: 2, z: 3, r: 1, dz: 10 });
+  assert.deepEqual(cad.putAt(off, { x: 1, y: 2, z: 3, r: 1, dx: 10 }), { x: 1, y: 2, z: 3, r: 1, dx: 10, dz: 0 });
+});
+
 // ---- Where the solver puts a piece
 
 const ask = (m, part, x, z, more = {}) =>
