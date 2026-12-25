@@ -4,10 +4,10 @@ The author ran no browser test and no CI. Every number of seconds below is from 
 
 ## What was run
 
-On this Mac, at `f916797` (the last commit that changes code), Playwright 1.66.1:
+On this Mac, at `3014cee` (the last commit that changes code), Playwright 1.66.1:
 
-- `npm run check`: exit 0. ESLint and Prettier clean, 61 tests pass, 38 of them in `tools/shards.test.mjs`.
-- `npm test`: 226 pass, and 226 pass again in a copy of the tree with no `node_modules`.
+- `npm run check`: exit 0. ESLint and Prettier clean, 65 tests pass, 42 of them in `tools/shards.test.mjs`.
+- `npm test`: 226 pass. At `f916797` 226 also passed in a copy of the tree with no `node_modules`.
 - `git diff origin/main...HEAD -- dist`: prints nothing.
 - `node tools/shards.mjs record` on the sixteen downloaded reports: `450 tests, 4815.6 s, from 16 reports`, the same bytes
   as the committed `e2e/durations.json`. (The reports add up to 4,815.0 s; the rest is rounding to a tenth.)
@@ -64,6 +64,36 @@ where the unbroken copy passes all 38 tests. The counts are from the second time
 The one that got past: the proof taken out of `plan` while the dealing was right. "plan makes that proof on its own
 lists" was written for it (a file whose name holds a line break gets past the refusals) and fails without the proof.
 
+## After the review
+
+The review found no way for a test to go unrun with every shard green. What it did find, each shown by a failing test
+before it was mended (the last CI row by planting it, since the job itself was right):
+
+| Found | Mended |
+|---|---|
+| a test declared by a function in another file is planned, and no line selects it | `plan` refuses it, naming that file |
+| a retry passes `check`, "each once" | `check` counts results, not tests |
+| `check` passes a test that was interrupted | it does not count as run |
+| after `plan` refuses, the upload fails too | it is skipped when the tests never started |
+| the CI test missed `continue-on-error` on the job, an `exclude`, and a gate step of `true` | it reads both jobs whole |
+
+Running Playwright for the third row showed a second case: 1.66.1 reports the test a global time limit stops, and the
+tests after a failure in a serial block, as skipped though expected to pass. `check` takes those as not run, by the rule
+Playwright's own summary uses for "did not run".
+
+Seen on throwaway suites that use no browser: a flaky test, run exit 0, `check` exit 1; a global time limit and
+`--max-failures`, run exit 1, `check` exit 1 with the name; skip, fixme and an expected failure, both exit 0.
+
+18 changes that undo these, or that CI must not have, were made one at a time to a private copy, and all failed a test.
+The project left out of the key failed both real-suite tests, which the reviewer had not seen fail.
+
+Not acted on:
+
+- `check` still passes a shard whose test failed, or whose report has an error at the top. It says what ran; Playwright
+  exits 1 for both, and CI does not reach `check` then. Failing on them would report one red twice.
+- Twenty shards with `test` and `lint` are 22 jobs. If the account may run only 20 at a time, two wait for the first to
+  end. The spec fixes twenty. Eighteen would be planned at 269.0 s the heaviest against 241.4 s.
+
 ## Awkward names, asked of Playwright
 
 A throwaway project in the shape of the real config, whose tests use no browser, planned over twenty shards. Each list
@@ -91,12 +121,14 @@ are in the other lists, and it refuses a suite of none.
 
 ## Decisions
 
-- Two refusals the spec does not name: a line break in a title, and a test named as the describe block beside it.
+- Three refusals the spec does not name: a line break in a title, a test named as the describe block beside it, and a
+  test declared in another file.
 - `plan` also refuses when a spec file does not load, because Playwright's list is then empty.
 - Playwright writes its list to a file, not to stdout, where anything a spec file prints would land in front of it.
 - After a red test step the check is skipped: the job is red already. The upload comes after the check and runs unless
-  the run was cancelled, so a failed upload cannot take the check with it.
-- A skipped test counts as run, since the report holds a skipped result for it. One with no result does not.
+  the run was cancelled or the tests never started, so a failed upload cannot take the check with it.
+- A skipped test counts as run, since the report holds a skipped result for it. One with no result does not, nor one
+  reported as skipped that was expected to pass.
 - No script entry in `package.json`: CI and the docs call `node tools/shards.mjs`.
 - A `›` in a file's name is not refused. Playwright would not find that test and `check` would fail the shard.
 

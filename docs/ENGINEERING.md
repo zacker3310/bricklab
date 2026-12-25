@@ -63,8 +63,9 @@ What this promises is narrow: every test Playwright lists is in exactly one list
 exactly its list is red. It does not promise that the machines finish together, since a test takes what it takes on
 the day. It does not plan every suite: `plan` stops, naming the tests, when a spec file does not load or when a line of
 a list file could not name a test (two tests with the same file, describe blocks and title; a title with `›` or a line
-break in it, or white space at either end; a test named as the describe block beside it), and all twenty jobs are red
-until that is put right. And it keeps nothing together: tests of one file run on several machines, which is how
+break in it, or white space at either end; a test named as the describe block beside it; a test declared by a function
+in another file, so a helper may hold a test's body but not its `test()` call), and all twenty jobs are red until that
+is put right. And it keeps nothing together: tests of one file run on several machines, which is how
 `fullyParallel` already ran them, so a `serial` block, of which there are none, would be dealt out test by test.
 
 ## Capability matrix
