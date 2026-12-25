@@ -14,7 +14,8 @@ $ playwright, macOS: wheel, library                                      110 pas
 $ playwright, macOS: shadow, render-cost, webmcp, tree, pick             all passed; render-growth 7 passed on new pictures
 $ playwright, Linux, the whole suite on 6 machines (commit 1846c00)
   4 machines ended: 764 passed, 7 failed. Two were cut off at 40 minutes, and what they had left ran again:
-$ playwright, Linux, the rest (commit d086f51): 174 passed, 14 skipped, and one machine with new pictures to record
+$ playwright, Linux, the rest (commit d086f51): 208 passed, 20 skipped, 5 failed: render-growth, whose pictures show
+  the panel. Its macOS pictures are recorded, and differ from the old ones only inside the panel
 ```
 
 The unit failure is expected: `dist/sw.js` belongs to the integrator. In a throwaway copy with `src/hud/catalog.js` and
