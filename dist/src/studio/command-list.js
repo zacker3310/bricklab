@@ -38,6 +38,7 @@ export function defineCommands() {
     ['edit:lasso', 'Select by drawing a loop', 'J', 'lasso'],
     ['edit:pivot', 'Set or clear the pivot', 'N', 'turn centre'],
     ['edit:pivot:at', 'Type the pivot…', '', 'turn centre x z'],
+    ['pieces', 'Search pieces…', '/', 'find catalog brick'],
     ['aim:next', 'Next spot for the piece in hand', 'Tab', 'cycle alternative'],
     ['design', 'Parameters and patterns', '', 'design parametric linked feature history timeline'],
     ['check', 'Check the build', '', 'validate diagnostics floating weak'],

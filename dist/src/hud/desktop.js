@@ -65,7 +65,9 @@ function catalog() {
     end = (box) => box.x + box.w;
   this.rr(panel.x, panel.y, panel.w, panel.h, 16, '#172330f2');
   this.text('PIECES', headings.pieces.x, middle(headings.pieces), 12, C.muted, 700);
-  this.text(`${pieces.length} shapes`, end(headings.pieces), middle(headings.pieces), 12, C.muted, 400, 'right');
+  this.button('pieces', 'Search pieces', end(headings.pieces) - 106, headings.pieces.y, 110, headings.pieces.h, {
+    small: true,
+  });
   tabs(this, layout.tabs, open);
   tiles(this, pieces, layout, open, {
     most: 14,

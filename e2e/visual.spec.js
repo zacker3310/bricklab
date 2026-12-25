@@ -55,7 +55,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces }) => [
   saved,
   ...['Commands', 'Design', 'Steps', 'Parts', check, 'My builds', 'Export', 'Snapshot'],
   'PIECES',
-  '10 shapes',
+  'Search pieces',
   ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links'],
   ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6'],
   'COLOUR',
@@ -76,9 +76,9 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces }) => [
   '?',
 ];
 
-// The face of the catalog panel, in the gap between its heading and its count of shapes. The desktop project draws
+// The face of the catalog panel, in the gap between its heading and its search button. The desktop project draws
 // the panel in the same place every time.
-const PANEL = spot('the catalog panel', 138, 114);
+const PANEL = spot('the catalog panel', 112, 114);
 
 test('the empty plate at the home view matches its picture', async ({ studio }) => {
   await studio.open();
@@ -309,7 +309,7 @@ for (const [platform, undo, palette] of [
     await studio.until((d) => d.modal === 'help', 'H to open Help');
     const said = await labels(studio);
     expect(said).toContain(undo);
-    expect(said).toContain(`M measures two pieces · ${palette} searches every command`);
+    expect(said).toContain(`M measures · / finds a piece · ${palette} finds a command`);
   });
 }
 
@@ -387,7 +387,7 @@ test('the canvas tells a screen reader the keys and the gestures that the studio
   await studio.open();
   const label = await studio.page.locator('#hud').getAttribute('aria-label');
   expect(label).toBe(
-    'Bricklab workshop. B build, V select, W move, M measure, R rotate. ' +
+    'Bricklab workshop. B build, V select, W move, M measure, R rotate, / search pieces. ' +
       'Drag to pan, right-drag to orbit, scroll to zoom. H for help.',
   );
   // The studio calls the Move tool `transform`.

@@ -44,7 +44,7 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
   const d = await still(studio, [
     ...frame(studio),
     'Pieces',
-    '10 shapes',
+    'Search pieces',
     ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links'],
     ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6'],
   ]);
@@ -58,9 +58,10 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
   expect(ids.filter((id) => id.startsWith('color:'))).toHaveLength(12);
   expectView(d.camera, VIEW.home);
   const sheet = zone(d, 'sheet:panel');
+  const find = zone(d, 'pieces');
   const inHand = zone(d, 'part:b24');
   await matches(studio, 'catalog-sheet.png', [
-    spot('the sheet, between its heading and its count', sheet.x + sheet.w / 2, sheet.y + 38),
+    spot('the sheet, between its heading and its search button', find.x - 12, sheet.y + 38),
     spot('the lit tile of the piece in hand, at its corner', inHand.x + 8, inHand.y + 8),
     ...swatches(d),
   ]);

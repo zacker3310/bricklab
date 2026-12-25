@@ -163,7 +163,7 @@ export function sheet() {
       colours: COLORS.length,
       nameWidth: Math.max(...TABS().map((name) => this.textWidth(name, 12, 550))),
     }),
-    { sheet: panel, header, handle } = layout,
+    { sheet: panel, handle, search } = layout,
     open = openPage(this, layout, pieces),
     // On its side the panel runs down to the edge of the screen; upright its lower corners lie under it.
     below = this.mode === 'landscape' ? 0 : 30;
@@ -173,7 +173,7 @@ export function sheet() {
   this.rr(handle.x + (handle.w - bar) / 2, handle.y + 3, bar, 6, 3, '#4d6172', null, { role: 'card' });
   this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', ...handle });
   this.text('Pieces', handle.x, handle.y + 27, this.fit('Pieces', handle.w, 18, 800), C.text, 800);
-  this.text(`${pieces.length} shapes`, header.x + header.w, handle.y + 27, 13, C.muted, 400, 'right');
+  this.button('pieces', 'Search pieces', search.x, search.y, search.w, search.h, { small: true });
   tabs(this, layout.tabs, open);
   tiles(this, pieces, layout, open, {
     most: 11,

@@ -31,7 +31,7 @@ const right = (r) => r.x + r.w,
   over = (a, b) => a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a),
   within = (a, b, slack = 0.01) =>
     a.x >= b.x - slack && a.y >= b.y - slack && right(a) <= right(b) + slack && bottom(a) <= bottom(b) + slack,
-  catalogZones = (hud) => hud.zones.filter((z) => /^(category|part|color|catalog):|^sheet:handle/.test(z.id));
+  catalogZones = (hud) => hud.zones.filter((z) => /^(category|part|color|catalog):|^(sheet:handle|pieces)$/.test(z.id));
 
 // How a part stands in its tile, from its real geometry: the box round it on screen at a scale of 1, turned and placed as
 // studio-ui.js does with the item 'piece'.
@@ -239,4 +239,30 @@ test('the tiles say what they are, and the heading says how many there are', () 
   const hud = drawn(1440, 900, { category: 'Links' });
   for (const p of PARTS.filter((p) => p.group === 'Links'))
     assert.equal(hud.zones.find((z) => z.id === `part:${p.id}`).label, fullName(p));
+});
+
+test('both catalogs have a button that searches the pieces, and the open tab says how many shapes it has', () => {
+  for (const [hud, wide, high] of [
+    [drawn(1440, 900), 90, 30],
+    [drawn(1000, 560), 90, 30],
+    [drawn(390, 844, { coarse: true, sheet: true }), 148, 44],
+    [drawn(568, 320, { coarse: true, sheet: true }), 148, 44],
+  ]) {
+    const button = hud.zones.find((z) => z.id === 'pieces'),
+      say = (name) => hud.zones.find((z) => z.id === `category:${name}`).label;
+    assert.equal(button.label, 'Search pieces');
+    assert.ok(button.w >= wide && button.h >= high, `${button.w} by ${button.h}`);
+    assert.equal(say('Bricks'), 'Bricks, 10 shapes');
+    assert.equal(say('Plates'), 'Plates');
+    assert.ok(!hud.items.some((it) => it.kind === 'text' && / shapes?$/.test(it.str)));
+  }
+  PARTS.push({ ...PARTS[0], id: 'only', group: 'Walls' });
+  GROUPS.push('Walls');
+  try {
+    const hud = drawn(1440, 900, { category: 'Walls' });
+    assert.equal(hud.zones.find((z) => z.id === 'category:Walls').label, 'Walls, 1 shape');
+  } finally {
+    PARTS.pop();
+    GROUPS.pop();
+  }
 });

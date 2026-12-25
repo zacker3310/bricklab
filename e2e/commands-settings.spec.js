@@ -54,6 +54,7 @@ const COMMANDS = [
   ['Select by drawing a loop', 'J'],
   ['Set or clear the pivot', 'N'],
   ['Type the pivot…', ''],
+  ['Search pieces…', '/'],
   ['Next spot for the piece in hand', 'Tab'],
   ['Parameters and patterns', ''],
   ['Check the build', ''],
@@ -238,7 +239,7 @@ const helpOn = (apple) => [
   ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick views', expect.stringMatching(/^F .+ · T top view · X X-ray · Esc cancel$/)],
   ['Precise moves', 'W for Move: handles, arrows or typed values · N sets the turning point'],
-  ['Measure and commands', `M measures two pieces · ${apple ? '⌘K' : 'Ctrl+K'} searches every command`],
+  ['Measure and search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
   ['Keep your work', 'Autosave is local to this browser and device'],
 ];
 

@@ -7,6 +7,7 @@ import { C } from './theme.js';
 
 export const TABS = () => GROUPS;
 export const piecesOf = (tab) => PARTS.filter((p) => p.group === tab);
+const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // How many lines the longest name among these pieces is written on.
 export const linesOf = (pieces) => Math.max(1, ...pieces.map((p) => p.name.split(', ').length));
 
@@ -18,11 +19,14 @@ export function openPage(hud, layout, pieces) {
   hud.catalogPage = { page, pages: layout.pages };
   return (box) => box.page === undefined || box.page === page;
 }
+// The open tab says how many pieces it holds, to those who hear it: the eye sees them.
 export function tabs(hud, boxes, open) {
   TABS().forEach((name, i) => {
     const { x, y, w, h } = boxes[i];
-    if (open(boxes[i]))
-      hud.button('category:' + name, name, x, y, w, h, { active: hud.s.category === name, small: true });
+    if (!open(boxes[i])) return;
+    const active = hud.s.category === name,
+      aria = active ? `${name}, ${shapes(piecesOf(name).length)}` : name;
+    hud.button('category:' + name, name, x, y, w, h, { active, small: true, aria });
   });
 }
 export function colours(hud, boxes, open) {

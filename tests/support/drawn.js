@@ -29,7 +29,15 @@ export const state = (more = {}) => ({
   ...{ sel: [], exact: false, picked: [], tree: { open: new Set(), at: 0 }, visOff: new Set(), measure: [] },
   ...{ steps: null, view: { panel: false, light: 'workshop', xray: false, turntable: false }, findings: [] },
   ...{ page: 0, box: null, drag: null, snapWhy: '', model: new Model(), part: 'b24', color: '#f4c747' },
-  ...{ category: 'Bricks', leaf: null, rotation: 0, tool: 'build', modal: null, wheel: null, carry: null },
+  ...{
+    category: 'Bricks',
+    leaf: null,
+    rotation: 0,
+    tool: 'build',
+    modal: null,
+    wheel: null,
+    carry: null,
+  },
   ...{ sticky: null, aim: null, sheet: false, menu: false, coach: false, saved: '', toast: null, toastUntil: 0 },
   ...more,
 });

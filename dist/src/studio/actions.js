@@ -14,6 +14,7 @@ import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
 import { COMMANDS } from './command-list.js';
+import { searchPieces } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
@@ -26,7 +27,8 @@ export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
-  } else if (libraryAction(id));
+  } else if (id === 'pieces') searchPieces();
+  else if (libraryAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
