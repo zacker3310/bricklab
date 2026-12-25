@@ -14,6 +14,7 @@ export const UNIT = 0.4,
 export const LOW = -SIZE / 2,
   HIGH = SIZE / 2,
   CEILING = 96;
+export const DEFAULT_PLATE = SIZE;
 // What everyone says who has to refuse a piece because the build is full.
 export const LIMIT_REACHED = `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`;
 // Gravity is opt-in: a new workshop lets pieces float until gravity is switched on in Workshop settings.
