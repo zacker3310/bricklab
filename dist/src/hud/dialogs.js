@@ -188,7 +188,7 @@ export function modal(type) {
       pages = Math.max(1, Math.ceil(l.rows.length / per)),
       page = Math.min(s.page, pages - 1);
     this.text(
-      `${plural(l.total, 'piece')} · ${plural(l.unique, 'different part')} · ${plural(l.colours.length, 'colour')}`,
+      `${plural(l.total, 'piece')} · ${plural(l.unique, 'different part')} · ${plural(new Set(l.colours.map((c) => c.hex)).size, 'colour')}`,
       x + 24,
       y + 72,
       this.w < 500 ? 12 : 14,
@@ -200,7 +200,10 @@ export function modal(type) {
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
       this.piece(def, x + 48, yy + 11, Math.min(6, 14 / (def.w + def.d)), r.hex);
       this.text(r.name, x + 78, yy + 20, this.fit(r.name, mw - 260, 14, 600), C.text, 600);
-      this.text(r.colour, x + mw - 150, yy + 20, 12, C.muted);
+      // A finish goes under the colour, because beside it there is no room for one.
+      (r.finish ? r.colour.split(', ') : [r.colour]).forEach((line, k, { length }) =>
+        this.text(line, x + mw - 150, yy + 28 - 8 * length + 16 * k, 12, C.muted),
+      );
       this.text(`× ${r.qty}`, x + mw - 36, yy + 20, 14, C.text, 700, 'right');
     });
     const left = beside && pages > 1 ? 252 : 24;

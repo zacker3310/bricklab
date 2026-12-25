@@ -121,6 +121,7 @@ test('what is wrong with a list is said, and an edit that hands one in changes n
 test('what a file says under "cameras" that cannot be read is kept whole, and saving a view in it is refused', () => {
   for (const cameras of [
     null,
+    '',
     'front',
     { front: view('a') },
     Array.from({ length: 25 }, (_, i) => view(`v${i}`)),

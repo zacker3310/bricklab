@@ -1084,7 +1084,8 @@ export class Model {
     }
     for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
     if (cameras !== this.cameras) {
-      if (this.extra.cameras?.length !== 0 && 'cameras' in this.extra) return { error: FOREIGN_VIEWS };
+      const { cameras: had } = this.extra;
+      if ('cameras' in this.extra && !(Array.isArray(had) && !had.length)) return { error: FOREIGN_VIEWS };
       // A view that is new gets its id here.
       if (Array.isArray(cameras))
         cameras = cameras.map((c) =>
