@@ -26,6 +26,7 @@ Mended after looking: the picture of the largest plate stood out of its card, a 
 ## Older studio
 
 The studio of `16e231e` given what this one writes, through `/Volumes/silver/dev/bricklab/.claude/cad6/lane-34/old.mjs`:
+
 - a link: "This link was made by a newer version of Bricklab. Update to open it."
 - the browser's storage: "A saved build could not be opened here. It is kept in your library, unchanged." Both builds were
   still there, and the new studio then opened the build again on its plate of 64.
@@ -34,12 +35,12 @@ The studio of `16e231e` given what this one writes, through `/Volumes/silver/dev
 
 3,999 pieces at 1440x900, ms, each frame waited for on the card, median of 40 (an edit: of 20), three rounds in turns, load 7:
 
-| | WebGL frame | WebGL, shadows anew | WebGL edit | WebGPU frame | WebGPU, shadows anew | WebGPU edit |
-|---|---|---|---|---|---|---|
-| on 32 | 15.6 to 16.8 | 15.1 to 16.8 | 16.6 to 17.3 | 10.7 to 11.8 | 12.3 to 13.3 | 11.8 to 14.1 |
-| the same on 64 | 15.1 to 17.1 | 15.3 to 16.8 | 16.6 to 16.8 | 8.6 to 12.3 | 11.6 to 12.6 | 11.6 to 13.6 |
-| spread over 64 | 16.6 to 20.4 | 17.1 to 17.9 | 17.3 to 17.6 | 12.2 to 12.9 | 12.6 to 13.8 | 10.3 to 13.8 |
-| spread over the table | 15.1 to 17.0 | 15.0 to 15.8 | 14.8 to 16.5 | 10.5 to 11.8 | 11.1 to 13.3 | 11.8 to 12.0 |
+|                       | WebGL frame  | WebGL, shadows anew | WebGL edit   | WebGPU frame | WebGPU, shadows anew | WebGPU edit  |
+| --------------------- | ------------ | ------------------- | ------------ | ------------ | -------------------- | ------------ |
+| on 32                 | 15.6 to 16.8 | 15.1 to 16.8        | 16.6 to 17.3 | 10.7 to 11.8 | 12.3 to 13.3         | 11.8 to 14.1 |
+| the same on 64        | 15.1 to 17.1 | 15.3 to 16.8        | 16.6 to 16.8 | 8.6 to 12.3  | 11.6 to 12.6         | 11.6 to 13.6 |
+| spread over 64        | 16.6 to 20.4 | 17.1 to 17.9        | 17.3 to 17.6 | 12.2 to 12.9 | 12.6 to 13.8         | 10.3 to 13.8 |
+| spread over the table | 15.1 to 17.0 | 15.0 to 15.8        | 14.8 to 16.5 | 10.5 to 11.8 | 11.1 to 13.3         | 11.8 to 12.0 |
 
 The machine was shared, so differences of a millisecond or two say nothing. The largest plate costs no more than the default
 one with the same build; spread over it a frame took up to 4 ms more on WebGL.
@@ -47,6 +48,7 @@ one with the same build; spread over it a frame took up to 4 ms more on WebGL.
 ## Browsers
 
 Every spec was run on this Mac, two at a time, in parts between the last steps of the work. Of what failed:
+
 - mended in the test, because the studio does what it should: `files` (3 of the new files open further out), `pick` "a town of
   2,000 pieces: as it opens, ..." (both renderers; Home shows a tall build whole), `view` "the View button opens and closes
   it, ..." (the size of the plate is a control), `check-worker` (7; the worker is told the plate), `phone` and `phone-visual`
