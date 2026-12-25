@@ -129,7 +129,7 @@ export async function copyReport() {
   toast(copied ? 'Report copied' : 'This browser did not let the studio copy the report.');
 }
 // For a browser that has no clipboard to offer, or keeps it from the page.
-function copyTheOldWay(text) {
+export function copyTheOldWay(text) {
   const box = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
   box.style.cssText = 'position:fixed;left:-10000px;top:0';
   document.body.append(box);

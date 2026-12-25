@@ -76,6 +76,7 @@ const HOME = [
 const AIM = ['aim:rotate', 'aim:raise', 'aim:lower', 'aim:place', 'aim:next', 'aim:cancel'];
 const MENU = [
   'projects',
+  'lib:share',
   'export',
   'photo',
   'settings',
@@ -953,7 +954,7 @@ test.describe('menu and dialogs', () => {
     }
     const columns = new Set(entries.map((zone) => zone.x));
     if (isLandscape(studio)) {
-      // Eleven entries do not fit one above another on a short screen, so they take two columns under the corner
+      // Twelve entries do not fit one above another on a short screen, so they take two columns under the corner
       // buttons on the right.
       expect(columns.size).toBe(2);
       for (const entry of entries) expect(entry.x).toBeGreaterThan(width / 3);

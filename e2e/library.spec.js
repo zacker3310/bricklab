@@ -286,6 +286,7 @@ for (const { name, use } of DEVICES)
       expect((await studio.diag()).zones.map((z) => z.id).filter((id) => id.startsWith('lib:'))).toEqual([
         'lib:back',
         'lib:rename:plate',
+        'lib:share:plate',
         'lib:file:plate',
       ]);
       const file = await download(studio, () => press(studio, 'lib:file:plate'));

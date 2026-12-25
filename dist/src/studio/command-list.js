@@ -65,6 +65,7 @@ export function defineCommands() {
     ['lib:duplicate', 'Duplicate build'],
     ['lib:keep', 'Save a version', '', 'snapshot history backup'],
     ['lib:versions', 'Versions', '', 'history restore earlier'],
+    ['lib:share', 'Share a link to this build', '', 'copy send url'],
     ['lib:delete', 'Delete build', '', 'bin'],
     ['lib:trash', 'Open the trash', '', 'restore bin'],
     ['import', 'Open a file…', '', 'import ldraw ldr mpd project'],

@@ -1299,6 +1299,11 @@ test('text that is not a link at all is refused', async () => {
   for (const value of notLinks) await refuses(decodeShare(value), 'malformed', String(value).slice(0, 40));
   const newer = await refuses(decodeShare('b2.' + text.slice(3)), 'malformed');
   assert.match(newer.message, /newer version/);
+  assert.equal(newer.newer, true, 'the studio keeps this one in the address, for after an update');
+  for (const value of notLinks) {
+    const { newer, message } = await refuses(decodeShare(value), 'malformed');
+    assert.equal(!!newer, /newer version/.test(message), String(value).slice(0, 40));
+  }
 });
 test('whatever goes wrong inside the reader, what comes out is a ShareError', async () => {
   // No link in these tests gets past the reader's own checks, so the net under them is tried by breaking something

@@ -298,8 +298,9 @@ export function designPanel(x, y, mw, mh) {
     );
   rows.slice(page * perP, page * perP + perP).forEach((p, k) => {
     const i = page * perP + k,
-      err = errors[p.name],
-      name = p.name + (p.unit ? ` (${p.unit})` : ''),
+      err = Object.hasOwn(errors, p.name) && errors[p.name],
+      // A file can hold anything as a unit, and only a text is one.
+      name = p.name + (p.unit && typeof p.unit === 'string' ? ` (${p.unit})` : ''),
       h = touch ? 44 : 36,
       nw = small ? Math.min(90, mw - 232) : 160,
       ex = x + 24 + nw + (small ? 6 : 10),

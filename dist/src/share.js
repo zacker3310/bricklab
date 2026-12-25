@@ -44,6 +44,8 @@ export class ShareError extends Error {
     super(message, options);
     this.name = 'ShareError';
     this.code = code;
+    // Whether an update of the studio would open what this version cannot.
+    this.newer = !!options?.newer;
   }
 }
 
@@ -75,7 +77,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const damaged = (what, cause) =>
   new ShareError('malformed', `This link is damaged and cannot be opened: ${what}.`, { cause });
 const tooNew = () =>
-  new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.');
+  new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.', { newer: true });
 const tooLarge = () =>
   new ShareError('too-large', 'The build in this link is larger than a link may hold, so it was not opened.');
 const notALink = () => new ShareError('malformed', 'This is not a Bricklab share link.');
