@@ -69,7 +69,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; local autosave; orbit, pan, zoom and top/front/side views; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
-Rendering is invalidated on demand, pixel ratio is capped at 1.75, and geometry is shared and instanced by part type. The model is capped at 2,000 pieces.
+Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The model is capped at 2,000 pieces.
 
 ## On phones
 

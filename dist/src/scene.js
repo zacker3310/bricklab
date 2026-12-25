@@ -2,9 +2,23 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { PARTS, dims, UNIT, LIMIT, topStuds } from './model.js';
+import { PARTS, dims, UNIT, topStuds } from './model.js';
+import { InstanceTable } from './instances.js';
 const dummy = new T.Object3D(),
   color = new T.Color();
+// Past this many ranges waiting on a buffer (a part that keeps changing while nothing draws it, so nothing takes them),
+// the slots in use are sent as one range. The slots past those are written again before they are drawn.
+const RANGES = 64;
+// Marks the slots of a batch that were written, in one of its buffers, to be sent to the card the next time the batch
+// is drawn. A range counts numbers, not pieces.
+function send(attribute, batch) {
+  const size = attribute.itemSize;
+  if (attribute.updateRanges.length > RANGES) {
+    attribute.clearUpdateRanges();
+    if (batch.count) attribute.addUpdateRange(0, batch.count * size);
+  } else for (const range of batch.ranges) attribute.addUpdateRange(range.start * size, range.count * size);
+  attribute.needsUpdate = true;
+}
 // Turns a geometry inside out (reversed winding, inward normals) so a tube reads as the wall of a hole.
 function inward(g) {
   g = g.index ? g.toNonIndexed() : g;
@@ -113,24 +127,22 @@ export class Workshop {
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
+    // One mesh for each part draws every piece of that part. The table says which piece is in which slot of it.
     this.batches = new Map();
+    this.table = new InstanceTable();
+    // What render() needs to know to draw a part that changed between two of the renderer's frames: the parts that
+    // changed since the scene was last drawn, the frame that drawing was in, the parts that have changed since that
+    // frame's first drawing, and the stand-ins that draw those.
+    this.changed = new Set();
+    this.drawn = -1;
+    this.late = new Set();
+    this.standIns = new Map();
+    // The meshes that have not been drawn yet.
+    this.fresh = new Set();
     this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
-    // Every batch carries its colour buffer from the start. The renderer settles a mesh's pipeline the first time it draws it,
-    // so a buffer that only appeared with the batch's first piece would be ignored and that piece would draw white.
     for (const p of PARTS) {
-      const geo = this.geometry(p);
-      this.geometries.set(p.id, geo);
-      const mesh = new T.InstancedMesh(geo, this.material, LIMIT);
-      mesh.count = 0;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(LIMIT * 3).fill(1), 3).setUsage(
-        T.DynamicDrawUsage,
-      );
-      mesh.userData.ids = [];
-      this.scene.add(mesh);
-      this.batches.set(p.id, mesh);
+      this.geometries.set(p.id, this.geometry(p));
+      this.remesh(p.id, this.table.capacity(p.id));
     }
     this.ghost = new T.Mesh(
       this.geometries.get('b24'),
@@ -319,7 +331,6 @@ export class Workshop {
     this.markMesh = new T.InstancedMesh(new T.SphereGeometry(0.13, 12, 8), flat('#7dffb2'), 64);
     this.markMesh.count = 0;
     this.markMesh.renderOrder = 21;
-    this.markMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.markMesh.frustumCulled = false;
     this.scene.add(this.markMesh);
     this.measureLine = new T.LineSegments(
@@ -464,30 +475,90 @@ export class Workshop {
     this.sync();
     this.select(this.selectedIds, this.outlineWarn);
   }
-  sync() {
-    for (const mesh of this.batches.values()) {
-      mesh.count = 0;
-      mesh.userData.ids = [];
+  // A mesh that draws a part's pieces from two buffers, a 4 x 4 matrix and a colour for each piece.
+  //
+  // Both buffers are there from the start. The renderer settles a mesh's pipeline the first time it draws it, so a
+  // colour buffer that only appeared with the part's first piece would be ignored and that piece would draw white.
+  batch(part, matrices, colors, usage) {
+    const mesh = new T.InstancedMesh(this.geometries.get(part), this.material, 0);
+    mesh.instanceMatrix = new T.InstancedBufferAttribute(matrices, 16).setUsage(usage);
+    // The renderer reads this count for one thing: matrices few enough for the card's uniform block limit (256 on some
+    // cards, 1,024 on others) it keeps in a uniform block, which it sends whole every time it draws the mesh, and more
+    // than that in a vertex buffer, where a changed piece is sent on its own. No part is to be small enough for the
+    // block, however few pieces it has room for.
+    mesh.instanceMatrix.count = Infinity;
+    mesh.instanceColor = new T.InstancedBufferAttribute(colors, 3).setUsage(usage);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData.part = part;
+    this.scene.add(mesh);
+    return mesh;
+  }
+  // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
+  // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
+  // Nothing is carried over: the table writes every slot of a part that grew.
+  remesh(part, room) {
+    for (const old of [this.batches.get(part), this.standIns.get(part)]) {
+      if (!old) continue;
+      this.scene.remove(old);
+      old.dispose();
+      this.fresh.delete(old);
     }
+    this.standIns.delete(part);
+    const mesh = this.batch(part, new Float32Array(room * 16), new Float32Array(room * 3), T.StaticDrawUsage);
+    // Not culled until it has been drawn once: see render().
+    mesh.frustumCulled = false;
+    this.fresh.add(mesh);
+    this.batches.set(part, mesh);
+    return mesh;
+  }
+  // Draws a part from its stand-in in place of its mesh, or from its mesh again. The stand-in is a second mesh over the
+  // same two buffers, which the renderer sends whole every time it draws it, as it once did every part's.
+  standIn(part, on) {
+    const mesh = this.batches.get(part);
+    let other = this.standIns.get(part);
+    if (on && !other) {
+      other = this.batch(part, mesh.instanceMatrix.array, mesh.instanceColor.array, T.DynamicDrawUsage);
+      this.standIns.set(part, other);
+    }
+    if (on) {
+      other.count = mesh.count;
+      other.boundingSphere = mesh.boundingSphere;
+    }
+    other.visible = on;
+    mesh.visible = !on;
+  }
+  // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
+  // drag has it. The table works out which slots that changes, and only those are written and sent to the card.
+  sync() {
+    const wanted = [];
     for (const stored of this.model.bricks) {
       if (stored.id === this.hidden || this.hiddenSet.has(stored.id)) continue;
       const over = this.overrides.get(stored.id),
-        b = over ? { ...stored, ...over } : stored,
-        mesh = this.batches.get(b.part),
-        d = dims(b);
+        b = over ? { ...stored, ...over } : stored;
+      wanted.push({ id: b.id, batch: b.part, x: b.x, y: b.y, z: b.z, r: b.r, color: b.color });
+    }
+    const changed = this.table.sync(wanted, (part, slot, b) => {
+      let mesh = this.batches.get(part);
+      const room = this.table.capacity(part);
+      if (mesh.instanceColor.count < room) mesh = this.remesh(part, room);
+      const d = dims({ part, r: b.r });
       dummy.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      mesh.setMatrixAt(mesh.count, dummy.matrix);
-      mesh.setColorAt(mesh.count, color.set(b.color));
-      mesh.userData.ids.push(b.id);
-      mesh.count++;
-    }
-    for (const mesh of this.batches.values()) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+      mesh.setMatrixAt(slot, dummy.matrix);
+      mesh.setColorAt(slot, color.set(b.color));
+    });
+    for (const [part, batch] of changed) {
+      const mesh = this.batches.get(part);
+      mesh.count = batch.count;
+      if (!batch.grew && batch.ranges.length) {
+        send(mesh.instanceMatrix, batch);
+        send(mesh.instanceColor, batch);
+      }
       mesh.computeBoundingSphere();
+      this.changed.add(part);
     }
     this.dirty = true;
   }
@@ -507,7 +578,7 @@ export class Workshop {
     );
     if (hits.length) {
       const hit = hits[0];
-      return { point: hit.point, id: hit.object.userData.ids[hit.instanceId] };
+      return { point: hit.point, id: this.table.idAt(hit.object.userData.part, hit.instanceId) };
     }
     const point = new T.Vector3();
     return this.ray.ray.intersectPlane(this.plane, point) ? { point, id: null } : null;
@@ -651,7 +722,28 @@ export class Workshop {
   // Draws the build, then the studio UI over it without clearing colour. Snapshots pass false to capture the build alone.
   render(withUI = true) {
     const r = this.renderer;
+    // The renderer passes a mesh's changed ranges on to the card once in each of its frames, the first time it draws
+    // the mesh in that frame. A part that changes after that and is drawn again before the next frame (a snapshot
+    // straight after an edit, each step of printed instructions) can be drawn as it was before the change. Such a part
+    // is drawn from its stand-in until the frame is over, and its own mesh, left out, keeps its ranges for the next
+    // one.
+    if (this.drawn !== r.info.frame) this.late.clear();
+    else for (const part of this.changed) this.late.add(part);
+    this.changed.clear();
+    this.drawn = r.info.frame;
+    for (const part of this.late) this.standIn(part, true);
     r.render(this.scene, this.camera);
+    // The sun's pass and the camera's each keep their own note of how new a mesh's matrices on the card are, begun
+    // the first time that pass draws the mesh, and a pass that begins its note while ranges are waiting takes the card
+    // to hold them already: it draws what the card held before, and if the other pass is not drawing the part in that
+    // frame, nobody sends them. So both passes are made to draw a new mesh in the same drawing, its first, whether or
+    // not they can see it, and it is culled like any other after that.
+    for (const mesh of this.fresh) {
+      if (!mesh.visible) continue;
+      mesh.frustumCulled = true;
+      this.fresh.delete(mesh);
+    }
+    for (const part of this.late) this.standIn(part, false);
     if (withUI && this.ui) {
       r.autoClearColor = false;
       r.render(this.ui.scene, this.ui.camera);

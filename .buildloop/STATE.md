@@ -136,6 +136,9 @@ latest text); each landing branch takes this file from it when its pull request 
   `phone.spec.js` and `phone-tools.spec.js`; then cad-22 and cad-24.
 - **PR #12 merged and live** (`71b09de`, 0.12.8, 21:41), production smoke passed. cad-29 goes up next (0.12.9), then cad-10,
   whose lane has ended. cad-26's review got 35 changes past the harness; its fixer is at work.
+- **PR #13: cad-29, 0.12.9**, CI running since 21:43. **`cad-10-land` is ready behind it as 0.12.10** (557 unit, 66 tool, 77
+  browser tests). Its new render tests have not run on Linux yet; watch the growth test against the 180 s limit.
+- **cad-22 (pointer) starts 21:46** from `71b09de`, run `wf_a27fba99-c5b`; cad-21 (keys) is `wf_a145e8f8-b4f`.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
