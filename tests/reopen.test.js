@@ -86,6 +86,18 @@ test('Check names the pieces that are pressed, and says nothing of a stud in a h
   assert.ok(!found[0].ids.includes(wall));
 });
 
+test('of two pieces with side studs Check names the one whose studs press', () => {
+  const pressed = (...bricks) =>
+    diagnose(bricks.map((b, i) => ({ ...b, id: 'ab'[i] })))
+      .filter((f) => f.code === 'pressed')
+      .flatMap((f) => f.ids);
+  // The studs of n11o are on two sides facing away from each other, and a quarter turn takes them off this neighbour.
+  assert.deepEqual(pressed(at('n11o', 0, 0, 0), at('n11o', 1, 0, 0, 1)), ['a']);
+  assert.deepEqual(pressed(at('n11o', 0, 0, 0, 1), at('n11o', 1, 0, 0)), ['b']);
+  assert.deepEqual(pressed(at('n11o', 0, 0, 0), at('n11o', 1, 0, 0)), ['a', 'b']);
+  assert.deepEqual(pressed(at('n11o', 0, 0, 0), at('h11o', 1, 0, 0)), []);
+});
+
 test('whatever is built and taken away with gravity on, the file opens and every piece can be painted', () => {
   let pressed = 0;
   for (let seed = 1; seed <= 300; seed++) {

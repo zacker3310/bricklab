@@ -12,7 +12,7 @@ import { LIMIT } from '../../dist/src/model.js';
 const STOOD = `((was, now) => was.every(Boolean) && was.every((w, i) => w.part === now[i].part && w.r === now[i].r) &&
     was[0].x - was[1].x === b.x - o.x && was[0].y - was[1].y === b.y - o.y && was[0].z - was[1].z === b.z - o.z
   )([b, o].map((n) => this.bricks.find((p) => p.id === n.id)), [b, o])`,
-  PRESSED = `const pressed = bricks.filter((b) => part(b.part).sideStuds && bricks.some((o) => o !== b && side(b, o) === 'clash'));
+  PRESSED = `const pressed = bricks.filter((b) => part(b.part).sideStuds && bricks.some((o) => o !== b && side(b, o) === 'clash' && sideFaces(b).studs.has(facing(bounds(b), bounds(o)))));
   if (pressed.length) out.push({ severity: 'error', code: 'pressed', ids: pressed.map((b) => b.id),
     message: pressed.length + (pressed.length === 1 ? ' piece' : ' pieces') + ' pressed onto side studs',
     why: 'Their side studs have nowhere to go, so they cannot sit where they are drawn.',
@@ -35,7 +35,7 @@ export async function raised(folder, files) {
       .replace(/const float = new Set\(floating\),/g, put('says', PRESSED))
       .replace(
         "import { bounds, columns, heldSet } from './model.js'",
-        "import { bounds, columns, heldSet, part, side } from './model.js'",
+        "import { bounds, columns, facing, heldSet, part, side, sideFaces } from './model.js'",
       )
       .replace(/(from\s*)'\.\/([\w-]+\.js)'/g, (all, from, name) => {
         if (!made[name]) throw Error(`${file} imports ${name}, which has to come before it`);

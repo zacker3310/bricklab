@@ -13,3 +13,15 @@
 
 Known: turning a pressed pair as a group is refused, as before. An LDraw file with a pressed piece still loses that piece on
 import, and the report says so.
+
+## The review
+
+A fresh reader saved and opened after every step of 7,500 random sessions, 863,000 times, and every file opened. 32,208 faulty
+files with a pressed piece among them were all refused. Mended:
+
+- Check named both pieces of a pressed pair where both have side studs, also the one whose studs face elsewhere. The frozen
+  copy had been taught the same mistake, so the comparison could not see it. Both are right now, and a test has it.
+- A build of 3,990 pressed pieces took 72 to 99 ms to open. It is asked of an empty model now.
+
+Known, on the list for slice 10: deleting one source of a pattern is refused when a pressed pair is among its copies, and the
+toast says "deleted" all the same. The toast is older than this change. Copying a pressed pair is refused.

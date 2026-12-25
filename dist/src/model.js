@@ -1396,7 +1396,9 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     throw Error('This is not a supported Bricklab project');
   const assemblies = validAssemblies(data.assemblies),
     known = new Set(assemblies.map((a) => a.id));
+  // The rules are asked of an empty model: nothing in a file stood anywhere before.
   const m = new Model(),
+    rules = new Model(),
     index = new Map();
   const ids = new Set();
   for (const raw of data.bricks) {
@@ -1405,7 +1407,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
       throw Error('A piece refers to an assembly that is missing');
     const b = deepFrozen({ ...raw });
     // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
-    const err = m.fits(b, null, []) || m.fits(b, null, neighbours(b, index));
+    const err = rules.fits(b, null, []) || rules.fits(b, null, neighbours(b, index));
     // What a fall left pressed was saved so, and has to open. Check says where it is.
     if (err && err !== SIDE_CLASH) throw Error(err);
     m.bricks.push(b);
