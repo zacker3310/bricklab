@@ -244,14 +244,18 @@ test('a pattern has a row for its source and its copies, and takes a name', asyn
 test('the arrow keys walk the rows once one has the focus, fold them, and bring the next ones into sight', async ({
   studio,
 }) => {
-  await open(studio, FULL);
+  // As many groups as in the full build, with two pieces in each: software drawing takes long over 4,000 at every key.
+  await open(studio, {
+    ...FULL,
+    bricks: FULL.assemblies.flatMap((a) => FULL.bricks.filter((b) => b.assembly === a.id).slice(0, 2)),
+  });
   for (let i = 0; i < 60; i++) {
     if ((await studio.diag()).focus === pick('group', 'g0')) break;
     await studio.press('Tab');
   }
   expect((await studio.diag()).focus).toBe(pick('group', 'g0'));
   await studio.press('ArrowRight');
-  expect((await studio.diag()).tree.total).toBe(220);
+  expect((await studio.diag()).tree.total).toBe(202);
   await studio.press('ArrowLeft');
   await studio.press('End');
   let d = await studio.diag();
@@ -259,7 +263,7 @@ test('the arrow keys walk the rows once one has the focus, fold them, and bring 
   expect(d.tree.rows.at(-1).id).toBe('g199');
   await studio.press('Enter');
   d = await studio.diag();
-  expect(d.sel).toHaveLength(20);
+  expect(d.sel).toHaveLength(2);
   await studio.press('Home');
   await studio.press('ArrowDown');
   expect((await studio.diag()).focus).toBe(pick('group', 'g1'));

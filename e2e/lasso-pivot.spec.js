@@ -30,7 +30,8 @@ function loop(points, r = 34) {
 }
 async function draw(studio, ids, more) {
   const path = loop(await Promise.all(ids.map((id) => middleOf(studio, id))));
-  await hold(studio, path, more);
+  // The sides are straight, and software drawing takes a second for a frame.
+  await hold(studio, path, { steps: 2, ...more });
   await release(studio);
   return studio.diag();
 }
