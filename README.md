@@ -119,6 +119,11 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 - **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears.
 - **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show all. Hidden pieces still collide.
 
+- **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select all, the box and the lasso leave locked pieces out and say how many. **Unlock all pieces** is among the Commands.
+- **Replace:** gives the part or the colour in hand to the whole selection, as one undo step. If one piece cannot take it, nothing changes and the message says why.
+
+**I** picks up part, colour and finish from any piece, with any tool. **K**, or the clock beside Undo and Redo, shows the last steps in a row: press one to go there, and the later ones stay until you build something.
+
 Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
 
 ## Snapping
