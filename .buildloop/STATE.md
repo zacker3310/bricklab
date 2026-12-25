@@ -122,6 +122,9 @@ latest text); each landing branch takes this file from it when its pull request 
 - **cad-10's review:** no stale picture on either renderer in about 3,000 steps; bytes per orbit frame 8.2 MB to 0
   confirmed. Its fixer is closing five test gaps. Accepted: up to about ten pixels differ where surfaces tie in depth. A
   frame in which ten parts outgrow their buffers costs about 40 ms (5 before): measure it again before cad-16.
+- **cad-18a's behaviour review:** sound with Web Locks. `cad-17-spec.md` gains amendments 15 to 18 (forget limited to the
+  trash, no promise of room on a full device, reopen a closed database, no throwing away without Web Locks). Its other
+  reviewer is still at work; amendment 15 is a change to `library.js` to make when that lane ends.
 - cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
   date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
   answers has no watchdog (documented, accepted).
