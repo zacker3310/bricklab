@@ -37,6 +37,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #28             | `1bb5bd8`                               | cad-42: LDraw in and out, glTF out                                                                            | 0.12.23 |
 | #29             | `12cfc71`                               | cad-18c, cad-18e: My builds as a library, for people and assistants; Ctrl+K right after a command             | 0.12.24 |
 | #30             | `f744ee5`                               | cad-16: a kept shadow map, 4,000 pieces, project files up to 8 MB                                             | 0.12.25 |
+| #31             | `74e7e60`                               | cad-27: the engine reads the shapes of parts                                                                  | 0.12.26 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -46,7 +47,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (09:25 on 2026-12-25)
+## In flight (10:40 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -54,19 +55,18 @@ git and exist only on this disk.
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-27** (0.12.26), branch `cad-27-shapes-engine` at `fe1fa0a`: the engine reads shapes. Built, in review (worktree `review-27`).
-   At its landing `src/parts.js` goes into `dist/sw.js`, and ENGINEERING says where the tables live.
-2. **cad-58** (0.12.27), branch `cad-58-reopen`, on top of cad-27: a build in which a piece fell against side studs opens again. This
-   is M19, taken out of cad-51 because it keeps people out of their own builds (6 of 300 random gravity sessions). Needs a
-   run in a browser and a fresh reader.
+1. **cad-58** (0.12.27), branch `cad-58-land`: a build in which a piece fell against side studs opens again. Reviewed, mended.
+2. **cad-28** (0.12.28), branch `cad-28-land`: View panel, four lights, X-ray, turntable. In review (worktree `review-28`);
+   its Linux pictures are being redrawn.
+3. **cad-39** (0.12.29), branch `cad-39-land`: panel of groups and pieces, lasso, turning point, Tab for the next spot. Joined with
+   the View panel; needs a fresh reader and Linux pictures (`one-thirty`, `dragging`, `dragged`).
 
-**Lanes running** (agents of this session, on top of `cad-16-land`; their rules are in `.claude/design/lane-rules.md`)
+**Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree            | Step                                   | Owns                               |
-| ------------------- | -------------------------------------- | ---------------------------------- |
-| `cad-28-view-panel` | View panel, lighting, X-ray, turntable | `scene.js`, new view files         |
-| `cad-19-versions`   | versions of a build                    | `keep.js`, `library.js`, My builds |
-| `cad-39-tree-lasso` | hierarchy panel, lasso, pivot, Tab     | new edit files, input files        |
+| Worktree                 | Step                                             | Owns                               |
+| ------------------------ | ------------------------------------------------ | ---------------------------------- |
+| `cad-19-versions`        | versions of a build                              | `keep.js`, `library.js`, My builds |
+| `cad-32-document-fields` | lock, finish, saved cameras, fields of the steps | the document model                 |
 
 ## Next
 
