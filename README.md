@@ -33,7 +33,7 @@ npm run test:e2e
 
 `npm run check` lints (names used but never imported, unused variables, writes to imports or constants), checks the format (`npm run format` writes it) and runs the tools' own tests. It needs the dev dependencies, so it is not part of `npm test`.
 
-`npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
+`npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). The run starts its own server on port 4173 and stops if something is already there; `E2E_PORT=4180` picks another port. `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
 
 ## Repository layout
 

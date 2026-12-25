@@ -53,7 +53,35 @@ the tests were brought over.
 Here, on the branch as it lands: `files`, `starters` and `offline` 61 passed; `phone` and `phone-tools` 200 passed; 585
 unit tests and 66 tests of the tools passed.
 
+## The review
+
+A reviewer who had not written it tried to break the fix on both renderers: 128 pairs of desktop pictures at 16 sizes and
+five pixel ratios, all identical; nine browser zooms in real windows; 13 kinds of use on a phone with a turn in the
+middle, from a pinch to a finger still down on the piece wheel. The fix held. It proved two things that came with it:
+
+- The test did not look at the drawing itself: one that kept its first size, lagged a turn behind or shrank to a quarter
+  got past it. It is held now. Those three and the fault this step repairs were planted in copies of the studio, and each
+  fails the test in both phone layouts; the untouched copy passes.
+- The browser's own Print stretched the picture over the sheet: a 1440 by 900 studio was drawn 0.77 as wide as high on an
+  upright Letter sheet. It was cropped before this step, never stretched. `object-fit` on paper gives the whole picture in
+  its shape. The new test read 0.77 before the rule and 1.6 after it. Both sheets were looked at.
+
+And three older faults, which this step leaves and `docs/ENGINEERING.md` lists: a turn while WebGPU is still starting, an
+open number field that does not follow a turn, and a dialog that stays zoomed after a pinch.
+
+At 90% browser zoom on a plain display the drawing can be one pixel narrower than its place and is then stretched by that
+pixel, where before a bare line of one pixel showed at the edge. At 110% and 125% it is sharper than before.
+
+## A run that tested another checkout
+
+The first run of the new print test passed when it had to fail. Another checkout's server was on the port it was given,
+and Playwright was set to take over whatever answers there, so it tested that studio. The setting is off: a run on a port
+that is taken now stops and says so, which was tried. CI never had it on.
+
 ## Not checked
+
+- The bottom edge on an iPhone with Safari's toolbar hidden, or opened from the Home Screen. The canvas is as high as the
+  page now, where it was as high as the window; in Chromium the two were always the same.
 
 - A real phone. Chromium's phone emulation has the same rule for pages wider than the screen, and Safari's is similar,
   but it was not tried there.
