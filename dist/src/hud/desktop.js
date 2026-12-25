@@ -1,6 +1,7 @@
 // The desktop layout: everything that stays on screen in a window wide and tall enough for it. Its function runs as a
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
 import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
+import { shortcut } from '../commands.js';
 import { C, FONT } from './theme.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
@@ -18,7 +19,10 @@ export function desktop() {
     this.text(s.saved, 216, 53, 11, C.muted);
   }
   this.button('settings', '', w - 378, 24, 36, 34, { icon: 'settings', aria: 'Workshop settings' });
-  this.button('palette', 'Commands', w - 476, 24, 92, 34, { small: true, aria: 'Search all commands (⌘K)' });
+  this.button('palette', 'Commands', w - 476, 24, 92, 34, {
+    small: true,
+    aria: `Search all commands (${shortcut('K')})`,
+  });
   if (w >= 1120) {
     this.button('design', 'Design', w - 756, 24, 66, 34, { small: true, aria: 'Parameters and patterns' });
     const issues = s.findings.filter((f) => f.severity !== 'info').length;

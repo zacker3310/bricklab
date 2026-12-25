@@ -6,6 +6,7 @@ import { part, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
 import { boxOf, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { resolve, patternCopies } from '../params.js';
+import { shortcut, commandKey } from '../commands.js';
 import { mm, C } from './theme.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
@@ -18,8 +19,8 @@ export function hint() {
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
   if (s.tool === 'transform' && !s.wheel)
     return s.sel.length
-      ? 'Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ⌘K commands'
-      : 'Click pieces to select  ·  Shift or ⌘ adds  ·  Shift-drag a box';
+      ? `Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ${shortcut('K')} commands`
+      : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry)
     return s.snapWhy
       ? `${s.snapWhy}  ·  R to turn  ·  Esc puts it back`

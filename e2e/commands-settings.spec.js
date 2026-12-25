@@ -2,7 +2,7 @@
 import { expect, shape, COLOR } from './support/studio.js';
 import { HOME, TOP, FRONT, expectCamera, pressTimes } from './support/build.js';
 import { download } from './support/files.js';
-import { piece, build, savedSettings } from './support/phone.js';
+import { piece, build, savedSettings, menu } from './support/phone.js';
 import { pressAndHold } from './support/wheel.js';
 import {
   test,
@@ -17,18 +17,20 @@ import {
   highlighted,
   dialogBox,
   lit,
+  form,
+  formValues,
+  inline,
 } from './support/panels.js';
 
 // Every command, in the order the palette lists them, with the shortcut it shows beside it. Mirrors COMMANDS in
-// dist/src/main.js. A shortcut that takes the Command key is held to its letter only: the palette prints those with
-// the Mac's sign on every platform, which is reported rather than held in place here.
+// dist/src/studio/command-list.js. MOD stands for the key that shortcuts take on the platform: see hintsOn.
 const COMMANDS = [
   ['Build tool', 'B'],
   ['Select tool', 'V'],
   ['Move tool', 'W'],
   ['Measure two pieces', 'M'],
-  ['Select all', /.A$/],
-  ['Invert selection', /.I$/],
+  ['Select all', 'MOD+A'],
+  ['Invert selection', 'MOD+I'],
   ['Clear selection', 'Esc'],
   ['Select linked pieces', ''],
   ['Select same part', ''],
@@ -38,10 +40,10 @@ const COMMANDS = [
   ['Mirror selection in Z', ''],
   ['Mirror copy in X', ''],
   ['Mirror copy in Z', ''],
-  ['Copy selection', /.D$/],
+  ['Copy selection', 'MOD+D'],
   ['Array selection…', ''],
-  ['Group selection', /.G$/],
-  ['Ungroup', /.G$/],
+  ['Group selection', 'MOD+G'],
+  ['Ungroup', 'MOD+Shift+G'],
   ['Delete selection', 'Del'],
   ['Hide selection', ''],
   ['Isolate selection', ''],
@@ -52,8 +54,8 @@ const COMMANDS = [
   ['Parts list', ''],
   ['Download parts list as CSV', ''],
   ['Step through instructions', ''],
-  ['Undo', /.Z$/],
-  ['Redo', /.Z$/],
+  ['Undo', 'MOD+Z'],
+  ['Redo', 'MOD+Shift+Z'],
   ['Reset view', 'F'],
   ['Top view', 'T'],
   ['Front view', ''],
@@ -62,12 +64,18 @@ const COMMANDS = [
   ['Right view', ''],
   ['Toggle grid', ''],
   ['My builds', ''],
-  ['Download project', /.S$/],
+  ['Download project', 'MOD+S'],
   ['Save a snapshot', ''],
   ['Workshop settings', ''],
   ['Help', 'H'],
 ];
 const NAMES = COMMANDS.map(([name]) => name);
+
+// The shortcuts as the palette prints them: with the signs on the keys of Apple's keyboards, in words on any other.
+const hintsOn = (apple) =>
+  COMMANDS.map(([, keys]) =>
+    apple ? keys.replace('MOD+Shift+', '⇧⌘').replace('MOD+', '⌘') : keys.replace('MOD+', 'Ctrl+'),
+  );
 
 // What commands are about beyond their names: a word to type, and every command it brings up.
 const ABOUT = [
@@ -196,7 +204,8 @@ const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
 // pattern: one has a dash in it that this file does without; the one about commands names the palette's shortcut with
 // the Mac's sign on every platform; and the one about views says F fits the view, where F brings the default view
 // back. The last two are reported rather than held in place here.
-const HELP = [
+// What Help says, with the shortcuts by the keys of Apple's keyboards or of any other.
+const helpOn = (apple) => [
   ['Place a brick', 'Build tool, then click the plate or a brick'],
   ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
   ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
@@ -204,17 +213,18 @@ const HELP = [
   ['Act on a piece', expect.stringMatching(/^Click it with Select, or right-click it, for the wheel · 1.8 pick$/)],
   ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-  ['Undo / redo', 'Ctrl / ⌘ Z · Ctrl / ⌘ Shift Z'],
+  ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick views', expect.stringMatching(/^F .+ · T top view · Esc cancel$/)],
   ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
-  ['Measure and commands', expect.stringMatching(/^M measures two pieces · \S+ searches every command$/)],
+  ['Measure and commands', `M measures two pieces · ${apple ? '⌘K' : 'Ctrl+K'} searches every command`],
   ['Keep your work', 'Autosave is local to this browser and device'],
 ];
 
 async function helpSaid(studio) {
   const said = after(await textShown(studio), 'A little help. A lot of possibility.');
-  return HELP.map((_, i) => said.slice(2 * i, 2 * i + 2));
+  return helpOn(true).map((_, i) => said.slice(2 * i, 2 * i + 2));
 }
+const onApple = (page) => page.evaluate(() => /^(Mac|iP)/.test(navigator.platform));
 
 test('the command palette opens with the keyboard shortcut and with the Commands button', async ({ studio, page }) => {
   await studio.open();
@@ -223,10 +233,6 @@ test('the command palette opens with the keyboard shortcut and with the Commands
   await expect(paletteInput(page)).toBeFocused();
   await expect(commands(page)).toHaveText(NAMES);
   await expect(highlighted(page)).toHaveText(['Build tool']);
-  // Each command shows its shortcut, where it has one.
-  const hints = await palette(page).locator('li[role=option] kbd').allTextContents();
-  const hint = ([, keys]) => (typeof keys === 'string' ? keys : expect.stringMatching(keys));
-  expect(hints).toEqual(COMMANDS.map(hint));
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
 
@@ -234,6 +240,66 @@ test('the command palette opens with the keyboard shortcut and with the Commands
   await expect(palette(page)).toBeVisible();
   await expect(paletteInput(page)).toBeFocused();
   await expect(commands(page)).toHaveText(NAMES);
+});
+
+for (const [platform, apple] of [
+  ['MacIntel', true],
+  ['iPhone', true],
+  ['Win32', false],
+  ['Linux x86_64', false],
+]) {
+  test(`the palette names each shortcut by the keys the keyboard has: ${platform}`, async ({ studio, page }) => {
+    await page.addInitScript((platform) => {
+      Object.defineProperty(Navigator.prototype, 'platform', { get: () => platform });
+    }, platform);
+    await studio.open();
+    await studio.press('ControlOrMeta+K');
+    await expect(palette(page).locator('li[role=option] kbd')).toHaveText(hintsOn(apple));
+  });
+
+  test(`Help, the Commands button and the Move tool's hint do too: ${platform}`, async ({ studio, page }) => {
+    await page.addInitScript((platform) => {
+      Object.defineProperty(Navigator.prototype, 'platform', { get: () => platform });
+    }, platform);
+    await studio.open({ project: TRIO });
+    const [key, plus] = apple ? ['⌘', '⌘'] : ['Ctrl', 'Ctrl+'];
+    // The button's own words are not on the page or in the diagnostics, so they are read where the interface keeps them.
+    const label = await page.evaluate(async () => {
+      const { hud } = await import('./src/studio/stage.js');
+      return hud.zones.find(({ id }) => id === 'palette').label;
+    });
+    expect(label).toBe(`Search all commands (${plus}K)`);
+    await studio.press('w');
+    expect(await textShown(studio)).toContain(`Click pieces to select  ·  Shift or ${key} adds  ·  Shift-drag a box`);
+    await studio.press('ControlOrMeta+A');
+    expect(await textShown(studio)).toContain(
+      `Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ${plus}K commands`,
+    );
+    await studio.press('h');
+    expect(await helpSaid(studio)).toEqual(helpOn(apple));
+  });
+}
+
+test('the box for typing an expression says whose expression it is', async ({ studio, page }) => {
+  const parameters = [{ name: 'gap', expr: '2' }];
+  await studio.open({ project: build('Named', TRIO.bricks, { parameters }) });
+  await studio.click('design');
+  await studio.click('param:edit:0');
+  await expect(inline(page)).toBeFocused();
+  await expect(inline(page)).toHaveAccessibleName('Expression for gap: a number, or arithmetic like 2*3');
+  // The example it gives is one the studio takes in this very box.
+  const example = (await inline(page).getAttribute('aria-label')).split(' like ')[1];
+  await inline(page).fill(example);
+  await page.keyboard.press('Enter');
+  await expect(inline(page)).toHaveCount(0);
+  expect((await studio.diag()).project.parameters).toEqual([{ name: 'gap', expr: example }]);
+  await studio.press('Escape');
+
+  // The Move tool's boxes take other things, and say so.
+  await studio.press('w');
+  await studio.press('ControlOrMeta+A');
+  await studio.click('field:x');
+  await expect(inline(page)).toHaveAccessibleName('Position: a number, +2 for relative, or a unit like 24mm');
 });
 
 test('typing in the palette filters the commands by their names and by what they are about', async ({
@@ -414,6 +480,64 @@ test('a click beside the palette closes it without touching the build', async ({
   await studio.mouseClick(spot.x, spot.y);
   await studio.until((x) => x.pieces === 1, 'the click to place a brick once the palette is gone');
 });
+
+// By touch the browser sends a tap's mouse events only after the finger has lifted, which is after the studio has acted
+// on it. Whatever opened under the finger is then in their way. On the shortest screen here they land on a command in
+// the list, on the others beside it.
+for (const [name, viewport] of [
+  ['upright', { width: 390, height: 844 }],
+  ['on its side', { width: 844, height: 390 }],
+  ['small', { width: 568, height: 320 }],
+]) {
+  test.describe(`on a phone, ${name}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport });
+
+    test('a tap on Commands opens the palette, and it stays open until a command or the build is tapped', async ({
+      studio,
+      page,
+    }) => {
+      await studio.open({ project: TRIO });
+      const before = await studio.diag();
+      await menu(studio, 'palette');
+      await expect(palette(page)).toBeVisible();
+      await expect(paletteInput(page)).toBeFocused();
+      await expect(commands(page)).toHaveText(NAMES);
+      const open = await studio.diag();
+      expect(open.tool, 'the tap that opened it runs nothing').toBe('build');
+      expect(open.modal).toBeNull();
+      expect(open.steps).toBeNull();
+      expect(open.history).toEqual(before.history);
+
+      // The keyboard is ready: what is typed filters the list, and a tap runs a command.
+      await page.keyboard.type('select all');
+      await expect(commands(page)).toHaveText(['Select all']);
+      await commands(page).first().tap();
+      await expect(palette(page)).toHaveCount(0);
+      const selected = await studio.until((d) => d.sel.length === 3, 'the tapped command to run');
+      expect(selected.tool).toBe('transform');
+
+      // A tap beside it closes it and runs nothing.
+      await menu(studio, 'palette');
+      await expect(palette(page)).toBeVisible();
+      await page.touchscreen.tap(viewport.width / 2, 8);
+      await expect(palette(page)).toHaveCount(0);
+      expect((await studio.diag()).project).toEqual(TRIO);
+    });
+
+    test('a form opened by a tap is ready to be typed in', async ({ studio, page }) => {
+      await studio.open({ project: TRIO });
+      await menu(studio, 'design');
+      await studio.tap('param:add');
+      await expect(form(page).locator('input[name=name]')).toBeFocused();
+      // The first box opens with its text selected, so typing replaces it.
+      await page.keyboard.type('gap');
+      expect(await formValues(page)).toEqual({ name: 'gap', expr: '2', unit: '' });
+      await form(page).getByRole('button', { name: 'Apply' }).tap();
+      const added = await studio.until((d) => d.project.parameters?.length === 1, 'the parameter to be added');
+      expect(added.project.parameters).toEqual([{ name: 'gap', expr: '2' }]);
+    });
+  });
+}
 
 test('gravity on drops floating pieces as one step, and undo brings back the pieces and the setting', async ({
   studio,
@@ -608,9 +732,10 @@ test('Brick sounds off silences the click of a piece going down', async ({ studi
   expect((await studio.diag()).history).toEqual({ undo: 3, redo: 0 });
 });
 
-test('Help opens from its button and the H key, and closes with its button and Esc', async ({ studio }) => {
+test('Help opens from its button and the H key, and closes with its button and Esc', async ({ studio, page }) => {
   await studio.open();
   await studio.click('help');
+  const HELP = helpOn(await onApple(page));
   const open = await studio.until((d) => d.modal === 'help', 'Help to open');
   expect(zoneIds(open)).toEqual(['close']);
   expect(await helpSaid(studio)).toEqual(HELP);
@@ -700,6 +825,30 @@ test('the tool and view shortcuts do nothing while a dialog is open', async ({ s
   expect((await studio.diag()).tool).toBe('select');
   await studio.press('t');
   await expectCamera(studio, TOP);
+});
+
+test('the palette takes the place of an open dialog, so a command never runs behind one', async ({ studio, page }) => {
+  await studio.open({ project: TRIO });
+  await studio.press('h');
+  expect((await studio.diag()).modal).toBe('help');
+
+  await studio.press('ControlOrMeta+K');
+  await expect(palette(page)).toBeVisible();
+  expect((await studio.diag()).modal, 'Help makes way for the palette').toBeNull();
+  await page.keyboard.type('select all');
+  await page.keyboard.press('Enter');
+  const ready = (d) => d.sel.length === 3 && zoneIds(d).includes('xf:delete');
+  const selected = await studio.until(ready, 'Select all to run with nothing over the Move panel');
+  expect(selected.modal).toBeNull();
+
+  // Closing the palette goes back to the build, not to the dialog.
+  await studio.press('h');
+  await studio.press('ControlOrMeta+K');
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toHaveCount(0);
+  const closed = await studio.diag();
+  expect(closed.modal).toBeNull();
+  expect(closed.project).toEqual(TRIO);
 });
 
 test('every dialog keeps a click on the dimmed build beside it from placing a piece', async ({ studio }) => {
