@@ -29,6 +29,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #20             | `15d5348`                               | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy                          | 0.12.15 |
 | #21             | `7d4071c`                               | cad-22: the pointer, the wheel and the gizmo                                                                  | 0.12.16 |
 | #22             | `984e09b`                               | cad-24: what the studio says, and broken parameters in Design                                                 | 0.12.17 |
+| #23             | `e2d3f90`                               | cad-40, cad-54, cad-55, cad-56: steps, moulds, shapes and the catalog as functions, not wired in              | 0.12.18 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -38,7 +39,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (04:40 on 2026-12-25)
+## In flight (05:25 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -46,10 +47,9 @@ git and exist only on this disk.
 
 **Landing, in this order**
 
-1. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-55, cad-56 and cad-40. In its pull request.
-2. **cad-23** (`fix-phone`): built and reviewed, being mended. It lands before or with cad-17, whose messages do not fit an
-   upright phone without it. Its landing list is in `.claude/design/regroup.md`.
-3. **cad-31**, then **cad-15**, when their reviews and mendings are done.
+1. **cad-23** (0.12.19), branch `cad-23-land`: the touch layouts. In its pull request, #24.
+2. **cad-31**, when it is mended. Its landing list and cad-15's are in `.claude/design/regroup.md`.
+3. **cad-15**, then **cad-17**.
 
 `model.js` of 0.12.15 goes into cad-31 and cad-17 before their last test runs.
 
@@ -57,10 +57,9 @@ git and exist only on this disk.
 
 | Run               | Step                                                             | Stage                                                                               |
 | ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | built, in review                                                                    |
-| `wf_19f44ac4-01b` | cad-31 the support search; owns `model.js`                       | built, behaviour holds, second review running                                       |
+| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | built and reviewed, being mended                                                    |
+| `wf_19f44ac4-01b` | cad-31 the support search; owns `model.js`                       | built and reviewed twice, being mended                                              |
 | `wf_b6896058-543` | cad-17 the studio keeps its builds in the library                | review found four ways to lose a build; being mended (rulings 29 to 34 of its spec) |
-| `wf_75fe382b-38f` | cad-23 phone layouts and target sizes                            | being mended                                                                        |
 
 ## Next
 
