@@ -1,0 +1,22 @@
+0 The model stands before the first block
+1 14 10 -24 -10 1 0 0 0 1 0 0 0 1 parts/3005.dat
+1 14 30 -24 -10 1 0 0 0 1 0 0 0 1 3023.dat
+1 14 70 -24 -10 1 0 0 0 1 0 0 0 1 home made.dat
+1 14 100 0 0 1 0 0 0 1 0 0 0 1 3001.dat
+0 FILE parts/3005.dat
+0 Brick  1 x  1
+0 !LDRAW_ORG Part UPDATE 2004-03
+1 16 0 0 0 10 0 0 0 24 0 0 0 10 box5.dat
+4 16 1 1 1 2 2 2 3 3 3 4 4 4
+0 FILE 3023.dat
+0 A block that only borrows the name of a part
+0 !LDRAW_ORG Unofficial_Part
+4 16 1 1 1 2 2 2 3 3 3 4 4 4
+0 FILE home made.dat
+0 A part somebody drew
+0 !LDRAW_ORG Unofficial_Part
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat
+0 FILE 3001.dat
+0 A sub-model that borrows the name of a part
+1 16 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 16 10 -48 -10 1 0 0 0 1 0 0 0 1 3005.dat

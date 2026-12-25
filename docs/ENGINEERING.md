@@ -14,6 +14,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
 | Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
+| Interchange | `dist/src/ldraw.js`, `gltf.js` | A build as LDraw and back with a report, and as binary glTF. Nothing in the studio uses them yet |
 | Background check | `dist/src/checker.js`, `check-worker.js` | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used |
 | Rendering | `dist/src/scene.js`, `instances.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
 | Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
@@ -200,3 +201,8 @@ review asked for.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Instruction edits don't exist yet, so steps are always regenerated.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
+- LDraw: 12 of the 54 parts have no counterpart in the parts library. They are left out of a written file and named in its
+  report. An import takes only parts that stand upright on whole studs and says what it left out. The largest file it
+  takes can hold a page for a second or two.
+- No LDraw program and no glTF viewer has opened a file Bricklab wrote. The glTF was read by the Khronos validator, which
+  found no errors.

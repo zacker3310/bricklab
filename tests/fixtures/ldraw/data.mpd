@@ -1,0 +1,14 @@
+0 !DATA cover.png
+0 !: iVBORw0KGgo=
+1 14 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+2 24 0 0 0 1 1 1
+0 FILE main.ldr
+0 A picture before the model
+1 14 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 14 30 -24 -10 1 0 0 0 1 0 0 0 1 cover.png
+0 NOFILE
+1 14 50 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+and words that are no part of the model
+0 !DATA more.bin
+0 !: AAAA
+1 14 70 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
