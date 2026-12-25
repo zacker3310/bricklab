@@ -54,8 +54,7 @@ export function oneVersion(hud) {
     { label, reason, time, pieces } = versions.find((version) => version.id === which),
     at = libraryLayout(hud, { kind: 'page', buttons: 2 }),
     why = whyText(reason),
-    rows = [plural(pieces, 'piece'), momentText(time, Date.now())];
-  if (label !== null) rows.push(why);
+    rows = [plural(pieces, 'piece'), momentText(time, Date.now()), why];
   if (id !== PLATE) rows.push('Restoring opens the build');
   frame(hud, at, label ?? why);
   press(hud, 'lib:back', 'Back', at.back, { small: true, aria: 'Back to the versions' });
