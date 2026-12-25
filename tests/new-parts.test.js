@@ -5,10 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as model from '../dist/src/model.js';
 import { mirrored } from '../dist/src/cad.js';
+import { outline } from '../dist/src/mould.js';
 import { solve } from '../dist/src/snap.js';
 import { buildSteps } from '../dist/src/steps.js';
 import { encodeShare, decodeShare } from '../dist/src/share.js';
-import { exportLdraw, importLdraw } from '../dist/src/ldraw.js';
+import { LDRAW_PARTS, exportLdraw, importLdraw } from '../dist/src/ldraw.js';
 import { LATER, dataOf, textOf } from './fixtures/index.js';
 
 const { COLORS, Model, PARTS, UNIT, bounds, columns, contacts, fullName, part, settle, validateProject } = model;
@@ -97,6 +98,17 @@ test('LDraw: every new part at every turn is written, and comes back where it st
       assert.equal(validateProject(back).bricks.length, 2);
     }
 });
+// Read off the library's own drawings, whose studs and lowest corners were laid over the rows at every turn: only one turn
+// and one origin put the two on each other. A wrong one would come back right from our own reader all the same.
+test('LDraw: how the library has the new parts turned and where it hangs them from', () => {
+  const rows = new Map(LDRAW_PARTS.map((r) => [r.part, r])),
+    odd = { cb22: [3, 10, 10], cp22: [3, 10, 10], wr23: [3, 0, 0], wl23: [1, 0, 0], wr24: [3, 0, 0], wl24: [1, 0, 0] };
+  for (const [id, z] of Object.entries({ i12: -10, i22: -10, i13: -20, i23: -20 })) odd[id] = [0, 0, z];
+  for (const { id } of NEW) {
+    const { q, cx, cz } = rows.get(id);
+    assert.deepEqual([q, cx, cz], odd[id] ?? [0, 0, 0], id);
+  }
+});
 for (const { file, version, name, pieces, parts } of LATER)
   test(`${file} holds its family, opens as written, saves back unchanged and rests with gravity on`, () => {
     const data = dataOf(file);
@@ -135,6 +147,34 @@ test('a new part mirrored twice stands as it stood, and Undo brings back the par
         m.undo();
         assert.equal(JSON.stringify(m.serialize()), before);
       }
+});
+
+test('a corner or a wing in the mirror is drawn as its mirror image, edge for edge', () => {
+  // The corners of the outline where the scene draws them: turned about the middle of the piece.
+  const drawn = (b) => {
+    const p = part(b.part),
+      box = bounds(b);
+    return outline(p).map(([X, Z]) => {
+      let [x, z] = [X / 20 - p.w / 2, Z / 20 - p.d / 2];
+      for (let i = 0; i < b.r; i++) [x, z] = [z, -x];
+      return { x: (box.x + box.x2) / 2 + x, z: (box.z + box.z2) / 2 + z };
+    });
+  };
+  const said = (points) => points.map(({ x, z }) => `${x} ${z}`).sort();
+  let drawnOnes = 0;
+  for (const p of NEW.filter(outline))
+    for (const axis of ['x', 'z'])
+      for (let r = 0; r < 4; r++) {
+        const b = at(p.id, 2, 0, 3, r),
+          [{ patch }] = mirrored([b], axis, { plane: 0 });
+        assert.deepEqual(
+          said(drawn({ ...b, ...patch })),
+          said(drawn(b).map((point) => ({ ...point, [axis]: -point[axis] }))),
+          `${p.id} turned ${r} in ${axis}`,
+        );
+        drawnOnes++;
+      }
+  assert.equal(drawnOnes, 9 * 8);
 });
 
 // ---- Corner parts
