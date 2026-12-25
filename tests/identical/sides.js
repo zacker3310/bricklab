@@ -17,6 +17,25 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
+// WHAT CAD-31 CHANGED, the one difference from the copies that is meant, and it is said here and nowhere else. An edit
+// of a build known to rest walks the support of none of it, where the copies walk all of it, once or twice, when the edit
+// takes a piece from its place or asks whether it may. So the copies' count of those walks is put back after such an
+// edit, and supportPasses goes on being compared after every step: opening a project, switching gravity on and editing a
+// build not known to rest walk it as often as they did, and no other edit walks it at all. What an edit answers, and
+// everything it leaves behind, is compared as it was.
+const copied = oracleModel.Model.prototype;
+for (const name of ['update', 'remove', 'batch', 'check']) {
+  const edit = copied[name];
+  copied[name] = function (...args) {
+    const walks = this.supportPasses,
+      resting = this.gravity && this.rests();
+    try {
+      return edit.apply(this, args);
+    } finally {
+      if (resting) this.supportPasses = walks;
+    }
+  };
+}
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
 export const oracle = {
   model: oracleModel,
