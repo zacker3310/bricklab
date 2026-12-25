@@ -457,6 +457,14 @@ test('lists that leave a test out, hold one twice or hold a stranger are not a p
   assert.deepEqual(holes(keys, [text(), text()]).length, 3);
 });
 
+test('plan makes that proof on its own lists, and catches what the refusals do not look for', () => {
+  // The refusals read titles. A line break in a file's name gets past them and splits the test's line in two.
+  assert.throws(
+    () => plan(list(file('a\nb.spec.js', [spec('a', 'desktop')])), {}, 2),
+    /The lists would not hold the suite:\n {2}in no list: \[desktop\] › a\nb\.spec\.js › a\n/,
+  );
+});
+
 // The report of a run is the list with results in it. This is a test as CI run 51679187076 reported it, without the
 // output and attachments. A test that test.skip or test.fixme switches off is reported too, with one skipped result:
 // seen by running Playwright 1.66.1 on a throwaway suite.
