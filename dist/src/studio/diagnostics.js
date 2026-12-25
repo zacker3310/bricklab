@@ -50,6 +50,7 @@ export function exposeDiagnostics() {
     hiddenByHand: state.visOff.size,
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
+    view: { ...state.view },
     measure: state.measure,
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),

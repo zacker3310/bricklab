@@ -1,0 +1,80 @@
+// The View panel under a finger, upright and on its side.
+import { shape, COLOR } from './support/studio.js';
+import { expect } from './support/files.js';
+import { controls } from './support/visual.js';
+import { test, piece, build, view, viewWhen, cameraAt, menu, isLandscape, topZone } from './support/phone.js';
+
+const ids = (d) => d.zones.map((zone) => zone.id);
+const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
+const PAIR = build('Pair', [piece('a', 'b22', -4, 0, 0, COLOR.coral), piece('b', 'b22', 4, 0, 0, COLOR.azure)]);
+
+test('a tap on View opens the panel, its views land, and Done closes it', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  const before = await view(studio);
+  await studio.tap('view');
+  const open = await viewWhen(studio, (d) => d.view.panel, 'the View panel');
+  expect(ids(open), 'the tip makes room').not.toContain('coach:dismiss');
+  await studio.tap('view:front');
+  await cameraAt(studio, [0, 16, 51], 'the front view');
+  await studio.tap('view:left');
+  await cameraAt(studio, [-51, 16, 0], 'the left view');
+  await studio.tap('viewpanel:close');
+  const closed = await view(studio);
+  expect(ids(closed)).toEqual(ids(before));
+  expect(closed.project).toEqual(PAIR);
+});
+
+test('the View button clears an aimed ghost, and a new one keeps its bubble off the panel', async ({ studio }) => {
+  await studio.open();
+  await studio.tapWorld(2, 0, 1);
+  await studio.until((d) => d.aim, 'the tap to aim');
+  await studio.tap('view');
+  expect((await view(studio)).aim).toBeNull();
+  // As far down the plate as can be tapped above the panel.
+  const top = zoneOf(await studio.diag(), 'view:front').y - 6;
+  let spot = null;
+  // Along the middle of the screen, toward the camera.
+  for (let z = 14; z > -14 && !spot; z--) {
+    const { zones, ...point } = await studio.screen(z * 0.8, 0, z);
+    if (point.y < top - 4 && !topZone(zones, point.x, point.y)) spot = point;
+  }
+  await studio.page.touchscreen.tap(spot.x, spot.y);
+  const aimed = await viewWhen(studio, (d) => d.aim && ids(d).includes('aim:place'), 'the tap to aim');
+  const bubble = controls(aimed.zones).filter((zone) => zone.id.startsWith('aim:'));
+  for (const zone of bubble)
+    for (const other of controls(aimed.zones).filter((o) => !o.id.startsWith('aim:')))
+      expect(
+        zone.x + zone.w <= other.x ||
+          other.x + other.w <= zone.x ||
+          zone.y + zone.h <= other.y ||
+          other.y + other.h <= zone.y,
+        `${zone.id} is clear of ${other.id}`,
+      ).toBe(true);
+  await studio.tap('aim:place');
+  const placed = await studio.until((d) => d.pieces === 1, 'the brick to land');
+  expect(shape(placed.project.bricks[0]).part).toBe('b24');
+});
+
+test('Move with the panel open puts the Move bar in its place', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.tap('view');
+  await studio.tap('tool:transform');
+  await studio.tapWorld(-3, 3, 1);
+  const d = await viewWhen(studio, (now) => now.sel.length === 1, 'the piece to be selected');
+  expect(d.view.panel).toBe(false);
+  expect(ids(d)).toContain('xf:clear');
+});
+
+test('Show all stands beside the View button, off everything', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.tap('tool:transform');
+  await studio.tapWorld(-3, 3, 1);
+  await studio.until((now) => now.sel.length === 1, 'the piece to be selected');
+  await menu(studio, 'palette');
+  await studio.page.locator('dialog.bl-palette li[role=option]', { hasText: 'Hide selection' }).tap();
+  const d = await viewWhen(studio, (now) => now.hiddenByHand === 1, 'the piece to be hidden');
+  const [all, button] = [zoneOf(d, 'xf:showall'), zoneOf(d, 'view')];
+  expect(all.y).toBe(button.y);
+  expect(all.x + all.w).toBeLessThanOrEqual(button.x - 8);
+  expect(button.y + button.h).toBeLessThan(isLandscape(studio) ? 120 : 280);
+});

@@ -21,6 +21,7 @@ export function openSteps() {
   world.preview(null);
   world.marks(null);
   state.modal = null;
+  state.view.panel = false;
   state.steps = { list: buildSteps(model.bricks), i: 0 };
   applyHidden();
   showSelection();

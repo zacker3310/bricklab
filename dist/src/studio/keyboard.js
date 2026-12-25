@@ -10,6 +10,8 @@ import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
+import { closeViewPanel } from './view-actions.js';
+import { viewPanelShown } from '../hud/view.js';
 
 // The focus is a place in the list of controls on screen, and that list changes: a dialog brings one of its own, and a
 // panel or a message takes its controls with it when it goes. So the control that was given the focus is remembered, and
@@ -123,7 +125,8 @@ export function bindKeyboard() {
       return;
     }
     if (key === 'escape') {
-      if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
+      if (viewPanelShown(state) && !state.carry) closeViewPanel();
+      else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
       } else if (

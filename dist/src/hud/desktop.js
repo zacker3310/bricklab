@@ -4,6 +4,7 @@ import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { shortcut } from '../commands.js';
 import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
+import { viewPanelShown } from './view.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
   const s = this.s,
@@ -111,7 +112,8 @@ export function desktop() {
   const name = fullName(part(s.part));
   this.text(name, left + 16, cy + 138, this.fit(name, pw - 80, 16, 600), C.text, 600);
   this.text(`${s.rotation * 90}°`, left + pw - 16, cy + 138, 13, C.yellow, 600, 'right');
-  if (!(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
+  const panel = viewPanelShown(s);
+  if (!panel && !(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
     this.rr(w - 160, 90, 140, 42, 12, '#172330e8');
     this.text('32 × 32', w - 142, 111, 13, C.text, 650);
     this.text('STUDS', w - 70, 111, 10, C.muted, 600);
@@ -122,9 +124,15 @@ export function desktop() {
       aria: { home: 'Reset view', plus: 'Zoom in', minus: 'Zoom out', grid: 'Toggle grid' }[v],
     }),
   );
-  this.button('view', 'View', w - 62, 343, 42, 34, { small: true });
-  // With a selection the inspector stands here and has a button of its own for it. The wheel and Steps take its place.
-  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps) showAll(this, w - 142, 343, 72, 34);
+  this.button('view', 'View', w - 62, 343, 42, 34, {
+    small: true,
+    active: panel,
+    disabled: !!s.steps,
+    aria: 'View panel',
+  });
+  // With a selection the inspector stands here and has a button of its own for it. The wheel, Steps and the View panel
+  // take its place.
+  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || panel) showAll(this, w - 142, 343, 72, 34);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
   const tools = [
       ['build', 'Build', 'B'],

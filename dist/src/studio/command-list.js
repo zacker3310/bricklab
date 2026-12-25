@@ -47,6 +47,7 @@ export function defineCommands() {
     ['view:back', 'Back view'],
     ['view:left', 'Left view'],
     ['view:right', 'Right view'],
+    ['view', 'View panel', '', 'camera look'],
     ['grid', 'Toggle grid'],
     ['projects', 'My builds', '', 'open starter'],
     ['lib:new', 'New build', '', 'empty plate'],

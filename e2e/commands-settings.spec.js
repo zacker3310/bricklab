@@ -63,6 +63,7 @@ const COMMANDS = [
   ['Back view', ''],
   ['Left view', ''],
   ['Right view', ''],
+  ['View panel', ''],
   ['Toggle grid', ''],
   ['My builds', ''],
   ['New build', ''],
@@ -324,7 +325,7 @@ test('typing in the palette filters the commands by their names and by what they
   };
 
   await search(studio, 'view');
-  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view'];
+  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'];
   await expect(commands(page)).toHaveText(views);
   await expect(highlighted(page)).toHaveText(['Reset view']);
 

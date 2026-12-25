@@ -5,6 +5,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { PARTS, dims, UNIT, topStuds } from './model.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { namedView } from './view.js';
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -811,11 +812,9 @@ export class Workshop {
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   home(view = 'iso') {
-    this.controls.target.set(0, 2.2, 0);
-    const p = { top: [0, 52, 0.01], front: [0, 16, 51], back: [0, 16, -51], left: [-51, 16, 0], right: [51, 16, 0] }[
-      view
-    ] || [34, 30, 42];
-    this.camera.position.set(...p);
+    const { position, target } = namedView(view);
+    this.controls.target.set(...target);
+    this.camera.position.set(...position);
     this.controls.update();
     this.dirty = true;
   }

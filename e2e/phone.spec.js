@@ -71,6 +71,7 @@ const HOME = [
   'rotate',
   'home',
   'topview',
+  'view',
 ];
 const AIM = ['aim:rotate', 'aim:raise', 'aim:lower', 'aim:place', 'aim:cancel'];
 const MENU = [
@@ -2026,6 +2027,13 @@ async function audit(studio, where, { shown = null, screens = SCREENS } = {}) {
 }
 
 test.describe('target sizes and fit', () => {
+  test('the View panel: every control is on screen and at least 44 px', async ({ studio }) => {
+    await studio.open();
+    await studio.tap('view');
+    await studio.until((d) => d.view.panel && ids(d).includes('viewpanel:close'), 'the View panel');
+    await audit(studio, 'View panel', { screens: [...SCREENS, [390, 740]] });
+  });
+
   test('the home screen: every control is on screen and at least 44 px', async ({ studio }) => {
     await studio.open();
     const d = await audit(studio, 'home');
