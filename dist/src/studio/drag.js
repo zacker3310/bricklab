@@ -7,6 +7,7 @@ import { addSel, gizmoPoint, pivotMoved, showSelection, selBricks } from './sele
 import { middlesOnScreen } from './lasso.js';
 import { plural } from './transform.js';
 import { clickWorld } from './build-tool.js';
+import { closeViewPanel } from './view-actions.js';
 
 // Gizmo drags. The pieces follow the pointer on the lattice as a preview; the document only changes on release, as one step.
 const AXES = { x: { x: 1, y: 0, z: 0 }, y: { x: 0, y: 1, z: 0 }, z: { x: 0, y: 0, z: 1 } };
@@ -150,4 +151,5 @@ export function endBox() {
       .filter((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)
       .map((p) => p.id),
   );
+  if (state.sel.length) closeViewPanel();
 }
