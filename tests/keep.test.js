@@ -4447,6 +4447,41 @@ test('a change that is already on its way to the library when the five seconds a
   assert.deepEqual(await names(shared), ['House']);
 });
 
+test('deleting the build on the plate, done by the library only after the five seconds: it stays on the plate and in the library', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store,
+    { doc, build: plate, history } = await everything(studio, shared);
+  let go;
+  studio.doors.store.batch = (ops) => new Promise((resolve) => (go = () => resolve(batch(ops))));
+  const asked = studio.keeper.remove(studio.house);
+  asked.catch(() => {});
+  await until(() => go);
+  studio.later(5000);
+  await assert.rejects(asked, refusedAs('pending'));
+  studio.doors.store.batch = batch;
+  go();
+  await studio.keeper.flush();
+  const after = await everything(studio, shared);
+  assert.deepEqual([after.doc, after.build, after.history], [doc, plate, history]);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('opening a build while an edit and its autosave come in: both edits are saved and the build opens', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  studio.doors.shut();
+  add(studio);
+  const asked = studio.keeper.openProject(studio.castle);
+  asked.catch(() => {});
+  await turns();
+  const house = edit(studio);
+  studio.doors.unlock();
+  assert.equal((await asked).name, 'Castle');
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+});
+
 test('a new build that is dropped while the library does not answer is not in it later', async () => {
   const shared = browser(),
     studio = await twoBuilds(shared);

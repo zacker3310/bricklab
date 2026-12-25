@@ -4,6 +4,7 @@
 import { Studio, COLOR } from './support/studio.js';
 import { test, expect, says, download, placeBrick } from './support/files.js';
 import { refuseLibrary, holdLibrary } from './support/library.js';
+import { listenForTools, call } from './support/tools.js';
 import { form, fillForm, applyForm, palette } from './support/panels.js';
 import { offScreen, smallTargets } from './support/phone.js';
 import { build, earlierBuilds, everything, recordOf, namesIn, trashedIn } from './support/shelf.js';
@@ -376,6 +377,79 @@ test('5: a build deleted in another tab stays on the plate, and is saved again o
   const held = await everything(page);
   expect([namesIn(held), trashedIn(held)]).toEqual([['Castle', 'House'], ['House']]);
   await other.page.close();
+});
+
+// The library as another tab has it, at another time of day.
+const elsewhere = async (page, work, arg) => {
+  const tab = await page.context().newPage();
+  await tab.goto('./src/model.js');
+  await tab.evaluate(work, arg);
+  await tab.close();
+};
+const deleteAt = async ([id, ago]) => {
+  const { Library } = await import('./library.js'),
+    { openStore } = await import('./library-idb.js');
+  await new Library(await openStore(), { now: () => Date.now() - ago }).remove(id);
+};
+const DAY = 86_400_000;
+
+test('4: the trash keeps a build for thirty days, and no longer', async ({ studio, page }) => {
+  // In the order it would have happened: the library's clock never goes back.
+  await elsewhere(
+    page,
+    async ([docs, day]) => {
+      const { Library } = await import('./library.js'),
+        { openStore } = await import('./library-idb.js');
+      let ago = 40 * day;
+      const library = new Library(await openStore(), { now: () => Date.now() - ago }),
+        [old, young] = [await library.create({ doc: docs[0] }), await library.create({ doc: docs[1] })];
+      ago = 30 * day + 60_000;
+      await library.remove(old.id);
+      ago = 30 * day - 600_000;
+      await library.remove(young.id);
+    },
+    [[build('Old', 1), build('Young', 1)], DAY],
+  );
+  await studio.open();
+  await until(async () => trashedIn(await everything(page))).toEqual(['Young']);
+  await time(studio);
+  expect(trashedIn(await everything(page))).toEqual(['Young']);
+});
+
+test('4: emptying the trash leaves what another tab deleted after the question was asked', async ({ studio, page }) => {
+  const [boat, castle] = await earlierBuilds(page, [build('Boat', 3), CASTLE, HOUSE]);
+  await elsewhere(page, deleteAt, [boat, 5000]);
+  await studio.open();
+  await openShelf(studio, 'trash');
+  await press(studio, 'lib:empty');
+  await studio.zone('lib:empty:yes');
+  await elsewhere(page, deleteAt, [castle, 0]);
+  await press(studio, 'lib:empty:yes');
+  await until(async () => trashedIn(await everything(page))).toEqual(['Castle']);
+});
+
+test('4: a name typed for an empty plate is not given to a build that has come there since', async ({
+  studio,
+  page,
+}) => {
+  await listenForTools(page);
+  const [castle] = await earlierBuilds(page, [CASTLE, HOUSE]);
+  await studio.open();
+  await until(async () => (await studio.diag()).library.state).toBe('ready');
+  await openShelf(studio, 'new');
+  await press(studio, 'starter:blank');
+  await studio.until((d) => d.pieces === 0 && d.modal === null, 'the empty plate');
+  await studio.press('ControlOrMeta+k');
+  await expect(palette(page)).toBeVisible();
+  await page.keyboard.type('rename build');
+  await page.keyboard.press('Enter');
+  await expect(form(page)).toBeVisible();
+  await call(studio, 'edit_brick_library', { action: 'open', id: castle });
+  await fillForm(page, { name: 'My new thing' });
+  await applyForm(page);
+  await says(studio, /The build on the plate has changed/);
+  expect((await studio.diag()).project.name).toBe('Castle');
+  expect(namesIn(await everything(page))).toEqual(['Castle', 'House']);
 });
 
 test('8: every command of My builds is in the palette and works on the build on the plate', async ({

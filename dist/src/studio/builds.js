@@ -274,12 +274,16 @@ async function openStarter(kind) {
 }
 async function rename(id) {
   const { project, name } = about(id),
+    { build } = model,
     typed = await askFields(
       'Rename build',
       [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
       (values) => (buildName(values.name) ? null : 'Give the build a name'),
     );
   if (!typed) return;
+  // A build that is no project yet has no id to find it by.
+  if (project === null && model.build !== build)
+    return tell('The build on the plate has changed, so nothing was renamed.');
   try {
     const called = await keeper.rename(project, typed.name);
     tell(`Renamed to ${displayName(called)}`);

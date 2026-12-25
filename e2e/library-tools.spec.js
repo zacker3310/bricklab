@@ -121,6 +121,7 @@ test('3: every refusal has a reason, dry run or not, and changes nothing', async
   const GONE = 'This build is no longer in your library.',
     ID = 'Give the id of a build as text, as list_brick_builds has it.',
     NAME = 'Give the build a name, as text.',
+    WHICH = 'A name does not say which build is meant. Give its id, and a name only to rename or new.',
     ACTION = 'Supply an action: open, new, rename, duplicate, delete, restore.';
   const refusals = [
     [undefined, ACTION],
@@ -129,6 +130,11 @@ test('3: every refusal has a reason, dry run or not, and changes nothing', async
     [{}, ACTION],
     [{ action: 'empty_trash' }, ACTION],
     [{ action: 'constructor' }, ACTION],
+    // A name does not say which build is meant: without an id it is the one on the plate.
+    [{ action: 'delete', name: 'Castle' }, WHICH],
+    [{ action: 'open', name: 'Castle' }, WHICH],
+    [{ action: 'duplicate', id: castle, name: 'Fort' }, WHICH],
+    [{ action: 'open', id: castle, starter: 'tower' }, 'Only a new build takes a starter.'],
     [{ action: 'open', id: 'nowhere' }, GONE],
     [{ action: 'open', id: 'x'.repeat(10_000) }, GONE],
     [{ action: 'open', id: 7 }, ID],

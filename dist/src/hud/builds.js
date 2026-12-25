@@ -224,15 +224,19 @@ function onePage(hud) {
   frame(hud, at, name);
   press(hud, 'lib:back', 'Back', at.back, { small: true, aria: 'Back to all builds' });
   const { x, y, w, h } = at.info,
-    beside = !at.wide || h < 200,
-    seen = beside ? { x, y, w: 84, h: Math.min(h, 84) } : { x, y, w, h: 120 },
     rows = [plural(pieces, 'piece')];
-  hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card' });
-  picture(hud, (onPlate ? project : id) ?? PLATE, seen);
   if (onPlate) rows.push('On the plate');
   if (record) rows.push(`Changed ${whenText(record.modified, Date.now())}`, `Made ${dayText(record.created)}`);
+  // The picture goes above the lines, or beside them, or not at all where it would cut them short.
+  const above = at.wide && h >= 200,
+    beside = !above && rows.every((row) => hud.textWidth(row, 13) <= w - 96),
+    seen = above ? { x, y, w, h: 120 } : { x, y, w: 84, h: Math.min(h, 84) };
+  if (above || beside) {
+    hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card' });
+    picture(hud, (onPlate ? project : id) ?? PLATE, seen);
+  }
   const left = beside ? x + 96 : x,
-    from = beside ? y : y + 132,
+    from = above ? y + 132 : y,
     space = beside ? w - 96 : w,
     lines = said ? [...rows.slice(0, 3), said.text] : rows;
   lines.forEach((row, i) =>

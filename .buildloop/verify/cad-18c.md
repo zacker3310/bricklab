@@ -66,3 +66,23 @@ screenshots: 201 builds, a long name from right to left, the page of a build, a 
 Joined with cad-42. An LDraw file now opens the way every other build does: the build on the plate is saved first, a full
 device refuses it and nothing changes, and Cancel still works while that save is under way. Two browser tests hold the last
 two. The agent tool for LDraw takes its turn with the edits of the library.
+
+### The second review
+
+A fresh reader attacked the landing, looking hardest at the mending of the first review, the agent tools and the joining with
+LDraw. 24,000 random sessions with a healthy library, one to three tabs, and 28,000 with one that is full, refuses, hangs or
+loses answers: no build lost, overwritten or mixed with another beyond the known limits. Mended, each behind a test that
+failed first:
+
+- An assistant that gave a name in place of an id deleted or opened the build on the plate, and was told it had worked.
+- An edit whose autosave came during an opening made the studio say falsely that the build could not be saved.
+- A name typed for an empty plate went to a build that had come there meanwhile.
+- The dates on a build's page were cut on the smallest phones held sideways.
+
+Nothing held the thirty days of the trash, nor that emptying it spares what another tab deleted after the question, nor that
+a delete the library does late leaves the plate alone. Tests do now; the first two were planted wrong and caught.
+
+Known: with several pages at 320 and 390 the row after a delete shows only Undo; the trash does not say "30 days" on a phone
+held sideways; on a full device the last edit before the page closes can be lost without a word (README). Five planted
+mistakes that the review found unnoticed in keep.js and the studio are still held by nothing but double cover. This mending
+was read only by the integrator.

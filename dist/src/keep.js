@@ -711,10 +711,13 @@ export class Keeper {
     for (;;) {
       this.autosave();
       const record = this.#plate(),
+        { text } = record,
         done = this.#ask().then(() => true);
       if (!(await Promise.race([done, this.#wait(ms).then(() => false)]))) throw late();
       if (this.#rests(record)) return record;
-      if (this.#same(record)) throw new LibraryError('unsaved', 'The build on the plate could not be saved.');
+      // An edit that was taken down meanwhile has not been asked for yet.
+      if (record.text === text && this.#same(record))
+        throw new LibraryError('unsaved', 'The build on the plate could not be saved.');
     }
   }
   // Whether this is what is on the plate, as it was last taken down, and whether the library has all of it.
