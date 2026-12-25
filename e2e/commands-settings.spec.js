@@ -70,6 +70,7 @@ const COMMANDS = [
   ['Parts list', ''],
   ['Download parts list as CSV', ''],
   ['Step through instructions', ''],
+  ['More parts of this step', ''],
   ['Undo', 'MOD+Z'],
   ['Redo', 'MOD+Shift+Z'],
   ['Undo steps', 'K'],

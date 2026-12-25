@@ -9,6 +9,7 @@ import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { clip, solid, room, clearSpot } from './primitives.js';
+import { cardPages, stepsBox, stepsStrip } from './steps.js';
 import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, selectionTools } from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
@@ -228,17 +229,10 @@ export function measurePanel(touch) {
 }
 // Instruction playback: where you are, what this step needs, and forward and back.
 export function stepsBar(touch) {
-  const s = this.s,
-    { list, i } = s.steps,
+  const { list, i, page } = this.s.steps,
     step = list[i],
-    w = this.w,
-    h = this.h,
-    land = this.mode === 'landscape',
-    left = land ? this.safe.l + 90 : 8,
-    room0 = w - left - (land ? this.safe.r + 8 : 8),
-    pw = Math.min(room0, 560),
-    x = left + (room0 - pw) / 2,
-    y = touch ? (land ? h - this.safe.b - 92 : this.dockY - 96) : h - 236;
+    box = stepsBox(this),
+    { x, y, w: pw } = box;
   this.rr(x, y, pw, 84, 18, '#172330f7', null);
   const bw = 46;
   this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous step' });
@@ -255,25 +249,29 @@ export function stepsBar(touch) {
   const count = `Step ${i + 1} of ${list.length}`,
     // The step in which a sub-build joins the build adds no pieces to pick, only the sub-build.
     size = step.attach ? clip(this, `Add ${step.name}`, touch ? 120 : 104, 12) : plural(step.ids.length, 'piece');
-  this.text(count, x + 66, y + 26, 14, C.text, 700);
-  this.text(size, x + 66, y + 46, 12, C.muted);
-  // The sub-build that this step is a part of.
-  if (step.sub) this.text(clip(this, step.name, 80, 12), x + 66, y + 64, 12, C.muted);
   // The parts that fit, and how many more there are. On a touch screen they start right after the words.
   const words = Math.ceil(Math.max(this.textWidth(count, 14, 700), this.textWidth(size, 12))),
-    from = touch ? x + 66 + words + 8 : x + 174,
-    room = touch ? x + pw - 10 - bw - 58 - 8 : x + pw - 10 - 54 - bw - 58 - 8,
-    fits = Math.max(0, Math.floor((room - from) / 62)),
-    shown = fits < step.parts.length ? Math.max(0, Math.floor((room - from - 26) / 62)) : fits;
-  step.parts.slice(0, shown).forEach((p, k) => {
+    start = touch ? x + 66 + words + 8 : x + 174,
+    end = touch ? x + pw - 10 - bw - 58 - 8 : x + pw - 10 - 54 - bw - 58 - 8,
+    cards = cardPages({ n: step.parts.length, room: end - start, whole: end - (x + 66), page }),
+    from = cards.wide ? x + 66 : start;
+  this.stepCards = cards;
+  if (!cards.wide) {
+    this.text(count, x + 66, y + 26, 14, C.text, 700);
+    this.text(size, x + 66, y + 46, 12, C.muted);
+    // The sub-build that this step is a part of.
+    if (step.sub) this.text(clip(this, step.name, 80, 12), x + 66, y + 64, 12, C.muted);
+  }
+  step.parts.slice(cards.from, cards.to).forEach((p, k) => {
     const px = from + k * 62,
       def = part(p.part);
     this.rr(px, y + 12, 56, 60, 10, '#22313e', null, { role: 'card' });
     this.piece(def, px + 28, y + 22, Math.min(9, 22 / (def.w + def.d)), p.color);
     this.text(`× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
   });
-  if (shown < step.parts.length)
-    this.text(`+${step.parts.length - shown}`, from + shown * 62, y + 42, 14, C.muted, 650);
+  const more = step.parts.length - cards.to;
+  if (more) this.text(`+${more}`, from + (cards.to - cards.from) * 62, y + 42, 14, C.muted, 650);
+  stepsStrip(this, box, cards);
 }
 // Parameters with their worked-out values, then the patterns built from them in the order they were made. On a touch
 // screen the fields and buttons are a finger high, and Add parameter goes up beside Close to leave the rows its place.

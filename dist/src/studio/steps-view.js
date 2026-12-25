@@ -3,7 +3,7 @@ import { part, fullName } from '../model.js';
 import { colourName, partsList } from '../bom.js';
 import { placeOf, resolveSteps, shownAt } from '../step-plan.js';
 import { armed } from '../wheel.js';
-import { model, state, world } from './stage.js';
+import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
@@ -33,7 +33,7 @@ export function openSteps() {
   world.marks(null);
   state.modal = null;
   state.view.panel = false;
-  state.steps = { list: stepsNow(), i: 0, pieces: [...model.bricks] };
+  state.steps = { list: stepsNow(), i: 0, page: 0, pieces: [...model.bricks] };
   applyHidden();
   showSelection();
 }
@@ -41,8 +41,15 @@ export function goStep(i) {
   const st = state.steps;
   if (!st || i < 0 || i >= st.list.length) return;
   st.i = i;
+  st.page = 0;
   applyHidden();
   showSelection();
+}
+// Turns to the next of a step's parts, where the bar has no room for all of them, and after the last to the first.
+export function turnCards() {
+  if (!state.steps) openSteps();
+  else if (hud.stepCards.pages > 1) state.steps.page = (hud.stepCards.page + 1) % hud.stepCards.pages;
+  else toast('The bar shows every part of this step');
 }
 // Called after every change of the document. While the pieces are what they were, the change was one of the order, or of
 // something the steps do not know of. Then Steps stays open at the pieces it was showing. Otherwise it closes. `left` is
@@ -57,6 +64,7 @@ export function followSteps(left) {
   const step = st.list[st.i];
   st.list = stepsNow();
   st.i = placeOf(st.list, step, st.i);
+  st.page = 0;
   applyHidden();
 }
 // An untouched piece is the same object after any edit and after undo. One that was put back may be another that says the

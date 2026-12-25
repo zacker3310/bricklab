@@ -56,6 +56,7 @@ export function defineCommands() {
     ['parts', 'Parts list', '', 'bom bill of materials count'],
     ['parts:csv', 'Download parts list as CSV', '', 'bom export'],
     ['steps:open', 'Step through instructions', '', 'build order assembly playback'],
+    ['steps:cards', 'More parts of this step'],
     ['undo', 'Undo', shortcut('Z')],
     ['redo', 'Redo', shortcut('Z', { shift: true })],
     ['edit:history', 'Undo steps', 'K', 'history timeline'],
