@@ -93,7 +93,17 @@ export function stepsReport() {
   const { list, i, edit, pick, early } = state.steps,
     { ids, sub, attach, name, auto } = list[i],
     kind = attach ? 'join' : sub ? 'sub' : 'step';
-  return { edit, pick, kind, name, auto, ids, shown: shownAt(list, i).size, early: early[i]?.length ?? 0 };
+  return {
+    edit,
+    pick,
+    kind,
+    name,
+    auto,
+    ids,
+    shown: shownAt(list, i).size,
+    outlined: world.selectedIds,
+    early: early[i]?.length ?? 0,
+  };
 }
 export function closeSteps() {
   if (!state.steps) return;

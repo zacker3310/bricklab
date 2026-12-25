@@ -3,6 +3,7 @@
 import { UNIT, lockedIds } from '../model.js';
 import { boxOf } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
+import { shownAt } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -22,6 +23,12 @@ export function select(id) {
   showSelection();
   hud.dirty = true;
 }
+// In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
+function stepSelection({ list, i, pick }) {
+  if (!pick.length) return list[i].ids;
+  const shown = shownAt(list, i);
+  return pick.filter((id) => shown.has(id));
+}
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
@@ -40,9 +47,7 @@ export function showSelection() {
     state.selected
       ? [state.selected]
       : state.steps
-        ? state.steps.pick.length
-          ? state.steps.pick
-          : state.steps.list[state.steps.i].ids
+        ? stepSelection(state.steps)
         : onMove
           ? state.sel
           : state.tool === 'measure'

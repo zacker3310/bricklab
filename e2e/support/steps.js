@@ -23,9 +23,9 @@ export async function run(studio, name) {
   await studio.frames();
 }
 
-// Checks that every control is on screen, a fingertip wide and high, and over no other.
-export async function expectFits(studio, where) {
-  const { zones } = await studio.diag(),
+// Checks that every control, or each of `ids`, is on screen, a fingertip wide and high, and over no other.
+export async function expectFits(studio, where, ids = null) {
+  const zones = (await studio.diag()).zones.filter((zone) => !ids || ids.includes(zone.id)),
     { width, height } = studio.viewport(),
     at = `${where}, ${width} by ${height}`,
     over = zones.flatMap((a, i) =>

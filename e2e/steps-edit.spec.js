@@ -3,7 +3,7 @@
 import { expect } from './support/studio.js';
 import { test, palette, textShown, zoneIds } from './support/panels.js';
 import { call, listenForTools } from './support/tools.js';
-import { ON, at, run, stair, stored } from './support/steps.js';
+import { ON, at, expectFits, run, stair, stored } from './support/steps.js';
 
 const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'auto', 'cards'].map((id) => `steps:${id}`);
 const [LEFT, RIGHT, MIDDLE, CAP] = ['base-left', 'base-right', 'middle', 'cap'];
@@ -287,4 +287,87 @@ test('steps from a newer studio cannot be edited, and the words say so', async (
   expect(d.stepsView.edit).toBe(false);
   expect(d.toast).toBeTruthy();
   expect(d.project.instructions).toBe('by hand');
+});
+
+test('presses in a row that go the same way are one undo step, and the other way another', async ({ studio }) => {
+  await edit(studio, [{ ids: [LEFT] }, { ids: [RIGHT] }, { ids: [MIDDLE] }, { ids: [CAP] }]);
+  for (let k = 0; k < 3; k++) await studio.page.keyboard.press(']');
+  await studio.frames();
+  expect(await stored(studio)).toEqual([[RIGHT], [MIDDLE], [CAP], [LEFT]]);
+  let d = await studio.diag();
+  expect([d.history.undo, d.undoLabel]).toEqual([1, 'Move step 1 later']);
+  await studio.press('[');
+  d = await studio.diag();
+  expect([d.history.undo, d.undoLabel]).toEqual([2, 'Move step 4 earlier']);
+  // At the end there is nowhere to go, and nothing is recorded for it.
+  await studio.press(']');
+  await studio.press(']');
+  expect((await studio.diag()).history.undo).toBe(3);
+  expect((await studio.diag()).toast).toBe('This is the last step already');
+});
+
+test('picked pieces that a step does not show yet have no outline there, and are still picked', async ({ studio }) => {
+  await edit(studio, null, 2);
+  await adding(studio, () => pick(studio, RIGHT));
+  await adding(studio, () => pick(studio, CAP));
+  expect((await studio.diag()).stepsView.outlined).toEqual([RIGHT, CAP]);
+  await studio.press('ArrowLeft');
+  expect((await studio.diag()).stepsView).toMatchObject({ pick: [RIGHT, CAP], outlined: [RIGHT] });
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).stepsView.outlined).toEqual([RIGHT, CAP]);
+});
+
+test('another build on the plate, or none, closes the editor', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await edit(studio);
+  await pick(studio, RIGHT);
+  await call(studio, 'edit_brick_build', { remove: [LEFT, RIGHT, MIDDLE, CAP] });
+  expect((await studio.diag()).pieces).toBe(0);
+  expect((await studio.diag()).stepsView).toBeNull();
+  await studio.press('ControlOrMeta+Z');
+  await studio.press('e');
+  expect((await studio.diag()).stepsView).toBeNull();
+});
+
+test('a piece deleted by the assistant leaves the picks and the editor stays', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await edit(studio);
+  await pick(studio, RIGHT);
+  await adding(studio, () => pick(studio, LEFT));
+  await call(studio, 'edit_brick_build', { remove: [RIGHT] });
+  expect(await at(studio)).toEqual([[LEFT], 0, 3]);
+  expect((await studio.diag()).stepsView.edit).toBe(true);
+});
+
+test('a drag that moves the camera while the steps are edited picks nothing', async ({ studio, page }) => {
+  await edit(studio);
+  const from = await studio.worldPoint(...ON[RIGHT]);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 90, from.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await at(studio))[0]).toEqual([]);
+});
+
+test('Print from the editor prints every step and comes back to the picked pieces', async ({ studio, page }) => {
+  await page.addInitScript(() => (window.print = () => {}));
+  await edit(studio, null, 1);
+  await pick(studio, MIDDLE);
+  await studio.click('steps:print');
+  await expect(page.locator('iframe[title="Printable instructions"]')).toHaveCount(1);
+  expect(await at(studio)).toEqual([[MIDDLE], 1, 3]);
+});
+
+test('in a narrow window the strip keeps off the catalog and its buttons stay wide enough', async ({
+  studio,
+  page,
+}) => {
+  await edit(studio);
+  for (const width of [1100, 820, 760]) {
+    await page.setViewportSize({ width, height: 700 });
+    await studio.frames(2);
+    await expectFits(studio, 'the strip', STRIP);
+    const zones = (await studio.diag()).zones.filter((zone) => STRIP.includes(zone.id));
+    expect(Math.min(...zones.map((zone) => zone.x)), `${width} wide`).toBeGreaterThan(256);
+  }
 });
