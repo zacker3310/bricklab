@@ -1,0 +1,82 @@
+{
+  "format": "bricklab",
+  "version": 1,
+  "name": "Steps in order",
+  "bricks": [
+    {
+      "id": "step-01",
+      "part": "b22",
+      "x": -6,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "step-02",
+      "part": "b22",
+      "x": -3,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "step-03",
+      "part": "b22",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "step-04",
+      "part": "b22",
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f6f7f8"
+    }
+  ],
+  "instructions": {
+    "steps": [
+      {
+        "ids": [
+          "step-04",
+          "step-05"
+        ],
+        "sub": "wing"
+      },
+      {
+        "ids": [
+          "step-03"
+        ],
+        "note": "Leave a gap here",
+        "at": "step-03",
+        "camera": {
+          "position": [
+            9,
+            9,
+            9
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "attach": "wing",
+        "name": "Wing"
+      },
+      {
+        "ids": [
+          "step-01"
+        ]
+      }
+    ]
+  }
+}

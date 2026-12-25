@@ -1,0 +1,62 @@
+{
+  "format": "bricklab",
+  "version": 1,
+  "name": "Strange values",
+  "bricks": [
+    {
+      "id": "odd-01",
+      "part": "b22",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#ed9db5",
+      "locked": {
+        "by": "someone"
+      },
+      "finish": "chrome"
+    },
+    {
+      "id": "odd-02",
+      "part": "b22",
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#ed9db5",
+      "finish": [
+        "transparent",
+        0.5
+      ]
+    },
+    {
+      "id": "odd-03",
+      "part": "b22",
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#ed9db5",
+      "locked": false,
+      "finish": "solid"
+    }
+  ],
+  "cameras": {
+    "front": [
+      1,
+      2,
+      3
+    ]
+  },
+  "instructions": {
+    "pages": [
+      [
+        "odd-01"
+      ],
+      [
+        "odd-02"
+      ]
+    ]
+  },
+  "later": true
+}

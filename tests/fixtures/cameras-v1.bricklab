@@ -1,0 +1,57 @@
+{
+  "format": "bricklab",
+  "version": 1,
+  "name": "Saved views",
+  "bricks": [
+    {
+      "id": "view-01",
+      "part": "b24",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f4c747"
+    },
+    {
+      "id": "view-02",
+      "part": "b24",
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    }
+  ],
+  "cameras": [
+    {
+      "id": "view-door",
+      "name": "Front door",
+      "position": [
+        34,
+        30,
+        42
+      ],
+      "target": [
+        0,
+        2.2,
+        0
+      ]
+    },
+    {
+      "id": "view-plan",
+      "name": "Plan",
+      "position": [
+        0,
+        52,
+        0.01
+      ],
+      "target": [
+        0,
+        2.2,
+        0
+      ],
+      "projection": "orthographic",
+      "tag": "mine"
+    }
+  ]
+}

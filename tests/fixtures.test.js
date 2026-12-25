@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { COLORS, LIMIT, Model, part, starter, validateProject } from '../dist/src/model.js';
-import { LANDS_AT, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
+import { FIELDS, LANDS_AT, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
 
 // The files were saved by a workshop with gravity off, which is how the studio starts, and that is how they are opened
 // here unless a test says otherwise.
@@ -20,10 +20,10 @@ const brick = { part: 'b24', x: -16, y: 0, z: -16, r: 0, color: COLORS[0][1] };
 
 test('the fixture folder holds exactly the files its list names', () => {
   const onDisk = readdirSync(new URL('./fixtures/', import.meta.url)).filter((name) => name.endsWith('.bricklab'));
-  assert.deepEqual(onDisk.sort(), [...VALID, ...REFUSED].map((entry) => entry.file).sort());
+  assert.deepEqual(onDisk.sort(), [...VALID, ...FIELDS, ...REFUSED].map((entry) => entry.file).sort());
 });
 
-for (const { file, version, name, pieces } of VALID) {
+for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS]) {
   test(`${file} opens exactly as written and saves back unchanged`, () => {
     const data = dataOf(file);
     assert.equal(data.format, 'bricklab');
@@ -37,9 +37,15 @@ for (const { file, version, name, pieces } of VALID) {
     assert.deepEqual(clean.assemblies, data.assemblies);
     assert.deepEqual(clean.parameters, data.parameters);
     assert.deepEqual(clean.features, data.features);
+    if (!odd) {
+      assert.deepEqual(clean.cameras, data.cameras);
+      assert.deepEqual(clean.instructions, data.instructions);
+    }
 
     const model = open(data);
     assert.deepEqual(model.serialize(), data);
+    // The same text and not only the same values: no key has moved.
+    assert.equal(JSON.stringify(model.serialize()), JSON.stringify(data));
     // What autosave and Download project write is this document as JSON text, and reading that text back is the file.
     assert.deepEqual(JSON.parse(JSON.stringify(model.serialize())), data);
     assert.deepEqual(open(model.serialize()).serialize(), data);
@@ -61,9 +67,9 @@ for (const { file, version, name, pieces } of VALID) {
 }
 
 test('a file opens the same whatever was open before it, and Undo brings all of that back', () => {
-  // Between them the files have groups, parameters, patterns and an unknown field. None of it may leak into the next.
-  for (const earlier of VALID) {
-    for (const later of VALID) {
+  // Between them the files have groups, parameters, patterns, saved views, steps and unknown fields. None of it may leak into the next.
+  for (const earlier of [...VALID, ...FIELDS]) {
+    for (const later of [...VALID, ...FIELDS]) {
       const model = open(dataOf(earlier.file));
       model.replace(dataOf(later.file));
       assert.deepEqual(model.serialize(), dataOf(later.file), `${later.file} after ${earlier.file}`);

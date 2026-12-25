@@ -2,7 +2,7 @@
 //
 //   node tests/fixtures/generate.mjs
 //
-// The files hold what the model of Bricklab 0.12.0 saves, with the keys of each piece put in one tidy order, and they
+// The files of VALID hold what the model of Bricklab 0.12.0 saves, with the keys of each piece put in one tidy order, and they
 // are frozen. They stand for files people already have on disk, so every later studio has to keep opening them
 // (tests/fixtures.test.js and e2e/files.spec.js check that). starters.json holds the starter builds the same way: what
 // 0.12.0 puts on the plate, frozen. A file that is already here is never rewritten: this script only reports whether
@@ -206,6 +206,88 @@ function opens(data) {
   return data;
 }
 
+// --- The optional fields that came after 0.12.0 ---
+
+function locked() {
+  const m = workshop('Locked pieces');
+  put(m, 'lock-01', 'p44', 0, 0, 0, 0, colour.leaf);
+  put(m, 'lock-02', 'b22', 0, 1, 0, 0, colour.coral);
+  put(m, 'lock-03', 'b22', 6, 0, 0, 1, colour.ocean);
+  refuse(m.update('lock-01', { locked: true }));
+  refuse(m.update('lock-03', { locked: true }));
+  return saved(m);
+}
+// A pattern of a clear piece, whose copies are clear, and a metallic piece in a group with a solid one.
+function finished() {
+  const m = workshop('Clear and metallic');
+  put(m, 'pane-01', 'b12', -8, 0, 0, 0, colour.azure);
+  put(m, 'pipe-01', 'r11', 4, 0, 0, 0, colour.stone);
+  put(m, 'pipe-02', 'r11', 4, 3, 0, 0, colour.stone);
+  refuse(m.update('pane-01', { finish: 'transparent' }));
+  refuse(m.update('pipe-02', { finish: 'metallic' }));
+  names.push('panes');
+  refuse(m.addPattern({ sources: ['pane-01'], count: 4, x: 0, y: 0, z: 2, name: 'Panes' }));
+  group(m, 'pipe', 'Pipe', ['pipe-01', 'pipe-02']);
+  return saved(m);
+}
+function views() {
+  const m = workshop('Saved views');
+  put(m, 'view-01', 'b24', 0, 0, 0, 0, colour.sunflower);
+  put(m, 'view-02', 'b24', 0, 3, 0, 0, colour.coral);
+  const cameras = [
+    { id: 'view-door', name: 'Front door', position: [34, 30, 42], target: [0, 2.2, 0] },
+    {
+      id: 'view-plan',
+      name: 'Plan',
+      position: [0, 52, 0.01],
+      target: [0, 2.2, 0],
+      projection: 'orthographic',
+      tag: 'mine',
+    },
+  ];
+  refuse(m.batch({ cameras }));
+  return saved(m);
+}
+// An order with a sub-build, a note that points and a view, and a step that a later edit of the build left behind: it
+// names a piece that has gone, and that stays in the file.
+function ordered() {
+  const m = workshop('Steps in order');
+  for (let i = 1; i <= 5; i++) put(m, `step-0${i}`, 'b22', 3 * i - 9, 0, 0, 0, colour.snow);
+  refuse(
+    m.setInstructions({
+      steps: [
+        { ids: ['step-04', 'step-05'], sub: 'wing' },
+        {
+          ids: ['step-03'],
+          note: 'Leave a gap here',
+          at: 'step-03',
+          camera: { position: [9, 9, 9], target: [0, 0, 0] },
+        },
+        { attach: 'wing', name: 'Wing' },
+        { ids: ['step-01'] },
+      ],
+    }),
+  );
+  m.remove('step-05');
+  return saved(m);
+}
+// Values under the four names that no studio knows, as a later one might write them.
+function strange() {
+  const m = workshop('Strange values');
+  put(m, 'odd-01', 'b22', 0, 0, 0, 0, colour.rose);
+  put(m, 'odd-02', 'b22', 3, 0, 0, 0, colour.rose);
+  put(m, 'odd-03', 'b22', 6, 0, 0, 0, colour.rose);
+  const out = saved(m, {
+    cameras: { front: [1, 2, 3] },
+    instructions: { pages: [['odd-01'], ['odd-02']] },
+    later: true,
+  });
+  Object.assign(out.bricks[0], { locked: { by: 'someone' }, finish: 'chrome' });
+  Object.assign(out.bricks[1], { finish: ['transparent', 0.5] });
+  Object.assign(out.bricks[2], { locked: false, finish: 'solid' });
+  return out;
+}
+
 // The studio's own Download project writes JSON indented by two spaces, with no newline at the end.
 const asDownloaded = (content) => JSON.stringify(content, null, 2);
 // The two long lists are written a piece to a line instead. The studio's way, 4,001 pieces would run to 36,000 lines.
@@ -232,6 +314,11 @@ const files = {
   'floating-v1.bricklab': opens(floating()),
   // The file that was refused as one piece too many while a build held 2,000.
   'crowded-v1.bricklab': opens({ format: 'bricklab', version: 1, name: 'Refused', bricks: crowd(2001) }),
+  'locked-v1.bricklab': opens(locked()),
+  'finish-v2.bricklab': opens(finished()),
+  'cameras-v1.bricklab': opens(views()),
+  'instructions-v1.bricklab': opens(ordered()),
+  'strange-values-v1.bricklab': opens(strange()),
   ...refused(),
   'starters.json': starters,
 };
