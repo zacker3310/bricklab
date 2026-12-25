@@ -28,7 +28,7 @@ test('the menu and the plates fit every screen, with controls a finger can hit',
     await studio.tap('menu:toggle');
     const open = await viewWhen(studio, (d) => d.menu, 'the menu to open');
     const entries = open.zones.filter((z) => /^menu:(?!toggle$|close$)/.test(z.id));
-    expect(entries.length).toBe(13);
+    expect(entries.length).toBe(14);
     expect(smallTargets(entries), `the menu at ${screen}`).toEqual([]);
     expect(offScreen(entries, studio.viewport())).toEqual([]);
     await studio.tap('menu:plate');
