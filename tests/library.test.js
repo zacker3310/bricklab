@@ -49,6 +49,54 @@ async function showPicture(holder) {
   return holder;
 }
 const gone = { name: 'LibraryError', code: 'gone' };
+// Every project, in the library or in the trash, and every version has its doc in the store, and no doc is left over
+// from one that is gone.
+async function assertWhole(store, when = '') {
+  const ids = async (name) => (await store.all(name)).map((row) => row.id);
+  const owners = [
+    ...[...new Set([...(await ids('projects')), ...(await ids('trash'))])].map((id) => `project:${id}`),
+    ...(await ids('versions')).map((id) => `doc:${id}`),
+  ];
+  const docs = (await store.all('meta')).filter((row) => 'doc' in row).map((row) => row.id);
+  assert.deepEqual(docs.sort(), owners.sort(), `a doc for each record and no other ${when}`);
+}
+// Wraps a store and counts the builds that pass through it, wherever in a record they are.
+function counting(inner) {
+  const docs = { read: 0, written: 0 };
+  const within = (value) => {
+    if (value === null || typeof value !== 'object' || value instanceof Blob) return 0;
+    if (Array.isArray(value.bricks)) return 1;
+    return Object.values(value).reduce((sum, part) => sum + within(part), 0);
+  };
+  const store = {
+    get: async (name, key) => {
+      const row = await inner.get(name, key);
+      docs.read += within(row);
+      return row;
+    },
+    all: async (name) => {
+      const rows = await inner.all(name);
+      docs.read += within(rows);
+      return rows;
+    },
+    batch: (ops) => {
+      docs.written += within(ops);
+      return inner.batch(ops);
+    },
+  };
+  // What a call moved: [builds read, builds written].
+  const moved = async (call) => {
+    docs.read = docs.written = 0;
+    await call();
+    return [docs.read, docs.written];
+  };
+  return { store, moved };
+}
+// Hands over all of a kind sorted by id, as IndexedDB does. Real ids are random, so there that is no order in time.
+const byId = (inner) => ({
+  ...inner,
+  all: async (name) => (await inner.all(name)).sort((a, b) => (a.id < b.id ? -1 : 1)),
+});
 // How long a few calls may take on a machine that is busy with other work. It is not a measure of speed: the same
 // work has taken thirty times as long there as on a quiet one. It is a net under work that grows with the square of
 // what it is given, which on four million characters would still be at it.
@@ -121,7 +169,9 @@ test('the library reads nothing inside a doc but its name and its number of piec
   await library.list();
   await library.versions(made.id);
   await library.remove(made.id);
+  await library.trashed();
   await library.restore(made.id);
+  assert.equal((await library.read(made.id)).doc, doc);
   assert.equal((await library.open(made.id)).doc, doc, 'the same object comes back');
   assert.equal((await library.open(copy.id)).doc, doc);
   assert.deepEqual([...reads].sort(), ['bricks', 'bricks.length', 'name']);
@@ -300,6 +350,7 @@ test('on a device with no room every project still opens, though which one is cu
     },
   }).library;
   assert.deepEqual((await full.open(b.id)).doc, build('B', 3));
+  assert.deepEqual((await full.read(b.id)).doc, build('B', 3));
   assert.equal((await full.open(b.id)).name, 'B');
   assert.equal(await full.current(), a.id, 'the note of which project is current is as it was');
   assert.deepEqual(await dump(inner), before);
@@ -414,11 +465,13 @@ test('every call that names a project or a version that is not there rejects wit
   for (const id of ['nope', '', '__proto__', 'constructor', undefined, null, 7, {}]) {
     const calls = {
       open: () => library.open(id),
+      read: () => library.read(id),
       save: () => library.save(id, build()),
       rename: () => library.rename(id, 'Name'),
       duplicate: () => library.duplicate(id),
       remove: () => library.remove(id),
       restore: () => library.restore(id),
+      forget: () => library.forget(id),
       snapshot: () => library.snapshot(id),
       versions: () => library.versions(id),
       version: () => library.version(id),
@@ -434,6 +487,221 @@ test('every call that names a project or a version that is not there rejects wit
     }
   }
   assert.deepEqual(await dump(store), before);
+});
+
+// --- Reading without opening ---
+
+test('only a call that hands over, takes in or copies a build touches a doc, and then only that one', async () => {
+  const { store, moved } = counting(memoryStore());
+  const { library } = fresh({ store });
+  // A library with something in every corner of it, so that reading too much has something to read.
+  const ids = [];
+  for (const name of ['A', 'B', 'C', 'D']) {
+    const { id } = await library.create({ doc: build(name, 3) });
+    ids.push(id);
+    for (let i = 0; i < 22; i++) await library.snapshot(id, i % 5 ? { reason: 'auto' } : { label: `Keep ${i}` });
+  }
+  const [a, b, c, d] = ids;
+  await library.setThumb(a, picture());
+  await library.remove(d);
+  await library.open(b);
+  const expected = async (what, call, docs) => assert.deepEqual(await moved(call), docs, what);
+  await expected('list', () => library.list(), [0, 0]);
+  await expected('trashed', () => library.trashed(), [0, 0]);
+  await expected('versions', () => library.versions(a), [0, 0]);
+  await expected('current', () => library.current(), [0, 0]);
+  await expected('rename', () => library.rename(a, 'Alpha'), [0, 0]);
+  await expected('setThumb', () => library.setThumb(a, picture('new')), [0, 0]);
+  await expected('remove', () => library.remove(a), [0, 0]);
+  await expected('remove again', () => library.remove(a), [0, 0]);
+  await expected('restore', () => library.restore(a), [0, 0]);
+  await expected('restore again', () => library.restore(a), [0, 0]);
+  await expected('remove the current one', () => library.remove(b), [0, 0]);
+  await expected('restore the current one', () => library.restore(b), [0, 0]);
+  await expected('read', () => library.read(a), [1, 0]);
+  await expected('open', () => library.open(a), [1, 0]);
+  await expected('save', () => library.save(a, build('A', 4)), [0, 1]);
+  await expected('create', () => library.create({ doc: build('E') }), [0, 1]);
+  await expected('duplicate', () => library.duplicate(a), [1, 1]);
+  await expected('snapshot', () => library.snapshot(a), [1, 1]);
+  await expected('snapshot with a label', () => library.snapshot(c, { label: 'Kept' }), [1, 1]);
+  await expected('forget', () => library.forget(b), [0, 0]);
+  await library.remove(c);
+  await expected('forget from the trash', () => library.forget(c), [0, 0]);
+  await expected('emptyTrash', () => library.emptyTrash({ olderThan: Infinity }), [0, 0]);
+  await assertWhole(store);
+});
+test('read gives the project with its doc, without making it current and without writing', async () => {
+  const store = recording(memoryStore());
+  const { library } = fresh({ store });
+  const a = await library.create({ doc: build('A', 3, { extra: { deep: [1] } }) }),
+    b = await library.create({ doc: build('B', 1) });
+  await library.setThumb(a.id, picture('a'));
+  const written = store.batches.length;
+  assert.deepEqual((await library.read(a.id)).doc, build('A', 3, { extra: { deep: [1] } }));
+  assert.equal(await library.current(), null);
+  await library.open(b.id);
+  const opened = store.batches.length;
+  assert.equal(opened, written + 1);
+  const read = await library.read(a.id);
+  assert.deepEqual(Object.keys(read), ['id', 'name', 'created', 'modified', 'pieces', 'thumb', 'doc']);
+  assert.equal(await read.thumb.text(), 'a');
+  assert.equal(await library.current(), b.id);
+  assert.equal(store.batches.length, opened, 'nothing was written');
+  assert.deepEqual(await showPicture(read), await showPicture(await library.open(a.id)), 'what open gives');
+});
+test('read answers "gone" for a build in the trash, and gives it again once it is restored', async () => {
+  const { library } = fresh();
+  const a = await library.create({ doc: build('A', 3) });
+  await library.remove(a.id);
+  await assert.rejects(library.read(a.id), gone);
+  await library.restore(a.id);
+  assert.deepEqual((await library.read(a.id)).doc, build('A', 3));
+});
+test('trashed lists what is in the trash, newest deletion first, without the docs', async () => {
+  const { library, clock } = fresh();
+  assert.deepEqual(await library.trashed(), []);
+  const made = [];
+  for (const [name, pieces] of [
+    ['A', 1],
+    ['B', 2],
+    ['C', 3],
+    ['D', 4],
+  ])
+    made.push(await library.create({ doc: build(name, pieces) }));
+  const [a, b, c] = made;
+  await library.setThumb(a.id, picture('a'));
+  clock.time = 5000;
+  await library.remove(b.id);
+  // The clock goes back, and the order is still the order they were deleted in.
+  clock.time = 100;
+  await library.remove(a.id);
+  await library.remove(c.id);
+  const trashed = await library.trashed();
+  assert.equal(await trashed[1].thumb.text(), 'a');
+  assert.deepEqual(await Promise.all(trashed.map(showPicture)), [
+    { id: c.id, name: 'C', pieces: 3, deleted: 5012, thumb: null },
+    { id: a.id, name: 'A', pieces: 1, deleted: 5011, thumb: { type: 'image/png', text: 'a' } },
+    { id: b.id, name: 'B', pieces: 2, deleted: 5010, thumb: null },
+  ]);
+  await library.restore(a.id);
+  assert.deepEqual(names(await library.trashed()), ['C', 'B']);
+  await library.emptyTrash({ olderThan: Infinity });
+  assert.deepEqual(await library.trashed(), []);
+});
+test('the trash and the versions are in the order of time, whatever order the store gives them in', async () => {
+  const drawn = ['c', 'a', 'd', 'b'];
+  const given = [...drawn, ...drawn];
+  const library = new Library(byId(memoryStore()), {
+    now: (
+      (time) => () =>
+        ++time
+    )(0),
+    id: () => given.shift(),
+  });
+  for (const id of drawn) await library.create({ doc: build(`Project ${id}`) });
+  for (const id of drawn) assert.equal((await library.snapshot('a')).id, id);
+  assert.deepEqual(
+    (await library.versions('a')).map((v) => v.id),
+    ['b', 'd', 'a', 'c'],
+  );
+  for (const id of drawn) await library.remove(id);
+  assert.deepEqual(
+    (await library.trashed()).map((p) => p.id),
+    ['b', 'd', 'a', 'c'],
+  );
+});
+test('a build that is in the library again is not listed in the trash as well', async () => {
+  // Where calls take no turns, a save in one tab can land just after a delete in another (see restore).
+  const { library, store } = fresh();
+  const p = await library.create({ doc: build('Twice') });
+  const live = await store.get('projects', p.id);
+  await library.remove(p.id);
+  await store.batch([{ put: 'projects', value: live }]);
+  assert.deepEqual(await library.trashed(), []);
+  await assert.rejects(library.forget(p.id, { onlyTrashed: true }), gone, 'nor thrown away as a thing in the trash');
+  assert.equal(await library.emptyTrash({ olderThan: Infinity }), 1);
+  assert.deepEqual((await library.read(p.id)).doc, build('Twice'), 'and forgetting the trash leaves its doc alone');
+});
+test('a project whose doc is gone is gone for every call that needs the doc, and nothing is written', async () => {
+  // Where calls take no turns, a rename in one tab can land just after another has forgotten the project for good: its
+  // summary is back and its doc is not.
+  const { library, store } = fresh();
+  const p = await library.create({ doc: build('Half') });
+  const live = await store.get('projects', p.id);
+  await library.remove(p.id);
+  await library.emptyTrash({ olderThan: Infinity });
+  await store.batch([{ put: 'projects', value: live }]);
+  const before = await dump(store);
+  for (const call of ['open', 'read', 'duplicate', 'snapshot']) await assert.rejects(library[call](p.id), gone, call);
+  assert.deepEqual(await dump(store), before);
+  // The tab that still has the build open makes it whole again.
+  await library.save(p.id, build('Half', 5));
+  assert.equal((await library.read(p.id)).doc.bricks.length, 5);
+  await assertWhole(store);
+});
+test('a project and a version with one id between them keep their docs apart', async () => {
+  const store = memoryStore();
+  let next = 'same';
+  const library = new Library(store, { now: () => 1000, id: () => next });
+  await library.create({ doc: build('A', 1) });
+  await library.snapshot('same');
+  await library.save('same', build('A', 2));
+  assert.equal((await library.version('same')).doc.bricks.length, 1);
+  assert.equal((await library.read('same')).doc.bricks.length, 2);
+  // Nor does an id that is the name of another record in the same store write over that record.
+  next = 'clock';
+  await library.create({ doc: build('B', 3) });
+  assert.equal((await library.read('clock')).doc.bricks.length, 3);
+  assert.equal(typeof (await store.get('meta', 'clock')).time, 'number');
+  await assertWhole(store);
+});
+test('wherever a tab dies, the next one finds every project whole', async () => {
+  const steps = [
+    (l) => l.create({ doc: build('A', 2) }),
+    (l) => l.open('id-1'),
+    (l) => l.save('id-1', build('A', 3)),
+    (l) => l.snapshot('id-1', { reason: 'opened' }),
+    ...Array.from({ length: 21 }, () => (l) => l.snapshot('id-1')),
+    (l) => l.duplicate('id-1'),
+    (l) => l.setThumb('id-1', picture()),
+    (l) => l.rename('id-1', 'Alpha'),
+    (l) => l.remove('id-1'),
+    (l) => l.restore('id-1'),
+    (l) => l.adoptLegacy(oldKey('Legacy', 4)),
+    (l) => l.remove('id-1'),
+    (l) => l.emptyTrash({ olderThan: Infinity }),
+    async (l) => l.forget((await l.list())[0].id),
+  ];
+  let died = 0;
+  // The tab dies after so many calls to the store, reads and writes alike: nothing it asks for after that is done.
+  for (let after = 0; ; after++) {
+    const inner = memoryStore();
+    let left = after,
+      dead = false;
+    const orDie = (ask) => {
+      dead ||= left-- <= 0;
+      return dead ? Promise.reject(new Error('the tab is gone')) : ask();
+    };
+    const { library } = fresh({
+      store: {
+        get: (name, key) => orDie(() => inner.get(name, key)),
+        all: (name) => orDie(() => inner.all(name)),
+        batch: (ops) => orDie(() => inner.batch(ops)),
+      },
+    });
+    for (const step of steps) await step(library).catch(() => {});
+    await assertWhole(inner, `after ${after} calls`);
+    const next = fresh({ store: inner, prefix: 'next' }).library;
+    for (const p of await next.list()) assert.equal((await next.read(p.id)).doc.bricks.length, p.pieces);
+    for (const t of await next.trashed()) {
+      assert.equal((await next.restore(t.id)).pieces, t.pieces);
+      assert.equal((await next.read(t.id)).doc.bricks.length, t.pieces);
+    }
+    if (!dead) break;
+    died++;
+  }
+  assert.ok(died > 100, `it died in ${died} places`);
 });
 
 // --- Duplicates ---
@@ -580,6 +848,109 @@ test('emptyTrash without a time is refused and forgets nothing', async () => {
   assert.deepEqual(await dump(store), before);
   assert.equal((await library.restore(a.id)).name, 'A');
 });
+test('forget takes a build away for good, from the library or the trash, with its versions and nothing else', async () => {
+  for (const from of ['library', 'trash']) {
+    const { library, store } = fresh();
+    const kept = await library.create({ doc: build('Kept', 1) }),
+      binned = await library.create({ doc: build('Binned', 2) });
+    await library.snapshot(kept.id, { label: 'Kept version' });
+    await library.snapshot(binned.id);
+    await library.remove(binned.id);
+    await library.open(kept.id);
+    const before = await dump(store);
+    const doomed = await library.create({ doc: build('Doomed', 3) });
+    for (const options of [{ label: 'Labelled' }, { reason: 'opened' }, {}]) await library.snapshot(doomed.id, options);
+    if (from === 'trash') await library.remove(doomed.id);
+    assert.equal(await library.forget(doomed.id), undefined);
+    const after = await dump(store);
+    // All that is left of it is the time of the last change, which must never run backwards.
+    const timeless = (held) => ({ ...held, meta: held.meta.filter((row) => row.id !== 'clock') });
+    assert.deepEqual(timeless(after), timeless(before), from);
+    assert.equal(await library.current(), kept.id);
+    for (const call of ['open', 'read', 'restore', 'remove', 'versions', 'forget'])
+      await assert.rejects(library[call](doomed.id), gone, call);
+    assert.deepEqual(await dump(store), after, 'a refused call changes nothing');
+  }
+});
+test('forget told to keep to the trash never costs a build that another tab has restored', async () => {
+  const { library, store } = fresh();
+  const { id } = await library.create({ doc: build('Back again') });
+  await library.snapshot(id);
+  await library.remove(id);
+  // One tab lists the trash, another restores the build, and the first throws away what it listed.
+  const [listed] = await library.trashed();
+  const there = fresh({ store, prefix: 'there', at: 5000 }).library;
+  await there.restore(id);
+  const before = await dump(store);
+  await assert.rejects(library.forget(listed.id, { onlyTrashed: true }), (err) => {
+    assert.ok(err instanceof LibraryError);
+    assert.equal(err.code, 'gone');
+    assert.match(err.message, /no longer in the trash/);
+    return true;
+  });
+  assert.deepEqual(await dump(store), before);
+  // At one moment, whichever comes first: the build is whole, or it is gone and the restore says so.
+  for (const restoreFirst of [true, false]) {
+    if (await library.read(id).catch(() => null)) await library.remove(id);
+    const calls = [() => there.restore(id), () => library.forget(id, { onlyTrashed: true })];
+    const [first, second] = await Promise.allSettled((restoreFirst ? calls : calls.reverse()).map((call) => call()));
+    assert.equal(first.status, 'fulfilled');
+    assert.equal(second.reason?.code, 'gone');
+    assert.equal((await library.list()).length, restoreFirst ? 1 : 0);
+    await assertWhole(store);
+  }
+  await assert.rejects(library.forget('ghost', { onlyTrashed: true }), gone);
+});
+test('forgetting the current build leaves no current build', async () => {
+  const { library, store } = fresh();
+  const { id } = await library.create({ doc: build('Open') });
+  await library.open(id);
+  await library.forget(id);
+  assert.equal(await library.current(), null);
+  assert.deepEqual(
+    (await store.all('meta')).map((row) => row.id),
+    ['clock'],
+  );
+});
+test('forget leaves nothing of a build that is in the library and in the trash at once', async () => {
+  const { library, store } = fresh();
+  const { id } = await library.create({ doc: build('Twice') });
+  const live = await store.get('projects', id);
+  await library.remove(id);
+  await store.batch([{ put: 'projects', value: live }]);
+  await library.forget(id);
+  await assert.rejects(library.restore(id), gone);
+  await assertWhole(store);
+});
+test('on a device that refuses every write, forget and emptyTrash still go through, because they only delete', async () => {
+  const inner = memoryStore();
+  let full = false;
+  const { library } = fresh({
+    store: {
+      get: (name, key) => inner.get(name, key),
+      all: (name) => inner.all(name),
+      batch: async (ops) => {
+        if (full && ops.some((op) => 'put' in op)) throw new DOMException('No room.', 'QuotaExceededError');
+        return inner.batch(ops);
+      },
+    },
+  });
+  const made = [];
+  for (const name of ['A', 'B', 'C', 'D']) made.push((await library.create({ doc: build(name) })).id);
+  const [a, b, c, d] = made;
+  for (const id of made) await library.snapshot(id);
+  await library.open(a);
+  await library.remove(b);
+  await library.remove(c);
+  full = true;
+  await assert.rejects(library.remove(a), { code: 'storage' });
+  await library.forget(a);
+  await library.forget(b);
+  assert.equal(await library.emptyTrash({ olderThan: Infinity }), 1);
+  assert.deepEqual(names(await library.list()), ['D']);
+  assert.equal((await library.versions(d)).length, 1);
+  await assertWhole(inner);
+});
 
 // --- Versions ---
 
@@ -625,6 +996,72 @@ test('labelled versions are kept, and of the unlabelled ones only the newest 20'
   for (const v of unlabelled.slice(0, 7)) await assert.rejects(library.version(v.id), gone);
   for (const v of labelled) assert.equal((await library.version(v.id)).doc.bricks.length, v.pieces);
 });
+test('the newest version from when the build was opened outlasts any number of unlabelled ones', async () => {
+  const { library, store } = fresh();
+  const p = await library.create({ doc: build('Busy', 1) }),
+    other = await library.create({ doc: build('Other', 7) });
+  const elsewhere = await library.snapshot(other.id, { reason: 'opened' });
+  const first = await library.snapshot(p.id, { reason: 'opened' });
+  assert.equal(first.label, null);
+  const taken = [];
+  for (let i = 2; i < 47; i++) {
+    await library.save(p.id, build('Busy', i));
+    taken.push(await library.snapshot(p.id, { reason: 'auto' }));
+  }
+  const kept = async () => (await library.versions(p.id)).map((v) => v.id);
+  const newestTwenty = taken.slice(-20).reverse();
+  assert.deepEqual(
+    await kept(),
+    [...newestTwenty, first].map((v) => v.id),
+    'twenty, and the one from the start',
+  );
+  assert.deepEqual((await library.version(first.id)).doc, build('Busy', 1));
+  // The next session's takes the place apart, and the first is one of the unlabelled ones: the oldest, so it goes.
+  const second = await library.snapshot(p.id, { reason: 'opened' });
+  assert.deepEqual(
+    await kept(),
+    [second, ...newestTwenty].map((v) => v.id),
+  );
+  await assert.rejects(library.version(first.id), gone);
+  // One that is not the oldest is kept for as long as an unlabelled one is.
+  const third = await library.snapshot(p.id, { reason: 'opened' });
+  assert.deepEqual(
+    await kept(),
+    [third, second, ...newestTwenty.slice(0, 19)].map((v) => v.id),
+  );
+  // Labelled, it is kept as every labelled one is, and does not take the place of the unlabelled one.
+  const named = await library.snapshot(p.id, { label: 'Named', reason: 'opened' });
+  for (let i = 0; i < 20; i++) await library.snapshot(p.id);
+  const left = await kept();
+  assert.equal(left.length, 22);
+  assert.deepEqual(left.slice(-2), [named.id, third.id]);
+  // It is counted for each project on its own.
+  assert.deepEqual(await library.versions(other.id), [elsewhere]);
+  await assertWhole(store);
+});
+test('the versions kept are the newest, and the opened one too, whatever order the store gives them in', async () => {
+  // Ids that count down, so that the oldest version is the last one the store gives.
+  let left = 900,
+    time = 0;
+  const library = new Library(byId(memoryStore()), { now: () => ++time, id: () => `id-${left--}` });
+  const p = await library.create({ doc: build('Busy') }),
+    taken = [];
+  for (let i = 0; i < 50; i++)
+    taken.push(await library.snapshot(p.id, { reason: i === 3 || i === 9 ? 'opened' : 'auto' }));
+  assert.deepEqual(await library.versions(p.id), [...taken.slice(-20).reverse(), taken[9]]);
+});
+test('only the reason "opened" itself keeps a version besides the twenty', async () => {
+  for (const reason of ['opened again', 'open', 'Opened', 'reopened', ' opened']) {
+    const { library } = fresh();
+    const p = await library.create({ doc: build('Busy') });
+    const opened = await library.snapshot(p.id, { reason: 'opened' });
+    await library.snapshot(p.id, { reason });
+    for (let i = 0; i < 20; i++) await library.snapshot(p.id);
+    const kept = await library.versions(p.id);
+    assert.equal(kept.length, 21, reason);
+    assert.deepEqual(kept.at(-1), opened, reason);
+  }
+});
 test('the limit on unlabelled versions is counted for each project on its own', async () => {
   const { library } = fresh();
   const a = await library.create({ doc: build('A') }),
@@ -636,7 +1073,7 @@ test('the limit on unlabelled versions is counted for each project on its own', 
   assert.equal((await library.versions(a.id)).length, 20);
   assert.equal((await library.versions(b.id)).length, 15);
 });
-test('listing versions, and taking one more, reads no build but the project’s own', async () => {
+test('taking one more version reads no build but the project’s own, and listing them reads none', async () => {
   // A library grows: 20 unlabelled versions of every project, and every labelled one. Reading all of their docs to
   // list a few of them, or to see which to drop, would make every snapshot slower than the last.
   const inner = memoryStore(),
@@ -663,13 +1100,13 @@ test('listing versions, and taking one more, reads no build but the project’s 
     return read.docs;
   };
   const [a] = projects;
-  assert.equal(await docsReadBy(() => library.versions(a)), 1);
+  assert.equal(await docsReadBy(() => library.versions(a)), 0);
   assert.equal(await docsReadBy(() => library.snapshot(a)), 1, 'an unlabelled version, which drops an older one');
   assert.equal(await docsReadBy(() => library.snapshot(a, { label: 'Kept' })), 1);
   assert.equal((await library.versions(a)).length, 20 + 5 + 1);
-  // Asking for one version reads that version, and the project to see that it is still there.
+  // Asking for one version reads that version. That its project is still there is seen without the project's doc.
   const [newest] = await library.versions(a);
-  assert.equal(await docsReadBy(() => library.version(newest.id)), 2);
+  assert.equal(await docsReadBy(() => library.version(newest.id)), 1);
   assert.deepEqual((await library.version(newest.id)).doc, build('A', 3));
 });
 test('a version that is dropped or forgotten takes its doc with it, and one that is kept keeps its own', async () => {
@@ -906,13 +1343,15 @@ test('every change is written in one batch, however many records it touches', as
     if (expected) assert.deepEqual(shape(made[0]), expected.sort(), name);
     return result;
   };
-  const a = await one('create', () => library.create({ doc: build('A') }), ['put projects', 'put meta']);
+  // A project is two records, its summary and its doc, and the clock makes three.
+  const project = ['put projects', 'put meta', 'put meta'];
+  const a = await one('create', () => library.create({ doc: build('A') }), project);
   await one('open', () => library.open(a.id), ['put meta']);
   await one('open again', () => library.open(a.id), null);
-  await one('save', () => library.save(a.id, build('A', 3)), ['put projects', 'put meta']);
+  await one('save', () => library.save(a.id, build('A', 3)), project);
   await one('rename', () => library.rename(a.id, 'Alpha'), ['put projects', 'put meta']);
   await one('setThumb', () => library.setThumb(a.id, picture()), ['put projects']);
-  await one('duplicate', () => library.duplicate(a.id), ['put projects', 'put meta']);
+  await one('duplicate', () => library.duplicate(a.id), project);
   // A version is two records, its entry in the list and its doc, and the clock makes three.
   const version = ['put versions', 'put meta', 'put meta'];
   for (let i = 0; i < 20; i++) await one('snapshot', () => library.snapshot(a.id), version);
@@ -924,16 +1363,26 @@ test('every change is written in one batch, however many records it touches', as
     'delete trash',
     ...Array(20).fill('delete versions'),
     ...Array(20).fill('delete meta'),
+    'delete meta',
+  ]);
+  const doomed = await library.create({ doc: build('Doomed') });
+  await library.snapshot(doomed.id);
+  await library.open(doomed.id);
+  await one('forget', () => library.forget(doomed.id), [
+    ...['delete projects', 'delete trash', 'delete meta', 'delete meta'],
+    ...['delete versions', 'delete meta'],
   ]);
   await one('emptyTrash with nothing to forget', () => library.emptyTrash({ olderThan: Infinity }), null);
   const text = JSON.stringify(build('Legacy'));
-  await one('adoptLegacy', () => library.adoptLegacy(text), ['put projects', 'put meta', 'put meta', 'put meta']);
+  await one('adoptLegacy', () => library.adoptLegacy(text), [...project, 'put meta', 'put meta']);
   await one('adoptLegacy again', () => library.adoptLegacy(text), null);
   await one('noteLegacy', () => library.noteLegacy('mirrored text'), ['put meta']);
   await one('noteLegacy again', () => library.noteLegacy('mirrored text'), null);
-  const b = await one('create', () => library.create({ doc: build('B') }), ['put projects', 'put meta']);
+  const b = await one('create', () => library.create({ doc: build('B') }), project);
   const kept = await one('snapshot', () => library.snapshot(b.id), version);
   await one('list', () => library.list(), null);
+  await one('read', () => library.read(b.id), null);
+  await one('trashed', () => library.trashed(), null);
   await one('current', () => library.current(), null);
   await one('versions', () => library.versions(b.id), null);
   await one('version', () => library.version(kept.id), null);
@@ -965,6 +1414,7 @@ test('a batch that fails, wherever it fails, leaves the library as it was and re
     (l) => l.adoptLegacy(edited),
     (l) => l.remove('id-1'),
     (l) => l.emptyTrash({ olderThan: Infinity }),
+    async (l) => l.forget((await l.list())[0].id),
   ];
   // The run with nothing failing: what the store holds after each step.
   const reference = [];
@@ -1033,6 +1483,8 @@ test('a store that cannot be read rejects with "storage" carrying the cause', as
   const calls = [
     () => blind.list(),
     () => blind.open(a.id),
+    () => blind.read(a.id),
+    () => blind.trashed(),
     () => blind.current(),
     () => blind.create({ doc: build() }),
     () => blind.save(a.id, build()),
@@ -1041,6 +1493,7 @@ test('a store that cannot be read rejects with "storage" carrying the cause', as
     () => blind.remove(a.id),
     () => blind.restore(a.id),
     () => blind.emptyTrash({ olderThan: 5 }),
+    () => blind.forget(a.id),
     () => blind.snapshot(a.id),
     () => blind.versions(a.id),
     () => blind.version('v'),
@@ -1057,6 +1510,20 @@ test('a store that cannot be read rejects with "storage" carrying the cause', as
       return true;
     });
   assert.deepEqual(names(await library.list()), ['A']);
+});
+test('a doc that cannot be read is a storage failure, and not a project that is gone', async () => {
+  const inner = memoryStore();
+  const p = await fresh({ store: inner }).library.create({ doc: build('Still here') });
+  const before = await dump(inner);
+  const boom = new Error('the database went away');
+  const store = {
+    ...inner,
+    get: (name, key) => (key.startsWith('project:') ? Promise.reject(boom) : inner.get(name, key)),
+  };
+  const { library } = fresh({ store, prefix: 'other' });
+  for (const call of ['open', 'read', 'duplicate', 'snapshot'])
+    await assert.rejects(library[call](p.id), { name: 'LibraryError', code: 'storage', cause: boom }, call);
+  assert.deepEqual(await dump(inner), before);
 });
 test('a doc that cannot be stored is refused as a storage failure and the saved build stays', async () => {
   const { library, store } = fresh();
@@ -1335,10 +1802,19 @@ test('two tabs cannot leave half of a project behind, or bring back one that was
     await l.emptyTrash({ olderThan: Infinity });
   };
   // A save or a snapshot against a delete for good: refused or forgotten with the project, and nothing left over.
-  for (const other of [(l, id) => l.save(id, build('Shared', 9)), (l, id) => l.snapshot(id, { label: 'Mine' })]) {
+  const others = [
+    (l, id) => l.save(id, build('Shared', 9)),
+    (l, id) => l.snapshot(id, { label: 'Mine' }),
+    (l, id) => l.rename(id, 'Mine'),
+  ];
+  const atOnce = (l, id) => l.forget(id);
+  for (const [other, end] of others.flatMap((call) => [
+    [call, forget],
+    [call, atOnce],
+  ])) {
     const { here, there, inner } = twoTabs();
     const { id } = await here.create({ doc: build('Shared', 1) });
-    await Promise.allSettled([forget(there, id), other(here, id)]);
+    await Promise.allSettled([end(there, id), other(here, id)]);
     const state = await dump(inner);
     assert.deepEqual([state.projects, state.versions, state.trash], [[], [], []]);
     assert.deepEqual(
@@ -1354,6 +1830,44 @@ test('two tabs cannot leave half of a project behind, or bring back one that was
   const [, restored] = await Promise.allSettled([there.emptyTrash({ olderThan: Infinity }), here.restore(id)]);
   assert.equal(restored.reason?.code, 'gone');
   assert.deepEqual(await here.list(), []);
+});
+test('no two calls made at one moment on one store leave a build in pieces', async () => {
+  // Two libraries straight on a memory store, and every pair of calls about one project, from the library and from the
+  // trash. Whatever each of them answers, what is left has to be whole.
+  const calls = {
+    open: (l) => l.open('id-1'),
+    save: (l) => l.save('id-1', build('Saved', 9)),
+    rename: (l) => l.rename('id-1', 'Renamed'),
+    setThumb: (l) => l.setThumb('id-1', picture()),
+    duplicate: (l) => l.duplicate('id-1'),
+    snapshot: (l) => l.snapshot('id-1', { reason: 'opened' }),
+    remove: (l) => l.remove('id-1'),
+    restore: (l) => l.restore('id-1'),
+    forget: (l) => l.forget('id-1'),
+    'forget, only from the trash': (l) => l.forget('id-1', { onlyTrashed: true }),
+    emptyTrash: (l) => l.emptyTrash({ olderThan: Infinity }),
+  };
+  for (const from of ['library', 'trash'])
+    for (const [one, first] of Object.entries(calls))
+      for (const [two, second] of Object.entries(calls)) {
+        const store = memoryStore(),
+          what = `${one} and ${two}, from the ${from}`;
+        const { library: here } = fresh({ store });
+        const there = fresh({ store, prefix: 'there', at: 5000 }).library;
+        await here.create({ doc: build('Shared', 1) });
+        await here.snapshot('id-1', { label: 'Kept' });
+        if (from === 'trash') await here.remove('id-1');
+        await Promise.allSettled([first(here), second(there)]);
+        await assertWhole(store, what);
+        const [live, trash] = [await store.all('projects'), await store.all('trash')];
+        const summaries = [...live, ...trash.map((entry) => entry.project)];
+        const ids = summaries.map((p) => p.id);
+        assert.equal(new Set(ids).size, ids.length, `${what}: in one place only`);
+        for (const v of await store.all('versions'))
+          assert.ok(ids.includes(v.project), `${what}: a version of nothing`);
+        for (const p of summaries)
+          assert.equal((await store.get('meta', `project:${p.id}`)).doc.bricks.length, p.pieces, what);
+      }
 });
 test('two tabs that start at the same moment adopt the old build once', async () => {
   const { here, there } = twoTabs();
@@ -1379,7 +1893,9 @@ test('every call takes its turn among the tabs, and one that is not given a turn
   await here.versions(id);
   await here.version(version.id);
   await here.open(id);
-  assert.equal(seen.turns - from, 5);
+  await here.read(id);
+  await here.trashed();
+  assert.equal(seen.turns - from, 7);
   const cause = new DOMException('The document is not fully active.', 'InvalidStateError');
   const shut = fresh({ store: { ...memoryStore(), exclusive: () => Promise.reject(cause) } }).library;
   await assert.rejects(shut.list(), (err) => {
@@ -1852,11 +2368,34 @@ class Expected {
     if (entry.wasCurrent && this.current === null) this.current = id;
     return this.summary(id);
   }
+  trashed() {
+    return [...this.trash]
+      .map(([id, { project, deleted }]) => ({
+        id,
+        name: project.name,
+        pieces: project.pieces,
+        deleted,
+        thumb: project.thumb,
+      }))
+      .sort((a, b) => b.deleted - a.deleted);
+  }
+  read(id) {
+    const p = this.live(id);
+    return { ...this.summary(id), doc: p.doc };
+  }
   emptyTrash(olderThan) {
     const forgotten = [...this.trash].filter(([, entry]) => entry.deleted < olderThan).map(([id]) => id);
     for (const id of forgotten) this.trash.delete(id);
     this.versions = this.versions.filter((v) => !forgotten.includes(v.project));
     return forgotten.length;
+  }
+  forget(id) {
+    if (!this.projects.has(id) && !this.trash.has(id)) throw 'gone';
+    this.projects.delete(id);
+    this.trash.delete(id);
+    this.versions = this.versions.filter((v) => v.project !== id);
+    if (this.current === id) this.current = null;
+    return undefined;
   }
   snapshot(id, now, versionId, { label, reason }) {
     if (label !== null && clean(label) === null) throw 'name';
@@ -1871,7 +2410,9 @@ class Expected {
       doc: p.doc,
     };
     this.versions.push(version);
-    const loose = this.versions.filter((v) => v.project === id && v.label === null);
+    const unlabelled = this.versions.filter((v) => v.project === id && v.label === null),
+      start = unlabelled.filter((v) => v.reason === 'opened').at(-1),
+      loose = unlabelled.filter((v) => v !== start);
     const dropped = loose.slice(0, Math.max(0, loose.length - 20));
     this.versions = this.versions.filter((v) => !dropped.includes(v));
     return brief(version);
@@ -1932,10 +2473,12 @@ const WEIGHTS = {
   remove: 1,
   restore: 1,
   emptyTrash: 1,
+  forget: 1,
   snapshot: 3,
   version: 1,
   setThumb: 1,
   open: 2,
+  read: 1,
   adoptLegacy: 1,
   noteLegacy: 1,
 };
@@ -1981,7 +2524,8 @@ for (const seed of [1, 2, 3, 4, 5, 6])
     let time = 1_000_000,
       made = 0,
       lastId = null;
-    const store = memoryStore();
+    // Half of the sessions run on a store that gives records in the order of their ids, as IndexedDB does.
+    const store = seed % 2 ? memoryStore() : byId(memoryStore());
     const library = new Library(store, { now: () => time, id: () => (lastId = `r${++made}`) });
     const model = new Expected();
     const nameList = [...NAMES.keys()];
@@ -2041,9 +2585,16 @@ for (const seed of [1, 2, 3, 4, 5, 6])
         const olderThan = rnd(4) === 0 ? Infinity : model.last - rnd(4000);
         real = () => library.emptyTrash({ olderThan });
         expected = () => model.emptyTrash(olderThan);
+      } else if (op === 'forget') {
+        const id = someId(liveIds(), trashIds());
+        real = () => library.forget(id);
+        expected = () => model.forget(id);
       } else if (op === 'snapshot') {
         const id = someId(liveIds(), liveIds(), trashIds()),
-          options = { label: rnd(5) === 0 ? pick(nameList) : null, reason: pick(['auto', 'manual', undefined]) };
+          options = {
+            label: rnd(5) === 0 ? pick(nameList) : null,
+            reason: pick(['auto', 'manual', 'opened', undefined]),
+          };
         real = () => library.snapshot(id, options);
         expected = () => model.snapshot(id, now, lastId, options);
       } else if (op === 'version') {
@@ -2059,6 +2610,10 @@ for (const seed of [1, 2, 3, 4, 5, 6])
         const id = someId(liveIds(), liveIds(), trashIds());
         real = () => library.open(id);
         expected = () => model.open(id);
+      } else if (op === 'read') {
+        const id = someId(liveIds(), liveIds(), trashIds());
+        real = () => library.read(id);
+        expected = () => model.read(id);
       } else if (op === 'adoptLegacy') {
         const raw = pick(legacyTexts);
         real = async () => {
@@ -2096,9 +2651,13 @@ for (const seed of [1, 2, 3, 4, 5, 6])
       assert.equal((await store.all('projects')).length, model.projects.size, `projects stored after step ${step}`);
       assert.equal((await store.all('trash')).length, model.trash.size, `trash stored after step ${step}`);
       assert.equal((await store.all('versions')).length, model.versions.length, `versions stored after step ${step}`);
-      // A version's doc is kept apart from it: one for every version, and none left over.
-      const docs = (await store.all('meta')).filter((row) => 'doc' in row).length;
-      assert.equal(docs, model.versions.length, `version docs stored after step ${step}`);
+      // The docs are records of their own: one for every project, trashed project and version, and none left over.
+      await assertWhole(store, `after step ${step} (${op})`);
+      assert.deepEqual(
+        await comparable(await library.trashed()),
+        model.trashed(),
+        `trashed after step ${step} (${op})`,
+      );
     }
     // Every doc, at the end: each project and each version still holds exactly what was last put in it.
     for (const [id, p] of model.projects) assert.deepEqual((await library.open(id)).doc, p.doc);

@@ -103,7 +103,8 @@ transaction over the stores it names and resolves on the transaction's `complete
 connection that receives `versionchange` closes itself so a newer tab can upgrade. Thumbnails are stored as Blobs.
 A batch is committed explicitly once its last request is made, so that one already asked for has a chance to
 land when the page goes away (9 of 10 did in Chromium; it is no guarantee). A database that a newer version has upgraded is refused with a message that says so. `exclusive` is a Web Lock
-named after the database; a browser without Web Locks gets a store without it.
+named after the database. A browser without Web Locks gets no store: `openStore` rejects with `storage` (changed in
+cad-18a: two tabs without turns could leave a build listed without its document).
 
 ## `share.js`: a build in a link
 

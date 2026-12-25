@@ -2,15 +2,17 @@
 // IndexedDB or localStorage: it is given a store, which is three functions, and the text of the old storage key.
 //
 // What is kept, each record under its `id`:
-//   projects  { id, name, created, modified, pieces, thumb, doc }
+//   projects  { id, name, created, modified, pieces, thumb }
 //   versions  { id, project, time, label, reason, pieces }   they stay here while their project is in the trash
-//   trash     { id, deleted, current, project }   the whole project record, and whether it was the current project
+//   trash     { id, deleted, current, project }   the project's record, and whether it was the current project
 //   meta      { id: 'current', project }   { id: 'clock', time }   { id: 'legacy', hash }
+//             { id: 'project:' + a project's id, doc }   it stays here while its project is in the trash
 //             { id: 'doc:' + a version's id, doc }
 //
-// A version's doc is kept apart from the version because a store can only hand over all of `versions` at once, and
-// that is done to list the versions of one project and to see which of them a new one pushes out. With the docs in
-// there, each of those would read every build the library has ever kept. Nothing reads all of `meta`.
+// A doc is kept apart from the project or the version it belongs to, because a store can only hand over all of a kind
+// at once: with the docs in there, listing the projects, or the versions of one, would read every build the library
+// has ever kept. Nothing reads all of `meta`. It also means that a rename or a move to the trash writes the summary
+// and the picture, and not the build. A doc and the record it belongs to are written and dropped in one batch.
 //
 // A doc is never looked into, apart from its name and its number of pieces, and never copied here: the store copies
 // it when it writes. So a caller must not change a doc it has handed over until the call has settled.
@@ -18,14 +20,17 @@
 // A Library holds no state of its own between calls, so two tabs on one store see each other's work. The calls of one
 // Library run one after another in the order they were made, and each does its reads and then at most one batch. A
 // store that two tabs can reach also has `exclusive(work)`, which runs one piece of work at a time across all of them:
-// every call goes through it, so no tab writes back a record another has changed since it was read. Without it (a
-// browser that has no locks), see restore and emptyTrash for what one tab can leave behind for another.
+// every call goes through it, so no tab writes back a record another has changed since it was read. Both stores here
+// have it. On one that has not, two calls can cross and leave half of a project, or lose one: restore, emptyTrash and
+// #whole make the best of what they then find, and no more than that.
 
 const STORES = ['projects', 'versions', 'trash', 'meta'];
 // A name is as long as the studio lets a build's name be, counted as the studio counts it (see validateProject), or a
 // name given here would come back shorter from the first save.
 const NAME_LIMIT = 60,
   UNLABELLED_KEPT = 20,
+  // The reason given for the version kept as a build is opened: how it was before this session.
+  OPENED = 'opened',
   ID_TRIES = 5,
   // The last moment a Date can hold. A clock reading past it is not a time.
   LATEST_TIME = 8.64e15;
@@ -41,9 +46,10 @@ export class LibraryError extends Error {
 }
 
 // A store that lives in memory. It behaves like the IndexedDB one where it matters: values are copied on the way in
-// and on the way out, and a batch that cannot be applied completely is not applied at all.
+// and on the way out, a batch that cannot be applied completely is not applied at all, and `exclusive` gives turns.
 export function memoryStore() {
   const stores = new Map(STORES.map((name) => [name, new Map()]));
+  let last = Promise.resolve();
   const rows = (name) => {
     const found = stores.get(name);
     if (!found) throw new Error(`There is no store called ${String(name)}.`);
@@ -69,6 +75,11 @@ export function memoryStore() {
       });
       for (const apply of steps) apply();
     },
+    exclusive: (work) => {
+      const result = last.then(work);
+      last = result.catch(() => {});
+      return result;
+    },
   };
 }
 
@@ -78,11 +89,21 @@ const summaryOf = ({ id, name, created, modified, pieces, thumb }) => ({ id, nam
 const briefOf = ({ id, time, label, reason, pieces }) => ({ id, time, label, reason, pieces });
 const piecesOf = (doc) => (Array.isArray(doc.bricks) ? doc.bricks.length : 0);
 const newestFirst = (field) => (a, b) => b[field] - a[field] || (a.id < b.id ? 1 : -1);
-// A version is two records, and they are written and dropped together.
+// A project is two records, and so is a version. The two are written and dropped together.
+const buildKey = (projectId) => `project:${projectId}`;
+const putProject = (project, doc) => [
+  { put: 'projects', value: project },
+  { put: 'meta', value: { id: buildKey(project.id), doc } },
+];
 const docKey = (versionId) => `doc:${versionId}`;
 const dropVersion = (versionId) => [
   { delete: 'versions', key: versionId },
   { delete: 'meta', key: docKey(versionId) },
+];
+// Every doc of a project: its own, and its versions with theirs. `versions` is all that the store holds.
+const dropBuilds = (projectId, versions) => [
+  { delete: 'meta', key: buildKey(projectId) },
+  ...versions.filter((version) => version.project === projectId).flatMap((version) => dropVersion(version.id)),
 ];
 
 // No more of a text than `length` code units, and never half an emoji, which is two of them.
@@ -154,7 +175,7 @@ export class Library {
   // takes the old name back.
   async open(id) {
     return this.#inTurn(async () => {
-      const project = await this.#live(id),
+      const project = await this.#whole(id),
         current = await this.#get('meta', 'current');
       if (current?.project !== id) {
         try {
@@ -164,8 +185,14 @@ export class Library {
           // exported, so it is handed over; only the next start will not know that it was the one open.
         }
       }
-      return { ...summaryOf(project), doc: project.doc };
+      return project;
     });
+  }
+
+  // The project with its doc, to be looked at, exported or drawn. Nothing is written, and the current project stays
+  // the one it was.
+  async read(id) {
+    return this.#inTurn(() => this.#whole(id));
   }
 
   // The current project's id, or null. A project that is no longer in the library is not current.
@@ -181,8 +208,8 @@ export class Library {
     return this.#inTurn(async () => {
       const id = await this.#newProjectId(),
         { time, clock } = await this.#stamp(),
-        project = { id, name: called, created: time, modified: time, pieces, thumb: null, doc };
-      await this.#write([{ put: 'projects', value: project }, clock]);
+        project = { id, name: called, created: time, modified: time, pieces, thumb: null };
+      await this.#write([...putProject(project, doc), clock]);
       return summaryOf(project);
     });
   }
@@ -195,8 +222,8 @@ export class Library {
     return this.#inTurn(async () => {
       const project = await this.#live(id),
         { time, clock } = await this.#stamp(),
-        saved = { ...project, name: name ?? project.name, modified: time, pieces, doc };
-      await this.#write([{ put: 'projects', value: saved }, clock]);
+        saved = { ...project, name: name ?? project.name, modified: time, pieces };
+      await this.#write([...putProject(saved, doc), clock]);
       return summaryOf(saved);
     });
   }
@@ -217,18 +244,18 @@ export class Library {
   // A copy with the same doc and picture, a free "copy" name and no versions.
   async duplicate(id) {
     return this.#inTurn(async () => {
-      const project = await this.#live(id),
+      const { doc, ...project } = await this.#whole(id),
         taken = new Set((await this.#all('projects')).map((other) => other.name)),
         copyId = await this.#newProjectId(),
         { time, clock } = await this.#stamp(),
         copy = { ...project, id: copyId, name: copyName(project.name, taken), created: time, modified: time };
-      await this.#write([{ put: 'projects', value: copy }, clock]);
+      await this.#write([...putProject(copy, doc), clock]);
       return summaryOf(copy);
     });
   }
 
-  // To the trash. Its versions stay where they are and are hidden with it. Removing what is already in the trash
-  // changes nothing.
+  // To the trash. Its doc and its versions stay where they are and are hidden with it. Removing what is already in the
+  // trash changes nothing.
   async remove(id) {
     return this.#inTurn(async () => {
       const project = await this.#find('projects', id);
@@ -257,8 +284,8 @@ export class Library {
         if (live) return summaryOf(live);
         throw gone();
       }
-      // Without locks, a save from another tab can land just after a delete. The project is then in both, and the copy in the
-      // library is the newer one: it is kept and the trash lets go of the other.
+      // Where calls take no turns, a save from another tab can land just after a delete. The project is then in both,
+      // and the copy in the library is the newer one: it is kept and the trash lets go of the other.
       const ops = live ? [] : [{ put: 'projects', value: entry.project }];
       ops.push({ delete: 'trash', key: id });
       if (entry.current && (await this.#currentId()) === null)
@@ -268,9 +295,47 @@ export class Library {
     });
   }
 
+  // What is in the trash, newest deletion first, without the docs. A project that is in the library again (see restore)
+  // is not listed: to throw away what this lists must never cost a project that lives.
+  async trashed() {
+    return this.#inTurn(async () => {
+      const live = new Set((await this.#all('projects')).map((project) => project.id)),
+        entries = (await this.#all('trash')).filter((entry) => !live.has(entry.id));
+      return entries.sort(newestFirst('deleted')).map(({ id, deleted, project }) => ({
+        id,
+        name: project.name,
+        pieces: project.pieces,
+        deleted,
+        thumb: project.thumb,
+      }));
+    });
+  }
+
+  // Forgets one project for good, in the library or in the trash, versions included. With `onlyTrashed` it is refused
+  // for a project that is in the library: another tab can have restored it since the trash was listed.
+  // Like emptyTrash it only deletes, and has to stay that way: on a device with no room left a batch that writes
+  // anything is refused, a move to the trash included, and these two are then the only calls that can make room. How
+  // soon the browser gives that room back is its own affair. It can take the forgetting of many small builds before the
+  // next save goes through, so a caller tries the save again and does not promise it.
+  async forget(id, { onlyTrashed = false } = {}) {
+    return this.#inTurn(async () => {
+      const live = await this.#find('projects', id),
+        trashed = await this.#find('trash', id);
+      if (onlyTrashed && (live || !trashed))
+        throw new LibraryError(
+          'gone',
+          'This project is no longer in the trash. It may have been restored or deleted in another tab.',
+        );
+      if (!live && !trashed) throw gone();
+      const versions = await this.#all('versions'),
+        ops = [{ delete: 'projects', key: id }, { delete: 'trash', key: id }, ...dropBuilds(id, versions)];
+      if ((await this.#get('meta', 'current'))?.project === id) ops.push({ delete: 'meta', key: 'current' });
+      await this.#write(ops);
+    });
+  }
+
   // Forgets, for good, what was removed before the given time, versions included. Answers how many projects. It only
-  // deletes, and has to stay that way: on a device with no room left a batch that writes anything is refused, a move
-  // to the trash included, and this is then the one call that can make room.
+  // deletes (see forget).
   async emptyTrash({ olderThan } = {}) {
     if (typeof olderThan !== 'number' || Number.isNaN(olderThan))
       throw new TypeError('emptyTrash needs the time before which to forget: { olderThan }.');
@@ -281,9 +346,9 @@ export class Library {
         ops = [];
       for (const { id } of forgotten) {
         ops.push({ delete: 'trash', key: id });
-        // In the library again (see restore): its versions belong to the copy that lives.
+        // In the library again (see restore): its doc and its versions belong to the copy that lives.
         if (await this.#get('projects', id)) continue;
-        for (const version of versions) if (version.project === id) ops.push(...dropVersion(version.id));
+        ops.push(...dropBuilds(id, versions));
       }
       await this.#write(ops);
       return forgotten.length;
@@ -291,11 +356,12 @@ export class Library {
   }
 
   // Keeps the doc as it was last saved. A labelled version is kept until its project is forgotten; of the unlabelled
-  // ones the newest 20 are kept, and this drops the rest.
+  // ones the newest 20 are kept, and this drops the rest. The newest unlabelled one with the reason 'opened' is kept
+  // besides those 20, so that a long session cannot push out how the build was before it.
   async snapshot(id, { label = null, reason } = {}) {
     const called = label === null ? null : needLabel(label);
     return this.#inTurn(async () => {
-      const project = await this.#live(id),
+      const project = await this.#whole(id),
         versionId = await this.#newId(async (candidate) => !(await this.#get('versions', candidate))),
         { time, clock } = await this.#stamp(),
         version = {
@@ -311,8 +377,10 @@ export class Library {
           { put: 'meta', value: { id: docKey(versionId), doc: project.doc } },
         ];
       if (called === null) {
-        const unlabelled = (await this.#all('versions')).filter((v) => v.project === id && v.label === null);
-        for (const old of unlabelled.sort(newestFirst('time')).slice(UNLABELLED_KEPT - 1))
+        const earlier = (await this.#all('versions')).filter((v) => v.project === id && v.label === null),
+          unlabelled = [version, ...earlier.sort(newestFirst('time'))],
+          start = unlabelled.find((v) => v.reason === OPENED);
+        for (const old of unlabelled.filter((v) => v !== start).slice(UNLABELLED_KEPT))
           ops.push(...dropVersion(old.id));
       }
       await this.#write([...ops, clock]);
@@ -381,9 +449,9 @@ export class Library {
         name = migration || own.endsWith(EARLIER) ? own : cut(own, NAME_LIMIT - EARLIER.length) + EARLIER,
         id = await this.#newProjectId(),
         { time, clock } = await this.#stamp(),
-        project = { id, name, created: time, modified: time, pieces: doc.bricks.length, thumb: null, doc };
+        project = { id, name, created: time, modified: time, pieces: doc.bricks.length, thumb: null };
       await this.#write([
-        { put: 'projects', value: project },
+        ...putProject(project, doc),
         { put: 'meta', value: { id: 'current', project: id } },
         { put: 'meta', value: { id: 'legacy', hash } },
         clock,
@@ -469,6 +537,15 @@ export class Library {
     const project = await this.#find('projects', id);
     if (!project) throw gone();
     return project;
+  }
+  // The project with its doc. Where calls take no turns, a rename or a restore in one tab can cross with another
+  // forgetting the project: the record is then there and the doc is not, and there is no build to give. A save makes it
+  // whole again.
+  async #whole(id) {
+    const project = await this.#live(id),
+      kept = await this.#get('meta', buildKey(id));
+    if (!kept) throw gone();
+    return { ...summaryOf(project), doc: kept.doc };
   }
   async #currentId() {
     const current = await this.#get('meta', 'current');
