@@ -211,6 +211,40 @@ test.describe('layout', () => {
     const placed = await studio.until((d) => d.pieces === 1, 'Place to put the piece down after the turn');
     expect(placed.project.bricks.map(shape)).toEqual([brick24]);
   });
+
+  test('turning the phone back upright fills the screen again, and the controls are full size', async ({ studio }) => {
+    // The canvas of the 3D view once kept the width it had on its side. The page was then wider than the screen, so the
+    // phone zoomed out to show all of it and drew everything at half size.
+    const { width, height } = studio.viewport();
+    const upright = { width: Math.min(width, height), height: Math.max(width, height) };
+    const side = { width: upright.height, height: upright.width };
+    const docked = (d) => zoneOf(d, 'tool:select').y === zoneOf(d, 'tool:build').y;
+    const railed = (d) => zoneOf(d, 'tool:select').x === zoneOf(d, 'tool:build').x;
+    const screen = () =>
+      studio.page.evaluate(() => ({
+        width: innerWidth,
+        height: innerHeight,
+        scale: visualViewport.scale,
+        page: document.documentElement.scrollWidth,
+      }));
+    await studio.page.setViewportSize(upright);
+    await studio.open();
+    const dock = zoneOf(await view(studio), 'tool:build');
+    await studio.page.setViewportSize(side);
+    await viewWhen(studio, railed, 'the tools to move into the rail');
+    expect(await screen()).toEqual({ ...side, scale: 1, page: side.width });
+
+    await studio.page.setViewportSize(upright);
+    const back = await viewWhen(studio, docked, 'the tools to move back into the dock');
+    expect(await screen()).toEqual({ ...upright, scale: 1, page: upright.width });
+    expect(await studio.page.locator('#world').boundingBox()).toEqual({ x: 0, y: 0, ...upright });
+    expect(zoneOf(back, 'tool:build')).toMatchObject({ x: dock.x, y: dock.y, w: dock.w, h: dock.h });
+
+    // What is under the finger is what is drawn there: a tap aims at the stud it touches.
+    await studio.tapWorld(2, 0, 1);
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'a tap after both turns to aim');
+    expect(aimed.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+  });
 });
 
 test.describe('placing by touch', () => {
