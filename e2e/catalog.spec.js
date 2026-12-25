@@ -15,7 +15,7 @@ import {
 import { pick, place, tab } from './support/build.js';
 import { build, piece } from './support/phone.js';
 import { call, listenForTools } from './support/tools.js';
-import { growCatalog, keepShelf, kept, pagesFrom, partsShown, spoken } from './support/catalog.js';
+import { focusedOn, growCatalog, keepShelf, kept, pagesFrom, partsShown, spoken } from './support/catalog.js';
 
 test.describe('any number of groups', () => {
   test('in the lowest window with the desktop layout the pieces are on pages, and each one can be picked', async ({
@@ -51,6 +51,25 @@ test.describe('any number of groups', () => {
     const second = partsShown(await studio.until((d) => partsShown(d).join() !== first.join(), 'the second page'));
     await studio.press('Enter');
     await studio.until((d) => partsShown(d).join() !== second.join(), 'the third page');
+  });
+
+  test('on a last page with fewer pieces the focus is still on the button, and Back leads back', async ({
+    studio,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 560 });
+    await studio.open();
+    await studio.click('category:Bricks');
+    await studio.pointerAway();
+    await tab(studio, 'catalog:more');
+    while (!(await studio.zone('catalog:more')).disabled) await studio.press('Enter');
+    expect(partsShown(await studio.diag()), 'the tenth of ten, three to a page').toEqual(['b26']);
+    expect(await focusedOn(page)).toBe('catalog:more');
+    await studio.press('Shift+Tab');
+    expect(await focusedOn(page)).toBe('catalog:back');
+    await studio.press('Enter');
+    await studio.until((d) => partsShown(d).length === 3, 'the page before');
+    expect(await focusedOn(page)).toBe('catalog:back');
   });
 
   for (const height of [900, 640, 560])
@@ -159,6 +178,28 @@ test.describe('search', () => {
     for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
     await expect(box(page)).toBeFocused();
+  });
+
+  test('a held Enter picks one piece and does not open the search again', async ({ studio, page }) => {
+    await studio.open();
+    await studio.pointerAway();
+    await tab(studio, 'pieces');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('plate 2x4');
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await studio.until((d) => partsShown(d).includes('p24'), 'the tab of the piece');
+    await expect(palette(page)).toHaveCount(0);
+  });
+
+  test('a piece that is found is on the page that opens, whichever page was open', async ({ studio, page }) => {
+    await page.setViewportSize({ width: 1000, height: 560 });
+    await studio.open();
+    await studio.click('category:Bricks');
+    await studio.press('/');
+    await page.keyboard.type('brick 2x6');
+    await page.keyboard.press('Enter');
+    await studio.until((d) => partsShown(d).includes('b26'), 'the last page of the Bricks');
   });
 
   test('while a piece is carried the search puts it back and takes the one that was found', async ({
@@ -373,6 +414,41 @@ test.describe('recent and starred', () => {
     await studio.click('category:Starred');
     await studio.until((d) => partsShown(d).join() === 'd22', 'the one that is left');
     expect((await studio.diag()).history, 'none of this is an edit').toEqual({ undo: 0, redo: 0 });
+  });
+
+  test('the message says what became of the star, a held Enter sets it once, and the focus stays on it', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open();
+    await studio.click('category:Starred');
+    await studio.pointerAway();
+    await tab(studio, 'star');
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect.poll(async () => (await textShown(studio)).join(' ')).toContain('Brick 2 × 4 is starred');
+    expect((await shelf(studio)).starred).toEqual(['b24']);
+    // Its tile has come before the star in the list of controls.
+    expect(await focusedOn(page)).toBe('star');
+    await studio.press('Enter');
+    await expect.poll(async () => (await textShown(studio)).join(' ')).toContain('Brick 2 × 4 is no longer starred');
+    expect((await shelf(studio)).starred).toEqual([]);
+  });
+
+  test('over Steps the commands for Recent and Starred do nothing', async ({ studio, page }) => {
+    await keepShelf(page, { version: 1, recent: ['t11'], starred: ['c11'] });
+    await studio.open({ project: build('One', [piece('one', 'p66', -3, 0, -3, COLOR.coral)]) });
+    await studio.click('steps:open');
+    await studio.until((d) => d.steps, 'Steps');
+    const category = () => page.evaluate(async () => (await import('./src/studio/stage.js')).state.category);
+    for (const words of ['recent pieces', 'starred pieces']) {
+      await studio.press('ControlOrMeta+K');
+      await page.keyboard.type(words);
+      await page.keyboard.press('Enter');
+      await expect(palette(page)).toHaveCount(0);
+      expect(await category(), words).toBe('Bricks');
+    }
+    expect((await studio.diag()).steps).toBeTruthy();
   });
 
   test('a thirteenth star is refused and changes nothing', async ({ studio, page }) => {

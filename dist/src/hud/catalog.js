@@ -11,8 +11,14 @@ export const TABS = () => [...GROUPS, ...Object.keys(SHELF)];
 export const piecesOf = ({ category, shelved }) =>
   category in SHELF ? shelved.map(part) : PARTS.filter((p) => p.group === category);
 const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
-// How many lines the longest name among these pieces is written on.
-export const linesOf = (pieces) => Math.max(1, ...pieces.map((p) => p.name.split(', ').length));
+// What a tile says, a comma being the end of a line. The tab of a group says what kind its pieces are. Recent and Starred
+// hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words.
+const kindOf = (p) => (p.group === 'Studs' ? 'Studs' : fullName(p).slice(0, -p.name.length - 1));
+const tileName = (p, category) =>
+  !(category in SHELF) ? p.name : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) ? ' ' : ', ') + p.name;
+const linesIn = (name) => name.split(', ').length;
+// How many lines the longest name in the open tab is written on.
+export const linesOf = (pieces, { category }) => Math.max(1, ...pieces.map((p) => linesIn(tileName(p, category))));
 
 // Opens the page that is asked for, or the one of the piece in hand while none is, and answers whether a box is on it.
 // What came of it stays on the HUD as `catalogPage`, for the buttons that turn from there.
@@ -60,9 +66,9 @@ export function tiles(hud, pieces, layout, open, look) {
     const { x, y, w, h } = box,
       on = s.part === p.id,
       id = 'part:' + p.id,
-      names = p.name.split(', ').length,
+      name = tileName(p, s.category),
       // label() sets the lines of a name this far apart when it writes them at their full size.
-      first = y + h - look.foot - (names - 1) * (look.size + 1);
+      first = y + h - look.foot - (linesIn(name) - 1) * (look.size + 1);
     hud.rr(x, y, w, h, look.round, on ? '#374238' : '#22313e', on ? C.yellow : look.line, { role: 'card', id });
     // A picture that would lie over the name is made smaller, and stands in the middle of what is over the name.
     let scale = Math.min(look.most, look.wide / (p.w + p.d)) * Math.min(1, layout.scale),
@@ -76,7 +82,7 @@ export function tiles(hud, pieces, layout, open, look) {
       top = (from + to) / 2 - scale * 0.55;
     }
     hud.piece(p, x + w / 2, top, scale, s.color);
-    hud.label(p.name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
+    hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
     hud.zones.push({ id, label: fullName(p), x, y, w, h });
   });
 }

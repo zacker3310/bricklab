@@ -57,7 +57,7 @@ function catalog() {
       tabs: TABS().length,
       pieces: pieces.length,
       colours: COLORS.length,
-      lines: linesOf(pieces),
+      lines: linesOf(pieces, s),
     }),
     { panel, headings, selected } = layout,
     open = openPage(this, layout, pieces),

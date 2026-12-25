@@ -61,3 +61,28 @@ open and without a match. The tiles of 58 to 63 px on phones on their side show 
 - A real phone or tablet, a real soft keyboard (the test only checks where the first row stands), a screen reader.
 - Safari and Firefox. WebGPU.
 - Two tabs that write within some 10 ms of each other.
+
+## The joined branch and its review
+
+Joined with share links without a conflict. All 18 changed Linux pictures were looked at: only the catalog differs.
+
+A fresh reader reached all 54 pieces and 12 colours by real presses at ten window sizes, opened 15 damaged or hostile
+shelves without a page error or a lost build, and planted 45 mistakes, of which 29 were caught. Mended, each with a test
+that failed before:
+
+- Under Recent and Starred four pieces could all say "2 × 4", and in Ink the pictures do not tell them apart. There a tile
+  says the kind too.
+- On a last page with fewer pieces the keyboard's focus was lost, against the claim. It follows the control that was
+  pressed now, also when a star brings a tile.
+- A held Enter opened the search again after a pick, and turned the star on and off.
+
+Tests added for gaps: the words of the star's message, the page a search opens, the two commands over Steps, and a copy put
+down by touch. Survivors without a test: the menu or the wheel staying open under a command, a star from another tab that
+is not drawn, a shelf tab past twelve tiles, Paint kept on with Shift, the help line on a later page.
+
+Corrections to the claims: at 568 by 320 the colours are on a second page; four rows from 737 px on hold only for names of
+one line, so a Recent tab with a longer name takes two pages below 777 px. `2 x 4` with spaces finds eight pieces, the
+right four first: both searches keep one rule.
+
+The failure of `limit.spec.js` on Linux is very likely a page that stood still for longer than the 3.4 s a message lives,
+which gives the same failure without this change. It was not reproduced on Linux.

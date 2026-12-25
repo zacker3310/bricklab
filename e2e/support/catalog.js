@@ -60,3 +60,10 @@ export const keepShelf = (page, shelf) =>
     },
     [SHELF, typeof shelf === 'string' ? shelf : JSON.stringify(shelf)],
   );
+
+// The control that has the keyboard's focus, or null.
+export const focusedOn = (page) =>
+  page.evaluate(async () => {
+    const { hud } = await import('./src/studio/stage.js');
+    return hud.zones[hud.focus]?.id ?? null;
+  });

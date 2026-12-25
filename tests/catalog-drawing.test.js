@@ -340,3 +340,41 @@ test('a group without pieces is an empty tab, and a long name of a group has roo
     GROUPS.pop();
   }
 });
+
+// The tab says which kind a piece is, and Recent and Starred hold all kinds together. In a dark colour the picture does
+// not tell a brick from a plate, so there the name has to.
+test('under Recent and Starred every tile says which kind of piece it is, and no two say the same', () => {
+  const said = new Map();
+  for (let from = 0; from < PARTS.length; from += 12) {
+    const shelved = PARTS.slice(from, from + 12).map((p) => p.id);
+    for (const [w, h, more] of [
+      [1440, 900, {}],
+      [1000, 560, {}],
+      [390, 844, { coarse: true, sheet: true }],
+      [320, 568, { coarse: true, sheet: true }],
+      [568, 320, { coarse: true, sheet: true }],
+    ])
+      for (const category of ['Recent', 'Starred']) {
+        const state = { ...more, category, shelved },
+          { pages } = drawn(w, h, state).catalogPage;
+        for (let leaf = 0; leaf < pages; leaf++) {
+          const hud = drawn(w, h, { ...state, leaf });
+          for (const tile of hud.zones.filter((z) => z.id.startsWith('part:'))) {
+            const lines = hud.items.filter(
+              (it) => it.kind === 'text' && it.align === 'center' && within({ x: it.x, y: it.y, w: 0, h: 0 }, tile),
+            );
+            said.set(tile.id, lines.map((it) => it.str).join(' '));
+            assert.ok(
+              lines.every((it) => it.size >= 8),
+              `${tile.id} at ${w} by ${h}: ${lines.map((it) => `${it.str} at ${it.size}`)}`,
+            );
+          }
+        }
+      }
+  }
+  assert.equal(said.size, PARTS.length);
+  assert.equal(new Set(said.values()).size, PARTS.length, [...said.values()].join('; '));
+  assert.equal(said.get('part:b24'), 'Brick 2 × 4');
+  assert.equal(said.get('part:rp22'), 'Round 2 × 2 plate');
+  assert.equal(said.get('part:n12o'), 'Studs 1 × 2 2 sides');
+});

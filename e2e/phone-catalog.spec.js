@@ -1,7 +1,7 @@
 // The catalog sheet of a phone: search, pages, and the pieces used last and starred. In both phone projects.
-import { expect } from './support/studio.js';
+import { expect, COLOR } from './support/studio.js';
 import { test, palette, commands, textShown } from './support/panels.js';
-import { menu, offScreen, smallControls, smallTargets, turnTo, viewWhen } from './support/phone.js';
+import { build, menu, offScreen, piece, smallControls, smallTargets, turnTo, viewWhen } from './support/phone.js';
 import { keepShelf, pagesFrom, partsShown, spoken } from './support/catalog.js';
 
 const openSheet = async (studio) => {
@@ -94,6 +94,19 @@ test('the star in the header, and the pieces placed and starred', async ({ studi
   await page.keyboard.type('starred pieces');
   await commands(page).first().tap();
   await viewWhen(studio, (d) => d.sheet && partsShown(d).join() === 'b24', 'the sheet on Starred');
+});
+
+test('a copy put down by touch is not a piece that was placed', async ({ studio }) => {
+  await studio.open({ project: build('One', [piece('one', 'p66', -3, 0, -3, COLOR.coral)]) });
+  await studio.tap('tool:select');
+  await studio.tapWorld(0, 0.4, 0);
+  await studio.until((d) => d.wheel?.id === 'one', 'the wheel to open');
+  await studio.tapSlot('copy');
+  await studio.tapWorld(6, 0, 6);
+  await studio.until((d) => d.aim?.ok, 'the tap to aim');
+  await studio.tap('aim:place');
+  await studio.until((d) => d.pieces === 2, 'the copy');
+  expect((await studio.diag()).shelf.recent).toEqual([]);
 });
 
 for (const screen of [
