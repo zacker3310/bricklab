@@ -21,10 +21,13 @@ import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { editAction } from './edit-actions.js';
+import { closeHistory, historyAction } from './history-bar.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
+  // What takes the place of the history bar, or is about something else than where the build has been.
+  if (state.history && /^(tool:|steps:open$|view$|light$|turntable$)/.test(id)) closeHistory();
   if (id === 'palette') {
     // Some commands are named after how things are.
     defineCommands();
@@ -34,6 +37,7 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'catalog:recent') openCatalog('Recent');
   else if (id === 'catalog:starred') openCatalog('Starred');
   else if (libraryAction(id));
+  else if (historyAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
@@ -89,7 +93,8 @@ export function action(id, { keep = false, add = false } = {}) {
     toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');
   } else if (id.startsWith('part:')) {
     state.part = id.slice(5);
-    state.tool = 'build';
+    // Chosen for the selection that is being replaced, it leaves the Move tool where it is.
+    if (!state.replacing) state.tool = 'build';
     state.sheet = false;
     carry(null);
     session.heightOffset = 0;
@@ -105,6 +110,7 @@ export function action(id, { keep = false, add = false } = {}) {
       });
   } else if (id.startsWith('color:')) {
     state.color = id.slice(6);
+    state.finish = undefined;
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
   } else if (id.startsWith('category:')) {
     openTab(id.slice(9));

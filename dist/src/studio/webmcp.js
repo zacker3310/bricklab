@@ -23,8 +23,7 @@ import { showRestored } from './versions.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
-const PLACE = ['x', 'y', 'z', 'r', 'color', 'finish', 'locked'];
-const PIECE = ['part', ...PLACE];
+const PIECE = ['part', 'x', 'y', 'z', 'r', 'color', 'finish', 'locked'];
 function foreign(items, allowed) {
   for (const item of items)
     for (const key of Object.keys(item || {}))
@@ -519,7 +518,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_build',
       description:
-        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take x, y, z, r, color, finish and locked. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
+        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, so one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -553,6 +552,7 @@ export function registerTools() {
                 patch: {
                   type: 'object',
                   properties: {
+                    part: { type: 'string' },
                     x: { type: 'integer' },
                     y: { type: 'integer' },
                     z: { type: 'integer' },
@@ -617,7 +617,7 @@ export function registerTools() {
           foreign(ops.add, PIECE) ||
           foreign(
             ops.update.map((u) => u?.patch),
-            PLACE,
+            PIECE,
           ) ||
           (Array.isArray(input?.cameras) ? foreign(input.cameras, VIEW) : null);
         if (input?.cameras !== undefined)

@@ -45,6 +45,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #36             | `2b4ce2f`                               | cad-32: locks, finishes, saved views and building steps in the document                                       | 0.12.31 |
 | #37             | `563fad0`                               | cad-20: a build shared as a link, with a file where the link would be too long                                | 0.12.32 |
 | #38             | `433abca`                               | cad-37: search, recent and starred pieces in the catalog                                                      | 0.12.33 |
+| #39             | `2a9cf76`                               | cad-33: twenty new parts, file version 3                                                                      | 0.12.34 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -54,7 +55,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (17:14 on 2026-12-25)
+## In flight (18:01 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -63,15 +64,14 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-33** (0.12.34), branch `cad-33-land`: 20 new parts, version 3. Joined, reviewed, mended.
-2. **cad-38** (0.12.35), branch `cad-38-land`: lock buttons, eyedropper, replace, history bar. Joined, in review.
+1. **cad-38** (0.12.35), branch `cad-38-land`: lock buttons, eyedropper, replace, history bar. Reviewed and mended.
+2. **cad-34** (0.12.36), branch `cad-34-land`: plate sizes and a table without a plate, file version 4. Joined, in review.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree             | Step                                               | Owns                  |
-| -------------------- | -------------------------------------------------- | --------------------- |
-| `cad-34-plates`      | plate sizes and a table without a plate; version 4 | document model, scene |
-| `cad-41-step-editor` | building steps a builder can edit                  | neither queue         |
+| Worktree             | Step                              | Owns          |
+| -------------------- | --------------------------------- | ------------- |
+| `cad-41-step-editor` | building steps a builder can edit | neither queue |
 
 ## Next
 

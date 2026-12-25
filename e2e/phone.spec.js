@@ -84,6 +84,7 @@ const MENU = [
   'check',
   'parts',
   'steps:open',
+  'edit:history',
   'tool:measure',
   'design',
   'palette',
@@ -958,9 +959,9 @@ test.describe('menu and dialogs', () => {
     }
     const columns = new Set(entries.map((zone) => zone.x));
     if (isLandscape(studio)) {
-      // Twelve entries do not fit one above another on a short screen, so they take two columns under the corner
+      // Thirteen entries do not fit one above another on a short screen, so they take three columns under the corner
       // buttons on the right.
-      expect(columns.size).toBe(2);
+      expect(columns.size).toBe(3);
       for (const entry of entries) expect(entry.x).toBeGreaterThan(width / 3);
     } else {
       expect(columns.size).toBe(1);
@@ -1008,7 +1009,7 @@ test.describe('menu and dialogs', () => {
     await studio.open();
     await menu(studio, 'help');
     await studio.until((d) => d.modal === 'help', 'Help to open');
-    expect(await labels(studio)).toContain('F reset view · T top view · X X-ray · Esc cancel');
+    expect(await labels(studio)).toContain('F reset view · T top view · X X-ray · K undo steps · Esc cancel');
     expect((await labels(studio)).filter((label) => /[\u2013\u2014]/.test(label))).toEqual([]);
     await studio.tap('close');
     // F brings back the view that the studio starts with, however far away it was.

@@ -9,7 +9,7 @@ import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
-import { editTools, groupInHand, moreOver, MORE_BUTTON } from './edit.js';
+import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, selectionTools } from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const s = this.s,
@@ -17,8 +17,10 @@ export function hint() {
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id);
   if (s.drag?.note) return s.drag.note;
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
+  if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
   if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
   if (s.sticky?.id === 'pivot') return 'Click the point to turn about  ·  Esc stops';
+  if (s.sticky?.id === 'pick') return 'Click a piece to pick it up  ·  Shift goes on  ·  Esc stops';
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
@@ -60,16 +62,19 @@ export function inspector() {
     x = w - pw - 72,
     top = 90,
     one = list.length === 1,
-    title = one ? fullName(part(list[0].part)) : `${list.length} pieces`,
+    held = lockInHand(s).n,
+    title =
+      (one ? fullName(part(list[0].part)) : `${list.length} pieces`) +
+      (held ? `, ${held < list.length ? `${held} ` : ''}locked` : ''),
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
     rh = 34,
     bw = (pw - 24 - 8) / 3,
     grouped = !!groupInHand(s),
-    // A low window has no room for the row of the edit tools. Their keys and the command palette are always there.
+    // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
     more = this.h >= 680;
-  const rows = more ? 6 : 5,
+  const rows = more ? 7 : 5,
     ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
@@ -124,7 +129,7 @@ export function inspector() {
       ['xf:samecolor', 'Same colour'],
       [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
     ],
-    ...(more ? [editTools(s)] : []),
+    ...(more ? [editTools(s), selectionTools(s)] : []),
   ];
   for (const row of grid) {
     row.forEach(([id, label, options], i) =>
@@ -189,6 +194,7 @@ export function transformBar() {
     }),
   );
   if (!more) moreOver(this, left + width, y0 - 58);
+  lockedChip(this, left, y0 - 64);
 }
 // What two picked pieces measure, in lattice units and nominal millimetres. On a touch screen it stands where messages
 // do, beside the controls that are up there and no wider than they leave room for.

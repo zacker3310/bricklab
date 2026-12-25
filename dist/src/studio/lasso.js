@@ -4,7 +4,7 @@ import { UNIT } from '../model.js';
 import { boxOf, lassoPick, thin } from '../cad.js';
 import { canvas, model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { addSel, setSel } from './selection.js';
+import { selectFree } from './selection.js';
 import { closeViewPanel } from './view-actions.js';
 
 // A press that goes no further than this, in pixels, is a tap and not a loop.
@@ -75,6 +75,5 @@ export function endLasso(e) {
   // What can be done with them is shown where the View panel stands.
   if (inside.length) closeViewPanel();
   if (!inside.length) toast('No pieces inside that loop');
-  else if (add || e.shiftKey) addSel(inside);
-  else setSel(inside);
+  else selectFree(inside, { add: add || e.shiftKey });
 }

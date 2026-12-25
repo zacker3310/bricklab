@@ -1,4 +1,5 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
+import { lockedIds } from '../model.js';
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
@@ -7,9 +8,10 @@ import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
 import { shelf } from './catalog-actions.js';
+import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.34';
+const VERSION = '0.12.35';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -54,6 +56,8 @@ export function exposeDiagnostics() {
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
     view: { ...state.view },
+    // How many pieces are held by a lock, with the copies of locked ones.
+    locked: lockedIds(model).size,
     measure: state.measure,
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),
@@ -70,6 +74,14 @@ export function exposeDiagnostics() {
     lastSubmissionMs: Number(world.frameMs.toFixed(2)),
     selected: state.selected,
     tool: state.tool,
+    // The piece in hand. A finish is named only where it has one.
+    hand: {
+      part: state.part,
+      color: state.color,
+      rotation: state.rotation,
+      ...(state.finish && { finish: state.finish }),
+    },
+    replacing: state.replacing,
     wheel: state.wheel && {
       id: state.wheel.id,
       ring: state.wheel.ring,
@@ -94,6 +106,7 @@ export function exposeDiagnostics() {
     pivot: state.pivot,
     snap: spotReport(),
     lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
+    timeline: historyReport(),
     history: { undo: model.past.length, redo: model.future.length },
     project: model.serialize(),
   });
