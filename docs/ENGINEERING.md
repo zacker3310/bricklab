@@ -130,8 +130,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **No fabricated data.** Parts lists show no price, mass or availability, and no third-party part numbers are claimed.
 - **Numbers and search are real HTML**, so soft keyboards and screen readers work; the rest of the UI stays drawn in 3D.
 - **Browser tests act through input, never through the page.** A test that reached into the studio to set state would
-  pass on a studio whose controls were broken. The price is speed: about 70 minutes of test time on CI, spread over
-  ten machines.
+  pass on a studio whose controls were broken. The price is speed: about 80 minutes of test time on CI, spread over
+  twenty machines.
 - **CI draws in software and runs one test at a time.** The Linux container has no GPU, a frame there takes about half
   a second, and two studios at once starve each other. Tests wait on state, not on time, so slow is only slow.
 - **A drag is sent as a press and a first movement together.** The studio opens a piece's wheel when a press rests 450
