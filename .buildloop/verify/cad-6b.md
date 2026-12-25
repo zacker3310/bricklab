@@ -139,3 +139,9 @@ takes is for the pull request's run. The workflow was read by a test as text, no
 machines is tested by shuffling, not on Linux. The times are of one run, so how much they vary from run to run is not
 known. Only the names above were tried on Playwright, on 1.66.1; an upgrade could read a list file another way, and
 then the real-suite tests or `check` would go red.
+
+## On GitHub
+
+The first run (pull request 8, before the review's fixes) had every job green: 450 tests, each planned and run once, the
+slowest of the twenty jobs 6 min 25 s and the fastest 3 min 23 s, setup included. The sixteen machines filled by count
+took up to 13 min 30 s. Five minutes, as the spec hoped, was not reached.
