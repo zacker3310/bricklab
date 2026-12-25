@@ -136,6 +136,33 @@ latest text); each landing branch takes this file from it when its pull request 
   `phone.spec.js` and `phone-tools.spec.js`; then cad-22 and cad-24.
 - **PR #12 merged and live** (`71b09de`, 0.12.8, 21:41), production smoke passed. cad-29 goes up next (0.12.9), then cad-10,
   whose lane has ended. cad-26's review got 35 changes past the harness; its fixer is at work.
+- **PR #13: cad-29, 0.12.9**, CI running since 21:43. **`cad-10-land` is ready behind it as 0.12.10** (557 unit, 66 tool, 77
+  browser tests). Its new render tests have not run on Linux yet; watch the growth test against the 180 s limit.
+- **cad-22 (pointer) starts 21:46** from `71b09de`, run `wf_a27fba99-c5b`; cad-21 (keys) is `wf_a145e8f8-b4f`.
+- **PR #13 merged and live** (`0000eb5`, 0.12.9, 21:55). **cad-10 goes up next** (0.12.10).
+- **21:53: seven orphaned `node --test` processes stopped.** cad-26's author planted mistakes that loop for ever; the
+  runner was killed and its children were not, and they held 7 of 10 cores for up to two hours. Every timing taken
+  between 19:42 and 21:53 was taken on a machine in that state. A script that plants mistakes starts the runner in a
+  process group of its own and kills the group.
+- **22:05. In flight:** cad-10 as PR #14 (0.12.10) in CI. Ready to land after it, in this order: cad-30 (CI once per
+  tree, and on request against a deployed studio), cad-18a (0.12.11, `cad-18a-land`, waits for its recheck).
+- **cad-18b started** (`cad-18b-which-build`, run `wf_f5b0d2ba-b63`): the visit keeps one history and every step in it
+  knows whose build it is (`model.build`). It replaces "holds one build back" in slice 2's ruling 3 and lands before
+  cad-17. cad-17's spec has amendments 19 to 21 for it.
+- **Decision (cad-18a):** a browser without Web Locks gets no stored library. Two tabs without turns could leave a
+  build listed without its document.
+- **Lane scripts:** every one not yet started now says how a planted mistake is stopped. `lane2.js` replaces `lane.js`,
+  `fixes2.js` replaces `fixes.js` for cad-23 and cad-24, `lane-ui.js` is new, for any step a person sees.
+- **22:36. PR #14's one red check was the test driver, not cad-10** (503 tests, 1 failed: the flick in
+  `wheel.spec.js`). cad-10 makes CI's browser tests 9% shorter in total. Fixed in `e2e/support/studio.js` with a new
+  test that failed first; 49 + 143 drag tests pass on this Mac. Pushed to `cad-10-land`; merge when green.
+- **A phone turned back upright is drawn at half size** (found by lane C's second reviewer, reproduced: 844 px wide at
+  a zoom of 0.46, desktop layout). Cause: `renderer.setSize(w, h)` in `scene.js` `resize()` leaves the old width on the
+  canvas as a style, so the browser zooms out to fit it. `setSize(w, h, false)` cures it (tried), and so does
+  `minimum-scale=1` in the page's viewport tag. Lands with lane C's phone tests: the test (side to upright, page as wide
+  as the screen, dock at full size) goes into `e2e/phone.spec.js`.
+- Lane C's second reviewer: 30 of 30 replanted breaks caught, 21 new ones of its own got through; fixer at work since
+  22:24. Lane cad-18b still building; cad-21 and cad-22 are with their reviewers.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
@@ -317,13 +344,11 @@ latest text); each landing branch takes this file from it when its pull request 
   local container is a good first guess, and CI still decides (`node tools/baselines.mjs <run>`).
 - **A click in the driver is one browser call.** Press and release sent separately drifted past the studio's 450 ms hold
   on a busy machine and opened the piece wheel.
-- **A drag in the driver is a press, a first movement and a key release, sent together.** A browser keeps pointer
-  movement until its next frame begins; in software on CI that can be later than the 450 ms hold, so a drag that
-  starts on a piece opened its wheel. Sending press and movement together was not enough (CI on `139d97d`: two
-  presses in three still read as holds). An event that cannot wait takes everything queued before it along, so the
-  driver also sends the release of Scroll Lock, a key nobody pressed and the studio ignores. If a wheel opens all
-  the same, the driver backs out and presses again, up to five times. `e2e/driver.spec.js` holds both halves: a drag
-  from a piece is exactly one press, and a deliberately late movement is backed out and made again.
+- **A drag in the driver goes straight to the browser's input layer, from press to release.** A browser keeps pointer
+  movement back until the next frame, so the press, a first movement and the release of a key that was never pressed are
+  sent together: the key takes everything queued before it along. Playwright's own `mouse.move` cannot be part of that:
+  with the left button down it first asks the page two questions, and the key overtook the movement every time (found
+  on PR #14; until then only the right button was ever carried). `e2e/driver.spec.js` reads the order in the page.
 - **No retries in browser tests.** A flake is a defect to fix, not to hide.
 - **`pages.yml` goes manual-only.** Pages is not configured on the fork; production is Vercel.
 - **Prettier for `dist/src`** (cad-7), beyond the literal "split main.js and hud.js": 1,000-character lines make every

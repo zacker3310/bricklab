@@ -15,7 +15,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
 | Background check | `dist/src/checker.js`, `check-worker.js` | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used |
-| Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
+| Rendering | `dist/src/scene.js`, `instances.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
 | Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
 | Studio | `dist/src/main.js`, `dist/src/studio/*.js` | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes |
 
@@ -109,7 +109,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 4. Done: diagnostics and parts list.
 5. Done: support-ordered instructions.
 6. Done: parameters and linked linear patterns.
-7. Partial instance buffer updates, then raise the piece cap.
+7. Raise the piece cap. Instance buffers are updated in part since 0.12.10.
 8. Orthographic camera and section views.
 9. Technic parts with real connector types and joints, then the kinematic solver.
 10. LDraw subset import and export.
@@ -143,8 +143,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   a second, and two studios at once starve each other. Tests wait on state, not on time, so slow is only slow.
 - **A drag is sent as a press and a first movement together.** The studio opens a piece's wheel when a press rests 450
   ms, and a browser hands pointer movement to a page as a frame begins. On a slow renderer a movement sent after the
-  press arrives after the timer. The driver sends both at once, checks what the studio did, and makes the press again
-  if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a known limitation.
+  press arrives after the timer. The driver sends both at once, straight to the browser's input layer, because
+  Playwright's own mouse stops to question the page before it moves with the left button down. Then it checks what the
+  studio did, and makes the press again if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a
+  known limitation.
 - **Pictures are few and per platform.** Font and antialiasing differences between macOS and Linux are real, so each
   platform has its own baseline and nothing is compared across them. A new Linux baseline is taken from the CI run
   that lacked it, looked at, and committed.
@@ -176,7 +178,13 @@ review asked for.
 - A press is judged by a timer: the wheel opens when a press has rested 450 ms by the studio's clock, not by when the
   input happened. On a device that delivers input late, a click or the start of a drag can open the wheel.
 
-- `scene.sync()` rewrites every instance on every edit and drag step. Fine at 2,000; it is the first thing to fix before raising the cap.
+- `scene.sync()` still walks every piece on an edit, but only the slots that changed are written and sent
+  (`dist/src/instances.js`). More than eight scattered changes in one part are sent as one span.
+- The frame in which a part outgrows its room (64 pieces, then twice as many each time) builds a new mesh and is several
+  times slower than its neighbours. On WebGL 2 the buffers of the mesh it replaces are not released until the page closes.
+- Where two surfaces tie in depth, a few pixels depend on the order pieces were placed and deleted in.
+- Shadows are redrawn on every drawn frame, and printed steps draw them wrongly: pieces added after the first step cast
+  none.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.
 - Diagnostics rerun in full half a second after an edit, not incrementally. They run in a worker, except at start and
