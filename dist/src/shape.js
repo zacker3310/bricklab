@@ -444,6 +444,7 @@ function pressed(a, o) {
 // 'grip' when the side studs between two pieces are in holes, 'clash' when one presses on anything else, null when none
 // is involved. Of two pieces in one place there is nothing to say.
 export function side(a, o) {
+  if (a.y >= o.y2 || o.y >= a.y2 || a.X > o.X2 || o.X > a.X2 || a.Z > o.Z2 || o.Z > a.Z2) return null;
   if ((!a.s.sideStuds.length && !o.s.sideStuds.length) || overlap(a, o)) return null;
   const met = pressed(a, o) | pressed(o, a);
   return met & 2 ? 'clash' : met ? 'grip' : null;

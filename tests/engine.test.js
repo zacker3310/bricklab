@@ -14,6 +14,10 @@ const row = (id, w, d, h, more) => ({ id, name: id, group: 'Bricks', w, d, h, ..
     row('half', 2, 1, 1, { bot: [1, 0] }),
     // As high as the opening of the window, and smooth.
     row('strut', 1, 1, 7, { tile: true }),
+    // High in one quarter of its cell only.
+    row('lip', 1, 1, 3, { tile: true, vol: [1, 1, 1, 7] }),
+    // A stud on one cell and another in the middle, which goes into a tube.
+    row('both', 2, 2, 1, { top: [1, 0, 0, 0], jump: [[2, 2]] }),
   ]),
   { model, connect, snap, check, steps } = studio,
   { COLORS, Model, PARTS, SIDE_CLASH, STUD_CLASH, bounds, columns, contacts, heldSet, holders, overlap, settle } =
@@ -320,6 +324,15 @@ test('a piece that is in the way is lifted onto the sill as well as onto the top
   const got = solve([at('wf43', 0, 0)], { part: 'b11', point: { x: 1.5, y: 0, z: 0.5 } });
   assert.deepEqual([got.ok, got.snapped, got.spot], [true, true, { x: 1, y: 1, z: 0, r: 0 }]);
 });
+test('a piece is lifted over the highest quarter of the cell that is in its way', () => {
+  const got = solve([at('lip', 0, 0)], { part: 'b11', point: { x: 0.5, y: 0, z: 0.5 } });
+  assert.deepEqual([got.ok, got.snapped, got.spot], [true, true, { x: 0, y: 3, z: 0, r: 0 }]);
+});
+test('a piece that is held by a stud in a socket and by one in a tube is held by one piece', () => {
+  const low = at('both', 0, 0),
+    got = solve([low], { part: 'b22', target: low, point: { x: 1, y: 0.4, z: 1 } });
+  assert.deepEqual([got.spot.y, got.why], [1, 'Locks 2 studs onto Brick both']);
+});
 test('a smooth piece under a lintel is not held by it, however low the frame begins', () => {
   const frame = at('wf43', 0, 0),
     got = solve([frame], { part: 't11', raw: true, offset: 7, point: { x: 1.5, y: 0, z: 0.5 } }, true);
@@ -328,14 +341,25 @@ test('a smooth piece under a lintel is not held by it, however low the frame beg
 test('a pointer that lands inside the box of a part puts the piece in the opening it is in', () => {
   const { UNIT, part } = model,
     frame = at('wf43', 0, 3),
-    aim = (target, [x, y, z], [i, j, k], id = 'b11') => {
+    aim = (target, [x, y, z], [i, j, k], id = 'b11', r = 0) => {
       const far = Math.hypot(i, j, k),
         dir = { x: i / far, y: j / far, z: k / far };
-      return snap.anchorIn(target, { x, y: y * UNIT, z }, dir, part(id), 0);
+      return snap.anchorIn(target, { x, y: y * UNIT, z }, dir, part(id), r);
     };
   assert.deepEqual(aim(frame, [2.5, 4, 0.5], [0, -1, -1]), { x: 2, y: 4, z: 0 }, 'on the sill');
   assert.deepEqual(aim(frame, [1.5, 11, 0.5], [0, 1, -1]), { x: 1, y: 4, z: 0 }, 'on the soffit of the lintel');
   assert.deepEqual(aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]), { x: 0, y: 4, z: 0 }, 'on a post, from inside');
+  assert.deepEqual(aim(frame, [2.5, 3.5, 0.5], [0, -1, -0.1]), { x: 2, y: 4, z: 0 }, 'a good way into the sill');
+  const { w, d } = part('b14'),
+    long = Math.max(w, d);
+  assert.deepEqual(
+    aim(frame, [2.5, 4, 0.5], [0, -1, -1], 'b14', w > d ? 0 : 1),
+    { x: 2.5 - long / 2 + 0.5 - ((2.5 - long / 2 + 0.5) % 1), y: 4, z: 0 },
+    'a long piece along the sill',
+  );
+  assert.deepEqual(aim(frame, [2.5, 4, 0.5], [0, -1, -1], 'b14', w > d ? 1 : 0).x, 2, 'and across it');
+  const lip = at('lip', 0, 0);
+  assert.equal(aim(lip, [0.52, 3, 0.52], [1, -0.5, 0]).y, 3, 'on top, from over the low part beside it');
   const arch = at('a162', 0, 3);
   assert.deepEqual(aim(arch, [3, 7, 0.5], [0, 1, -0.5]), { x: 3, y: 3, z: 0 }, 'on the soffit of an arch');
   // From outside, and on every box, it is what it was.
