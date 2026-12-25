@@ -10,6 +10,7 @@ import { chooseFile, download, kept } from './support/files.js';
 import { library } from './support/library.js';
 import { textShown, textSeen, palette, paletteInput, commands } from './support/panels.js';
 import { build, piece, offScreen, smallTargets } from './support/phone.js';
+import { openWheel, pickSlot } from './support/wheel.js';
 
 const CONCORDE = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
 const line = (file, x = 10, y = -24, z = -10, colour = 14) => `1 ${colour} ${x} ${y} ${z} 1 0 0 0 1 0 0 0 1 ${file}`;
@@ -179,6 +180,55 @@ test.describe('in', () => {
     }
   });
 
+  test('a file over the limit is turned down without being read', async ({ studio }) => {
+    await studio.page.addInitScript(() => {
+      window.e2eRead = [];
+      const { text } = Blob.prototype;
+      Blob.prototype.text = function () {
+        window.e2eRead.push(this.size);
+        return text.call(this);
+      };
+    });
+    await studio.open({ project: MINE });
+    await chooseFile(studio, file('big.ldr', '0 '.padEnd(8_000_001, 'x')));
+    await reported(studio);
+    expect(await studio.page.evaluate(() => window.e2eRead.filter((size) => size > 8_000_000))).toEqual([]);
+  });
+
+  test('a copy in the hand stays there when a file is refused, and is put down when one opens', async ({ studio }) => {
+    await studio.open({ project: MINE });
+    await openWheel(studio, 'a', { button: 'right' });
+    await pickSlot(studio, 'copy');
+    expect((await studio.diag()).carry).toEqual({ mode: 'copy' });
+    const openFile = async (given) => {
+      await studio.press('ControlOrMeta+k');
+      await expect(paletteInput(studio.page)).toBeFocused();
+      await studio.page.keyboard.type('open a file');
+      await expect(commands(studio.page)).toHaveText(['Open a file…']);
+      const [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), studio.press('Enter')]);
+      await chooser.setFiles(given);
+      await reported(studio);
+      await studio.click('close');
+    };
+    await openFile(file('empty.ldr', ''));
+    expect((await studio.diag()).carry).toEqual({ mode: 'copy' });
+    await openFile(file('car.ldr', CAR));
+    expect((await studio.diag()).carry).toBe(null);
+  });
+
+  test('the height set for the next piece is forgotten when a file opens', async ({ studio }) => {
+    await studio.open({ project: MINE });
+    await studio.press(']');
+    await expect.poll(() => textSeen(studio)).toContain('Placement offset: 1 plate');
+    await studio.press(']');
+    await expect.poll(() => textSeen(studio)).toContain('Placement offset: 2 plates');
+    await chooseFile(studio, file('car.ldr', CAR));
+    await reported(studio);
+    await studio.click('close');
+    await studio.press('[');
+    await expect.poll(() => textSeen(studio)).toContain('Placement offset: -1 plate');
+  });
+
   test('a file with the wrong ending opens as what is in it', async ({ studio }) => {
     await studio.open();
     await chooseFile(studio, file('really-a-project.ldr', JSON.stringify(MINE)));
@@ -340,6 +390,19 @@ test.describe('out', () => {
     expect((await studio.diag()).project).toEqual(DOMES);
   });
 
+  test('undo while it says what is missing goes back to the Export dialog when nothing is', async ({ studio }) => {
+    await studio.open({ project: MINE });
+    await studio.click('category:Round');
+    await studio.click('part:d22');
+    await studio.clickWorld(6, 0, 6);
+    await studio.until((d) => d.pieces === 2, 'the dome to be placed');
+    await studio.click('export');
+    await studio.click('ldraw:export');
+    await studio.until((d) => d.modal === 'missing', 'what is missing to be said');
+    await studio.press('ControlOrMeta+z');
+    await studio.until((d) => d.modal === 'export' && d.pieces === 1, 'the Export dialog again');
+  });
+
   test('a build of nothing but such pieces offers no file, and an empty plate says there is nothing yet', async ({
     studio,
   }) => {
@@ -459,6 +522,8 @@ test('the 3D model has every piece, in its colour, at 8 mm to a stud', async ({ 
   expect(json.nodes[0].children).toHaveLength(4);
   expect(json.nodes[0].scale).toEqual([0.008, 0.008, 0.008]);
   expect(json.materials.map((m) => m.name).sort()).toEqual(['Coral', 'Ocean']);
+  // The shading of the studio's own shapes goes along, as a colour for each corner.
+  for (const mesh of json.meshes) expect(mesh.primitives[0].attributes).toHaveProperty('COLOR_0');
 
   const folder = loaderFolder();
   const tried = !!folder && existsSync(join(folder, 'examples/jsm/loaders/GLTFLoader.js'));
@@ -526,6 +591,20 @@ test.describe('for an assistant', () => {
     expect([d.project.name, d.history.undo, d.modal]).toEqual(['Mixed', 1, null]);
     await studio.press('ControlOrMeta+z');
     expect((await studio.diag()).project).toEqual(MINE);
+  });
+
+  test('a field the tools do not offer is refused, so a trial run that is misspelt opens nothing', async ({
+    studio,
+  }) => {
+    await open(studio, MINE);
+    const before = await kept(studio);
+    expect(await call(studio, 'import_ldraw_build', { text: CAR, dryRun: true })).toEqual({
+      threw: 'Supply text, name, dry_run, not dryRun',
+    });
+    expect(await call(studio, 'export_brick_build', { format: 'ldraw', selection: true })).toEqual({
+      threw: 'Supply format, not selection',
+    });
+    expect(await kept(studio)).toEqual(before);
   });
 
   test('text that places nothing is refused with its reason, dry run or not', async ({ studio }) => {

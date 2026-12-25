@@ -195,7 +195,7 @@ export function registerTools() {
     register({
       name: 'import_ldraw_build',
       description:
-        'Open LDraw text (.ldr or .mpd) as a new build, in one undoable step. The build on the plate before it is kept in undo and in the library. The report counts what was placed, refused with a reason, an unknown part, or left because the build was full. Only upright parts on whole studs and plates are placed. With dry_run the text is only read and the report returned. Text that places nothing changes nothing.',
+        'Open LDraw text (.ldr or .mpd) as a new build, in one undoable step. The build on the plate before it is kept in undo and in the library. The report counts what was placed, refused with a reason, an unknown part, or left because the build was full. Only upright parts on whole studs and plates are placed. With dry_run the text is only read and the report returned; it does not say what would fall with gravity on. Text that places nothing changes nothing.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -207,6 +207,8 @@ export function registerTools() {
         additionalProperties: false,
       },
       execute: async (input) => {
+        const err = foreign([input], ['text', 'name', 'dry_run']);
+        if (err) throw Error(err);
         if (typeof input?.text !== 'string') throw Error('Supply the LDraw file as text');
         const read = await readText(input.text, String(input.name ?? '').slice(0, 200)),
           { doc, report } = read,
@@ -229,6 +231,8 @@ export function registerTools() {
       },
       annotations: { readOnlyHint: true },
       execute: (input) => {
+        const err = foreign([input], ['format']);
+        if (err) throw Error(err);
         if (input?.format === 'ldraw') return { name: safeName() + '.ldr', mime_type: 'text/plain', ...asLdraw() };
         if (input?.format !== 'gltf') throw Error('Supply ldraw or gltf as the format');
         const { bytes, report } = asGlb();

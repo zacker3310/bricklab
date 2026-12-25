@@ -56,3 +56,26 @@ file is only read by hand; the test's annotation says so.
 ## Landing
 
 Merged onto 0.12.22 without a conflict; the four new files are in the service worker's list.
+
+### The review
+
+A fresh reader attacked the merged version and reproduced six faults. All are mended, each behind a test that failed on
+the code before it:
+
+- The two agent tools ignored fields they do not offer, so `dryRun` for `dry_run` opened the build. They refuse them now.
+- A model too large for the workshop could be placed with 1 piece where 50 fit. Height and plate are settled in both
+  orders and the better one is kept; pieces in one and the same place count once.
+- A refused or cancelled file dropped the copy in the hand.
+- Characters that turn the reading direction could mirror the report's own words. They are taken out of names.
+- Undo under "Not every piece can go" left a false sentence. It goes back to the Export dialog.
+- A placement of a block with nothing in it was missing from the report.
+
+Four planted mistakes went unseen: the worker's time limit, the size check before reading, the shading in the `.glb`, and
+the placement height after an import. Tests hold them now; the last three were planted again and caught, the first was not
+planted again.
+
+Held in the review: 2,592 round trips of single parts, 150 random builds, 4,000 random files with an independent count,
+hostile files, and races with a worker under control.
+
+Known: groups do not survive LDraw, and the Export dialog does not say so. The dry run does not say what gravity would drop.
+The mending was read only by the integrator.

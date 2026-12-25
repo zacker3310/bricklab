@@ -85,7 +85,6 @@ export async function openLdraw(file) {
   const whole = oneLine(file.name.slice(0, 200)),
     job = { file: whole.length > 80 ? whole.slice(0, 79) + '…' : whole };
   closeWheel();
-  carry(null);
   world.preview(null);
   state.exchange = job;
   state.modal = 'reading';

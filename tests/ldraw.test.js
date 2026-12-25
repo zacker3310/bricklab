@@ -1101,6 +1101,40 @@ test('a number the format allows but a build cannot hold is refused, wherever in
   assert.deepEqual(far.report.refused, [refusal(NUMBER, 1, 'Line 4: 3005.dat')]);
 });
 
+test('a small model that stands together goes before many pieces that do not, whichever way they are spread', () => {
+  const brick = (x, y, z) => line(14, 20 * x + 10, -8 * y - 24, -20 * z - 10, '3005.dat'),
+    model = (x, y) => Array.from({ length: 50 }, (_, i) => brick(x + (i % 10), y + 3 * Math.floor(i / 10), 0)),
+    spread = Array.from({ length: 100 }, (_, i) => brick(100 * i, 0, 0)),
+    pile = Array.from({ length: 100 }, () => brick(0, 0, 0));
+  assert.equal(read([...spread, ...model(0, 200)].join('\n')).report.placed, 50, 'spread over the ground');
+  assert.equal(read([...pile, ...model(500, 0)].join('\n')).report.placed, 50, 'a hundred in one place');
+});
+
+test('characters that turn the reading direction are taken out of names, and joined ones stay', () => {
+  const { doc, report } = read(
+    [
+      '0 \u202eRight to left\u2069 \u{1f469}\u200d\u{1f680}',
+      line(14, 10, -24, -10, '3005.dat'),
+      line(14, 10, -24, -10, '\u202efdp.exe.dat'),
+    ].join('\n'),
+  );
+  assert.equal(doc.name, 'Right to left \u{1f469}\u200d\u{1f680}');
+  assert.equal(report.unknownParts[0].file, 'fdp.exe.dat');
+});
+
+test('a block with nothing in it that is placed is named in the report', () => {
+  const { report } = read(
+    [
+      '0 FILE main.ldr',
+      line(14, 40, -24, -20, '3001.dat'),
+      line(14, 140, -24, -20, 'foo.dat'),
+      '0 FILE foo.dat',
+      '0 Only remarks',
+    ].join('\n'),
+  );
+  assert.deepEqual(report, { ...REPORT, placed: 1, unknownParts: [{ file: 'foo.dat', count: 1 }] });
+});
+
 test('an example in the report is one short line of plain text, whatever the file says', () => {
   const { report } = read(line(14, 10, -24, -10, `a\u0007b\u2028${'c'.repeat(9000)}`));
   assert.equal(report.unknownParts.length, 1);

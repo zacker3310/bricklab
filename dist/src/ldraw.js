@@ -332,10 +332,11 @@ const TURNS = [
     [0, -1],
   ],
   MATRIX = ['1 0 0 0 1 0 0 0 1', '0 0 -1 0 1 0 1 0 0', '-1 0 0 0 1 0 0 0 -1', '0 0 1 0 1 0 -1 0 0'];
-// A name kept to one line: no control characters, no line ends and no stray half of a character.
+// A name kept to one line: no control characters, no line ends, no stray half of a character, and nothing that turns the
+// reading direction of the words after it.
 export const oneLine = (s) =>
   String(s)
-    .replace(/[\p{Cc}\p{Cs}\s]+/gu, ' ')
+    .replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\s]+/gu, ' ')
     .trim();
 // Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
@@ -516,12 +517,15 @@ const PART_KIND = /^(unofficial[_\s]+)?(\d+_)?(part|subpart|primitive|shortcut)/
 const libraryRow = (key) => BY_FILE.get(key.replace(/^parts\//, ''));
 // What a name in a file stands for: a row of the table, another block to follow (`next`), or neither, a part Bricklab does
 // not have. Not every part says in its header that it is one, so a block that draws something and refers to nothing that
-// could be placed is a part as well: followed, it would place nothing and be missed by the report.
+// could be placed is a part as well, and so is a block with nothing in it: followed, it would place nothing and be missed
+// by the report.
 function meaning(key, files) {
   const next = files.get(key),
     kind = next?.kind.match(PART_KIND);
   if (!next || kind) return { row: kind?.[1] ? undefined : libraryRow(key) };
-  return next.drawn && !next.refs.some((r) => files.has(r.key) || libraryRow(r.key)) ? {} : { next };
+  return (next.drawn || !next.refs.length) && !next.refs.some((r) => files.has(r.key) || libraryRow(r.key))
+    ? {}
+    : { next };
 }
 // Follows the model down through its sub-models and hands over every placement it makes, with the matrices multiplied and
 // the colour settled. Gives the blocks it went through, or null when they repeat to more lines than a file may have.
@@ -787,16 +791,22 @@ export function importLdraw(text, { name } = {}) {
   // A model that already stands inside the workshop stays where it is, so a build written here comes back in place. Any
   // other is moved as a whole: its lowest piece onto the plate, the middle of its footprint to the middle. Where it is
   // too large for the workshop, that is done for the part of it that fits and has the most pieces, so that one piece far
-  // away does not push all the others out: first by height, then over the plate.
-  let core = on,
-    { lo, hi } = boxOf(core);
+  // away does not push all the others out. The height and the plate are settled one after the other, in the order that
+  // keeps more, and pieces in one and the same place count once, because only one of them can stand there.
+  let { lo, hi } = boxOf(on);
   const inside =
     offset?.every((v) => Math.abs(v) <= NEAR) &&
     lo[1] >= 0 &&
     hi[1] <= HIGH &&
     [0, 2].every((i) => lo[i] >= -WIDE / 2 && hi[i] <= WIDE / 2);
-  if (hi[1] - lo[1] > HIGH) ({ lo, hi } = boxOf((core = fullest(core, 1, 1, HIGH))));
-  if ([0, 2].some((i) => hi[i] - lo[i] > WIDE)) ({ lo, hi } = boxOf((core = fullest(core, 0, 2, WIDE))));
+  if (hi[1] - lo[1] > HIGH || [0, 2].some((i) => hi[i] - lo[i] > WIDE)) {
+    const places = [...new Map(on.map((p) => [`${p.cell} ${p.end}`, p])).values()],
+      byHeight = (list) => fullest(list, 1, 1, HIGH),
+      overPlate = (list) => fullest(list, 0, 2, WIDE),
+      a = overPlate(byHeight(places)),
+      b = byHeight(overPlate(places));
+    ({ lo, hi } = boxOf(b.length > a.length ? b : a));
+  }
   const move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
     shop = workshop();
   let recoloured = 0,

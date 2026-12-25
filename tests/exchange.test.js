@@ -307,7 +307,9 @@ test('a worker that starts and then never answers is given up, and the file is n
   wait(29000);
   assert.equal(seen.done.length, 0);
   wait(1100);
+  assert.equal(seen.done.length, 1);
   wait(1e9);
+  assert.equal(seen.done.length, 1);
   assert.equal(worker.terminated, 1);
   assert.equal(seen.here, 0);
   const [[{ doc, report }, by]] = seen.done;
