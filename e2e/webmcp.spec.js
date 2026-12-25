@@ -40,7 +40,7 @@ test('an edit by the assistant is one step of undo, and a dry run changes nothin
 
 for (const [what, edit, words] of [
   ['a patch that gives a piece the id of another', { update: [{ id: 'a', patch: { id: 'b' } }] }, 'id'],
-  ['a patch that changes the part', { update: [{ id: 'a', patch: { x: -9, part: 'b11' } }] }, 'part'],
+  ['a patch that puts a piece in a pattern', { update: [{ id: 'a', patch: { x: -9, feature: 'f' } }] }, 'feature'],
   [
     'a new piece that brings an id',
     { add: [{ id: 'a', part: 'b11', color: COLOR.coral, x: 0, y: 0, z: 8, r: 0 }] },

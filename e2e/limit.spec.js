@@ -131,3 +131,22 @@ test('a full build that no longer fits on the device says so, and the copy from 
   const file = await download(studio, () => studio.press('ControlOrMeta+s'));
   expect(json(file).bricks).toHaveLength(LIMIT);
 });
+
+test('a message is up for its time from when it is first seen, however long the machine took to draw it', async ({
+  studio,
+  page,
+}) => {
+  await studio.open();
+  const waited = await page.evaluate(async () => {
+    const { toast } = await import('./src/studio/feedback.js'),
+      start = performance.now();
+    toast('Said on a slow machine');
+    // Nothing is drawn while a page is this busy.
+    while (performance.now() - start < 3600);
+    return performance.now() - start;
+  });
+  expect(waited).toBeGreaterThan(3500);
+  await says(studio, 'Said on a slow machine');
+  expect((await studio.diag()).toast).toBe('Said on a slow machine');
+  await studio.until((d) => d.toast === null, 'the message to go');
+});

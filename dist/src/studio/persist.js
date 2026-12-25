@@ -124,12 +124,14 @@ export function sayNext() {
   const message = unsaid.shift();
   talking = message !== undefined;
   if (!talking) return;
-  toast(message);
   // Longer than most messages are up, since these are longer to read and are said once.
-  const time = Math.max(3400, 70 * message.length);
-  state.toastUntil = performance.now() + time;
-  setTimeout(() => {
-    hud.dirty = true;
-    sayNext();
-  }, time + 100);
+  const time = Math.max(3400, 70 * message.length),
+    next = () => {
+      // On a slow machine it may have come up late, or not yet.
+      if (state.toast === message && performance.now() < state.toastUntil) return setTimeout(next, 200);
+      hud.dirty = true;
+      sayNext();
+    };
+  toast(message, null, time);
+  setTimeout(next, time + 100);
 }

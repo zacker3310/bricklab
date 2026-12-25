@@ -13,6 +13,7 @@ import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
+import { historyKey } from './history-bar.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -69,6 +70,7 @@ const tabGoesRound = () =>
   lastPointerType === 'mouse' &&
   hud.focus < 0 &&
   !session.clicked &&
+  !armed(state.sticky) &&
   !state.modal &&
   !lookOnly() &&
   !state.wheel &&
@@ -125,10 +127,12 @@ export function bindKeyboard() {
     }
     if ((e.key === 'Enter' || e.key === ' ') && hud.focus >= 0) {
       e.preventDefault();
-      const z = hud.zones[hud.focus];
+      const z = hud.zones[hud.focus],
+        before = focused;
       // A key held down does not go on opening the search or turning the star on and off.
       if (z && !z.disabled && !(e.repeat && ONCE.has(z.id))) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
-      follow(z?.id);
+      // Unless the press gave the focus to another control, as Replace gives it to the first of its choices.
+      if (focused === before) follow(z?.id);
       dropStaleFocus();
       return;
     }
@@ -174,9 +178,15 @@ export function bindKeyboard() {
       action('download');
       return;
     }
+    // A tool that waits for a press has Esc first.
+    if (!(key === 'escape' && armed(state.sticky)) && !e.ctrlKey && !e.metaKey && historyKey(key)) {
+      e.preventDefault();
+      return;
+    }
     if (key === 'escape') {
       if (armed(state.sticky) && !state.modal) stopSticky();
       else if (viewPanelShown(state, hud.mode !== 'desktop') && !state.carry) closeViewPanel();
+      else if (state.replacing && !state.modal && !state.sheet && !state.menu) state.replacing = false;
       else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
@@ -284,12 +294,15 @@ export function bindKeyboard() {
       g: 'edit:tree',
       j: 'edit:lasso',
       n: 'edit:pivot',
+      l: 'edit:lock',
+      i: 'edit:pick',
+      k: 'edit:history',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash.
-      if (key !== 'x' || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash, and L, I and K would do and undo by turns.
+      if (!'xlik'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

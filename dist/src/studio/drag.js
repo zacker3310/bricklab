@@ -3,7 +3,7 @@ import { UNIT } from '../model.js';
 import { moved, rotated, axisParam } from '../cad.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { addSel, gizmoPoint, pivotMoved, showSelection, selBricks } from './selection.js';
+import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
 import { middlesOnScreen } from './lasso.js';
 import { plural } from './transform.js';
 import { clickWorld } from './build-tool.js';
@@ -146,10 +146,11 @@ export function endBox() {
     clickWorld(box.x0, box.y0, false, { add: true });
     return;
   }
-  addSel(
+  selectFree(
     middlesOnScreen()
       .filter((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)
       .map((p) => p.id),
+    { add: true },
   );
   if (state.sel.length) closeViewPanel();
 }

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Model, COLORS, COPY_LOCKED, validateProject } from '../dist/src/model.js';
-import { withGroups, unitsOf, sharedGroup, arranged, arrange, listWindow } from '../dist/src/outline.js';
+import { withGroups, joinedTo, unitsOf, sharedGroup, arranged, arrange, listWindow } from '../dist/src/outline.js';
+import { connectedTo } from '../dist/src/connect.js';
 const c = COLORS[0][1];
 
 // A house of three groups inside each other, a car beside it and one loose piece: ids by name.
@@ -74,6 +75,37 @@ test('selecting 4,000 pieces in 200 groups takes one pass, not one for each piec
   const ids = bricks.map((b) => b.id);
   assert.equal(withGroups(bricks, assemblies, ids).size, 4000);
   assert.ok(looks <= 20000, `${looks} looks at a parent`);
+});
+test('the pieces joined to a whole selection are found in one pass, as they are found one by one', () => {
+  let seed = 11,
+    looks = 0;
+  const rand = (n) => (seed = (seed * 48271) % 2147483647) % n,
+    m = new Model();
+  for (let i = 0; i < 300; i++)
+    m.add({ part: 'b22', x: rand(30) - 15, y: 3 * rand(3), z: rand(30) - 15, r: 0, color: c });
+  assert.ok(m.bricks.length > 80);
+  const counted = m.bricks.map((b) => ({
+      ...b,
+      get x() {
+        looks++;
+        return b.x;
+      },
+    })),
+    cost = (ids) => {
+      looks = 0;
+      joinedTo(counted, ids);
+      return looks;
+    },
+    all = m.bricks.map((b) => b.id),
+    some = all.filter(() => rand(9) === 0);
+  assert.deepEqual(
+    [...joinedTo(m.bricks, some)].sort(),
+    [...new Set(some.flatMap((id) => [...connectedTo(id, m.bricks)]))].sort(),
+  );
+  assert.equal(joinedTo(m.bricks, []).size, 0);
+  const one = cost(all.slice(0, 1));
+  assert.ok(one > 0);
+  assert.equal(cost(all), one, 'all of them cost what one costs');
 });
 test('groups whose parents form a loop still end', () => {
   const bricks = [

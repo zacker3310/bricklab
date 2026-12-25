@@ -1,12 +1,14 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
 import { COLORS, part, finishOf, fullName } from '../model.js';
+import { colourName } from '../bom.js';
 import { SLOTS, armed, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
+import { updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { used } from './catalog-actions.js';
 
@@ -49,8 +51,23 @@ export function stopSticky() {
   if (waited) {
     state.toast = null;
     showSelection();
+    // The ghost under the pointer stood aside for it.
+    updatePreview();
   }
   hud.dirty = true;
+}
+// Makes the piece in hand one like `b`, with the catalog open where it is, and answers what it is called.
+export function takeInHand(b) {
+  Object.assign(state, {
+    part: b.part,
+    color: b.color,
+    finish: finishOf(b),
+    rotation: b.r,
+    category: part(b.part).group,
+    leaf: null,
+  });
+  hud.dirty = true;
+  return `${colourName(b.color)} ${fullName(part(b.part)).toLowerCase()}${state.finish ? `, ${state.finish}` : ''}`;
 }
 // Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.
 export function useSlot(slotId, id, keep = false) {
@@ -95,16 +112,12 @@ export function useSlot(slotId, id, keep = false) {
     if (slotId === 'move') toast(touch ? 'Tap where it should go.' : 'Click where it should go. Esc puts it back.');
     else toast(touch ? 'Tap where the copy should go.' : 'Click where the copy should go. Esc cancels.');
   } else if (slot.kind === 'switch') {
-    state.part = b.part;
-    state.color = b.color;
-    state.rotation = b.r;
-    state.category = part(b.part).group;
-    state.leaf = null;
+    const taken = takeInHand(b);
     state.tool = 'build';
     // Sticky modes work with Select in hand, so none outlasts the switch to Build, and Use has none of its own.
     stopSticky();
     closeWheel();
-    toast(`Building with ${COLORS.find((c) => c[1] === b.color)?.[0] || ''} ${fullName(part(b.part)).toLowerCase()}`);
+    toast(`Building with ${taken}`);
   }
   if (keep && slot.kind !== 'switch') {
     state.sticky = { id: slotId };
@@ -124,6 +137,7 @@ export function paintFromWheel(color, keep) {
   }
   state.color = color;
   used({ colour: color });
+  state.finish = undefined;
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };

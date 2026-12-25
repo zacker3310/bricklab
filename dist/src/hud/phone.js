@@ -3,10 +3,12 @@
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
 import { COLORS, part, fullName } from '../model.js';
 import { sheetLayout } from '../catalog.js';
+import { colourName } from '../bom.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
+import { historyShown } from './history.js';
 import { nextButton } from './edit.js';
 import { TABS, colours, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
@@ -98,6 +100,7 @@ export function phone() {
   if (
     s.coach &&
     !viewPanelShown(s, true) &&
+    !historyShown(s, true) &&
     s.tool === 'build' &&
     !s.aim &&
     !s.sheet &&
@@ -119,7 +122,7 @@ export function pieceChip(x, y, w, h, square) {
   const s = this.s,
     p = part(s.part),
     id = 'sheet:toggle',
-    colour = COLORS.find((c) => c[1] === s.color)?.[0] || '';
+    colour = colourName(s.color, s.finish);
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
   if (square) this.piece(p, x + w / 2, y + 14, Math.min(9, 22 / (p.w + p.d)), s.color);
   else {
@@ -207,14 +210,16 @@ export function menu() {
     ['check', 'Check the build', 'Floating, loose and weak pieces'],
     ['parts', 'Parts list', 'Counts by part and colour'],
     ['steps:open', 'Steps', 'Instructions, step by step'],
+    ['edit:history', 'Undo steps', 'Go back to any step'],
     ['tool:measure', 'Measure', 'Distance between two pieces'],
     ['design', 'Design', 'Parameters and patterns'],
     ['palette', 'Commands', 'Every action, searchable'],
   ];
   // It hangs under the top row. On a screen too short for rows of a fingertip there, it stands beside its button, and on
-  // one too short for that as well it takes another column.
+  // one too short for that as well it takes another column. On its side a phone has the width, so there the column comes
+  // first.
   const few = land ? 2 : 1,
-    tall = h - sf.t - sf.b - 32,
+    tall = h - sf.t - sf.b - (land ? 80 : 32),
     cols = tall / Math.ceil(items.length / few) < 46 ? few + 1 : few,
     rows = Math.ceil(items.length / cols),
     under = land ? (h - sf.b - 80) / rows : (h - sf.t - sf.b - 100) / rows,
@@ -222,10 +227,12 @@ export function menu() {
     y = beside ? sf.t + 8 : land ? 64 : sf.t + 68,
     left = land ? sf.l + (beside ? 8 : 98) : beside ? 68 : 12,
     right = land ? sf.r + (beside ? 64 : 12) : beside ? 8 : 12,
-    mw = Math.min(cols > 2 ? 600 : cols > few ? 360 : land ? 500 : 270, w - left - right),
+    mw = Math.min(cols > 2 ? 540 : cols > few ? 360 : land ? 500 : 270, w - left - right),
     x = land ? w - right - mw : left,
     cw = (mw - 16) / cols,
-    pitch = Math.min(54, beside ? (h - sf.b - y - 24) / rows : under),
+    // Clear of the dock where the rows can still be a fingertip high.
+    clear = land ? under : Math.max(46, (this.dockY - y - 24) / rows),
+    pitch = Math.min(54, beside ? (h - sf.b - y - 24) / rows : Math.min(under, clear)),
     ih = pitch < 48 ? Math.min(44, pitch - 2) : pitch - 4;
   this.rr(x, y, mw, rows * pitch + 16, 20, '#16212d', null);
   items.forEach(([id, label, sub], i) => {

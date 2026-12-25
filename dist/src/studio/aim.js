@@ -83,7 +83,8 @@ export function nextSpot() {
 }
 export function placeAim() {
   const a = state.aim,
-    c = state.carry;
+    c = state.carry,
+    finish = c ? c.finish : state.finish;
   if (!a) return;
   if (!a.ok) {
     toast(model.valid(a, ignoreId()) || "It can't go there");
@@ -95,7 +96,7 @@ export function placeAim() {
       : model.add({
           part: a.part,
           color: a.color,
-          ...(c?.finish && { finish: c.finish }),
+          ...(finish && { finish }),
           r: a.r,
           x: a.x,
           y: a.y,

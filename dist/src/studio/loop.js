@@ -4,6 +4,7 @@ import { state, hud, world } from './stage.js';
 import { splashGone, hideSplash } from './boot.js';
 import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
+import { toastSeen } from './feedback.js';
 import { stopTurntable } from './view-actions.js';
 
 let lastHud = 0;
@@ -19,6 +20,7 @@ export function loop(t) {
     world.dirty = true;
   }
   world.tick(t);
+  toastSeen();
   if (!splashGone && world.ui && world.frames) hideSplash();
   if (t - lastHud > 1000) {
     lastHud = t;

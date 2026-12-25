@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model, COLORS, UNHELD } from '../dist/src/model.js';
+import { Model, COLORS, LOCKED, UNHELD } from '../dist/src/model.js';
 import { SLOTS, slotAt, slotAngle, tweak, blockedSlots, wheelCentre, stickyLabel, armed } from '../dist/src/wheel.js';
 const color = COLORS[0][1],
   at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color });
@@ -70,7 +70,7 @@ test('sticky modes describe themselves in plain words', () => {
   assert.equal(stickyLabel({ id: 'copy' }), 'Copying');
 });
 test('the tools that wait for a press have a name in the chip too, and are told from the actions of the wheel', () => {
-  for (const id of ['lasso', 'pivot', 'regroup']) {
+  for (const id of ['lasso', 'pivot', 'regroup', 'pick']) {
     assert.ok(armed({ id }), id);
     assert.ok(stickyLabel({ id }), id);
   }
@@ -95,4 +95,15 @@ test('the wheel offers a pattern copy only what the model accepts', async () => 
       m.bricks.find((b) => !b.feature),
     ).delete,
   );
+});
+
+test('the wheel offers a locked piece only a copy and the use of its part, and an unlocked one everything', () => {
+  const m = new Model();
+  m.add({ ...at('b22', 0, 3, 0), locked: true });
+  const [b] = m.bricks,
+    why = blockedSlots(m, b);
+  assert.deepEqual(Object.keys(why).toSorted(), ['delete', 'lower', 'move', 'paint', 'raise', 'rotate']);
+  for (const slot of Object.keys(why)) assert.equal(why[slot], LOCKED, slot);
+  assert.equal(m.update(b.id, { locked: false }), null);
+  assert.deepEqual(blockedSlots(m, m.bricks[0]), {});
 });

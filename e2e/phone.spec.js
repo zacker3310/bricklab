@@ -84,6 +84,7 @@ const MENU = [
   'check',
   'parts',
   'steps:open',
+  'edit:history',
   'tool:measure',
   'design',
   'palette',
@@ -958,9 +959,9 @@ test.describe('menu and dialogs', () => {
     }
     const columns = new Set(entries.map((zone) => zone.x));
     if (isLandscape(studio)) {
-      // Twelve entries do not fit one above another on a short screen, so they take two columns under the corner
+      // Thirteen entries do not fit one above another on a short screen, so they take three columns under the corner
       // buttons on the right.
-      expect(columns.size).toBe(2);
+      expect(columns.size).toBe(3);
       for (const entry of entries) expect(entry.x).toBeGreaterThan(width / 3);
     } else {
       expect(columns.size).toBe(1);
