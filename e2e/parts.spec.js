@@ -4,6 +4,7 @@
 import { openOn } from './support/pick.js';
 import { test, expect, labels, picture, letMessageGo, messageUp, stopClock } from './support/visual.js';
 import { LATER, dataOf } from '../tests/fixtures/index.js';
+import { COLORS } from '../dist/src/model.js';
 
 // The middle of the window, clear of the panels, the bars and the toolbar.
 const STAGE = { x: 290, y: 130, width: 850, height: 560 };
@@ -70,3 +71,59 @@ for (const { file } of LATER) {
     }
   });
 }
+
+test('a click into a panel or an arch goes by the way the view looks, and puts the piece in the opening', async ({
+  studio,
+}) => {
+  const color = COLORS[0][1],
+    bricks = [0, 1, 2, 3].flatMap((r) => [
+      { id: `panel${r}`, part: 'pn122', x: r * 5 - 9, y: 0, z: -4, r, color },
+      { id: `arch${r}`, part: 'a162', x: r * 7 - 13, y: 0, z: 3, r, color },
+    ]);
+  await studio.open({
+    project: { format: 'bricklab', version: 3, name: 'Openings', bricks },
+    settings: { gravity: false },
+  });
+  await studio.click('part:b12');
+  await studio.pointerAway();
+  // Where the way the view looks makes a difference, by a ray worked out here from the camera.
+  const { at, spot, hits } = await studio.page.evaluate(async () => {
+    const { world, model, state } = await import('./src/studio/stage.js'),
+      { solve } = await import('./src/snap.js'),
+      T = await import('three'),
+      ray = new T.Raycaster(),
+      found = { hits: 0 };
+    for (let y = 200; y < 700; y += 4)
+      for (let x = 300; x < 1100; x += 4) {
+        const hit = world.hit(x, y);
+        if (!hit?.id) continue;
+        found.hits++;
+        ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.camera);
+        const { x: dx, y: dy, z: dz } = ray.ray.direction,
+          asked = {
+            part: state.part,
+            r: state.rotation,
+            color: state.color,
+            target: model.piece(hit.id),
+            point: hit.point,
+            ignore: null,
+            offset: 0,
+            raw: false,
+          },
+          along = solve(model, { ...asked, dir: { x: dx, y: dy, z: dz } }),
+          without = solve(model, { ...asked, dir: null }),
+          back = solve(model, { ...asked, dir: { x: -dx, y: -dy, z: -dz } }),
+          differs = (o) => ['x', 'y', 'z'].some((k) => o.spot[k] !== along.spot[k]);
+        if (!found.at && along.ok && along.spot.y < 5 && differs(without) && differs(back))
+          Object.assign(found, { at: { x, y }, spot: { ...along.spot } });
+      }
+    return found;
+  });
+  expect(hits).toBeGreaterThan(100);
+  expect(at, 'a point where it matters').toBeTruthy();
+  await studio.page.mouse.move(at.x, at.y);
+  await studio.frames();
+  await studio.page.mouse.click(at.x, at.y);
+  const d = await studio.until((now) => now.pieces === bricks.length + 1, 'the piece to go in');
+  expect(d.project.bricks.at(-1)).toMatchObject({ part: 'b12', ...spot });
+});
