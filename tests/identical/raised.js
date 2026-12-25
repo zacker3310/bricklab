@@ -6,6 +6,9 @@
 // WHAT CAD-58 CHANGED: a fall can leave a side stud pressed on a piece, and the older studio then refused its own file and
 // every edit of that piece. In what was read the rule is written in as well, in words of its own: two pieces that stood
 // just so before an edit are not refused for it, a file that has such a pair opens, and Check names the piece.
+//
+// WHAT CAD-32 CHANGED: a piece handed to batch() keeps the fields nobody knows, as one handed to add() always has. The
+// older studio wrote out the seven fields it knew and dropped the rest. What it was read as keeps them too.
 import { readFileSync } from 'node:fs';
 import { LIMIT } from '../../dist/src/model.js';
 
@@ -23,7 +26,7 @@ const SPELLED = LIMIT.toLocaleString('en-US');
 export async function raised(folder, files) {
   const made = {},
     modules = {},
-    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0 };
+    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0, brings: 0 };
   for (const file of files) {
     const put = (what, text) => () => (found[what]++, text);
     const source = readFileSync(new URL(`../${folder}/${file}`, import.meta.url), 'utf8')
@@ -33,6 +36,13 @@ export async function raised(folder, files) {
       .replace(/side\(b, ?o, ?a, ?ob\) ?=== ?'clash'(?=;)/g, (all) => (found.stood++, `${all} && !${STOOD}`))
       .replace(/if ?\(err\) ?throw Error\(err\)/g, put('opens', 'if (err && err !== SIDE_CLASH) throw Error(err)'))
       .replace(/const float = new Set\(floating\),/g, put('says', PRESSED))
+      .replace(
+        /\badded ?= ?add\.map\([^;]*?id: ?crypto\.randomUUID\(\)/g,
+        (all) => (
+          found.brings++,
+          `${all}, ...(({ id, part, x, y, z, r, color, assembly, feature, ...own }) => own)(raw)`
+        ),
+      )
       .replace(
         "import { bounds, columns, heldSet } from './model.js'",
         "import { bounds, columns, heldSet, part, side } from './model.js'",
@@ -44,8 +54,14 @@ export async function raised(folder, files) {
     made[file] = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
     modules[file.replace('.js', '')] = await import(made[file]);
   }
-  const { limit, copies, words, stood, opens, says } = found;
-  if (limit !== 1 || copies !== 1 || words !== 4 || stood !== 1 || opens !== 1 || says !== +files.includes('check.js'))
-    throw Error(`${folder} spells its limit or its side studs another way: ${JSON.stringify(found)}`);
+  const { limit, copies, words, says, ...once } = found;
+  if (
+    limit !== 1 ||
+    copies !== 1 ||
+    words !== 4 ||
+    says !== +files.includes('check.js') ||
+    !Object.values(once).every((n) => n === 1)
+  )
+    throw Error(`${folder} spells its limit, its side studs or a new piece another way: ${JSON.stringify(found)}`);
   return modules;
 }

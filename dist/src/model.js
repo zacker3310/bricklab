@@ -54,6 +54,8 @@ export function bounds(b) {
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
 // A piece is held when a chain of grips and resting contacts reaches the baseplate; anything else falls.
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
+export const LOCKED = 'This piece is locked. Unlock it first.';
+export const FOREIGN_LOCK = 'This file keeps something else under "locked" on a piece, so it cannot be locked here';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
 // No two parts of today can say this to each other: under every cell of each of them is a socket.
@@ -503,6 +505,56 @@ function without(o, key) {
   const { [key]: gone, ...rest } = o;
   return Object.freeze(rest);
 }
+// The fields of a piece that it need not have. `says` are the values an edit may store. `none` are those that say the same as
+// no field at all, and an edit that asks for one of them takes the field away. A file may hold any other value there:
+// it is carried as it is, says nothing here, and no edit writes over it, which is what `foreign` tells whoever tries.
+const none = (key, v) => v === undefined || OPTIONAL[key].none.includes(v);
+const OPTIONAL = {
+  locked: { says: [true], none: [false], foreign: FOREIGN_LOCK },
+};
+const OPTIONS = Object.keys(OPTIONAL);
+// Why a piece does not take a patch, or null. A locked one takes nothing but its unlocking.
+function barred(b, patch) {
+  if (b.locked === true && Object.keys(patch).some((key) => key !== 'locked')) return LOCKED;
+  for (const key of OPTIONS) {
+    if (!(key in patch) || Object.is(patch[key], b[key])) continue;
+    const { says, foreign } = OPTIONAL[key],
+      known = (v) => none(key, v) || says.includes(v);
+    if (!known(patch[key])) return 'Invalid brick';
+    if (!known(b[key])) return foreign;
+  }
+  return null;
+}
+// A piece as a patch leaves it, which barred() has let through.
+function edited(b, patch) {
+  if (!OPTIONS.some((key) => key in patch)) return patched(b, patch);
+  const rest = { ...patch },
+    gone = OPTIONS.filter((key) => key in rest && none(key, rest[key]));
+  for (const key of gone) delete rest[key];
+  return gone.filter((key) => !none(key, b[key])).reduce(without, patched(b, rest));
+}
+// A piece without the fields that say the same as no field at all.
+const plain = (b) => OPTIONS.filter((key) => key in b && none(key, b[key])).reduce(without, b);
+// The optional and unknown fields of a piece that is being added, or null when it says something no edit may store.
+function brought(raw) {
+  const { id, part, x, y, z, r, color, assembly, feature, ...own } = raw;
+  for (const key of Object.keys(own)) if (own[key] === undefined) delete own[key];
+  for (const key of OPTIONS) {
+    if (!(key in own)) continue;
+    if (none(key, own[key])) delete own[key];
+    else if (!OPTIONAL[key].says.includes(own[key])) return null;
+  }
+  return own;
+}
+// The ids of the pieces no edit may touch: the locked ones, and the copies a pattern makes of them. A copy has no lock of
+// its own. The end of its id says which of the pattern's sources it is made from.
+export function lockedIds({ bricks, features }) {
+  const out = new Set(bricks.filter((b) => b.locked === true).map((b) => b.id));
+  if (!out.size || !features.length) return out;
+  const sources = new Map(features.map((f) => [f.id, f.sources]));
+  for (const b of bricks) if (out.has(sources.get(b.feature)?.[b.id.split('/').at(-1)])) out.add(b.id);
+  return out;
+}
 // A pattern holds a list, and a field this version does not know can hold anything, lists and objects inside each other
 // included. What is known to be frozen all the way down is in here, so it is looked at once and not at every edit.
 const FROZEN = new WeakSet();
@@ -941,10 +993,10 @@ export class Model {
   }
   add(b) {
     if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
-    const err = this.valid(b);
+    const err = this.valid(b) || (OPTIONS.some((key) => key in b) && !brought(b) ? 'Invalid brick' : null);
     if (err) return err;
     const id = crypto.randomUUID(),
-      piece = deepFrozen({ ...b, id }),
+      piece = deepFrozen(plain({ ...b, id })),
       index = this.tracked(),
       // valid() has just found the piece held, so a build that rested still does with the piece in it.
       rested = this.gravity && this.rests();
@@ -984,6 +1036,11 @@ export class Model {
       patches.delete(id);
       gone.delete(id);
     }
+    for (const [id, patch] of patches) {
+      const error = barred(byId.get(id), patch);
+      if (error) return { error };
+    }
+    for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
     const size = this.bricks.reduce((n, b) => n + (gone.has(b.id) ? 0 : 1), 0) + add.length;
     if (add.length && size > LIMIT) return { error: LIMIT_REACHED };
     const after = [],
@@ -992,13 +1049,15 @@ export class Model {
       if (gone.has(b.id)) continue;
       const patch = patches.get(b.id);
       if (patch) {
-        const next = patched(b, patch);
+        const next = edited(b, patch);
         after.push(next);
         changed.push(next);
       } else after.push(b);
     }
-    const added = add.map((raw) =>
-      Object.freeze({
+    const own = add.map(brought);
+    if (own.includes(null)) return { error: 'Invalid brick' };
+    const added = add.map((raw, i) =>
+      deepFrozen({
         part: raw.part,
         x: raw.x,
         y: raw.y,
@@ -1006,6 +1065,7 @@ export class Model {
         r: raw.r,
         color: raw.color,
         id: crypto.randomUUID(),
+        ...own[i],
       }),
     );
     after.push(...added);
@@ -1126,8 +1186,10 @@ export class Model {
     const b = this.piece(id);
     if (!b) return 'Choose a brick first';
     if (b.feature) return COPY_LOCKED;
+    const bar = barred(b, patch);
+    if (bar) return bar;
     if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = patched(b, patch),
+    const next = edited(b, patch),
       cells = sameSpot(b, next) ? null : this.restingCells();
     let err = cells ? this.fits(next, id) : this.valid(next, id),
       found = null;
@@ -1153,9 +1215,11 @@ export class Model {
     );
     return null;
   }
+  // Says why not only when the piece is locked. One that is not there or is a pattern's copy is left alone without a word.
   remove(id) {
     const b = this.piece(id);
     if (!b || b.feature) return;
+    if (b.locked === true) return LOCKED;
     if (this.features.length) {
       this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`);
       return;
@@ -1183,26 +1247,30 @@ export class Model {
     this.transaction(() => (this.gravity = on), on ? 'Gravity on' : 'Gravity off');
   }
   undo() {
-    if (!this.past.length) return false;
-    const { label, state } = this.past.pop(),
-      before = this.snapshot();
-    this.future.push({ label, state: before });
-    this.restore(state);
-    this.coalesceKey = null;
-    this.fallen = 0;
-    this.emit(before);
-    return true;
+    return this.go(-1) !== 0;
   }
   redo() {
-    if (!this.future.length) return false;
-    const { label, state } = this.future.pop(),
-      before = this.snapshot();
-    this.past.push({ label, state: before });
+    return this.go(1) !== 0;
+  }
+  // Walks n steps through history, back when n is negative, as one change: whoever listens hears of it once. It goes as
+  // far as there are steps, and returns how many it made, with the same sign.
+  go(n) {
+    const back = n < 0,
+      [from, to] = back ? [this.past, this.future] : [this.future, this.past],
+      steps = Math.min(Math.abs(Math.trunc(n)), from.length);
+    if (!steps) return 0;
+    const before = this.snapshot();
+    let state = before;
+    for (let i = 0; i < steps; i++) {
+      const step = from.pop();
+      to.push({ label: step.label, state });
+      ({ state } = step);
+    }
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
     this.emit(before);
-    return true;
+    return back ? -steps : steps;
   }
   // Puts a document in place of the one on the plate, as one undo step with this label, and returns whether anything
   // changed. `build` is the object that says which build the document is; left out, the build on the plate stays the one
@@ -1334,6 +1402,7 @@ function describe(b, patch) {
   if (differs('x') || differs('z')) return `Move ${name}`;
   if (differs('r')) return `Rotate ${name}`;
   if (differs('y')) return `${patch.y > b.y ? 'Raise' : 'Lower'} ${name}`;
+  if (differs('locked')) return `${patch.locked ? 'Lock' : 'Unlock'} ${name}`;
   return `Edit ${name}`;
 }
 // Gravity can put pattern pieces somewhere their pattern wouldn't. Those patterns dissolve, keeping the pieces where they landed; otherwise every later edit would regenerate into a collision.

@@ -69,7 +69,11 @@ export function useSlot(slotId, id, keep = false) {
     return;
   } else if (slot.kind === 'remove') {
     const name = fullName(part(b.part));
-    model.remove(id);
+    const err = model.remove(id);
+    if (err) {
+      toast(`${slot.label}: ${err}`);
+      return;
+    }
     clickSound();
     closeWheel();
     toast(withFallen(`${name} deleted`, 'Deleted'), 'undo');
