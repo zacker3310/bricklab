@@ -777,7 +777,7 @@ test('what falls when a piece goes, how far, and which pieces stay the objects t
 });
 
 // Lists that only a caller can hand over: pieces beyond the plate's edge, in one another, twice in the list, two under
-// one id. A piece beyond the edge grips one on the edge by the side, and the one on the edge knows nothing of it.
+// one id. A piece beyond the edge that grips one on the edge by the side falls with it, and the tile catches them both.
 const ROUGH = [
   { tile: ['t22', 14, 0, 12], socket: ['h11a', 15, 3, 13], pin: ['n11a', 16, 3, 13] },
   { tile: ['t22', 6, 0, 14], socket: ['h11a', 7, 3, 15], pin: ['n11a', 7, 3, 16] },
@@ -809,12 +809,11 @@ test('what falls lands where it did, in lists no edit can make as well', () => {
     );
     fell += now.fallen > 0;
   };
-  // The socket is caught by the tile, and the pin, which nothing holds, goes on to the ground.
   for (const [i, build] of ROUGH.entries()) {
     same(`by hand, ${i}`, laid(build));
     assert.deepEqual(
       settle(laid(build)).bricks.map((b) => b.y),
-      [0, 1, 0],
+      [0, 1, 1],
     );
   }
   for (let seed = SEEDS; seed < SEEDS + 5000; seed++) same(`seed ${seed}`, rough(random(seed)));
@@ -857,9 +856,7 @@ async function roomy() {
   let source = readFileSync(file, 'utf8');
   for (const [from, to, times] of [
     ['LIMIT = 4000', 'LIMIT = 1e9', 1],
-    ['SIZE = 32', 'SIZE = 256', 1],
-    ['LOW = -SIZE / 2', 'LOW = -128', 1],
-    ['HIGH = SIZE / 2', 'HIGH = 128', 1],
+    ['(plate || TABLE) / 2', '128', 1],
     ...['params', 'parts', 'shape', 'instructions'].map((name) => [
       `'./${name}.js'`,
       JSON.stringify(new URL(`./${name}.js`, file).href),
@@ -872,7 +869,7 @@ async function roomy() {
     ],
     ['export function bounds(b) {', "$&\n  if (!tally.left--) throw Error('cut off');", 1],
     ['  return { gone: [...gone], come };', '  tally.sorted += from.length - end - start;\n$&', 1],
-    ['export function columns(bricks, look = null) {', '$&\n  tally.made++;', 1],
+    ['export function columns(bricks) {', '$&\n  tally.made++;', 1],
     ['const holdersAmong = ({ below, gripAbove, beside }) =>', '$& (tally.meets++, 0) ||', 1],
   ]) {
     assert.equal(source.split(from).length - 1, times, `"${from}" in model.js`);
@@ -1329,8 +1326,6 @@ const ODD = {
   'two pieces of one id': () => [Object.freeze({ id: 'b', ...at('b11', 5, 0, 5) })],
   'one piece twice': (m) => [m.piece('b')],
   'a piece without an id': () => [Object.freeze({ ...at('b11', 8, 0, 0), id: undefined })],
-  'a post beyond the plate, to the side': () => beyond('edge', 0, 'x'),
-  'a post beyond the plate, in front': () => beyond('edge', 0, 'z'),
 };
 test('a build no edit can make is walked as often as it was, and left as it was', async () => {
   const before = await import('./oracle-1/model.js?as-it-was'),

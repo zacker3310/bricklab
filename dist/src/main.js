@@ -3,7 +3,7 @@
 // before anything else does, and the renderer is up and the plate as it will be before anything listens for input. If
 // the renderer cannot start, startRenderer() throws: the splash keeps its message and nothing after it runs.
 // The steps themselves live in ./studio/. Those modules only declare, so this file alone decides what runs and when.
-import { makeState, openStage, bindResize } from './studio/stage.js';
+import { world, makeState, openStage, bindResize } from './studio/stage.js';
 import { updateSplash, chooseRenderer, startRenderer } from './studio/boot.js';
 import { restore, sayNext } from './studio/persist.js';
 import { saveOnChange, watchModel, runCheck, saveOnLeave } from './studio/changes.js';
@@ -33,6 +33,8 @@ chooseRenderer();
 openStage();
 // A build that only the library has is waited for beside the renderer, and for two seconds at most.
 await Promise.all([startRenderer(), opened]);
+// The camera was put in its place before that build was there.
+world.home();
 applyViewPrefs();
 sayNext();
 watchModel();

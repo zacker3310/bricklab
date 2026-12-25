@@ -57,6 +57,15 @@ export const LATER = [
   { file: 'panels-v3.bricklab', version: 3, name: 'Low walls', pieces: 10, parts: ['pn12', 'pn14', 'pn122'] },
 ];
 
+// Files of builds that stand on another plate than the one of 32 studs, or on the bare table, which came with version 4.
+// Each has pieces at the edge of its ground, where the smaller ones have no room for them.
+export const PLATED = [
+  { file: 'plate-16-v4.bricklab', version: 4, name: 'Small plate', pieces: 5, plate: 16 },
+  { file: 'plate-48-v4.bricklab', version: 4, name: 'Middle plate', pieces: 5, plate: 48 },
+  { file: 'plate-64-v4.bricklab', version: 4, name: 'Large plate', pieces: 6, plate: 64 },
+  { file: 'table-v4.bricklab', version: 4, name: 'On the table', pieces: 5, plate: 0 },
+];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 
@@ -100,6 +109,16 @@ export const REFUSED = [
     file: 'refused-too-many.bricklab',
     what: 'a file with one piece more than a build may hold',
     why: 'This is not a supported Bricklab project',
+  },
+  {
+    file: 'refused-unknown-plate-v4.bricklab',
+    what: 'a file with a build plate of a size there is not',
+    why: 'Bricklab does not have a build plate of that size',
+  },
+  {
+    file: 'refused-off-small-plate-v4.bricklab',
+    what: 'a file with a piece off its small plate',
+    why: 'Outside the build plate',
   },
 ];
 

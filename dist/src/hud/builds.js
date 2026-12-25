@@ -1,7 +1,7 @@
 // My builds: the grid of builds, what a new one can start from, the trash, the page of one build and the notices.
 // Where everything goes is worked out in ../shelf.js, and what the controls do is in ../studio/builds.js. These are plain
 // functions that are given the HUD, not methods of it.
-import { COLORS, part } from '../model.js';
+import { COLORS, DEFAULT_PLATE, groundName, part } from '../model.js';
 import { MARQUEE } from '../marquee.js';
 import { displayName, libraryLayout, reasonText, whenText, dayText } from '../shelf.js';
 import { C, plural } from './theme.js';
@@ -30,14 +30,16 @@ const PLATE = 'plate',
   FULL = 'Your library takes no more saves. Emptying the trash can make room.';
 
 // The builds as the grid shows them: the one on the plate first, whether the library has been read or not, so that it
-// does not move when it has. An empty plate that is no project yet is not a build.
+// does not move when it has. An empty plate that is no project yet is not a build, unless it is another than the one that
+// every build begins on.
 function shown({ s }) {
   const { tab, builds, trash, project } = s.library;
   if (tab === 'trash') return trash ?? [];
-  const { name, bricks, parameters, features } = s.model,
+  const { name, bricks, parameters, features, plate: ground } = s.model,
+    made = bricks.length || parameters.length || features.length || ground !== DEFAULT_PLATE,
     others = (builds ?? []).filter(({ id }) => id !== project),
     plate = { id: PLATE, name, pieces: bricks.length, modified: builds?.find(({ id }) => id === project)?.modified };
-  return project !== null || bricks.length || parameters.length || features.length ? [plate, ...others] : others;
+  return project !== null || made ? [plate, ...others] : others;
 }
 // The page of the grid, the trash or the versions that is on screen.
 export function pageOf(hud) {
@@ -119,7 +121,7 @@ function grid(hud, trash) {
       { text } = card,
       time = trash ? build.deleted : build.modified,
       about = [plural(build.pieces, 'piece')];
-    if (onPlate) about.push('on the plate');
+    if (onPlate) about.push(`on the ${groundName(hud.s.model.plate)}`);
     else if (time) about.push(`${trash ? 'deleted ' : ''}${whenText(time, now)}`);
     hud.rr(card.x, card.y, card.w, card.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card', id });
     if (card.picture) picture(hud, onPlate ? (hud.s.library.project ?? PLATE) : build.id, card.picture);
@@ -236,7 +238,7 @@ function onePage(hud) {
   press(hud, 'lib:back', 'Back', at.back, { small: true, aria: 'Back to all builds' });
   const { x, y, w, h } = at.info,
     rows = [plural(pieces, 'piece')];
-  if (onPlate) rows.push('On the plate');
+  if (onPlate) rows.push(`On the ${groundName(hud.s.model.plate)}`);
   if (record) rows.push(`Changed ${whenText(record.modified, Date.now())}`, `Made ${dayText(record.created)}`);
   // The picture goes above the lines, or beside them, or not at all where it would cut them short.
   const above = at.wide && h >= 200,

@@ -38,7 +38,8 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   unit = (a) => a.map((v) => v / Math.hypot(...a));
 // A view that shows a build to its top, given the box round the build in studs and plates, or null for no build: the view
-// itself, { position, target }, when nothing of the box is cut off above, and otherwise one from the same side, as far away as it takes to see all of the box.
+// itself, { position, target }, when nothing of the box is cut off above, and otherwise one from the same side, as far
+// away as it takes to see all of the box.
 export function framed(view, box) {
   if (!box) return view;
   const { position, target } = view,

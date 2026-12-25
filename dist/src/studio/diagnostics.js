@@ -45,6 +45,9 @@ export function exposeDiagnostics() {
     toast: state.toast && performance.now() < state.toastUntil ? state.toast : null,
     hint: hud.mode === 'desktop' ? hud.hint() : null,
     grid: world.grid.visible,
+    // What the build stands on, 0 for the bare table, and what is drawn of it: how wide the ground is, and how many studs.
+    plate: model.plate,
+    stage: { side: world.stage.side, studs: world.studs.visible ? world.studs.count : 0 },
     gizmo: world.gizmoHandles(),
     modal: state.modal,
     sel: state.sel,

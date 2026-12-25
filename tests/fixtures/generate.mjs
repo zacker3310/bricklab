@@ -389,6 +389,26 @@ function panels() {
   return saved(m);
 }
 
+// --- Version 4: builds on other plates and on the table ---
+
+// A brick in every corner of the ground and a stack in the middle.
+function plated(name, plate) {
+  const m = workshop(name),
+    far = (plate || 128) / 2;
+  refuse(m.setPlate(plate));
+  put(m, 'corner-01', 'b22', -far, 0, -far, 0, colour.coral);
+  put(m, 'corner-02', 'b22', far - 2, 0, -far, 1, colour.ocean);
+  put(m, 'corner-03', 'b22', far - 2, 0, far - 2, 2, colour.leaf);
+  put(m, 'corner-04', 'b22', -far, 0, far - 2, 3, colour.sunflower);
+  put(m, 'middle-01', 'b24', -1, 0, -2, 0, colour.snow);
+  return m;
+}
+function large() {
+  const m = plated('Large plate', 64);
+  put(m, 'middle-02', 'cb22', -1, 3, -2, 0, colour.azure);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -408,6 +428,12 @@ const files = {
   'inverted-v3.bricklab': opens(inverted()),
   'arches-v3.bricklab': opens(arches()),
   'panels-v3.bricklab': opens(panels()),
+  'plate-16-v4.bricklab': opens(saved(plated('Small plate', 16))),
+  'plate-48-v4.bricklab': opens(saved(plated('Middle plate', 48))),
+  'plate-64-v4.bricklab': opens(large()),
+  'table-v4.bricklab': opens(saved(plated('On the table', 0))),
+  'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
+  'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },
   ...refused(),
   'starters.json': starters,
 };

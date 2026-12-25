@@ -101,8 +101,9 @@ function controls() {
     panel = viewPanelShown(s, false);
   if (!panel && !(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
     this.rr(w - 160, 90, 140, 42, 12, '#172330e8');
-    this.text('32 × 32', w - 142, 111, 13, C.text, 650);
-    this.text('STUDS', w - 70, 111, 10, C.muted, 600);
+    const { plate } = s.model;
+    this.text(plate ? `${plate} × ${plate}` : 'Bare table', w - 142, 111, 13, C.text, 650);
+    if (plate) this.text('STUDS', w - 70, 111, 10, C.muted, 600);
   }
   ['home', 'plus', 'minus', 'grid'].forEach((v, i) =>
     this.button(v, '', w - 62, 150 + i * 47, 42, 40, {

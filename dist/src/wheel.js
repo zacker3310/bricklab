@@ -1,4 +1,4 @@
-import { COLORS, COPY_LOCKED } from './model.js';
+import { COLORS, COPY_LOCKED, groundName } from './model.js';
 // The piece wheel: eight actions around a selected piece, always in the same direction so a hand can learn them.
 // Up raises and down lowers, rotate sits on the clockwise side, and Delete is kept away from the actions people repeat.
 // `kind` says how an action behaves: tweaks apply at once and keep the wheel open, the picker opens a colour ring,
@@ -42,7 +42,7 @@ export function blockedSlots(model, b) {
   for (const s of SLOTS) {
     if (s.kind !== 'tweak') continue;
     if (s.id === 'lower' && b.y === 0) {
-      out.lower = 'The plate is in the way';
+      out.lower = `The ${groundName(model.plate)} is in the way`;
       continue;
     }
     const err = model.valid({ ...b, ...tweak(s.id, b) }, b.id);

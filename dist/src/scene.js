@@ -2,7 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { DEFAULT_PLATE, PARTS, dims, UNIT } from './model.js';
+import { DEFAULT_PLATE, PARTS, PLATES, dims, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
@@ -21,7 +21,7 @@ const dummy = new T.Object3D(),
   box = new T.Box3();
 // The studs of the largest plate, as the cells they stand in, from the middle outward ring by ring: the first of them are
 // those of every smaller plate.
-const WIDEST = 64,
+const WIDEST = Math.max(...PLATES),
   STUDS = [];
 for (let half = 1; half <= WIDEST / 2; half++)
   for (let x = -half; x < half; x++)
@@ -124,12 +124,8 @@ export class Workshop {
     this.fill.position.set(20, 15, -20);
     this.scene.add(this.fill);
     this.lit = LIGHTS.workshop;
-    const ground = new T.Mesh(
-      new T.PlaneGeometry(1, 1),
-      new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }),
-    );
+    const ground = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.72;
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.ground = ground;
@@ -154,7 +150,6 @@ export class Workshop {
     this.studs = studs;
     const grid = new T.GridHelper(1, 1, ...GRID);
     grid.material.transparent = true;
-    grid.material.opacity = 0.18;
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
@@ -215,10 +210,9 @@ export class Workshop {
     this.frameMs = 0;
     this.lastTime = 0;
     this.controls.addEventListener('change', () => (this.dirty = true));
-    this.setStage(DEFAULT_PLATE);
-    this.home();
     this.resize();
     this.sync();
+    this.home();
     model.onChange(() => this.sync());
   }
   // Things drawn over the build that never touch the document: the transform gizmo, connection markers and the measure line.
@@ -462,23 +456,33 @@ export class Workshop {
   recast() {
     this.sun.shadow.needsUpdate = true;
   }
-  // Lays out the ground for a plate of `side` studs a side: the plate itself with its studs and the grid, the floor under
-  // it, and the sun with the box its shadows are drawn in. Nothing happens when it is laid out so already. The camera stays
-  // where it is until home() is called, so what it can see does not come closer than it needs from there.
-  setStage(side) {
-    if (this.stage?.side === side) return;
+  // Lays out the ground the build stands on, `side` studs a side: the plate with its studs, or nothing but the floor for the
+  // bare table; the grid; and the sun with the box its shadows are drawn in. Nothing happens when it is laid out so
+  // already. The camera stays where it is until home() is called, so what it can see does not come closer than it needs
+  // from there.
+  setStage(plate, side) {
+    if (this.stage?.plate === plate && this.stage.side === side) return;
     const rig = spaceRig(side);
-    this.stage = { side, studs: side ** 2 };
+    this.stage = { plate, side };
     this.rig = rig;
-    this.base.geometry.dispose();
-    this.base.geometry = new RoundedBoxGeometry(side + 0.25, 0.62, side + 0.25, 2, 0.14);
-    this.studs.count = this.stage.studs;
-    // The renderer keeps the sphere it culls them by, which has to be the one round these.
-    this.studs.computeBoundingSphere();
+    this.base.visible = this.studs.visible = !!plate;
+    if (plate) {
+      this.base.geometry.dispose();
+      this.base.geometry = new RoundedBoxGeometry(side + 0.25, 0.62, side + 0.25, 2, 0.14);
+      this.studs.count = side ** 2;
+      // The renderer keeps the sphere it culls them by, which has to be the one round these.
+      this.studs.computeBoundingSphere();
+    }
+    // Under a plate the floor is a little way down. As the table it is where the pieces stand.
+    this.ground.position.y = plate ? -0.72 : 0;
+    // On the table the grid is all there is to see of the ground.
+    this.grid.material.opacity = plate ? 0.18 : 0.36;
     this.grid.geometry.dispose();
     this.grid.geometry = new T.GridHelper(side, side, ...GRID).geometry;
     this.grid.position.y = rig.grid;
-    this.ground.scale.set(rig.ground, rig.ground, 1);
+    // Made to size, not scaled: a scaled one is off by a shade here and there.
+    this.ground.geometry.dispose();
+    this.ground.geometry = new T.PlaneGeometry(rig.ground, rig.ground);
     this.light(this.lit);
     this.seeAsFar(Math.max(rig.K, Math.min(this.seen ?? 0, this.awayInHomes())));
   }
@@ -544,6 +548,7 @@ export class Workshop {
   // are written and sent to the card. The pieces that can be picked are kept here too, so they are always exactly the
   // ones the meshes draw.
   sync() {
+    this.setStage(this.model.plate, this.model.width);
     const { hidden, hiddenSet, overrides, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);

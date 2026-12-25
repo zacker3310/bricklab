@@ -191,15 +191,16 @@ test('same findings: the worker entry answers a build with its findings and anyt
   assert.deepEqual(scope.said, []);
 });
 
-test('what is posted: one message for a check, with the job, pieces, parameters and patterns and nothing else', () => {
+test('what is posted: one message for a check, with the job, pieces, parameters, patterns and plate and nothing else', () => {
   const model = opened(dataOf('pattern-v2.bricklab'));
   model.onChange(() => {});
   const { checker, worker } = rig();
   checker.request(model, model.revision);
   assert.equal(worker.posted.length, 1);
   const [message] = worker.posted;
-  assert.deepEqual(Object.keys(message).sort(), ['bricks', 'features', 'job', 'parameters']);
+  assert.deepEqual(Object.keys(message).sort(), ['bricks', 'features', 'job', 'parameters', 'plate']);
   assert.equal(typeof message.job, 'number');
+  assert.equal(message.plate, 32);
   // The build goes as the model holds it: nothing is copied on the side that asks.
   assert.equal(message.bricks, model.bricks);
   assert.equal(message.parameters, model.parameters);
@@ -212,6 +213,7 @@ test('what is posted: one message for a check, with the job, pieces, parameters 
     bricks: model.bricks,
     parameters: model.parameters,
     features: model.features,
+    plate: 32,
   });
   // Each check is a message of its own, with a job of its own.
   worker.onmessage({ data: workerSays(message) });

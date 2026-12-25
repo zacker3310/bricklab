@@ -9,8 +9,14 @@
 //
 // WHAT CAD-32 CHANGED: a piece handed to batch() keeps the fields nobody knows, as one handed to add() always has. The
 // older studio wrote out the seven fields it knew and dropped the rest. What it was read as keeps them too.
+//
+// WHAT CAD-34 CHANGED: a plate can go on past 16 studs from the middle, so what touches a piece is looked for there too. The
+// older studio looked no further, and a piece a caller put past the edge held one on the edge that knew nothing of it. In
+// what was read from tests/oracle-1/ it looks everywhere, and a cell out there has a number of its own, from OUT on.
 import { readFileSync } from 'node:fs';
-import { LIMIT } from '../../dist/src/model.js';
+import { LIMIT, cell } from '../../dist/src/model.js';
+
+export const OUT = 1e6;
 
 const STOOD = `((was, now) => was.every(Boolean) && was.every((w, i) => w.part === now[i].part && w.r === now[i].r) &&
     was[0].x - was[1].x === b.x - o.x && was[0].y - was[1].y === b.y - o.y && was[0].z - was[1].z === b.z - o.z
@@ -26,7 +32,7 @@ const SPELLED = LIMIT.toLocaleString('en-US');
 export async function raised(folder, files) {
   const made = {},
     modules = {},
-    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0, brings: 0 };
+    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0, brings: 0, edge: 0 };
   for (const file of files) {
     const put = (what, text) => () => (found[what]++, text);
     const source = readFileSync(new URL(`../${folder}/${file}`, import.meta.url), 'utf8')
@@ -34,6 +40,20 @@ export async function raised(folder, files) {
       .replace(/\bMAX_COPIES\s*=\s*2000\b/g, put('copies', `MAX_COPIES = ${LIMIT}`))
       .replace(/\b2,000-piece\b/g, put('words', `${SPELLED}-piece`))
       .replace(/side\(b, ?o, ?a, ?ob\) ?=== ?'clash'(?=;)/g, (all) => (found.stood++, `${all} && !${STOOD}`))
+      .replace(
+        'const cell = (x, z) => (x + SIZE / 2) * SIZE + z + SIZE / 2;',
+        (all) => (
+          found.edge++,
+          all.replace(
+            '=> ',
+            `=> !(within(x) && within(z)) ? ${OUT + cell(0, 0)} + ${cell(1, 0) - cell(0, 0)} * x + z : `,
+          )
+        ),
+      )
+      .replace(
+        'const inside = (v) => v >= -SIZE / 2 && v < SIZE / 2;',
+        (all) => (found.edge++, `${all.replace('inside', 'within')}\nconst inside = () => true;`),
+      )
       .replace(/if ?\(err\) ?throw Error\(err\)/g, put('opens', 'if (err && err !== SIDE_CLASH) throw Error(err)'))
       .replace(/const float = new Set\(floating\),/g, put('says', PRESSED))
       .replace(
@@ -54,14 +74,17 @@ export async function raised(folder, files) {
     made[file] = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
     modules[file.replace('.js', '')] = await import(made[file]);
   }
-  const { limit, copies, words, says, ...once } = found;
+  const { limit, copies, words, says, edge, ...once } = found;
   if (
     limit !== 1 ||
     copies !== 1 ||
     words !== 4 ||
     says !== +files.includes('check.js') ||
+    edge !== (folder === 'oracle-1' ? 2 : 0) ||
     !Object.values(once).every((n) => n === 1)
   )
-    throw Error(`${folder} spells its limit, its side studs or a new piece another way: ${JSON.stringify(found)}`);
+    throw Error(
+      `${folder} spells its limit, its side studs, its edges or a new piece another way: ${JSON.stringify(found)}`,
+    );
   return modules;
 }
