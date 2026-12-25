@@ -630,6 +630,8 @@ test('2: a link at a slow start waits to hear whether there is a library, and do
   studio,
   page,
 }) => {
+  await studio.open({ project: HOUSE });
+  await until(async () => namesIn(await everything(page)), 'the library').toContain('House');
   await page.addInitScript(() => {
     const { open } = IDBFactory.prototype;
     IDBFactory.prototype.open = function (...args) {
@@ -649,6 +651,7 @@ test('2: a link at a slow start waits to hear whether there is a library, and do
       return request;
     };
   });
+  await page.goto('./src/model.js');
   await visit(studio, await fragment(CASTLE));
   const d = await studio.until((d) => d.project.name === 'Castle' || d.modal === 'projects', 'an answer to the link');
   expect(d.modal).toBeNull();
