@@ -1,7 +1,9 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
-import { compile, standing } from './shape.js';
+import { compile, facing, ground, overlap, side as between, standing, studClash } from './shape.js';
 export { PARTS, COLORS, GROUPS };
+// What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
+export { facing, ground, overlap };
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
 export const UNIT = 0.4,
@@ -47,9 +49,6 @@ export function bounds(b) {
   // Of a part that is not in the table dims() throws what it always has.
   return standing(shapeOf(b) || dims(b), b.x, b.y, b.z);
 }
-export function overlap(a, b) {
-  return a.x < b.x2 && a.x2 > b.x && a.z < b.z2 && a.z2 > b.z && a.y < b.y2 && a.y2 > b.y;
-}
 // Physics. Studded tops (bricks, plates, rounds and the baseplate) grip the piece above, so the two hold each other up.
 // Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
@@ -57,11 +56,12 @@ export function overlap(a, b) {
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
+// No two parts of today can say this to each other: under every cell of each of them is a socket.
+export const STUD_CLASH = 'Studs need a matching socket or open space.';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;
 export const studded = (b) => topStuds(part(b.part));
 // Rotating a piece a quarter turn (as the scene does, about +y) carries each local face to the next world face.
-const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' },
-  OPPOSITE = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };
+const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' };
 export const turn = (f, r) => {
   for (let i = 0; i < r; i++) f = TURN[f];
   return f;
@@ -103,29 +103,10 @@ export function anchor(target, point, p, r) {
         ? { x, y, z: a.z - d.d }
         : { x, y, z: a.z2 };
 }
-// The face of box a that touches box o side to side over some shared height, or null.
-export function facing(a, o) {
-  if (a.y >= o.y2 || o.y >= a.y2) return null;
-  const xs = a.x < o.x2 && o.x < a.x2,
-    zs = a.z < o.z2 && o.z < a.z2;
-  if (zs && a.x2 === o.x) return 'x+';
-  if (zs && o.x2 === a.x) return 'x-';
-  if (xs && a.z2 === o.z) return 'z+';
-  if (xs && o.z2 === a.z) return 'z-';
-  return null;
-}
-// 'grip' when every side stud between b and o slots into a hole on the same course, 'clash' when a side stud presses on anything else, null when no side stud is involved.
+// 'grip' when every side stud between b and o slots into a hole on the same course, 'clash' when a side stud presses on
+// anything else, null when no side stud is involved.
 export function side(b, o, a = bounds(b), ob = bounds(o)) {
-  const f = facing(a, ob);
-  if (!f) return null;
-  const g = OPPOSITE[f],
-    mine = sideFaces(b),
-    theirs = sideFaces(o);
-  if (!mine.studs.has(f) && !theirs.studs.has(g)) return null;
-  const aligned = a.y === ob.y && a.h === ob.h;
-  return aligned && (!mine.studs.has(f) || theirs.holes.has(g)) && (!theirs.studs.has(g) || mine.holes.has(f))
-    ? 'grip'
-    : 'clash';
+  return between(a, ob);
 }
 // The number of a stud cell. It is one of its own for every cell from -128 up to 127, which is room for a space of 128
 // studs and what lies round it, however large the plate is.
@@ -885,14 +866,16 @@ export class Model {
     const a = bounds(b);
     if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
       return 'Outside the build plate';
-    let clash = false;
+    let clash = false,
+      studs = ground(a) === 'clash';
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
       if (overlap(a, ob)) return 'Space is occupied';
-      clash ||= side(b, o, a, ob) === 'clash';
+      clash ||= between(a, ob) === 'clash';
+      studs ||= studClash(a, ob) || studClash(ob, a);
     }
-    return clash ? SIDE_CLASH : null;
+    return clash ? SIDE_CLASH : studs ? STUD_CLASH : null;
   }
   // Fits, and with gravity on is held once placed. `ignore` is the piece being replaced, so a move can't lean on the spot it leaves.
   valid(b, ignore = null) {
