@@ -3,30 +3,32 @@
 The running state of the best-in-class programme (slices 0 to 10). After a context reset, resume from this file and from
 git, not from memory. Updated by the integrator only.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Done
+
 Merged to main and live, each with every check green, `ship.mjs live` clean and the production smoke test passed. The
 records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>.md`.
 
-| PR | Commit | Step | Version |
-|---|---|---|---|
-| #1, #7, #8, #15 | `4cfe081` `07ab682` `5ff557b` `29084a2` | cad-6, cad-6b, cad-30: browser tests, performance harness, twenty CI machines, runs against a deployed studio | none |
-| #3 | `0f6089d` | cad-7: format, lint, the move checker | 0.12.1 |
-| #6 | `d5e7a15` | cad-9: `hud.js` split | 0.12.2 |
-| #9 | `c3b5a19` | cad-13: instruction steps in n log n | 0.12.4 |
-| #4 | `e7f74c9` | cad-8: `main.js` split | 0.12.5 |
-| #10 | `e3c053b` | cad-11: an edit touches only what it changes | 0.12.6 |
-| #11 | `3c5f524` | cad-12: the library's store and share links, not wired in | 0.12.7 |
-| #12 | `71b09de` | cad-14: the build check in a worker | 0.12.8 |
-| #13 | `0000eb5` | cad-29: tree, lasso, pivot, replace, symmetry as functions, not wired in | 0.12.9 |
-| #14 | `e6871d4` | cad-10: an edit sends only the pieces it changed | 0.12.10 |
-| #16 | `14f020a` | cad-18a: the library lists, reads and forgets a build without opening it | 0.12.11 |
-| #17 | `0c96233` | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address | 0.12.12 |
-| #18 | `b4e2234` | cad-25: LDraw and glTF as functions, not wired in | 0.12.13 |
-| #19 | `22151df` | cad-21: the keyboard, the command palette and dialogs | 0.12.14 |
-| #20 | `15d5348` | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy | 0.12.15 |
-| #21 | `7d4071c` | cad-22: the pointer, the wheel and the gizmo | 0.12.16 |
+| PR              | Commit                                  | Step                                                                                                          | Version |
+| --------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------- |
+| #1, #7, #8, #15 | `4cfe081` `07ab682` `5ff557b` `29084a2` | cad-6, cad-6b, cad-30: browser tests, performance harness, twenty CI machines, runs against a deployed studio | none    |
+| #3              | `0f6089d`                               | cad-7: format, lint, the move checker                                                                         | 0.12.1  |
+| #6              | `d5e7a15`                               | cad-9: `hud.js` split                                                                                         | 0.12.2  |
+| #9              | `c3b5a19`                               | cad-13: instruction steps in n log n                                                                          | 0.12.4  |
+| #4              | `e7f74c9`                               | cad-8: `main.js` split                                                                                        | 0.12.5  |
+| #10             | `e3c053b`                               | cad-11: an edit touches only what it changes                                                                  | 0.12.6  |
+| #11             | `3c5f524`                               | cad-12: the library's store and share links, not wired in                                                     | 0.12.7  |
+| #12             | `71b09de`                               | cad-14: the build check in a worker                                                                           | 0.12.8  |
+| #13             | `0000eb5`                               | cad-29: tree, lasso, pivot, replace, symmetry as functions, not wired in                                      | 0.12.9  |
+| #14             | `e6871d4`                               | cad-10: an edit sends only the pieces it changed                                                              | 0.12.10 |
+| #16             | `14f020a`                               | cad-18a: the library lists, reads and forgets a build without opening it                                      | 0.12.11 |
+| #17             | `0c96233`                               | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address                | 0.12.12 |
+| #18             | `b4e2234`                               | cad-25: LDraw and glTF as functions, not wired in                                                             | 0.12.13 |
+| #19             | `22151df`                               | cad-21: the keyboard, the command palette and dialogs                                                         | 0.12.14 |
+| #20             | `15d5348`                               | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy                          | 0.12.15 |
+| #21             | `7d4071c`                               | cad-22: the pointer, the wheel and the gizmo                                                                  | 0.12.16 |
+| #22             | `984e09b`                               | cad-24: what the studio says, and broken parameters in Design                                                 | 0.12.17 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -36,33 +38,35 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (03:40 on 2026-12-25)
+## In flight (04:40 on 2026-12-25)
+
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
 **Landing, in this order**
-1. **cad-24** (0.12.17), branch `cad-24-land`: what the studio says, and broken parameters in Design. In its pull request.
-2. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-56 and cad-40 are in it, cad-55 joins when it
-   is finished.
-3. **cad-23** (`fix-phone`): built, in review. It lands before or with cad-17, whose messages do not fit an upright phone
-   without it.
+
+1. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-55, cad-56 and cad-40. In its pull request.
+2. **cad-23** (`fix-phone`): built and reviewed, being mended. It lands before or with cad-17, whose messages do not fit an
+   upright phone without it. Its landing list is in `.claude/design/regroup.md`.
+3. **cad-31**, then **cad-15**, when their reviews and mendings are done.
 
 `model.js` of 0.12.15 goes into cad-31 and cad-17 before their last test runs.
 
 **Lanes running** (run id, step, stage)
 
-| Run | Step | Stage |
-|---|---|---|
-| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | author |
-| `wf_19f44ac4-01b` | cad-31 the support search, cut from `cad-26-land`; owns `model.js` | author |
-| `wf_b6896058-543` | cad-17 the studio keeps its builds in the library, cut from `cad-18b-land` | author |
-| `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | author |
-| `wf_2e990874-559` | cad-55 slice 3's shapes, new files only | author |
+| Run               | Step                                                             | Stage                                                                               |
+| ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | built, in review                                                                    |
+| `wf_19f44ac4-01b` | cad-31 the support search; owns `model.js`                       | built, behaviour holds, second review running                                       |
+| `wf_b6896058-543` | cad-17 the studio keeps its builds in the library                | review found four ways to lose a build; being mended (rulings 29 to 34 of its spec) |
+| `wf_75fe382b-38f` | cad-23 phone layouts and target sizes                            | being mended                                                                        |
 
 ## Next
+
 The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
-- **The document model has one owner at a time, and its queue is the critical path:** cad-18b, (cad-26), cad-31 (support
+
+- **The document model has one owner at a time, and its queue is the critical path:** cad-31 (support
   search, running), cad-16 (the cap, by the integrator, after 15 and 31), cad-27 (tables
   and plate), cad-32 (all optional fields at once), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
   (half studs), cad-36.
@@ -74,6 +78,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   production (`gh workflow run ci.yml ... -f address=...`).
 
 ## What the next landings must not forget
+
 - **cad-23 or cad-22, whichever lands second:** on an upright phone the longer toast ("... deleted. 1 piece fell") puts its
   Undo over the Home button, so a tap on Home undoes the delete (`dist/src/hud.js`, the toast's width and place).
 - **cad-22:** `keyboard.js` Escape with a copy in hand says "Copy cancelled"; README's and ENGINEERING's lines about a press
@@ -94,6 +99,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   beyond one hinge are unproven; a browser without Web Locks keeps no library; slopes give no grip.
 
 ## How this session works
+
 - Branch per PR, squash-merged into `main` by the integrator only. PRs target `zacker3310/bricklab` explicitly; never the
   upstream repo (`swiftugandan/bricklab`).
 - Merge gate: `node tools/ship.mjs merge <pr>`. It merges only when unit CI, browser CI and the Vercel preview are green
@@ -128,6 +134,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   limit was hit again at 19:00 (until 31 December); the session runs on Opus since.
 
 ## Decisions
+
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.
 - **New headless Chromium, not the headless shell.** `channel: 'chromium'` draws on the M4's GPU through Metal (WebGL 2
   and WebGPU), as a person's browser does, and in SwiftShader in the Linux container. The shell draws the studio too,
@@ -194,6 +201,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   ships to the studio; `tests/tooling.test.js` keeps `npm test` free of them.
 
 ## Known issues (found by the audit; each gets a test before its fix)
+
 - README claims every phone target is at least 44 px. Measured by the phone tests (see the list below): thirteen kinds
   of control are smaller, and more shrink on short phones.
 - GitHub Actions has never run on this fork, although the workflows are registered.
@@ -219,11 +227,13 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   baselines per platform contain it; they change when it is fixed.
 
 ## Defects the cad-6 tests found in 0.12.0
+
 None is fixed in slice 0 (the studio does not change there). Each needs a failing test before its fix; the tests today
 leave the wrong behaviour unasserted unless marked "pinned". Line numbers are 0.12.0's unformatted files. The full
 reports are `.claude/cad6/report-<area>.json`. Fix in one PR after slice 1, except where a slice is named.
 
 Keyboard
+
 - Shift+[ and Shift+] do nothing (`main.js:258` compares `e.key` with `[` and `]`; Shift sends `{` and `}`). README
   promises a brick-height step. Tests must press `Shift+BracketRight`.
 - On the open wheel, Shift with a digit or bracket does nothing (`main.js:260`), though the hint says Shift keeps the
@@ -236,6 +246,7 @@ Keyboard
 - `[` and `]` in the Move tool with nothing selected show the Build tool's "Placement offset" toast.
 
 Move, Measure, selection
+
 - Esc during a gizmo drag clears the selection, but the move still lands on release.
 - Undo during a drag undoes the previous edit and abandons the drag (pinned as it is by two tests).
 - Measure accepts the same piece twice.
@@ -244,11 +255,13 @@ Move, Measure, selection
   piece does not deselect it and taps on nearby pieces often do nothing.
 
 Camera
+
 - F, Home, T and View pressed while the camera is still gliding do not land on the named view (the orbit controls'
   damping keeps applying the rest of the drag). A second press at rest does.
 - The View button's cycle does not know about F, Home and T. Help calls F "fit view"; it resets the view.
 
 Build
+
 - At the 2,000-piece limit the hint still offers a placement.
 - A piece above the 96-plate ceiling is refused as "Outside the build plate".
 - A hold is decided by a 450 ms timer, not by the press and release times, so a slow machine turns a click into a hold.
@@ -256,6 +269,7 @@ Build
 - A tap on the raised top of a ghost moves it instead of placing (`main.js:125-126` tests the plate behind it).
 
 Piece wheel
+
 - With gravity on, Delete and Move from the wheel never say how many pieces fell: `useSlot` and `dropCarried` replace
   the toast in the same tick (`main.js:136`, `main.js:146`). Rotate does say it.
 - Shift+Use leaves a "Picking up" mode on that never picks anything up (`main.js:139`).
@@ -265,6 +279,7 @@ Piece wheel
 - Esc with a copy in hand says "Put back".
 
 Phones
+
 - The command palette cannot be opened by touch: the click the browser sends after the tap lands on the dialog and
   closes it (`commands.js:17`). For the same reason a form opened by a tap loses the focus on its first box.
 - Smaller than 44 px (width by height): every dialog's close 32 by 32; catalog tabs 83.5 by 40 upright and 64 by 40 on
@@ -285,6 +300,7 @@ Phones
   eleven entries; a held action lasts until Stop).
 
 Panels (Steps, Check, Parts, Design, the command palette, Help)
+
 - The command palette runs commands on the build behind an open dialog: with Help open, Ctrl or Cmd K then Select all,
   Delete selection or Top view all act. The same things as shortcut keys and clicks are blocked.
 - With a dialog open over Steps, the arrow keys still step the build behind it and Esc closes Steps before the dialog
@@ -307,6 +323,7 @@ Panels (Steps, Check, Parts, Design, the command palette, Help)
 
 Files (from the review of the files and phone tests, `.claude/cad6/review-files-phone.json`; each a doubt its
 reviewer reproduced once)
+
 - Opening a project file keeps the placement height offset (`]` twice, then open a file: the next brick goes down two
   plates up, in mid-air); a starter or the Concorde clears it.
 - Ctrl or Cmd Z undoes the build behind the open My builds dialog, and a Concorde that was on its way is then dropped
@@ -315,6 +332,7 @@ reviewer reproduced once)
   for a file of another format; it should name the limit.
 
 Speed and diagnostics
+
 - Undo and the release of a gizmo drag each rebuild the whole scene twice: the action changes the model, which syncs,
   and then calls `carry(null)`, which syncs again (`main.js:178`; `endDrag` does the same).
 - With the Build tool in hand, an open wheel does not clear the aim: the studio goes on aiming at the brick under the
@@ -326,6 +344,7 @@ Speed and diagnostics
   those five fields would let the recorders go.
 
 ## Measurements
+
 - Hardware for local numbers: Mac mini (Mac16,10), Apple M4 (4 performance and 6 efficiency cores), 16 GB, macOS 27.0,
   1920 × 1080 display, Chromium 161 (Playwright 1.66.1), new headless.
 - **The 15:17 figures below are NOT the baseline.** The perf review showed what they leave out: the rows called
