@@ -60,15 +60,18 @@ export function holdToForced(studio) {
       shadow.autoUpdate = false;
       shadow.needsUpdate = waiting;
       const forced = pixels();
+      // WebGPU does not draw one frame twice the same to the pixel: 10 of 4,495 frames drawn with the map forced both times
+      // differed, by 7 pixels at most. A shadow that is out of date is hundreds of pixels wide.
+      const chance = renderer.backend.isWebGPUBackend ? 20 : 0;
       let off = 0;
       for (let i = 0; i < kept.length; i++) if (kept[i] !== forced[i]) off++;
       found.frames++;
       if (kept.every((pixel) => pixel === kept[0])) found.blank++;
-      if (off) found.wrong.push(`frame ${found.frames}: ${off} pixels`);
+      if (off > chance) found.wrong.push(`frame ${found.frames}: ${off} pixels`);
     };
   });
 }
-// The frames compared since the last call. None may be off by a pixel.
+// The frames compared since the last call. On WebGL 2 none may be off by a pixel.
 export async function expectAsForced(studio, what, least = 1) {
   await studio.frames();
   const { frames, wrong, blank } = await studio.page.evaluate(() => {

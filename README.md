@@ -70,7 +70,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 54 parametric pieces in eight groups (bricks, plates, tiles, slopes, rounds and cones, side-stud bricks, bricks with holes, and links); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; a library of builds on the device; orbit, pan, zoom and top/front/side views; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
-Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The shadows are drawn again only when a piece changed, not while the view turns. The model is capped at 4,000 pieces: the most that kept 60 frames a second on WebGL 2 while the view turns, on an Apple M4, in the densest build measured.
+Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The shadows are drawn again only when a piece changed, not while the view turns. The model is capped at 4,000 pieces: the most that kept to 60 frames a second, to within a frame or two, on WebGL 2 while the view turns, on an Apple M4, in the densest build measured.
 
 ## On phones
 
@@ -180,7 +180,7 @@ PASS (Chromium, macOS, WebGPU, and a click-through on `?renderer=webgl`): select
 
 PASS (Chromium): the Design panel adds parameters, refuses a dependency loop, an out-of-plate result and removing a parameter in use, regenerates a linked pattern, undoes exactly, survives a reload and dissolves keeping its pieces.
 
-NOT YET VERIFIED: a real print dialog or PDF, frame timings at 2,000 pieces, gizmo dragging by touch, and Safari or Firefox.
+NOT YET VERIFIED: a real print dialog or PDF, gizmo dragging by touch, and Safari or Firefox.
 
 ## Verification status: 5 October 2026 (before the mouse buttons swapped)
 
