@@ -44,6 +44,19 @@ function take(queue) {
   queue[i] = n;
   return first;
 }
+// The parts to pick for a step: one entry for each part and colour among its pieces, in the order they come, and how
+// many. buildSteps counts them in a loop of its own that says the same. Called there once a step, this would now and
+// then not be seen by the count of work in tests/steps-growth.test.js, because an engine may build a short function
+// into the one that calls it.
+export function tally(pieces) {
+  const parts = new Map();
+  for (const b of pieces) {
+    const k = b.part + b.color;
+    if (!parts.has(k)) parts.set(k, { part: b.part, color: b.color, qty: 0 });
+    parts.get(k).qty++;
+  }
+  return [...parts.values()];
+}
 export function buildSteps(bricks, { perStep = MAX } = {}) {
   const index = columns(bricks),
     links = new Map(bricks.map((b) => [b, contacts(b, index)])),
