@@ -410,11 +410,13 @@ export class Keeper {
 
   // The autosave. The mirror, its mark and what the status line says are done when this returns, also while the page is
   // being left. The library is given the build after that, and nobody waits for it. Where nothing has changed nothing is
-  // written: a tab that was only looked at must not write over what another has saved.
+  // written: a tab that was only looked at must not write over what another has saved. The one exception is a build that
+  // is on this device no more, and in no library.
   autosave() {
     const record = this.#plate();
-    if (this.#takeDown(record) || this.#unwritten) {
+    if (this.#takeDown(record) || this.#unwritten || this.#isPushedOut(record)) {
       this.#unwritten = this.#mirror(record);
+      this.#remarkNext();
       this.#report(this.state !== 'unavailable');
     } else this.#status(null);
     this.#ask();
@@ -963,6 +965,12 @@ export class Keeper {
   #isKept(record) {
     return record.aside?.text === record.text || this.#inOldKey() === record.text;
   }
+  // Whether other tabs have pushed the last copy of this build off this device, while there is no library to have it.
+  #isPushedOut(record) {
+    const { text } = record;
+    if (this.state !== 'unavailable' || text === null || !owes(record) || this.#inOldKey() === text) return false;
+    return !this.#keptList().some((entry) => entry.text === text);
+  }
   #putAside(record) {
     return record.aside?.text === record.text || this.#keep(record, this.#entryFor(record));
   }
@@ -1123,6 +1131,11 @@ export class Keeper {
     this.#track(record);
     return true;
   }
+  // Whether the next visit goes by the mark of this tab, or by the library alone, and not by what another tab wrote.
+  #speaksLast() {
+    const text = this.#inOldKey();
+    return text === null || this.#isOurs(text);
+  }
   // Says in the status line how the build on the plate is kept. `later` means that the library may still take what has no
   // place yet. A build that somebody built on and left counts as well, while it is nowhere but in this tab.
   #report(later) {
@@ -1131,7 +1144,7 @@ export class Keeper {
     this.#unsettled = astray || this.#unwritten !== null;
     if (!this.#unsettled) return this.#status(SAVED);
     // The library has it, and the next visit is told so by the mark. Without that it would open something else.
-    if (!astray && record.held === record.text && this.#homeless === null) {
+    if (!astray && record.held === record.text && this.#homeless === null && this.#speaksLast()) {
       this.#insured = true;
       return this.#status(IN_LIBRARY);
     }

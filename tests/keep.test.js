@@ -3284,8 +3284,58 @@ test('two tabs: one does not put its own mark on the text the other wrote, thoug
   shared.storage.fill();
   edit(one);
   await one.keeper.flush();
-  assert.equal(line(one), IN_LIBRARY);
   assert.deepEqual(marked(shared), theirs);
+  // The library has it, but the next visit goes by the other tab's text, so it is not said to be saved.
+  assert.equal(
+    (await projects(shared)).some((project) => project.name === 'House' && text(project.doc) === text(one.doc())),
+    true,
+  );
+  assert.equal(line(one), FAILED);
+  assert.notDeepEqual((await visit(shared)).doc(), one.doc());
+});
+
+test('two tabs: without a library a build that others pushed off this device is saved again when its tab is left', async () => {
+  for (const others of [1, 3, 4, 7]) {
+    const shared = browser();
+    const one = await visit(shared, NO_LIBRARY);
+    openBuild(one, build('Ship', 5));
+    one.keeper.autosave();
+    assert.equal(line(one), SAVED);
+    const two = await visit(shared, NO_LIBRARY);
+    for (let i = 1; i <= others; i++) {
+      openBuild(two, build(`Other ${i}`, i));
+      two.keeper.autosave();
+    }
+    // What the page does when it is left. Nothing was built here since.
+    one.keeper.autosave();
+    const texts = [shared.storage.getItem(MIRROR), ...keptList(shared).map((entry) => entry.text)];
+    assert.ok(texts.includes(text(one.doc())), `${others} others`);
+    // It writes over nothing where this device still has it.
+    if (others < 4) assert.deepEqual(mirror(shared), two.doc());
+    else assert.deepEqual((await visit(shared, NO_LIBRARY)).doc(), one.doc());
+  }
+});
+
+test('saving: Undo back to a build the library has is not said to be saved before the mark names it', async () => {
+  const shared = browser();
+  const studio = await gated(shared);
+  openBuild(studio, build('House', 9));
+  await studio.keeper.flush();
+  shared.storage.fill();
+  openBuild(studio, build('Small', 2));
+  await studio.keeper.flush();
+  assert.deepEqual(mirror(shared), build('Small', 2));
+  // Something else takes the room that this has set free.
+  shared.storage.fill();
+  const house = (await projects(shared)).find((project) => project.name === 'House').id;
+  // The library is busy, and the page is closed before it answers.
+  studio.doors.shut();
+  studio.model.undo();
+  studio.keeper.autosave();
+  assert.equal(line(studio), IN_LIBRARY);
+  assert.equal(marked(shared).next, house);
+  studio.doors.close();
+  assert.deepEqual((await visit(shared)).doc(), build('House', 9));
 });
 
 test('two tabs: a text moved out of the way is moved again when the other wrote it a second time', async () => {
