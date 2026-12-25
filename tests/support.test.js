@@ -873,7 +873,7 @@ async function roomy() {
     ['export function bounds(b) {', "$&\n  if (!tally.left--) throw Error('cut off');", 1],
     ['  return { gone: [...gone], come };', '  tally.sorted += from.length - end - start;\n$&', 1],
     ['export function columns(bricks, look = null) {', '$&\n  tally.made++;', 1],
-    ['const holdersAmong = (b, { below, above, beside }) =>', '$& (tally.meets++, 0) ||', 1],
+    ['const holdersAmong = ({ below, gripAbove, beside }) =>', '$& (tally.meets++, 0) ||', 1],
   ]) {
     assert.equal(source.split(from).length - 1, times, `"${from}" in model.js`);
     source = source.split(from).join(to.replace('$&', from));

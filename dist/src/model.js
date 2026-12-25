@@ -1,6 +1,6 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
-import { compile, facing, ground, overlap, side as between, standing, studClash } from './shape.js';
+import { compile, facing, fall, grips, ground, overlap, side as between, standing, studClash, touch } from './shape.js';
 export { PARTS, COLORS, GROUPS };
 // What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
 export { facing, ground, overlap };
@@ -49,8 +49,8 @@ export function bounds(b) {
   // Of a part that is not in the table dims() throws what it always has.
   return standing(shapeOf(b) || dims(b), b.x, b.y, b.z);
 }
-// Physics. Studded tops (bricks, plates, rounds and the baseplate) grip the piece above, so the two hold each other up.
-// Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
+// Physics. Studs (on bricks, plates, rounds and the baseplate) grip the piece whose sockets they are in, so the two hold
+// each other up. Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
 // A piece is held when a chain of grips and resting contacts reaches the baseplate; anything else falls.
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
@@ -156,31 +156,47 @@ function exchanged(index, gone, come) {
 const inside = (v) => v >= LOW && v < HIGH;
 // Whether a piece begins beyond the edge of the plate. No edit and no file puts one there.
 const beyond = ({ x, z }) => !(inside(x) && inside(z));
+// What touches a piece: the pieces it stands on, those that stand on it and those its side studs or side holes hold on to.
+// A piece in a window can do the first two at once. `gripBelow` are the pieces below that hold it by studs or a rail, with how
+// many, and `gripAbove` those above that it holds so.
 export function contacts(b, index) {
   const a = bounds(b),
     below = new Set(),
     above = new Set(),
-    beside = new Set();
+    beside = new Set(),
+    gripBelow = new Map(),
+    gripAbove = new Map();
   for (let x = a.x; x < a.x2; x++)
     for (let z = a.z; z < a.z2; z++)
       for (const o of index.get(cell(x, z)) || []) {
         if (o === b) continue;
-        const ob = bounds(o);
-        if (ob.y2 === a.y) below.add(o);
-        else if (ob.y === a.y2) above.add(o);
+        const ob = bounds(o),
+          met = touch(a, ob);
+        if (met & 1 && !below.has(o)) {
+          below.add(o);
+          const n = grips(ob, a);
+          if (n) gripBelow.set(o, n);
+        }
+        if (met & 2 && !above.has(o)) {
+          above.add(o);
+          const n = grips(a, ob);
+          if (n) gripAbove.set(o, n);
+        }
       }
-  // Side grips live in the ring of cells just outside each face.
-  const ring = [];
-  for (let z = a.z; z < a.z2; z++) {
-    if (inside(a.x - 1)) ring.push(cell(a.x - 1, z));
-    if (inside(a.x2)) ring.push(cell(a.x2, z));
+  // Side grips live in the ring of cells just outside each face, and a piece with no side studs and no side holes has none.
+  if (a.s.sideStuds.length || a.s.sideHoles.length) {
+    const ring = [];
+    for (let z = a.z; z < a.z2; z++) {
+      if (inside(a.x - 1)) ring.push(cell(a.x - 1, z));
+      if (inside(a.x2)) ring.push(cell(a.x2, z));
+    }
+    for (let x = a.x; x < a.x2; x++) {
+      if (inside(a.z - 1)) ring.push(cell(x, a.z - 1));
+      if (inside(a.z2)) ring.push(cell(x, a.z2));
+    }
+    for (const k of ring) for (const o of index.get(k) || []) if (between(a, bounds(o)) === 'grip') beside.add(o);
   }
-  for (let x = a.x; x < a.x2; x++) {
-    if (inside(a.z - 1)) ring.push(cell(x, a.z - 1));
-    if (inside(a.z2)) ring.push(cell(x, a.z2));
-  }
-  for (const k of ring) for (const o of index.get(k) || []) if (side(b, o, a) === 'grip') beside.add(o);
-  return { below, above, beside };
+  return { below, above, beside, gripBelow, gripAbove };
 }
 // Every piece that could touch or overlap b: those in its footprint's columns and in the ring of cells just outside it.
 export function neighbours(b, index) {
@@ -202,26 +218,20 @@ export function neighbours(b, index) {
 }
 // Everything that can hold b up: whatever it sits on, what it hangs from if its own studs grip the piece above, and side grips.
 export function holders(b, index) {
-  return holdersAmong(b, contacts(b, index));
+  return holdersAmong(contacts(b, index));
 }
-const holdersAmong = (b, { below, above, beside }) => [...below, ...(studded(b) ? above : []), ...beside];
+const holdersAmong = ({ below, gripAbove, beside }) => [...below, ...gripAbove.keys(), ...beside];
 // And everything a piece holds, from the same look-up: whatever sits on it, side grips, and what hangs from it by studs of
 // its own.
-const heldBy = ({ below, above, beside }) => [...above, ...beside, ...[...below].filter(studded)];
+const heldBy = ({ above, beside, gripBelow }) => [...above, ...beside, ...gripBelow.keys()];
 export function heldSet(bricks, index) {
   const out = new Set(),
     queue = bricks.filter((b) => b.y === 0);
   queue.forEach((b) => out.add(b));
   while (queue.length) {
     const b = queue.pop();
-    const { below, above, beside } = contacts(b, index);
-    for (const o of [...above, ...beside])
+    for (const o of heldBy(contacts(b, index)))
       if (!out.has(o)) {
-        out.add(o);
-        queue.push(o);
-      }
-    for (const o of below)
-      if (studded(o) && !out.has(o)) {
         out.add(o);
         queue.push(o);
       }
@@ -254,7 +264,7 @@ function seeker(index, sure = () => false) {
       path = [],
       meet = (o) => {
         met.set(o, open.length);
-        path.push({ at: open.length, low: open.length, holders: holdersAmong(o, near(o)), next: 0 });
+        path.push({ at: open.length, low: open.length, holders: holdersAmong(near(o)), next: 0 });
         open.push(o);
       };
     meet(b);
@@ -299,7 +309,7 @@ function carried(b, index, sure = () => false) {
     if (!waiting.get(y).length) waiting.delete(y);
     if (y === 0 || sure(here)) return { held: true, asked };
     asked++;
-    for (const o of holdersAmong(here, contacts(here, index))) {
+    for (const o of holdersAmong(contacts(here, index))) {
       if (met.has(o)) continue;
       met.add(o);
       if (waiting.has(o.y)) waiting.get(o.y).push(o);
@@ -367,9 +377,9 @@ function moves({ gone, come }) {
     });
   return { taken: [...taken.values()], put };
 }
-// Unions loose pieces into rigid groups. `near(b)` is what touches a piece, and `joined(a,o)` decides which contacts bind
-// two pieces together.
-function groups(loose, near, joined) {
+// Unions loose pieces into rigid groups. `near(b)` is what touches a piece. Pieces that grip each other are one group, and
+// with `all` so are pieces that only touch.
+function groups(loose, near, all) {
   const parent = new Map(loose.map((b) => [b, b])),
     root = (b) => {
       while (parent.get(b) !== b) {
@@ -379,9 +389,9 @@ function groups(loose, near, joined) {
       return b;
     };
   for (const b of loose) {
-    const { below, above, beside } = near(b);
-    for (const o of below) if (parent.has(o) && joined(o, b)) parent.set(root(o), root(b));
-    for (const o of above) if (parent.has(o) && joined(b, o)) parent.set(root(o), root(b));
+    const { below, above, beside, gripBelow, gripAbove } = near(b);
+    for (const o of all ? below : gripBelow.keys()) if (parent.has(o)) parent.set(root(o), root(b));
+    for (const o of all ? above : gripAbove.keys()) if (parent.has(o)) parent.set(root(o), root(b));
     for (const o of beside) if (parent.has(o)) parent.set(root(o), root(b));
   }
   const out = new Map();
@@ -403,8 +413,7 @@ function clearance(group, index) {
       for (let z = a.z; z < a.z2; z++)
         for (const o of index.get(cell(x, z)) || []) {
           if (members.has(o)) continue;
-          const ob = bounds(o);
-          if (ob.y2 <= a.y) drop = Math.min(drop, a.y - ob.y2);
+          drop = Math.min(drop, fall(a, bounds(o)));
         }
   }
   return drop;
@@ -424,7 +433,7 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
     to = from.map((b) => ({ ...b })),
     copy = new Map(from.map((b, i) => [b, to[i]])),
     cells = exchanged(index, from, to),
-    fall = (list) => {
+    lower = (list) => {
       let moved = false;
       for (const g of list.sort((a, b) => Math.min(...a.map((m) => m.y)) - Math.min(...b.map((m) => m.y)))) {
         const d = clearance(g, cells);
@@ -438,11 +447,11 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
   let falling = to,
     asked = 0,
     grouped = near
-      ? (joined) => groups(from, near, joined).map((g) => g.map((b) => copy.get(b)))
-      : (joined) => groups(to, (b) => contacts(b, cells), joined);
+      ? (all) => groups(from, near, all).map((g) => g.map((b) => copy.get(b)))
+      : (all) => groups(to, (b) => contacts(b, cells), all);
   while (falling.length) {
-    const rigid = grouped(studded);
-    if (!fall(rigid)) fall(grouped(() => true));
+    const rigid = grouped(false);
+    if (!lower(rigid)) lower(grouped(true));
     const air = new Set(falling),
       search = seeker(cells, (b) => !air.has(b));
     if (lopsided) {
@@ -454,7 +463,7 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
       falling = falling.filter((b) => air.has(b));
     }
     asked += search.asked;
-    grouped = (joined) => groups(falling, search.near, joined);
+    grouped = (all) => groups(falling, search.near, all);
   }
   let i = 0;
   return {

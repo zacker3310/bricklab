@@ -43,6 +43,22 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
 const wide = (k) => (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
   theirs = (index) => ({ get: (k) => index.get(wide(k)) }),
   asked = (fn) => (b, index) => fn(b, theirs(index));
+//   What touches a piece says beside that which pieces below grip it, and which above it grips, each with how many studs
+//   do. The copies went by one rule: a piece with studs grips whatever stands on it, by every cell they share.
+const grip = (low, up) => {
+    const [a, o] = [low, up].map(copies.model.bounds),
+      wide = (from, to) => Math.min(a[to], o[to]) - Math.max(a[from], o[from]);
+    return wide('x', 'x2') * wide('z', 'z2');
+  },
+  { studded } = copies.model;
+function contacts(b, index) {
+  const said = copies.model.contacts(b, theirs(index));
+  return {
+    ...said,
+    gripBelow: new Map([...said.below].filter(studded).map((o) => [o, grip(o, b)])),
+    gripAbove: new Map(studded(b) ? [...said.above].map((o) => [o, grip(b, o)]) : []),
+  };
+}
 //   The bounds of a piece have its exact box in half studs and its shape as well. Every piece of these parts is on whole
 //   studs, and tests/shape.test.js says what the shape of each part is.
 const SHAPES = new Map(copies.model.PARTS.map((row) => [row.id, compile(row)]));
@@ -55,7 +71,7 @@ export const oracle = {
       return { ...a, X: 2 * a.x, Z: 2 * a.z, X2: 2 * a.x2, Z2: 2 * a.z2, s: SHAPES.get(b.part)[b.r] };
     },
     columns: (bricks) => new Map([...copies.model.columns(bricks)].map(([k, list]) => [wide(k), list])),
-    contacts: asked(copies.model.contacts),
+    contacts,
     holders: asked(copies.model.holders),
     neighbours: asked(copies.model.neighbours),
     heldSet: asked(copies.model.heldSet),
