@@ -16,7 +16,7 @@ $ VERSIONS_FROM=4700 VERSIONS_SEEDS=1900 node tests/versions-random.test.js     
 The whole browser suite, on GitHub's machines, which draw in software and are slow:
 
 - Shards 3 and 4 of 4 (all phone tests in them): 492 passed, 6 skipped.
-- The desktop project in 7 shards: 14 tests failed, in shards 2, 4, 5 and 6. None is left unexplained but three (below).
+- The desktop project in 7 shards: 14 tests failed, in shards 2, 4, 5 and 6.
   - `library.spec.js` "two cards pressed..." and `limit.spec.js` "a full build opens...": run 18 times on this branch and 18
     times on the commit before it, 8 failed on each. Three times each on the Mac: 9 passed.
   - Six in `offline.spec.js`: the run's own script put the two new files into sw.js twice. In a throwaway copy with them there
@@ -24,8 +24,8 @@ The whole browser suite, on GitHub's machines, which draw in software and are sl
   - `design.spec.js` "the Undo offered after Dissolve..." and "1, 3, 4: the hour comes back..." of `versions.spec.js`: the Undo
     button of a message was gone before the driver pressed it. The new test now presses the studio's own. The old one is as it
     was.
-  - Three in `shadow.spec.js` and one in `render-cost.spec.js`: at least one ran out of its 180 s. They pass on the Mac with
-    this change (12 passed, with one of versions.spec.js). They were not run on those machines without it.
+  - Three in `shadow.spec.js` and one in `render-cost.spec.js`: each ran out of its 180 s. They pass on the Mac with
+    this change (12 passed, with one of versions.spec.js). They were not run on those machines without it, so that it is only their slowness is likely, not shown.
 
 Seen to fail first
 
