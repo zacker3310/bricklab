@@ -1,7 +1,7 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
 import { COPY_LOCKED } from '../model.js';
-import { boxOf, moved, rotated, mirrored, arrayed, parseNumber } from '../cad.js';
+import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { connectedTo } from '../connect.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
@@ -62,7 +62,7 @@ function twin(axis) {
   if (!list) return;
   const b = boxOf(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
-    add = list.map((o, i) => ({ part: o.part, x: o.x, y: o.y, z: o.z, r: o.r, color: o.color, ...out[i].patch }));
+    add = list.map((o, i) => ({ ...fresh(o), ...out[i].patch }));
   if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) setSel([...state.sel, ...model.lastAdded]);
 }
 // Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.

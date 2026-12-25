@@ -56,6 +56,8 @@ export function bounds(b) {
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 export const LOCKED = 'This piece is locked. Unlock it first.';
 export const FOREIGN_LOCK = 'This file keeps something else under "locked" on a piece, so it cannot be locked here';
+export const FOREIGN_FINISH =
+  'This file keeps something else under "finish" on a piece, so its finish cannot be changed here';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
 // No two parts of today can say this to each other: under every cell of each of them is a socket.
@@ -511,8 +513,13 @@ function without(o, key) {
 const none = (key, v) => v === undefined || OPTIONAL[key].none.includes(v);
 const OPTIONAL = {
   locked: { says: [true], none: [false], foreign: FOREIGN_LOCK },
+  finish: { says: ['transparent', 'metallic'], none: ['solid'], foreign: FOREIGN_FINISH },
 };
 const OPTIONS = Object.keys(OPTIONAL);
+// How a piece is finished, 'transparent' or 'metallic', or undefined for a solid one. Whatever counts, copies or draws
+// pieces asks this and not the field, which may hold a word of another studio.
+export const finishOf = (b) =>
+  b.finish !== undefined && OPTIONAL.finish.says.includes(b.finish) ? b.finish : undefined;
 // Why a piece does not take a patch, or null. A locked one takes nothing but its unlocking.
 function barred(b, patch) {
   if (b.locked === true && Object.keys(patch).some((key) => key !== 'locked')) return LOCKED;
@@ -532,6 +539,13 @@ function edited(b, patch) {
     gone = OPTIONS.filter((key) => key in rest && none(key, rest[key]));
   for (const key of gone) delete rest[key];
   return gone.filter((key) => !none(key, b[key])).reduce(without, patched(b, rest));
+}
+// A pattern's copy as it was, made again as `c`. It takes the finish of its source, and loses it when the source has
+// none. A finish that this studio does not know is not the pattern's, so it stays.
+function remade(was, c) {
+  if (was.finish === undefined || none('finish', was.finish)) return patched(was, c);
+  if (!finishOf(was)) return patched(was, without(c, 'finish'));
+  return c.finish ? patched(was, c) : without(patched(was, c), 'finish');
 }
 // A piece without the fields that say the same as no field at all.
 const plain = (b) => OPTIONS.filter((key) => key in b && none(key, b[key])).reduce(without, b);
@@ -1105,7 +1119,7 @@ export class Model {
           continue;
         }
         total += copies.length;
-        for (const c of copies) made.set(c.id, old.has(c.id) ? patched(old.get(c.id), c) : Object.freeze(c));
+        for (const c of copies) made.set(c.id, old.has(c.id) ? remade(old.get(c.id), c) : Object.freeze(c));
       }
       // Copies that still exist keep their place in the list, so regenerating to the same result is byte-identical.
       finished = [];
@@ -1402,6 +1416,7 @@ function describe(b, patch) {
   if (differs('x') || differs('z')) return `Move ${name}`;
   if (differs('r')) return `Rotate ${name}`;
   if (differs('y')) return `${patch.y > b.y ? 'Raise' : 'Lower'} ${name}`;
+  if (differs('finish')) return `Change the finish of ${name}`;
   if (differs('locked')) return `${patch.locked ? 'Lock' : 'Unlock'} ${name}`;
   return `Edit ${name}`;
 }

@@ -1,25 +1,25 @@
-import { COLORS, part, fullName } from './model.js';
+import { COLORS, finishOf, part, fullName } from './model.js';
 // The parts list. It holds only what the document knows: there is no price, weight or availability data behind this catalog,
-// so none is shown. Rows are sorted so the same build always gives the same list.
+// so none is shown. Rows are sorted so the same build always gives the same list. A piece with a finish is counted apart
+// from a solid one of its colour, and only its row and its colour have a `finish`.
 export function partsList(bricks) {
   const rows = new Map(),
     colours = new Map();
   for (const b of bricks) {
-    const k = b.part + b.color;
-    if (!rows.has(k))
-      rows.set(k, {
-        part: b.part,
-        name: fullName(part(b.part)),
-        hex: b.color,
-        colour: COLORS.find((c) => c[1] === b.color)?.[0] || b.color,
-        qty: 0,
-      });
+    const finish = finishOf(b),
+      look = finish ? `${finish} ${b.color}` : b.color,
+      k = b.part + look,
+      tint = { hex: b.color, colour: colourName(b.color, finish), qty: 0, ...(finish && { finish }) };
+    if (!rows.has(k)) rows.set(k, { part: b.part, name: fullName(part(b.part)), ...tint });
     rows.get(k).qty++;
-    if (!colours.has(b.color))
-      colours.set(b.color, { hex: b.color, colour: COLORS.find((c) => c[1] === b.color)?.[0] || b.color, qty: 0 });
-    colours.get(b.color).qty++;
+    if (!colours.has(look)) colours.set(look, tint);
+    colours.get(look).qty++;
   }
-  const order = (a, b) => b.qty - a.qty || (a.part || '').localeCompare(b.part || '') || a.hex.localeCompare(b.hex);
+  const order = (a, b) =>
+    b.qty - a.qty ||
+    (a.part || '').localeCompare(b.part || '') ||
+    a.hex.localeCompare(b.hex) ||
+    (a.finish || '').localeCompare(b.finish || '');
   return {
     total: bricks.length,
     unique: new Set(bricks.map((b) => b.part)).size,
@@ -27,6 +27,9 @@ export function partsList(bricks) {
     colours: [...colours.values()].sort(order),
   };
 }
+// What a colour is called, with the finish it comes in, e.g. "Coral" or "Coral, transparent".
+export const colourName = (hex, finish) =>
+  (COLORS.find((c) => c[1] === hex)?.[0] || hex) + (finish ? `, ${finish}` : '');
 const cell = (v) => (/[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function partsCsv(bricks) {
   const lines = [

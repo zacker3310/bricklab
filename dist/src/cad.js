@@ -1,4 +1,4 @@
-import { bounds, dims, fullName, overlap, turn, part } from './model.js';
+import { bounds, dims, finishOf, fullName, overlap, turn, part } from './model.js';
 // Lattice geometry with no renderer in it: nominal units, group transforms, measuring, gizmo maths and number entry.
 // Positions are whole studs and plates, turns are quarter turns about +y. Group transforms return patches for Model.batch.
 export const STUD_MM = 8,
@@ -243,7 +243,16 @@ export function replacedPart(list, to) {
 export const recoloured = (list, to) =>
   list.filter((b) => b.color !== to).map((b) => ({ id: b.id, patch: { color: to } }));
 // Copies stepped from the originals; the originals themselves aren't included, so one copy means count 2.
-const fresh = (b) => ({ part: b.part, x: b.x, y: b.y, z: b.z, r: b.r, color: b.color });
+// A copy has the shape, place, colour and finish of its piece. It is not locked, and in no group or pattern.
+export const fresh = (b) => ({
+  part: b.part,
+  x: b.x,
+  y: b.y,
+  z: b.z,
+  r: b.r,
+  color: b.color,
+  ...(finishOf(b) && { finish: b.finish }),
+});
 export function arrayed(list, count, { x = 0, y = 0, z = 0 }) {
   const out = [];
   for (let i = 1; i < count; i++)
