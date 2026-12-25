@@ -45,6 +45,7 @@ const SHELL = [
   'src/mould.js',
   'src/params.js',
   'src/scene.js',
+  'src/shape.js',
   'src/share.js',
   'src/snap.js',
   'src/step-plan.js',
