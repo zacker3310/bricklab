@@ -5,37 +5,39 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 
 ## Architecture
 
-| Layer | File | Owns |
-|---|---|---|
-| Document | `dist/src/model.js` | Pieces, catalog, grip rules, gravity, transactions, history, assemblies, file format, and which build is on the plate (`model.build`, kept with every undo step) |
-| Geometry | `dist/src/cad.js` | Nominal units, group turn/mirror/array, measuring, gizmo maths, typed numbers |
-| Connections | `dist/src/connect.js` | Typed connectors, connection graph, grip components |
-| Placement | `dist/src/snap.js` | Ranked, explained placement search |
-| Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
-| Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
-| Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
-| Interchange | `dist/src/ldraw.js`, `gltf.js` | A build as LDraw and back with a report, and as binary glTF. Nothing in the studio uses them yet |
-| Background check | `dist/src/checker.js`, `check-worker.js` | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used |
-| Rendering | `dist/src/scene.js`, `instances.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
-| Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
-| Studio | `dist/src/main.js`, `dist/src/studio/*.js` | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes |
+| Layer                   | File                                                                              | Owns                                                                                                                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Document                | `dist/src/model.js`                                                               | Pieces, catalog, grip rules, gravity, transactions, history, assemblies, file format, and which build is on the plate (`model.build`, kept with every undo step)                                                                                 |
+| Geometry                | `dist/src/cad.js`                                                                 | Nominal units, group turn/mirror/array, measuring, gizmo maths, typed numbers                                                                                                                                                                    |
+| Connections             | `dist/src/connect.js`                                                             | Typed connectors, connection graph, grip components                                                                                                                                                                                              |
+| Placement               | `dist/src/snap.js`                                                                | Ranked, explained placement search                                                                                                                                                                                                               |
+| Parametrics             | `dist/src/params.js`                                                              | Expression parser, parameter resolution, pattern copies                                                                                                                                                                                          |
+| Library                 | `dist/src/library.js`, `library-idb.js`, `share.js`                               | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet                                                                                                                            |
+| Engineering             | `dist/src/check.js`, `bom.js`, `steps.js`                                         | Diagnostics, parts list, instruction order                                                                                                                                                                                                       |
+| Interchange             | `dist/src/ldraw.js`, `gltf.js`                                                    | A build as LDraw and back with a report, and as binary glTF. Nothing in the studio uses them yet                                                                                                                                                 |
+| Background check        | `dist/src/checker.js`, `check-worker.js`                                          | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used                                                                                                       |
+| Rendering               | `dist/src/scene.js`, `instances.js`                                               | Instanced drawing, picking, gizmo and overlays. Holds no document state                                                                                                                                                                          |
+| Part shapes for drawing | `dist/src/mould.js`                                                               | Makes the geometry of a part from its row: today's 54 to the byte, and the 29 of slice 3. The scene still uses its own copy; a test holds the two equal until it takes this one                                                                  |
+| Catalog                 | `dist/src/catalog.js`                                                             | Works out where the catalog's tabs, pieces and colours go on the panel and the sheet, searches the parts, and keeps the starred and recent ones on this device. The interface does not use it yet                                                |
+| Interface               | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette                                                                                                                                                                                              |
+| Studio                  | `dist/src/main.js`, `dist/src/studio/*.js`                                        | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes |
 
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
 no renderer and run under plain Node, so everything except drawing and input is unit tested.
 
 ### Tests and tools
 
-| What | Where | Runs |
-|---|---|---|
-| Domain tests | `tests/*.test.js`, fixtures of every file version in `tests/fixtures/` | `npm test`, plain Node, nothing installed. Vercel runs it in every deploy |
-| Identity test | `tests/identical.test.js`, its inputs in `tests/identical/`, the frozen copy in `tests/oracle-1/` | A sample with `npm test`, in full in CI's `test` job (`BRICKLAB_FULL=1`). It holds every answer of the eight domain modules for the 54 parts to a copy of them. When a step means to change an answer it lists the differences first; then `node tools/oracle.mjs cut` freezes the modules again |
-| Browser tests | `e2e/*.spec.js`, driver in `e2e/support/studio.js` | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger |
-| Pictures | `e2e/__screenshots__/`, one per platform | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`) |
-| Test times | `e2e/durations.json`, the seconds each browser test took on CI | `tools/shards.mjs` fills CI's browser machines by them. Recorded again from a CI run when the machines stop being even: `node tools/shards.mjs record` |
-| Performance harness | `e2e/perf/`, the builds from `tools/perf-scene.mjs` | `npm run perf`, by hand on a quiet machine. It records, it does not judge |
-| Lint and format | `eslint.config.js`, `.prettierrc.json`, `tools/*.test.mjs` | `npm run check`, with the dev dependencies installed. The `lint` job on CI |
-| Move checker | `tools/moved.mjs` | By hand when a file is split: it compares the old file with the new modules as syntax trees |
-| Merge gate | `tools/ship.mjs` | `gate` and `merge` before a merge, `live` after it |
+| What                | Where                                                                                             | Runs                                                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Domain tests        | `tests/*.test.js`, fixtures of every file version in `tests/fixtures/`                            | `npm test`, plain Node, nothing installed. Vercel runs it in every deploy                                                                                                                                                                                                                        |
+| Identity test       | `tests/identical.test.js`, its inputs in `tests/identical/`, the frozen copy in `tests/oracle-1/` | A sample with `npm test`, in full in CI's `test` job (`BRICKLAB_FULL=1`). It holds every answer of the eight domain modules for the 54 parts to a copy of them. When a step means to change an answer it lists the differences first; then `node tools/oracle.mjs cut` freezes the modules again |
+| Browser tests       | `e2e/*.spec.js`, driver in `e2e/support/studio.js`                                                | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger                                                                                                                                                                     |
+| Pictures            | `e2e/__screenshots__/`, one per platform                                                          | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`)                                                                                                                                                                                             |
+| Test times          | `e2e/durations.json`, the seconds each browser test took on CI                                    | `tools/shards.mjs` fills CI's browser machines by them. Recorded again from a CI run when the machines stop being even: `node tools/shards.mjs record`                                                                                                                                           |
+| Performance harness | `e2e/perf/`, the builds from `tools/perf-scene.mjs`                                               | `npm run perf`, by hand on a quiet machine. It records, it does not judge                                                                                                                                                                                                                        |
+| Lint and format     | `eslint.config.js`, `.prettierrc.json`, `tools/*.test.mjs`                                        | `npm run check`, with the dev dependencies installed. The `lint` job on CI                                                                                                                                                                                                                       |
+| Move checker        | `tools/moved.mjs`                                                                                 | By hand when a file is split: it compares the old file with the new modules as syntax trees                                                                                                                                                                                                      |
+| Merge gate          | `tools/ship.mjs`                                                                                  | `gate` and `merge` before a merge, `live` after it                                                                                                                                                                                                                                               |
 
 The browser tests drive the studio the way a person does: real pointer, touch and key events, the file chooser, downloads.
 The interface is drawn in 3D and has no DOM controls, so a test finds a control through the hit zones that
@@ -83,31 +85,31 @@ is put right. And it keeps nothing together: tests of one file run on several ma
 
 Quality: A solid and tested, B works with known gaps, C partial, none = not built.
 
-| Capability | Status | Quality | Missing | Next |
-|---|---|---|---|---|
-| Brick placement, stacking, side anchoring | Existing, extended | A | | Preserve |
-| Coordinate system | Integer studs and plates, nominal mm for display and entry | B | Sub-stud positions, free rotation, reference frames | Needs oriented collision first |
-| Connection data | Studs, anti-studs, side studs, side holes; all rigid and `nominal` | B | Axles, pins, clips, hinges, balls: the catalog has no such parts yet | Add with Technic parts |
-| Connection graph | `graph()`, tested against connector matching | A | Incremental update | Only if profiling asks |
-| Snap solver | Keeps clear spots, finds slide, lift or turn, explains itself, Alt overrides | A- | Ranking by design intent, snap-candidate cycling | Tab to cycle candidates |
-| History | Atomic batches, labels, coalescing, no-op suppression, rollback on throw; 80 levels | A | Timeline panel, history across reloads | Timeline UI |
-| Selection | Click, Shift/Cmd add, box, all, invert, linked, same part, same colour, hide, isolate | B+ | Lasso, filters, lock, select by connection type | Lock next |
-| Move and turn | Gizmo (axes, plane, ring), arrows, numeric with units, relative entry | A- | Custom pivots, local axes on rotated pieces | Pivots |
-| Mirror, copy, array | Mirror in place, mirror copy, linear array, lattice circular pattern (2 or 4; not yet in the UI) | B+ | Live link to source | Parametric layer |
-| Measure | Clear gap, per-axis, centres, nominal mm; tied to piece ids | B | Angles, persisted dimensions | |
-| Assemblies | Nested, saved, select and move as one, group/ungroup | B | Hierarchy panel, reusable linked components, exploded views | Hierarchy panel |
-| Diagnostics | Floating (fact); loose, weak, overhang (estimates); separate structures; jump to pieces | B | Fix previews, reinforcement, seam analysis | Fix previews |
-| Parts list | Totals, by part and colour, CSV | A | Inventory, mass and price data: no source held, none invented | Inventory CSV |
-| Instructions | Support-ordered steps, playback, printable pages | B | Subassembly steps, callouts, editing, step cameras | Step editor |
-| Parametric modelling | Parameters with expressions, loop detection, linked linear patterns, feature list, deterministic regeneration | B | Circular and mirror features, conditional parts, configurations, editing feature order | Mirror features, then configurations |
-| Mechanisms and joints | None | | Catalog has no moving parts | Phase 3 |
-| Physics | Support and falling only | C | Mass, torque, tipping | After mechanisms |
-| Part library | 54 parametric parts, tabs | B | Search, favourites, real part geometry (LDraw licensing to confirm) | Catalog search |
-| Interchange | `.bricklab` v1/v2, CSV out, PNG, print | B | LDraw, glTF | LDraw subset with round-trip tests |
-| Rendering | WebGPU with WebGL 2 fallback, instancing, shadows | A- | Ortho camera, section, X-ray, presentation mode | Ortho and section |
-| Performance | 2,000 piece cap | B | Partial buffer updates, higher cap | See below |
-| AI interface | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts | B | Plan and preview flow | After parametrics |
-| Touch | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls | B+ | Numeric entry on phones, box select by touch | Numeric entry |
+| Capability                                | Status                                                                                                        | Quality | Missing                                                                                | Next                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- | ------------------------------------ |
+| Brick placement, stacking, side anchoring | Existing, extended                                                                                            | A       |                                                                                        | Preserve                             |
+| Coordinate system                         | Integer studs and plates, nominal mm for display and entry                                                    | B       | Sub-stud positions, free rotation, reference frames                                    | Needs oriented collision first       |
+| Connection data                           | Studs, anti-studs, side studs, side holes; all rigid and `nominal`                                            | B       | Axles, pins, clips, hinges, balls: the catalog has no such parts yet                   | Add with Technic parts               |
+| Connection graph                          | `graph()`, tested against connector matching                                                                  | A       | Incremental update                                                                     | Only if profiling asks               |
+| Snap solver                               | Keeps clear spots, finds slide, lift or turn, explains itself, Alt overrides                                  | A-      | Ranking by design intent, snap-candidate cycling                                       | Tab to cycle candidates              |
+| History                                   | Atomic batches, labels, coalescing, no-op suppression, rollback on throw; 80 levels                           | A       | Timeline panel, history across reloads                                                 | Timeline UI                          |
+| Selection                                 | Click, Shift/Cmd add, box, all, invert, linked, same part, same colour, hide, isolate                         | B+      | Lasso, filters, lock, select by connection type                                        | Lock next                            |
+| Move and turn                             | Gizmo (axes, plane, ring), arrows, numeric with units, relative entry                                         | A-      | Custom pivots, local axes on rotated pieces                                            | Pivots                               |
+| Mirror, copy, array                       | Mirror in place, mirror copy, linear array, lattice circular pattern (2 or 4; not yet in the UI)              | B+      | Live link to source                                                                    | Parametric layer                     |
+| Measure                                   | Clear gap, per-axis, centres, nominal mm; tied to piece ids                                                   | B       | Angles, persisted dimensions                                                           |                                      |
+| Assemblies                                | Nested, saved, select and move as one, group/ungroup                                                          | B       | Hierarchy panel, reusable linked components, exploded views                            | Hierarchy panel                      |
+| Diagnostics                               | Floating (fact); loose, weak, overhang (estimates); separate structures; jump to pieces                       | B       | Fix previews, reinforcement, seam analysis                                             | Fix previews                         |
+| Parts list                                | Totals, by part and colour, CSV                                                                               | A       | Inventory, mass and price data: no source held, none invented                          | Inventory CSV                        |
+| Instructions                              | Support-ordered steps, playback, printable pages                                                              | B       | Subassembly steps, callouts, editing, step cameras                                     | Step editor                          |
+| Parametric modelling                      | Parameters with expressions, loop detection, linked linear patterns, feature list, deterministic regeneration | B       | Circular and mirror features, conditional parts, configurations, editing feature order | Mirror features, then configurations |
+| Mechanisms and joints                     | None                                                                                                          |         | Catalog has no moving parts                                                            | Phase 3                              |
+| Physics                                   | Support and falling only                                                                                      | C       | Mass, torque, tipping                                                                  | After mechanisms                     |
+| Part library                              | 54 parametric parts, tabs                                                                                     | B       | Search, favourites, real part geometry (LDraw licensing to confirm)                    | Catalog search                       |
+| Interchange                               | `.bricklab` v1/v2, CSV out, PNG, print                                                                        | B       | LDraw, glTF                                                                            | LDraw subset with round-trip tests   |
+| Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows                                                             | A-      | Ortho camera, section, X-ray, presentation mode                                        | Ortho and section                    |
+| Performance                               | 2,000 piece cap                                                                                               | B       | Partial buffer updates, higher cap                                                     | See below                            |
+| AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts                                              | B       | Plan and preview flow                                                                  | After parametrics                    |
+| Touch                                     | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls                                            | B+      | Numeric entry on phones, box select by touch                                           | Numeric entry                        |
 
 ## Highest-leverage work, in order
 
@@ -182,15 +184,15 @@ Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at thi
 for frame time, edit latency and memory is in `e2e/perf/` (`npm run perf`), and its first record follows the fixes its
 review asked for.
 
-| Operation | Time |
-|---|---|
-| Group move of every piece | 49 ms |
-| Undo | 0.2 ms |
-| Snap solve | 1 to 2 ms |
-| Connection graph | 18 ms |
-| Diagnostics | 31 ms |
+| Operation                       | Time                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| Group move of every piece       | 49 ms                                                                            |
+| Undo                            | 0.2 ms                                                                           |
+| Snap solve                      | 1 to 2 ms                                                                        |
+| Connection graph                | 18 ms                                                                            |
+| Diagnostics                     | 31 ms                                                                            |
 | Add a piece, gravity off and on | 0.65 and 6 ms in 0.12.0; 0.13 and 0.06 ms since 0.12.6 (`tools/bench-model.mjs`) |
-| Instruction steps | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`) |
+| Instruction steps               | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`)  |
 
 ## Known limitations
 
