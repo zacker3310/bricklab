@@ -486,6 +486,29 @@ test('8: every command of My builds is in the palette and works on the build on 
   await studio.until((d) => d.modal === 'projects', 'My builds to open');
 });
 
+test('8: Ctrl+K right after a command opens the palette again, before the browser has said that it closed', async ({
+  studio,
+  page,
+}) => {
+  await studio.open();
+  await studio.press('ControlOrMeta+k');
+  await expect(palette(page)).toBeVisible();
+  // Both keys in one go, so that nothing the browser does by itself comes in between.
+  await page.evaluate(() => {
+    const press = (on, key, more) =>
+      on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }));
+    const input = document.querySelector('dialog.bl-palette input');
+    input.value = 'my builds';
+    input.dispatchEvent(new Event('input'));
+    press(input, 'Enter');
+    press(document.body, 'k', { ctrlKey: true });
+  });
+  await studio.frames(3);
+  await expect(palette(page)).toHaveCount(1);
+  await page.keyboard.type('new build');
+  await expect(palette(page).locator('input')).toHaveValue('new build');
+});
+
 test('8: with the keyboard alone: to a card, open it, to its page and back, and Esc goes one step at a time', async ({
   studio,
   page,
