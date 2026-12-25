@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import * as T from '../dist/vendor/three.webgpu.js';
 import { PARTS } from '../dist/src/model.js';
 import { outline, elevation, boxes, familyBody, studs, mould } from '../dist/src/mould.js';
+import { compile } from '../dist/src/shape.js';
 import { ROWS } from './rows-pending.js';
 
 // Three's add-ons ask for Three by its bare name, which plain Node cannot answer: tests/looks.test.js says how that is
@@ -1025,4 +1026,10 @@ test('drawing a part leaves its row alone and gives the same thing each time, la
     for (const of of [outline, elevation, boxes]) assert.deepEqual(of(p), of(p), p.id);
   }
   assert.deepEqual([...PARTS, ...ROWS], written);
+});
+
+test('the studs a part is drawn with are the studs of its compiled shape, for every part there is and is to come', () => {
+  const every = [...PARTS, ...ROWS],
+    inOrder = (list) => list.map((at) => at.join()).sort();
+  for (const p of every) assert.deepEqual(inOrder(studs(p)), inOrder(compile(p, every)[0].studs), p.id);
 });

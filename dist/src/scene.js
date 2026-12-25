@@ -2,7 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { PARTS, dims, UNIT, topStuds } from './model.js';
+import { PARTS, dims, UNIT } from './model.js';
+import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { namedView, LIGHTS } from './view.js';
@@ -29,23 +30,8 @@ function send(attribute, batch) {
   } else for (const range of batch.ranges) attribute.addUpdateRange(range.start * size, range.count * size);
   attribute.needsUpdate = true;
 }
-// Turns a geometry inside out (reversed winding, inward normals) so a tube reads as the wall of a hole.
-function inward(g) {
-  g = g.index ? g.toNonIndexed() : g;
-  for (const attr of Object.values(g.attributes)) {
-    const n = attr.itemSize,
-      arr = attr.array;
-    for (let i = 0; i < attr.count; i += 3)
-      for (let j = 0; j < n; j++) {
-        const t = arr[(i + 1) * n + j];
-        arr[(i + 1) * n + j] = arr[(i + 2) * n + j];
-        arr[(i + 2) * n + j] = t;
-      }
-  }
-  const nor = g.attributes.normal.array;
-  for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
-  return g;
-}
+// What mould.js makes the parts with.
+const kit = { ...T, mergeGeometries, RoundedBoxGeometry };
 // The pieces that went out of a list and the ones that came into it, in the order of the lists: { gone, come }. The model
 // never writes to a piece it holds: an edit puts another object in its place. So an entry that is the same object is a
 // piece that nothing happened to, and this looks into none of them.
@@ -196,7 +182,7 @@ export class Workshop {
       return { material, rest: { transparent, opacity, depthWrite } };
     });
     for (const p of PARTS) {
-      this.geometries.set(p.id, this.geometry(p));
+      this.geometries.set(p.id, mould(kit, p));
       this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
       this.remesh(p.id, this.table.capacity(p.id));
     }
@@ -231,127 +217,6 @@ export class Workshop {
     this.resize();
     this.sync();
     model.onChange(() => this.sync());
-  }
-  // One merged, non-indexed geometry per part, shared by every colour. A vertex colour of 1 lets the instance colour show;
-  // hole interiors use a dark vertex colour so they read as openings whatever colour the brick is.
-  geometry(p) {
-    const h = p.h * UNIT,
-      hw = (p.w - 0.045) / 2,
-      hd = (p.d - 0.045) / 2,
-      parts = [];
-    const add = (g, shade = 1) => {
-      g = g.index ? g.toNonIndexed() : g;
-      g.setAttribute(
-        'color',
-        new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(shade), 3),
-      );
-      parts.push(g);
-    };
-    let body;
-    if (p.cone) {
-      body = new T.CylinderGeometry(0.2, p.w / 2 - 0.04, h - 0.035, 24);
-      body.translate(0, h / 2, 0);
-    } else if (p.dome) {
-      const r = p.w / 2 - 0.04,
-        base = h * 0.3;
-      body = mergeGeometries([
-        new T.CylinderGeometry(r, r, base, 32).translate(0, base / 2, 0).toNonIndexed(),
-        new T.SphereGeometry(r, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2)
-          .scale(1, (h - 0.035 - base) / r, 1)
-          .translate(0, base, 0)
-          .toNonIndexed(),
-      ]);
-    } else if (p.round) {
-      body = new T.CylinderGeometry(p.w / 2 - 0.04, p.w / 2 - 0.04, h - 0.035, 24);
-      body.translate(0, h / 2, 0);
-    } else if (p.slope) {
-      body = new T.BoxGeometry(p.w - 0.045, h - 0.035, p.d - 0.045);
-      const pos = body.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        if (pos.getY(i) > 0 && pos.getZ(i) > 0) pos.setY(i, -h / 2 + 0.16);
-      }
-      body.computeVertexNormals();
-      body.translate(0, h / 2, 0);
-    } else if (!p.sideHoles) {
-      body = new RoundedBoxGeometry(p.w - 0.045, h - 0.035, p.d - 0.045, 2, 0.035);
-      body.translate(0, h / 2, 0);
-    }
-    if (body) add(body);
-    if (topStuds(p)) {
-      const r = p.cone ? 0.15 : 0.285;
-      for (let x = 0; x < p.w; x++)
-        for (let z = 0; z < p.d; z++) {
-          const g = new T.CylinderGeometry(r, r + 0.01, 0.15, 12);
-          g.translate(x - (p.w - 1) / 2, h + 0.055, z - (p.d - 1) / 2);
-          add(g);
-        }
-    }
-    // Side features sit at mid-height, one per stud cell along each face. Each face: outward offset, cells along it, and the turn that points +z outward.
-    const faces = {
-        'x+': [hw, p.d, Math.PI / 2],
-        'x-': [-hw, p.d, -Math.PI / 2],
-        'z+': [hd, p.w, 0],
-        'z-': [-hd, p.w, Math.PI],
-      },
-      R = 0.27,
-      mid = (h - 0.035) / 2;
-    const cells = (face) => Array.from({ length: faces[face][1] }, (_, k) => k - (faces[face][1] - 1) / 2);
-    // Moves a feature built around the origin (facing +z) onto a face cell, `out` units outside the face.
-    const place = (g, face, along, out, shade = 1) => {
-      const [edge, , turn] = faces[face],
-        isX = face[0] === 'x',
-        sign = edge < 0 ? -1 : 1;
-      g.rotateY(turn);
-      g.translate(isX ? edge + sign * out : along, mid, isX ? along : edge + sign * out);
-      add(g, shade);
-    };
-    for (const face of p.sideStuds || [])
-      for (const along of cells(face))
-        place(new T.CylinderGeometry(0.25, 0.25, 0.15, 20).rotateX(Math.PI / 2), face, along, 0.075);
-    if (p.sideHoles) {
-      const holes = new Set(p.sideHoles),
-        W = p.w - 0.045,
-        D = p.d - 0.045,
-        Ht = h - 0.035;
-      // Top and bottom, then each side as a flat face with a round cut-out wherever it has holes.
-      add(new T.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(0, Ht, 0));
-      add(new T.PlaneGeometry(W, D).rotateX(Math.PI / 2));
-      for (const face of Object.keys(faces)) {
-        const width = face[0] === 'x' ? D : W,
-          shape = new T.Shape()
-            .moveTo(-width / 2, -Ht / 2)
-            .lineTo(width / 2, -Ht / 2)
-            .lineTo(width / 2, Ht / 2)
-            .lineTo(-width / 2, Ht / 2)
-            .closePath();
-        if (holes.has(face))
-          for (const along of cells(face))
-            shape.holes.push(new T.Path().absarc(face[0] === 'x' ? -along : along, 0, R, 0, Math.PI * 2, true));
-        place(new T.ShapeGeometry(shape, 24), face, 0, 0);
-      }
-      // Holes on both faces of one axis, and nowhere else, run straight through; any other hole is a recess with a dark back.
-      const through = (axis) =>
-        holes.has(axis + '-') && holes.has(axis + '+') && ![...holes].some((f) => f[0] !== axis);
-      for (const axis of ['x', 'z'])
-        if (through(axis))
-          for (const along of cells(axis + '+')) {
-            const g = inward(new T.CylinderGeometry(R, R, axis === 'x' ? W : D, 24, 1, true));
-            g.rotateX(Math.PI / 2);
-            place(g, axis + '+', along, -(axis === 'x' ? hw : hd), 0.55);
-          }
-      for (const face of holes)
-        if (!through(face[0]))
-          for (const along of cells(face)) {
-            const depth = 0.28,
-              g = inward(new T.CylinderGeometry(R, R, depth, 24, 1, true));
-            g.rotateX(Math.PI / 2);
-            place(g, face, along, -depth / 2, 0.5);
-            place(new T.CircleGeometry(R, 24), face, along, -depth, 0.22);
-          }
-    }
-    const out = mergeGeometries(parts);
-    parts.forEach((g) => g.dispose());
-    return out;
   }
   // Things drawn over the build that never touch the document: the transform gizmo, connection markers and the measure line.
   buildOverlays() {
@@ -705,23 +570,25 @@ export class Workshop {
     this.camera.updateProjectionMatrix();
     this.dirty = true;
   }
-  // What is under a point on the screen: { point, id } for a piece, the same with no id for the ground, or null.
+  // What is under a point on the screen: { point, id, dir } for a piece, the same with no id for the ground, or null.
+  // `dir` is the way the view ray goes.
   //
   // The grid offers the pieces whose box the view ray comes into, nearest first, and Three's own ray test is run on
   // those one by one, until one has been met nearer than the next can be. The answer is the one Three would give for
   // all the meshes at once, which is how it used to be asked.
   hit(x, y) {
     this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.camera);
-    const { origin, direction } = this.ray.ray;
+    const { origin, direction } = this.ray.ray,
+      dir = { x: direction.x, y: direction.y, z: direction.z };
     let best = null;
     for (const { piece, from } of this.pickGrid.along(origin, direction)) {
       if (best && best.distance < from) break;
       const hit = this.meet(piece);
       if (hit && (!best || nearer(hit, best))) best = hit;
     }
-    if (best) return { point: best.point, id: this.table.idAt(best.part, best.slot) };
+    if (best) return { point: best.point, id: this.table.idAt(best.part, best.slot), dir };
     const point = new T.Vector3();
-    return this.ray.ray.intersectPlane(this.plane, point) ? { point, id: null } : null;
+    return this.ray.ray.intersectPlane(this.plane, point) ? { point, id: null, dir } : null;
   }
   // Where the ray first meets the piece in one slot, as { part, slot, distance, point }, or null. Three tests a mesh of
   // many instances one instance at a time, after a look at the sphere around them all, so this hands it a mesh that has
