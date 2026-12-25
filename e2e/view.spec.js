@@ -1,9 +1,12 @@
 // Ways of looking at the build: the View panel and what is in it. Nothing here may touch the document.
 import { test, expect, COLOR } from './support/studio.js';
 import { HOME, TOP, FRONT, expectCamera, place, tab } from './support/build.js';
-import { piece, build } from './support/phone.js';
+import { piece, build, savedSettings } from './support/phone.js';
 import { clickPiece } from './support/wheel.js';
 import { palette, paletteInput, highlighted } from './support/panels.js';
+import { wall, quiet, screenColours, watchUploads, takeUploads, total } from './support/render.js';
+import { countMaps, takeMaps, holdToForced, expectAsForced } from './support/shadow.js';
+import { openOn } from './support/pick.js';
 
 const PAIR = build('Pair', [piece('a', 'b22', -4, 0, 0, COLOR.coral), piece('b', 'b22', 4, 0, 0, COLOR.azure)]);
 const NAMED = ['home', 'topview', 'view:front', 'view:back', 'view:left', 'view:right'];
@@ -148,3 +151,132 @@ test.describe('the View panel', () => {
     expect(d.view.panel).toBe(true);
   });
 });
+
+const VIEW_KEY = 'bricklab.view.v1';
+const prefs = (studio) => studio.page.evaluate((key) => localStorage.getItem(key), VIEW_KEY);
+const seedPrefs = (studio, text) =>
+  studio.page.addInitScript(
+    ([key, text]) => {
+      if (sessionStorage.getItem('e2e.view')) return;
+      sessionStorage.setItem('e2e.view', '1');
+      localStorage.setItem(key, text);
+    },
+    [VIEW_KEY, text],
+  );
+const apart = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])));
+// The colour of the top of piece a, between its studs, from the default view.
+async function topColour(studio) {
+  await quiet(studio);
+  const { x, y } = await studio.screen(-3, 3, 1);
+  return (await screenColours(studio.page, [{ x, y }]))[0];
+}
+
+test.describe('lighting', () => {
+  test('its button steps through the four, a reload keeps the light, and nothing else is kept with it', async ({
+    studio,
+  }) => {
+    await studio.open({ project: PAIR, settings: { gravity: false, sound: false } });
+    expect((await studio.diag()).view.light).toBe('workshop');
+    const workshop = await topColour(studio);
+    expect(await prefs(studio), 'nothing is written before a light is chosen').toBeNull();
+    await studio.click('view');
+    await studio.click('light:next');
+    let d = await studio.diag();
+    expect(d.view.light).toBe('daylight');
+    expect(d.toast).toBe('Lighting: Daylight');
+    expect(apart(await topColour(studio), workshop), 'levels between Daylight and Workshop').toBeGreaterThan(4);
+    expect(JSON.parse(await prefs(studio))).toEqual({ light: 'daylight' });
+    expect(await savedSettings(studio)).toEqual({ gravity: false, sound: false });
+
+    const daylight = await topColour(studio);
+    await studio.reload();
+    d = await studio.diag();
+    expect([d.view.light, d.view.panel]).toEqual(['daylight', false]);
+    expect(apart(await topColour(studio), daylight), 'levels after the reload').toBeLessThanOrEqual(1);
+
+    await studio.click('view');
+    for (const light of ['evening', 'flat', 'workshop']) {
+      await studio.click('light:next');
+      expect((await studio.diag()).view.light).toBe(light);
+    }
+    expect(apart(await topColour(studio), workshop), 'levels back in Workshop').toBeLessThanOrEqual(1);
+    d = await studio.diag();
+    expect(d.project).toEqual(PAIR);
+    expect(d.history).toEqual({ undo: 0, redo: 0 });
+  });
+
+  test('the command opens the panel with the keyboard on the light', async ({ studio }) => {
+    await studio.open();
+    await command(studio, 'Lighting');
+    let d = await studio.diag();
+    expect([d.view.panel, d.focus, d.view.light]).toEqual([true, 'light:next', 'workshop']);
+    await studio.press('Enter');
+    await studio.press('Enter');
+    d = await studio.diag();
+    expect([d.view.light, d.focus]).toEqual(['evening', 'light:next']);
+  });
+
+  test('a kept light that is none opens in Workshop', async ({ studio }) => {
+    await seedPrefs(studio, '{"light":"toString"}');
+    await studio.open();
+    expect((await studio.diag()).view.light).toBe('workshop');
+  });
+
+  test('kept text that is no JSON opens in Workshop, and a light chosen then is kept', async ({ studio }) => {
+    await seedPrefs(studio, '{"light":');
+    await studio.open();
+    expect((await studio.diag()).view.light).toBe('workshop');
+    await studio.click('view');
+    await studio.click('light:next');
+    expect(JSON.parse(await prefs(studio))).toEqual({ light: 'daylight' });
+  });
+
+  test('with no room on the device the light still changes', async ({ studio, page }) => {
+    await page.addInitScript((key) => {
+      const { setItem } = Storage.prototype;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException('full', 'QuotaExceededError');
+        return setItem.call(this, name, value);
+      };
+    }, VIEW_KEY);
+    await studio.open();
+    await studio.click('view');
+    await studio.click('light:next');
+    const d = await studio.diag();
+    expect([d.view.light, d.toast]).toEqual(['daylight', 'Lighting: Daylight']);
+    expect(await prefs(studio)).toBeNull();
+  });
+});
+
+for (const [renderer, name] of [
+  ['webgl', 'WebGL 2'],
+  ['webgpu', 'WebGPU'],
+]) {
+  test.describe(`on ${name}`, () => {
+    test('a light draws the shadow map once, sends no piece, and every frame is the forced one', async ({
+      studio,
+      page,
+    }) => {
+      await watchUploads(page);
+      await openOn(studio, renderer, { project: wall(65) });
+      await studio.click('view');
+      await studio.press('f');
+      await quiet(studio);
+      await countMaps(studio);
+      await takeMaps(studio);
+      await takeUploads(page);
+      await studio.click('light:next');
+      await quiet(studio);
+      expect((await takeMaps(studio)).maps, 'maps drawn for one light').toBe(1);
+      // The interface has buffers of its own, so only bytes written into buffers that were there are counted.
+      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes').toBe(0);
+
+      await holdToForced(studio);
+      for (const light of ['evening', 'flat', 'workshop']) {
+        await studio.click('light:next');
+        await studio.until((d) => d.view.light === light, light);
+        await expectAsForced(studio, light);
+      }
+    });
+  });
+}

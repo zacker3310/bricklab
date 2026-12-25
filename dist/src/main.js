@@ -11,6 +11,7 @@ import { bindFileInput } from './studio/files.js';
 import { defineCommands } from './studio/command-list.js';
 import { bindPointer } from './studio/pointer.js';
 import { bindKeyboard } from './studio/keyboard.js';
+import { applyViewPrefs } from './studio/view-actions.js';
 import { tendBuilds } from './studio/builds.js';
 import { exposeDiagnostics } from './studio/diagnostics.js';
 import { registerTools } from './studio/webmcp.js';
@@ -30,6 +31,7 @@ chooseRenderer();
 openStage();
 // A build that only the library has is waited for beside the renderer, and for two seconds at most.
 await Promise.all([startRenderer(), opened]);
+applyViewPrefs();
 sayNext();
 watchModel();
 runCheck();

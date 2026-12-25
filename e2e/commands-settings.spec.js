@@ -64,6 +64,7 @@ const COMMANDS = [
   ['Left view', ''],
   ['Right view', ''],
   ['View panel', ''],
+  ['Lighting', ''],
   ['Toggle grid', ''],
   ['My builds', ''],
   ['New build', ''],

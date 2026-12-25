@@ -5,7 +5,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { PARTS, dims, UNIT, topStuds } from './model.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
-import { namedView } from './view.js';
+import { namedView, LIGHTS } from './view.js';
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -110,9 +110,9 @@ export class Workshop {
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
     this.controls.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
-    this.scene.add(new T.HemisphereLight('#dcefff', '#354255', 3));
-    const sun = new T.DirectionalLight('#fff0d4', 4);
-    sun.position.set(-20, 40, 20);
+    this.sky = new T.HemisphereLight();
+    this.scene.add(this.sky);
+    const sun = new T.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 100 });
@@ -124,9 +124,10 @@ export class Workshop {
     sun.shadow.needsUpdate = true;
     this.scene.add(sun);
     this.sun = sun;
-    const fill = new T.DirectionalLight('#92d8ff', 1.3);
-    fill.position.set(20, 15, -20);
-    this.scene.add(fill);
+    this.fill = new T.DirectionalLight();
+    this.fill.position.set(20, 15, -20);
+    this.scene.add(this.fill);
+    this.light(LIGHTS.workshop);
     const ground = new T.Mesh(
       new T.PlaneGeometry(500, 500),
       new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }),
@@ -576,10 +577,23 @@ export class Workshop {
     mesh.visible = !on;
   }
   // Has the sun's shadow map drawn again in the next drawing. Whatever adds, removes, moves, shows or hides something that
-  // casts a shadow calls this: sync() does for the pieces, and the base plate, the only other thing that casts one, never
-  // changes.
+  // casts a shadow calls this, and whatever moves the sun: sync() does for the pieces, light() for the sun, and the base
+  // plate, the only other thing that casts one, never changes.
   recast() {
     this.sun.shadow.needsUpdate = true;
+  }
+  // Sets the lights to one of LIGHTS. Another sun casts other shadows.
+  light(preset) {
+    this.sky.color.set(preset.sky);
+    this.sky.groundColor.set(preset.ground);
+    this.sky.intensity = preset.hemi;
+    this.sun.color.set(preset.sun);
+    this.sun.intensity = preset.sunPower;
+    this.sun.position.set(...preset.sunAt);
+    this.fill.color.set(preset.fill);
+    this.fill.intensity = preset.fillPower;
+    this.recast();
+    this.dirty = true;
   }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
   // drag has it. Every edit and every step of a drag comes through here, some of them twice, so it looks only at the

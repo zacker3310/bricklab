@@ -1,6 +1,7 @@
 // The View panel: every way of looking at the build, in one place that a finger, a mouse and the keyboard can reach.
 // `viewPanel` runs as a HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD. The others are called by
 // name.
+import { LIGHTS } from '../view.js';
 import { C } from './theme.js';
 
 // The panel's buttons in order: the id of what each does, what it says, and whether it is lit. A new way of looking gets
@@ -12,6 +13,11 @@ export const VIEW_BUTTONS = [
   ['view:back', 'Back'],
   ['view:left', 'Left'],
   ['view:right', 'Right'],
+  [
+    'light:next',
+    (s) => LIGHTS[s.view.light].name,
+    { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next` },
+  ],
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];
 // Whether the panel is on screen: it was opened, and nothing that takes its place is.

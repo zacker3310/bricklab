@@ -43,7 +43,7 @@ export function makeState() {
     measure: [],
     steps: null,
     // Ways of looking, set in the View panel: see view-actions.js.
-    view: { panel: false },
+    view: { panel: false, light: 'workshop' },
     findings: [],
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
