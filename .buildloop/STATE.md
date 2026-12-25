@@ -95,6 +95,11 @@ latest text); each landing branch takes this file from it when its pull request 
 - **Old defects that review found, still open:** with session storage refused, a WebGPU device lost at every load may
   reload for ever (`boot.js`, reasoned, not run); with storage full when WebGPU fails, the studio reopens on WebGL 2 with
   the last saved build and says nothing about the edits since (seen). For cad-17 and slice 10.
+- **20:35:** `wf_f5f95730-416` is stopped on purpose: its fixer had nothing proven to fix, and PR #4 must stay the code
+  that was reviewed (`main.js` and `studio/` equal `f2f9b46`). PR #9 (`9ad00cc`) and PR #4 (`328d38a`, 0.12.5) are both in
+  CI. Merge #9 first, then #4; #4 already holds #9's commits, so check its merge state and CI again after #9 is squashed.
+- **cad-25's review** proved four faults, the worst a file of 2 MB that holds the page 13 s and larger ones for hours;
+  its fixer is at work.
 - cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
   date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
   answers has no watchdog (documented, accepted).
