@@ -54,6 +54,7 @@ const COMMANDS = [
   ['Select by drawing a loop', 'J'],
   ['Set or clear the pivot', 'N'],
   ['Type the pivot…', ''],
+  ['Next spot for the piece in hand', 'Tab'],
   ['Parameters and patterns', ''],
   ['Check the build', ''],
   ['Parts list', ''],

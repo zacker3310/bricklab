@@ -11,6 +11,8 @@ import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 import { treeKey } from './edit-actions.js';
+import { lastPointerType } from './pointer.js';
+import { nextUnderPointer } from './spots.js';
 
 // The focus is a place in the list of controls on screen, and that list changes: a dialog brings one of its own, and a
 // panel or a message takes its controls with it when it goes. So the control that was given the focus is remembered, and
@@ -47,6 +49,16 @@ function plainKey(e) {
   }
   return e.key.toLowerCase();
 }
+// Whether Tab is about the piece in hand: the pointer holds one over the build and has moved since the last click, and
+// no control has the focus. Otherwise, and with Shift always, Tab moves the focus.
+const tabGoesRound = () =>
+  lastPointerType === 'mouse' &&
+  hud.focus < 0 &&
+  !session.clicked &&
+  !state.modal &&
+  !state.steps &&
+  !state.wheel &&
+  (state.tool === 'build' || !!state.carry);
 export function bindKeyboard() {
   // Besides every key: a press, for what changed by itself before it, such as a dialog that closed once its build had
   // loaded; a click on a control, once it has acted; and a command from the palette, which runs as the palette closes.
@@ -73,6 +85,10 @@ export function bindKeyboard() {
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     if (e.key === 'Tab') {
       e.preventDefault();
+      if (!e.shiftKey && tabGoesRound() && nextUnderPointer()) {
+        updatePreview();
+        return;
+      }
       // The key before this one may have changed the list and not been drawn yet.
       hud.draw();
       const n = hud.zones.length;

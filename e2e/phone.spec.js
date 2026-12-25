@@ -72,7 +72,7 @@ const HOME = [
   'home',
   'topview',
 ];
-const AIM = ['aim:rotate', 'aim:raise', 'aim:lower', 'aim:place', 'aim:cancel'];
+const AIM = ['aim:rotate', 'aim:raise', 'aim:lower', 'aim:place', 'aim:next', 'aim:cancel'];
 const MENU = [
   'projects',
   'export',

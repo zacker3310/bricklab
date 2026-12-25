@@ -307,3 +307,15 @@ export function editBar(hud) {
 // More, over the right end of a Move bar that is too narrow to hold it.
 export const moreOver = (hud, right, y) => hud.button('edit:more', 'More', right - 64, y, 64, 44, MORE);
 export const MORE_BUTTON = MORE;
+// The button beside Place that takes the ghost on to the next spot, with which of how many it is at.
+export function nextButton(hud, x, y) {
+  const { spots = [], ...aim } = hud.s.aim,
+    n = spots.length,
+    i = spots.findIndex((s) => ['x', 'y', 'z', 'r'].every((k) => s[k] === aim[k])) + 1;
+  hud.button('aim:next', n > 1 ? `${i || '-'}/${n}` : '', x, y, 44, 44, {
+    icon: 'folded',
+    small: true,
+    disabled: !n || (n === 1 && i === 1),
+    aria: n > 1 && i ? `Next spot. This is ${i} of ${n}` : 'Next spot',
+  });
+}

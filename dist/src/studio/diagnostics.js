@@ -4,6 +4,7 @@ import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
 import { interchangeReport } from './interchange.js';
+import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
@@ -88,6 +89,7 @@ export function exposeDiagnostics() {
     menu: state.menu,
     tree: treeReport(),
     pivot: state.pivot,
+    snap: spotReport(),
     lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
     history: { undo: model.past.length, redo: model.future.length },
     project: model.serialize(),

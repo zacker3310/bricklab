@@ -221,3 +221,42 @@ test('the list and the edit tools fit every screen, with nothing smaller than a 
   }
   expect(wrong).toEqual([]);
 });
+
+test('the button beside Place goes round the spots, and Place takes the one that is shown', async ({ studio }) => {
+  await studio.open({
+    project: build('Bridge', [
+      piece('left', 'b22', -4, 0, 0, COLOR.coral),
+      piece('right', 'b22', 2, 0, 0, COLOR.coral),
+      piece('deck', 'b24', -4, 3, 0, COLOR.azure),
+      piece('end', 'b24', 0, 3, 0, COLOR.azure),
+    ]),
+  });
+  await studio.tapWorld(1, 6, 1);
+  let d = await viewWhen(studio, (d) => d.aim, 'the tap to aim');
+  const { n } = d.snap,
+    first = d.aim;
+  expect(d.snap.i).toBe(1);
+  expect(n).toBeGreaterThan(2);
+  await studio.tap('aim:next');
+  d = await view(studio);
+  expect(d.snap).toEqual({ i: 2, n });
+  expect(d.aim.ok).toBe(true);
+  const { x, y, z } = d.aim;
+  expect([x, y, z]).not.toEqual([first.x, first.y, first.z]);
+  await studio.tap('aim:place');
+  d = await view(studio);
+  expect(d.project.bricks.at(-1)).toMatchObject({ x, y, z });
+  expect(d.history.undo).toBe(1);
+});
+test('the bubble fits every screen with the button for the next spot in it', async ({ studio }) => {
+  await studio.open({ project: HOUSE });
+  for (const screen of [...SCREENS, ...shortScreens(studio)]) {
+    await turnTo(studio, screen);
+    await studio.tapWorld(0, 0, 6);
+    const d = await viewWhen(studio, (d) => d.aim, 'the tap to aim'),
+      aims = d.zones.filter((zone) => zone.id.startsWith('aim:'));
+    expect(aims.map((zone) => zone.id)).toContain('aim:next');
+    expect(smallTargets(aims), screen.join(' x ')).toEqual([]);
+    await studio.tap('aim:cancel');
+  }
+});

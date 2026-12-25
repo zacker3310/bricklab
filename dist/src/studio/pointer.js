@@ -116,6 +116,8 @@ export function bindPointer() {
   );
   canvas.addEventListener('pointermove', (e) => {
     session.lastPointer = { x: e.clientX, y: e.clientY };
+    if (session.clicked && Math.hypot(e.clientX - session.clicked.x, e.clientY - session.clicked.y) >= 4)
+      session.clicked = null;
     lastPointerType = e.pointerType;
     session.noSnap = e.altKey;
     if (state.drag) {
@@ -169,6 +171,7 @@ export function bindPointer() {
     (e) => {
       activePointers.delete(e.pointerId);
       clearTimeout(pressTimer);
+      session.clicked = { x: e.clientX, y: e.clientY };
       if (state.drag) {
         const { tap } = state.drag;
         endDrag(true);

@@ -11,6 +11,7 @@ import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
 import { pressArmed } from './edit-actions.js';
+import { chosen } from './spots.js';
 
 let lastSolve = null;
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
@@ -44,7 +45,7 @@ export function makeCandidate(x, y) {
     ignore = c?.mode === 'move' ? c.id : null,
     id = c ? c.part : state.part,
     target = hit.id && hit.id !== ignore ? brickOf(hit.id) : null,
-    found = solve(model, {
+    asked = {
       part: id,
       r: c ? c.r : state.rotation,
       color: c ? c.color : state.color,
@@ -53,7 +54,8 @@ export function makeCandidate(x, y) {
       ignore,
       offset: session.heightOffset,
       raw: session.noSnap,
-    });
+    },
+    found = chosen(asked, solve(model, asked));
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...found.spot };
 }
@@ -90,9 +92,12 @@ export function updatePreview() {
     ? ''
     : full
       ? `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`
-      : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
+      : session.pick
+        ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
+        : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
+    state.spots = !!session.pick;
     hud.dirty = true;
   }
 }

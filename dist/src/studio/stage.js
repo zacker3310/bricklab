@@ -20,6 +20,10 @@ export const session = {
   candidate: null,
   // Plates added to where a piece lands, set with [ and ].
   heightOffset: 0,
+  // The spot that Tab went on to, with the others it goes round, or null: see spots.js.
+  pick: null,
+  // Where the last click was, until the pointer moves away from it. Tab is for the focus while the hand is at rest.
+  clicked: null,
   // Where the pointer last was on the canvas, or null once it has left.
   lastPointer: null,
   // The press in progress, from pointer down to release, or null.
@@ -60,7 +64,9 @@ export function makeState() {
     page: 0,
     box: null,
     drag: null,
+    // What the piece in hand would do under the pointer, and whether Tab chose the spot.
     snapWhy: '',
+    spots: false,
     model,
     part: 'b24',
     color: COLORS[0][1],

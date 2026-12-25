@@ -11,6 +11,7 @@ import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { closeSteps } from './steps-view.js';
 import { ignoreId } from './aim.js';
+import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
 import { forgetEdits } from './edit-actions.js';
 
@@ -34,7 +35,10 @@ export function watchModel() {
       );
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
-    if (state.aim) state.aim.ok = !model.valid(state.aim, ignoreId());
+    if (state.aim) {
+      state.aim.ok = !model.valid(state.aim, ignoreId());
+      if (state.aim.asked) Object.assign(state.aim, spotsFor(state.aim.asked, state.aim));
+    }
     if (state.steps) {
       closeSteps();
     }

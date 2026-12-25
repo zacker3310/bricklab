@@ -15,7 +15,7 @@ import { addParameter, editParameter, removeParameter, editPattern } from './des
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
 import { COMMANDS } from './command-list.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
-import { setAim, placeAim, adjustAim } from './aim.js';
+import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { editAction } from './edit-actions.js';
@@ -86,7 +86,14 @@ export function action(id, { keep = false, add = false } = {}) {
     session.heightOffset = 0;
     closeWheel();
     stopSticky();
-    if (state.aim) setAim({ ...state.aim, part: state.part, color: state.color, r: state.rotation });
+    if (state.aim)
+      setAim({
+        ...state.aim,
+        part: state.part,
+        color: state.color,
+        r: state.rotation,
+        asked: state.aim.asked && { ...state.aim.asked, r: state.rotation },
+      });
   } else if (id.startsWith('color:')) {
     state.color = id.slice(6);
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
@@ -112,6 +119,7 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id.startsWith('aim:')) {
     const how = id.slice(4);
     if (how === 'place') placeAim();
+    else if (how === 'next') nextSpot();
     else if (how === 'cancel') {
       setAim(null);
       if (state.carry) carry(null);

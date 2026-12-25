@@ -28,7 +28,7 @@ export function hint() {
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
-    return `${s.snapWhy || 'Click where it should go'}  ·  R to turn  ·  ${esc}`;
+    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}`;
   }
   if (slot && b) {
     const why = blockedSlots(s.model, b)[slot.id];
@@ -41,7 +41,7 @@ export function hint() {
   if (s.sticky) return `${stickyLabel(s.sticky)} each piece you click  ·  Esc stops`;
   return s.tool === 'build'
     ? s.snapWhy
-      ? `${s.snapWhy}  ·  Alt places without snapping`
+      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next' : 'Alt places without snapping'}`
       : 'Click to place  ·  Right-click a piece for actions  ·  R to rotate'
     : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
 }
