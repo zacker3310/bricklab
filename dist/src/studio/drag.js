@@ -34,12 +34,35 @@ export function startDrag(handle, e) {
     patches: null,
     key: '',
     note: '',
+    // Where and when a finger went down, until it slides away: a tap is for what lies under the handle.
+    tap: e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, at: e.timeStamp },
   };
   hud.dirty = true;
 }
+// Esc in the middle of a drag cancels it. It listens ahead of the other keys, which know nothing of the drag and would
+// clear the selection.
+export function bindDragKeys() {
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || !state.drag) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      endDrag(false);
+    },
+    true,
+  );
+}
+// Whether the pointer has gone further from `at` than a tap may slip. The browser merges the movements that fall within a
+// frame into one that ends where the last did, so the way there counts as well.
+const slidAway = (e, at) =>
+  [e, ...(e.getCoalescedEvents?.() ?? [])].some((p) => Math.hypot(p.clientX - at.x, p.clientY - at.y) > 6);
 export function moveDrag(e) {
-  const d = state.drag,
-    now = dragPoint(d.handle, world.rayAt(e.clientX, e.clientY), d.o);
+  const d = state.drag;
+  // A finger never lands and lifts on one spot, so nothing moves until it has slid away from where it went down.
+  if (d.tap && !slidAway(e, d.tap)) return;
+  d.tap = null;
+  const now = dragPoint(d.handle, world.rayAt(e.clientX, e.clientY), d.o);
   if (now === null || d.from === null) return;
   let patches = null,
     key = '',
@@ -92,6 +115,7 @@ export function endDrag(commit) {
   world.controls.enabled = true;
   world.overrides = new Map();
   session.start = null;
+  const { revision } = model;
   if (commit && d.patches) {
     const err = model.batch(
       { update: d.patches },
@@ -100,7 +124,8 @@ export function endDrag(commit) {
     if (err) toast(err);
     else clickSound();
   }
-  world.sync();
+  // An edit has already redrawn the build. Without one the pieces go back here.
+  if (model.revision === revision) world.sync();
   showSelection();
   hud.dirty = true;
 }

@@ -138,16 +138,16 @@ export async function piecePoint(studio, b) {
 // One click on the build, with the press and the release sent together. The driver's mouseClick asks for them one
 // after the other, and on a busy machine more than 450 ms can pass in between; the studio rightly takes that for a
 // hold on a piece and opens its wheel instead of treating it as a click.
-async function clickAt(studio, point, modifiers) {
+async function clickAt(studio, point, modifiers, button = 'left') {
   for (const key of modifiers) await studio.page.keyboard.down(key);
-  await studio.page.mouse.click(point.x, point.y);
+  await studio.page.mouse.click(point.x, point.y, { button });
   for (const key of modifiers) await studio.page.keyboard.up(key);
   await studio.frames();
 }
 
 // Clicks a piece on the build. `modifiers` are held for the click, e.g. ['Shift'].
-export async function clickPiece(studio, b, { modifiers = [] } = {}) {
-  await clickAt(studio, await piecePoint(studio, b), modifiers);
+export async function clickPiece(studio, b, { modifiers = [], button = 'left' } = {}) {
+  await clickAt(studio, await piecePoint(studio, b), modifiers, button);
 }
 
 // A screen point on the bare plate at stud (x, z). The caller picks a spot with no piece on it.
@@ -180,6 +180,38 @@ export async function hold(studio, path, { steps = 10 } = {}) {
 export async function release(studio) {
   await studio.page.mouse.up();
   await studio.frames();
+}
+
+// Plays a gesture of the fingers, or of the pointer named: 'pen' or 'mouse'. Each step is [when, ...points]: how many
+// milliseconds into the gesture, by the times its events carry, and the screen points held down from then, none once all
+// have lifted. The studio tells a tap from a hold by those times, so a busy machine cannot turn one into the other. It gets
+// a frame after each step, because the browser merges the movements that fall within one. `atOnce` sends every step
+// within one frame, as a quick gesture arrives at a page that draws slowly.
+export async function gesture(studio, steps, { pointer = 'finger', atOnce = false } = {}) {
+  const began = Date.now() / 1000;
+  let down = 0;
+  let last = null;
+  const events = steps.map(([ms, ...points]) => {
+    const timestamp = began + ms / 1000;
+    const change = points.length > down ? 'press' : points.length ? 'move' : 'lift';
+    const at = points.map((point, id) => ({ x: Math.round(point.x), y: Math.round(point.y), id }));
+    last = at[0] ?? last;
+    down = points.length;
+    if (pointer === 'finger') {
+      const type = { press: 'touchStart', move: 'touchMove', lift: 'touchEnd' }[change];
+      return ['Input.dispatchTouchEvent', { type, touchPoints: at, timestamp }];
+    }
+    const type = { press: 'mousePressed', move: 'mouseMoved', lift: 'mouseReleased' }[change];
+    const held = { button: 'left', buttons: down, clickCount: 1, pointerType: pointer };
+    return ['Input.dispatchMouseEvent', { type, x: last.x, y: last.y, timestamp, ...held }];
+  });
+  const client = await studio.page.context().newCDPSession(studio.page);
+  const together = atOnce ? [events] : events.map((event) => [event]);
+  for (const step of together) {
+    await Promise.all(step.map((event) => client.send(...event)));
+    await studio.frames();
+  }
+  await client.detach();
 }
 
 // The two screen points to drag a gizmo arrow between so the selection should move `by` steps along it (studs for x
@@ -246,6 +278,21 @@ export function arrowStep(camera, viewport, at, key) {
     throw new Error(`The camera looks along a diagonal, so ${key} has no clear direction; orbit to a clearer view`);
   }
   return { x: scored[0].x, z: scored[0].z };
+}
+
+// Counts how often the studio rebuilds the drawn build from here on: the returned function gives the count since it was last
+// asked. A rebuild made twice looks the same as one made once, so this asks the browser's own profiler how often the
+// studio called the function that does it. Nothing in the page is touched.
+export async function countRebuilds(studio) {
+  const client = await studio.page.context().newCDPSession(studio.page);
+  await client.send('Profiler.enable');
+  await client.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
+  return async () => {
+    // Asking sets the counts back to nothing, and lists only what was called since.
+    const { result } = await client.send('Profiler.takePreciseCoverage');
+    const scene = result.find(({ url }) => url.endsWith('/src/scene.js'));
+    return scene?.functions.find(({ functionName }) => functionName === 'sync')?.ranges[0].count ?? 0;
+  };
 }
 
 // The studio's interface is drawn, not laid out in HTML, and diagnostics does not carry what a toast, the hint line or

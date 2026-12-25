@@ -1,21 +1,21 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
-import { COLORS, part, fullName, COPY_LOCKED } from '../model.js';
-import { SLOTS, tweak } from '../wheel.js';
+import { COLORS, part, fullName } from '../model.js';
+import { SLOTS, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry, select } from './selection.js';
 import { setAim } from './aim.js';
+import { withFallen } from './transform.js';
 
 // The piece wheel. It opens on a piece and follows it on screen; `flick` is the press point when it was opened by
 // pressing on the piece, so dragging from there toward a slot and letting go picks that slot.
 export function openWheel(id, flick = null) {
   const b = brickOf(id);
   if (!b) return;
-  setAim(null);
+  // The wheel is up before the aim is dropped, so that nothing is aimed at under the pointer in its place.
   state.wheel = { id, hi: -1, ring: false, keep: false, flick, ...world.screenOf(b) };
-  session.candidate = null;
-  world.preview(null);
+  setAim(null);
   select(id);
 }
 export function closeWheel() {
@@ -48,6 +48,12 @@ export function useSlot(slotId, id, keep = false) {
   const b = brickOf(id),
     slot = SLOTS.find((s) => s.id === slotId);
   if (!b || !slot) return;
+  // The same reasons that dim a slot, so a key, a click and a flick are refused in the same words.
+  const why = blockedSlots(model, b)[slotId];
+  if (why) {
+    toast(`${slot.label}: ${why}`);
+    return;
+  }
   if (slot.kind === 'tweak') {
     const err = model.update(id, tweak(slotId, b));
     if (err) {
@@ -62,20 +68,12 @@ export function useSlot(slotId, id, keep = false) {
     hud.dirty = true;
     return;
   } else if (slot.kind === 'remove') {
-    if (b.feature) {
-      toast(COPY_LOCKED);
-      return;
-    }
     const name = fullName(part(b.part));
     model.remove(id);
     clickSound();
     closeWheel();
-    toast(`${name} deleted`, 'undo');
+    toast(withFallen(`${name} deleted`, 'Deleted'), 'undo');
   } else if (slot.kind === 'carry') {
-    if (slotId === 'move' && b.feature) {
-      toast(COPY_LOCKED);
-      return;
-    }
     carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r });
     session.heightOffset = 0;
     closeWheel();
@@ -90,12 +88,14 @@ export function useSlot(slotId, id, keep = false) {
     state.rotation = b.r;
     state.category = part(b.part).group;
     state.tool = 'build';
+    // Sticky modes work with Select in hand, so none outlasts the switch to Build, and Use has none of its own.
+    stopSticky();
     closeWheel();
     toast(`Building with ${COLORS.find((c) => c[1] === b.color)?.[0] || ''} ${fullName(part(b.part)).toLowerCase()}`);
   }
-  if (keep) {
+  if (keep && slot.kind !== 'switch') {
     state.sticky = { id: slotId };
-    if (slot.kind !== 'switch') state.tool = 'select';
+    state.tool = 'select';
     closeWheel();
   }
   hud.dirty = true;
@@ -104,12 +104,12 @@ export function useSlot(slotId, id, keep = false) {
 export function paintFromWheel(color, keep) {
   const w = state.wheel;
   if (!w) return;
-  state.color = color;
   const err = model.update(w.id, { color });
   if (err) {
     toast(err);
     return;
   }
+  state.color = color;
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };

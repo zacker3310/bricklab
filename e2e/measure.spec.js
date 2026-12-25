@@ -68,6 +68,18 @@ test('Esc clears the measurement and keeps the Measure tool in hand', async ({ s
   await expect.poll(() => measured(studio)).toEqual(['b', 'a']);
 });
 
+test('a second click on the same piece keeps waiting for another one', async ({ studio }) => {
+  await openWithMeasure(studio, [a, b, c]);
+  await clickPiece(studio, a);
+  await clickPiece(studio, a);
+  expect(await measured(studio)).toEqual(['a']);
+  await clickPiece(studio, b);
+  await expect.poll(() => measured(studio)).toEqual(['a', 'b']);
+  // With two pieces measured, a click on one of them starts a new measurement as any piece does.
+  await clickPiece(studio, b);
+  await expect.poll(() => measured(studio)).toEqual(['b']);
+});
+
 test('a third click starts a new measurement from that piece', async ({ studio }) => {
   await openWithMeasure(studio, [a, b, c]);
   await clickPiece(studio, a);

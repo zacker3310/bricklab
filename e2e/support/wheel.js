@@ -114,6 +114,25 @@ export async function holdForWheel(studio, point, early, late) {
   return studio.page.evaluate(() => window.e2eHold);
 }
 
+// Makes the studio's hold timer, the only one it sets for 450 ms, run as soon as the press is handled ('early') or not at
+// all ('never'). That stands for a page that stalls in the middle of a press: its timers and its input then run in any
+// order, while the events still say when the press and the release really happened. Call it before studio.open().
+export async function skewHoldTimer(studio, when) {
+  await studio.page.addInitScript((when) => {
+    const setTimer = window.setTimeout;
+    window.e2eHolds = 0;
+    window.setTimeout = (run, ms, ...rest) => {
+      if (ms !== 450) return setTimer(run, ms, ...rest);
+      window.e2eHolds++;
+      if (when === 'early') queueMicrotask(run);
+      return 0;
+    };
+  }, when);
+}
+
+// How many times the studio has set its hold timer since `skewHoldTimer`.
+export const holdTimers = (studio) => studio.page.evaluate(() => window.e2eHolds);
+
 // Presses the mouse on a piece that stands on the plate and at once drags it a little way down the screen, keeping the
 // button down: a press that becomes a drag well inside the half second a hold takes. The driver sends press and movement
 // together and makes the press again if the studio read it as a hold all the same. Returns where the pointer is, for
@@ -156,16 +175,19 @@ export function undoZones(d) {
 
 // The studio draws its words (toasts, the hint line, labels) into textures, so there is no text in the page to read and
 // diagnostics does not report them. This listens to the browser's own text drawing instead and notes every string the
-// studio prints. It only listens. Call it before studio.open().
+// studio prints, and how wide it came out. It only listens. Call it before studio.open().
 export async function listenForWords(studio) {
   await studio.page.addInitScript(() => {
     const words = [];
+    const widths = {};
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
       words.push(String(text));
+      widths[text] = this.measureText(text).width;
       return fillText.call(this, text, ...rest);
     };
     window.e2eWords = words;
+    window.e2eWidths = widths;
   });
 }
 
@@ -177,3 +199,6 @@ export async function timesPrinted(studio, text) {
   if (!words) throw new Error('Call listenForWords(studio) before studio.open() to read what the studio prints');
   return words.filter((word) => word === text).length;
 }
+
+// How wide this text came out when the studio last printed it, in pixels.
+export const printedWidth = (studio, text) => studio.page.evaluate((text) => window.e2eWidths[text], text);

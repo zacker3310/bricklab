@@ -134,8 +134,9 @@ export function bindKeyboard() {
       else if (state.menu) state.menu = false;
       else if (state.aim) setAim(null);
       else if (state.carry) {
+        const copying = state.carry.mode === 'copy';
         carry(null);
-        toast('Put back');
+        toast(copying ? 'Copy cancelled' : 'Put back');
       } else if (state.wheel) closeWheel();
       else if (state.sticky) stopSticky();
       else select(null);

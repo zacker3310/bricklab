@@ -1,6 +1,8 @@
 // Helpers for the Build tool and camera tests: what the shared driver in studio.js does not offer yet. Like the driver,
 // they send real input and read diagnostics, and never reach into the studio.
 import { expect, shape, project, UNIT, COLOR, GLIDE } from './studio.js';
+import { decodePng } from './files.js';
+import { hueOf } from './phone.js';
 
 // The view a new studio opens with, and the two others the View button visits. Mirrors home() in dist/src/scene.js.
 export const HOME = { position: [34, 30, 42], target: [0, 2.2, 0] };
@@ -160,6 +162,27 @@ export async function worldPoints(studio, points) {
     const over = d.zones.findLast((zone) => inside(zone, at));
     if (over) throw new Error(`World point (${x}, ${y}, ${z}) is under the control "${over.id}"; pick another spot`);
     return at;
+  });
+}
+
+// What the aim is drawn in besides the colour of the piece: the ghost where a click would be refused, and the dots on the
+// studs it would lock onto. Mirrors dist/src/scene.js.
+export const AIM = { refused: '#ff485d', stud: '#7dffb2' };
+
+// The colour drawn at each of these world points, all read from one picture of the screen: the name that `palette` has for
+// it, or 'none'. Light and shade change how bright a thing is drawn but hardly its hue, so it goes by hue. Like a click, it
+// refuses a point that is under a control.
+export async function coloursAt(studio, points, palette) {
+  const spots = await worldPoints(studio, points);
+  const picture = decodePng(await studio.page.screenshot());
+  const hueOfHex = (hex) => hueOf([1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)));
+  return spots.map(({ x, y }) => {
+    const hue = hueOf(picture.at(Math.round(x), Math.round(y)));
+    const alike = ([, hex]) => {
+      const apart = Math.abs(hueOfHex(hex) - hue);
+      return Math.min(apart, 360 - apart) <= 20;
+    };
+    return (hue !== null && Object.entries(palette).find(alike)?.[0]) || 'none';
   });
 }
 

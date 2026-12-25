@@ -12,6 +12,14 @@ import { hideOthers, applyHidden } from './visibility.js';
 
 // The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
 export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
+// What an edit did, and what gravity did after it. Every edit already says how many pieces fell, in changes.js, but an edit
+// with words of its own would write over that. Once pieces fell the edit itself gets only the word `did`: on a phone held
+// upright there is room for some 25 letters before the Undo beside them covers Home.
+export function withFallen(message, did = message) {
+  if (!model.fallen) return message;
+  if (model.dissolved) return `${model.fallen} fell, pattern${model.dissolved === 1 ? '' : 's'} dissolved`;
+  return `${did}. ${plural(model.fallen)} fell`;
+}
 function edit(ops, label, coalesce = null) {
   const err = model.batch(ops, label, coalesce);
   if (err) {
@@ -141,7 +149,7 @@ export function transformAction(how) {
   else if (verb === 'delete') {
     const list = need();
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
-      toast(`${plural(list.length)} deleted`, 'undo');
+      toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
     toast(err || 'Grouped. They now select and move as one.');

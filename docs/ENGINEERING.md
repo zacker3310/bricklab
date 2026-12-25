@@ -168,8 +168,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   ms, and a browser hands pointer movement to a page as a frame begins. On a slow renderer a movement sent after the
   press arrives after the timer. The driver sends both at once, straight to the browser's input layer, because
   Playwright's own mouse stops to question the page before it moves with the left button down. Then it checks what the
-  studio did, and makes the press again if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a
-  known limitation.
+  studio did, and makes the press again if it was read as a hold (`e2e/driver.spec.js`).
 - **Pictures are few and per platform.** Font and antialiasing differences between macOS and Linux are real, so each
   platform has its own baseline and nothing is compared across them. A new Linux baseline is taken from the CI run
   that lacked it, looked at, and committed.
@@ -198,8 +197,8 @@ review asked for.
 - Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there are no inverted slopes, wedge plates or sub-stud offsets.
 - The browser tests run in Chromium only, on WebGL 2 only. WebGPU is measured by the performance harness on one Mac and
   otherwise untested by a machine; Safari and Firefox are untested. Touch is emulated, not a real device.
-- A press is judged by a timer: the wheel opens when a press has rested 450 ms by the studio's clock, not by when the
-  input happened. On a device that delivers input late, a click or the start of a drag can open the wheel.
+- On a page that stalls just as a drag begins, the hold timer can open the wheel and that drag is lost. A click is not
+  touched by this: a press is long or short by the times its two events carry (`dist/src/studio/pointer.js`).
 
 - `scene.sync()` still walks every piece on an edit, but only the slots that changed are written and sent
   (`dist/src/instances.js`). More than eight scattered changes in one part are sent as one span.
