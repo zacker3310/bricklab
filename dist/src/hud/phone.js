@@ -269,8 +269,9 @@ export function aimBubble() {
   const s = this.s,
     a = s.aim;
   if (!a.screen) return;
-  // On the narrowest phones the six buttons stand closer, and Place gives up some of its width.
-  const wide = this.w - this.safe.l - this.safe.r >= 370,
+  // On a phone held upright the six buttons stand closer and Place is narrower, so that the bubble has room to stay over
+  // the ghost.
+  const wide = this.w - this.safe.l - this.safe.r >= 480,
     bw = wide ? 354 : 304,
     step = wide ? 50 : 48,
     edge = wide ? 8 : 6,

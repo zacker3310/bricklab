@@ -1659,11 +1659,11 @@ test.describe('hidden pieces', () => {
         await studio.until((d) => !d.sel.length, 'Done to clear the selection');
         await audit(studio, `after ${name} and Done`);
       }
-      expect(ids(await studio.diag()).sort()).toEqual([...HOME, 'xf:showall'].sort());
+      expect(ids(await studio.diag()).sort()).toEqual([...HOME, 'edit:more', 'xf:showall'].sort());
 
       await studio.tap('xf:showall');
       const all = await studio.until((d) => d.visOff === 0, 'Show all to bring the pieces back');
-      expect(ids(all).sort()).toEqual([...HOME].sort());
+      expect(ids(all).sort()).toEqual([...HOME, 'edit:more'].sort());
     });
   }
 
@@ -2158,10 +2158,11 @@ test.describe('target sizes and fit', () => {
     expect(ids(d).filter((id) => id.startsWith('xf:'))).toHaveLength(12);
     await audit(studio, 'transform bar');
     // On a tablet a hand holds one side, so the bar is no wider than a thumb can reach along, and stands in the middle.
+    // More, which opens the edit tools, is one of its buttons.
     for (const size of TABLETS) {
       await turnTo(studio, size);
       const now = await studio.diag();
-      const bar = now.zones.filter((zone) => zone.id.startsWith('xf:'));
+      const bar = now.zones.filter((zone) => zone.id.startsWith('xf:') || zone.id === 'edit:more');
       const [from, to] = [Math.min(...bar.map((zone) => zone.x)), Math.max(...bar.map(right))];
       const start = isLandscape(studio) ? right(zoneOf(now, 'tool:build')) + 16 : 0;
       const { width } = studio.viewport();
