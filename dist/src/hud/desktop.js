@@ -159,7 +159,9 @@ function controls() {
     n = tools.length,
     tw = 62,
     ty = h - 104,
-    extra = 191,
+    // A window too narrow for the button of the history bar has its key and its command.
+    history = w >= 820,
+    extra = history ? 240 : 191,
     tx = Math.max(280, (w - tw * n - extra) / 2),
     th = 61;
   this.rr(tx - 8, ty - 8, tw * n + extra, th + 16, 16, '#131e2bf5');
@@ -181,6 +183,12 @@ function controls() {
     disabled: !s.model.future.length,
     aria: 'Redo',
   });
+  if (history)
+    this.button('edit:history', '', tx + tw * n + 171, ty, 43, th, {
+      icon: 'history',
+      active: !!s.history,
+      aria: 'Undo steps (K)',
+    });
   const hint = this.hint();
   this.ctx.font = `400 13px ${FONT}`;
   const hw = this.ctx.measureText(hint).width + 24;

@@ -13,6 +13,7 @@ import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
+import { historyKey } from './history-bar.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -161,6 +162,11 @@ export function bindKeyboard() {
       action('download');
       return;
     }
+    // A tool that waits for a press has Esc first.
+    if (!(key === 'escape' && armed(state.sticky)) && !e.ctrlKey && !e.metaKey && historyKey(key)) {
+      e.preventDefault();
+      return;
+    }
     if (key === 'escape') {
       if (armed(state.sticky) && !state.modal) stopSticky();
       else if (viewPanelShown(state, hud.mode !== 'desktop') && !state.carry) closeViewPanel();
@@ -268,12 +274,13 @@ export function bindKeyboard() {
       n: 'edit:pivot',
       l: 'edit:lock',
       i: 'edit:pick',
+      k: 'edit:history',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash, and L and I would do and undo by turns.
-      if (!'xli'.includes(key) || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash, and L, I and K would do and undo by turns.
+      if (!'xlik'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

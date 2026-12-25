@@ -7,6 +7,7 @@ import { notBuiltYet } from './visibility.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
+import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
 const VERSION = '0.12.32';
@@ -103,6 +104,7 @@ export function exposeDiagnostics() {
     pivot: state.pivot,
     snap: spotReport(),
     lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
+    timeline: historyReport(),
     history: { undo: model.past.length, redo: model.future.length },
     project: model.serialize(),
   });

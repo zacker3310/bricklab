@@ -109,7 +109,7 @@ export function modal(type) {
       ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-      ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
+      ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })} · K shows every step`],
       ['Quick views', 'F reset view · T top view · X X-ray · Esc cancel'],
       ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
       ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],

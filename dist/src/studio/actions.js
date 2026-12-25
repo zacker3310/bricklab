@@ -20,13 +20,17 @@ import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { editAction } from './edit-actions.js';
+import { closeHistory, historyAction } from './history-bar.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
+  // What takes the place of the history bar, or is about something else than where the build has been.
+  if (state.history && /^(tool:|steps:open$|view$|light$|turntable$)/.test(id)) closeHistory();
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
   } else if (libraryAction(id));
+  else if (historyAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';

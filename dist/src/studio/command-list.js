@@ -52,6 +52,7 @@ export function defineCommands() {
     ['steps:open', 'Step through instructions', '', 'build order assembly playback'],
     ['undo', 'Undo', shortcut('Z')],
     ['redo', 'Redo', shortcut('Z', { shift: true })],
+    ['edit:history', 'Undo steps', 'K', 'history timeline'],
     ['home', 'Reset view', 'F'],
     ['topview', 'Top view', 'T'],
     ['view:front', 'Front view'],

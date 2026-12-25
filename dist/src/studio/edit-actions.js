@@ -219,6 +219,7 @@ export function forgetEdits() {
   state.picked = [];
   state.pivot = null;
   state.replacing = false;
+  state.history = null;
   if (armed(state.sticky)) stopSticky();
 }
 

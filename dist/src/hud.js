@@ -8,6 +8,7 @@ import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/pho
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
 import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
+import { historyBar, historyShown } from './hud/history.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
@@ -78,8 +79,9 @@ export class HUD {
     // Before the bubble of an aimed ghost, which keeps off what is already there.
     const panel = viewPanelShown(s, touch);
     if (panel) this.viewPanel(touch);
+    const alone = historyShown(s, touch) && !historyBar(this);
     if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
-    if (!panel && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
+    if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
       else if (s.replacing) replacePanel(this, touch);
       else if (s.tool === 'transform' && touch)

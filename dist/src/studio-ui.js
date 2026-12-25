@@ -232,6 +232,23 @@ const ICONS = {
     [-7, -1],
     [-4, -1],
   ],
+  // Two pieces that go together.
+  group: [
+    [0, 0],
+    [0, -8],
+    [-8, -8],
+    [-8, 0],
+    [8, 0],
+    [8, 8],
+    [0, 8],
+    [0, 0],
+  ],
+  // The hands of a clock, whose rim is drawn round them.
+  history: [
+    [0, -5],
+    [0, 0],
+    [4, 3],
+  ],
   // The arrow of a group in the hierarchy panel, closed and open.
   folded: [
     [-2, -5],
@@ -313,6 +330,11 @@ function drawIcon(c, type, color) {
       c.arc(x, 0, 2.2, 0, 7);
       c.fill();
     }
+  if (type === 'history') {
+    c.beginPath();
+    c.arc(0, 0, 9, 0, 7);
+    c.stroke();
+  }
   if (type === 'camera') {
     c.beginPath();
     c.arc(0, 1, 3, 0, 7);

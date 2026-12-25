@@ -57,6 +57,8 @@ export function makeState() {
     tools: false,
     // Whether the panel that gives the part or the colour in hand to the selection is open.
     replacing: false,
+    // The history bar, or null while it is closed: how far its marks are scrolled, and the steps it last showed.
+    history: null,
     visOff: new Set(),
     measure: [],
     steps: null,
