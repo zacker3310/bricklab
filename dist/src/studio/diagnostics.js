@@ -87,6 +87,8 @@ export function exposeDiagnostics() {
     sheet: state.sheet,
     menu: state.menu,
     tree: treeReport(),
+    pivot: state.pivot,
+    lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
     history: { undo: model.past.length, redo: model.future.length },
     project: model.serialize(),
   });

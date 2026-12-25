@@ -37,10 +37,9 @@ export function showSelection() {
             : [],
   );
   // While a tool waits for a press there are no handles for it to land on.
-  if (list.length && !armed(state.sticky)) {
-    const b = boxOf(list);
-    world.gizmo({ x: (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: (b.z + b.z2) / 2 });
-  } else world.gizmo(null);
+  if (list.length && !armed(state.sticky)) world.gizmo(gizmoPoint(list));
+  else world.gizmo(null);
+  standing = state.pivot ? list : [];
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
@@ -49,6 +48,31 @@ export function showSelection() {
     };
     world.line(mid(a), mid(c));
   } else world.line(null);
+}
+// Where the Move tool's handles stand: on the pivot, or in the middle of the pieces, and always half way up them.
+export function gizmoPoint(list, pivot = state.pivot) {
+  const b = boxOf(list);
+  return { x: pivot?.x ?? (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: pivot?.z ?? (b.z + b.z2) / 2 };
+}
+// The selected pieces as they stood when they were last looked at, while there is a pivot.
+let standing = [];
+// The pivot after the pieces `before` have become `after`. It goes along when all of them were moved together, and not
+// when they were turned.
+export function pivotMoved(before, after) {
+  const { pivot } = state,
+    [dx, dz] = after[0] && before[0] ? [after[0].x - before[0].x, after[0].z - before[0].z] : [0, 0],
+    together = before.every(
+      (b, i) => after[i] && after[i].r === b.r && after[i].x - b.x === dx && after[i].z - b.z === dz,
+    );
+  return pivot && together ? { x: pivot.x + dx, z: pivot.z + dz } : pivot;
+}
+// Called after every edit, so undo and redo take the pivot back and forth as well.
+export function followPivot() {
+  if (state.pivot && standing.length)
+    state.pivot = pivotMoved(
+      standing,
+      standing.map((b) => brickOf(b.id)),
+    );
 }
 export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // Selects these pieces, each with the whole of its topmost group. `exact` takes just these, as the hierarchy panel picks

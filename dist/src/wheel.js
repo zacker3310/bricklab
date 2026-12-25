@@ -57,7 +57,7 @@ export function wheelCentre(x, y, radius, w, h, margin = 8) {
   return { x: clamp(x, w), y: clamp(y, h) };
 }
 // The sticky modes that are not an action of the wheel: a tool that waits for a press, which then goes to it alone.
-const WAITING = ['regroup'];
+const WAITING = ['lasso', 'pivot', 'regroup'];
 export const armed = (sticky) => WAITING.includes(sticky?.id);
 // What a sticky mode is called in its chip, e.g. "Painting Coral".
 export function stickyLabel(sticky) {
@@ -71,6 +71,8 @@ export function stickyLabel(sticky) {
     delete: 'Deleting',
     move: 'Moving',
     use: 'Picking up',
+    lasso: 'Drawing a loop',
+    pivot: 'Placing the pivot',
     regroup: 'Moving to a group',
   }[sticky.id];
 }

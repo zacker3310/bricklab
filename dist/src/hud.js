@@ -7,7 +7,7 @@ import { desktop } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
-import { editBar, editPill, outlinePanel, treeShown } from './hud/edit.js';
+import { editBar, editPill, lassoLine, outlinePanel, treeShown } from './hud/edit.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
 // display list out of bricks in 3D; this class only decides what goes where, what is hovered, pressed or focused.
@@ -62,6 +62,7 @@ export class HUD {
       over = touch && (sheet || s.menu),
       chip = s.sticky && !(s.sticky.id === 'regroup' && treeShown(s));
     if (chip && !s.modal && !over) stopChip(this, touch);
+    if (s.lasso) lassoLine(this);
     if (s.box)
       this.rr(
         Math.min(s.box.x0, s.box.x1),

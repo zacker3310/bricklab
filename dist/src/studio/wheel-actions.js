@@ -6,6 +6,7 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
+import { dropLasso } from './lasso.js';
 import { withFallen } from './transform.js';
 
 // The piece wheel. It opens on a piece and follows it on screen; `flick` is the press point when it was opened by
@@ -41,8 +42,13 @@ export function followWheel() {
 }
 export function stopSticky() {
   const waited = armed(state.sticky);
+  dropLasso();
   state.sticky = null;
-  if (waited) showSelection();
+  // What the tool asked for is no longer wanted.
+  if (waited) {
+    state.toast = null;
+    showSelection();
+  }
   hud.dirty = true;
 }
 // Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.

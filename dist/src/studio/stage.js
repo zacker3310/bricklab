@@ -45,6 +45,10 @@ export function makeState() {
     picked: [],
     // The hierarchy panel: the ids of the open groups, and how many rows it is scrolled down.
     tree: { open: new Set(), at: 0 },
+    // The point that turns go about, as { x, z } in studs, or null for the middle of what is selected.
+    pivot: null,
+    // The loop being drawn with the lasso: see lasso.js.
+    lasso: null,
     // Whether the edit tools stand in place of the Move bar on a touch screen.
     tools: false,
     visOff: new Set(),

@@ -1,7 +1,7 @@
 // The tools for editing by structure and shape: the hierarchy panel, which stands in the catalog's place on the desktop
 // and comes up as a sheet on touch screens, and the edit tools of the touch layouts. These are plain functions that are
 // given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
-import { tree } from '../cad.js';
+import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { displayName } from '../shelf.js';
 import { C, plural } from './theme.js';
@@ -234,7 +234,35 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
 // --- The edit tools ---
 
 // The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
-export const editTools = (s) => [['edit:tree', 'Pieces', { aria: 'Pieces and groups (G)', active: treeShown(s) }]];
+export const editTools = (s) => [
+  ['edit:lasso', 'Lasso', { aria: 'Select by drawing a loop (J)', active: s.sticky?.id === 'lasso' }],
+  [
+    'edit:pivot',
+    s.pivot ? 'Clear pivot' : 'Pivot',
+    {
+      aria: s.pivot ? 'Clear the pivot (N)' : 'Set the point that turns go about (N)',
+      active: s.sticky?.id === 'pivot' || !!s.pivot,
+    },
+  ],
+  ['edit:tree', 'Pieces', { aria: 'Pieces and groups (G)', active: treeShown(s) }],
+];
+// The loop of the lasso as it is drawn: dots along the line, further apart the longer it is, and faint ones along the way
+// back to where it began, which is how it will be closed.
+export function lassoLine(hud) {
+  const { path } = hud.s.lasso,
+    line = thin(path),
+    long = line.reduce((sum, p, i) => (i ? sum + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0), 0),
+    dots = thin(path, Math.max(10, long / 150)),
+    dot = ({ x, y }, color, size) =>
+      hud.rr(x - size / 2, y - size / 2, size, size, size / 2, color, null, { role: 'card' }),
+    from = dots.at(-1),
+    { x, y } = dots[0],
+    back = Math.hypot(x - from.x, y - from.y),
+    n = Math.min(40, Math.floor(back / 14));
+  for (const p of dots) dot(p, C.yellow, 6);
+  for (let i = 1; i < n; i++)
+    dot({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n }, '#c9d3da', 4);
+}
 export function editRow(hud) {
   const tools = editTools(hud.s),
     bw = 60,
@@ -260,9 +288,9 @@ export function editPill(hud) {
 export function editBar(hud) {
   const { s } = hud,
     tools = [
-      ['edit:tree', 'Pieces', { aria: 'Pieces and groups' }],
+      ...editTools(s),
       groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
-      ['edit:more', 'Back', { active: true, aria: 'Close the edit tools' }],
+      ['edit:more', 'Back', { aria: 'Close the edit tools' }],
     ],
     land = hud.mode === 'landscape',
     from = land ? hud.safe.l + 90 : 8,

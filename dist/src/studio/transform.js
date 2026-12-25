@@ -30,7 +30,7 @@ function edit(ops, label, coalesce = null) {
   clickSound();
   return true;
 }
-function need() {
+export function need() {
   const list = selBricks();
   if (!list.length) {
     toast('Select some pieces with the Move tool first');
@@ -176,7 +176,7 @@ export function transformAction(how) {
   if (verb === 'nudge') nudge(a, +b);
   else if (verb === 'rotate') {
     const list = need();
-    if (list) edit({ update: rotated(list) }, `Turn ${plural(list.length)}`);
+    if (list) edit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();

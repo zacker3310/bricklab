@@ -8,7 +8,7 @@ import { missingParts } from '../exchange.js';
 import { model, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, showSelection } from './selection.js';
+import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { closeSteps } from './steps-view.js';
 import { ignoreId } from './aim.js';
 import { endDrag } from './drag.js';
@@ -41,6 +41,7 @@ export function watchModel() {
     // The dialog that says which pieces an LDraw file would leave out has nothing to say once they are gone.
     if (state.modal === 'missing' && !missingParts(model.bricks).length) state.modal = 'export';
     const live = (id) => !!brickOf(id);
+    followPivot();
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
     showSelection();

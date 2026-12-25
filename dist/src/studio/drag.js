@@ -1,9 +1,10 @@
 // Drags with the Move tool: the gizmo's handles and the selection box.
 import { UNIT } from '../model.js';
-import { boxOf, moved, rotated, axisParam } from '../cad.js';
+import { moved, rotated, axisParam } from '../cad.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { addSel, showSelection, selBricks } from './selection.js';
+import { addSel, gizmoPoint, pivotMoved, showSelection, selBricks } from './selection.js';
+import { middlesOnScreen } from './lasso.js';
 import { plural } from './transform.js';
 import { clickWorld } from './build-tool.js';
 
@@ -22,8 +23,7 @@ function dragPoint(handle, ray, o) {
 }
 export function startDrag(handle, e) {
   const list = selBricks(),
-    b = boxOf(list),
-    o = { x: (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: (b.z + b.z2) / 2 };
+    o = gizmoPoint(list);
   world.controls.enabled = false;
   world.gizmoActive(handle);
   state.drag = {
@@ -82,7 +82,7 @@ export function moveDrag(e) {
     if (turns) {
       let list = d.list;
       for (let i = 0; i < turns; i++) {
-        const step = rotated(list);
+        const step = rotated(list, state.pivot);
         list = list.map((b, j) => ({ ...b, ...step[j].patch }));
       }
       patches = list.map((b) => ({ id: b.id, patch: { x: b.x, z: b.z, r: b.r } }));
@@ -104,8 +104,10 @@ export function moveDrag(e) {
   world.outlineWarn = !!err;
   world.setOverrides(new Map((patches || []).map((p) => [p.id, p.patch])));
   world.select(state.sel, !!err);
-  const shown = boxOf(d.list.map((b) => ({ ...b, ...patches?.find((p) => p.id === b.id)?.patch })));
-  world.gizmo({ x: (shown.x + shown.x2) / 2, y: ((shown.y + shown.y2) / 2) * UNIT, z: (shown.z + shown.z2) / 2 });
+  // Turned about a pivot the pieces go round the handles, and otherwise they take the handles along.
+  const patched = new Map((patches || []).map((p) => [p.id, p.patch])),
+    shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
+  world.gizmo(gizmoPoint(shown, d.handle === 'ring' ? state.pivot : pivotMoved(d.list, shown)));
   hud.dirty = true;
 }
 export function endDrag(commit) {
@@ -143,12 +145,9 @@ export function endBox() {
     clickWorld(box.x0, box.y0, false, { add: true });
     return;
   }
-  const inside = [];
-  for (const b of model.bricks) {
-    if (state.visOff.has(b.id)) continue;
-    const q = boxOf([b]),
-      p = world.project((q.x + q.x2) / 2, ((q.y + q.y2) / 2) * UNIT, (q.z + q.z2) / 2);
-    if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) inside.push(b.id);
-  }
-  addSel(inside);
+  addSel(
+    middlesOnScreen()
+      .filter((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)
+      .map((p) => p.id),
+  );
 }

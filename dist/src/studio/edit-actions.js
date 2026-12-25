@@ -5,18 +5,20 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
+import { SIZE } from '../model.js';
+import { pivotAt } from '../cad.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
 import { rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, setSel, showSelection } from './selection.js';
+import { carry, gizmoPoint, setSel, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
-import { plural } from './transform.js';
+import { need, plural } from './transform.js';
 import { action } from './actions.js';
 import { focusOn } from './keyboard.js';
 
@@ -25,6 +27,9 @@ const units = () => unitsOf(model, { sel: state.sel, exact: state.exact, picked:
 // Does what a control or a command of these tools asks for, and answers whether the id was one of those.
 export function editAction(id, { add = false } = {}) {
   if (id === 'edit:tree' || id === 'tree:close') toggleTree();
+  else if (id === 'edit:lasso') startLoops();
+  else if (id === 'edit:pivot') togglePivot();
+  else if (id === 'edit:pivot:at') typePivot();
   else if (id === 'edit:more') state.tools = !state.tools;
   else if (id.startsWith('tree:pick:')) pick(id.slice(10), add);
   else if (id.startsWith('tree:fold:')) fold(id.slice(10));
@@ -41,12 +46,72 @@ function arm(id) {
   closeWheel();
   carry(null);
   setAim(null);
+  // On a touch screen the list of groups lies over the build.
+  if (id !== 'regroup' && hud.mode !== 'desktop') state.sheet = false;
+  state.menu = false;
   state.sticky = { id };
   showSelection();
 }
+// The desktop says what to do in its hint line. The touch layouts have none.
+function say(words) {
+  if (hud.mode !== 'desktop') toast(words);
+}
+function startLoops() {
+  if (state.sticky?.id === 'lasso') {
+    stopSticky();
+    return;
+  }
+  arm('lasso');
+  say('Draw around the pieces');
+}
+// --- The pivot ---
+
+function setPivot(pivot) {
+  state.pivot = pivot;
+  showSelection();
+}
+function togglePivot() {
+  if (state.sticky?.id === 'pivot') stopSticky();
+  else if (state.pivot) {
+    setPivot(null);
+    toast('Pivot cleared. Pieces turn in place again.');
+  } else if (need()) {
+    arm('pivot');
+    say('Tap the point to turn about');
+  }
+}
+async function typePivot() {
+  const list = need();
+  if (!list) return;
+  const now = state.pivot ?? pivotAt(gizmoPoint(list)),
+    read = ({ x, z }) => ({ x: Number(x.trim() || NaN), z: Number(z.trim() || NaN) }),
+    values = await askFields(
+      'Pivot',
+      [
+        { name: 'x', label: 'X (studs)', value: now.x },
+        { name: 'z', label: 'Z (studs)', value: now.z },
+      ],
+      (typed) => {
+        const p = read(typed),
+          fit = pivotAt(p);
+        if (![p.x, p.z].every((v) => Math.abs(v) <= SIZE / 2)) return `Numbers from -${SIZE / 2} to ${SIZE / 2}`;
+        return fit.x === p.x && fit.z === p.z ? null : 'Both whole or both a half: 2 and 3, or 2.5 and 3.5';
+      },
+    );
+  if (!values) return;
+  if (state.tool !== 'transform') action('tool:transform');
+  setPivot(read(values));
+}
 // A press on the build while a tool waits for one.
 export function pressArmed(x, y) {
-  const id = world.hit(x, y)?.id;
+  const hit = world.hit(x, y),
+    id = hit?.id;
+  if (state.sticky.id === 'pivot' && hit) {
+    state.pivot = pivotAt(hit.point);
+    stopSticky();
+    toast('Pieces now turn about this point');
+    return;
+  }
   if (state.sticky.id === 'regroup' && id) {
     const group = model.rootOf(model.piece(id));
     if (group) regroup(group.id);
@@ -57,6 +122,7 @@ export function pressArmed(x, y) {
 export function forgetEdits() {
   state.tree = { open: new Set(), at: 0 };
   state.picked = [];
+  state.pivot = null;
   if (armed(state.sticky)) stopSticky();
 }
 

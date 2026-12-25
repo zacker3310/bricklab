@@ -1,5 +1,6 @@
 // The edit tools on a phone, upright and on its side: the hierarchy panel as a sheet, and the way to it.
 import { expect, COLOR } from './support/studio.js';
+import { gesture } from './support/move.js';
 import {
   test,
   build,
@@ -43,6 +44,9 @@ const LONG = {
 };
 const rows = (d) => d.tree.rows.map((row) => row.name);
 const controls = (d) => d.zones.filter((zone) => !['sheet:close', 'tree:panel', 'tree:list'].includes(zone.id));
+
+// One finger along a path, from its first point to its last.
+const draw = (studio, path) => gesture(studio, [...path.flatMap((p, i) => [[i * 60, p]]), [path.length * 60]]);
 
 // Opens the panel the way a thumb does: the Move tool, Edit tools, Groups.
 async function openGroups(studio) {
@@ -107,6 +111,83 @@ test('a finger drags the list, a flick glides on, and it rests on whole rows', a
   expect(smallTargets(controls(d))).toEqual([]);
 });
 
+test('a finger draws a loop, two fingers move the view meanwhile, and each loop adds', async ({ studio }) => {
+  await studio.open({ project: HOUSE });
+  await studio.tap('tool:transform');
+  await studio.tap('edit:more');
+  await studio.tap('edit:lasso');
+  let d = await view(studio);
+  expect(d.lasso).toBe('armed');
+  expect(smallTargets(controls(d))).toEqual([]);
+  const { camera } = d;
+  const middle = (x, z) => studio.screen(x, 1.5, z);
+  const loop = async (x, z, r = 22) => {
+    const { x: cx, y: cy } = await middle(x, z);
+    return [
+      { x: cx - r, y: cy - r },
+      { x: cx + r, y: cy - r },
+      { x: cx + r, y: cy + r },
+      { x: cx - r, y: cy + r },
+      { x: cx - r, y: cy - r + 5 },
+    ];
+  };
+  await draw(studio, await loop(9, -3));
+  d = await viewWhen(studio, (d) => d.sel.length, 'the loop to take the loose piece');
+  expect(d.sel).toEqual(['loose']);
+  expect(d.camera, 'one finger draws and does not turn the view').toEqual(camera);
+  await draw(studio, await loop(5, 9));
+  d = await viewWhen(studio, (d) => d.sel.length > 1, 'the second loop to add the car');
+  expect(d.sel.toSorted()).toEqual(['axle', 'loose', 'wheel']);
+  // A tap is no loop.
+  const at = await middle(5, 9);
+  await studio.page.touchscreen.tap(at.x, at.y);
+  expect((await view(studio)).sel).toHaveLength(3);
+  // Two fingers pinch, and a loop that the first had begun is given up.
+  const { width, height } = studio.viewport(),
+    c = { x: width / 2, y: height * 0.45 };
+  await gesture(studio, [
+    [0, { x: c.x - 40, y: c.y }],
+    [60, { x: c.x - 40, y: c.y + 30 }],
+    [120, { x: c.x - 40, y: c.y + 30 }, { x: c.x + 40, y: c.y }],
+    ...[1, 2, 3, 4].map((i) => [120 + i * 60, { x: c.x - 40 - i * 10, y: c.y + 30 }, { x: c.x + 40 + i * 10, y: c.y }]),
+    [500],
+  ]);
+  await studio.settled();
+  d = await view(studio);
+  expect(d.camera).not.toEqual(camera);
+  expect(d.sel).toHaveLength(3);
+  expect(d.lasso).toBe('armed');
+  await studio.tap('sticky:stop');
+  d = await view(studio);
+  expect(d.lasso).toBeNull();
+  // One finger turns the view again.
+  const before = d.camera;
+  await swipe(studio, { x: c.x, y: c.y - 60 }, { x: c.x + 60, y: c.y - 60 });
+  await studio.settled();
+  d = await view(studio);
+  expect(d.camera.position).not.toEqual(before.position);
+  d.camera.target.forEach((v, i) => expect(v).toBeCloseTo(before.target[i], 5));
+});
+
+test('a tap sets the pivot, Turn goes about it, and its button clears it', async ({ studio }) => {
+  await studio.open({ project: HOUSE });
+  await openGroups(studio);
+  await studio.tap('tree:pick:loose:');
+  await studio.tap('sheet:handle');
+  await studio.tap('edit:pivot');
+  let d = await view(studio);
+  expect(d.sticky).toEqual({ id: 'pivot' });
+  await studio.tapWorld(6, 0, -2);
+  d = await viewWhen(studio, (d) => d.pivot, 'the tap to set the pivot');
+  expect(d.pivot).toEqual({ x: 6, z: -2 });
+  await studio.tap('rotate');
+  d = await view(studio);
+  // (8, -4) to (10, -2) about (6, -2).
+  expect(d.project.bricks.find((b) => b.id === 'loose')).toMatchObject({ x: 4, z: -6, r: 1 });
+  await studio.tap('edit:pivot');
+  expect((await view(studio)).pivot).toBeNull();
+});
+
 test('the list and the edit tools fit every screen, with nothing smaller than a fingertip', async ({ studio }) => {
   await studio.open({ project: LONG });
   const wrong = [];
@@ -125,6 +206,9 @@ test('the list and the edit tools fit every screen, with nothing smaller than a 
     await look('nothing selected');
     await studio.tap('edit:more');
     await look('edit tools');
+    await studio.tap('edit:lasso');
+    await look('the lasso');
+    await studio.tap('sticky:stop');
     await studio.tap('edit:tree');
     await look('groups');
     await studio.tap('tree:pick:group:g0');

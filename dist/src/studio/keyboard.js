@@ -230,6 +230,8 @@ export function bindKeyboard() {
       f: 'home',
       h: 'help',
       g: 'edit:tree',
+      j: 'edit:lasso',
+      n: 'edit:pivot',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
