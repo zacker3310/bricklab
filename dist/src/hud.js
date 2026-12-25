@@ -23,6 +23,8 @@ export class HUD {
     this.focus = -1;
     this.dirty = true;
     this.version = 0;
+    // The page of the catalog that was laid out last, and how many there are.
+    this.catalogPage = { page: 0, pages: 1 };
     this.ctx = document.createElement('canvas').getContext('2d');
     this.resize();
   }
@@ -41,9 +43,10 @@ export class HUD {
       .find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h && (!z.contains || z.contains(x, y)));
   }
   // Which layout fits the window: the desktop studio, or a phone layout (portrait with a dock, landscape with a rail). A
-  // screen that is worked with a finger gets a phone layout at any size, because the desktop's controls are too small.
+  // screen that is worked with a finger gets a phone layout at any size, because the desktop's controls are too small. In a
+  // window under 560 px high the desktop's catalog has no room for a row of pieces.
   layoutMode() {
-    if (!this.coarse && this.w >= 760 && this.h >= 520) return 'desktop';
+    if (!this.coarse && this.w >= 760 && this.h >= 560) return 'desktop';
     return this.w > this.h ? 'landscape' : 'portrait';
   }
   // Rebuilds the display list when something changed; `version` tells the renderer there is a new list to build.

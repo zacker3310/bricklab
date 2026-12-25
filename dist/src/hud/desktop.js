@@ -1,10 +1,12 @@
 // The desktop layout: everything that stays on screen in a window wide and tall enough for it. Its function runs as a
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
-import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
+import { COLORS, part, fullName } from '../model.js';
+import { panelLayout } from '../catalog.js';
 import { shortcut } from '../commands.js';
 import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
+import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 import { editRow, outlinePanel, treeShown } from './edit.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
@@ -46,80 +48,50 @@ export function desktop() {
   else catalog.call(this);
   controls.call(this);
 }
-// The pieces and the colours, down the left.
+// The pieces and the colours, down the left. panelLayout() says where everything goes.
 function catalog() {
   const s = this.s,
-    h = this.h;
-  const left = 20,
-    top = 90,
-    pw = 236,
-    ph = Math.min(640, h - 200);
-  this.rr(left, top, pw, ph, 16, '#172330f2');
-  this.text('PIECES', left + 16, top + 24, 12, C.muted, 700);
-  this.text(
-    `${PARTS.filter((p) => p.group === s.category).length} shapes`,
-    left + pw - 16,
-    top + 24,
-    12,
-    C.muted,
-    400,
-    'right',
-  );
-  // Eight tabs wrap onto two rows of four.
-  const gw = (pw - 24) / 4;
-  GROUPS.forEach((g, i) =>
-    this.button('category:' + g, g, left + 12 + (i % 4) * gw, top + 44 + Math.floor(i / 4) * 34, gw - 3, 30, {
-      active: s.category === g,
-      small: true,
+    pieces = piecesOf(s),
+    layout = panelLayout({
+      h: this.h,
+      tabs: TABS().length,
+      pieces: pieces.length,
+      colours: COLORS.length,
+      lines: linesOf(pieces),
     }),
-  );
-  // Three columns, up to four rows, sized to the space above the colour swatches.
-  const ps = PARTS.filter((p) => p.group === s.category),
-    gridTop = top + 122,
-    cw = (pw - 24) / 3,
-    step = Math.min(84, (ph - 319) / 4);
-  ps.forEach((p, i) => {
-    const x = left + 12 + (i % 3) * cw,
-      y = gridTop + Math.floor(i / 3) * step,
-      on = s.part === p.id,
-      id = 'part:' + p.id;
-    this.rr(x, y, cw - 5, step - 6, 10, on ? '#374238' : '#22313e', on ? C.yellow : C.line, { role: 'card', id });
-    this.piece(
-      p,
-      x + (cw - 5) / 2,
-      y + (step - 6) * 0.28,
-      Math.min(14, 36 / (p.w + p.d)) * Math.min(1, (step - 6) / 78),
-      s.color,
-    );
-    this.label(
-      p.name,
-      x + (cw - 5) / 2,
-      y + step - (p.name.includes(',') ? 30 : 20),
-      cw - 11,
-      11,
-      on ? C.yellow : C.text,
-    );
-    this.zones.push({ id, label: fullName(p), x, y, w: cw - 5, h: step - 6 });
+    { panel, headings, selected } = layout,
+    open = openPage(this, layout, pieces),
+    middle = (box) => box.y + box.h / 2,
+    end = (box) => box.x + box.w;
+  this.rr(panel.x, panel.y, panel.w, panel.h, 16, '#172330f2');
+  this.text('PIECES', headings.pieces.x, middle(headings.pieces), 12, C.muted, 700);
+  this.button('pieces', 'Search pieces', end(headings.pieces) - 106, headings.pieces.y, 110, headings.pieces.h, {
+    small: true,
   });
-  const cy = top + ph - 181;
-  this.text('COLOUR', left + 16, cy, 12, C.muted, 700);
-  this.text(COLORS.find((v) => v[1] === s.color)?.[0] || '', left + pw - 16, cy, 12, C.text, 500, 'right');
-  COLORS.forEach(([name, col], i) =>
-    this.swatch(
-      'color:' + col,
-      name,
-      col,
-      left + 16 + (i % 6) * 35,
-      cy + 20 + Math.floor(i / 6) * 38,
-      29,
-      29,
-      s.color === col,
-    ),
-  );
-  this.text('SELECTED PIECE', left + 16, cy + 114, 11, C.muted, 600);
+  tabs(this, layout.tabs, open);
+  tiles(this, pieces, layout, open, {
+    most: 14,
+    wide: 36,
+    down: 0.28,
+    size: 11,
+    foot: 14,
+    round: 10,
+    line: C.line,
+    edge: 6,
+  });
+  if (headings.colours) {
+    const line = middle(headings.colours),
+      name = COLORS.find((v) => v[1] === s.color)?.[0] || '';
+    this.text('COLOUR', headings.colours.x, line, 12, C.muted, 700);
+    this.text(name, end(headings.colours), line, 12, C.text, 500, 'right');
+  }
+  colours(this, layout.colours, open);
+  turners(this, layout);
+  this.text('SELECTED PIECE', headings.selected.x, middle(headings.selected), 11, C.muted, 600);
   const name = fullName(part(s.part));
-  this.text(name, left + 16, cy + 138, this.fit(name, pw - 80, 16, 600), C.text, 600);
-  this.text(`${s.rotation * 90}°`, left + pw - 16, cy + 138, 13, C.yellow, 600, 'right');
+  this.text(name, selected.x, middle(selected), this.fit(name, selected.w - 38, 16, 600), C.text, 600);
+  this.text(`${s.rotation * 90}°`, end(headings.selected), middle(headings.selected), 13, C.yellow, 600, 'right');
+  star(this, { ...selected, x: end(selected) - selected.h, w: selected.h });
 }
 // The view controls on the right, and the tools and the status along the bottom.
 function controls() {

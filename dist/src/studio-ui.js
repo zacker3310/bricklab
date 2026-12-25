@@ -244,6 +244,13 @@ const ICONS = {
     [2, -3],
   ],
 };
+// A star with five points, as an outline and filled.
+const STAR = Array.from({ length: 11 }, (_, i) => {
+  const turn = (i * Math.PI) / 5,
+    r = i % 2 ? 4 : 9.5;
+  return [Math.sin(turn) * r, 0.6 - Math.cos(turn) * r];
+});
+ICONS.star = ICONS.starred = STAR;
 // Paints a line icon centred on (0,0) of a 24px box into ctx.
 function drawIcon(c, type, color) {
   c.strokeStyle = color;
@@ -256,6 +263,7 @@ function drawIcon(c, type, color) {
     c.beginPath();
     c.moveTo(...p[0]);
     for (const pt of p.slice(1)) c.lineTo(...pt);
+    if (type === 'starred') c.fill();
     c.stroke();
   }
   if (type === 'rotate') {

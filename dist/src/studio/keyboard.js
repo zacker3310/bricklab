@@ -241,6 +241,12 @@ export function bindKeyboard() {
         return;
       }
     }
+    // By the sign and not by its place: some keyboards need Shift and a digit for it, and those digits pick from the wheel.
+    if (e.key === '/' && !w && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      action('pieces');
+      return;
+    }
     const slotKey = SLOTS.find((s) => s.key === key)?.id || (key === 'delete' || key === 'backspace' ? 'delete' : null);
     if (w && slotKey) {
       e.preventDefault();

@@ -140,17 +140,31 @@ export function matches(commands, query) {
     return words.every((w) => hay.includes(w));
   });
 }
-export function openPalette(commands, run) {
+// It lists other things as well: `placeholder` stands in its empty box, `label` is what a screen reader calls it, `none` is
+// the line for when nothing matches, and `find` answers a query with a list like `commands`.
+export function openPalette(
+  commands,
+  run,
+  {
+    placeholder = 'Type a command',
+    label = 'Search commands',
+    none = 'No command matches that',
+    find = (query) => matches(commands, query),
+  } = {},
+) {
   // One that has closed stays on the page until the browser says so, and is no reason to keep the next one shut.
   const last = document.querySelector('dialog.bl-palette');
   if (last?.open) return;
   last?.remove();
-  const input = el('input', { placeholder: 'Type a command', autocomplete: 'off', spellcheck: false }),
+  const input = el('input', { placeholder, autocomplete: 'off', spellcheck: false }),
     list = el('ul', { role: 'listbox', id: 'bl-commands' }),
-    dialog = el('dialog', { className: 'bl-dialog bl-palette' }, input, list);
+    // There from the start, so that a screen reader hears the line come.
+    empty = el('p', { role: 'status' }),
+    dialog = el('dialog', { className: 'bl-dialog bl-palette' }, input, list, empty);
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-controls', 'bl-commands');
-  input.setAttribute('aria-label', 'Search commands');
+  input.setAttribute('aria-expanded', 'true');
+  for (const part of [input, list]) part.setAttribute('aria-label', label);
   let shown = commands,
     at = 0;
   const draw = () => {
@@ -167,6 +181,7 @@ export function openPalette(commands, run) {
         return item;
       }),
     );
+    empty.textContent = shown.length ? '' : none;
     input.setAttribute('aria-activedescendant', shown.length ? 'bl-c' + at : '');
     list.children[at]?.scrollIntoView({ block: 'nearest' });
   };
@@ -175,12 +190,19 @@ export function openPalette(commands, run) {
     run(c.id);
   };
   input.addEventListener('input', () => {
-    shown = matches(commands, input.value);
+    shown = find(input.value);
     at = 0;
     draw();
   });
+  // The key that opened this may still be down. It repeats into the box, and an Enter would pick from the list.
+  let opening = window.event?.type === 'keydown';
   dialog.addEventListener('keydown', (e) => {
     e.stopPropagation();
+    if (opening && e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    opening = false;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (shown.length) {
