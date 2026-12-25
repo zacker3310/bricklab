@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Model, PARTS, COLORS, bounds, sideFaces, UNIT } from '../dist/src/model.js';
 import {
   STUD_MM,
@@ -15,7 +17,11 @@ import {
   pickHandle,
   parseNumber,
   mirrorTurn,
+  thin,
+  lassoPick,
+  pivotAt,
 } from '../dist/src/cad.js';
+import * as shipped from './oracle/cad.js';
 const c = COLORS[0][1],
   at = (part, x, y, z, r = 0, id = part + x + y + z) => ({ id, part, x, y, z, r, color: c });
 const apply = (list, patches) => list.map((b) => ({ ...b, ...patches.find((p) => p.id === b.id)?.patch }));
@@ -176,4 +182,203 @@ test('parseNumber: absolute, relative and units, and it refuses what the lattice
   assert.throws(() => n('5mm'), /whole/);
   assert.throws(() => n('abc'), /number/);
   assert.throws(() => n(''), /number/);
+});
+// A small seeded generator, so a failure can be run again from the seed in its message.
+const seeded = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const pick = (rand, list) => list[Math.floor(rand() * list.length)];
+const whole = (rand, from, to) => from + Math.floor(rand() * (to - from + 1));
+const randomList = (rand, n) =>
+  Array.from({ length: n }, (_, i) =>
+    Object.freeze(
+      at(
+        pick(rand, PARTS).id,
+        whole(rand, -16, 15),
+        whole(rand, 0, 90),
+        whole(rand, -16, 15),
+        whole(rand, 0, 3),
+        'p' + i,
+      ),
+    ),
+  );
+test('the oracle is the shipped cad.js byte for byte, but for where it imports the model from', () => {
+  const kept = readFileSync(new URL('./oracle/cad.js', import.meta.url), 'utf8'),
+    there = "from '../../dist/src/model.js';";
+  assert.equal(kept.split(there).length, 2, 'the import line appears once');
+  assert.equal(
+    createHash('sha256').update(kept.replace(there, "from './model.js';")).digest('hex'),
+    '571a8c79ef9adcb958d49357f9f4b05e8dfa35bd4532b667d3e521111ae57273',
+  );
+});
+test('without a pivot, turning, flipping and mirroring answer as the shipped cad.js does, over random lists', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const rand = seeded(seed),
+      list = randomList(rand, whole(rand, 0, 12)),
+      plane = whole(rand, -16, 16) / 2;
+    assert.deepEqual(rotated(list), shipped.rotated(list), 'seed ' + seed);
+    assert.deepEqual(rotated(list, null), shipped.rotated(list), 'seed ' + seed);
+    assert.deepEqual(rotated(list, undefined), shipped.rotated(list), 'seed ' + seed);
+    for (const axis of ['x', 'z']) {
+      assert.deepEqual(mirrored(list, axis), shipped.mirrored(list, axis), 'flip, seed ' + seed);
+      assert.deepEqual(
+        mirrored(list, axis, { plane }),
+        shipped.mirrored(list, axis, { plane }),
+        'mirror, seed ' + seed,
+      );
+    }
+  }
+});
+test('a pivot is the nearest stud corner or stud middle', () => {
+  assert.deepEqual(pivotAt({ x: 2.1, z: 3.9 }), { x: 2, z: 4 });
+  assert.deepEqual(pivotAt({ x: 2.45, z: 3.55 }), { x: 2.5, z: 3.5 });
+  assert.deepEqual(pivotAt({ x: -0.4, z: -0.6 }), { x: -0.5, z: -0.5 });
+  assert.deepEqual(pivotAt({ x: 5.01, z: 1.53 }), { x: 5, z: 2 }, 'the middle of a stud edge is neither');
+  // deepEqual here tells 0 from -0, which would reach a piece's position.
+  assert.deepEqual(pivotAt({ x: -0.1, z: -0.1 }), { x: 0, z: 0 });
+  assert.deepEqual(pivotAt({ x: 1.9, y: 7, z: 0 }), { x: 2, z: 0 }, 'height does not matter');
+  const rand = seeded(5);
+  for (let i = 0; i < 500; i++) {
+    const p = { x: rand() * 40 - 20, z: rand() * 40 - 20 },
+      got = pivotAt(p),
+      far = (q) => Math.hypot(q.x - p.x, q.z - p.z);
+    let best = Infinity;
+    for (let x = -21; x <= 21; x++)
+      for (let z = -21; z <= 21; z++) best = Math.min(best, far({ x, z }), far({ x: x + 0.5, z: z + 0.5 }));
+    assert.ok(Math.abs(far(got) - best) < 1e-9, JSON.stringify(p));
+    assert.equal(Number.isInteger(got.x), Number.isInteger(got.z), 'a corner or a middle, not the middle of an edge');
+  }
+});
+test('a turn about a pivot carries the group round that point, the way the gizmo turns', () => {
+  const list = [at('b14', 2, 0, 0, 0, 'a')];
+  assert.deepEqual(rotated(list, { x: 0, z: 0 }), [{ id: 'a', patch: { x: 0, z: -6, r: 1 } }]);
+  // About the middle of its own first stud, that stud stays where it is.
+  assert.deepEqual(rotated(list, { x: 2.5, z: 0.5 }), [{ id: 'a', patch: { x: 2, z: -3, r: 1 } }]);
+});
+test('four turns about a pivot come home through the model, and every one is accepted and undone', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rand = seeded(seed),
+      m = new Model(),
+      pivot = pivotAt({ x: rand() * 6 - 3, z: rand() * 6 - 3 });
+    for (let i = 0; i < 12; i++)
+      m.add({
+        ...at(pick(rand, PARTS).id, whole(rand, -6, 1), whole(rand, 0, 4) * 3, whole(rand, -6, 1), whole(rand, 0, 3)),
+      });
+    const start = JSON.stringify(m.bricks);
+    for (let i = 0; i < 4; i++) {
+      const before = JSON.stringify(m.bricks);
+      assert.equal(m.batch({ update: rotated(m.bricks, pivot) }), null, `seed ${seed} turn ${i}`);
+      const after = JSON.stringify(m.bricks);
+      assert.notEqual(after, before);
+      m.undo();
+      assert.equal(JSON.stringify(m.bricks), before);
+      m.redo();
+      assert.equal(JSON.stringify(m.bricks), after);
+    }
+    assert.equal(JSON.stringify(m.bricks), start, 'seed ' + seed);
+  }
+});
+test('a turn about a pivot that leaves the plate or meets a piece is refused whole', () => {
+  const m = new Model();
+  m.addMany([at('b14', 10, 0, 0), at('b24', 0, 0, -14)]);
+  const before = JSON.stringify(m.bricks);
+  assert.equal(m.batch({ update: rotated([m.bricks[0]], { x: 0, z: 0 }) }), 'Space is occupied');
+  assert.equal(m.batch({ update: rotated([m.bricks[0]], { x: -6, z: 0 }) }), 'Outside the build plate');
+  assert.equal(JSON.stringify(m.bricks), before);
+});
+const p2 = (x, y) => ({ x, y }),
+  SQUARE = [p2(0, 0), p2(100, 0), p2(100, 100), p2(0, 100)];
+test('a lasso picks the points inside its loop, in the order they were given', () => {
+  const points = [
+    { id: 'in', x: 50, y: 50 },
+    { id: 'right', x: 150, y: 50 },
+    { id: 'corner', x: 2, y: 98 },
+    { id: 'above', x: 50, y: -1 },
+  ];
+  assert.deepEqual(lassoPick(points, SQUARE), ['in', 'corner']);
+  assert.deepEqual(lassoPick(points, [...SQUARE].reverse()), ['in', 'corner'], 'drawn the other way round');
+  for (let i = 1; i < 4; i++)
+    assert.deepEqual(lassoPick(points, [...SQUARE.slice(i), ...SQUARE.slice(0, i)]), ['in', 'corner'], 'begun at ' + i);
+  assert.deepEqual(lassoPick([], SQUARE), []);
+});
+test('a lasso follows a hollow in its loop, and a part it goes round twice is outside', () => {
+  const horseshoe = [p2(0, 0), p2(90, 0), p2(90, 90), p2(60, 90), p2(60, 30), p2(30, 30), p2(30, 90), p2(0, 90)];
+  assert.deepEqual(
+    lassoPick(
+      [
+        { id: 'left arm', x: 15, y: 80 },
+        { id: 'hollow', x: 45, y: 80 },
+        { id: 'right arm', x: 75, y: 80 },
+        { id: 'bridge', x: 45, y: 15 },
+      ],
+      horseshoe,
+    ),
+    ['left arm', 'right arm', 'bridge'],
+  );
+  // A five-pointed star drawn in one stroke crosses itself round its middle.
+  const star = [0, 2, 4, 1, 3].map((i) =>
+    p2(100 * Math.sin((i * 2 * Math.PI) / 5), -100 * Math.cos((i * 2 * Math.PI) / 5)),
+  );
+  assert.deepEqual(
+    lassoPick(
+      [
+        { id: 'middle', x: 0, y: 0 },
+        { id: 'point', x: 0, y: -80 },
+      ],
+      star,
+    ),
+    ['point'],
+  );
+});
+test('three corners are enough for a lasso', () => {
+  const points = [
+    { id: 'in', x: 20, y: 20 },
+    { id: 'out', x: 80, y: 80 },
+  ];
+  assert.deepEqual(lassoPick(points, [p2(0, 0), p2(100, 0), p2(0, 100)]), ['in']);
+});
+test('fewer than three corners pick nothing', () => {
+  const points = [
+    { id: 'a', x: 0, y: 0 },
+    { id: 'b', x: 5, y: 5 },
+  ];
+  for (const loop of [[], [p2(0, 0)], [p2(0, 0), p2(10, 10)], [p2(5, 5), p2(5, 5), p2(5, 5)]])
+    assert.deepEqual(lassoPick(points, loop), []);
+  // The one line of a two-cornered loop is crossed there and back, and rounding can put the two crossings either side of a
+  // point that lies on it.
+  const [a, b] = [p2(0.1, 0.2), p2(7.3, 9.1)],
+    crossing = (from, to, y) => ((to.x - from.x) * (y - from.y)) / (to.y - from.y) + from.x;
+  let split = 0;
+  for (let y = 0.3; y < 9; y += 0.1) {
+    const x = Math.min(crossing(a, b, y), crossing(b, a, y));
+    if (x !== Math.max(crossing(a, b, y), crossing(b, a, y))) split++;
+    assert.deepEqual(lassoPick([{ id: 'on', x, y }], [a, b]), []);
+  }
+  assert.ok(split > 0);
+});
+test('thinning a path keeps its ends and drops points closer than the gap to the last one kept', () => {
+  const path = Array.from({ length: 101 }, (_, x) => p2(x, 0)),
+    before = JSON.stringify(path);
+  assert.deepEqual(
+    thin(path, 30).map((p) => p.x),
+    [0, 30, 60, 90, 100],
+  );
+  assert.deepEqual(
+    thin(path.slice(0, 14)).map((p) => p.x),
+    [0, 6, 12, 13],
+    'six pixels unless told otherwise',
+  );
+  assert.equal(JSON.stringify(path), before);
+  assert.deepEqual(thin([]), []);
+  assert.deepEqual(thin([p2(3, 4)]), [p2(3, 4)]);
+  assert.deepEqual(thin([p2(3, 4), p2(3, 4)]), [p2(3, 4)], 'a press that never moved is one point');
+  assert.deepEqual(thin([p2(0, 0), p2(1, 0), p2(2, 0)]), [p2(0, 0), p2(2, 0)]);
+});
+test('thinning measures the gap down the screen as well as across it', () => {
+  assert.deepEqual(thin([p2(0, 0), p2(0, 3), p2(0, 20), p2(0, 22)]), [p2(0, 0), p2(0, 20), p2(0, 22)]);
+  assert.deepEqual(thin([p2(0, 0), p2(3, 4), p2(4, 5)], 5), [p2(0, 0), p2(3, 4), p2(4, 5)]);
+  assert.deepEqual(thin([p2(0, 0), p2(4, 4)], 6), [p2(0, 0), p2(4, 4)]);
 });

@@ -129,6 +129,13 @@ latest text); each landing branch takes this file from it when its pull request 
   After it: cad-14 (`8d3419b`), then cad-10 when its fixer is done, then lane C.
 - **PR #11 merged** (cad-12, 0.12.7). **cad-14 is next** (`cad-14-land`, 0.12.8): the notes for its integration are done
   (file list, documents, a warning when the worker is given up). After it: cad-10, then lane C.
+- **PR #12: cad-14, 0.12.8**, CI running since 21:30. **cad-29 is reviewed, mended and rechecked**; `cad-29-land` holds it
+  as 0.12.9 on top of cad-14 (548 unit tests). Rulings are in its verify record. K2 must make `Model.batch` keep `locked`
+  and unknown fields on added pieces.
+- **cad-21 (keys) starts 21:36** from main `3c5f524`. **cad-23 (phone) waits for lane C to land**, both change
+  `phone.spec.js` and `phone-tools.spec.js`; then cad-22 and cad-24.
+- **PR #12 merged and live** (`71b09de`, 0.12.8, 21:41), production smoke passed. cad-29 goes up next (0.12.9), then cad-10,
+  whose lane has ended. cad-26's review got 35 changes past the harness; its fixer is at work.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
