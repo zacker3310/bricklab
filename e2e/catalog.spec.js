@@ -1,9 +1,20 @@
 // The catalog on the desktop: tabs, pages and colours for any number of groups, the search, and the pieces used
 // last and starred.
 import { expect, COLOR, Studio } from './support/studio.js';
-import { test, palette, commands, highlighted, inline, textSeen, textShown } from './support/panels.js';
+import {
+  test,
+  palette,
+  commands,
+  highlighted,
+  inline,
+  textSeen,
+  textShown,
+  fillForm,
+  applyForm,
+} from './support/panels.js';
 import { pick, place, tab } from './support/build.js';
 import { build, piece } from './support/phone.js';
+import { call, listenForTools } from './support/tools.js';
 import { growCatalog, keepShelf, kept, pagesFrom, partsShown, spoken } from './support/catalog.js';
 
 test.describe('any number of groups', () => {
@@ -301,14 +312,23 @@ test.describe('recent and starred', () => {
     studio,
     page,
   }) => {
+    await listenForTools(page);
     await studio.open({ project: build('One', [piece('one', 'p66', -3, 0, -3, COLOR.coral)]) });
     await studio.press('v');
     await studio.clickWorld(0, 0.4, 0);
     await studio.clickSlot('copy');
     await studio.clickWorld(10, 0, 10);
     await studio.until((d) => d.pieces === 2, 'the copy');
-    expect(await shelf(studio)).toEqual({ starred: [], recent: [], recentColours: [] });
     await studio.press('Escape');
+    const placed = { part: 'b11', x: -14, y: 0, z: -14, r: 0, color: COLOR.ocean };
+    expect(await call(studio, 'add_build_bricks', { bricks: [placed] })).toEqual({ pieces: 3 });
+    await studio.press('w');
+    await studio.clickWorld(10, 0.4, 10);
+    await studio.click('xf:array');
+    await fillForm(page, { count: '2', x: '0', y: '3' });
+    await applyForm(page);
+    await studio.until((d) => d.pieces === 4, 'the array');
+    expect(await shelf(studio)).toEqual({ starred: [], recent: [], recentColours: [] });
     await studio.press('v');
     await studio.clickWorld(0, 0.4, 0);
     await studio.clickSlot('paint');
