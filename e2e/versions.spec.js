@@ -48,6 +48,11 @@ async function openVersions(studio, id = 'plate') {
   await press(studio, `lib:more:${id}`);
   await press(studio, `lib:versions:${id}`);
 }
+// The studio's own Undo button. The one in a message has the same id and can be gone before it is pressed.
+async function undo(studio) {
+  await studio.until((d) => d.zones.filter(({ id }) => id === 'undo').length === 1, 'the message to go');
+  await press(studio, 'undo');
+}
 const reasons = (versions) => versions.map(({ reason }) => reason);
 async function fits(studio, page, name) {
   const { zones } = await studio.diag();
@@ -86,7 +91,7 @@ for (const { name, use } of DEVICES)
       await inLibrary(studio, page, house, HOUSE);
       const [kept] = versionsIn(await everything(page), house).filter(({ reason }) => reason === 'before-restore');
       expect(kept.doc).toEqual(worse);
-      await press(studio, 'undo');
+      await undo(studio);
       expect((await studio.diag()).project).toEqual(worse);
       await inLibrary(studio, page, house, worse);
       expect(namesIn(await everything(page))).toEqual(['Castle', 'House']);
@@ -192,9 +197,9 @@ test('4: restoring a version of another build opens it, and one opened as a copy
   const restored = await studio.until((d) => d.modal === null && d.project.name === 'Castle', 'Castle to be there');
   expect(restored.project).toEqual(build('Castle', 3));
   await inLibrary(studio, page, castle, build('Castle', 3));
-  await studio.click('undo');
+  await undo(studio);
   expect((await studio.diag()).project).toEqual(CASTLE);
-  await studio.click('undo');
+  await undo(studio);
   expect((await studio.diag()).project).toEqual(HOUSE);
   await inLibrary(studio, page, castle, CASTLE);
 
@@ -247,7 +252,7 @@ test('1: with no room for versions the build is saved all the same, and the stud
   await inLibrary(studio, page, house, doc);
   await says(studio, 'This device is out of room, so no version was kept just now. Your build is saved.');
   expect(versionsIn(await everything(page), house)).toEqual([]);
-  await studio.click('undo');
+  await undo(studio);
   await inLibrary(studio, page, house, HOUSE);
 });
 
