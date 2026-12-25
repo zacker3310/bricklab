@@ -82,7 +82,9 @@ Touch has no hover, so a finger places pieces in two taps: the first aims (the g
 
 Every build is saved on this device half a second after an edit, and when the page is left. It goes to two places: a copy of the build on the plate, under the same key and in the same form as every version since the first, and a library of named builds in the browser's database. Opening a starter or a file makes a new build; the one that was on the plate stays in the library, and Undo still goes back to it.
 
-**My builds** shows them all. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built, or keeps both versions.
+**My builds** shows them all. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built. If both were changed, the plate stays as it is and the other tab's copy is kept in the build's versions.
+
+**Versions** on a build's page lists what was kept of it: the build as you found it when you started, one about every ten minutes while it changes, one before each restore, and any you save yourself under a name. Named versions stay; of the others the last 20 do. Restore one as a single Undo step, or open it as a copy.
 
 An assistant can do the same through WebMCP:
 
@@ -92,7 +94,7 @@ An assistant can do the same through WebMCP:
 | `list_brick_builds`   | Lists the builds and the trash. With `id` it reads one without opening it                                                                                                                                                                 |
 | `edit_brick_library`  | `action`: open, new, rename, duplicate, delete, restore. Optional `id` (without it, the build on the plate; restore needs one), `name` (60 characters at most), `starter` (blank, studio, tower) and `dry_run`. It cannot delete for good |
 
-The first visit with this version takes the build of the earlier one into the library and leaves the old copy as it is, so going back to an earlier version loses nothing. A build this version cannot read is never written over: it is kept, and **Download the build that could not be opened** appears among the Commands. Two tabs keep two builds. Where the browser offers no database (some private windows, or a page that is not served over https), only the copy on the device is kept, with the last three builds that were left, and the studio says so.
+The first visit with this version takes the build of the earlier one into the library and leaves the old copy as it is, so going back to an earlier version loses nothing. A build this version cannot read is never written over: it is kept, and **Download the build that could not be opened** appears among the Commands. Two tabs with the same build keep both copies: one on the plate, the other among its versions, or as a build of its own where that is not possible. Where the browser offers no database (some private windows, or a page that is not served over https), only the copy on the device is kept, with the last three builds that were left, and the studio says so.
 
 ## Install and offline
 

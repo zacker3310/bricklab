@@ -2,7 +2,8 @@
 // something was, what a typed name becomes, and what is said when something is refused. No page and no renderer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildName, displayName, fileName, isNewer, libraryLayout, reasonText, whenText } from '../dist/src/shelf.js';
+import { buildName, displayName, fileName, isNewer, libraryLayout } from '../dist/src/shelf.js';
+import { momentText, reasonText, whenText, whyText } from '../dist/src/shelf.js';
 
 const NONE = { t: 0, r: 0, b: 0, l: 0 };
 const SCREENS = [
@@ -30,7 +31,11 @@ const VIEWS = [
   { kind: 'trash' },
   { kind: 'trash', paged: true },
   { kind: 'new', cards: 4 },
-  ...[1, 4, 5, 7].map((buttons) => ({ kind: 'page', buttons })),
+  ...[true, false].flatMap((save) => [
+    { kind: 'versions', save },
+    { kind: 'versions', save, paged: true },
+  ]),
+  ...[1, 2, 4, 5, 7].map((buttons) => ({ kind: 'page', buttons })),
   ...[1, 2, 3].map((buttons) => ({ kind: 'notice', buttons })),
 ];
 const inside = (box, frame) =>
@@ -48,6 +53,7 @@ const targets = (at) => [
   ...at.cards.flatMap((card) => [card.open, card.more, card.restore].filter(Boolean)),
   ...(at.prev ? [at.prev, at.next] : []),
   ...(at.empty ? [at.empty] : []),
+  ...(at.save ? [at.save] : []),
   ...(at.file ? [at.file] : []),
   ...at.buttons,
 ];
@@ -91,6 +97,24 @@ test('every view has what it is for: cards on a grid, starters on New, the butto
   }
 });
 
+test('versions: a whole card is what is pressed, a page has a few, and saving one has a place only where it can be done', () => {
+  for (const screen of SCREENS)
+    for (const save of [true, false])
+      for (const paged of [true, false]) {
+        const at = libraryLayout(screen, { kind: 'versions', save, paged });
+        assert.ok(at.cards.length >= 2, `${screen.w} x ${screen.h} shows ${at.cards.length} versions a page`);
+        assert.ok(
+          at.cards.every(
+            ({ open, more, restore, x, y, w, h }) =>
+              open.w === w && open.h === h && open.x === x && open.y === y && !more && !restore,
+          ),
+        );
+        assert.ok(at.cards.every(({ text }) => text.w >= 170));
+        assert.equal(!!at.save, save);
+        assert.ok(at.back && !at.tabs.length);
+      }
+});
+
 test('nothing moves under a finger: tabs, close and cards stand still from view to view and when pages come', () => {
   for (const screen of SCREENS) {
     const grid = libraryLayout(screen, { kind: 'grid' });
@@ -101,6 +125,18 @@ test('nothing moves under a finger: tabs, close and cards stand still from view 
 });
 
 // --- Words ---
+
+test('when a version was made: the time of day, and the day in a word where it was today or yesterday', () => {
+  const at = (day, hour, minute) => new Date(2026, 11, day, hour, minute).getTime(),
+    now = at(25, 0, 30);
+  assert.equal(momentText(at(25, 0, 5), now), 'today 00:05');
+  assert.equal(momentText(at(24, 23, 59), now), 'yesterday 23:59');
+  assert.equal(momentText(at(23, 14, 7), now), '23 Dec 2026 14:07');
+  assert.equal(momentText(NaN, now), '');
+  for (const reason of ['opened', 'auto', 'manual', 'before-restore', 'elsewhere'])
+    assert.notEqual(whyText(reason), whyText('x'));
+  assert.equal(whyText(null), 'Kept earlier');
+});
 
 test('how long ago something was, at each boundary', () => {
   const now = Date.UTC(2026, 11, 25, 12),
