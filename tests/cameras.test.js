@@ -193,3 +193,24 @@ test('a transaction that changes only the views is an edit, and one that fails p
   m.undo();
   assert.equal(text(m), before);
 });
+
+test('a build that was left and brought back has lists of its own again, which an edit can write to in place', () => {
+  const m = open(file({ cameras: TWO })),
+    before = text(m);
+  // Whoever listens is handed the build that was left, and none of its lists can be written to.
+  let left = null;
+  m.onChange((was) => (left ??= was));
+  m.replace(file(), { build: {} });
+  assert.ok(Object.isFrozen(left.cameras));
+  m.undo();
+  m.transaction(() => {
+    m.cameras.push(Object.freeze(view('three')));
+    m.assemblies.push(Object.freeze({ id: 'g', name: 'G' }));
+    m.parameters.push(Object.freeze({ name: 'n', expr: '1' }));
+    m.extra.later = 1;
+  });
+  assert.equal(m.cameras.length, 3);
+  assert.equal(left.cameras.length, 2);
+  m.undo();
+  assert.equal(text(m), before);
+});
