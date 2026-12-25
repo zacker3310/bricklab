@@ -8,7 +8,7 @@ globalThis.document = {
     getContext: () => ({
       font: '',
       measureText(text) {
-        return { width: text.length * 0.55 * parseFloat(this.font.match(/([\d.]+)px/)[1]) };
+        return { width: text.length * 0.53 * parseFloat(this.font.match(/([\d.]+)px/)[1]) };
       },
     }),
   }),

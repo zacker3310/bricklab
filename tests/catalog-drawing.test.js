@@ -323,3 +323,20 @@ test('the name and the turn of the piece in hand stay clear of the star on the d
     assert.ok(turn.y + turn.size / 2 <= star.y || turn.x <= star.x, id);
   }
 });
+
+test('a group without pieces is an empty tab, and a long name of a group has room on a phone on its side', () => {
+  const phone = [844, 390, { coarse: true, sheet: true }],
+    across = (hud) => new Set(hud.zones.filter((z) => z.id.startsWith('category:')).map((z) => z.x)).size;
+  assert.equal(across(drawn(...phone)), 10, 'ten short names stand in one row');
+  GROUPS.push('Windscreens');
+  try {
+    for (const [w, h, more] of [phone, [1440, 900, {}]]) {
+      const hud = drawn(w, h, { ...more, category: 'Windscreens' });
+      assert.equal(hud.zones.filter((z) => z.id.startsWith('part:')).length, 0);
+      assert.equal(hud.zones.find((z) => z.id === 'category:Windscreens').label, 'Windscreens, 0 shapes');
+    }
+    assert.equal(across(drawn(...phone)), 2, 'a long one needs the wider tabs in two columns');
+  } finally {
+    GROUPS.pop();
+  }
+});
