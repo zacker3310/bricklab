@@ -92,6 +92,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   rotation means oriented collision and a new support model, so it waits until a feature needs it.
 - **Plate height is now .4 of a stud pitch** (3.2 mm / 8 mm), up from .32. Bricks drew 20% too flat. Document data is unaffected:
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
+- **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares
+  every piece an edit left alone, and code that holds a piece across an edit holds the old one. With gravity on, an edit
+  that cannot make anything fall (adding, painting, grouping) does not walk the build; moving and removing still do.
 - **Files stay version 1 unless they use assemblies**, so older copies can still open them. Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -134,6 +137,7 @@ review asked for.
 | Snap solve | 1 to 2 ms |
 | Connection graph | 18 ms |
 | Diagnostics | 31 ms |
+| Add a piece, gravity off and on | 0.65 and 6 ms in 0.12.0; 0.13 and 0.06 ms since 0.12.5 (`tools/bench-model.mjs`) |
 | Instruction steps | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`) |
 
 ## Known limitations
