@@ -17,10 +17,6 @@
 // The rest are names, and one drawing flag that picks the mould: corner, wedge, inv, arch, panel (`front` says that it
 // has a front), frame, sheet, bracket or jumper.
 export const ROWS = [
-  // Corner parts: three cells of four.
-  { id: 'cb22', name: '2 × 2, corner', group: 'Bricks', w: 2, d: 2, h: 3, since: 3, corner: true, vol: [7, 7, 7, 0] },
-  { id: 'cp22', name: '2 × 2, corner', group: 'Plates', w: 2, d: 2, h: 1, since: 3, corner: true, vol: [1, 1, 1, 0] },
-
   // Jumpers: a smooth plate with one open stud in the middle. The tube of the 1 × 2 lets one stand on another.
   {
     id: 'j12',

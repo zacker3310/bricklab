@@ -30,11 +30,21 @@ const HEX = COLORS.map((c) => c[1]),
   FINISHES = ['solid', 'transparent', 'metallic'],
   view = (id, n) => ({ id, name: `View ${n}`, position: [n, 20, 30], target: [0, n / 7, 0] });
 
+// A part of file version 3 makes the file one of version 3, which has no place for a finish that no studio knows, so a build
+// with one keeps to the parts there were before. tests/new-parts.test.js has what becomes of the two together.
+const FIRST = PARTS.filter((p) => !p.since);
 // A sound file with all four fields. In some of them a value under each name is one that no studio knows.
 function file(r, odd) {
   const m = new Model();
   for (let i = 0; i < 60 && m.bricks.length < 9; i++)
-    m.add({ part: r.pick(PARTS).id, x: r.int(28) - 16, y: 0, z: r.int(28) - 16, r: r.int(4), color: r.pick(HEX) });
+    m.add({
+      part: r.pick(odd ? FIRST : PARTS).id,
+      x: r.int(28) - 16,
+      y: 0,
+      z: r.int(28) - 16,
+      r: r.int(4),
+      color: r.pick(HEX),
+    });
   const bricks = m.serialize().bricks;
   bricks[0].locked = true;
   bricks[1].finish = 'transparent';
@@ -44,7 +54,7 @@ function file(r, odd) {
   const [a, b, c] = bricks.map((o) => o.id);
   return {
     format: 'bricklab',
-    version: 1,
+    version: m.serialize().version,
     name: 'Fields',
     bricks,
     cameras: odd === 2 ? { front: 1 } : [{ ...view('v1', 1), tag: { mine: 1 } }, view('v2', 2)],
@@ -74,7 +84,7 @@ const DO = {
   add: (m, r) =>
     m.addMany([
       {
-        part: r.pick(PARTS).id,
+        part: r.pick(FIRST).id,
         x: r.int(28) - 16,
         y: 0,
         z: r.int(28) - 16,

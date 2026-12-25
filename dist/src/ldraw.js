@@ -1,4 +1,4 @@
-import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject } from './model.js';
+import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject, versionFor } from './model.js';
 import { buildSteps } from './steps.js';
 // LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
 // two tables of facts: which file of the LDraw parts library is which Bricklab part, and which official colour code is
@@ -69,6 +69,8 @@ export const LDRAW_PARTS = [
   { part: 'n12o', file: '52107.dat', q: 0, cx: 0, cz: 0, old: [] },
   { part: 'h11o', file: '6541.dat', q: 1, cx: 0, cz: 0, old: ['404.dat'] },
   { part: 'h12o', file: '32000.dat', q: 0, cx: 0, cz: 0, old: ['602.dat'] },
+  { part: 'cb22', file: '2357.dat', q: 3, cx: 10, cz: 10, old: [] },
+  { part: 'cp22', file: '2420.dat', q: 3, cx: 10, cz: 10, old: [] },
 ];
 // The official colours by code, each with the screen value the library's colour configuration gives it (the revision of
 // 2026-12-14). The values move from one revision to the next and the codes stay, so a code is what gets written.
@@ -842,7 +844,7 @@ export function importLdraw(text, { name } = {}) {
   const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
     title = brief(blocks.model.title || fileName) || 'Untitled build';
   return {
-    doc: bricks.length ? { format: 'bricklab', version: 1, name: title, bricks } : null,
+    doc: bricks.length ? { format: 'bricklab', version: versionFor(bricks), name: title, bricks } : null,
     report: {
       placed: bricks.length,
       refused: often(reasons),

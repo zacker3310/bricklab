@@ -10,6 +10,8 @@ import { moved } from '../dist/src/cad.js';
 import { widened } from '../e2e/perf/plate.mjs';
 import { scene, size, spots, summit, CATALOG, APRON_Z, TOWER_PIECES, LIFT, REACH } from '../tools/perf-scene.mjs';
 
+// The parts the scenes are made of. Their output is pinned, so parts that came later are not in them.
+const FIRST = PARTS.filter((p) => !p.since);
 const SIZES = [200, 2000];
 const scenes = new Map(SIZES.map((n) => [n, scene(n)]));
 const share = (bricks, keep) => bricks.filter(keep).length / bricks.length;
@@ -133,7 +135,7 @@ test('the mix is a believable build: every group and colour, many different part
   }
   const used = new Set(scenes.get(2000).bricks.map((b) => b.part));
   assert.deepEqual(
-    PARTS.map((p) => p.id).filter((id) => !used.has(id)),
+    FIRST.map((p) => p.id).filter((id) => !used.has(id)),
     [],
   );
 });
@@ -202,7 +204,7 @@ test('the tower can be lifted and its dome slid along x, a step at a time, witho
 test('the generator knows every part at the size the studio gives it', () => {
   assert.deepEqual(
     [...CATALOG].map(([id, p]) => [id, p.group, p.w, p.d, p.h]),
-    PARTS.map((p) => [p.id, p.group, p.w, p.d, p.h]),
+    FIRST.map((p) => [p.id, p.group, p.w, p.d, p.h]),
   );
   for (const b of [
     { part: 'b24', r: 0 },

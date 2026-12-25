@@ -28,7 +28,7 @@ test('every row is compiled once for each turn, and every piece of it stands in 
     }
 });
 test('the bounds of a piece are what they were, and after them its exact box in half studs and its shape', () => {
-  for (const { id: part } of tables.PARTS)
+  for (const { id: part } of tables.PARTS.filter((p) => !p.since))
     for (const r of TURNS) {
       const b = { id: 'b', part, x: -7, y: 4, z: 9, r, color: '#f4c747' },
         { X, X2, Z, Z2, s, ...box } = model.bounds(b),

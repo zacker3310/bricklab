@@ -317,7 +317,7 @@ test('the solver counts a stud in a tube as a grip and says so', () => {
   const jumper = at('j22', 0, 0),
     got = solve([jumper], { part: 'b22', target: jumper, point: { x: 1, y: 0.4, z: 1 } });
   assert.deepEqual(got.spot, { x: 0, y: 1, z: 0, r: 0 });
-  assert.equal(got.why, 'Locks 1 stud onto Tile 2 × 2, jumper');
+  assert.equal(got.why, 'Locks 1 stud onto Jumper plate 2 × 2');
   assert.deepEqual(got.marks, [[1, 1, 1]]);
 });
 test('a piece that is in the way is lifted onto the sill as well as onto the top', () => {

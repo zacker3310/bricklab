@@ -29,7 +29,7 @@ const SINGULAR = {
   Holes: 'Holes',
   Links: 'Link',
 };
-export const fullName = (p) => `${SINGULAR[p.group]} ${p.name}`;
+export const fullName = (p) => p.full ?? `${SINGULAR[p.group]} ${p.name}`;
 const COALESCE = 1200;
 const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
@@ -1444,15 +1444,17 @@ export class Model {
     }, `Ungroup ${a.name}`);
     return null;
   }
-  // Gravity is a workshop setting, not part of the project, so files never carry it. Files stay at version 1 until they hold
-  // something version 1 can't say, so an older studio can still open them. Fields this version doesn't know pass through.
+  // Gravity is a workshop setting, not part of the project, so files never carry it. A file gets the lowest version that
+  // says all of it, so an older studio can still open it. Fields this version doesn't know pass through.
   // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
   serialize(state = this) {
+    const held = HOLDS.some(([key, how]) => how.raises && state[key].length),
+      version = versionFor(state.bricks, held);
     const out = {
       format: 'bricklab',
-      version: HOLDS.some(([key, how]) => how.raises && state[key].length) ? 2 : 1,
+      version,
       name: state.name,
-      bricks: state.bricks.map((b) => ({ ...b })),
+      bricks: state.bricks.map((b) => (version >= 3 && !legible(b) ? readable(b) : { ...b })),
     };
     for (const [key, how] of HOLDS) {
       const value = how.write(state[key]);
@@ -1461,6 +1463,8 @@ export class Model {
     return { ...out, ...state.extra };
   }
 }
+// The version a file needs: 3 for a part that came with it, 2 for groups, parameters and patterns, and otherwise 1.
+export const versionFor = (bricks, held = false) => (bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1);
 function describe(b, patch) {
   const name = fullName(part(b.part)),
     differs = (k) => k in patch && patch[k] !== b[k];
@@ -1575,6 +1579,14 @@ export const FILE_VERSIONS = [1, 2, 3];
 // Whether a file of version 3 may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
 // not be honoured, and neither would a finish nobody knows. In versions 1 and 2 they are fields that nobody reads.
 const legible = (b) => !('dx' in b) && !('dz' in b) && (!('finish' in b) || finishOf(b));
+// A piece as a file of version 3 can have it. A file of version 1 or 2 may have brought such a field along, and once a new
+// part joins that build it has to be left out, or the studio would refuse the file that it wrote.
+function readable({ ...b }) {
+  delete b.dx;
+  delete b.dz;
+  if (!finishOf(b)) delete b.finish;
+  return b;
+}
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||

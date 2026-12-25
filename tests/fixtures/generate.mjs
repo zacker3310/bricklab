@@ -305,6 +305,23 @@ const listed = (builds) => {
 };
 const LAYOUT = { 'refused-too-many.bricklab': crowded, 'crowded-v1.bricklab': crowded, 'starters.json': listed };
 
+// --- The parts that came with version 3: a small build round each family ---
+
+// A corner of a wall two courses high on a plate with its corner cut out, and a post in the notch.
+function corners() {
+  const m = workshop('Round the corner');
+  put(m, 'foot-01', 'cp22', 0, 0, 0, 0, colour.stone);
+  put(m, 'foot-02', 'p24', 2, 0, 0, 0, colour.stone);
+  put(m, 'wall-01', 'cb22', 0, 1, 0, 0, colour.coral);
+  put(m, 'wall-02', 'b14', 2, 1, 0, 0, colour.coral);
+  put(m, 'wall-03', 'b12', 0, 4, 1, 1, colour.cream);
+  put(m, 'wall-04', 'b16', 0, 4, 0, 0, colour.cream);
+  put(m, 'post-01', 'b11', 1, 0, 1, 0, colour.ink);
+  put(m, 'ring-01', 'cb22', -4, 0, -4, 0, colour.leaf);
+  put(m, 'ring-02', 'cb22', -4, 3, -4, 2, colour.lilac);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -319,6 +336,7 @@ const files = {
   'cameras-v1.bricklab': opens(views()),
   'instructions-v1.bricklab': opens(ordered()),
   'strange-values-v1.bricklab': opens(strange()),
+  'corners-v3.bricklab': opens(corners()),
   ...refused(),
   'starters.json': starters,
 };

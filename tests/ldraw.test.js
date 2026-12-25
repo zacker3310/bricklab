@@ -61,6 +61,8 @@ const FILES = [
   ['n12o', '52107.dat'],
   ['h11o', '6541.dat', '404.dat'],
   ['h12o', '32000.dat', '602.dat'],
+  ['cb22', '2357.dat'],
+  ['cp22', '2420.dat'],
 ];
 // The official colours as code and screen value, the solid ones and then all others.
 const SOLIDS = `
@@ -88,8 +90,10 @@ const FINISHES = `
 const hexOf = (name) => COLORS.find((c) => c[0] === name)[1];
 const near = (got, want) => assert.ok(Math.abs(got - want) < 0.01, `${got} is not ${want}`);
 
+// The rows of the parts the studio began with.
+const FIRST_ROWS = LDRAW_PARTS.filter((r) => !part(r.part).since);
 test('the part table has one row for each part the library holds, and none for the twelve it lacks', () => {
-  assert.equal(LDRAW_PARTS.length, 42);
+  assert.equal(LDRAW_PARTS.length, PARTS.length - 12);
   assert.deepEqual(
     LDRAW_PARTS.map((r) => r.part),
     PARTS.map((p) => p.id).filter((id) => !UNMAPPED.includes(id)),
@@ -113,7 +117,8 @@ test('no library file name stands for two parts, and every name has the form of 
   assert.ok(!names.includes('3070.dat'));
 });
 
-test('only the two bricks the library turns the other way carry a quarter turn, and only slopes sit off centre', () => {
+test('of the first parts two bricks carry a quarter turn, and only slopes sit off centre', () => {
+  const LDRAW_PARTS = FIRST_ROWS;
   assert.deepEqual(
     LDRAW_PARTS.filter((r) => r.q).map((r) => [r.part, r.q]),
     [
@@ -357,7 +362,7 @@ test('a piece with no library file is left out and named in the report, and noth
   ]);
   // Every one of the twelve parts without a file is skipped, and only those.
   const all = exportLdraw(randomBuild(3)).report;
-  assert.equal(all.written, 42 * 4);
+  assert.equal(all.written, (PARTS.length - 12) * 4);
   assert.deepEqual(all.skipped.map((s) => s.part).sort(), [...UNMAPPED].sort());
   for (const s of all.skipped) assert.deepEqual(s, { part: s.part, name: fullName(part(s.part)), count: 4 });
   assert.deepEqual(exportLdraw(project([])), {

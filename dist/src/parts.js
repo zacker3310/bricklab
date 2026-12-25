@@ -21,6 +21,18 @@ const X = ['x-', 'x+'],
 // Rectangular families named "depth × width". Ids keep the original scheme (b24 is a 2 × 4 brick) so saved projects still load.
 const sized = (prefix, group, h, sizes, extra = {}) =>
   sizes.map(([d, w]) => ({ id: `${prefix}${d}${w}`, name: `${d} × ${w}`, group, w, d, h, ...extra }));
+// A row is a box w by d studs and h plates high, with a stud on every cell unless it is a tile, a slope or a dome, and a
+// socket under each. The parts that came with file version 3 (`since`) say more of themselves. Lists go row by row along x,
+// from the part's z- edge, and start at its x- edge.
+//   vol     the plates that hold any plastic, however little, one bit each and the lowest first: for each cell, or for
+//           each half cell where it is four times as long. Without it the whole box is claimed.
+//   top     1 where the highest claimed plate of a cell carries a stud. Without it every claimed cell does.
+//   bot     what is under the lowest claimed plate of a cell: 1 a socket, 2 a hollow that a stud stands free in, 0 neither.
+//           Without it, sockets under every cell that starts at plate 0.
+//   tubes   round sockets under the corners of cells, in half studs, where four sockets round one corner don't make one.
+//   mirror  the part that is this one's mirror image.
+//   full    the name of the part outside its tab, where the group and the name do not make it.
+// And one drawing flag that picks the mould in mould.js.
 export const PARTS = [
   ...sized('b', 'Bricks', 3, [
     [1, 1],
@@ -110,4 +122,7 @@ export const PARTS = [
     sideStuds: ['x-', 'z-'],
     sideHoles: ['x+', 'z+'],
   },
+  // Corner parts: three cells of four.
+  { id: 'cb22', name: '2 × 2, corner', group: 'Bricks', w: 2, d: 2, h: 3, since: 3, corner: true, vol: [7, 7, 7, 0] },
+  { id: 'cp22', name: '2 × 2, corner', group: 'Plates', w: 2, d: 2, h: 1, since: 3, corner: true, vol: [1, 1, 1, 0] },
 ];
