@@ -139,6 +139,11 @@ latest text); each landing branch takes this file from it when its pull request 
 - **PR #13: cad-29, 0.12.9**, CI running since 21:43. **`cad-10-land` is ready behind it as 0.12.10** (557 unit, 66 tool, 77
   browser tests). Its new render tests have not run on Linux yet; watch the growth test against the 180 s limit.
 - **cad-22 (pointer) starts 21:46** from `71b09de`, run `wf_a27fba99-c5b`; cad-21 (keys) is `wf_a145e8f8-b4f`.
+- **PR #13 merged and live** (`0000eb5`, 0.12.9, 21:55). **cad-10 goes up next** (0.12.10).
+- **21:53: seven orphaned `node --test` processes stopped.** cad-26's author planted mistakes that loop for ever; the
+  runner was killed and its children were not, and they held 7 of 10 cores for up to two hours. Every timing taken
+  between 19:42 and 21:53 was taken on a machine in that state. A script that plants mistakes starts the runner in a
+  process group of its own and kills the group.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
