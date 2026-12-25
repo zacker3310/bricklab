@@ -140,7 +140,10 @@ export function matches(commands, query) {
   });
 }
 export function openPalette(commands, run) {
-  if (document.querySelector('dialog.bl-palette')) return;
+  // One that has closed stays on the page until the browser says so, and is no reason to keep the next one shut.
+  const last = document.querySelector('dialog.bl-palette');
+  if (last?.open) return;
+  last?.remove();
   const input = el('input', { placeholder: 'Type a command', autocomplete: 'off', spellcheck: false }),
     list = el('ul', { role: 'listbox', id: 'bl-commands' }),
     dialog = el('dialog', { className: 'bl-dialog bl-palette' }, input, list);

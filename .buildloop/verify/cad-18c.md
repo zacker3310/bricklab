@@ -86,3 +86,6 @@ Known: with several pages at 320 and 390 the row after a delete shows only Undo;
 held sideways; on a full device the last edit before the page closes can be lost without a word (README). Five planted
 mistakes that the review found unnoticed in keep.js and the studio are still held by nothing but double cover. This mending
 was read only by the integrator.
+
+GitHub's machines found one more, older than this step: Ctrl+K pressed right after a command was swallowed, because the
+closed palette stays on the page until the browser says that it closed. It opens now (`commands.js`), with a test.
