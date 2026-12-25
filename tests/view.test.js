@@ -30,6 +30,7 @@ test('Workshop is the light the studio always had', () => {
     sun: '#fff0d4',
     sunPower: 4,
     sunAt: [-20, 40, 20],
+    shade: [24, -24],
     fill: '#92d8ff',
     fillPower: 1.3,
   });
@@ -40,7 +41,7 @@ test('every light has the same fields, and its sun covers the plate with the sha
   assert.deepEqual(Object.keys(others), ['daylight', 'evening', 'flat']);
   for (const [id, light] of Object.entries(LIGHTS)) {
     assert.deepEqual(Object.keys(light), Object.keys(workshop), id);
-    // The sun looks at the middle of the plate with a box of 24 to each side, from 1 to 100 away. Mirrors scene.js.
+    // The sun looks at the middle of the plate with a box of 24 to each side and `shade` up and down, from 1 to 100 away. Mirrors scene.js.
     const { x, y, z } = Object.fromEntries(['x', 'y', 'z'].map((axis, i) => [axis, light.sunAt[i]])),
       far = Math.hypot(x, y, z),
       flat = Math.hypot(x, z),
@@ -50,7 +51,9 @@ test('every light has the same fields, and its sun covers the plate with the sha
     for (const cx of [-16, 16])
       for (const cz of [-16, 16]) {
         assert.ok(Math.abs(dot([cx, 0, cz], right)) <= 24, `${id}: a corner to the side`);
-        assert.ok(Math.abs(dot([cx, 0, cz], up)) <= 24, `${id}: a corner up or down`);
+        const [top, bottom] = light.shade,
+          high = dot([cx, 0, cz], up);
+        assert.ok(high <= top && high >= bottom, `${id}: a corner up or down`);
         const depth = far - dot([cx, 0, cz], [x / far, y / far, z / far]);
         assert.ok(depth > 1 && depth < 100, `${id}: a corner ${depth} away`);
       }

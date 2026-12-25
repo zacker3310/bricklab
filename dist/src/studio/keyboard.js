@@ -235,7 +235,8 @@ export function bindKeyboard() {
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      action(keys[key]);
+      // Held down, X would have the whole build flash.
+      if (key !== 'x' || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

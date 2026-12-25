@@ -21,6 +21,9 @@ let activePointers = new Set(),
   multiGesture = false,
   pressTimer = 0;
 export let lastPointerType = 'mouse';
+// Where and when a press stopped the turntable. The controls that come back stand where Stop was, and the second press
+// of a double one is not meant for them.
+let stopped = null;
 export function bindPointer() {
   bindDragKeys();
   canvas.addEventListener(
@@ -34,6 +37,10 @@ export function bindPointer() {
         clearTimeout(pressTimer);
       }
       session.noSnap = e.altKey;
+      if (stopped && e.timeStamp - stopped.at < 400 && Math.hypot(e.clientX - stopped.x, e.clientY - stopped.y) < 24) {
+        e.stopImmediatePropagation();
+        return;
+      }
       const zone = hud.hit(e.clientX, e.clientY);
       // The Move tool's own presses: a gizmo handle starts a drag, and Shift on open ground draws a selection box.
       if (
@@ -76,6 +83,8 @@ export function bindPointer() {
         zone: zone?.id,
         button: e.button,
         brick,
+        // Begun when the build was only there to be looked at, a press does nothing to it when it ends either.
+        look: lookOnly(),
         flickable,
         shift: e.shiftKey,
         add: e.shiftKey || e.metaKey || e.ctrlKey,
@@ -194,8 +203,12 @@ export function bindPointer() {
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
           if (zone.id.startsWith('slot:')) toast(zone.label.replace(', unavailable: ', ': '));
-        } else action(st.zone, { keep: st.shift || st.held });
-      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal) {
+        } else {
+          stopped =
+            st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+          action(st.zone, { keep: st.shift || st.held });
+        }
+      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && !st.look) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
         // A held press whose wheel is gone by now had it closed with a key, so there is nothing left to do.
