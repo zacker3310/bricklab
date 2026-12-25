@@ -1,7 +1,7 @@
 // Where the Steps view stays when its list becomes another, and what Earlier and Later mean for what is picked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editSteps, placeOf, resolveSteps, shift } from '../dist/src/step-plan.js';
+import { besideOrder, editSteps, placeOf, resolveSteps, shift } from '../dist/src/step-plan.js';
 
 // One brick for each letter, side by side on the plate, so that any order can be built.
 const row = (letters) =>
@@ -85,4 +85,24 @@ test('nothing it is given is changed, and pieces that are gone are not counted',
   assert.deepEqual(shift(list, ['c', 'gone'], 1, -1), { op: 'move', ids: ['c'], to: 0 });
   assert.deepEqual(shift(list, ['gone'], 1, -1), { op: 'order', step: 1, to: 0 });
   assert.equal(JSON.stringify(list), before);
+});
+
+test('a reset is told apart by what goes with the order', () => {
+  const view = { position: [10, 10, 10], target: [0, 0, 0] },
+    none = { notes: 0, views: 0, sub_builds: 0, other: 0 };
+  assert.deepEqual(besideOrder(null), none);
+  assert.deepEqual(besideOrder({ steps: steps('c ab') }), none);
+  assert.deepEqual(
+    besideOrder({
+      steps: [
+        { ids: ['a'], sub: 'w', note: 'One', at: 'a' },
+        { ids: ['b'], sub: 'w', camera: view },
+        { turn: 'over' },
+        { attach: 'w', name: 'Wing', note: 'Two' },
+        { ids: ['c'], sub: 'v', note: '', camera: 'top', glue: true },
+      ],
+      paper: 'A5',
+    }),
+    { notes: 2, views: 1, sub_builds: 2, other: 3 },
+  );
 });

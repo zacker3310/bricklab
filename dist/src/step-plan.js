@@ -157,6 +157,27 @@ export function shift(list, picked, i, way) {
   return { op: 'move', ids: from.flatMap((at) => list[at].ids.filter((id) => on.has(id))), to };
 }
 
+// What a stored value says beside the order, which a reset takes away with it: how many notes, views and sub-builds, and
+// how many things this studio cannot read, such as a record of another kind.
+export function besideOrder(instructions) {
+  const { steps = [], ...rest } = instructions ?? {},
+    said = { notes: 0, views: 0, sub_builds: 0, other: Object.keys(rest).length },
+    subs = new Set();
+  for (const rec of steps) {
+    if (!isStep(rec) && !isJoin(rec)) {
+      said.other++;
+      continue;
+    }
+    if (isText(rec.note)) said.notes++;
+    if (isView(rec.camera)) said.views++;
+    if (isText(rec.sub) || isJoin(rec)) subs.add(isStep(rec) ? rec.sub : rec.attach);
+    said.other += Object.keys(rec).filter((key) => !READ.includes(key)).length;
+  }
+  said.sub_builds = subs.size;
+  return said;
+}
+const READ = ['ids', 'sub', 'attach', 'name', 'note', 'at', 'camera'];
+
 // The record that stores a step as it is shown.
 function recordOf(s) {
   const rec = s.attach ? { attach: s.attach } : { ids: s.ids };
