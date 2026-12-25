@@ -177,9 +177,8 @@ export class Workshop {
     this.fresh = new Set();
     this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
     for (const p of PARTS) {
-      const geometry = this.geometry(p);
-      this.geometries.set(p.id, geometry);
-      this.extents.set(p.id, new T.Box3().setFromBufferAttribute(geometry.attributes.position));
+      this.geometries.set(p.id, this.geometry(p));
+      this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
       this.remesh(p.id, this.table.capacity(p.id));
     }
     this.single = new T.InstancedMesh(this.geometries.get('b24'), this.material, 1);
