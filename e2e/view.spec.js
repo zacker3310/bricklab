@@ -35,7 +35,9 @@ test.describe('the View panel', () => {
     await studio.click('view');
     const open = await studio.diag();
     expect(open.view.panel).toBe(true);
-    expect(ids(open).slice(before.length, before.length + 6)).toEqual(NAMED);
+    // The panel stands where the size of the plate is otherwise.
+    expect(ids(open)).not.toContain('plate');
+    expect(ids(open).slice(before.length - 1, before.length + 5)).toEqual(NAMED);
     expect(ids(open).at(-1)).toBe('viewpanel:close');
 
     for (const [id, view] of [

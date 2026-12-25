@@ -373,9 +373,9 @@ export const oneLine = (s) =>
   String(s)
     .replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\s]+/gu, ' ')
     .trim();
-// Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 // The line of our own that says what plate a build stands on, 0 for none.
 const PLATE_LINE = '!BRICKLAB PLATE';
+// Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
 function title(name) {
   const t = oneLine(name) || 'Untitled build';

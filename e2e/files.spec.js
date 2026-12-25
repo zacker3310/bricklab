@@ -446,8 +446,11 @@ test.describe('project files the studio is given', () => {
       expect(loaded.history).toEqual({ undo: 2, redo: 0 });
       await says(studio, opened(pieces));
       await says(studio, name);
-      // The view goes back to where a visit starts, so the new build is in frame.
-      expect(await view(studio)).toEqual(home);
+      // The view goes back to where a visit starts, so the new build is in frame: as much further out on a larger plate as
+      // that is wider than the default one.
+      const far = Math.max(1, loaded.stage.side / 32),
+        seen = await view(studio);
+      home.forEach((v, i) => expect(seen[i]).toBeCloseTo(v * far, 4));
 
       // It is saved on this device as the file, and downloads again as the file.
       await studio.autosaved();
