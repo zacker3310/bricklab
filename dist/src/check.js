@@ -1,4 +1,4 @@
-import { bounds, columns, heldSet } from './model.js';
+import { bounds, columns, heldSet, neighbours, side } from './model.js';
 import { graph, components } from './connect.js';
 import { resolve, patternCopies } from './params.js';
 // Buildability findings, most serious first. Those marked `estimate` (smooth tops, single studs and long reaches) are rules
@@ -22,6 +22,19 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
       message: `${plural(floating.length, 'piece')} floating`,
       why: 'Nothing connects them to the plate, so they would fall.',
       fix: 'Rest them on the plate or on another piece, or turn gravity on to drop them.',
+    });
+  // Named by the piece whose side studs press, which is the one to move.
+  const pressed = bricks
+    .filter((b) => bounds(b).s.sideStuds.length && neighbours(b, index).some((o) => o !== b && side(b, o) === 'clash'))
+    .map((b) => b.id);
+  if (pressed.length)
+    out.push({
+      severity: 'error',
+      code: 'pressed',
+      ids: pressed,
+      message: `${plural(pressed.length, 'piece')} pressed onto side studs`,
+      why: 'Their side studs have nowhere to go, so they cannot sit where they are drawn.',
+      fix: 'Move them, or put a side hole or open space in front of the studs.',
     });
   const float = new Set(floating),
     loose = components(bricks, g)

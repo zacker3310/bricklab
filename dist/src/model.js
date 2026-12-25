@@ -859,7 +859,17 @@ export class Model {
       },
     });
   }
-  // Shape, colour, plate bounds and collisions, checked against `others`.
+  // Whether b and o already stood beside each other just so before the edit that is being judged.
+  stood(b, o) {
+    const [a, p] = [this.piece(b.id), this.piece(o.id)];
+    return (
+      !!(a && p) &&
+      [a.part, a.r, p.part, p.r].join() === [b.part, b.r, o.part, o.r].join() &&
+      ['x', 'y', 'z'].every((k) => a[k] - p[k] === b[k] - o[k])
+    );
+  }
+  // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what side studs meet, so two
+  // pieces can come to stand pressed on each other. They may stay so, and go on together, until one is moved alone.
   fits(b, ignore = null, others = this.bricks) {
     if (
       !part(b.part) ||
@@ -881,8 +891,11 @@ export class Model {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
       if (overlap(a, ob)) return 'Space is occupied';
-      clash ||= between(a, ob) === 'clash';
-      studs ||= studClash(a, ob) || studClash(ob, a);
+      const side = between(a, ob) === 'clash',
+        stud = studClash(a, ob) || studClash(ob, a);
+      if (!(side || stud) || this.stood(b, o)) continue;
+      clash ||= side;
+      studs ||= stud;
     }
     return clash ? SIDE_CLASH : studs ? STUD_CLASH : null;
   }
@@ -1393,7 +1406,8 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     const b = deepFrozen({ ...raw });
     // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
     const err = m.fits(b, null, []) || m.fits(b, null, neighbours(b, index));
-    if (err) throw Error(err);
+    // What a fall left pressed was saved so, and has to open. Check says where it is.
+    if (err && err !== SIDE_CLASH) throw Error(err);
     m.bricks.push(b);
     putIn(index, b);
     ids.add(b.id);
