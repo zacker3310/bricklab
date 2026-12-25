@@ -1,12 +1,14 @@
 // The phone layouts, portrait and landscape: the controls that stay on screen (a top bar and a dock, or a rail), the
 // piece in hand, the view buttons, the catalog sheet, the menu and the bubble that touch placement shows. These
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
-import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
+import { COLORS, part, fullName } from '../model.js';
+import { sheetLayout } from '../catalog.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { nextButton } from './edit.js';
+import { TABS, colours, openPage, piecesOf, tabs, tiles, turners } from './catalog.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
 // left edge. Everything stays inside the safe areas (notch, camera island, home indicator) and every target is at least
 // 44 px.
@@ -142,94 +144,49 @@ export function viewButtons(x, y) {
   if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
   else showAll(this, x - 40, y + 104, 84, 44);
 }
-// The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. It sizes itself to the tab's
-// pieces so nothing scrolls; picking a piece puts it away, picking a colour leaves it open. On a short screen the
-// pieces' tiles and then the heading give up height, down to the size of a fingertip. Where that is not enough, the sheet
-// goes up over the top bar in portrait, and in landscape the colours move from under the pieces to beside them.
+// The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. sheetLayout() says where
+// everything goes, so that nothing scrolls. Picking a piece puts it away, picking a colour leaves it open.
 export function sheet() {
   const s = this.s,
     w = this.w,
-    h = this.h,
-    sf = this.safe,
-    land = this.mode === 'landscape';
+    h = this.h;
   this.items.push({ kind: 'scrim', color: '#080f1866' });
   this.zones.push({ id: 'sheet:close', label: 'Close the catalog', x: 0, y: 0, w, h });
-  const ps = PARTS.filter((p) => p.group === s.category),
-    longest = Math.max(...GROUPS.map((g) => PARTS.filter((p) => p.group === g).length)),
-    pad = 16,
-    pw = Math.min(600, land ? w - sf.l - 90 - sf.r - 12 : w),
-    px = land ? sf.l + 88 : (w - pw) / 2,
-    inner = pw - 2 * pad,
-    size = 44,
-    grip = 48,
-    // A name on two lines needs a little more, or it would lie over the picture of its piece.
-    least = ps.some((p) => p.name.includes(',')) ? 62 : size,
-    tabRows = inner < 408 ? 2 : 1,
-    tabs = tabRows * (size + 8),
-    across = tabRows === 1 ? 6 : 4,
-    wide = inner < 550 ? 6 : 12,
-    under = (12 / wide) * (size + 10) + (land ? 4 : 12) + sf.b,
-    // The same for every tab, so the colours stay put while a finger goes from one to the next.
-    beside = land && (h - sf.t - tabs - under - grip) / Math.ceil(longest / across) - 8 < size,
-    per = beside ? 4 : wide,
-    gap = beside ? 8 : (inner - per * size) / (per - 1),
-    tilesW = beside ? inner - per * (size + gap) - 8 : inner,
-    cols = beside ? Math.min(across, Math.floor((tilesW + 8) / (size + 8))) : across,
-    rows = Math.ceil(ps.length / cols),
-    foot = beside ? sf.b : under,
-    space = h - sf.t - tabs - foot,
-    fits = (height) => (height - grip) / rows - 8,
-    tileH = Math.min(land ? 70 : 84, Math.max(fits(space - (land ? 0 : 62)), Math.min(least, fits(space)))),
-    head = Math.max(grip, Math.min(60, space - (land ? 0 : 62) - rows * (tileH + 8))),
-    ph = land ? h : head + tabs + rows * (tileH + 8) + foot,
-    py = h - ph;
-  this.rr(px, py, pw, land ? h : ph + 30, 26, '#16212d', null);
-  this.zones.push({ id: 'sheet:panel', label: 'Catalog', x: px, y: py, w: pw, h: ph });
-  let y = py + (land ? sf.t : 0);
-  this.rr(px + pw / 2 - 24, y + 10, 48, 6, 3, '#4d6172', null, { role: 'card' });
-  this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', x: px + pw / 2 - 60, y, w: 120, h: 44 });
-  y += head;
-  this.text('Pieces', px + pad, y - 22, 18, C.text, 800);
-  this.text(`${ps.length} shapes`, px + pw - pad, y - 22, 13, C.muted, 400, 'right');
-  const perTab = GROUPS.length / tabRows,
-    tw = (inner - (perTab - 1) * 8) / perTab;
-  GROUPS.forEach((g, i) =>
-    this.button(
-      'category:' + g,
-      g,
-      px + pad + (i % perTab) * (tw + 8),
-      y + Math.floor(i / perTab) * (size + 8),
-      tw,
-      size,
-      { active: s.category === g, small: true },
-    ),
-  );
-  y += tabs;
-  const cw = (tilesW - (cols - 1) * 8) / cols;
-  ps.forEach((p, i) => {
-    const x = px + pad + (i % cols) * (cw + 8),
-      yy = y + Math.floor(i / cols) * (tileH + 8),
-      on = s.part === p.id,
-      id = 'part:' + p.id;
-    this.rr(x, yy, cw, tileH, 14, on ? '#374238' : '#22313e', on ? C.yellow : null, { role: 'card', id });
-    this.piece(p, x + cw / 2, yy + tileH * 0.22, Math.min(11, 30 / (p.w + p.d)) * (tileH / 84), s.color);
-    this.label(p.name, x + cw / 2, yy + tileH - (p.name.includes(',') ? 28 : 16), cw - 8, 12, on ? C.yellow : C.text);
-    this.zones.push({ id, label: fullName(p), x, y: yy, w: cw, h: tileH });
+  const pieces = piecesOf(s.category),
+    layout = sheetLayout({
+      w,
+      h,
+      safe: this.safe,
+      land: this.mode === 'landscape',
+      tabs: TABS().length,
+      pieces: pieces.length,
+      colours: COLORS.length,
+      nameWidth: Math.max(...TABS().map((name) => this.textWidth(name, 12, 550))),
+    }),
+    { sheet: panel, header, handle } = layout,
+    open = openPage(this, layout, pieces),
+    // On its side the panel runs down to the edge of the screen; upright its lower corners lie under it.
+    below = this.mode === 'landscape' ? 0 : 30;
+  this.rr(panel.x, panel.y, panel.w, panel.h + below, 26, '#16212d', null);
+  this.zones.push({ id: 'sheet:panel', label: 'Catalog', ...panel });
+  const bar = Math.min(48, handle.w - 8);
+  this.rr(handle.x + (handle.w - bar) / 2, handle.y + 3, bar, 6, 3, '#4d6172', null, { role: 'card' });
+  this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', ...handle });
+  this.text('Pieces', handle.x, handle.y + 27, this.fit('Pieces', handle.w, 18, 800), C.text, 800);
+  this.text(`${pieces.length} shapes`, header.x + header.w, handle.y + 27, 13, C.muted, 400, 'right');
+  tabs(this, layout.tabs, open);
+  tiles(this, pieces, layout, open, {
+    most: 11,
+    wide: 30,
+    down: 0.22,
+    size: 12,
+    foot: 15,
+    round: 14,
+    line: null,
+    edge: 8,
   });
-  const cx = beside ? px + pw - pad - per * (size + gap) + gap : px + pad,
-    cy = beside ? y : y + rows * (tileH + 8) + 2;
-  COLORS.forEach(([name, col], i) =>
-    this.swatch(
-      'color:' + col,
-      name,
-      col,
-      cx + (i % per) * (size + gap),
-      cy + Math.floor(i / per) * (size + (beside ? 8 : 10)),
-      size,
-      size,
-      s.color === col,
-    ),
-  );
+  colours(this, layout.colours, open);
+  turners(this, layout);
 }
 // The ⋯ menu: everything you open once a session, kept out of the way.
 export function menu() {

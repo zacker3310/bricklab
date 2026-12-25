@@ -99,7 +99,11 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id.startsWith('color:')) {
     state.color = id.slice(6);
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
-  } else if (id.startsWith('category:')) state.category = id.slice(9);
+  } else if (id.startsWith('category:')) {
+    state.category = id.slice(9);
+    state.leaf = 0;
+  } else if (id === 'catalog:back') state.leaf = Math.max(0, hud.catalogPage.page - 1);
+  else if (id === 'catalog:more') state.leaf = hud.catalogPage.page + 1;
   else if (id.startsWith('tool:')) {
     closeSteps();
     closeViewPanel();
@@ -129,6 +133,7 @@ export function action(id, { keep = false, add = false } = {}) {
     } else adjustAim(how);
   } else if (id === 'sheet:toggle') {
     state.sheet = !state.sheet;
+    state.leaf = null;
     state.menu = false;
     closeWheel();
   } else if (id === 'sheet:close' || id === 'sheet:handle') state.sheet = false;

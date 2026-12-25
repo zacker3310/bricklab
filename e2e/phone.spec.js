@@ -269,8 +269,8 @@ test.describe('layout', () => {
       [844, 390, 'rail'],
       [759, 900, 'dock'],
       [760, 900, 'desktop'],
-      [1200, 519, 'rail'],
-      [1200, 520, 'desktop'],
+      [1200, 559, 'rail'],
+      [1200, 560, 'desktop'],
       [820, 1180, 'desktop'],
       [1024, 768, 'desktop'],
     ]) {

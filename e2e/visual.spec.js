@@ -250,7 +250,7 @@ test('while pieces are hidden and nothing is selected, Show all stands beside th
   // The second window is the smallest that gets the desktop layout.
   for (const [width, height] of [
     [1440, 900],
-    [760, 520],
+    [760, 560],
   ]) {
     await studio.page.setViewportSize({ width, height });
     await studio.frames(2);

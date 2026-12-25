@@ -73,6 +73,8 @@ export function makeState() {
     part: 'b24',
     color: COLORS[0][1],
     category: 'Bricks',
+    // The page of the tab that is open, or null for the one that the piece in hand is on.
+    leaf: null,
     rotation: 0,
     tool: 'build',
     selected: null,

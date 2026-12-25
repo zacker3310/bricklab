@@ -93,6 +93,7 @@ export function useSlot(slotId, id, keep = false) {
     state.color = b.color;
     state.rotation = b.r;
     state.category = part(b.part).group;
+    state.leaf = null;
     state.tool = 'build';
     // Sticky modes work with Select in hand, so none outlasts the switch to Build, and Use has none of its own.
     stopSticky();

@@ -56,7 +56,7 @@ export function panelLayout({ h, tabs, pieces, colours, lines = 1 }) {
     bh = four ? 38 : turnHigh,
     // What the buttons leave: three rows of four, or as many as fit.
     onPage = four ? 3 : Math.max(1, Math.floor((space - bh - 6) / least)),
-    step = four ? space / 4 : whole ? Math.min(two, space / rows) : Math.min(80, (space - bh - 6) / onPage),
+    step = four ? space / 4 : whole ? Math.min(80, space / rows) : Math.min(80, (space - bh - 6) / onPage),
     gw = (pw - 24) / 4,
     cw = (pw - 24) / 3,
     gridTop = top + 54 + 34 * tabRows,
