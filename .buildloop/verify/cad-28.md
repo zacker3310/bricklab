@@ -105,3 +105,13 @@ planted again.
 Known: X-ray of a full build on a screen of double density, 37 frames a second on WebGPU and 30 on WebGL 2 (60 and 34 solid).
 Workshop, as always, loses part of the shadow of what is taller than 24 plates at a corner of the plate. At 568 x 264 the panel
 covers the lower edge of the Top view button.
+
+## What CI found (PR #33, first run)
+
+19 of 25 checks passed. Five browser jobs (and the job that sums them up) failed on one cause: five tests of the message
+after a delete worked out where its words begin by taking the message to be centred. View now stands beside Home, so on
+an upright phone the message moves left of it, or a row down. The screenshot shows it whole and clear of both.
+
+The tests now read where the words are drawn, and also check that Undo lies over none of View, Home and Top view. With
+the message forced back to the centre, two of the five fail; the other three lie a row lower, where the centre is clear.
+My own browser run before the pull request had left out `wheel.spec.js` and `design.spec.js`.

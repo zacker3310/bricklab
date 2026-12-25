@@ -1,6 +1,6 @@
 // The piece wheel holds every per-piece action. These tests open it each way a person can, pick every action with the
 // mouse, the keyboard and a flick, and check the document and the studio's reported state after each step.
-import { test, expect, shape, COLOR, SLOTS } from './support/studio.js';
+import { test, expect, shape, COLOR, SLOTS, wordsBegin, overView } from './support/studio.js';
 import {
   clickAt,
   clickPiece,
@@ -1490,16 +1490,17 @@ test.describe('with gravity on and a phone held upright', () => {
     },
   };
 
-  // Waits for a message that offers Undo and checks that this Undo keeps off Home, and that the words of the message, which
+  // Waits for a message that offers Undo and checks that this Undo keeps off View and Home, and that the words of the message, which
   // are to be `text`, end before it begins. Returns diagnostics with the message up.
   async function expectRoom(studio, text) {
     const d = await studio.until((d) => undoZones(d).length === 2, 'a message that offers Undo');
     const undo = undoZones(d)[1];
     const home = d.zones.find((zone) => zone.id === 'home');
     expect(undo.x + undo.w, 'where Undo ends, and Home begins').toBeLessThanOrEqual(home.x);
+    expect(overView(d.zones, undo), 'what the Undo lies over').toEqual([]);
     await expectPrinted(studio, text);
-    // The message is centred. It goes on for 10 px after its Undo, and its words begin 18 px in. Mirrors dist/src/hud.js.
-    const begins = studio.viewport().width - (undo.x + undo.w + 10) + 18;
+    const begins = await wordsBegin(studio, text);
+    expect(begins, 'where the words begin, on the screen').toBeGreaterThanOrEqual(8);
     expect(begins + (await printedWidth(studio, text)), 'where the words end').toBeLessThanOrEqual(undo.x);
     return d;
   }
