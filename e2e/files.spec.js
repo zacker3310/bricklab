@@ -24,9 +24,9 @@ import {
 } from './support/files.js';
 import { LANDS_AT, REFUSED, VALID, dataOf, pathOf, textOf } from '../tests/fixtures/index.js';
 
-// Two of the studio's lines, by their words and whatever punctuation joins the two halves.
-const SAVE_FAILED = /^Save failed\b.*\bexport your work$/;
-const opened = (pieces) => new RegExp(`^Project opened\\b.* ${pieces} pieces$`);
+// Two of the studio's lines.
+const SAVE_FAILED = 'Save failed. Export your work.';
+const opened = (pieces) => `Project opened: ${pieces} pieces`;
 
 const WELCOME = 'Make yourself at home. Add your first brick.';
 const WELCOME_BACK = 'Welcome back. Your build is right here.';

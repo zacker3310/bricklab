@@ -92,7 +92,8 @@ export function resolve(parameters = []) {
     values = Object.create(null),
     byName = new Map();
   for (const p of parameters) {
-    if (!NAME.test(p.name) || p.name === '__proto__' || Object.hasOwn(FUNCTIONS, p.name))
+    if (/^\s*$/.test(p.name)) errors[p.name] = 'A parameter needs a name';
+    else if (!NAME.test(p.name) || p.name === '__proto__' || Object.hasOwn(FUNCTIONS, p.name))
       errors[p.name] = `${p.name} can't be a parameter name`;
     else if (byName.has(p.name)) errors[p.name] = `${p.name} is defined twice`;
     else {
@@ -147,21 +148,25 @@ export function resolve(parameters = []) {
   }
   return { values: { ...values }, errors: { ...errors } };
 }
-const whole = (field, text, values) => {
-  const v = evaluate(parseExpression(text), values);
+const whole = (field, text, values, errors) => {
+  const e = parseExpression(text);
+  for (const name of dependencies(e))
+    if (Object.hasOwn(errors, name)) throw Error(`${field} (${text}) needs ${name}, which has a problem`);
+  const v = evaluate(e, values);
   if (!Number.isFinite(v) || Math.abs(v - Math.round(v)) > 1e-9)
     throw Error(`${field} (${text}) has to come to a whole number; it comes to ${v}`);
   return Math.round(v);
 };
 // The copies a linear pattern makes of its sources. Ids come from the pattern, the step and the source's place, so regenerating always gives the same pieces.
-export function patternCopies(f, sources, values) {
+// Given the errors of resolve() too, it can tell a parameter that has a problem from one that isn't there.
+export function patternCopies(f, sources, values, errors = {}) {
   try {
-    const count = whole('Count', f.count, values);
+    const count = whole('Count', f.count, values, errors);
     if (count < 1) throw Error(`A pattern needs at least 1 in total; ${f.count} comes to ${count}`);
     if ((count - 1) * sources.length > MAX_COPIES) throw Error('That pattern goes past the 2,000-piece limit');
-    const x = whole('X step', f.x, values),
-      y = whole('Y step', f.y, values),
-      z = whole('Z step', f.z, values),
+    const x = whole('X step', f.x, values, errors),
+      y = whole('Y step', f.y, values, errors),
+      z = whole('Z step', f.z, values, errors),
       copies = [];
     for (let i = 1; i < count; i++)
       sources.forEach((b, k) =>
@@ -180,4 +185,68 @@ export function patternCopies(f, sources, values) {
   } catch (err) {
     return { copies: [], error: err.message };
   }
+}
+// Everything in a build that can't be worked out, with the reason: its parameters by name and its patterns by id. A
+// pattern with a problem keeps the copies it has. They count towards the piece limit, and going past that is a problem
+// too.
+export function problems({ bricks, parameters, features }) {
+  const { values, errors } = resolve(parameters),
+    loose = new Map(bricks.filter((b) => !b.feature).map((b) => [b.id, b])),
+    patterns = new Map();
+  let total = loose.size;
+  for (const f of features) {
+    const sources = f.sources.map((id) => loose.get(id)).filter(Boolean),
+      { copies, error } = patternCopies(f, sources, values, errors),
+      why = error || (total + copies.length > MAX_COPIES ? 'The 2,000-piece limit is reached' : null);
+    if (why) patterns.set(f.id, why);
+    total += why ? bricks.filter((b) => b.feature === f.id).length : copies.length;
+  }
+  return { parameters: new Map(Object.entries(errors)), features: patterns };
+}
+// Whether another parameter or a pattern names this parameter. An expression that can't be read names nothing.
+export function inUse(name, { parameters, features }) {
+  const names = (text) => {
+    try {
+      return dependencies(parseExpression(text)).has(name);
+    } catch {
+      return false;
+    }
+  };
+  return parameters.some((p) => names(p.expr)) || features.some((f) => [f.count, f.x, f.y, f.z].some(names));
+}
+// One change in Design as one undo step. `next` is the new list, { parameters } or { features }, and `about` the name or id
+// in it that the change is about, if that is still there. Returns null, or why not, and then nothing has changed.
+//
+// The model refuses a new list as long as anything in the build can't be worked out. A file may bring such a parameter or
+// pattern, and then it would stand in the way of every change, also of those that have nothing to do with it. So here a
+// change has to be sound itself and may not break anything that was, but what was broken before can stay that way: a
+// pattern then keeps its copies, as it does through every other edit.
+export function changeDesign(model, next, label, about = null) {
+  const { bricks, parameters, features } = model,
+    [list] = Object.keys(next),
+    before = problems(model),
+    after = problems({ bricks, parameters, features, ...next }),
+    broken = Object.keys(after).flatMap((k) => [...after[k]].filter(([key]) => !before[k].has(key))),
+    why = after[list].get(about) || broken[0]?.[1];
+  if (why) return why;
+  // Nothing is left broken, so the model takes the list as it takes any other.
+  if (!after.parameters.size && !after.features.size) return model.batch(next, label);
+  let refused = null;
+  try {
+    model.transaction(() => {
+      Object.assign(model, next);
+      model.parameters.forEach(Object.freeze);
+      // With its lists in place, the model rebuilds the patterns it can and leaves the others alone.
+      const plan = model.plan({});
+      if (plan.error) {
+        refused = plan.error;
+        throw Error(refused);
+      }
+      model.bricks = plan.after;
+      model.features = plan.features;
+    }, label);
+  } catch (err) {
+    if (!refused) throw err;
+  }
+  return refused;
 }

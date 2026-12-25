@@ -111,7 +111,7 @@ In Array, turn on **Keep linked** and any field can use a parameter. The copies 
 
 ## Check, parts and steps
 
-**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, and structures that stand apart. Show selects and frames the pieces involved. Only floating is fact; the rest are marked as estimates, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date.
+**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date.
 
 ## Gravity and support
 

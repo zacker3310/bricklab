@@ -1,16 +1,52 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
+import { notBuiltYet } from './visibility.js';
+
+// The studio's version. It follows package.json, as the one in sw.js does.
+const VERSION = '0.12.17';
+
+// What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
+// nothing, so each frame's counts are taken down as soon as it is drawn.
+let drawn = { drawCalls: 0, triangles: 0 };
+function countDrawnFrames() {
+  const { tick } = world;
+  world.tick = (time) => {
+    const { frames } = world;
+    tick.call(world, time);
+    if (world.frames === frames) return;
+    const { drawCalls, triangles } = world.renderer.info.render;
+    drawn = { drawCalls, triangles };
+  };
+}
+
+// The controls as a press would find them. A change is laid out with the next frame, or before that if a press comes
+// first, so it is laid out here too: what is reported of the document and of the controls then belongs together.
+function controls() {
+  hud.draw();
+  return hud.zones;
+}
 
 export function exposeDiagnostics() {
+  countDrawnFrames();
   // Read-only diagnostics describe the current visible workshop; no test-only mutations.
   window.bricklabDiagnostics = () => ({
+    version: VERSION,
     camera: { position: world.camera.position.toArray(), target: world.controls.target.toArray() },
-    zones: hud.zones.map((z) => ({ id: z.id, x: z.x, y: z.y, w: z.w, h: z.h, disabled: !!z.disabled })),
+    zones: controls().map((z) => ({ id: z.id, x: z.x, y: z.y, w: z.w, h: z.h, disabled: !!z.disabled })),
+    // The control with the focus ring, by its zone's id. The message and the hint are as the screen says them, and only
+    // the desktop layout has a hint.
+    focus: hud.zones[hud.focus]?.id ?? null,
+    toast: state.toast && performance.now() < state.toastUntil ? state.toast : null,
+    hint: hud.mode === 'desktop' ? hud.hint() : null,
+    grid: world.grid.visible,
     gizmo: world.gizmoHandles(),
     modal: state.modal,
     sel: state.sel,
+    // How many pieces Isolate or Hide hid, also under its older name visOff, and how many Steps is holding back.
     visOff: state.visOff.size,
+    hiddenByHand: state.visOff.size,
+    hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
     measure: state.measure,
     snapWhy: state.snapWhy,
@@ -21,8 +57,7 @@ export function exposeDiagnostics() {
     backend: world.backend,
     pieces: model.bricks.length,
     revision: model.revision,
-    drawCalls: world.renderer.info.render.drawCalls,
-    triangles: world.renderer.info.render.triangles,
+    ...drawn,
     frames: world.frames,
     lastSubmissionMs: Number(world.frameMs.toFixed(2)),
     selected: state.selected,

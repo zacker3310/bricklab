@@ -1,7 +1,9 @@
 // Check and Parts: what the studio can tell you about a build. Check lists what would not hold together and takes you
-// to it; Parts counts the pieces by part and colour, on screen and as a CSV file.
+// to it; Parts counts the pieces by part and colour, on screen and as a CSV file. The last tests are about what the
+// studio says back while you work, and what it says of itself in diagnostics.
+import { readFileSync } from 'node:fs';
 import { expect, shape, COLOR } from './support/studio.js';
-import { download } from './support/files.js';
+import { download, chooseFile } from './support/files.js';
 import { piece, build } from './support/phone.js';
 import {
   test,
@@ -13,10 +15,12 @@ import {
   pageShown,
   dialogBox,
   picture,
+  shows,
   colourShown,
   lit,
   fillForm,
   applyForm,
+  printedPages,
 } from './support/panels.js';
 
 // A brick on the plate, and beside it two bricks hanging in the air, one above the other.
@@ -539,4 +543,226 @@ test('a long parts list is split into pages of eight', async ({ studio }) => {
   await studio.click('parts');
   await studio.until((d) => d.modal === 'parts', 'Parts to open again');
   await shows(0);
+});
+
+// Follows the sound of a brick: every audio context the studio makes, with the event the page was busy with at that
+// moment (null for none) and how many frames were drawn by then, and where things stood each time the studio was done
+// with a pointer going up. The browser takes up to a second to hand out its first audio context.
+async function listenForClicks(page) {
+  await page.addInitScript(() => {
+    const heard = (window.heard = { contexts: [], releases: [], sounds: 0 });
+    const frames = () => window.bricklabDiagnostics().frames;
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        heard.contexts.push({ during: window.event?.type ?? null, frames: frames() });
+      }
+    };
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args) {
+      heard.sounds += 1;
+      return start.apply(this, args);
+    };
+    // The studio listens on its canvas, so by the time the event reaches the window its work is done.
+    window.addEventListener('pointerup', () => {
+      const { pieces } = window.bricklabDiagnostics();
+      heard.releases.push({ pieces, frames: frames(), contexts: heard.contexts.length, sounds: heard.sounds });
+    });
+  });
+}
+
+const heard = (page) => page.evaluate(() => window.heard);
+
+test('the first brick of a visit is on screen before the studio asks for the sound it makes', async ({
+  studio,
+  page,
+}) => {
+  await listenForClicks(page);
+  await studio.open();
+  await studio.clickWorld(8, 0, 8);
+  await expect.poll(async () => (await heard(page)).sounds).toBe(1);
+  const first = await heard(page);
+  // The release placed the brick, and was over without a sound: that came once a frame with the brick was drawn.
+  expect(first.releases).toEqual([{ pieces: 1, frames: expect.any(Number), contexts: 0, sounds: 0 }]);
+  expect(first.contexts).toEqual([{ during: null, frames: expect.any(Number) }]);
+  expect(first.contexts[0].frames).toBeGreaterThan(first.releases[0].frames);
+
+  // From then on the sound is ready, so the next brick clicks as it goes down.
+  await studio.clickWorld(-8, 0, 8);
+  const second = await heard(page);
+  expect(second.releases.at(-1)).toMatchObject({ pieces: 2, contexts: 1, sounds: 2 });
+  expect(second.contexts).toHaveLength(1);
+});
+
+test('one piece is called a piece, wherever the studio counts what it opened or prints', async ({ studio, page }) => {
+  const single = build('Single', [piece('only', 'b22', 0, 0, 0, COLOR.coral)]);
+  const opens = (name) => studio.until((d) => d.modal === null && d.project.name === name, `${name} to open`);
+  // The Concorde's file, as if it held a single piece too. And nobody is there to answer a print dialog.
+  await page.route('**/builds/concorde.bricklab', (route) => route.fulfill({ json: { ...single, name: 'Concorde' } }));
+  await page.addInitScript(() => (window.print = () => {}));
+  await studio.open();
+
+  await chooseFile(studio, {
+    name: 'single.bricklab',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(single)),
+  });
+  await opens('Single');
+  await expect.poll(() => textSeen(studio)).toContain('Project opened: 1 piece');
+
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  expect((await printedPages(page))[0]).toMatchObject({ heading: 'Single', summary: '1 piece in 1 step' });
+
+  await studio.click('projects');
+  await studio.click('marquee:concorde');
+  await opens('Concorde');
+  await expect.poll(() => textSeen(studio)).toContain('Concorde: 1 piece. Take it apart, or open Steps.');
+});
+
+test('diagnostics tells the pieces hidden by hand from the ones Steps has not come to yet', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: SOUND });
+  // The counts, and whether the screen shows the upper brick, which is the one that gets hidden.
+  const hidden = async () => {
+    await studio.frames();
+    const { x, y } = await studio.screen(0.5, 4.5, 2);
+    const upper = shows((await picture(page)).at(x, y), COLOR.azure) ? 'shown' : 'hidden';
+    const { hiddenByHand, hiddenBySteps, visOff } = await studio.diag();
+    // visOff is the older name for the first of the two.
+    return { hiddenByHand, hiddenBySteps, visOff, upper };
+  };
+  expect(await hidden()).toEqual({ hiddenByHand: 0, hiddenBySteps: 0, visOff: 0, upper: 'shown' });
+
+  // The lower brick is step 1 and the upper one step 2.
+  await studio.click('steps:open');
+  expect(await hidden()).toEqual({ hiddenByHand: 0, hiddenBySteps: 1, visOff: 0, upper: 'hidden' });
+  await studio.press('ArrowRight');
+  expect(await hidden()).toEqual({ hiddenByHand: 0, hiddenBySteps: 0, visOff: 0, upper: 'shown' });
+  await studio.click('steps:close');
+
+  // Isolating the lower brick, picked by its side, hides the upper one.
+  await studio.press('w');
+  await studio.clickWorld(2, 1.5, 2);
+  expect((await studio.diag()).sel).toEqual(['lower']);
+  await studio.click('xf:isolate');
+  expect(await hidden()).toEqual({ hiddenByHand: 1, hiddenBySteps: 0, visOff: 1, upper: 'hidden' });
+
+  // A piece can be hidden both ways at once, and stays hidden by hand when Steps has come to it.
+  await studio.click('steps:open');
+  expect(await hidden()).toEqual({ hiddenByHand: 1, hiddenBySteps: 1, visOff: 1, upper: 'hidden' });
+  await studio.press('ArrowRight');
+  expect(await hidden()).toEqual({ hiddenByHand: 1, hiddenBySteps: 0, visOff: 1, upper: 'hidden' });
+});
+
+test('diagnostics repeats the message and the hint that are on screen, and null when there is none', async ({
+  studio,
+  page,
+}) => {
+  const PLACING = 'Click to place  ·  Right-click a piece for actions  ·  R to rotate';
+  const PICKING = 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
+  const IN_USE = 'gap is still in use: gap is not defined';
+  // What diagnostics says the studio is saying, and which of all these the screen says at that moment.
+  const saying = () =>
+    page.evaluate(
+      (known) => {
+        const { toast, hint } = window.bricklabDiagnostics();
+        return { toast, hint, shown: known.filter((text) => window.textShown.includes(text)) };
+      },
+      [PLACING, PICKING, IN_USE],
+    );
+  const parameters = [
+    { name: 'gap', expr: '2' },
+    { name: 'twice', expr: 'gap * 2' },
+  ];
+  await studio.open({ project: build('Sound', SOUND.bricks, { parameters }) });
+  // The studio greets you with a message, which is gone after a few seconds.
+  await expect.poll(saying, { timeout: 15_000 }).toEqual({ toast: null, hint: PLACING, shown: [PLACING] });
+
+  await studio.click('design');
+  await studio.click('param:remove:0');
+  await expect.poll(saying).toEqual({ toast: IN_USE, hint: PLACING, shown: [PLACING, IN_USE] });
+  // It is null no later than the moment the message leaves the screen.
+  const gone = await page.waitForFunction(
+    (text) => !window.textShown.includes(text) && { toast: window.bricklabDiagnostics().toast },
+    IN_USE,
+    { timeout: 15_000 },
+  );
+  expect(await gone.jsonValue()).toEqual({ toast: null });
+
+  await studio.press('Escape');
+  await studio.press('v');
+  await expect.poll(saying).toEqual({ toast: null, hint: PICKING, shown: [PICKING] });
+
+  // A phone has no room for the line with the hint.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(saying).toEqual({ toast: null, hint: null, shown: [] });
+});
+
+test('diagnostics names the control that has the focus, and says whether the grid shows and which version this is', async ({
+  studio,
+  page,
+}) => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  await studio.open();
+  const start = await studio.diag();
+  expect({ grid: start.grid, focus: start.focus, version: start.version }).toEqual({
+    grid: true,
+    focus: null,
+    version,
+  });
+
+  await page.keyboard.press('Tab');
+  expect((await studio.diag()).focus).toBe(start.zones[0].id);
+  // Enter presses the control that Tab has come to.
+  for (let i = 0; i < start.zones.length && (await studio.diag()).focus !== 'grid'; i++)
+    await page.keyboard.press('Tab');
+  expect((await studio.diag()).focus).toBe('grid');
+  await page.keyboard.press('Enter');
+  expect((await studio.diag()).grid).toBe(false);
+  await studio.click('grid');
+  expect((await studio.diag()).grid).toBe(true);
+
+  // Any other key puts the focus away.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('f');
+  expect((await studio.diag()).focus).toBeNull();
+});
+
+test('diagnostics has the controls of a change as soon as the change itself, not a frame later', async ({
+  studio,
+  page,
+}) => {
+  await studio.open();
+  // The studio listens on its canvas, so by the time the event reaches the window its work is done, and the frame that
+  // draws it is yet to come.
+  await page.evaluate(() =>
+    window.addEventListener('pointerup', () => {
+      const { modal, zones } = window.bricklabDiagnostics();
+      window.released = { modal, zones: zones.map((zone) => zone.id) };
+    }),
+  );
+  await studio.click('design');
+  expect(await page.evaluate(() => window.released)).toEqual({ modal: 'design', zones: ['close', 'param:add'] });
+});
+
+test('diagnostics keeps what the last drawn frame took while there is nothing to draw', async ({ studio }) => {
+  await studio.open({ project: SOUND });
+  // Waits until no frame is drawn from one look to the next, so what it returns was not read in a frame that drew.
+  const atRest = () => {
+    let frames = null;
+    return studio.until((d) => frames === (frames = d.frames), 'drawing to stop');
+  };
+  await studio.until((d) => d.toast === null, 'the greeting to go');
+  // Of the two bricks the first step draws one and the second both.
+  await studio.click('steps:open');
+  const one = await atRest();
+  await studio.press('ArrowRight');
+  const both = await atRest();
+  expect(one.drawCalls).toBeGreaterThan(0);
+  expect(one.triangles).toBeGreaterThan(0);
+  expect(both.triangles).toBeGreaterThan(one.triangles);
+  expect(both.frames).toBeGreaterThan(one.frames);
 });

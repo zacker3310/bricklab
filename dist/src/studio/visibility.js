@@ -6,12 +6,13 @@ export function hideOthers() {
   state.visOff = new Set(model.bricks.filter((b) => !keep.has(b.id)).map((b) => b.id));
   applyHidden();
 }
+// The ids of the pieces that instruction playback has not come to yet.
+export function notBuiltYet() {
+  if (!state.steps) return [];
+  const shown = new Set(state.steps.list.slice(0, state.steps.i + 1).flatMap((s) => s.ids));
+  return model.bricks.filter((b) => !shown.has(b.id)).map((b) => b.id);
+}
 export function applyHidden() {
-  const set = new Set(state.visOff);
-  if (state.steps) {
-    const shown = new Set(state.steps.list.slice(0, state.steps.i + 1).flatMap((s) => s.ids));
-    for (const b of model.bricks) if (!shown.has(b.id)) set.add(b.id);
-  }
-  world.setHidden(set);
+  world.setHidden(new Set([...state.visOff, ...notBuiltYet()]));
   hud.dirty = true;
 }

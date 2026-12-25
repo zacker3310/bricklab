@@ -1,8 +1,8 @@
 import { bounds, columns, heldSet } from './model.js';
 import { graph, components } from './connect.js';
 import { resolve, patternCopies } from './params.js';
-// Buildability findings, most serious first. "Floating" is fact; the rest are rules of thumb about clutch power, marked
-// `estimate`, not structural analysis.
+// Buildability findings, most serious first. Those marked `estimate` (smooth tops, single studs and long reaches) are rules
+// of thumb about clutch power, not structural analysis. The rest is fact.
 const OVERHANG = 4,
   ORDER = { error: 0, warning: 1, info: 2 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -106,7 +106,7 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
       fix: 'Fix it in Design.',
     });
   for (const f of features) {
-    const { error } = patternCopies(f, f.sources.map((id) => byId.get(id)).filter(Boolean), values);
+    const { error } = patternCopies(f, f.sources.map((id) => byId.get(id)).filter(Boolean), values, errors);
     if (error)
       out.push({
         severity: 'error',

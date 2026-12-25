@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oracle, live, wrong } from './identical/sides.js';
 import { EXISTING, HEX, GROUPS as FAMILIES } from './identical/frozen.js';
-import { differ, shared } from './identical/compare.js';
+import { differ, meant, shared } from './identical/compare.js';
 import { parts } from './identical/table.js';
 import { pairs } from './identical/pairs.js';
 import * as B from './identical/builds.js';
@@ -257,4 +257,23 @@ test('the comparator sees a key, an order, a length, a type, a sign, a gap and w
   assert.deepEqual(shared({ rows: [{ x: 1 }] }, given), []);
   assert.deepEqual(shared({ rows: given.list }, given), ['rows is list']);
   assert.deepEqual(shared([given.list[0]], given), ['0 is 0']);
+});
+
+test('only the answers that were changed on purpose may differ, and only in the words they were given', () => {
+  const problem = 'Count (gap) needs gap, which has a problem',
+    noName = 'A parameter needs a name';
+  assert.ok(meant('gap is not defined', problem));
+  assert.ok(meant(" can't be a parameter name", noName));
+  for (const [want, got] of [
+    [problem, 'gap is not defined'],
+    ['pitch is not defined', problem],
+    ['gap is not defined', 'gap is missing'],
+    ['gap needs pitch, which has a problem', problem],
+    [null, problem],
+    ["2x can't be a parameter name", noName],
+    [noName, " can't be a parameter name"],
+  ]) {
+    assert.ok(!meant(want, got), `${want} / ${got}`);
+    assert.notEqual(differ({ why: want }, { why: got }), null);
+  }
 });
