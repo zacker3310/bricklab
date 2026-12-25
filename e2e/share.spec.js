@@ -520,3 +520,59 @@ test('6: an assistant gets the link of a build or hears that it is too large, an
   expect(await state()).toEqual(before);
   expect((await about(studio, 'share_brick_build')).annotations).toEqual({ readOnlyHint: true });
 });
+
+test('4: a hundred damaged links, one after the other, change nothing and each leaves the address', async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await earlierBuilds(page, [CASTLE, HOUSE]);
+  await studio.open();
+  await studio.until((d) => d.library.state === 'ready' && d.project.name === 'House', 'House');
+  const before = [await everything(page), (await studio.diag()).history],
+    whole = (await fragment(CASTLE)).slice(3),
+    other = (letter) => (letter === 'A' ? 'B' : 'A');
+  for (let i = 0; i < 100; i++) {
+    const at = 3 + ((i * 37) % (whole.length - 3)),
+      ways = [
+        () => whole.slice(0, at),
+        () => whole.slice(0, at) + other(whole[at]) + whole.slice(at + 1),
+        () => whole.slice(0, at) + whole.slice(at + 1),
+        () => whole + 'A'.repeat(i + 1),
+      ];
+    await paste(page, `#b=${ways[i % 4]()}`);
+    await notice(studio);
+    await studio.press('Escape');
+    const d = await studio.diag();
+    expect([d.modal, d.project.name, await address(page)], `link ${i}`).toEqual([null, 'House', '']);
+  }
+  expect([await everything(page), (await studio.diag()).history]).toEqual(before);
+});
+
+test('1, 2: nothing is sent anywhere, neither when a link is made nor when one is opened', async ({ studio, page }) => {
+  await studio.open({ project: HOUSE });
+  await studio.until((d) => d.library.project !== null, 'the library to have it');
+  await studio.page.waitForTimeout(800);
+  const asked = [];
+  page.on('request', (request) => asked.push([request.method(), request.url(), request.postData()]));
+  await run(studio, 'Share a link');
+  await reads(studio, /Link copied\. It holds/);
+  await studio.click('close');
+  await paste(page, await fragment(build('Fort', 3)));
+  await studio.until((d) => d.project.name === 'Fort', 'Fort to open');
+  await studio.page.waitForTimeout(800);
+  // The worker that checks a build fetches its own scripts after the first change. They are asked for as they are.
+  const plain = /^http:\/\/[^/]+\/src\/[\w-]+\.js$/;
+  expect(asked.filter(([method, url, body]) => method !== 'GET' || body !== null || !plain.test(url))).toEqual([]);
+});
+
+test('2: pieces hidden in a build are not missing in a link of the same pieces', async ({ studio, page }) => {
+  await studio.open({ project: HOUSE });
+  await studio.until((d) => d.library.project !== null, 'the library to have it');
+  await run(studio, 'Select all');
+  await run(studio, 'Hide selection');
+  await studio.until((d) => d.hiddenByHand === 2, 'the pieces to be hidden');
+  await paste(page, await fragment({ ...HOUSE, name: 'House of a friend' }));
+  const d = await studio.until((d) => d.project.name === 'House of a friend', 'the link to open');
+  expect(d.hiddenByHand).toBe(0);
+});

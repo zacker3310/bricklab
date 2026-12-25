@@ -182,8 +182,8 @@ test('opens a link somebody sent with no network, and takes it out of the addres
 }) => {
   await firstVisit(studio);
   const fort = { ...concorde, name: 'Fort', bricks: concorde.bricks.slice(0, 40) };
-  await page.goto(`.${SCRIPT}`);
-  await reopenOffline(studio, context, `./?renderer=webgl${await fragment(fort)}`);
+  // Another address than the one that is open, or the browser would stay on the page it has.
+  await reopenOffline(studio, context, `./?renderer=webgl&from=a-friend${await fragment(fort)}`);
   const { project } = await studio.until((d) => d.project.name === 'Fort', 'the link to open');
   expect(project).toEqual(fort);
   expect(new URL(page.url()).hash).toBe('');
