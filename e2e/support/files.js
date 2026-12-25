@@ -9,7 +9,7 @@ import { test as base, expect, COLOR, STORAGE } from './studio.js';
 // under the build's name. So the page keeps a list of every string a 2D canvas is asked to write, which is all the text
 // the studio has put on screen since it loaded, and of the canvas each was written on: the studio gives every label one
 // of its own. The canvas still draws it, and nothing in the studio changes.
-async function recordText(page) {
+export async function recordText(page) {
   await page.addInitScript(() => {
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     const written = (window.e2eWritten = []);

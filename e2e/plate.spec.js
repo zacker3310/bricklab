@@ -6,6 +6,7 @@ import { openOn } from './support/pick.js';
 import { countMaps, takeMaps, holdToForced, expectAsForced } from './support/shadow.js';
 import { arrowDrag, hold, release, clickPiece, spots } from './support/move.js';
 import { printedPages } from './support/panels.js';
+import { recordText, says } from './support/files.js';
 import { heldBy } from './support/links.js';
 import { fillDisk, makeRoom } from './support/shelf.js';
 import { spoken } from './support/catalog.js';
@@ -182,6 +183,7 @@ const open = async (studio) => {
 };
 
 test('the chip opens the plates, one press changes the plate, and one undo brings it back', async ({ studio }) => {
+  await recordText(studio.page);
   await studio.open({ project: SPREAD });
   const chip = (await studio.diag()).zones.find((z) => z.id === 'plate');
   expect(chip.h).toBeGreaterThanOrEqual(44);
@@ -194,7 +196,8 @@ test('the chip opens the plates, one press changes the plate, and one undo bring
   await studio.click('plate:64');
   await studio.until((d) => d.plate === 64 && !d.modal, 'the plate to be there');
   expect(await lettersOf(studio)).toContain('64 × 64');
-  expect(await lettersOf(studio)).toContain('Now on a 64 × 64 plate');
+  // The message is gone in a few seconds, which a slow machine can take to be asked what is on screen.
+  await says(studio, 'Now on a 64 × 64 plate');
   let d = await studio.settled();
   expect(away(d.camera) / HOME).toBeCloseTo(2, 1);
   expect(d.project).toEqual({ ...SPREAD, version: 4, plate: 64 });
