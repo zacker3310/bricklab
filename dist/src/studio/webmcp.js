@@ -1,9 +1,11 @@
 // The WebMCP tools: what an assistant in the browser may read and change. They are registered only where the browser
 // offers document.modelContext. What an assistant asks of My builds goes the way a person's presses do, through the keeper.
-import { LIMIT, starter, validateProject } from '../model.js';
+import { COLORS, LIMIT, PARTS, VIEW_LIMIT, fullName, starter, validateProject } from '../model.js';
 import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
+import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
+import { editSteps, resolveSteps, unheld } from '../step-plan.js';
 import { LibraryError } from '../library.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
@@ -16,13 +18,158 @@ import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
-const PLACE = ['x', 'y', 'z', 'r', 'color'];
+const PLACE = ['x', 'y', 'z', 'r', 'color', 'finish', 'locked'];
 const PIECE = ['part', ...PLACE];
 function foreign(items, allowed) {
   for (const item of items)
     for (const key of Object.keys(item || {}))
       if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
   return null;
+}
+
+// --- Finishes, locks, saved views and steps ---
+
+const FINISHES = ['solid', 'transparent', 'metallic'],
+  // What a piece may have beside its place and colour, for the schemas.
+  LOOKS = { finish: { type: 'string', enum: FINISHES }, locked: { type: 'boolean' } },
+  POINT = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' } },
+  VIEW = ['id', 'name', 'position', 'target', 'projection'],
+  VIEWS = {
+    type: 'array',
+    maxItems: VIEW_LIMIT,
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string', maxLength: 60 },
+        position: POINT,
+        target: POINT,
+        projection: { type: 'string', enum: ['perspective', 'orthographic'] },
+      },
+      required: ['name', 'position', 'target'],
+      additionalProperties: false,
+    },
+  };
+const catalog = () => ({
+  parts: PARTS.map((p) => ({ id: p.id, name: fullName(p), group: p.group, w: p.w, d: p.d, h: p.h })),
+  colours: COLORS.map(([name, hex]) => ({ name, hex })),
+  finishes: FINISHES,
+});
+// The views an assistant hands in. What the file says of one of them that no tool offers stays with it.
+function savedViews(list) {
+  const rest = new Map(
+    model.cameras.map((c) => [c.id, Object.fromEntries(Object.entries(c).filter(([key]) => !VIEW.includes(key)))]),
+  );
+  return list.map((v) => ({ ...rest.get(v?.id), ...v }));
+}
+
+// What each edit of the steps is told beside its label.
+const STEP_EDITS = {
+  move: ['ids', 'to'],
+  split: ['ids', 'before'],
+  join: ['step'],
+  order: ['step', 'to'],
+  reset: [],
+  replace: ['steps'],
+};
+// Why pieces cannot be named so, or null. `named` has those that were named before.
+function badIds(ids, named = new Set()) {
+  if (!Array.isArray(ids) || !ids.length) return 'Supply ids as a list of pieces';
+  for (const id of ids) {
+    if (!model.piece(id)) return `There is no piece ${id}`;
+    if (named.has(id)) return `The piece ${id} is named twice`;
+    named.add(id);
+  }
+  return null;
+}
+// Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
+// is right for a file and no answer for an assistant.
+function badSteps(steps) {
+  if (!Array.isArray(steps) || !steps.length) return 'Supply steps as a list of at least one step';
+  const named = new Set(),
+    subs = new Map(),
+    joined = new Set();
+  for (const [i, rec] of steps.entries()) {
+    const step = `Step ${i + 1}`,
+      { ids, sub, attach, name, note, at, camera } = rec ?? {};
+    if (!isJoin(rec) && !(isStep(rec) && ids.length))
+      return `${step} is no step. Supply ids, or attach with the key of a sub-build`;
+    const wrong =
+      foreign(
+        [rec],
+        isJoin(rec) ? ['attach', 'name', 'note', 'at', 'camera'] : ['ids', 'sub', 'note', 'at', 'camera'],
+      ) ||
+      (isStep(rec) && badIds(ids, named));
+    if (wrong) return wrong;
+    for (const [what, value, most] of [
+      ['a key', attach ?? sub, STEP_LIMITS.key],
+      ['a name', name, STEP_LIMITS.name],
+      ['a note', note, STEP_LIMITS.note],
+    ])
+      if (value !== undefined && !(typeof value === 'string' && value && value.length <= most))
+        return `${step} has ${what} that is not a text of 1 to ${most} characters`;
+    if (isStep(rec) && joined.has(sub)) return `${step} is of the sub-build ${sub}, which has joined already`;
+    if (joined.has(attach)) return `The sub-build ${attach} joins twice`;
+    if (attach && !subs.has(attach)) return `There is no step before step ${i + 1} that builds the sub-build ${attach}`;
+    if (attach) joined.add(attach);
+    else if (sub) subs.set(sub, [...(subs.get(sub) ?? []), ...ids]);
+    if (at !== undefined && !(note && (ids ?? subs.get(attach)).includes(at)))
+      return `${step} points at something without a note, or at a piece it does not have`;
+    if (camera !== undefined && !isView(camera)) return `${step} has a view that cannot be read`;
+  }
+  return null;
+}
+// The pieces that a step adds before anything there holds them, and the step that would be right for each.
+const tooEarly = (list) =>
+  unheld(list, model.bricks).flatMap((early, i) => early.map(({ id, to }) => ({ step: i + 1, id, to: to + 1 })));
+function listSteps(input) {
+  const wrong = foreign([input], []);
+  if (wrong) throw Error('This tool takes no input');
+  const list = resolveSteps(model.bricks, model.instructions);
+  return {
+    stored: list.some((s) => !s.auto),
+    editable: !('instructions' in model.extra),
+    // Only what a step has is said of it.
+    steps: list.map(({ ids, parts, sub, attach, name, note, at, camera, auto }, i) => ({
+      step: i + 1,
+      ids,
+      parts,
+      ...Object.fromEntries(Object.entries({ sub, attach, name, note, at, camera, auto }).filter(([, v]) => v)),
+    })),
+    unheld: tooEarly(list),
+  };
+}
+function changeSteps(input) {
+  const { op, label, dry_run: dry, step, to, before, ids, steps } = input ?? {},
+    known = Object.hasOwn(STEP_EDITS, op ?? '') ? STEP_EDITS[op] : null,
+    // Steps count from 1 here and from 0 in the plan.
+    place = (n) => (Number.isInteger(n) ? n - 1 : undefined);
+  let refused = known
+    ? foreign([input], ['op', 'label', 'dry_run', ...known])
+    : `Supply an op: ${Object.keys(STEP_EDITS).join(', ')}`;
+  if (!refused && 'instructions' in model.extra) refused = FOREIGN_STEPS;
+  if (!refused && known.includes('ids')) refused = badIds(ids);
+  if (!refused && known.includes('steps')) refused = badSteps(steps);
+  let done = null;
+  if (!refused) {
+    done = editSteps(resolveSteps(model.bricks, model.instructions), model.bricks, {
+      op,
+      ids,
+      steps,
+      step: place(step),
+      to: place(to),
+      before: place(before),
+    });
+    refused = done.error ?? null;
+  }
+  if (refused && dry) return { ok: false, refused };
+  if (refused) throw Error(refused);
+  const list = resolveSteps(model.bricks, done.instructions),
+    answer = { steps: list.length, step: done.i + 1, unheld: tooEarly(list) };
+  if (dry) return { ok: true, refused, ...answer };
+  model.setInstructions(done.instructions, String(label || done.label).slice(0, 80));
+  hud.dirty = true;
+  return { ok: true, ...answer };
 }
 
 // --- The builds of My builds ---
@@ -186,20 +333,25 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the remaining capacity, whether gravity is on and which build of My builds is on the plate.',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        'Read the current brick project, the remaining capacity, whether gravity is on and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates.',
+      inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
-      execute: () => ({
-        project: model.serialize(),
-        capacity: LIMIT,
-        gravity: model.gravity,
-        build: { id: keeper.project, name: model.name, library: keeper.state },
-      }),
+      execute: (input) => {
+        const err = foreign([input], ['catalog']);
+        if (err) throw Error(err);
+        return {
+          project: model.serialize(),
+          capacity: LIMIT,
+          gravity: model.gravity,
+          build: { id: keeper.project, name: model.name, library: keeper.state },
+          ...(input?.catalog === true && { catalog: catalog() }),
+        };
+      },
     });
     register({
       name: 'add_build_bricks',
       description:
-        'Place up to 100 bricks atomically on the current build plate. Coordinates are integer studs, height is in plates. When gravity is on (off by default; see inspect_brick_build), every brick must be held up: resting on the plate or another piece, or hanging beneath a held piece by its own studs. Tiles and slopes have smooth tops, so nothing can hang beneath them. Bricks in the same batch may hold each other up.',
+        'Place up to 100 bricks atomically on the current build plate. Coordinates are integer studs, height is in plates. When gravity is on (off by default; see inspect_brick_build), every brick must be held up: resting on the plate or another piece, or hanging beneath a held piece by its own studs. Tiles and slopes have smooth tops, so nothing can hang beneath them. Bricks in the same batch may hold each other up. A finish is solid unless it is given. With dry_run the bricks are only judged.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -216,11 +368,13 @@ export function registerTools() {
                 y: { type: 'integer' },
                 z: { type: 'integer' },
                 r: { type: 'integer', minimum: 0, maximum: 3 },
+                ...LOOKS,
               },
               required: ['part', 'color', 'x', 'y', 'z', 'r'],
               additionalProperties: false,
             },
           },
+          dry_run: { type: 'boolean' },
         },
         required: ['bricks'],
         additionalProperties: false,
@@ -228,7 +382,12 @@ export function registerTools() {
       execute: (input) => {
         if (!Array.isArray(input?.bricks) || input.bricks.length < 1 || input.bricks.length > 100)
           throw Error('Supply 1–100 bricks');
-        const err = foreign(input.bricks, PIECE) || model.addMany(input.bricks);
+        const wrong = foreign(input.bricks, PIECE);
+        if (input.dry_run) {
+          const refused = wrong || model.check({ add: input.bricks });
+          return { ok: !refused, refused };
+        }
+        const err = wrong || model.addMany(input.bricks);
         if (err) throw Error(err);
         hud.dirty = true;
         hud.draw();
@@ -272,7 +431,7 @@ export function registerTools() {
     });
     register({
       name: 'list_brick_parts',
-      description: 'The parts list for the current build: totals and quantities by part and colour.',
+      description: 'The parts list for the current build: totals and quantities by part, colour and finish.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: () => partsList(model.bricks),
@@ -280,7 +439,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_build',
       description:
-        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take x, y, z, r and color.',
+        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take x, y, z, r, color, finish and locked. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -298,6 +457,7 @@ export function registerTools() {
                 y: { type: 'integer' },
                 z: { type: 'integer' },
                 r: { type: 'integer', minimum: 0, maximum: 3 },
+                ...LOOKS,
               },
               required: ['part', 'color', 'x', 'y', 'z', 'r'],
               additionalProperties: false,
@@ -318,6 +478,7 @@ export function registerTools() {
                     z: { type: 'integer' },
                     r: { type: 'integer', minimum: 0, maximum: 3 },
                     color: { type: 'string' },
+                    ...LOOKS,
                   },
                   additionalProperties: false,
                 },
@@ -327,6 +488,7 @@ export function registerTools() {
             },
           },
           remove: { type: 'array', maxItems: 4000, items: { type: 'string' } },
+          cameras: VIEWS,
         },
         additionalProperties: false,
       },
@@ -337,7 +499,10 @@ export function registerTools() {
           foreign(
             ops.update.map((u) => u?.patch),
             PLACE,
-          );
+          ) ||
+          (Array.isArray(input?.cameras) ? foreign(input.cameras, VIEW) : null);
+        if (input?.cameras !== undefined)
+          ops.cameras = Array.isArray(input.cameras) ? savedViews(input.cameras) : input.cameras;
         if (input?.dry_run) {
           const refused = wrong || model.check(ops);
           return { ok: !refused, refused };
@@ -345,8 +510,63 @@ export function registerTools() {
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
         hud.dirty = true;
-        return { ok: true, pieces: model.bricks.length, added: model.lastAdded };
+        return {
+          ok: true,
+          pieces: model.bricks.length,
+          added: model.lastAdded,
+          ...(ops.cameras && { views: ops.cameras.length }),
+        };
       },
+    });
+    register({
+      name: 'list_brick_steps',
+      description:
+        'The building steps of the current build, counted from 1: the pieces each adds and the parts to pick. stored says whether the file has an order of its own; steps marked auto are worked out. sub is the sub-build a step belongs to, and attach is a step in which that sub-build joins the build. unheld lists pieces that are added before anything holds them.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true },
+      execute: listSteps,
+    });
+    register({
+      name: 'edit_brick_steps',
+      description:
+        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. The Steps view in the studio does not show this order yet.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          op: { type: 'string', enum: Object.keys(STEP_EDITS) },
+          step: { type: 'integer', minimum: 1 },
+          to: { type: 'integer', minimum: 1 },
+          before: { type: 'integer', minimum: 1 },
+          ids: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
+          steps: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              properties: {
+                ids: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
+                sub: { type: 'string', maxLength: STEP_LIMITS.key },
+                attach: { type: 'string', maxLength: STEP_LIMITS.key },
+                name: { type: 'string', maxLength: STEP_LIMITS.name },
+                note: { type: 'string', maxLength: STEP_LIMITS.note },
+                at: { type: 'string' },
+                camera: {
+                  type: 'object',
+                  properties: { position: POINT, target: POINT },
+                  required: ['position', 'target'],
+                  additionalProperties: false,
+                },
+              },
+              additionalProperties: false,
+            },
+          },
+          label: { type: 'string' },
+          dry_run: { type: 'boolean' },
+        },
+        required: ['op'],
+        additionalProperties: false,
+      },
+      execute: changeSteps,
     });
     register({
       name: 'import_ldraw_build',

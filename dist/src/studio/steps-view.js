@@ -1,6 +1,6 @@
 // Instruction playback: stepping through the build order, and printing it.
-import { COLORS, part, fullName } from '../model.js';
-import { partsList } from '../bom.js';
+import { part, fullName } from '../model.js';
+import { colourName, partsList } from '../bom.js';
 import { buildSteps } from '../steps.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -51,10 +51,7 @@ export function printSteps() {
     world.select(step.ids);
     world.render(false);
     const parts = step.parts
-      .map(
-        (p) =>
-          `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(COLORS.find((c) => c[1] === p.color)?.[0] || p.color)}</li>`,
-      )
+      .map((p) => `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(colourName(p.color, p.finish))}</li>`)
       .join('');
     pages.push(
       `<section><h2>Step ${n + 1} of ${st.list.length}</h2><ul>${parts}</ul><img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
