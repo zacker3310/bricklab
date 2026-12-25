@@ -389,7 +389,7 @@ function pack(doc) {
     numbered = (feature) => Array.isArray(feature?.sources) && feature.sources.some((s) => typeof s === 'number');
   if (!bricks.every(packs) || features.some(numbered)) return null;
   const names = [...namesIn(top)],
-    known = new Set(bricks.map((b) => b.id)),
+    known = new Set(names.length ? bricks.map((b) => b.id) : []),
     // As with a source, a number here would be read back as a place.
     numbers = names.some(([list, key]) => typeof list[key] === 'number'),
     dressed = bricks.some(looks);

@@ -682,7 +682,11 @@ const HOLDS = Object.entries({
     write: (o) => (o ? copied(o) : undefined),
   },
 });
-const ofEach = (make) => Object.fromEntries(HOLDS.map(([key, how]) => [key, make(how, key)]));
+function ofEach(make) {
+  const out = {};
+  for (const [key, how] of HOLDS) out[key] = make(how, key);
+  return out;
+}
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
 const RESTED = new WeakSet();
 export class Model {
@@ -1104,8 +1108,8 @@ export class Model {
     }
     const own = add.map(brought);
     if (own.includes(null)) return { error: 'Invalid brick' };
-    const added = add.map((raw, i) =>
-      deepFrozen({
+    const added = add.map((raw, i) => {
+      const b = {
         part: raw.part,
         x: raw.x,
         y: raw.y,
@@ -1113,9 +1117,9 @@ export class Model {
         r: raw.r,
         color: raw.color,
         id: crypto.randomUUID(),
-        ...own[i],
-      }),
-    );
+      };
+      return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
+    });
     after.push(...added);
     changed.push(...added);
     // Patterns rebuild from their sources' final state, and every copy is judged like any other changed piece.
