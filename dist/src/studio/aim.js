@@ -5,6 +5,7 @@ import { toast, clickSound } from './feedback.js';
 import { carry } from './selection.js';
 import { makeCandidate, updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
+import { dropCoach } from './persist.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
 // adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
@@ -13,7 +14,7 @@ export function setAim(a) {
   state.aim = a
     ? { part: a.part, color: a.color, r: a.r, x: a.x, y: a.y, z: a.z, ok: !model.valid(a, ignoreId()) }
     : null;
-  if (a) state.coach = false;
+  if (a) dropCoach();
   followAim(true);
   updatePreview();
   hud.dirty = true;

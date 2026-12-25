@@ -1,6 +1,6 @@
 // What the screenshot tests need on top of the driver: a way to read what the studio has written on screen, a way to
 // bring the studio to rest, so that a picture holds only what stays on screen, how closely a picture has to match its
-// baseline, and where the named views put the camera.
+// baseline, and where the named views put the camera. At the end is a way to look at the messages, which do not stay.
 import { readFileSync } from 'node:fs';
 import { test as base, expect } from './studio.js';
 import { decodePng } from './files.js';
@@ -42,7 +42,7 @@ const BLOCK = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy]));
 // in before the studio loads and changes nothing: every call is passed straight on. A frame's labels are measured in
 // one go, so a new list starts whenever the last one has ended. It is the listener of support/panels.js; one copy in
 // the driver would serve both.
-function listenForLabels() {
+export function listenForLabels() {
   const measure = CanvasRenderingContext2D.prototype.measureText;
   let measuring = false;
   window.e2eLabels = [];
@@ -56,7 +56,7 @@ function listenForLabels() {
           measuring = false;
         });
       }
-      window.e2eLabels.push(String(text));
+      window.e2eLabels.push({ text: String(text), size: parseFloat(this.font.match(/[\d.]+px/)[0]) });
     }
     return measure.call(this, text);
   };
@@ -70,14 +70,18 @@ export const test = base.extend({
   },
 });
 
-// What the screen says right now: every label of the interface as it was last drawn, in the order the studio lays
-// them out. That is the bars, the panels and the toolbar, then whatever is open over them, then a message if one is up.
-export async function labels(studio) {
+// Every label of the interface as it was last drawn, as { text, size } with the size of its type in pixels, in the order
+// the studio lays them out. That is the bars, the panels and the toolbar, then whatever is open over them, then a message
+// if one is up.
+export async function lettering(studio) {
   await studio.frames();
   const shown = await studio.page.evaluate(() => window.e2eLabels);
   if (!shown) throw new Error('Nothing is listening to the studio: take `test` from support/visual.js');
   return shown;
 }
+
+// What the screen says right now: the text of each of those labels.
+export const labels = async (studio) => (await lettering(studio)).map(({ text }) => text);
 
 // Checks that the camera is at a named view, to within the rounding of the orbit maths.
 export function expectView(camera, view) {
@@ -177,4 +181,169 @@ export async function matches(studio, name, flat) {
       LEVELS[process.platform] ?? 0,
     );
   }
+}
+
+// Zones that are not controls: the scrims behind the phone's catalog and menu, and the catalog's own panel.
+const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel'];
+export const controls = (zones) => zones.filter((zone) => !BACKDROP.includes(zone.id));
+
+// The page's clock stands still from the moment the studio loads. A message stays up for a few seconds, which a busy
+// machine can use up before it has been looked at; with this it stays until `letMessageGo` moves the clock on. Frames
+// and timers go on as ever. Call it before `studio.open`.
+export async function stopClock(studio) {
+  await studio.page.addInitScript(() => {
+    let now = performance.now();
+    const nextFrame = window.requestAnimationFrame.bind(window);
+    performance.now = () => now;
+    // The studio holds the time a frame is given against the end of the message, so both come from the same clock.
+    window.requestAnimationFrame = (draw) => nextFrame(() => draw(now));
+    window.e2eMinuteLater = () => {
+      now += 60_000;
+    };
+  });
+}
+
+// Waits until a message is up, on however many lines it is set.
+export async function messageUp(studio, words) {
+  const said = async () => (await labels(studio)).join(' ');
+  await expect.poll(said, { message: `the message "${words}" to come up` }).toContain(words);
+}
+
+// Lets the message on screen run out of time, and waits until it has gone. For a clock that `stopClock` holds.
+export async function letMessageGo(studio, words) {
+  await studio.page.evaluate(() => window.e2eMinuteLater());
+  const said = async () => (await labels(studio)).join(' ');
+  await expect.poll(said, { message: `the message "${words}" to go` }).not.toContain(words);
+}
+
+// The screen as it is now, as pixels.
+export const picture = async (studio) => decodePng(await studio.page.screenshot());
+
+// Whether any lettering shows inside a box of a picture. On a dialog nothing but letters is this light.
+export function lettered(image, { x, y, w, h }) {
+  for (let py = Math.ceil(y); py < Math.min(image.height, Math.floor(y + h)); py++) {
+    for (let px = Math.ceil(x); px < Math.min(image.width, Math.floor(x + w)); px++) {
+      if (image.at(px, py).every((level) => level > 100)) return true;
+    }
+  }
+  return false;
+}
+
+// Whether two pictures of the screen differ inside a zone's box, by `differ(was, is)` of one level. The same drawing
+// comes out the same twice on one machine, so a level or two is all that is forgiven.
+function differs(before, after, box, differ = (was, is) => Math.abs(was - is) > 2) {
+  for (let y = Math.max(0, Math.ceil(box.y)); y < Math.min(before.height, Math.floor(box.y + box.h)); y++) {
+    for (let x = Math.max(0, Math.ceil(box.x)); x < Math.min(before.width, Math.floor(box.x + box.w)); x++) {
+      const is = after.at(x, y);
+      if (before.at(x, y).some((level, channel) => differ(level, is[channel]))) return true;
+    }
+  }
+  return false;
+}
+
+// The controls that something lies over, by id: `up` is a picture of the screen with it and `gone` one without. A
+// control has to look the same in both, down to a shadow. One behind an open catalog or menu is dimmed and takes no
+// press, so a shadow may fall on it, and only the thing itself, which is lighter than anything dimmed, has to stay off.
+export function covered(up, gone, zones) {
+  const over = zones.findLastIndex((zone) => zone.id === 'sheet:close' || zone.id === 'menu:close');
+  const lighter = (was, is) => was - is > 2;
+  return controls(zones.filter((zone, i) => differs(up, gone, zone, i < over ? lighter : undefined))).map((z) => z.id);
+}
+
+// The box round every pixel that is white in `after` and was not in `before`. Null when there is none.
+function whitened(before, after) {
+  const white = (pixel) => pixel.every((level) => level > 235);
+  const [xs, ys] = [[], []];
+  for (let y = 0; y < after.height; y++) {
+    for (let x = 0; x < after.width; x++) {
+      if (!white(after.at(x, y)) || white(before.at(x, y))) continue;
+      xs.push(x);
+      ys.push(y);
+    }
+  }
+  if (!xs.length) return null;
+  const edge = (values) => values.reduce(([low, high], v) => [Math.min(low, v), Math.max(high, v)], [Infinity, 0]);
+  const [[left, right], [top, bottom]] = [edge(xs), edge(ys)];
+  return { x: left, y: top, w: right + 1 - left, h: bottom + 1 - top };
+}
+
+// Whether a line lies across a stretch of pixels: any of them is white.
+const lineAcross = (image, x, y, dx, dy) =>
+  Array.from({ length: 9 }, (_, i) => [x + dx * i, y + dy * i]).some(
+    ([px, py]) => px < image.width && py < image.height && image.at(px, py).every((level) => level > 235),
+  );
+
+// Moves keyboard focus over the controls on screen with Tab, from the first, and checks that each of those `among` lets
+// through is marked while it has it: by a white line close round it that stays on the screen. The slots of the wheel are
+// wedges with one box between them, so a slot has to be marked round its own icon. What an open catalog or menu lies
+// over is passed by. Nothing may have focus yet.
+export async function expectFocusMarked(studio, among = () => true) {
+  const { width, height } = studio.viewport();
+  const { zones } = await studio.diag();
+  const back = zones.findLastIndex((zone) => zone.id === 'sheet:close' || zone.id === 'menu:close');
+  const before = await picture(studio);
+  const middle = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
+  for (const [i, zone] of zones.entries()) {
+    await studio.press('Tab');
+    if (i < back || !among(zone)) continue;
+    const after = await picture(studio);
+    const mark = whitened(before, after);
+    expect.soft(mark, `the mark on ${zone.id}`).not.toBeNull();
+    if (!mark) continue;
+    if (zone.id.startsWith('slot:')) {
+      const [at, slot] = [middle(mark), await studio.slotPoint(zone.id.slice(5))];
+      expect.soft(Math.hypot(at.x - slot.x, at.y - slot.y), `how far the mark is from ${zone.id}`).toBeLessThan(8);
+      expect.soft(Math.max(mark.w, mark.h), `the size of the mark on ${zone.id}`).toBeLessThanOrEqual(56);
+      continue;
+    }
+    // A backdrop is as large as the screen, and what it lies behind may hide the lower part of its mark.
+    const [x, y] = [Math.max(1, zone.x - 5), Math.max(1, zone.y - 5)];
+    const sides = { left: mark.x - x, top: mark.y - y };
+    if (!BACKDROP.includes(zone.id)) {
+      sides.right = Math.min(width - 1, zone.x + zone.w + 5) - (mark.x + mark.w);
+      sides.bottom = Math.min(height - 1, zone.y + zone.h + 5) - (mark.y + mark.h);
+    }
+    const far = Object.entries(sides).filter(([, off]) => Math.abs(off) > 2);
+    expect.soft(far, `sides of the mark that are not close round ${zone.id}`).toEqual([]);
+    // The box round the mark says little about a side that has gone off the screen, so the left and the top are looked for
+    // by themselves, past the round of the corner.
+    const past = { x: Math.round(Math.min(zone.w / 2, 24)), y: Math.round(Math.min(zone.h / 2, 24)) };
+    const line = {
+      left: lineAcross(after, Math.max(0, Math.floor(zone.x) - 7), Math.floor(zone.y) + past.y, 1, 0),
+      top: lineAcross(after, Math.floor(zone.x) + past.x, Math.max(0, Math.floor(zone.y) - 7), 0, 1),
+    };
+    expect.soft(line, `the left and the top of the mark on ${zone.id}`).toEqual({ left: true, top: true });
+  }
+}
+
+// Checks that a press on the canvas, which gives it the browser's focus, draws nothing along the edges of the screen.
+export async function expectNoFrame(studio, press) {
+  const { width: w, height: h } = studio.viewport();
+  const edges = {
+    top: { x: 0, y: 0, w, h: 4 },
+    right: { x: w - 4, y: 0, w: 4, h },
+    bottom: { x: 0, y: h - 4, w, h: 4 },
+    left: { x: 0, y: 0, w: 4, h },
+  };
+  const before = await picture(studio);
+  await press();
+  await studio.settled();
+  expect(await studio.page.evaluate(() => document.activeElement.id), 'what has the focus of the browser').toBe('hud');
+  const after = await picture(studio);
+  const drawn = Object.keys(edges).filter((edge) => differs(before, after, edges[edge]));
+  expect(drawn, 'edges of the screen with a line along them').toEqual([]);
+}
+
+// Checks that the message on screen lies over no control, then lets it go and returns the diagnostics it was seen with.
+export async function expectOffControls(studio, words) {
+  await messageUp(studio, words);
+  await studio.settled();
+  const shown = await studio.diag();
+  const up = await picture(studio);
+  await letMessageGo(studio, words);
+  const { zones } = await studio.diag();
+  const gone = await picture(studio);
+  expect(differs(up, gone, { x: 0, y: 0, w: up.width, h: up.height }), `"${words}" is drawn`).toBe(true);
+  expect.soft(covered(up, gone, zones), `controls that "${words}" lies over`).toEqual([]);
+  return shown;
 }

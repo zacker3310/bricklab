@@ -5,7 +5,8 @@ import { COLORS, part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { MARQUEE } from '../marquee.js';
-import { SEVERITY, C } from './theme.js';
+import { SEVERITY, C, plural } from './theme.js';
+import { evenLines } from './primitives.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
 export function settingsLayout(mw) {
   const s = this.s,
@@ -40,11 +41,32 @@ export function settingsLayout(mw) {
     height: 84 + rows.reduce((t, r) => t + r.height + 12, 0) + note.length * noteSize * 1.45 + 30,
   };
 }
+// What Check says about each finding, set for a finger: the heading beside Show, and under the two of them why it matters
+// and what to do about it. A card is as high as the longest finding needs, so every page holds the same number of them.
+function findingCards(hud, mw) {
+  const cards = hud.s.findings.map((item) => {
+      const why = hud.lines(item.why, mw - 86, 12);
+      // A reason can quote a long expression. Three lines of it are enough to know it by.
+      if (why.length > 3) why.splice(2, Infinity, why[2] + '…');
+      return {
+        head: hud.lines(`${item.message}${item.estimate ? ' (estimate)' : ''}`, mw - 170, 15, 650),
+        why,
+        fix: hud.lines(item.fix, mw - 86, 12),
+      };
+    }),
+    beside = Math.max(44, ...cards.map(({ head }) => head.length * 19)),
+    under = Math.max(0, ...cards.map(({ why, fix }) => (why.length + fix.length) * 16));
+  return { cards, beside, height: 6 + beside + under + 10 };
+}
 export function modal(type) {
   const w = this.w,
     h = this.h,
-    s = this.s;
+    s = this.s,
+    touch = this.mode !== 'desktop';
   const mw = Math.min(w - 24, 620),
+    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room.
+    found = type === 'check' && touch ? findingCards(this, mw) : null,
+    tall = found ? Math.max(576, 126 + Math.min(4, found.cards.length) * (found.height + 8)) : touch ? 576 : 560,
     mh = Math.min(
       h - 32,
       type === 'help'
@@ -52,7 +74,7 @@ export function modal(type) {
         : type === 'settings'
           ? this.settingsLayout(mw).height
           : type === 'check' || type === 'parts' || type === 'design'
-            ? 560
+            ? tall
             : type === 'projects'
               ? 520
               : 440,
@@ -62,7 +84,9 @@ export function modal(type) {
   this.items.push({ kind: 'scrim', color: '#080f18c7' });
   this.zones = [];
   this.rr(x, y, mw, mh, 22, '#1a2734', '#4d6172');
-  this.button('close', '×', x + mw - 50, y + 16, 32, 32);
+  if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
+  else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
+  // A title too long for the room beside Close takes two lines.
   const titles = {
     projects: 'Your next great build',
     export: 'Take your build with you',
@@ -73,7 +97,10 @@ export function modal(type) {
     parts: 'Parts list',
     design: 'Design',
   };
-  this.text(titles[type] || type, x + 24, y + 37, this.w < 500 ? 19 : 24, C.text, 750);
+  const title = titles[type] || type,
+    ts = this.w < 500 ? 19 : 24,
+    tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
+  tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   if (type === 'projects') {
     this.text(
       'Choose a starting point. Your current build stays in undo.',
@@ -110,7 +137,7 @@ export function modal(type) {
       this.text(sub, x + 104, yy + 46, this.fit(sub, mw - 144, 12, 400), C.muted);
       this.zones.push({ id, label: title, x: x + 20, y: yy, w: mw - 40, h: 68 });
     });
-    this.button('import', 'Open project file', x + 24, y + mh - 62, mw - 48, 38);
+    this.button('import', 'Open project file', x + 24, y + mh - (touch ? 60 : 62), mw - 48, touch ? 44 : 38);
   }
   if (type === 'export') {
     this.text(s.model.name, x + 24, y + 79, 16, C.muted);
@@ -138,11 +165,11 @@ export function modal(type) {
       ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
       ['Change tools', 'B build · V select'],
-      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1–8 pick'],
+      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick'],
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick views', 'F fit view · T top view · Esc cancel'],
+      ['Quick views', 'F reset view · T top view · Esc cancel'],
       ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
       ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
       ['Keep your work', 'Autosave is local to this browser and device'],
@@ -161,29 +188,49 @@ export function modal(type) {
   }
   if (type === 'check') {
     const f = s.findings,
-      per = Math.floor((mh - 140) / 88),
+      high = found ? found.height : 80,
+      per = Math.floor((mh - (found ? 126 : 140)) / (high + 8)),
       pages = Math.max(1, Math.ceil(f.length / per)),
       page = Math.min(s.page, pages - 1);
     if (!f.length)
-      this.text('No problems found. These are rules of thumb, not a guarantee.', x + 24, y + 84, 14, C.muted);
+      this.lines('No problems found. These are rules of thumb, not a guarantee.', mw - 48, 14).forEach((line, i) =>
+        this.text(line, x + 24, y + 84 + i * 20, 14, C.muted),
+      );
     else {
       f.slice(page * per, page * per + per).forEach((item, i) => {
-        const yy = y + 70 + i * 88,
-          fs = this.w < 500 ? 11 : 12,
+        const yy = y + 70 + i * (high + 8),
           index = page * per + i;
-        this.rr(x + 20, yy, mw - 40, 80, 12, '#253644', null, { role: 'card' });
-        this.rr(x + 32, yy + 14, 10, 52, 5, SEVERITY[item.severity], null, { role: 'card' });
-        this.text(
-          `${item.message}${item.estimate ? ' (estimate)' : ''}`,
-          x + 54,
-          yy + 18,
-          this.fit(item.message, mw - 190, 15, 650),
-          C.text,
-          650,
-        );
-        this.text(item.why, x + 54, yy + 40, this.fit(item.why, mw - 186, fs, 400), C.muted);
-        this.text(item.fix, x + 54, yy + 60, this.fit(item.fix, mw - 186, fs, 400), C.muted);
-        this.button('check:show:' + index, 'Show', x + mw - 108, yy + 20, 76, 40, {
+        this.rr(x + 20, yy, mw - 40, high, 12, '#253644', null, { role: 'card' });
+        this.rr(x + 32, yy + 14, 10, high - 28, 5, SEVERITY[item.severity], null, { role: 'card' });
+        if (found) {
+          const { head, why, fix } = found.cards[index],
+            middle = yy + 6 + found.beside / 2,
+            under = yy + 14 + found.beside;
+          head.forEach((line, k) =>
+            this.text(line, x + 54, middle + (k - (head.length - 1) / 2) * 19, 15, C.text, 650),
+          );
+          [...why, ...fix].forEach((line, k) =>
+            this.text(
+              line,
+              x + 54,
+              under + k * 16 + (k < why.length ? 0 : 4),
+              this.fit(line, mw - 86, 12, 400),
+              C.muted,
+            ),
+          );
+        } else {
+          this.text(
+            `${item.message}${item.estimate ? ' (estimate)' : ''}`,
+            x + 54,
+            yy + 18,
+            this.fit(item.message, mw - 190, 15, 650),
+            C.text,
+            650,
+          );
+          this.text(item.why, x + 54, yy + 40, this.fit(item.why, mw - 186, 12, 400), C.muted);
+          this.text(item.fix, x + 54, yy + 60, this.fit(item.fix, mw - 186, 12, 400), C.muted);
+        }
+        this.button('check:show:' + index, 'Show', x + mw - 108, yy + (touch ? 6 : 20), 76, touch ? 44 : 40, {
           small: true,
           aria: `Show ${item.message}`,
         });
@@ -193,12 +240,14 @@ export function modal(type) {
   }
   if (type === 'design') this.designPanel(x, y, mw, mh);
   if (type === 'parts') {
+    // Back and More stand above Download. On a phone's side, where every row counts, they stand beside it.
     const l = partsList(s.model.bricks),
-      per = Math.floor((mh - 188) / 46),
+      beside = touch && mw >= 500,
+      per = Math.floor((mh - (beside ? 150 : touch ? 204 : 188)) / 46),
       pages = Math.max(1, Math.ceil(l.rows.length / per)),
       page = Math.min(s.page, pages - 1);
     this.text(
-      `${l.total} pieces · ${l.unique} different parts · ${l.colours.length} colours`,
+      `${plural(l.total, 'piece')} · ${plural(l.unique, 'different part')} · ${plural(l.colours.length, 'colour')}`,
       x + 24,
       y + 72,
       this.w < 500 ? 12 : 14,
@@ -213,17 +262,19 @@ export function modal(type) {
       this.text(r.colour, x + mw - 150, yy + 20, 12, C.muted);
       this.text(`× ${r.qty}`, x + mw - 36, yy + 20, 14, C.text, 700, 'right');
     });
-    if (pages > 1) this.pager(x, y, mw, mh - 44, page, pages);
-    this.button('parts:csv', 'Download CSV', x + 24, y + mh - 56, mw - 48, 40, { small: true });
+    const left = beside && pages > 1 ? 252 : 24;
+    if (pages > 1) this.pager(x, y, beside ? 252 : mw, beside ? mh : mh - (touch ? 52 : 44), page, pages);
+    this.button('parts:csv', 'Download CSV', x + left, y + mh - 56, mw - 24 - left, touch ? 44 : 40, { small: true });
   }
   if (type === 'settings') {
-    const { rows, note, size, noteSize, toggle } = this.settingsLayout(mw);
+    const { rows, note, size, noteSize, toggle } = this.settingsLayout(mw),
+      th = touch ? 44 : 36;
     let yy = y + 84;
     for (const { id, label, on, lines, height } of rows) {
       this.rr(x + 20, yy, mw - 40, height, 12, '#253644', null, { role: 'card' });
       this.text(label, x + 36, yy + 26, 16, C.text, 650);
       lines.forEach((line, i) => this.text(line, x + 36, yy + 52 + i * size * 1.45, size, C.muted));
-      this.button(id, on ? 'On' : 'Off', x + mw - 36 - toggle, yy + (height - 36) / 2, toggle, 36, {
+      this.button(id, on ? 'On' : 'Off', x + mw - 36 - toggle, yy + (height - th) / 2, toggle, th, {
         active: on,
         aria: `${label}: ${on ? 'on' : 'off'}`,
       });

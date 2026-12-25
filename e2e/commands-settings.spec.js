@@ -42,6 +42,7 @@ const COMMANDS = [
   ['Mirror copy in Z', ''],
   ['Copy selection', 'MOD+D'],
   ['Array selection…', ''],
+  ['Set position…', ''],
   ['Group selection', 'MOD+G'],
   ['Ungroup', 'MOD+Shift+G'],
   ['Delete selection', 'Del'],

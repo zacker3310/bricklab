@@ -77,11 +77,9 @@ export function useSlot(slotId, id, keep = false) {
     carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r });
     session.heightOffset = 0;
     closeWheel();
-    toast(
-      slotId === 'move'
-        ? 'Click where it should go. Esc puts it back.'
-        : 'Click where the copy should go. Esc cancels.',
-    );
+    const touch = hud.mode !== 'desktop';
+    if (slotId === 'move') toast(touch ? 'Tap where it should go.' : 'Click where it should go. Esc puts it back.');
+    else toast(touch ? 'Tap where the copy should go.' : 'Click where the copy should go. Esc cancels.');
   } else if (slot.kind === 'switch') {
     state.part = b.part;
     state.color = b.color;

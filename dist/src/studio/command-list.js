@@ -23,6 +23,7 @@ export function defineCommands() {
     ['xf:mirrorcopy:z', 'Mirror copy in Z', '', 'twin symmetric'],
     ['xf:dup', 'Copy selection', shortcut('D'), 'duplicate'],
     ['xf:array', 'Array selection…', '', 'pattern repeat linear'],
+    ['xf:position', 'Set position…', '', 'move type exact coordinates x y z'],
     ['xf:group', 'Group selection', shortcut('G'), 'assembly'],
     ['xf:ungroup', 'Ungroup', shortcut('G', { shift: true }), 'assembly'],
     ['xf:delete', 'Delete selection', 'Del', 'remove'],

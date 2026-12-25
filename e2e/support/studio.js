@@ -163,7 +163,8 @@ export class Studio {
     for (let i = 0; i < 200; i++) {
       await this.frames(3);
       const d = await this.diag();
-      const now = JSON.stringify(d.camera);
+      // To nine digits: the last bits of a camera at rest can go on flickering.
+      const now = JSON.stringify(d.camera, (_, v) => (typeof v === 'number' ? +v.toPrecision(9) : v));
       if (now === last) return d;
       last = now;
     }

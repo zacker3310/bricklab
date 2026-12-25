@@ -2,6 +2,17 @@
 // checks are built on. Like the driver, nothing here changes the studio except through a finger.
 import zlib from 'node:zlib';
 import { expect, GLIDE, SETTINGS, SLOTS } from './studio.js';
+import { test as base } from './files.js';
+import { listenForLabels } from './visual.js';
+
+// The studio of the files tests, which records every word the studio writes, in a page that also knows which of them are
+// on screen right now: see labels() in visual.js.
+export const test = base.extend({
+  studio: async ({ studio }, use) => {
+    await studio.page.addInitScript(listenForLabels);
+    await use(studio);
+  },
+});
 
 // The smallest touch target the README promises on phones, in CSS pixels.
 export const TARGET = 44;
@@ -63,6 +74,47 @@ export function outsideSafeArea(zones, viewport, insets) {
   });
 }
 
+// The screens the layout is held to beside the project's own: shorter phones, and tablets. Each is given as it is held
+// upright, and `turnTo` lays it the way the project's phone lies.
+export const TABLETS = [
+  [820, 1180],
+  [768, 1024],
+];
+export const SCREENS = [[320, 568], [360, 640], [375, 667], ...TABLETS];
+// What is left of a phone's screen while the browser keeps its bars on it, given the same way.
+export const shortScreens = (studio) =>
+  isLandscape(studio)
+    ? [
+        [264, 568],
+        [280, 640],
+        [331, 667],
+        [280, 740],
+        [300, 844],
+      ]
+    : [
+        [320, 454],
+        [360, 560],
+        [375, 553],
+      ];
+export async function turnTo(studio, [short, long]) {
+  const size = isLandscape(studio) ? { width: long, height: short } : { width: short, height: long };
+  await studio.page.setViewportSize(size);
+  await studio.frames(2);
+}
+
+// Has the page answer that its main pointer is 'coarse', a finger, or 'fine', a mouse or a trackpad, whatever the browser
+// says. Call it before `studio.open`. A test can plug a mouse in later by setting `window.e2ePointer`.
+export async function setPointer(studio, kind) {
+  await studio.page.addInitScript((first) => {
+    window.e2ePointer = first;
+    const ask = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const pointer = /^\(pointer: (\w+)\)$/.exec(query);
+      return pointer ? { matches: pointer[1] === window.e2ePointer } : ask(query);
+    };
+  }, kind);
+}
+
 // Gives the phone a camera island, rounded corners or a home indicator: the safe-area insets a page reads through
 // env(), in pixels. Call it before `studio.open`, because the studio reads them as it starts. The browser keeps the
 // override for as long as this connection to the page stays open, so it is left open until the page goes.
@@ -107,6 +159,22 @@ export async function view(studio, d = null) {
 // `view`.
 export async function viewWhen(studio, check, what) {
   return view(studio, await studio.until(check, what));
+}
+
+// Waits for the view to stop gliding and returns diagnostics. The driver's `settled` compares the camera to its last
+// digit, and that can flicker between two values for as long as the camera rests, so here it has to hold still to a
+// thousandth of a stud.
+export async function atRest(studio) {
+  const place = ({ camera }) => [...camera.position, ...camera.target].map((value) => value.toFixed(3)).join();
+  let d = await studio.diag();
+  const still = async () => {
+    const before = place(d);
+    await studio.frames(3);
+    d = await studio.diag();
+    return place(d) === before;
+  };
+  await expect.poll(still, { message: 'whether the view has stopped moving', timeout: GLIDE }).toBe(true);
+  return d;
 }
 
 // Waits for the camera to arrive at a position and returns diagnostics. Turning and panning ease out over a long
@@ -364,7 +432,7 @@ export async function tapClearOfGizmo(studio, x, y, z) {
 
 // The text boxes, tick boxes and buttons of an HTML dialog (a form or the inline number box), with where each sits.
 export function domControls(studio, selector) {
-  return studio.page.locator(`${selector} :is(input, button)`).evaluateAll((elements) =>
+  return studio.page.locator(`${selector} :is(input, button, [role=option])`).evaluateAll((elements) =>
     elements.map((element) => {
       const box = element.getBoundingClientRect();
       return { id: element.name || element.textContent, x: box.x, y: box.y, w: box.width, h: box.height };
@@ -372,13 +440,10 @@ export function domControls(studio, selector) {
   );
 }
 
-// The controls of an HTML dialog that are narrower or shorter than a 44 px target, by name, leaving out the ones in
-// `known`. Text boxes take their height from the font, which differs between machines, so this names them without
-// their size.
-export async function smallControls(studio, selector, known = []) {
+// The controls of an HTML dialog that are narrower or shorter than a 44 px target, by name.
+export async function smallControls(studio, selector) {
   const controls = await domControls(studio, selector);
-  const small = controls.filter((control) => control.w < TARGET || control.h < TARGET).map((control) => control.id);
-  return small.filter((id) => !known.includes(id));
+  return controls.filter((control) => control.w < TARGET || control.h < TARGET).map((control) => control.id);
 }
 
 // Types into a box of an HTML form the way a finger and a keyboard do: tap it, select what is there, type over it.

@@ -747,7 +747,7 @@ test('turning gravity on says when it takes a pattern apart', async ({ studio })
   expect(back.project).toEqual(STAIR);
 });
 
-// Held upright, a phone has the least room for a message: it is one line, with 16 px beside it at either edge, and what
+// Held upright, a phone has the least room for a message: it has 16 px beside it at either edge, and what
 // offers Undo has Home to the right of it.
 test.describe('on a phone held upright', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
@@ -807,7 +807,15 @@ test.describe('on a phone held upright', () => {
     const message = await answer(studio, () => studio.tap('gravity'));
     expect(message).toBe('2 fell, pattern dissolved. Undo to bring them back.');
     expect((await studio.diag()).project.features).toBeUndefined();
-    expect(await printedWidth(studio, message)).toBeLessThanOrEqual(studio.viewport().width - 32);
+    // It takes two lines, off the controls. Both are printed, with all of the words, and both fit.
+    const inTwo = message.split(' ').map((_, at, words) => [words.slice(0, at).join(' '), words.slice(at).join(' ')]);
+    const lines = await studio.page.evaluate(
+      (inTwo) => inTwo.find((lines) => lines.every((line) => window.textWidths[line])),
+      inTwo.slice(1),
+    );
+    expect(lines, 'the message, printed on two lines').toBeTruthy();
+    for (const line of lines)
+      expect(await printedWidth(studio, line)).toBeLessThanOrEqual(studio.viewport().width - 32);
   });
 });
 

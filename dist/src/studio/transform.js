@@ -135,6 +135,40 @@ export function typeField(axis) {
     return null;
   });
 }
+// The same for all three axes at once, in a form: the touch layouts have no panel with numbers to click.
+async function positionDialog() {
+  const list = need();
+  if (!list) return;
+  const now = boxOf(list),
+    read = (v) => {
+      const by = {};
+      for (const [axis, unit] of [
+        ['x', 'stud'],
+        ['y', 'plate'],
+        ['z', 'stud'],
+      ])
+        by[axis] = parseNumber(v[axis], now[axis], unit) - now[axis];
+      return by;
+    },
+    values = await askFields(
+      'Position',
+      [
+        { name: 'x', label: 'X (studs)', value: now.x },
+        { name: 'y', label: 'Y (plates)', value: now.y },
+        { name: 'z', label: 'Z (studs)', value: now.z },
+      ],
+      (v) => {
+        try {
+          return model.check({ update: moved(list, read(v)) });
+        } catch (e) {
+          return e.message;
+        }
+      },
+    );
+  if (!values) return;
+  const by = read(values);
+  if (by.x || by.y || by.z) edit({ update: moved(list, by) }, `Move ${plural(list.length)}`);
+}
 // One action per verb, so the toolbar, the panels, the keys and the command palette all do the same thing.
 export function transformAction(how) {
   const [verb, a, b] = how.split(':');
@@ -146,6 +180,7 @@ export function transformAction(how) {
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();
   else if (verb === 'array') arrayDialog();
+  else if (verb === 'position') positionDialog();
   else if (verb === 'delete') {
     const list = need();
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))

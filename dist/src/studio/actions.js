@@ -5,7 +5,7 @@ import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
-import { saveSettings } from './persist.js';
+import { saveSettings, dropCoach } from './persist.js';
 import { runCheck } from './changes.js';
 import { toast } from './feedback.js';
 import { carry, select, showSelection, selBricks, setSel } from './selection.js';
@@ -39,7 +39,8 @@ export function action(id, { keep = false } = {}) {
       model.dissolvePattern(f.id);
       toast(`${f.name} dissolved. Its pieces stay.`, 'undo');
     }
-  } else if (id.startsWith('xf:')) {
+  } else if (id === 'xf:showall') transformAction('showall');
+  else if (id.startsWith('xf:')) {
     if (state.tool !== 'transform') action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));
@@ -123,7 +124,7 @@ export function action(id, { keep = false } = {}) {
     state.menu = false;
     action(id.slice(5));
     return;
-  } else if (id === 'coach:dismiss') state.coach = false;
+  } else if (id === 'coach:dismiss') dropCoach();
   else if (id === 'topview') {
     world.home('top');
     toast('Top view');

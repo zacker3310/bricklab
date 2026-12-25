@@ -111,7 +111,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows                                                             | A-      | Ortho camera, section, X-ray, presentation mode                                        | Ortho and section                    |
 | Performance                               | 2,000 piece cap                                                                                               | B       | Partial buffer updates, higher cap                                                     | See below                            |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts                                              | B       | Plan and preview flow                                                                  | After parametrics                    |
-| Touch                                     | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls                                            | B+      | Numeric entry on phones, box select by touch                                           | Numeric entry                        |
+| Touch                                     | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls                                            | B+      | Box select by touch                                                                    | Box select by touch                  |
 
 ## Highest-leverage work, in order
 
