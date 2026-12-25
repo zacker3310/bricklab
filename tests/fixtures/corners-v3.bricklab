@@ -1,0 +1,88 @@
+{
+  "format": "bricklab",
+  "version": 3,
+  "name": "Round the corner",
+  "bricks": [
+    {
+      "id": "foot-01",
+      "part": "cp22",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "foot-02",
+      "part": "p24",
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "wall-01",
+      "part": "cb22",
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "wall-02",
+      "part": "b14",
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "wall-03",
+      "part": "b12",
+      "x": 0,
+      "y": 4,
+      "z": 1,
+      "r": 1,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "wall-04",
+      "part": "b16",
+      "x": 0,
+      "y": 4,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "post-01",
+      "part": "b11",
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "r": 0,
+      "color": "#29333d"
+    },
+    {
+      "id": "ring-01",
+      "part": "cb22",
+      "x": -4,
+      "y": 0,
+      "z": -4,
+      "r": 0,
+      "color": "#65a45b"
+    },
+    {
+      "id": "ring-02",
+      "part": "cb22",
+      "x": -4,
+      "y": 3,
+      "z": -4,
+      "r": 2,
+      "color": "#ac83d0"
+    }
+  ]
+}

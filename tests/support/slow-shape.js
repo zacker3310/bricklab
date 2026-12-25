@@ -7,9 +7,11 @@
 // Lengths along x and z are in half studs and heights in plates, so every number is whole. A cube is named by its low
 // corner. A stud, and a place that takes one, is the point in the middle of the stud's foot.
 
-import { ROWS as PENDING } from '../rows-pending.js';
+import { PARTS } from '../../dist/src/parts.js';
+import { ROWS } from '../rows-pending.js';
 
-export { PENDING };
+// The rows that say more of themselves than a box: those that ship, and those that are to come.
+export const LATER = [...PARTS.filter((p) => p.since), ...ROWS];
 
 const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' },
   OPPOSITE = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };

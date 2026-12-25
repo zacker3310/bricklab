@@ -90,14 +90,16 @@ const MENU = [
 ];
 // The catalog, tab by tab. Mirrors PARTS in dist/src/model.js.
 const CATALOG = {
-  Bricks: ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26'],
-  Plates: ['p11', 'p12', 'p13', 'p14', 'p16', 'p22', 'p23', 'p24', 'p26', 'p44', 'p66'],
+  Bricks: ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26', 'cb22'],
+  Plates: ['p11', 'p12', 'p13', 'p14', 'p16', 'p22', 'p23', 'p24', 'p26', 'p44', 'p66', 'cp22'],
   Tiles: ['t11', 't12', 't14', 't22', 't24', 'tr22'],
-  Slopes: ['s12', 's13', 's22', 's23', 's24'],
+  Slopes: ['s12', 's13', 's22', 's23', 's24', 'i12', 'i13', 'i22', 'i23'],
   Round: ['r11', 'r22', 'rp11', 'rp22', 'c11', 'd22'],
   Studs: ['n11o', 'n11a', 'n12o', 'n14o', 'n22a'],
   Holes: ['h11o', 'h11a', 'h12o', 'h14o', 'h22a'],
   Links: ['l11r', 'l11g', 'l12e', 'l12s', 'l14s', 'l22g'],
+  Wedges: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
+  Walls: ['a14', 'a16', 'a142', 'a162', 'pn12', 'pn14', 'pn122'],
 };
 const GROUPS = Object.keys(CATALOG);
 const COLORS = Object.values(COLOR);

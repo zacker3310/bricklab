@@ -10,12 +10,14 @@ import { PARTS } from '../dist/src/model.js';
 import { bounds, sideFaces } from './oracle-1/model.js';
 import { worldConnectors } from './oracle-1/connect.js';
 import { compile, placed } from '../dist/src/shape.js';
-import { PENDING, dice, part, randomRow } from './support/slow-shape.js';
+import { LATER, dice, part, randomRow } from './support/slow-shape.js';
 
 const FULL = process.env.BRICKLAB_FULL === '1',
   SEED = Number(process.env.BRICKLAB_SEED) || 20261225,
   TURNS = [0, 1, 2, 3];
-const pending = (id) => PENDING.find((row) => row.id === id) || assert.fail(`no part ${id}`);
+// The parts the studio began with, all of them boxes.
+const FIRST = PARTS.filter((p) => !p.since);
+const later = (id) => LATER.find((row) => row.id === id) || assert.fail(`no part ${id}`);
 const times = (n, value) => Array(n).fill(value);
 
 test('the module reads no other file, so that the model can read it', () => {
@@ -24,8 +26,8 @@ test('the module reads no other file, so that the model can read it', () => {
   assert.doesNotMatch(code, /\bimport\b|\bfrom\s*['"]/);
 });
 test('each of the 54 parts is a plain box at every turn, with the studs and sockets it has today, in their order', () => {
-  assert.equal(PARTS.length, 54);
-  for (const row of PARTS)
+  assert.equal(FIRST.length, 54);
+  for (const row of FIRST)
     for (const r of TURNS) {
       const s = compile(row)[r],
         b = { part: row.id, x: 0, y: 0, z: 0, r },
@@ -48,7 +50,7 @@ test('each of the 54 parts is a plain box at every turn, with the studs and sock
 
 test('a shape says of every half cell which plates hold plastic, where they start and end, and what is underneath', () => {
   // A down bracket: a wall three plates high at z-, and at z+ a plate two plates up.
-  const down = compile(pending('kd12'))[0];
+  const down = compile(later('kd12'))[0];
   assert.deepEqual(down.vol, [...times(8, 7), ...times(8, 4)]);
   assert.deepEqual(down.starts, [...times(8, 1), ...times(8, 4)]);
   assert.deepEqual(down.ends, times(16, 8));
@@ -60,13 +62,13 @@ test('a shape says of every half cell which plates hold plastic, where they star
   assert.deepEqual([down.studs, down.sockets, down.pins], [[[1, 3, 3], [3, 3, 3]], [[1, 3, 2], [3, 3, 2]], [[2, 3, 2]]]); // prettier-ignore
   assert.deepEqual([down.full, down.plain, down.blockedBase, down.footing], [false, false, false, false]);
   // Turned once, what was at z+ is at x+.
-  const turned = compile(pending('kd12'))[1];
+  const turned = compile(later('kd12'))[1];
   assert.deepEqual(turned.vol, times(4, [7, 7, 4, 4]).flat());
   assert.deepEqual(turned.top, [0, 1, 0, 1]);
   assert.deepEqual(turned.studs, [[3, 1, 3], [3, 3, 3]]); // prettier-ignore
 
   // A window: two posts half a stud thick, and between them a sill and a lintel with nothing in between.
-  const window = compile(pending('wf43'))[0],
+  const window = compile(later('wf43'))[0],
     row = (post, middle) => times(2, [post, ...times(6, middle), post]).flat();
   assert.deepEqual(window.vol, row(511, 257));
   assert.deepEqual(window.starts, row(1, 257));
@@ -77,7 +79,7 @@ test('a shape says of every half cell which plates hold plastic, where they star
   assert.deepEqual([window.studs, window.rails], [[[3, 1, 9], [5, 1, 9]], [[3, 1, 1], [5, 1, 1]]]); // prettier-ignore
 
   // A corner brick: the last cell holds nothing at all.
-  const corner = compile(pending('cb22'))[0];
+  const corner = compile(later('cb22'))[0];
   assert.deepEqual(corner.vol, [...times(8, 7), 7, 7, 0, 0, 7, 7, 0, 0]);
   assert.deepEqual(corner.lo, [...times(8, 0), 0, 0, -1, -1, 0, 0, -1, -1]);
   assert.deepEqual(corner.hi, [...times(8, 3), 3, 3, 0, 0, 3, 3, 0, 0]);
@@ -85,13 +87,13 @@ test('a shape says of every half cell which plates hold plastic, where they star
   assert.deepEqual(corner.pins, [[1, 2, 0], [2, 1, 0]]); // prettier-ignore
 
   // The open stud of a jumper comes after the solid ones, of which it has none; its tube takes the place of a pin.
-  const jumper = compile(pending('j12'))[0];
+  const jumper = compile(later('j12'))[0];
   assert.deepEqual([jumper.studs, jumper.solid], [[[2, 1, 1]], 0]);
   assert.deepEqual([jumper.tubes, jumper.pins], [[[2, 1, 0]], []]);
   assert.equal(jumper.full, true, 'it fills its box');
   assert.equal(jumper.plain, false, 'but its stud is not where a stud of today is');
   // A pane is as wide as its frame, and there is nothing of it where the posts are.
-  const pane = compile(pending('wp43'))[0];
+  const pane = compile(later('wp43'))[0];
   assert.deepEqual([pane.vol, pane.lo], [row(0, 127), row(-1, 0)]);
   assert.deepEqual([pane.grooves, pane.sockets, pane.footing], [[[3, 1, 0], [5, 1, 0]], [], false]); // prettier-ignore
 });
@@ -122,7 +124,7 @@ test('a part is a plain box with a socket under every cell and a stud on all of 
   }
 });
 test('the masks by the point have an entry for every half-stud point of the part, its edges with it', () => {
-  for (const row of [...PARTS, ...PENDING])
+  for (const row of [...PARTS, ...LATER])
     for (const s of compile(row))
       for (const key of ['takes', 'pinned', 'jams', 'grooved']) {
         assert.equal(s[key].length, (2 * s.w + 1) * (2 * s.d + 1), `${row.id}: ${key}`);
@@ -139,9 +141,9 @@ test('every part of the slice has the studs, sockets and tubes its design counts
     ...{ pn12: [0, 2, 0], pn14: [0, 4, 0], pn122: [2, 2, 0] },
     ...{ wf22: [2, 2, 0], wf43: [2, 4, 0], df46: [2, 4, 0], wp43: [0, 0, 0], dl46: [0, 0, 0] },
   };
-  assert.deepEqual(Object.keys(counts).sort(), PENDING.map((row) => row.id).sort());
-  for (const row of PENDING)
-    for (const s of compile(row, PENDING))
+  assert.deepEqual(Object.keys(counts).sort(), LATER.map((row) => row.id).sort());
+  for (const row of LATER)
+    for (const s of compile(row, LATER))
       assert.deepEqual([s.studs.length, s.sockets.length, s.tubes.length], counts[row.id], row.id);
 });
 test('of the parts of the slice these have pins underneath, and the others none', () => {
@@ -151,8 +153,7 @@ test('of the parts of the slice these have pins underneath, and the others none'
     ...{ cb22: 2, cp22: 2, i22: 1, i23: 1, ku12: 1, kd12: 1 },
     ...{ pn12: 1, pn14: 3, pn122: 1, wf22: 1, wf43: 3, df46: 3 },
   };
-  for (const row of PENDING)
-    for (const s of compile(row, PENDING)) assert.equal(s.pins.length, pins[row.id] ?? 0, row.id);
+  for (const row of LATER) for (const s of compile(row, LATER)) assert.equal(s.pins.length, pins[row.id] ?? 0, row.id);
 });
 test('four sockets meet in a tube at the foot of a part, and in nothing any higher', () => {
   const brick = { id: 'x9', w: 2, d: 2, h: 3 },
@@ -239,7 +240,7 @@ test('a left wing is the mirror image of its right one, tube and all', () => {
     ['wr24', 'wl24'],
   ])
     // prettier-ignore
-    assert.deepEqual(mirrored(compile(pending(right))[0]), facts(compile(pending(left))[0]), right);
+    assert.deepEqual(mirrored(compile(later(right))[0]), facts(compile(later(left))[0]), right);
 });
 
 // ---- Against the slow model
@@ -308,7 +309,7 @@ test('a compiled shape says the same as a heap of cubes and points turned one by
         const want = facts(part(row, r));
         assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, s[k]])), want, `${name} turned ${r}`);
       });
-  for (const row of [...PARTS, ...PENDING]) look(row, row.id);
+  for (const row of [...PARTS, ...LATER]) look(row, row.id);
   for (let i = 0; i < (FULL ? 20000 : 400); i++) {
     const row = randomRow(dice(SEED + i), `random-${SEED + i}`),
       s = compile(row)[0];
@@ -371,7 +372,7 @@ test('a shape is frozen all the way down, and keeps nothing of the row it was ma
     for (const [k, v] of Object.entries(value)) walk(v, `${path}.${k}`);
   };
   for (const id of ['cb22', 'j12', 'kd12', 'wf43', 'wp43', 'wr24']) {
-    const row = thaw(pending(id)),
+    const row = thaw(later(id)),
       shapes = compile(row),
       before = thaw(shapes);
     walk(shapes, id);
@@ -384,10 +385,7 @@ test('a shape is frozen all the way down, and keeps nothing of the row it was ma
     if (typeof value === 'object' && value) Object.values(value).forEach(frozen);
     return Object.freeze(value);
   };
-  assert.doesNotThrow(
-    () => compile(frozen(thaw(pending('wr24'))), frozen(thaw(PENDING))),
-    'a row that cannot be written',
-  );
+  assert.doesNotThrow(() => compile(frozen(thaw(later('wr24'))), frozen(thaw(LATER))), 'a row that cannot be written');
 });
 
 // ---- Rows that no part can be
@@ -534,10 +532,10 @@ test('what is no row at all is refused in words', () => {
     assert.throws(() => compile(row), { message: words }, what);
 });
 test('a mirror partner is looked for among the rows, when the rows are given', () => {
-  const wing = pending('wr24'),
-    twin = pending('wl24');
+  const wing = later('wr24'),
+    twin = later('wl24');
   assert.doesNotThrow(() => compile(wing), 'without the rows its word is taken');
-  assert.doesNotThrow(() => compile(wing, PENDING));
+  assert.doesNotThrow(() => compile(wing, LATER));
   assert.doesNotThrow(() => compile({ ...good, mirror: 'x9' }, [{ ...good, mirror: 'x9' }]), 'its own mirror image');
   for (const [what, rows, words] of [
     ['a partner that is not there', [wing], /wr24.*wl24/],
@@ -553,7 +551,7 @@ test('a mirror partner is looked for among the rows, when the rows are given', (
 // ---- A shape in the world
 
 test('a placed piece has the box it has today, every field of it, and its exact box in half studs', () => {
-  for (const row of PARTS)
+  for (const row of FIRST)
     for (const r of TURNS)
       for (const [x, y, z] of [
         [0, 0, 0],

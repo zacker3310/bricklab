@@ -1,12 +1,15 @@
 // The other places a piece could go near the pointer, for Tab to go round. The solver in snap.js picks one spot and is
 // not asked to do anything else: this looks for the rest by itself, and has each one judged and explained by the solver.
-import { UNIT, anchor, dims, neighbours, part } from './model.js';
+import { UNIT, anchor, bounds, dims, neighbours, part } from './model.js';
 import { edgesOf } from './connect.js';
-import { solve } from './snap.js';
+import { anchorIn, solve } from './snap.js';
 
 // How far from the pointer a place is looked for, in studs.
 const REACH = 2;
-const base = ({ part: id, r, target = null, point }) => anchor(target, point, part(id), r);
+const base = ({ part: id, r, target = null, point, dir = null }) =>
+  dir ? anchorIn(target, point, dir, part(id), r) : anchor(target, point, part(id), r);
+// Where the plastic of a piece begins and where it ends above its foot, each stretch once: for a box its foot and its top.
+const stretches = (b) => [...new Set(bounds(b).s.runs)].flat();
 // How far a spot is from the one that was pointed at. Height and a turn count as they do for the solver.
 export function distanceOf(spot, asked) {
   const { w, d } = dims(spot);
@@ -33,12 +36,14 @@ export function alternatives(model, asked, limit = 8) {
   for (const turn of sided ? [0, 1, 2, 3] : [r])
     for (let x = from.x - REACH; x <= from.x + REACH; x++)
       for (let z = from.z - REACH; z <= from.z + REACH; z++) {
-        // On the plate, on top of a piece or hanging under one; and where a side stud could meet a hole, level with it.
+        // On the plate, on top of any of a piece or hanging under it; and where a side stud could meet a hole, level with it.
         const heights = new Set([0]),
-          here = { part: id, color, x, y: 0, z, r: turn };
+          here = { part: id, color, x, y: 0, z, r: turn },
+          own = stretches(here);
         for (const o of neighbours(here, index)) {
           const { h } = part(o.part);
-          heights.add(o.y + h).add(o.y - p.h);
+          for (const [foot, top] of stretches(o))
+            for (const [from, to] of own) heights.add(o.y + top - from).add(o.y + foot - to);
           if (sided) for (let y = o.y - p.h + 1; y < o.y + h; y++) heights.add(y);
         }
         for (const y of heights) {

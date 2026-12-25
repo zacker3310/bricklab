@@ -56,7 +56,7 @@ test('pieces that do not fit are on pages, and the sheet opens on that of the pi
   await studio.tap('category:Plates');
   await studio.until((d) => partsShown(d).includes('p11'), 'the first page of the Plates');
   const pages = (await pagesFrom(studio, (id) => studio.tap(id))).flat();
-  expect(pages.filter((id) => id.startsWith('part:')).length).toBe(11);
+  expect(pages.filter((id) => id.startsWith('part:')).length).toBe(12);
   expect(pages.filter((id) => id.startsWith('color:')).length % 12).toBe(0);
   while (!partsShown(await studio.diag()).includes('p66')) await studio.tap('catalog:back');
   await studio.tap('part:p66');

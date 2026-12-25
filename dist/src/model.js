@@ -28,8 +28,10 @@ const SINGULAR = {
   Studs: 'Side studs',
   Holes: 'Holes',
   Links: 'Link',
+  Wedges: 'Wedge plate',
+  Walls: 'Wall',
 };
-export const fullName = (p) => `${SINGULAR[p.group]} ${p.name}`;
+export const fullName = (p) => p.full ?? `${SINGULAR[p.group]} ${p.name}`;
 const COALESCE = 1200;
 const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
@@ -64,7 +66,7 @@ export const VIEW_LIMIT = 24;
 export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
-// No two parts of today can say this to each other: under every cell of each of them is a socket.
+// No two parts of today can say this to each other: under every cell of each of them is a socket or a hollow.
 export const STUD_CLASH = 'Studs need a matching socket or open space.';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;
 export const studded = (b) => topStuds(part(b.part));
@@ -996,17 +998,23 @@ export class Model {
       },
     });
   }
-  // Whether b and o already stood beside each other just so before the edit that is being judged.
+  // Whether b and o already stood to each other just so before the edit that is being judged. In half studs, as the bounds
+  // have it.
   stood(b, o) {
-    const [a, p] = [this.piece(b.id), this.piece(o.id)];
-    return (
-      !!(a && p) &&
-      [a.part, a.r, p.part, p.r].join() === [b.part, b.r, o.part, o.r].join() &&
-      ['x', 'y', 'z'].every((k) => a[k] - p[k] === b[k] - o[k])
-    );
+    const was = [this.piece(b.id), this.piece(o.id)];
+    if (!was[0] || !was[1] || [b, o].some((c, i) => c.part !== was[i].part || c.r !== was[i].r)) return false;
+    const [a, p, wasA, wasP] = [b, o, ...was].map(bounds);
+    return ['X', 'y', 'Z'].every((k) => a[k] - p[k] === wasA[k] - wasP[k]);
   }
-  // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what side studs meet, so two
-  // pieces can come to stand pressed on each other. They may stay so, and go on together, until one is moved alone.
+  // Whether b stood on the plate already with a stud of the plate where it has no room for one. Over the plate one place
+  // is like another a whole number of studs away.
+  stoodDown(b) {
+    const was = this.piece(b.id);
+    return !!was && was.part === b.part && was.r === b.r && ground(bounds(was)) === 'clash';
+  }
+  // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what studs meet, on top or at
+  // the side, so two pieces can come to stand pressed on each other, and one on the plate. They may stay so, and go on
+  // together, until one is moved alone.
   fits(b, ignore = null, others = this.bricks) {
     if (
       !part(b.part) ||
@@ -1023,7 +1031,7 @@ export class Model {
     if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
       return 'Outside the build plate';
     let clash = false,
-      studs = ground(a) === 'clash';
+      studs = ground(a) === 'clash' && !this.stoodDown(b);
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
@@ -1476,15 +1484,17 @@ export class Model {
     }, `Ungroup ${a.name}`);
     return null;
   }
-  // Gravity is a workshop setting, not part of the project, so files never carry it. Files stay at version 1 until they hold
-  // something version 1 can't say, so an older studio can still open them. Fields this version doesn't know pass through.
+  // Gravity is a workshop setting, not part of the project, so files never carry it. A file gets the lowest version that
+  // says all of it, so an older studio can still open it. Fields this version doesn't know pass through.
   // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
   serialize(state = this) {
+    const held = HOLDS.some(([key, how]) => how.raises && state[key].length),
+      version = versionFor(state.bricks, held);
     const out = {
       format: 'bricklab',
-      version: HOLDS.some(([key, how]) => how.raises && state[key].length) ? 2 : 1,
+      version,
       name: state.name,
-      bricks: state.bricks.map((b) => ({ ...b })),
+      bricks: state.bricks.map((b) => (version >= 3 && !legible(b) ? readable(b) : { ...b })),
     };
     for (const [key, how] of HOLDS) {
       const value = how.write(state[key]);
@@ -1493,6 +1503,8 @@ export class Model {
     return { ...out, ...state.extra };
   }
 }
+// The version a file needs: 3 for a part that came with it, 2 for groups, parameters and patterns, and otherwise 1.
+export const versionFor = (bricks, held = false) => (bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1);
 function describe(b, patch) {
   const name = fullName(part(b.part)),
     differs = (k) => k in patch && patch[k] !== b[k];
@@ -1603,7 +1615,18 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2];
+export const FILE_VERSIONS = [1, 2, 3];
+// Whether a file of version 3 may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
+// not be honoured, and neither would a finish nobody knows. In versions 1 and 2 they are fields that nobody reads.
+const legible = (b) => !('dx' in b) && !('dz' in b) && (!('finish' in b) || finishOf(b));
+// A piece as a file of version 3 can have it. A file of version 1 or 2 may have brought such a field along, and once a new
+// part joins that build it has to be left out, or the studio would refuse the file that it wrote.
+function readable({ ...b }) {
+  delete b.dx;
+  delete b.dz;
+  if (!finishOf(b)) delete b.finish;
+  return b;
+}
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||
@@ -1624,10 +1647,14 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
     const b = deepFrozen({ ...raw });
+    if (data.version >= 3 && !legible(b)) throw Error('Invalid brick');
     // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
-    const err = rules.fits(b, null, []) || rules.fits(b, null, neighbours(b, index));
     // What a fall left pressed was saved so, and has to open. Check says where it is.
-    if (err && err !== SIDE_CLASH) throw Error(err);
+    const refuse = (err) => {
+      if (err && err !== SIDE_CLASH && err !== STUD_CLASH) throw Error(err);
+    };
+    refuse(rules.fits(b, null, []));
+    refuse(rules.fits(b, null, neighbours(b, index)));
     m.bricks.push(b);
     putIn(index, b);
     ids.add(b.id);

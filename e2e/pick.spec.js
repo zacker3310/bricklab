@@ -299,7 +299,7 @@ for (const [renderer, name] of [
       const seed = everyPart();
       await openOn(studio, renderer, { project: seed, settings: { gravity: false, sound: false } });
       const all = await picks(studio, 'every piece');
-      expect(all.drawn).toBe(216);
+      expect(all.drawn).toBe(seed.bricks.length);
       expect(all.ids.length).toBeGreaterThan(100);
       // Studs on the sides of a piece reach out of the cells it stands in, and from the top a ray can meet one there and
       // nothing else of the piece. Close up on four of the pieces that have them, a point every pixel or two.

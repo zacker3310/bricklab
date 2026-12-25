@@ -53,6 +53,7 @@ export function makeCandidate(x, y) {
       color: c ? c.color : state.color,
       target,
       point: hit.point,
+      dir: hit.dir,
       ignore,
       offset: session.heightOffset,
       raw: session.noSnap,

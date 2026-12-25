@@ -9,7 +9,7 @@ export const HOME = { position: [34, 30, 42], target: [0, 2.2, 0] };
 export const TOP = { position: [0, 52, 0.01], target: [0, 2.2, 0] };
 export const FRONT = { position: [0, 16, 51], target: [0, 2.2, 0] };
 
-// The catalog as the README promises it: 54 pieces in eight groups, each as [id, name, studs along x, studs along z].
+// The catalog, tab by tab, each piece as [id, name, studs along x, studs along z].
 // The name is the one the studio uses outside the catalog, in undo labels and toasts. Mirrors PARTS in
 // dist/src/model.js.
 export const CATALOG = {
@@ -24,6 +24,7 @@ export const CATALOG = {
     ['b23', 'Brick 2 × 3', 3, 2],
     ['b24', 'Brick 2 × 4', 4, 2],
     ['b26', 'Brick 2 × 6', 6, 2],
+    ['cb22', 'Brick 2 × 2, corner', 2, 2],
   ],
   Plates: [
     ['p11', 'Plate 1 × 1', 1, 1],
@@ -37,6 +38,7 @@ export const CATALOG = {
     ['p26', 'Plate 2 × 6', 6, 2],
     ['p44', 'Plate 4 × 4', 4, 4],
     ['p66', 'Plate 6 × 6', 6, 6],
+    ['cp22', 'Plate 2 × 2, corner', 2, 2],
   ],
   Tiles: [
     ['t11', 'Tile 1 × 1', 1, 1],
@@ -52,6 +54,10 @@ export const CATALOG = {
     ['s22', 'Slope 2 × 2', 2, 2],
     ['s23', 'Slope 2 × 3', 2, 3],
     ['s24', 'Slope 2 × 4', 4, 2],
+    ['i12', 'Slope 1 × 2, inverted', 1, 2],
+    ['i13', 'Slope 1 × 3, inverted', 1, 3],
+    ['i22', 'Slope 2 × 2, inverted', 2, 2],
+    ['i23', 'Slope 2 × 3, inverted', 2, 3],
   ],
   Round: [
     ['r11', 'Round 1 × 1 brick', 1, 1],
@@ -82,6 +88,24 @@ export const CATALOG = {
     ['l12s', 'Link 1 × 2, side by side', 2, 1],
     ['l14s', 'Link 1 × 4, side by side', 4, 1],
     ['l22g', 'Link 2 × 2, in a grid', 2, 2],
+  ],
+  Wedges: [
+    ['wr23', 'Wedge plate 2 × 3, right', 3, 2],
+    ['wl23', 'Wedge plate 2 × 3, left', 3, 2],
+    ['wr24', 'Wedge plate 2 × 4, right', 4, 2],
+    ['wl24', 'Wedge plate 2 × 4, left', 4, 2],
+    ['wc22', 'Wedge plate 2 × 2, cut corner', 2, 2],
+    ['wc33', 'Wedge plate 3 × 3, cut corner', 3, 3],
+    ['wc44', 'Wedge plate 4 × 4, cut corner', 4, 4],
+  ],
+  Walls: [
+    ['a14', 'Arch 1 × 4', 4, 1],
+    ['a16', 'Arch 1 × 6', 6, 1],
+    ['a142', 'Arch 1 × 4 × 2', 4, 1],
+    ['a162', 'Arch 1 × 6 × 2', 6, 1],
+    ['pn12', 'Panel 1 × 2 × 1', 2, 1],
+    ['pn14', 'Panel 1 × 4 × 1', 4, 1],
+    ['pn122', 'Panel 1 × 2 × 2', 2, 1],
   ],
 };
 

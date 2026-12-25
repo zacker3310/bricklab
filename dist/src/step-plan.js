@@ -1,4 +1,5 @@
 import { PARTS, bounds, columns, holders } from './model.js';
+import { touch } from './shape.js';
 import { buildSteps, tally } from './steps.js';
 import {
   copied,
@@ -297,9 +298,10 @@ export function unheld(list, bricks) {
   // Most pieces sit on one that is held, which is quick to see. Only for the others is it worth finding everything that
   // could hold them.
   const sits = (b, held) => {
-    const around = near(b);
+    const around = near(b),
+      a = bounds(b);
     for (const cell of columns([b]).keys())
-      if (around.get(cell).some((o) => held.has(o) && bounds(o).y2 === b.y)) return true;
+      if (around.get(cell).some((o) => held.has(o) && touch(a, bounds(o)) & 1)) return true;
     return false;
   };
   // Every sub-build is built on its own, with its lowest piece on the plate. Under null is the build itself, where the

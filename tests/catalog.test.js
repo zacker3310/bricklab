@@ -74,7 +74,7 @@ test('every name the catalog looks up outside itself is one of the language, or 
     for (const [w, h] of [...SIZES, [280, 480], [480, 280]])
       catalog.sheetLayout({ ...held(w, h), tabs: 13, pieces, colours: 24 });
   }
-  assert.equal(catalog.searchParts('2x4').length, 4);
+  assert.equal(catalog.searchParts('2x4').length, 6);
   for (const store of [storeWith(), storeWith('{'), storeWith(null, () => true), undefined])
     session(new catalog.Shelf(store, PIECES, HEXES));
   const allowed = 'PARTS fullName undefined Array Boolean JSON Map Math Number Object Set'.split(' ');
@@ -957,9 +957,9 @@ test('a piece is found by its size, both ways round and however it is typed', ()
         if (!size.includes('X')) assert.ok(partWords(p).includes(size), `the words of ${fullName(p)} have "${size}"`);
       }
   // A size written as one word finds the pieces of that size and no others.
-  assert.deepEqual(found('2x4'), ['b24', 'p24', 't24', 's24']);
-  assert.deepEqual(found('4x2'), ['b24', 'p24', 't24', 's24']);
-  assert.deepEqual(found('3×1'), ['b13', 'p13', 's13']);
+  assert.deepEqual(found('2x4'), ['b24', 'p24', 't24', 's24', 'wr24', 'wl24']);
+  assert.deepEqual(found('4x2'), ['b24', 'p24', 't24', 's24', 'wr24', 'wl24']);
+  assert.deepEqual(found('3×1'), ['b13', 'p13', 's13', 'i13']);
   for (const size of ['1x1', '1x2', '6x2', '4x4', '8x1']) {
     const [a, b] = size.split('x').map(Number);
     assert.deepEqual(
@@ -984,7 +984,7 @@ test('a piece is found by its full name, and by its group', () => {
       group,
     );
   }
-  assert.deepEqual(found('Slopes'), ['s12', 's13', 's22', 's23', 's24']);
+  assert.deepEqual(found('Slopes'), ['s12', 's13', 's22', 's23', 's24', 'i12', 'i13', 'i22', 'i23']);
   assert.deepEqual(
     found('plates'),
     those((p) => p.group === 'Plates'),
@@ -1002,6 +1002,15 @@ test('a piece is found by a plain word for what it is', () => {
   );
   assert.deepEqual(found('circle'), ['tr22', ...those((p) => p.group === 'Round')]);
   assert.deepEqual(found('circle smooth'), ['tr22']);
+  // The parts that came with file version 3 bring such words in their rows.
+  assert.deepEqual(
+    found('wing'),
+    those((p) => p.wedge),
+  );
+  assert.deepEqual(
+    found('roof underside'),
+    those((p) => p.inv),
+  );
   // A link has studs on one side and holes on the other, and its name says neither.
   assert.deepEqual(
     found('side studs'),
@@ -1101,7 +1110,7 @@ test('signs stand for themselves in a search, and ten thousand characters are on
     assert.deepEqual(found(sign), [], sign);
   assert.deepEqual(
     found(','),
-    those((p) => p.name.includes(',')),
+    those((p) => fullName(p).includes(',')),
   );
   assert.deepEqual(found('('.repeat(10000)), []);
   assert.deepEqual(found('2x4'.repeat(3334)), []);

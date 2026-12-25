@@ -591,7 +591,7 @@ test('a project that is refused leaves the very objects, the steps and what was 
     for (const bad of [
       null,
       {},
-      { ...good, version: 3 },
+      { ...good, version: 99 },
       { ...good, bricks: [good.bricks[0], good.bricks[0]] },
       { ...good, bricks: [{ ...good.bricks[0], x: 99 }] },
       { ...good, bricks: [good.bricks[0], { ...good.bricks[1], y: 1 }] },

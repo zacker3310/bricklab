@@ -257,7 +257,7 @@ test('random builds of every part: the studs and sockets that meet are the edges
           back = g.get(b.id).filter((e) => e.id === a.id);
         for (const type of ['antistud', 'tube']) {
           const there = new Set(world[j].filter((c) => c.type === type).map((c) => c.pos.join())),
-            met = world[i].filter((c) => c.type === 'stud' && there.has(c.pos.join())).length,
+            met = world[i].filter((c) => /^(stud|openStud)$/.test(c.type) && there.has(c.pos.join())).length,
             edge = between.find((e) => e.dir === 'above' && e.type === (type === 'tube' ? 'tube' : 'stud'));
           assert.equal(edge?.count || 0, met, `build ${build}: ${a.id} ${a.part} under ${b.id} ${b.part}, ${type}`);
         }
@@ -317,7 +317,7 @@ test('the solver counts a stud in a tube as a grip and says so', () => {
   const jumper = at('j22', 0, 0),
     got = solve([jumper], { part: 'b22', target: jumper, point: { x: 1, y: 0.4, z: 1 } });
   assert.deepEqual(got.spot, { x: 0, y: 1, z: 0, r: 0 });
-  assert.equal(got.why, 'Locks 1 stud onto Tile 2 × 2, jumper');
+  assert.equal(got.why, 'Locks 1 stud onto Jumper plate 2 × 2');
   assert.deepEqual(got.marks, [[1, 1, 1]]);
 });
 test('a piece that is in the way is lifted onto the sill as well as onto the top', () => {
@@ -348,7 +348,11 @@ test('a pointer that lands inside the box of a part puts the piece in the openin
     };
   assert.deepEqual(aim(frame, [2.5, 4, 0.5], [0, -1, -1]), { x: 2, y: 4, z: 0 }, 'on the sill');
   assert.deepEqual(aim(frame, [1.5, 11, 0.5], [0, 1, -1]), { x: 1, y: 4, z: 0 }, 'on the soffit of the lintel');
-  assert.deepEqual(aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]), { x: 0, y: 4, z: 0 }, 'on a post, from inside');
+  assert.deepEqual(
+    aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]),
+    { x: 1, y: 4, z: 0 },
+    'on a post half a stud thick, from inside',
+  );
   assert.deepEqual(aim(frame, [2.5, 3.5, 0.5], [0, -1, -0.1]), { x: 2, y: 4, z: 0 }, 'a good way into the sill');
   const { w, d } = part('b14'),
     long = Math.max(w, d);
@@ -379,4 +383,127 @@ test('a pointer that lands inside the box of a part puts the piece in the openin
     dir = { x: 0, y: -Math.SQRT1_2, z: -Math.SQRT1_2 };
   assert.equal(solve([frame], { part: 'b11', target: frame, point, dir }).spot.y, 4);
   assert.equal(solve([frame], { part: 'b11', target: frame, point }).spot.y, 12);
+});
+
+// ---- What asked by the box
+
+test('Tab offers the opening under an arch and the spot on a sill, as well as the top', () => {
+  const m = new Model(),
+    spots = (bricks, point) => {
+      m.bricks = bricks;
+      m.revision++;
+      const asked = { part: 'b11', r: 0, color: COLORS[0][1], target: bricks[0], point };
+      return studio.alternatives.alternatives(m, asked, 40).map((f) => f.spot.y);
+    };
+  const under = spots([at('a162', 0, 3), at('p66', 0, 0)], { x: 3, y: 3.6, z: 0.5 });
+  assert.ok(under.includes(1) && under.includes(9), `${under}`);
+  const sill = spots([at('wf43', 0, 0)], { x: 2.5, y: 3.6, z: 0.5 });
+  assert.ok(sill.includes(1), `${sill}`);
+});
+test('the places Tab goes to are looked for from where the ray says, when it is known', () => {
+  const frame = at('wf43', 0, 0),
+    m = new Model(),
+    dir = { x: 0, y: -Math.SQRT1_2, z: -Math.SQRT1_2 },
+    asked = { part: 'b11', r: 0, color: COLORS[0][1], target: frame, point: { x: 2.5, y: model.UNIT, z: 0.5 }, dir };
+  m.bricks = [frame];
+  const { distanceOf, alternatives } = studio.alternatives;
+  assert.equal(distanceOf({ part: 'b11', x: 2, y: 1, z: 0, r: 0 }, asked), 0);
+  assert.equal(alternatives(m, asked)[0].spot.y, 1);
+});
+test('a piece on a sill is held by its frame in the order of the steps, though the frame goes on above it', () => {
+  const { resolveSteps, unheld } = studio['step-plan'],
+    frame = at('wf43', 0, 0, 0, 0, 'frame'),
+    strut = at('b11', 2, 1, 0, 0, 'strut'),
+    cap = at('b11', 0, 9, 0, 0, 'cap'),
+    build = [frame, strut, cap],
+    told = (steps) => unheld(resolveSteps(build, { steps: steps.map((ids) => ({ ids })) }), build);
+  assert.deepEqual(told([['frame'], ['strut'], ['cap']]).flat(), []);
+  assert.deepEqual(told([['strut'], ['frame'], ['cap']])[0], [{ id: 'strut', to: 1 }]);
+  // A post in the notch of a corner carries the cap. The corner is as high and beside it, and carries nothing there.
+  const notch = [at('cb22', 0, 0, 0, 0, 'corner'), at('b11', 1, 0, 1, 0, 'post'), at('p11', 1, 3, 1, 0, 'cap')];
+  assert.deepEqual(
+    unheld(resolveSteps(notch, { steps: [{ ids: ['corner'] }, { ids: ['cap'] }, { ids: ['post'] }] }), notch)[1],
+    [{ id: 'cap', to: 2 }],
+  );
+});
+
+// The plastic of a piece in the world, its studs and what is under it, as text that says nothing of its part or its turn.
+const facts = (b) => {
+  const a = bounds(b),
+    { s } = a,
+    out = [];
+  s.vol.forEach((mask, i) => {
+    const [X, Z] = [a.X + (i % (2 * a.w)), a.Z + Math.floor(i / (2 * a.w))];
+    if (mask) out.push([X, Z, mask, s.bot[i]].join());
+  });
+  for (const [kind, list] of Object.entries({ stud: s.studs, tube: s.tubes, rail: s.rails }))
+    for (const [X, Z, y] of list) out.push([kind, a.X + X, a.Z + Z, y].join());
+  return out.sort();
+};
+// The same of its mirror image in the plane x = 0 or z = 0, worked out from the piece and not from the image.
+const flipped = (b, axis) => {
+  const low = (v) => -1 - v,
+    point = (v) => 0 - v;
+  return facts(b)
+    .map((line) => {
+      const f = line.split(','),
+        named = Number.isNaN(+f[0]),
+        at = (named ? 1 : 0) + (axis === 'x' ? 0 : 1);
+      f[at] = (named ? point : low)(+f[at]);
+      return f.join();
+    })
+    .sort();
+};
+test('a mirrored piece is its own mirror image, of another part where that takes one, and twice is back', () => {
+  const { mirrored } = studio.cad;
+  for (const { id, w, d } of PARTS)
+    for (const axis of ['x', 'z'])
+      for (let r = 0; r < 4; r++) {
+        if (id === 'half' || id === 'lip' || id === 'both') continue; // Made up, with no image in the table.
+        const b = at(id, 1, 0, 2, r),
+          [{ patch }] = mirrored([b], axis, { plane: 0 }),
+          image = { ...b, ...patch },
+          [{ patch: back }] = mirrored([image], axis, { plane: 0 }),
+          what = `${id} ${w} x ${d} turned ${r} in ${axis}`;
+        assert.deepEqual(facts(image), flipped(b, axis), what);
+        assert.deepEqual(facts({ ...image, ...back }), facts(b), `${what}, twice`);
+        assert.equal({ ...image, ...back }.part, id);
+      }
+});
+test('live symmetry finds the other hand of a wing and gives it the image of an edit', () => {
+  const { partnerOf, symmetric } = studio.cad,
+    sym = { axis: 'x', at: 0 },
+    right = at('wr24', 1, 0, 0, 0, 'right'),
+    left = at('wl24', -5, 0, 0, 0, 'left'),
+    list = [right, left];
+  assert.equal(partnerOf(list, right, sym), left);
+  assert.equal(partnerOf(list, left, sym), right);
+  assert.equal(partnerOf([right, at('wr24', -5, 0, 0, 0, 'same hand')], right, sym), null);
+  const { ops, mirrored: n } = symmetric(list, { update: [{ id: 'right', patch: { x: 3, r: 2 } }] }, sym),
+    patch = ops.update.find((u) => u.id === 'left').patch,
+    m = new Model();
+  assert.equal(n, 1);
+  m.bricks = list;
+  assert.equal(m.batch(ops), null);
+  assert.deepEqual(facts({ ...left, ...patch }), flipped({ ...right, x: 3, r: 2 }, 'x'));
+  const add = symmetric([], { add: [{ ...right }] }, sym).ops.add;
+  assert.deepEqual(
+    add.map((b) => b.part),
+    ['wr24', 'wl24'],
+  );
+});
+test('LDraw: a piece in the opening of another is written and comes back where it was', () => {
+  // The arch has no row of its own among the library parts here, so it is given the one of a brick as long.
+  const rows = studio.ldraw.LDRAW_PARTS,
+    build = [at('a162', 0, 0, 0, 0, 'arch'), at('b12', 2, 0, 0, 0, 'under'), at('p12', 2, 3, 0, 0, 'on it')],
+    shop = studio.ldraw.workshop();
+  assert.ok(rows.length);
+  for (const b of build.slice(0, 2)) {
+    assert.equal(shop.refusal(b), null, b.id);
+    shop.add(b);
+  }
+  assert.equal(shop.refusal(build[2]), OCCUPIED, 'into the crown');
+  assert.equal(shop.refusal(at('b12', 2, 0)), OCCUPIED, 'where the brick is');
+  assert.equal(shop.refusal(at('b11', 0, 2)), OCCUPIED, 'in the pier');
+  assert.equal(shop.refusal(at('b11', 0, 6)), null, 'on the arch');
 });

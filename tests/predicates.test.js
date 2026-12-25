@@ -22,7 +22,7 @@ import * as slow from './support/slow-shape.js';
 const FULL = process.env.BRICKLAB_FULL === '1',
   SEED = Number(process.env.BRICKLAB_SEED) || 20261225,
   [SHARE, SHARES] = (process.env.BRICKLAB_SHARD || '1/1').split('/').map(Number);
-const ROWS = new Map([...PARTS, ...slow.PENDING].map((row) => [row.id, row]));
+const ROWS = new Map([...PARTS, ...slow.LATER].map((row) => [row.id, row]));
 // A part by its id, or a row made up for one situation.
 const row = (part) => (typeof part === 'object' ? part : ROWS.get(part) || assert.fail(`no part ${part}`));
 const COMPILED = new Map([...ROWS].map(([id, row]) => [id, shape.compile(row, [...ROWS.values()])]));
@@ -251,7 +251,7 @@ function trial(title, run, questions, least) {
 
 // Every part at every turn, and the same in classes that today's rules cannot tell apart: one size as turned, one kind
 // of top, studs and holes on the same sides.
-const TURNED = PARTS.flatMap(({ id }) =>
+const TURNED = PARTS.filter((p) => !p.since).flatMap(({ id }) =>
     [0, 1, 2, 3].map((r) => {
       const b = { part: id, r },
         faces = model.sideFaces(b),

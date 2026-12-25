@@ -183,7 +183,7 @@ const HAPPENINGS = [
   ['an edit that fails half-way', fails, false],
   ['a field this version does not know', (m) => m.transaction(() => (m.extra = { ...m.extra, tag: 'other' })), true],
   ['the document that is there', (m) => m.replace(m.serialize()), false],
-  ['a document that is refused', (m) => assert.throws(() => m.replace({ ...SMALL, version: 3 })), false],
+  ['a document that is refused', (m) => assert.throws(() => m.replace({ ...SMALL, version: 99 })), false],
   ['another document of the same build', (m) => m.replace({ ...m.serialize(), name: 'Opened' }), true],
   ['a piece deleted', (m) => m.remove('b'), true],
   ['one step back', (m) => m.undo(), true],
@@ -774,7 +774,7 @@ test('a field this version does not know can be written to as before, and in an 
     'an edit undone and done again': (m) => [m.replace(signed), m.add(at('b11', -9, 0, -9)), m.undo(), m.redo()],
     'an opening undone': (m) => [m.replace(signed, { build: {} }), m.replace(SMALL, { build: {} }), m.undo()],
     'an edit that failed': (m) => [m.replace(signed), fails(m)],
-    'a file that was refused': (m) => [m.replace(signed), assert.throws(() => m.replace({ ...SMALL, version: 3 }))],
+    'a file that was refused': (m) => [m.replace(signed), assert.throws(() => m.replace({ ...SMALL, version: 99 }))],
   })) {
     const [m, old] = [new Model(), new Earlier()].map((o) => (prepare(o), (o.extra.author = 'y'), o));
     assert.equal(m.serialize().author, 'y', what);
@@ -1469,7 +1469,7 @@ test('only a build that was left is frozen: a step inside a build costs no time 
 });
 
 test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
-  assert.deepEqual(lib.FILE_VERSIONS, [1, 2]);
+  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3]);
   const { version, ...none } = SMALL,
     values = [...Array(10).keys(), -1, 1.5, '1', '2', null, NaN, Infinity, true, [1], undefined];
   assert.equal(version, 1);
@@ -1491,13 +1491,13 @@ test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
     }
   }
   // It is this list that decides, and not a second one that says the same today.
-  lib.FILE_VERSIONS.push(3);
+  lib.FILE_VERSIONS.push(99);
   try {
-    assert.equal(validateProject({ ...SMALL, version: 3 }).name, 'Small');
+    assert.equal(validateProject({ ...SMALL, version: 99 }).name, 'Small');
   } finally {
     lib.FILE_VERSIONS.pop();
   }
-  assert.throws(() => validateProject({ ...SMALL, version: 3 }));
+  assert.throws(() => validateProject({ ...SMALL, version: 99 }));
 });
 
 test('opening a build and the edits after it walk the support of the build no more often than before', () => {

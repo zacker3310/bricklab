@@ -1,4 +1,4 @@
-import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject } from './model.js';
+import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject, versionFor } from './model.js';
 import { buildSteps } from './steps.js';
 // LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
 // two tables of facts: which file of the LDraw parts library is which Bricklab part, and which official colour code is
@@ -69,6 +69,26 @@ export const LDRAW_PARTS = [
   { part: 'n12o', file: '52107.dat', q: 0, cx: 0, cz: 0, old: [] },
   { part: 'h11o', file: '6541.dat', q: 1, cx: 0, cz: 0, old: ['404.dat'] },
   { part: 'h12o', file: '32000.dat', q: 0, cx: 0, cz: 0, old: ['602.dat'] },
+  { part: 'cb22', file: '2357.dat', q: 3, cx: 10, cz: 10, old: [] },
+  { part: 'cp22', file: '2420.dat', q: 3, cx: 10, cz: 10, old: [] },
+  { part: 'wr23', file: '43722a.dat', q: 3, cx: 0, cz: 0, old: ['43722.dat'] },
+  { part: 'wl23', file: '43723a.dat', q: 1, cx: 0, cz: 0, old: ['43723.dat'] },
+  { part: 'wr24', file: '41769a.dat', q: 3, cx: 0, cz: 0, old: ['41769.dat'] },
+  { part: 'wl24', file: '41770a.dat', q: 1, cx: 0, cz: 0, old: ['41770.dat'] },
+  { part: 'wc22', file: '26601.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'wc33', file: '2450.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'wc44', file: '30503.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'i12', file: '3665b.dat', q: 0, cx: 0, cz: -10, old: [] },
+  { part: 'i13', file: '4287c.dat', q: 0, cx: 0, cz: -20, old: [] },
+  { part: 'i22', file: '3660b.dat', q: 0, cx: 0, cz: -10, old: [] },
+  { part: 'i23', file: '3747b.dat', q: 0, cx: 0, cz: -20, old: [] },
+  { part: 'a14', file: '3659.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'a16', file: '3455.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'a142', file: '6182.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'a162', file: '3307.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'pn12', file: '4865b.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'pn14', file: '15207.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'pn122', file: '4864b.dat', q: 0, cx: 0, cz: 0, old: ['4864.dat'] },
 ];
 // The official colours by code, each with the screen value the library's colour configuration gives it (the revision of
 // 2026-12-14). The values move from one revision to the next and the codes stay, so a code is what gets written.
@@ -671,29 +691,40 @@ function fullest(list, a, b, size) {
   }
   return list.filter((p) => [a, b].every((i, k) => p.cell[i] >= best[k] && p.end[i] <= best[k] + size));
 }
-// Which piece fills each cell of the workshop, so that a placement is judged against what it could touch and no more: the
-// model's own rules decide, but asking them about every piece for every placement of a long file would take minutes.
-function workshop() {
+// Which pieces have plastic in each cell of the workshop, so that a placement is judged against what it could touch and no
+// more: the model's own rules decide, but asking them about every piece for every placement of a long file would take
+// minutes. A cell has one piece in it, but for the few cells that two of them share in halves.
+export function workshop() {
   const model = new Model(),
     cells = new Map(),
-    at = (x, y, z) => cells.get(((x + 16) * 48 + z + 16) * 128 + y);
+    cellAt = (x, y, z) => ((x + 16) * 48 + z + 16) * 128 + y;
   return {
     refusal(b) {
       const a = bounds(b),
         near = new Set();
+      // A plate below it and a plate above are asked too: that is where its studs and theirs come up into something.
       for (let x = a.x - 1; x <= a.x2; x++)
         for (let z = a.z - 1; z <= a.z2; z++)
-          for (let y = a.y; y < a.y2; y++) {
-            const o = x >= -16 && z >= -16 && at(x, y, z);
-            if (o) near.add(o);
-          }
+          for (let y = Math.max(a.y - 1, 0); y <= a.y2; y++)
+            if (x >= -16 && z >= -16) for (const o of cells.get(cellAt(x, y, z)) || []) near.add(o);
       return model.fits(b, null, [...near]);
     },
     add(b) {
-      const a = bounds(b);
+      const a = bounds(b),
+        { runs } = a.s,
+        W = 2 * a.w;
       for (let x = a.x; x < a.x2; x++)
-        for (let z = a.z; z < a.z2; z++)
-          for (let y = a.y; y < a.y2; y++) cells.set(((x + 16) * 48 + z + 16) * 128 + y, b);
+        for (let z = a.z; z < a.z2; z++) {
+          const i = 2 * (z - a.z) * W + 2 * (x - a.x);
+          for (const list of new Set([runs[i], runs[i + 1], runs[i + W], runs[i + W + 1]]))
+            for (const [from, to] of list)
+              for (let y = a.y + from; y < a.y + to; y++) {
+                const k = cellAt(x, y, z),
+                  there = cells.get(k);
+                if (!there) cells.set(k, [b]);
+                else if (!there.includes(b)) there.push(b);
+              }
+        }
     },
   };
 }
@@ -831,7 +862,7 @@ export function importLdraw(text, { name } = {}) {
   const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
     title = brief(blocks.model.title || fileName) || 'Untitled build';
   return {
-    doc: bricks.length ? { format: 'bricklab', version: 1, name: title, bricks } : null,
+    doc: bricks.length ? { format: 'bricklab', version: versionFor(bricks), name: title, bricks } : null,
     report: {
       placed: bricks.length,
       refused: often(reasons),
