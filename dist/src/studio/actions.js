@@ -1,0 +1,197 @@
+// The dispatcher. Every control, key and palette command ends in action(id), so each verb is done in one place.
+import { starter } from '../model.js';
+import { MARQUEE } from '../marquee.js';
+import { boxOf } from '../cad.js';
+import { partsCsv } from '../bom.js';
+import { openPalette } from '../commands.js';
+import { model, session, state, hud, world } from './stage.js';
+import { saveSettings } from './persist.js';
+import { runCheck } from './changes.js';
+import { toast } from './feedback.js';
+import { carry, select, showSelection, selBricks, setSel } from './selection.js';
+import { applyHidden } from './visibility.js';
+import { download, safeName, photo, openMarquee } from './files.js';
+import { typeField, transformAction } from './transform.js';
+import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
+import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
+import { COMMANDS } from './command-list.js';
+import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
+import { setAim, placeAim, adjustAim } from './aim.js';
+import { updatePreview } from './build-tool.js';
+
+let viewIndex = 0;
+export function action(id, { keep = false } = {}) {
+  if (id === 'palette') {
+    openPalette(COMMANDS, (run) => action(run));
+  } else if (id === 'design') {
+    state.modal = 'design';
+    state.page = 0;
+    closeWheel();
+    world.preview(null);
+  } else if (id === 'param:add') addParameter();
+  else if (id.startsWith('param:edit:')) editParameter(+id.slice(11));
+  else if (id.startsWith('param:remove:')) removeParameter(+id.slice(13));
+  else if (id.startsWith('pattern:edit:')) editPattern(+id.slice(13));
+  else if (id.startsWith('pattern:dissolve:')) {
+    const f = model.features[+id.slice(17)];
+    if (f) {
+      model.dissolvePattern(f.id);
+      toast(`${f.name} dissolved. Its pieces stay.`, 'undo');
+    }
+  } else if (id.startsWith('xf:')) {
+    if (state.tool !== 'transform') action('tool:transform');
+    else if (state.carry) carry(null);
+    transformAction(id.slice(3));
+  } else if (id.startsWith('field:')) typeField(id.slice(6));
+  else if (id === 'check' || id === 'parts') {
+    runCheck();
+    state.modal = id;
+    state.page = 0;
+    closeWheel();
+    world.preview(null);
+  } else if (id.startsWith('check:show:')) {
+    const f = state.findings[+id.slice(11)];
+    state.modal = null;
+    closeSteps();
+    if (state.tool !== 'transform') action('tool:transform');
+    if (state.visOff.size) {
+      state.visOff = new Set();
+      applyHidden();
+    }
+    setSel(f.ids);
+    if (f.ids.length) world.focus(boxOf(selBricks()));
+  } else if (id === 'page:prev') state.page = Math.max(0, state.page - 1);
+  else if (id === 'page:next') state.page++;
+  else if (id === 'parts:csv') {
+    download(new Blob([partsCsv(model.bricks)], { type: 'text/csv' }), safeName() + '-parts.csv');
+    toast('Parts list downloaded');
+  } else if (id === 'steps:open') openSteps();
+  else if (id === 'steps:prev') goStep(state.steps.i - 1);
+  else if (id === 'steps:next') goStep(state.steps.i + 1);
+  else if (id === 'steps:close') closeSteps();
+  else if (id === 'steps:print') printSteps();
+  else if (id.startsWith('view:')) {
+    world.home(id.slice(5));
+    toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');
+  } else if (id.startsWith('part:')) {
+    state.part = id.slice(5);
+    state.tool = 'build';
+    state.sheet = false;
+    carry(null);
+    session.heightOffset = 0;
+    closeWheel();
+    stopSticky();
+    if (state.aim) setAim({ ...state.aim, part: state.part, color: state.color, r: state.rotation });
+  } else if (id.startsWith('color:')) {
+    state.color = id.slice(6);
+    if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
+  } else if (id.startsWith('category:')) state.category = id.slice(9);
+  else if (id.startsWith('tool:')) {
+    closeSteps();
+    state.tool = id.slice(5);
+    state.measure = [];
+    state.snapWhy = '';
+    carry(null);
+    setAim(null);
+    session.heightOffset = 0;
+    closeWheel();
+    stopSticky();
+    world.preview(null);
+    world.marks(null);
+    showSelection();
+  } else if (id.startsWith('slot:') && state.wheel) useSlot(id.slice(5), state.wheel.id, keep);
+  else if (id.startsWith('wheelcolor:')) paintFromWheel(id.slice(11), keep);
+  else if (id === 'wheel:close') closeWheel();
+  else if (id.startsWith('aim:')) {
+    const how = id.slice(4);
+    if (how === 'place') placeAim();
+    else if (how === 'cancel') {
+      setAim(null);
+      if (state.carry) carry(null);
+    } else adjustAim(how);
+  } else if (id === 'sheet:toggle') {
+    state.sheet = !state.sheet;
+    state.menu = false;
+    closeWheel();
+  } else if (id === 'sheet:close' || id === 'sheet:handle') state.sheet = false;
+  else if (id === 'menu:toggle') {
+    state.menu = !state.menu;
+    state.sheet = false;
+  } else if (id === 'menu:close') state.menu = false;
+  else if (id.startsWith('menu:')) {
+    state.menu = false;
+    action(id.slice(5));
+    return;
+  } else if (id === 'coach:dismiss') state.coach = false;
+  else if (id === 'topview') {
+    world.home('top');
+    toast('Top view');
+  } else if (id === 'sticky:stop') stopSticky();
+  else if (id === 'rotate') {
+    if (state.tool === 'transform' && !state.wheel && !state.aim && state.sel.length) transformAction('rotate');
+    else if (state.wheel) useSlot('rotate', state.wheel.id);
+    else if (state.aim) adjustAim('rotate');
+    else if (state.carry) {
+      state.carry.r = (state.carry.r + 1) % 4;
+      updatePreview();
+    } else {
+      state.rotation = (state.rotation + 1) % 4;
+      updatePreview();
+    }
+  } else if (id === 'undo' || id === 'redo') {
+    const label = id === 'undo' ? model.undoLabel : model.redoLabel;
+    if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
+    carry(null);
+  } else if (id === 'home') world.home();
+  else if (id === 'plus') world.zoom(0.85);
+  else if (id === 'minus') world.zoom(1.15);
+  else if (id === 'grid') {
+    world.grid.visible = !world.grid.visible;
+    world.dirty = true;
+  } else if (id === 'view') {
+    viewIndex = (viewIndex + 1) % 3;
+    world.home(['iso', 'top', 'front'][viewIndex]);
+    toast(['Perspective view', 'Top view', 'Front view'][viewIndex]);
+  } else if (['projects', 'export', 'help', 'settings'].includes(id)) {
+    state.modal = id;
+    closeWheel();
+    world.preview(null);
+  } else if (id === 'close') {
+    state.modal = null;
+  } else if (id === 'sound') {
+    state.sound = !state.sound;
+    saveSettings();
+    toast(state.sound ? 'Brick sounds on' : 'Brick sounds off');
+  } else if (id === 'gravity') {
+    model.setGravity(!model.gravity);
+    carry(null);
+    toast(
+      !model.gravity
+        ? 'Gravity off. Pieces stay where you put them.'
+        : model.fallen === 1
+          ? 'Gravity on. 1 piece fell. Undo to bring it back.'
+          : model.fallen
+            ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
+            : 'Gravity on',
+    );
+  } else if (id.startsWith('starter:')) {
+    model.replace(starter(id.slice(8)));
+    state.modal = null;
+    carry(null);
+    session.heightOffset = 0;
+    closeWheel();
+    select(null);
+    world.home();
+    toast(id === 'starter:blank' ? 'A fresh plate. What will you build?' : 'Ready for your own twist.');
+  } else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
+  else if (id === 'download') {
+    download(
+      new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),
+      safeName() + '.bricklab',
+    );
+    toast('Project downloaded');
+  } else if (id === 'photo') photo();
+  else if (id === 'import') document.querySelector('#file').click();
+  hud.dirty = true;
+  world.dirty = true;
+}

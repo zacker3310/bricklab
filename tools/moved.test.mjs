@@ -162,6 +162,38 @@ test('a wrapper that runs twice, or never, is caught', () => {
   );
 });
 
+// Found by the reviewer of the main.js split: the entry's `await` in front of a wrapper could be dropped unseen, and
+// everything after it would then run before the renderer was ready.
+test('a wrapper that waits has to be waited for, and one that does not must not be', () => {
+  const check = (old, entry, boot) =>
+    compare({
+      old: { file: 'src/main.js', source: old },
+      entry: 'src/main.js',
+      modules: [
+        { file: 'src/main.js', source: `import { start } from './boot.js';\n${entry}\nconsole.log('ready');\n` },
+        { file: 'src/boot.js', source: boot },
+      ],
+    });
+  const waiting = `await fetch('./a');\nconsole.log('ready');\n`,
+    plain = `console.log('a');\nconsole.log('ready');\n`;
+  const report = check(waiting, 'await start();', `export async function start() { await fetch('./a'); }`);
+  assert.equal(report.ok, true, JSON.stringify(report, null, 1));
+  assert.match(
+    check(waiting, 'start();', `export async function start() { await fetch('./a'); }`).problems.join(),
+    /start\(\) waits, and the entry does not wait for it/,
+  );
+  assert.equal(check(plain, 'start();', `export function start() { console.log('a'); }`).ok, true);
+  assert.match(
+    check(plain, 'await start();', `export function start() { console.log('a'); }`).problems.join(),
+    /the entry waits for start\(\), which waits for nothing/,
+  );
+  // An async wrapper with nothing to wait for would turn a throw into a rejected promise nobody reads.
+  assert.match(
+    check(plain, 'start();', `export async function start() { console.log('a'); }`).problems.join(),
+    /start\(\) is async and waits for nothing/,
+  );
+});
+
 test('a wrapper that takes parameters is refused', () => {
   const report = run({ 'src/input.js': INPUT.replace('bindPointer()', 'bindPointer(target)') });
   assert.match(report.problems.join(), /takes parameters/);
