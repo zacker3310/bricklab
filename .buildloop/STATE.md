@@ -14,18 +14,18 @@ Last updated: 2026-12-24
 - **cad-7, slice 0 part 2: format and lint, 0.12.1.** PR #3, squash `0f6089d`, merged 17:48. Prettier, ESLint with
   four rules, `tools/moved.mjs`, a `lint` job the gate waits for, sixteen browser shards (slowest 13.7 minutes; ten
   took 23.5). Production serves all 31 files of 0.12.1; smoke passed.
-- **cad-9, 0.12.2: `hud.js` split into eight modules under `hud/`** (PR #6, `d5e7a15`, 19:14). Live, all 39 files served,
+- **cad-9, 0.12.2: `hud.js` split into eight modules under `hud/`** (PR #6, `d5e7a15`). Live, all 39 files served,
   production smoke test green on desktop. Its reviewer was cut off while cleaning up, after finishing the comparison:
   no difference caused by the split in over 4,000 comparison points on desktop, both phones, WebGL and WebGPU.
 
 ## In flight
-State at 19:35 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 19:15 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. The main checkout sits on a local branch `integrator` (main plus this file's
 latest text); each landing branch takes this file from it when its pull request is opened.
 
 - **19:00: the Fable usage limit (until 31 December) cut off all fourteen lanes. The session is on Opus now.** Nothing
   was lost: every branch held its work. Lanes are carried on by scripts named `<lane>-resume.js` beside the first ones,
-  whose cut-off agent is told what exists. Run ids below that differ from these are dead. Running since 19:20:
+  whose cut-off agent is told what exists. Run ids below that differ from these are dead. Running since 19:13:
   `wf_f5f95730-416` (`main.js` split, third reviewer), `wf_84fa1676-54d` (cad-6b), `wf_f8ad2735-5ac` (cad-13),
   `wf_487df003-f66` (cad-11), `wf_ee587de1-5ac` (cad-10), `wf_86ddf73d-d3c` (cad-14, reviewer), `wf_2334c3e4-6f9`
   (cad-12, reviewer). Waiting for a slot, in this order: lane B (perf harness: its branch looks finished at `335d228`,
