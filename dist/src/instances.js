@@ -1,7 +1,7 @@
 // Which slot of which batch each drawn piece sits in. A batch is everything drawn by one instanced mesh (in the studio,
 // the pieces of one part) and a slot is one instance in that mesh's buffers. The table knows nothing about the
-// renderer: told every piece that should be drawn now, it works out the fewest slots that have to be written and says
-// which, so that an edit costs what it changed and not what the build holds.
+// renderer: told every piece that should be drawn now, or only what is different from last time, it works out the fewest
+// slots that have to be written and says which, so that an edit costs what it changed and not what the build holds.
 //
 // A mesh draws its first `count` instances, so the slots in use are always 0 to count - 1. That is why a piece that
 // leaves hands its slot to the last piece of its batch, and why a batch that is full has to double its room.
@@ -32,21 +32,26 @@ export class InstanceTable {
     this.room = capacity;
     // Batch name to { ids, capacity }, where ids[slot] is the piece drawn in that slot.
     this.batches = new Map();
-    // Piece id to what was last written for it: { batch, slot, x, y, z, r, color }. These are the table's own copies,
-    // because the model changes a piece in place and a kept reference would always look unchanged.
+    // Piece id to what was last written for it: { id, batch, slot, x, y, z, r, color }. These are the table's own
+    // copies: a caller may go on writing to a piece it handed over, and a kept reference would always look unchanged.
     this.pieces = new Map();
   }
   // `wanted` is every piece that should be drawn now: { id, batch, x, y, z, r, color }. Hidden pieces, a piece being
   // carried and pieces that were deleted are simply not in it.
+  //
+  // A caller that knows what is different from last time can say just that and pay for just that. `gone` is then the ids
+  // of the pieces to draw no more, `wanted` is the pieces that are new or may have changed, in the order they would have
+  // among all of them, and every other piece stays as it is. What comes of it is the same, down to the slots.
   //
   // Returns a Map with an entry for each batch that changed: { count, capacity, grew, ranges, ids }. `ranges` are the
   // written slots as [{ start, count }], `ids` is the piece in each slot, and `grew` says the batch needs bigger
   // buffers, all of which are then written.
   //
   // `write(batch, slot, piece)` is called once for each slot whose contents must be written, in slot order, with the
-  // caller's own piece object. Every call comes after the slots are settled, so count() and capacity() already
-  // describe the result.
-  sync(wanted, write) {
+  // caller's own piece object, or the table's copy of one that was not in `wanted`. Every call comes after the slots are
+  // settled, so count() and capacity() already describe the result. `drop(id)` is called before all of those, once for
+  // each piece that is drawn no more; one that is now in another batch is dropped and then written there.
+  sync(wanted, write, drop = () => {}, gone = null) {
     const now = new Map();
     for (const piece of wanted) now.set(piece.id, piece);
     const dirty = new Map(),
@@ -59,16 +64,22 @@ export class InstanceTable {
 
     // Pieces that are gone, hidden or now in another batch give up their slots. Highest slot first: the piece that
     // closes a gap is then never one that is leaving too, and a batch that empties writes nothing.
-    for (const [name, batch] of this.batches) {
-      for (let slot = batch.ids.length - 1; slot >= 0; slot--) {
-        const id = batch.ids[slot],
-          piece = now.get(id);
-        if (piece && piece.batch === name) continue;
-        const last = batch.ids.pop();
+    const left = new Map();
+    for (const id of gone ? new Set([...gone, ...now.keys()]) : this.pieces.keys()) {
+      const known = this.pieces.get(id);
+      if (!known || now.get(id)?.batch === known.batch) continue;
+      if (!left.has(known.batch)) left.set(known.batch, []);
+      left.get(known.batch).push(known.slot);
+    }
+    for (const [name, { ids }] of this.batches) {
+      for (const slot of (left.get(name) || []).sort((a, b) => b - a)) {
+        const id = ids[slot],
+          last = ids.pop();
         this.pieces.delete(id);
+        drop(id);
         mark(name);
         if (last === id) continue;
-        batch.ids[slot] = last;
+        ids[slot] = last;
         this.pieces.get(last).slot = slot;
         mark(name, slot);
       }
@@ -91,6 +102,7 @@ export class InstanceTable {
       }
       mark(piece.batch, batch.ids.length);
       this.pieces.set(piece.id, {
+        id: piece.id,
         batch: piece.batch,
         slot: batch.ids.length,
         x: piece.x,
@@ -109,7 +121,10 @@ export class InstanceTable {
       const slots = grown.has(name)
         ? batch.ids.map((id, slot) => slot)
         : [...dirty.get(name)].filter((slot) => slot < batch.ids.length).sort((a, b) => a - b);
-      for (const slot of slots) write(name, slot, now.get(batch.ids[slot]));
+      for (const slot of slots) {
+        const id = batch.ids[slot];
+        write(name, slot, now.get(id) || this.pieces.get(id));
+      }
       changed.set(name, {
         count: batch.ids.length,
         capacity: batch.capacity,

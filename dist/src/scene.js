@@ -4,8 +4,12 @@ import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { PARTS, dims, UNIT, topStuds } from './model.js';
 import { InstanceTable } from './instances.js';
+import { PickGrid } from './pick-grid.js';
 const dummy = new T.Object3D(),
-  color = new T.Color();
+  color = new T.Color(),
+  box = new T.Box3();
+// The order the parts' meshes are in, which settles which piece is hit when a ray meets two at the same point.
+const ORDER = PARTS.map((p) => p.id);
 // Past this many ranges waiting on a buffer (a part that keeps changing while nothing draws it, so nothing takes them),
 // the slots in use are sent as one range. The slots past those are written again before they are drawn.
 const RANGES = 64;
@@ -35,6 +39,34 @@ function inward(g) {
   const nor = g.attributes.normal.array;
   for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
   return g;
+}
+// The pieces that went out of a list and the ones that came into it, in the order of the lists: { gone, come }. The model
+// never writes to a piece it holds: an edit puts another object in its place. So an entry that is the same object is a
+// piece that nothing happened to, and this looks into none of them.
+function difference(before, after) {
+  if (before.length === after.length) {
+    const gone = [],
+      come = [];
+    for (let i = 0; i < before.length; i++)
+      if (before[i] !== after[i]) {
+        gone.push(before[i]);
+        come.push(after[i]);
+      }
+    return { gone, come };
+  }
+  // Pieces were put in or taken out: everything between the start and the end that the two lists have in common.
+  const shorter = Math.min(before.length, after.length);
+  let start = 0,
+    end = 0;
+  while (start < shorter && before[start] === after[start]) start++;
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) end++;
+  return { gone: before.slice(start, before.length - end), come: after.slice(start, after.length - end) };
+}
+// Whether a ray comes to one hit before another. Two pieces drawn in the same place, as a drag can have them for a
+// moment, are met at the same distance.
+function nearer(a, b) {
+  if (a.distance !== b.distance) return a.distance < b.distance;
+  return a.part === b.part ? a.slot < b.slot : ORDER.indexOf(a.part) < ORDER.indexOf(b.part);
 }
 export class Workshop {
   // `webgl` picks the WebGL 2 backend over WebGPU. On WebGPU, `onFailure` hears of a lost device ({lost:true}) or an
@@ -130,6 +162,10 @@ export class Workshop {
     // One mesh for each part draws every piece of that part. The table says which piece is in which slot of it.
     this.batches = new Map();
     this.table = new InstanceTable();
+    // For finding the piece under a point (see hit()): the pieces that are drawn, by where they stand, the box around
+    // each part's geometry, and a mesh of one piece, never drawn, that stands in for any of them in the ray test.
+    this.pickGrid = new PickGrid();
+    this.extents = new Map();
     // What render() needs to know to draw a part that changed between two of the renderer's frames: the parts that
     // changed since the scene was last drawn, the frame that drawing was in, the parts that have changed since that
     // frame's first drawing, and the stand-ins that draw those.
@@ -141,9 +177,12 @@ export class Workshop {
     this.fresh = new Set();
     this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
     for (const p of PARTS) {
-      this.geometries.set(p.id, this.geometry(p));
+      const geometry = this.geometry(p);
+      this.geometries.set(p.id, geometry);
+      this.extents.set(p.id, new T.Box3().setFromBufferAttribute(geometry.attributes.position));
       this.remesh(p.id, this.table.capacity(p.id));
     }
+    this.single = new T.InstancedMesh(this.geometries.get('b24'), this.material, 1);
     this.ghost = new T.Mesh(
       this.geometries.get('b24'),
       new T.MeshStandardMaterial({ color: '#f4c747', transparent: true, opacity: 0.55, depthWrite: false }),
@@ -160,6 +199,9 @@ export class Workshop {
     this.selectedIds = [];
     this.overrides = new Map();
     this.hiddenSet = new Set();
+    // What sync() went by the last time: the list of pieces as it was then and the ids in it, and what was hidden, in hand
+    // and dragged.
+    this.synced = { bricks: [], ids: new Set(), hidden: null, hiddenSet: this.hiddenSet, overrides: this.overrides };
     this.buildOverlays();
     this.ray = new T.Raycaster();
     this.plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -529,16 +571,41 @@ export class Workshop {
     mesh.visible = !on;
   }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
-  // drag has it. The table works out which slots that changes, and only those are written and sent to the card.
+  // drag has it. Every edit and every step of a drag comes through here, some of them twice, so it looks only at the
+  // pieces that may be drawn differently than they were. The table works out which slots that changes, and only those
+  // are written and sent to the card. The pieces that can be picked are kept here too, so they are always exactly the
+  // ones the meshes draw.
   sync() {
-    const wanted = [];
-    for (const stored of this.model.bricks) {
-      if (stored.id === this.hidden || this.hiddenSet.has(stored.id)) continue;
-      const over = this.overrides.get(stored.id),
-        b = over ? { ...stored, ...over } : stored;
-      wanted.push({ id: b.id, batch: b.part, x: b.x, y: b.y, z: b.z, r: b.r, color: b.color });
+    const { hidden, hiddenSet, overrides, synced } = this,
+      bricks = [...this.model.bricks],
+      { gone, come } = difference(synced.bricks, bricks);
+    // An edit can give a piece the id of another, and the list then has more pieces than ids. The last piece with an id
+    // is the one drawn, which only the whole list can tell, for as long as that lasts and once more when it is over.
+    const twins = synced.ids.size < synced.bricks.length,
+      ids = twins ? new Set(bricks.map((b) => b.id)) : synced.ids;
+    if (!twins) {
+      for (const b of gone) ids.delete(b.id);
+      for (const b of come) ids.add(b.id);
     }
-    const changed = this.table.sync(wanted, (part, slot, b) => {
+    this.synced = { bricks, ids, hidden, hiddenSet, overrides };
+    // Another set of hidden pieces may show or hide any of them, so all are looked at then too.
+    const all = twins || ids.size < bricks.length || hiddenSet !== synced.hiddenSet,
+      out = new Set(gone.map((b) => b.id)),
+      look = new Map(come.map((b) => [b.id, b]));
+    // The document does not say which piece is in hand or where a drag has one, so those are looked at each time, and
+    // once more when that is over.
+    for (const id of [synced.hidden, hidden, ...synced.overrides.keys(), ...overrides.keys()])
+      if (id != null && !look.has(id)) look.set(id, this.model.piece(id));
+    const wanted = [];
+    for (const [id, stored] of all ? bricks.map((b) => [b.id, b]) : look) {
+      out.add(id);
+      if (!stored || id === hidden || hiddenSet.has(id)) continue;
+      out.delete(id);
+      const over = overrides.get(id),
+        b = over ? { ...stored, ...over } : stored;
+      wanted.push({ id, batch: b.part, x: b.x, y: b.y, z: b.z, r: b.r, color: b.color });
+    }
+    const write = (part, slot, b) => {
       let mesh = this.batches.get(part);
       const room = this.table.capacity(part);
       if (mesh.instanceColor.count < room) mesh = this.remesh(part, room);
@@ -549,7 +616,12 @@ export class Workshop {
       dummy.updateMatrix();
       mesh.setMatrixAt(slot, dummy.matrix);
       mesh.setColorAt(slot, color.set(b.color));
-    });
+      // Boxed with the matrix as the mesh holds it, rounded to 32 bits, because the ray test reads that one.
+      mesh.getMatrixAt(slot, dummy.matrix);
+      const { min, max } = box.copy(this.extents.get(part)).applyMatrix4(dummy.matrix);
+      this.pickGrid.put({ id: b.id, part, slot, x: min.x, y: min.y, z: min.z, x2: max.x, y2: max.y, z2: max.z });
+    };
+    const changed = this.table.sync(wanted, write, (id) => this.pickGrid.remove(id), all ? null : out);
     for (const [part, batch] of changed) {
       const mesh = this.batches.get(part);
       mesh.count = batch.count;
@@ -572,18 +644,38 @@ export class Workshop {
     this.camera.updateProjectionMatrix();
     this.dirty = true;
   }
+  // What is under a point on the screen: { point, id } for a piece, the same with no id for the ground, or null.
+  //
+  // The grid offers the pieces whose box the view ray comes into, nearest first, and Three's own ray test is run on
+  // those one by one, until one has been met nearer than the next can be. The answer is the one Three would give for
+  // all the meshes at once, which is how it used to be asked.
   hit(x, y) {
     this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.camera);
-    const hits = this.ray.intersectObjects(
-      [...this.batches.values()].filter((m) => m.count),
-      false,
-    );
-    if (hits.length) {
-      const hit = hits[0];
-      return { point: hit.point, id: this.table.idAt(hit.object.userData.part, hit.instanceId) };
+    const { origin, direction } = this.ray.ray;
+    let best = null;
+    for (const { piece, from } of this.pickGrid.along(origin, direction)) {
+      if (best && best.distance < from) break;
+      const hit = this.meet(piece);
+      if (hit && (!best || nearer(hit, best))) best = hit;
     }
+    if (best) return { point: best.point, id: this.table.idAt(best.part, best.slot) };
     const point = new T.Vector3();
     return this.ray.ray.intersectPlane(this.plane, point) ? { point, id: null } : null;
+  }
+  // Where the ray first meets the piece in one slot, as { part, slot, distance, point }, or null. Three tests a mesh of
+  // many instances one instance at a time, after a look at the sphere around them all, so this hands it a mesh that has
+  // everything of the piece's own but the other instances.
+  meet({ part, slot }) {
+    const mesh = this.batches.get(part),
+      hits = [];
+    this.single.geometry = mesh.geometry;
+    this.single.boundingSphere = mesh.boundingSphere;
+    mesh.getMatrixAt(slot, dummy.matrix);
+    this.single.setMatrixAt(0, dummy.matrix);
+    this.single.raycast(this.ray, hits);
+    let first = null;
+    for (const hit of hits) if (!first || hit.distance < first.distance) first = hit;
+    return first && { part, slot, distance: first.distance, point: first.point };
   }
   preview(b, valid) {
     if (!b) {
