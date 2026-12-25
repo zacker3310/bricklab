@@ -221,7 +221,7 @@ export function menu() {
   this.items.push({ kind: 'scrim', color: '#080f1844' });
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
   const items = [
-    ['projects', 'My builds', 'Starter builds and your files'],
+    ['projects', 'My builds', 'Your builds, starters and files'],
     ['export', 'Export', 'Download the project or a picture'],
     ['photo', 'Snapshot', 'Save a picture of the build'],
     ['settings', 'Workshop settings', 'Gravity and sounds'],

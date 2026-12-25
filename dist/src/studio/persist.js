@@ -12,7 +12,8 @@ const SETTINGS = 'bricklab.settings.v1',
   SAVING = 'Saving…';
 // Whether a build that was saved before is on the plate since the start.
 export let restored = false;
-let keeper;
+// Which builds there are and which one is on the plate. It has no value until restore() is called.
+export let keeper;
 // Puts the build of the last visit on the plate. One that this device has at hand is there when this returns. Otherwise
 // the library is asked, and the promise settles when the plate is as it will be, after two seconds at most.
 export function restore() {
@@ -117,6 +118,8 @@ function say(message) {
   defineCommands();
   if (!talking) sayNext();
 }
+// Whether one of them is on screen or still to come.
+export const talks = () => talking;
 export function sayNext() {
   const message = unsaid.shift();
   talking = message !== undefined;

@@ -81,11 +81,12 @@ export async function download(studio, act) {
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
 
-// Opens My builds from the top bar, unless it is open already.
+// Opens My builds from the top bar, unless it is open already, on New: the starters, the Concorde and Open project file.
 export async function openMyBuilds(studio) {
   if ((await studio.diag()).modal === 'projects') return;
   await studio.click('projects');
   await studio.until((d) => d.modal === 'projects', 'My builds to open');
+  await studio.click('lib:tab:new');
 }
 
 // Gives the studio a file through My builds, Open project file and the browser's own file chooser. `file` is a path,

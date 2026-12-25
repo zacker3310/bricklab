@@ -77,6 +77,7 @@ export const pageShown = async (studio) => after(await textShown(studio), 'Back'
 // Opens one of the builds under My builds and waits for its pieces to be on the plate.
 export async function openBuild(studio, id, pieces) {
   await studio.click('projects');
+  await studio.click('lib:tab:new');
   await studio.click(id);
   return studio.until((d) => d.modal === null && d.pieces === pieces, `${id} to open with ${pieces} pieces`);
 }

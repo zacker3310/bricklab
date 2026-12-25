@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { Studio, STORAGE, COLOR, shape, expect } from './support/studio.js';
 import { test, workers, refuseWorkers } from './support/check.js';
 import { chooseFile, download, kept } from './support/files.js';
-import { library } from './support/library.js';
+import { holdLibrary, library } from './support/library.js';
+import { everything, fillDisk, openShelf } from './support/shelf.js';
 import { textShown, textSeen, palette, paletteInput, commands } from './support/panels.js';
 import { build, piece, offScreen, smallTargets } from './support/phone.js';
 import { openWheel, pickSlot } from './support/wheel.js';
@@ -229,6 +230,38 @@ test.describe('in', () => {
     await expect.poll(() => textSeen(studio)).toContain('Placement offset: -1 plate');
   });
 
+  test('on a full device the file is not opened, nothing is written over, and the reason is said', async ({
+    studio,
+  }) => {
+    await studio.open({ project: MINE });
+    await studio.autosaved();
+    await studio.until((d) => d.library.state === 'ready' && d.library.project, 'the build to be in the library');
+    await fillDisk(studio.page);
+    const { project, history } = await studio.diag();
+    const before = await everything(studio.page);
+    await chooseFile(studio, file('car.ldr', CAR));
+    await studio.zone('lib:trash');
+    const d = await studio.diag();
+    expect([d.project, d.history, d.modal]).toEqual([project, history, 'projects']);
+    expect(await everything(studio.page)).toEqual(before);
+    expect(await textSeen(studio)).not.toContain('Not opened. Your build is as it was.');
+  });
+
+  test('Cancel while the build before it is being saved keeps that build', async ({ studio }) => {
+    await studio.open({ project: MINE });
+    await studio.until((d) => d.library.state === 'ready' && d.library.project, 'the build to be in the library');
+    const release = await holdLibrary(studio.page.context());
+    await chooseFile(studio, file('car.ldr', CAR));
+    await expect.poll(async () => (await studio.diag()).exchange.readBy, 'the file to have been read').toBe('worker');
+    await studio.click('reading:cancel');
+    await expect.poll(() => textSeen(studio)).toContain('Not opened. Your build is as it was.');
+    await release();
+    await studio.page.waitForTimeout(1000);
+    const d = await studio.diag();
+    expect([d.project, d.modal]).toEqual([MINE, null]);
+    expect((await everything(studio.page)).projects.map((p) => p.name)).toEqual(['Mine']);
+  });
+
   test('a file with the wrong ending opens as what is in it', async ({ studio }) => {
     await studio.open();
     await chooseFile(studio, file('really-a-project.ldr', JSON.stringify(MINE)));
@@ -413,7 +446,7 @@ test.describe('out', () => {
     expect(d.zones.map((z) => z.id)).toEqual(['close', 'export']);
     expect(await screen(studio)).toContain('There would be nothing in the file.');
     await studio.click('close');
-    await studio.click('projects');
+    await openShelf(studio, 'new');
     await studio.click('starter:blank');
     for (const id of ['ldraw:export', 'gltf:export']) {
       await studio.click('export');
@@ -447,13 +480,13 @@ test.describe('out', () => {
   ])
     test(`${name} goes out as LDraw and comes in again, piece for piece`, async ({ studio }) => {
       await studio.open();
-      await studio.click('projects');
+      await openShelf(studio, 'new');
       await studio.click(id);
       const out = await studio.until((d) => d.project.name === name && !d.modal, `${name} to open`);
       await studio.click('export');
       const got = await download(studio, () => studio.click('ldraw:export'));
       await studio.click('close');
-      await studio.click('projects');
+      await openShelf(studio, 'new');
       await studio.click('starter:blank');
       await studio.until((d) => d.pieces === 0, 'an empty plate');
       await chooseFile(studio, { name: got.name, mimeType: '', buffer: got.bytes });
@@ -698,6 +731,7 @@ test('a finger opens a file, reads the report and copies it, on every size of ph
     await studio.tap('close');
     await studio.tap('menu:toggle');
     await studio.tap('menu:projects');
+    await studio.tap('lib:tab:new');
     let [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), studio.tap('import')]);
     await chooser.setFiles(file('many.ldr', lots));
     await sound('reading');
@@ -705,6 +739,7 @@ test('a finger opens a file, reads the report and copies it, on every size of ph
     await studio.page.evaluate(() => (window.e2eUnstuck = true));
     await studio.tap('menu:toggle');
     await studio.tap('menu:projects');
+    await studio.tap('lib:tab:new');
     [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), studio.tap('import')]);
     await chooser.setFiles(file('many.ldr', lots));
     await sound('report');

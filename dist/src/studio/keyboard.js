@@ -16,6 +16,13 @@ import { updatePreview } from './build-tool.js';
 // once its place holds another, however that came about, nothing is focused until the next Tab. A button that changes its
 // name where it stands, as Group does to Ungroup, is still the same control.
 let focused = null;
+export function focusOn(id) {
+  hud.dirty = true;
+  hud.draw();
+  hud.focus = hud.zones.findIndex((zone) => zone.id === id && !zone.disabled);
+  focused = hud.zones[hud.focus];
+  hud.dirty = true;
+}
 function dropStaleFocus() {
   if (hud.focus < 0) return;
   // Lays out any pending change first, as a click does.
@@ -129,6 +136,7 @@ export function bindKeyboard() {
         !state.carry
       )
         setSel([]);
+      else if (state.modal === 'projects' && state.library.view !== 'grid') action('lib:back');
       else if (state.modal) state.modal = null;
       else if (state.sheet) state.sheet = false;
       else if (state.menu) state.menu = false;
