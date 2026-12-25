@@ -213,6 +213,8 @@ test('the overhang of a piece half a stud off is measured from where it stands',
   // A 1 x 6 on a 1 x 2 tile reaches four studs past its last hold there. Half a stud on it is a quarter more, since the
   // hold is only half a stud wide, and half a stud back it is under four.
   assert.deepEqual([far(0, {}), far(0, X), far(-1, X), far(-1, {})], [true, true, false, false]);
+  // The same to the other side.
+  assert.deepEqual([far(-4, {}), far(-5, X), far(-4, X), far(-3, {})], [true, true, false, false]);
 });
 
 // ---- What an edit stores
@@ -706,6 +708,10 @@ test('no half is tried where nothing is off the cells: a refused spot is slid by
         const { spot } = ask(m, 'b12', x, z, { target, point: { x, y: 3 * UNIT, z } });
         assert.ok(!('dx' in spot) && !('dz' in spot));
       }
+  // A tile holds a piece anywhere, and the pointer is nearer to a half.
+  const smooth = opened([at('t24', 0, 0, 0, {}, 0, 't')], { plate: 0 }),
+    { spot, snapped } = ask(smooth, 'b11', 1.02, 0.5);
+  assert.deepEqual([spot, snapped], [{ x: 1, y: 1, z: 0, r: 0 }, true]);
 });
 test('with half steps the place nearest to the pointer that fits is taken, half a stud off or not', () => {
   const m = opened([at('t24', 0, 0, 0, {}, 0, 't')], { plate: 0 }),
@@ -713,6 +719,8 @@ test('with half steps the place nearest to the pointer that fits is taken, half 
   assert.deepEqual(spotOf(1.02), { x: 1, y: 1, z: 0, r: 0 });
   assert.deepEqual(spotOf(1.02, { half: true }), { x: 0, y: 1, z: 0, r: 0, dx: 10 });
   assert.deepEqual(spotOf(1.45, { half: true }), { x: 1, y: 1, z: 0, r: 0 });
+  // As near to the one as to the other: the whole one.
+  assert.deepEqual(spotOf(1.25, { half: true }), { x: 1, y: 1, z: 0, r: 0 });
   assert.deepEqual(spotOf(1.02, { half: true, raw: true }), { x: 0, y: 1, z: 0, r: 0, dx: 10 });
   assert.deepEqual(spotOf(1.02, { half: true, offset: 2 }).y, 3);
   // The table takes one too, and the plate with studs does not.
