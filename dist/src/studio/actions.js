@@ -13,8 +13,8 @@ import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
-import { COMMANDS } from './command-list.js';
-import { searchPieces } from './catalog-actions.js';
+import { COMMANDS, defineCommands } from './command-list.js';
+import { openCatalog, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
@@ -26,8 +26,13 @@ import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
+    // Some commands are named after how things are.
+    defineCommands();
     openPalette(COMMANDS, (run) => action(run));
   } else if (id === 'pieces') searchPieces();
+  else if (id === 'star') toggleStar();
+  else if (id === 'catalog:recent') openCatalog('Recent');
+  else if (id === 'catalog:starred') openCatalog('Starred');
   else if (libraryAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
@@ -102,7 +107,7 @@ export function action(id, { keep = false, add = false } = {}) {
     state.color = id.slice(6);
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
   } else if (id.startsWith('category:')) {
-    state.category = id.slice(9);
+    openTab(id.slice(9));
     state.leaf = 0;
   } else if (id === 'catalog:back') state.leaf = Math.max(0, hud.catalogPage.page - 1);
   else if (id === 'catalog:more') state.leaf = hud.catalogPage.page + 1;
@@ -136,6 +141,7 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'sheet:toggle') {
     state.sheet = !state.sheet;
     state.leaf = null;
+    openTab(state.category);
     state.menu = false;
     closeWheel();
   } else if (id === 'sheet:close' || id === 'sheet:handle') state.sheet = false;

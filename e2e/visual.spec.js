@@ -56,7 +56,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces }) => [
   ...['Commands', 'Design', 'Steps', 'Parts', check, 'My builds', 'Export', 'Snapshot'],
   'PIECES',
   'Search pieces',
-  ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links'],
+  ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links', 'Recent', 'Starred'],
   ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6'],
   'COLOUR',
   'Sunflower',

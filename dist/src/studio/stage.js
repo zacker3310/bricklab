@@ -75,6 +75,9 @@ export function makeState() {
     category: 'Bricks',
     // The page of the tab that is open, or null for the one that the piece in hand is on.
     leaf: null,
+    // The starred pieces, and the pieces of the open tab where that is Recent or Starred: see catalog-actions.js.
+    starred: [],
+    shelved: [],
     rotation: 0,
     tool: 'build',
     selected: null,

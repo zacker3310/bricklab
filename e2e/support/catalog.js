@@ -48,3 +48,15 @@ export async function growCatalog(page, { groups = [], colours = 0 }) {
     });
   });
 }
+
+// Where the device keeps the pieces used last and the starred ones. Mirrors KEY in dist/src/catalog.js.
+export const SHELF = 'bricklab.catalog.v1';
+export const kept = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SHELF);
+// Leaves a shelf on the device before the studio first loads, as if from an earlier visit.
+export const keepShelf = (page, shelf) =>
+  page.addInitScript(
+    ([key, text]) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, text);
+    },
+    [SHELF, typeof shelf === 'string' ? shelf : JSON.stringify(shelf)],
+  );

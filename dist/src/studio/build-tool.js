@@ -13,6 +13,7 @@ import { lastPointerType } from './pointer.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { pressArmed } from './edit-actions.js';
 import { chosen } from './spots.js';
+import { used } from './catalog-actions.js';
 
 let lastSolve = null;
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
@@ -156,6 +157,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
       if (err) toast(err);
       else {
         clickSound();
+        used({ part: session.candidate.part, colour: session.candidate.color });
         if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
         updatePreview();
       }

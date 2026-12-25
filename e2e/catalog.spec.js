@@ -1,10 +1,10 @@
 // The catalog on the desktop: tabs, pages and colours for any number of groups, the search, and the pieces used
 // last and starred.
-import { expect, COLOR } from './support/studio.js';
-import { test, palette, commands, highlighted, inline } from './support/panels.js';
+import { expect, COLOR, Studio } from './support/studio.js';
+import { test, palette, commands, highlighted, inline, textSeen, textShown } from './support/panels.js';
 import { pick, place, tab } from './support/build.js';
 import { build, piece } from './support/phone.js';
-import { growCatalog, pagesFrom, partsShown, spoken } from './support/catalog.js';
+import { growCatalog, keepShelf, kept, pagesFrom, partsShown, spoken } from './support/catalog.js';
 
 test.describe('any number of groups', () => {
   test('in the lowest window with the desktop layout the pieces are on pages, and each one can be picked', async ({
@@ -231,5 +231,217 @@ test.describe('search', () => {
       }
       await page.keyboard.press('Escape');
     }
+  });
+});
+
+test.describe('recent and starred', () => {
+  const HELP = { recent: 'Pieces you place show up here', starred: 'Tap the star to keep a piece here' };
+  const shelf = async (studio) => (await studio.diag()).shelf;
+
+  test('pieces that were placed are under Recent, newest first, also after a reload', async ({ studio, page }) => {
+    await studio.open();
+    await studio.click('category:Recent');
+    await expect.poll(async () => (await textShown(studio)).join(' ')).toContain(HELP.recent);
+    await pick(studio, 'Plates', 'p11');
+    await place(studio, 0, 0, 0);
+    // Only picked, and never placed.
+    await studio.click('part:p12');
+    await pick(studio, 'Tiles', 't14');
+    await place(studio, 6, 0, 6);
+    await pick(studio, 'Slopes', 's24');
+    await place(studio, -6, 0, -6);
+    await studio.press('ControlOrMeta+Z');
+    expect((await shelf(studio)).recent, 'undo does not make a piece unused').toEqual(['s24', 't14', 'p11']);
+    await studio.click('category:Recent');
+    await studio.until((d) => partsShown(d).join() === 's24,t14,p11', 'the three pieces under Recent');
+    expect(await spoken(page, 'category:Recent')).toBe('Recent, 3 shapes');
+
+    await studio.reload();
+    expect(partsShown(await studio.diag()), 'a visit begins with the Bricks').toContain('b11');
+    await studio.click('category:Recent');
+    await studio.until((d) => partsShown(d).join() === 's24,t14,p11', 'the three pieces after a reload');
+  });
+
+  test('the tiles under Recent stay where they are while pieces from there are placed', async ({ studio, page }) => {
+    await keepShelf(page, { version: 1, recent: ['p11', 't14', 's24'] });
+    await studio.open();
+    await studio.click('category:Recent');
+    await studio.click('part:s24');
+    await place(studio, 0, 0, 0);
+    expect(partsShown(await studio.diag())).toEqual(['p11', 't14', 's24']);
+    expect((await shelf(studio)).recent).toEqual(['s24', 'p11', 't14']);
+    await studio.click('category:Recent');
+    await studio.until((d) => partsShown(d).join() === 's24,p11,t14', 'the new order once the tab is opened again');
+  });
+
+  test('a piece placed while the empty Recent tab is open turns up on it', async ({ studio }) => {
+    await studio.open();
+    await studio.click('category:Recent');
+    await place(studio, 0, 0, 0);
+    await studio.until((d) => partsShown(d).join() === 'b24', 'the piece under Recent');
+  });
+
+  test('arrays, copies and an assistant do not count as placing, and a painted colour counts as used', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open({ project: build('One', [piece('one', 'p66', -3, 0, -3, COLOR.coral)]) });
+    await studio.press('v');
+    await studio.clickWorld(0, 0.4, 0);
+    await studio.clickSlot('copy');
+    await studio.clickWorld(10, 0, 10);
+    await studio.until((d) => d.pieces === 2, 'the copy');
+    expect(await shelf(studio)).toEqual({ starred: [], recent: [], recentColours: [] });
+    await studio.press('Escape');
+    await studio.press('v');
+    await studio.clickWorld(0, 0.4, 0);
+    await studio.clickSlot('paint');
+    await studio.click(`wheelcolor:${COLOR.ocean}`);
+    await expect.poll(() => shelf(studio)).toEqual({ starred: [], recent: [], recentColours: [COLOR.ocean] });
+    await studio.press('b');
+    await place(studio, -12, 0, 12);
+    expect(await shelf(studio)).toEqual({ starred: [], recent: ['b24'], recentColours: [COLOR.ocean] });
+    expect(await kept(page)).toMatchObject({ version: 1, recent: ['b24'], recentColours: [COLOR.ocean] });
+    expect(JSON.stringify((await studio.diag()).project), 'none of it is in the build').not.toContain('recent');
+  });
+
+  test('a star keeps the piece in hand under Starred, on later visits too, until it is taken off', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open();
+    await studio.click('category:Starred');
+    await expect.poll(async () => (await textShown(studio)).join(' ')).toContain(HELP.starred);
+    // With the tab open the piece is on it at once.
+    await studio.click('star');
+    await studio.until((d) => partsShown(d).join() === 'b24', 'the starred piece');
+    expect(await spoken(page, 'star')).toBe('Unstar Brick 2 × 4. It is starred');
+    await pick(studio, 'Round', 'd22');
+    expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 dome');
+    await studio.press('ControlOrMeta+K');
+    await page.keyboard.type('star this');
+    await expect(commands(page)).toHaveText(['Star this piece']);
+    await page.keyboard.press('Enter');
+    await studio.reload();
+    await studio.click('category:Starred');
+    await studio.until((d) => partsShown(d).join() === 'b24,d22', 'both after a reload');
+
+    await studio.click('part:b24');
+    await studio.press('ControlOrMeta+K');
+    await page.keyboard.type('star this');
+    await expect(commands(page)).toHaveText(['Unstar this piece']);
+    await page.keyboard.press('Enter');
+    expect((await shelf(studio)).starred).toEqual(['d22']);
+    // Taken off by mistake it can be starred again, since its tile stays until the tab is opened anew.
+    expect(partsShown(await studio.diag())).toEqual(['b24', 'd22']);
+    await studio.click('category:Starred');
+    await studio.until((d) => partsShown(d).join() === 'd22', 'the one that is left');
+    expect((await studio.diag()).history, 'none of this is an edit').toEqual({ undo: 0, redo: 0 });
+  });
+
+  test('a thirteenth star is refused and changes nothing', async ({ studio, page }) => {
+    const twelve = ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'p11', 'p12', 'p13', 'p14'];
+    await keepShelf(page, { version: 1, starred: twelve });
+    await studio.open();
+    await studio.click('star');
+    await expect.poll(() => textSeen(studio)).toContain('Twelve starred pieces at most');
+    expect((await shelf(studio)).starred).toEqual(twelve);
+    expect(await spoken(page, 'star')).toBe('Star Brick 2 × 4');
+    // One comes off, and there is room.
+    await studio.click('part:b11');
+    await studio.click('star');
+    await studio.click('part:b24');
+    await studio.click('star');
+    await expect.poll(async () => (await shelf(studio)).starred).toEqual([...twelve.slice(1), 'b24']);
+  });
+
+  test('the commands open the catalog on Recent and on Starred, from the groups panel as well', async ({
+    studio,
+    page,
+  }) => {
+    await keepShelf(page, { version: 1, recent: ['t11'], starred: ['c11'] });
+    await studio.open();
+    for (const [words, id] of [
+      ['recent pieces', 't11'],
+      ['starred pieces', 'c11'],
+    ]) {
+      await studio.press('g');
+      await studio.until((d) => d.sheet === 'tree', 'the groups panel');
+      await studio.press('ControlOrMeta+K');
+      await page.keyboard.type(words);
+      await page.keyboard.press('Enter');
+      await studio.until((d) => partsShown(d).join() === id, `${words} to open`);
+    }
+  });
+
+  test('a shelf of a newer studio comes back whole, and what is unknown here is not shown', async ({
+    studio,
+    page,
+  }) => {
+    const newer = {
+      version: 2,
+      starred: ['zz9', 'b11'],
+      recent: ['zz8', 'p11'],
+      recentColours: ['#123456'],
+      more: [1],
+    };
+    await keepShelf(page, newer);
+    await studio.open();
+    await studio.click('category:Starred');
+    await studio.until((d) => partsShown(d).join() === 'b11', 'only the piece that is known');
+    await pick(studio, 'Tiles', 't11');
+    await place(studio, 0, 0, 0);
+    await studio.click('star');
+    expect(await kept(page)).toMatchObject({
+      version: 2,
+      starred: ['zz9', 'b11', 't11'],
+      recent: ['t11', 'zz8', 'p11'],
+      recentColours: [COLOR.sunflower, '#123456'],
+      more: [1],
+    });
+  });
+
+  for (const [what, spoil] of [
+    ['is no shelf', () => localStorage.setItem('bricklab.catalog.v1', '{"starred":7,')],
+    [
+      'takes nothing',
+      () => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        };
+      },
+    ],
+    [
+      'is forbidden',
+      () => {
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new DOMException('no', 'SecurityError');
+          },
+        });
+      },
+    ],
+  ])
+    test(`where the device's storage ${what} the shelf works for the visit`, async ({ studio, page }) => {
+      await page.addInitScript(spoil);
+      await studio.open();
+      await place(studio, 0, 0, 0);
+      await studio.click('star');
+      await studio.click('category:Recent');
+      await studio.until((d) => partsShown(d).join() === 'b24', 'the piece under Recent');
+      await studio.click('category:Starred');
+      await studio.until((d) => partsShown(d).join() === 'b24', 'the piece under Starred');
+    });
+
+  test('a star set in another tab of the studio shows here, and placing here leaves it', async ({ studio, page }) => {
+    await studio.open();
+    const other = new Studio(await page.context().newPage());
+    await other.open();
+    await other.click('star');
+    await page.bringToFront();
+    await expect.poll(() => spoken(page, 'star')).toBe('Unstar Brick 2 × 4. It is starred');
+    await place(studio, 0, 0, 0);
+    expect(await kept(page)).toMatchObject({ starred: ['b24'], recent: ['b24'] });
+    expect(other.unexpectedProblems()).toEqual([]);
   });
 });

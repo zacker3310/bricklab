@@ -31,7 +31,8 @@ const right = (r) => r.x + r.w,
   over = (a, b) => a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a),
   within = (a, b, slack = 0.01) =>
     a.x >= b.x - slack && a.y >= b.y - slack && right(a) <= right(b) + slack && bottom(a) <= bottom(b) + slack,
-  catalogZones = (hud) => hud.zones.filter((z) => /^(category|part|color|catalog):|^(sheet:handle|pieces)$/.test(z.id));
+  catalogZones = (hud) =>
+    hud.zones.filter((z) => /^(category|part|color|catalog):|^(sheet:handle|pieces|star)$/.test(z.id));
 
 // How a part stands in its tile, from its real geometry: the box round it on screen at a scale of 1, turned and placed as
 // studio-ui.js does with the item 'piece'.
@@ -137,7 +138,7 @@ for (const groups of [8, 9, 10, 12, 13])
               zones.forEach((a, i) =>
                 zones.slice(i + 1).forEach((b) => assert.ok(!over(a, b), `${at}: ${a.id} over ${b.id}`)),
               );
-              assert.equal(zones.filter((z) => z.id.startsWith('category:')).length, groups, at);
+              assert.equal(zones.filter((z) => z.id.startsWith('category:')).length, groups + 2, at);
             }),
           );
         }
@@ -264,5 +265,61 @@ test('both catalogs have a button that searches the pieces, and the open tab say
   } finally {
     PARTS.pop();
     GROUPS.pop();
+  }
+});
+
+test('after the groups come the pieces used last and the starred ones, in the order they were taken in', () => {
+  for (const more of [{}, { coarse: true, sheet: true }]) {
+    const at = (state) => drawn(390, more.coarse ? 844 : 900, { ...more, ...state }),
+      wide = (state) => (more.coarse ? at(state) : drawn(1440, 900, state)),
+      hud = wide({ category: 'Recent', shelved: ['s24', 'b11', 'p66'] }),
+      ids = (start) => hud.zones.filter((z) => z.id.startsWith(start)).map((z) => z.id);
+    assert.deepEqual(ids('category:').slice(-3), ['category:Links', 'category:Recent', 'category:Starred']);
+    assert.deepEqual(ids('part:'), ['part:s24', 'part:b11', 'part:p66']);
+    assert.equal(hud.zones.find((z) => z.id === 'category:Recent').label, 'Recent, 3 shapes');
+    const says = (category) =>
+      wide({ category })
+        .items.filter((it) => it.kind === 'text')
+        .map((it) => it.str)
+        .join(' ');
+    assert.match(says('Recent'), /Pieces you place show up here/);
+    assert.match(says('Starred'), /Tap the star to keep a piece here/);
+    assert.doesNotMatch(says('Bricks'), /show up here|Tap the star/);
+  }
+});
+
+test('the star is about the piece in hand: filled where it is starred, and it says which', () => {
+  for (const [w, h, more, size] of [
+    [1440, 900, {}, 30],
+    [1000, 560, {}, 30],
+    [390, 844, { coarse: true, sheet: true }, 44],
+    [568, 320, { coarse: true, sheet: true }, 44],
+  ]) {
+    const look = (starred) => {
+      const hud = drawn(w, h, { ...more, part: 'l14s', starred });
+      return [
+        hud.zones.find((z) => z.id === 'star'),
+        hud.items.filter((it) => /^star/.test(it.type)).map((it) => it.type),
+      ];
+    };
+    const [off, empty] = look(['b24']),
+      [on, filled] = look(['b24', 'l14s']);
+    assert.equal(off.label, 'Star Link 1 × 4, side by side');
+    assert.deepEqual(empty, ['star']);
+    assert.equal(on.label, 'Unstar Link 1 × 4, side by side. It is starred');
+    assert.deepEqual(filled, ['starred']);
+    assert.deepEqual([on.w, on.h], [size, size]);
+  }
+});
+
+test('the name and the turn of the piece in hand stay clear of the star on the desktop panel', () => {
+  for (const { id } of PARTS) {
+    const hud = drawn(1000, 700, { part: id, rotation: 3 }),
+      star = hud.zones.find((z) => z.id === 'star'),
+      name = hud.items.find((it) => it.str === fullName(PARTS.find((p) => p.id === id))),
+      turn = hud.items.find((it) => it.str === '270°');
+    assert.ok(name.x + hud.textWidth(name.str, name.size, name.weight) <= star.x, id);
+    assert.ok(name.size >= 10, `${id} is written at ${name.size} px`);
+    assert.ok(turn.y + turn.size / 2 <= star.y || turn.x <= star.x, id);
   }
 });

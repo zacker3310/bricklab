@@ -6,6 +6,7 @@ import { notBuiltYet } from './visibility.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
+import { shelf } from './catalog-actions.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
 const VERSION = '0.12.30';
@@ -88,6 +89,7 @@ export function exposeDiagnostics() {
     },
     sheet: state.sheet,
     menu: state.menu,
+    shelf: { starred: shelf.starred(), recent: shelf.recent(), recentColours: shelf.recentColours() },
     tree: treeReport(),
     pivot: state.pivot,
     snap: spotReport(),

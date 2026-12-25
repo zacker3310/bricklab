@@ -6,7 +6,7 @@ import { shortcut } from '../commands.js';
 import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
-import { TABS, colours, linesOf, openPage, piecesOf, tabs, tiles, turners } from './catalog.js';
+import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 import { editRow, outlinePanel, treeShown } from './edit.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
@@ -51,7 +51,7 @@ export function desktop() {
 // The pieces and the colours, down the left. panelLayout() says where everything goes.
 function catalog() {
   const s = this.s,
-    pieces = piecesOf(s.category),
+    pieces = piecesOf(s),
     layout = panelLayout({
       h: this.h,
       tabs: TABS().length,
@@ -89,8 +89,9 @@ function catalog() {
   turners(this, layout);
   this.text('SELECTED PIECE', headings.selected.x, middle(headings.selected), 11, C.muted, 600);
   const name = fullName(part(s.part));
-  this.text(name, selected.x, middle(selected), this.fit(name, selected.w - 48, 16, 600), C.text, 600);
-  this.text(`${s.rotation * 90}°`, end(selected), middle(selected), 13, C.yellow, 600, 'right');
+  this.text(name, selected.x, middle(selected), this.fit(name, selected.w - 38, 16, 600), C.text, 600);
+  this.text(`${s.rotation * 90}°`, end(headings.selected), middle(headings.selected), 13, C.yellow, 600, 'right');
+  star(this, { ...selected, x: end(selected) - selected.h, w: selected.h });
 }
 // The view controls on the right, and the tools and the status along the bottom.
 function controls() {

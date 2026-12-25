@@ -10,6 +10,7 @@ import { saveOnChange, watchModel, runCheck, saveOnLeave } from './studio/change
 import { bindFileInput } from './studio/files.js';
 import { defineCommands } from './studio/command-list.js';
 import { bindPointer } from './studio/pointer.js';
+import { bindShelf } from './studio/catalog-actions.js';
 import { bindKeyboard } from './studio/keyboard.js';
 import { applyViewPrefs } from './studio/view-actions.js';
 import { tendBuilds } from './studio/builds.js';
@@ -40,6 +41,7 @@ defineCommands();
 bindFileInput();
 bindPointer();
 bindKeyboard();
+bindShelf();
 bindResize();
 tendBuilds();
 exposeDiagnostics();

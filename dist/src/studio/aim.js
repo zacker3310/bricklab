@@ -7,6 +7,7 @@ import { makeCandidate, updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { dropCoach } from './persist.js';
 import { lastAsked, nextUnderPointer, spotReport, spotsFor } from './spots.js';
+import { used } from './catalog-actions.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
 // adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
@@ -97,6 +98,7 @@ export function placeAim() {
     return;
   }
   clickSound();
+  if (!c) used({ part: a.part, colour: a.color });
   try {
     navigator.vibrate?.(12);
   } catch {}

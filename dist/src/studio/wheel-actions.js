@@ -8,6 +8,7 @@ import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
 import { withFallen } from './transform.js';
+import { used } from './catalog-actions.js';
 
 // The piece wheel. It opens on a piece and follows it on screen; `flick` is the press point when it was opened by
 // pressing on the piece, so dragging from there toward a slot and letting go picks that slot.
@@ -117,6 +118,7 @@ export function paintFromWheel(color, keep) {
     return;
   }
   state.color = color;
+  used({ colour: color });
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };
@@ -131,6 +133,9 @@ export function applySticky(id) {
   if (st.id === 'paint') {
     const err = model.update(id, { color: st.color });
     if (err) toast(err);
-    else clickSound();
+    else {
+      used({ colour: st.color });
+      clickSound();
+    }
   } else useSlot(st.id, id);
 }

@@ -8,7 +8,7 @@ import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { nextButton } from './edit.js';
-import { TABS, colours, openPage, piecesOf, tabs, tiles, turners } from './catalog.js';
+import { TABS, colours, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
 // left edge. Everything stays inside the safe areas (notch, camera island, home indicator) and every target is at least
 // 44 px.
@@ -152,7 +152,7 @@ export function sheet() {
     h = this.h;
   this.items.push({ kind: 'scrim', color: '#080f1866' });
   this.zones.push({ id: 'sheet:close', label: 'Close the catalog', x: 0, y: 0, w, h });
-  const pieces = piecesOf(s.category),
+  const pieces = piecesOf(s),
     layout = sheetLayout({
       w,
       h,
@@ -174,6 +174,7 @@ export function sheet() {
   this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', ...handle });
   this.text('Pieces', handle.x, handle.y + 27, this.fit('Pieces', handle.w, 18, 800), C.text, 800);
   this.button('pieces', 'Search pieces', search.x, search.y, search.w, search.h, { small: true });
+  star(this, layout.star);
   tabs(this, layout.tabs, open);
   tiles(this, pieces, layout, open, {
     most: 11,

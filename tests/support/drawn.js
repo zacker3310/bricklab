@@ -32,6 +32,8 @@ export const state = (more = {}) => ({
   ...{
     category: 'Bricks',
     leaf: null,
+    starred: [],
+    shelved: [],
     rotation: 0,
     tool: 'build',
     modal: null,

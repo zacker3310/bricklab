@@ -1,12 +1,15 @@
 // What the catalog on the desktop and the one on a phone have in common: which pieces a tab holds, which page of it is
 // open, and how the tabs, the pieces, the colours and the buttons that turn a page are drawn in the boxes that
 // catalog.js gives them. Nothing here is a method of the HUD: every function takes it as its first argument.
-import { PARTS, COLORS, GROUPS, fullName } from '../model.js';
+import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { pageOf } from '../catalog.js';
 import { C } from './theme.js';
 
-export const TABS = () => GROUPS;
-export const piecesOf = (tab) => PARTS.filter((p) => p.group === tab);
+// The two tabs after the groups, with what each says while it is empty. The state has the pieces of the open one.
+const SHELF = { Recent: 'Pieces you place show up here', Starred: 'Tap the star to keep a piece here' };
+export const TABS = () => [...GROUPS, ...Object.keys(SHELF)];
+export const piecesOf = ({ category, shelved }) =>
+  category in SHELF ? shelved.map(part) : PARTS.filter((p) => p.group === category);
 const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // How many lines the longest name among these pieces is written on.
 export const linesOf = (pieces) => Math.max(1, ...pieces.map((p) => p.name.split(', ').length));
@@ -25,7 +28,7 @@ export function tabs(hud, boxes, open) {
     const { x, y, w, h } = boxes[i];
     if (!open(boxes[i])) return;
     const active = hud.s.category === name,
-      aria = active ? `${name}, ${shapes(piecesOf(name).length)}` : name;
+      aria = active ? `${name}, ${shapes(piecesOf(hud.s).length)}` : name;
     hud.button('category:' + name, name, x, y, w, h, { active, small: true, aria });
   });
 }
@@ -43,7 +46,14 @@ const high = (p) => 1.55 * (0.79 * (p.h * 0.4 + 0.12) + 0.434 * (p.w + p.d));
 // come out (`most`, `wide`), how far down the tile the picture starts (`down`), the size of the name, how far the middle
 // of its last line is from the lower edge (`foot`), the round of the corners and the line round a tile.
 export function tiles(hud, pieces, layout, open, look) {
-  const { s } = hud;
+  const { s } = hud,
+    { area } = layout;
+  if (!pieces.length && s.category in SHELF && hud.catalogPage.page === 0) {
+    const lines = hud.lines(SHELF[s.category], area.w - 24, 13);
+    lines.forEach((line, i) =>
+      hud.text(line, area.x + area.w / 2, area.y + 42 + (i - (lines.length - 1) / 2) * 18, 13, C.muted, 400, 'center'),
+    );
+  }
   pieces.forEach((p, i) => {
     const box = layout.pieces[i];
     if (!open(box)) return;
@@ -69,6 +79,16 @@ export function tiles(hud, pieces, layout, open, look) {
     hud.label(p.name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
     hud.zones.push({ id, label: fullName(p), x, y, w, h });
   });
+}
+// The star is about the piece in hand: filled where that piece is starred.
+export function star(hud, { x, y, w, h }) {
+  const { s } = hud,
+    on = s.starred.includes(s.part),
+    name = fullName(part(s.part)),
+    id = 'star';
+  hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
+  hud.icon(on ? 'starred' : 'star', x + w / 2, y + h / 2, on ? C.yellow : C.text);
+  hud.zones.push({ id, label: on ? `Unstar ${name}. It is starred` : `Star ${name}`, x, y, w, h });
 }
 export function turners(hud, { prev, next, pages }) {
   if (!prev) return;

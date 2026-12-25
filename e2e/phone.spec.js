@@ -790,7 +790,8 @@ test.describe('catalog sheet', () => {
       'sheet:panel',
       'sheet:handle',
       'pieces',
-      ...GROUPS.map((group) => `category:${group}`),
+      'star',
+      ...[...GROUPS, 'Recent', 'Starred'].map((group) => `category:${group}`),
       ...CATALOG.Bricks.map((part) => `part:${part}`),
       ...COLORS.map((color) => `color:${color}`),
     ]);
