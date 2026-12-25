@@ -231,3 +231,40 @@ test('the pivot needs a selection, can be typed, and is about one build', async 
   d = await studio.until((d) => d.project.name !== ROW.name, 'the starter');
   expect(d.pivot).toBeNull();
 });
+test('a loop let go outside the window is over, and one that is broken off with Esc takes nothing', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: ROW });
+  await studio.press('j');
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 600);
+  expect((await studio.diag()).lasso).toBe('drawing');
+  await page.mouse.move(700, 1200);
+  await page.mouse.up();
+  await studio.frames();
+  expect((await studio.diag()).lasso).toBe('armed');
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(1000, 700);
+  await studio.press('Escape');
+  await page.mouse.move(600, 700);
+  await page.mouse.up();
+  const d = await studio.diag();
+  expect(d.lasso).toBeNull();
+  expect(d.sel).toEqual([]);
+});
+test('Steps ends what waits for a press', async ({ studio, page }) => {
+  await studio.open({ project: ROW });
+  await studio.press('j');
+  await studio.click('steps:open');
+  const before = (await studio.diag()).camera;
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  await page.mouse.move(820, 460, { steps: 6 });
+  expect((await studio.diag()).sticky).toBeNull();
+  await page.mouse.up();
+  await studio.settled();
+  expect((await studio.diag()).camera, 'the drag turned the view').not.toEqual(before);
+});

@@ -2,6 +2,7 @@
 // With nothing in the hand it moves the focus, as camera-keys.spec.js tests.
 import { test, expect, COLOR } from './support/studio.js';
 import { build, piece } from './support/move.js';
+import { LIMIT } from '../dist/src/model.js';
 
 // A deck on two pillars: over it, under it and on the plate below are all near the pointer.
 const BRIDGE = build([
@@ -122,4 +123,15 @@ test('Tab works on a piece that is being moved too', async ({ studio }) => {
   expect(d.undoLabel).not.toBeNull();
   expect([hand.x, hand.y, hand.z]).not.toEqual([10, 0, 8]);
   expect([hand.x, hand.y, hand.z]).not.toEqual([0, 6, 0]);
+});
+test('a full build has no spot for another piece, so there Tab is the focus', async ({ studio }) => {
+  const many = Array.from({ length: LIMIT }, (_, i) =>
+    piece(`p${i}`, 'b11', (i % 32) - 16, Math.floor(i / 1024) * 3, (Math.floor(i / 32) % 32) - 16, COLOR.coral),
+  );
+  await studio.open({ project: build(many) });
+  await studio.hoverWorld(2, 12, 2);
+  await studio.press('Tab');
+  const d = await studio.diag();
+  expect(d.snap).toBeNull();
+  expect(d.focus).not.toBeNull();
 });

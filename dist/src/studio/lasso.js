@@ -2,7 +2,7 @@
 // waits for a press, and state.lasso holds the loop while one is drawn. The selection box goes by the same middles.
 import { UNIT } from '../model.js';
 import { boxOf, lassoPick, thin } from '../cad.js';
-import { model, session, state, hud, world } from './stage.js';
+import { canvas, model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { addSel, setSel } from './selection.js';
 
@@ -40,6 +40,8 @@ export function startLasso(e) {
   session.start = null;
   world.preview(null);
   hud.dirty = true;
+  // A loop may leave the window and be let go out there.
+  canvas.setPointerCapture(e.pointerId);
   world.controls.enabled = touch;
   if (touch) {
     oneFinger = world.controls.touches.ONE;

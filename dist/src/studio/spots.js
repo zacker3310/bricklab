@@ -3,6 +3,7 @@
 //
 // With a mouse the choice is kept in session.pick for as long as the solver would give the same answer: a turn, another
 // piece, an edit, or a move of the pointer that changes the answer ends it. On a touch screen it belongs to the ghost.
+import { LIMIT } from '../model.js';
 import { alternatives } from '../alternatives.js';
 import { model, session, state } from './stage.js';
 
@@ -12,6 +13,12 @@ const keyOf = (asked, found) => {
   const { part, r, color, ignore, offset, raw } = asked;
   return JSON.stringify([part, r, color, ignore, offset, raw, found.spot, model.revision]);
 };
+// The spots there are now. A full build takes no new piece anywhere, and the piece that was pointed at may be gone.
+function find(asked) {
+  if (model.bricks.length >= LIMIT && !asked.ignore) return [];
+  const target = (asked.target && model.piece(asked.target.id)) || null;
+  return alternatives(model, { ...asked, target }).filter((found) => found.ok);
+}
 // Takes note of what the solver said, and answers what to go by: that, or the spot that Tab went on to.
 export function chosen(asked, found) {
   last = { asked, key: keyOf(asked, found) };
@@ -22,7 +29,7 @@ const sameSpot = (a, b) => ['x', 'y', 'z', 'r'].every((k) => a[k] === b[k]);
 // Goes on to the next spot under the pointer. Answers whether there was one.
 export function nextUnderPointer() {
   if (!session.candidate || !last) return false;
-  const list = session.pick?.list ?? alternatives(model, last.asked).filter((found) => found.ok),
+  const list = session.pick?.list ?? find(last.asked),
     // Where the solver refuses the spot that was pointed at, that is none of them, and the first is the next.
     at = list.findIndex((found) => sameSpot(found.spot, session.candidate));
   if (!list.length || (list.length === 1 && at === 0)) return false;
@@ -45,9 +52,7 @@ export function spotsFor(asked, { part, r, spots, found }) {
   if (spots && found === key) return { spots, found };
   return {
     found: key,
-    spots: alternatives(model, { ...asked, part })
-      .filter((s) => s.ok)
-      .map((s) => s.spot),
+    spots: find({ ...asked, part }).map((s) => s.spot),
   };
 }
 // What the solver was asked last.
