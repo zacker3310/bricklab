@@ -3743,3 +3743,856 @@ test('a build that waits, whose mirror fell behind before the two came to read a
   const mark = { ...MARK, owed: true, stale: true, sent: 'later' };
   assert.equal(verdict(mark, { modified: 9, hash: 'here' }), 'there');
 });
+
+// --- My builds: opening, making, renaming, copying and deleting builds (cad-18c) ---
+
+// What a refusal says of itself: its code, by which the studio finds the words.
+const refusedAs = (code) => (err) => {
+  assert.equal(err.code, code, err.stack);
+  return true;
+};
+// A studio with House on the plate and Castle beside it in the library, both saved.
+async function twoBuilds(shared, { castle = build('Castle', 4), ...options } = {}) {
+  left(shared, build('House', 2));
+  const studio = await gated(shared, options);
+  const { id } = await shared.library.create({ doc: castle });
+  return Object.assign(studio, { house: studio.keeper.project, castle: id });
+}
+const names = async (shared) => (await shared.library.list()).map(({ name }) => name).sort();
+// Everything a refused call has to leave as it was: the plate and its history, what the library and this device hold.
+const everything = async (studio, shared) => ({
+  doc: studio.doc(),
+  build: studio.model.build,
+  history: [studio.model.past.length, studio.model.future.length, studio.model.revision],
+  stored: await stored(shared),
+  device: [MIRROR, MARKED, KEPT].map((key) => shared.storage.getItem(key)),
+});
+
+test('opening a build: it is on the plate as one step, the build before is saved first, and Undo goes back to it', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  // The autosave has not come round to this edit.
+  add(studio);
+  const house = studio.doc(),
+    steps = studio.model.past.length;
+  assert.deepEqual(await studio.keeper.openProject(studio.castle), { id: studio.castle, name: 'Castle', pieces: 4 });
+  assert.deepEqual(studio.doc(), build('Castle', 4));
+  assert.equal(studio.model.past.length, steps + 1);
+  assert.equal(studio.model.undoLabel, 'Open build');
+  await studio.keeper.flush();
+  assert.equal(studio.keeper.project, studio.castle);
+  assert.equal(await shared.library.current(), studio.castle);
+  assert.deepEqual(mirror(shared), build('Castle', 4));
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+  studio.model.undo();
+  await studio.keeper.flush();
+  assert.deepEqual(studio.doc(), house);
+  assert.equal(studio.keeper.project, studio.house);
+  studio.model.redo();
+  await studio.keeper.flush();
+  assert.equal(studio.keeper.project, studio.castle);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+for (const gravity of [false, true])
+  test(`opening a build is no change to it${gravity ? ', also where its pieces fall as it opens' : ''}: its record is the same in every field after the next visit too`, async () => {
+    const shared = browser(),
+      floating = build('Castle', 2);
+    floating.bricks[1] = { ...floating.bricks[1], y: 9 };
+    const studio = await twoBuilds(shared, { castle: floating, gravity });
+    await shared.library.rename(studio.castle, 'Fort');
+    const record = async () => (await stored(shared)).projects.find(({ id }) => id === studio.castle),
+      before = [await record(), (await shared.library.read(studio.castle)).doc];
+    await studio.keeper.openProject(studio.castle);
+    studio.keeper.autosave();
+    await studio.keeper.flush();
+    assert.equal(studio.model.name, 'Fort');
+    assert.equal(studio.model.bricks[1].y, gravity ? 3 : 9);
+    const next = await visit(shared, { gravity });
+    next.keeper.autosave();
+    await next.keeper.flush();
+    assert.equal(next.model.name, 'Fort');
+    assert.deepEqual([await record(), (await shared.library.read(studio.castle)).doc], before);
+  });
+
+test('opening a build: the one that is on the plate stays there, and nothing is written', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = await everything(studio, shared);
+  assert.deepEqual(await studio.keeper.openProject(studio.house), {
+    id: studio.house,
+    name: 'House',
+    pieces: 2,
+    already: true,
+  });
+  assert.deepEqual(await everything(studio, shared), before);
+});
+
+test('opening a build: where the build on the plate cannot be saved it stays, and nothing changes', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  edit(studio);
+  studio.doors.refuse = FULL_DISK;
+  await turns();
+  const doc = studio.doc(),
+    steps = studio.model.past.length;
+  await assert.rejects(studio.keeper.openProject(studio.castle), refusedAs('unsaved'));
+  assert.deepEqual(studio.doc(), doc);
+  assert.equal(studio.model.past.length, steps);
+  assert.deepEqual(mirror(shared), doc);
+  studio.doors.refuse = null;
+  await studio.keeper.openProject(studio.castle);
+  assert.deepEqual((await shared.library.read(studio.house)).doc, doc);
+});
+
+test('opening a build: a library that does not answer is given five seconds, and what it says later opens nothing', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  studio.doors.shut();
+  const doc = studio.doc(),
+    asked = studio.keeper.openProject(studio.castle);
+  asked.catch(() => {});
+  await turns();
+  studio.later(5000);
+  await assert.rejects(asked, refusedAs('late'));
+  studio.doors.unlock();
+  await studio.keeper.flush();
+  assert.deepEqual(studio.doc(), doc);
+  assert.equal(studio.keeper.project, studio.house);
+});
+
+test('opening a build: an edit made while the library is read is saved first, and Undo has it', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { get } = studio.doors.store;
+  let edited = null;
+  studio.doors.store.get = async (name, key) => {
+    const record = await get(name, key);
+    // Undo and an assistant's tools work behind an open dialog.
+    if (key === `project:${studio.castle}` && !edited) {
+      add(studio);
+      edited = studio.doc();
+    }
+    return record;
+  };
+  await studio.keeper.openProject(studio.castle);
+  assert.equal(edited.bricks.length, 3);
+  assert.deepEqual(studio.doc(), build('Castle', 4));
+  assert.deepEqual((await shared.library.read(studio.house)).doc, edited);
+  studio.model.undo();
+  assert.deepEqual(studio.doc(), edited);
+});
+
+test('opening builds one straight after the other: they take turns, the last one stays, and each is as it was', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = await stored(shared);
+  await Promise.all(
+    [studio.castle, studio.house, studio.castle, studio.castle].map((id) => studio.keeper.openProject(id)),
+  );
+  await studio.keeper.flush();
+  assert.equal(studio.keeper.project, studio.castle);
+  assert.equal(studio.model.past.length, 3);
+  assert.deepEqual((await stored(shared)).projects, before.projects);
+});
+
+test('opening a build again after its edits: both openings are one build, and an edit after Undo goes into it', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await studio.keeper.openProject(studio.castle);
+  edit(studio);
+  await studio.keeper.openProject(studio.house);
+  await studio.keeper.openProject(studio.castle);
+  edit(studio);
+  await studio.keeper.flush();
+  // Back over both openings, to Castle as it was left the first time.
+  studio.model.undo();
+  studio.model.undo();
+  studio.model.undo();
+  const doc = edit(studio);
+  await studio.keeper.flush();
+  assert.equal(studio.keeper.project, studio.castle);
+  assert.deepEqual((await shared.library.read(studio.castle)).doc, doc);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('opening a build that is gone, or that this studio cannot open: the plate stays and the reason is told', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    later = await shared.library.create({ doc: { ...build('Later', 1), version: 9 } }),
+    clash = build('Clash', 2);
+  clash.bricks[1].y = 0;
+  const broken = await shared.library.create({ doc: clash }),
+    before = await everything(studio, shared);
+  await assert.rejects(studio.keeper.openProject('nowhere'), refusedAs('gone'));
+  await assert.rejects(studio.keeper.openProject(later.id), refusedAs('newer'));
+  await assert.rejects(studio.keeper.openProject(broken.id), (err) => {
+    assert.match(err.message, /occupied/i);
+    return refusedAs('refused')(err);
+  });
+  for (const id of [7, {}, '', 'x'.repeat(10_000)])
+    await assert.rejects(studio.keeper.openProject(id), refusedAs('gone'));
+  assert.deepEqual(await everything(studio, shared), before);
+});
+
+test('opening a build that nobody wants any more, since the dialog was closed meanwhile, opens nothing', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = await everything(studio, shared);
+  assert.equal(await studio.keeper.openProject(studio.castle, { wanted: () => false }), null);
+  assert.equal(await studio.keeper.openNew(build('Boat', 3), { wanted: () => false }), null);
+  assert.deepEqual((await everything(studio, shared)).doc, before.doc);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('a new build: it is in the library before it is on the plate, and Undo brings back the one before', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  add(studio);
+  const house = studio.doc();
+  await studio.keeper.openNew(build('Boat', 3));
+  assert.deepEqual(studio.doc(), build('Boat', 3));
+  assert.equal(studio.model.undoLabel, 'Open project');
+  assert.deepEqual(await names(shared), ['Boat', 'Castle', 'House']);
+  assert.deepEqual((await shared.library.read(studio.keeper.project)).doc, build('Boat', 3));
+  studio.model.undo();
+  assert.deepEqual(studio.doc(), house);
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+  assert.equal((await projects(shared)).length, 3);
+});
+
+test('a new build on a device where the library has no more room: nothing changes, and it is not tried three times over', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  studio.doors.refuse = FULL_DISK;
+  const before = await everything(studio, shared);
+  for (let i = 0; i < 4; i++) await assert.rejects(studio.keeper.openNew(build('Boat', 3)), refusedAs('full'));
+  assert.deepEqual(await everything(studio, shared), before);
+  assert.equal(studio.keeper.state, 'ready');
+  studio.doors.refuse = null;
+  await studio.keeper.openNew(build('Boat', 3));
+  assert.deepEqual(await names(shared), ['Boat', 'Castle', 'House']);
+});
+
+test('a new build that is refused, or an empty one: no project is made of it', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = await everything(studio, shared);
+  await assert.rejects(studio.keeper.openNew({ format: 'brick' }), /not a supported Bricklab project/);
+  assert.deepEqual(await everything(studio, shared), before);
+  await studio.keeper.openNew(build('Untitled build', 0));
+  await studio.keeper.flush();
+  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.equal(studio.keeper.project, null);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('a new build while the library does not answer: it opens all the same, and both are there on the next visit', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  studio.doors.shut();
+  add(studio);
+  const house = studio.doc(),
+    asked = studio.keeper.openNew(build('Boat', 3));
+  await turns();
+  studio.later(2000);
+  await turns();
+  studio.later(2000);
+  await asked;
+  studio.keeper.autosave();
+  studio.doors.close();
+  await visit(shared);
+  const now = new Map(await named(shared));
+  assert.deepEqual(now.get('House'), house);
+  assert.deepEqual(now.get('Boat'), build('Boat', 3));
+  assert.equal(now.size, 3);
+});
+
+test('a new build without a library takes the place of the old one as a step, as in 0.12', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const studio = await visit(shared, NO_LIBRARY);
+  await studio.keeper.openNew(build('Boat', 3));
+  assert.deepEqual(mirror(shared), build('Boat', 3));
+  studio.model.undo();
+  assert.deepEqual(studio.doc(), build('House', 2));
+});
+
+test('what is in the library: the builds and the trash, and without a library that there is none', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await studio.keeper.remove(studio.castle);
+  const { builds, trash } = await studio.keeper.shelf();
+  assert.deepEqual(
+    builds.map(({ id, name, pieces }) => [id, name, pieces]),
+    [[studio.house, 'House', 2]],
+  );
+  assert.deepEqual(
+    trash.map(({ id, name }) => [id, name]),
+    [[studio.castle, 'Castle']],
+  );
+  assert.deepEqual((await studio.keeper.read(studio.house)).doc, build('House', 2));
+  const without = await visit(browser(), NO_LIBRARY);
+  await assert.rejects(without.keeper.shelf(), refusedAs('unavailable'));
+  for (const verb of ['read', 'duplicate', 'remove', 'restore'])
+    await assert.rejects(without.keeper[verb]('x'), refusedAs('unavailable'), verb);
+});
+
+test('renaming the build on the plate is one step in the document, and the library follows, back and forth', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    steps = studio.model.past.length;
+  await studio.keeper.rename(studio.house, 'Townhouse');
+  assert.equal(studio.model.name, 'Townhouse');
+  assert.deepEqual([studio.model.past.length, studio.model.undoLabel], [steps + 1, 'Rename build']);
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Castle', 'Townhouse']);
+  // Leaving and coming back must not take the name for one that somebody else changed.
+  await studio.keeper.openProject(studio.castle);
+  studio.model.undo();
+  await studio.keeper.flush();
+  studio.model.undo();
+  await studio.keeper.flush();
+  assert.equal(studio.model.name, 'House');
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+  studio.model.redo();
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Castle', 'Townhouse']);
+});
+
+test('renaming another build: its name holds through opening, editing and the next visit, and back to an old name too', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    steps = studio.model.past.length;
+  await studio.keeper.rename(studio.castle, 'Fort');
+  assert.equal(studio.model.past.length, steps, 'undo belongs to the plate');
+  await studio.keeper.openProject(studio.castle);
+  edit(studio);
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Fort', 'House']);
+  // Now it is on the plate, and gets the name it had before.
+  await studio.keeper.rename(studio.castle, 'Castle');
+  studio.keeper.autosave();
+  await studio.keeper.flush();
+  assert.equal(studio.model.name, 'Castle');
+  assert.equal((await visit(shared)).model.name, 'Castle');
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('copying a build: the copy has the last edit, opens under its own name, and is a build of its own', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  add(studio);
+  const house = studio.doc(),
+    copy = await studio.keeper.duplicate(studio.house);
+  assert.equal(copy.name, 'House copy');
+  assert.deepEqual(studio.doc(), house, 'the studio stays on the build it was on');
+  await studio.keeper.openProject(copy.id);
+  assert.deepEqual(studio.doc(), { ...house, name: 'House copy' });
+  edit(studio);
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+  assert.deepEqual(await names(shared), ['Castle', 'House', 'House copy']);
+});
+
+test('deleting another build moves it to the trash, and it comes back as it was', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = (await stored(shared)).projects,
+    doc = studio.doc();
+  await studio.keeper.remove(studio.castle);
+  assert.deepEqual(await names(shared), ['House']);
+  assert.deepEqual(studio.doc(), doc);
+  await studio.keeper.restore(studio.castle);
+  assert.deepEqual((await stored(shared)).projects, before);
+  await assert.rejects(studio.keeper.restore('nowhere'), refusedAs('not-trashed'));
+  await assert.rejects(studio.keeper.remove('nowhere'), refusedAs('gone'));
+});
+
+test('deleting the build on the plate opens an empty one that no visit makes a project of, and the trash has its last edit', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  add(studio);
+  const house = studio.doc();
+  await studio.keeper.remove(studio.house);
+  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.equal(studio.model.undoLabel, 'Delete build');
+  assert.deepEqual(mirror(shared), build('Untitled build', 0), 'at once, or the next visit would bring it back');
+  await studio.keeper.flush();
+  const next = await visit(shared);
+  assert.deepEqual(next.doc(), build('Untitled build', 0));
+  assert.deepEqual(await names(shared), ['Castle']);
+  await shared.library.restore(studio.house);
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+});
+
+test('deleting the build on the plate: Undo takes it out of the trash again, as the project it was, and edits go into it', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    before = (await stored(shared)).projects;
+  await studio.keeper.remove(studio.house);
+  await studio.keeper.flush();
+  studio.model.undo();
+  await studio.keeper.flush();
+  assert.deepEqual((await stored(shared)).projects, before);
+  assert.deepEqual((await stored(shared)).trash, []);
+  assert.equal(studio.keeper.project, studio.house);
+  assert.equal(await shared.library.current(), studio.house);
+  // Once more, and this time the edit is there before the library was asked for anything.
+  await studio.keeper.remove(studio.house);
+  studio.model.undo();
+  const doc = edit(studio);
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.house)).doc, doc);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+  assert.deepEqual((await stored(shared)).trash, []);
+  assert.deepEqual(studio.said, []);
+});
+
+test('deleting a build that was on the plate before: Undo across the builds takes it out of the trash', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await studio.keeper.openProject(studio.castle);
+  await studio.keeper.remove(studio.house);
+  assert.deepEqual(await names(shared), ['Castle']);
+  studio.model.undo();
+  await studio.keeper.flush();
+  assert.equal(studio.keeper.project, studio.house);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+  // Where the trash was emptied meanwhile it becomes a new project, and is said to.
+  studio.model.redo();
+  await studio.keeper.remove(studio.house);
+  await studio.keeper.emptyTrash(Infinity);
+  studio.model.undo();
+  await studio.keeper.flush();
+  assert.deepEqual(studio.doc(), build('House', 2));
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+  assert.deepEqual(studio.said, ['This build was deleted from your library. It is saved there again, as a new one.']);
+});
+
+test('deleting the build on the plate where nothing can be written: it stays, and nothing changes', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store,
+    before = await everything(studio, shared);
+  studio.doors.store.batch = async () => {
+    throw FULL_DISK;
+  };
+  await assert.rejects(studio.keeper.remove(studio.house), refusedAs('full'));
+  assert.deepEqual(await everything(studio, shared), before);
+  await assert.rejects(studio.keeper.duplicate(studio.castle), refusedAs('full'));
+  await assert.rejects(studio.keeper.rename(studio.castle, 'Fort'), refusedAs('full'));
+  assert.deepEqual(await everything(studio, shared), before);
+  studio.doors.store.batch = batch;
+});
+
+test('deleting the build on the plate: an edit made while it is under way keeps the build, and the trash has it with the edit', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store;
+  let edited = null;
+  studio.doors.store.batch = async (ops) => {
+    await batch(ops);
+    if (!edited && ops.some((op) => op.put === 'trash')) {
+      add(studio);
+      edited = studio.doc();
+    }
+  };
+  await studio.keeper.remove(studio.house);
+  assert.equal(edited.bricks.length, 3);
+  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  await shared.library.restore(studio.house);
+  assert.deepEqual((await shared.library.read(studio.house)).doc, edited);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('emptying the trash forgets what was in it when it was looked at, and nothing that came after', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await studio.keeper.remove(studio.castle);
+  const { trash } = await studio.keeper.shelf(),
+    { id } = await shared.library.create({ doc: build('Boat', 1) });
+  await shared.library.remove(id);
+  assert.equal(await studio.keeper.emptyTrash(trash[0].deleted + 1), 1);
+  assert.deepEqual(
+    (await studio.keeper.shelf()).trash.map(({ name }) => name),
+    ['Boat'],
+  );
+});
+
+test('a device that took no more saves: the library can still be looked at, and emptying the trash has it saved to again', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store;
+  await studio.keeper.remove(studio.castle);
+  // Whatever only deletes goes through, as it does on a full device.
+  studio.doors.store.batch = async (ops) => {
+    if (ops.some((op) => 'put' in op)) throw FULL_DISK;
+    return batch(ops);
+  };
+  for (let i = 0; i < 3; i++) {
+    edit(studio);
+    await studio.keeper.flush();
+  }
+  assert.equal(studio.keeper.state, 'unavailable');
+  assert.equal((await studio.keeper.shelf()).trash.length, 1);
+  await assert.rejects(studio.keeper.openProject(studio.castle), refusedAs('unsaved'));
+  await studio.keeper.emptyTrash(Infinity);
+  studio.doors.store.batch = batch;
+  assert.equal(await studio.keeper.flush(), true);
+  assert.equal(studio.keeper.state, 'ready');
+  assert.deepEqual((await shared.library.read(studio.house)).doc, studio.doc());
+});
+
+test('coming back to a tab: what another tab did to its build is shown, as one step that Undo takes back', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const one = await visit(shared),
+    two = await visit(shared);
+  assert.equal(await one.keeper.lookAgain(), null, 'nothing has happened yet');
+  const doc = edit(two);
+  await two.keeper.flush();
+  assert.equal(await one.keeper.lookAgain(), 'updated');
+  assert.deepEqual(one.doc(), doc);
+  assert.equal(one.model.undoLabel, 'Update from another tab');
+  assert.equal(await one.keeper.lookAgain(), null);
+  // From here on both go on with one project.
+  const later = edit(one);
+  await one.keeper.flush();
+  assert.deepEqual(await named(shared), [['House', later]]);
+  assert.deepEqual(one.said, []);
+});
+
+test('coming back to a tab that has work of its own: nothing is replaced, and both builds are kept', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const one = await visit(shared),
+    two = await visit(shared);
+  const other = edit(two);
+  await two.keeper.flush();
+  // Its autosave has not come round to this yet.
+  add(one);
+  const mine = one.doc();
+  assert.equal(await one.keeper.lookAgain(), null);
+  await one.keeper.flush();
+  assert.deepEqual(
+    new Map(await named(shared)),
+    new Map([
+      ['House', other],
+      ['House' + OTHER_TAB, { ...mine, name: 'House' + OTHER_TAB }],
+    ]),
+  );
+});
+
+test('coming back to a tab whose build was deleted in another: it stays on the plate, and is saved again once it is built on', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await shared.library.remove(studio.house);
+  assert.equal(await studio.keeper.lookAgain(), 'gone');
+  assert.equal(await studio.keeper.lookAgain(), null);
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Castle']);
+  assert.deepEqual(studio.doc(), build('House', 2));
+  const doc = edit(studio);
+  await studio.keeper.flush();
+  assert.deepEqual(new Map(await named(shared)).get('House'), doc);
+});
+
+test('coming back to a tab whose build was renamed in another: it has the new name, and that is no step', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    steps = studio.model.past.length;
+  await shared.library.rename(studio.house, 'Townhouse');
+  await studio.keeper.lookAgain();
+  assert.equal(studio.model.name, 'Townhouse');
+  assert.equal(studio.model.past.length, steps);
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Castle', 'Townhouse']);
+});
+
+test('two tabs: a build deleted in one while the other opens it is in one place, and none is lost', async () => {
+  const shared = browser(),
+    one = await twoBuilds(shared),
+    two = await visit(shared);
+  await one.keeper.openProject(one.castle);
+  await two.keeper.remove(one.castle);
+  const doc = edit(one);
+  await one.keeper.flush();
+  assert.deepEqual(new Map(await named(shared)).get('Castle'), doc);
+  assert.equal((await one.keeper.shelf()).trash.length, 1);
+});
+
+test('a new build without a library, from the empty plate of a first visit and with more than this device can put aside', async () => {
+  const shared = browser(),
+    studio = await visit(shared, NO_LIBRARY);
+  for (const n of [1, 2, 3]) {
+    await studio.keeper.openNew(build(`Big ${n}`, 2, { notes: String(n).repeat(1_900_000) }));
+    assert.equal(studio.model.name, `Big ${n}`);
+  }
+  assert.equal(JSON.parse(shared.storage.getItem(MIRROR)).name, 'Big 3');
+});
+
+// --- What a second reader found in the builds of cad-18c ---
+
+test('a new build without a library, on a device that could not save the one on the plate: refused, and nothing changes', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const studio = await visit(shared, NO_LIBRARY),
+    { setItem } = shared.storage;
+  shared.storage.setItem = () => {
+    throw FULL_DISK;
+  };
+  const doc = edit(studio),
+    steps = studio.model.past.length;
+  await assert.rejects(studio.keeper.openNew(build('Boat', 3)), refusedAs('unsaved'));
+  assert.deepEqual(studio.doc(), doc);
+  assert.equal(studio.model.past.length, steps);
+  shared.storage.setItem = setItem;
+  await studio.keeper.openNew(build('Boat', 3));
+  assert.equal(studio.model.name, 'Boat');
+});
+
+test('deleting a build says whether it was the one on the plate: not where Undo took it off meanwhile', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  assert.equal(await studio.keeper.remove(studio.house), true);
+  studio.model.undo();
+  await studio.keeper.flush();
+  await studio.keeper.openProject(studio.castle);
+  const { batch } = studio.doors.store;
+  let undone = false;
+  studio.doors.store.batch = async (ops) => {
+    await batch(ops);
+    if (!undone && ops.some((op) => op.put === 'trash')) undone = studio.model.undo();
+  };
+  assert.equal(await studio.keeper.remove(studio.castle), false);
+  assert.deepEqual(studio.doc(), build('House', 2));
+  assert.deepEqual(await names(shared), ['House']);
+});
+
+// A library that is given up after three saves that failed, with a build on the plate that it has all of.
+async function tired(shared) {
+  const studio = await twoBuilds(shared);
+  studio.doors.refuse = FULL_DISK;
+  for (let i = 0; i < 3; i++) {
+    edit(studio);
+    await studio.keeper.flush();
+  }
+  assert.equal(studio.keeper.state, 'unavailable');
+  studio.doors.refuse = null;
+  return studio;
+}
+test('a library that was given up: the build on the plate is still known for the one it is', async () => {
+  const shared = browser(),
+    studio = await tired(shared);
+  assert.equal(studio.keeper.project, studio.house);
+  // Its last edits are in no library, so a copy would be without them.
+  await assert.rejects(studio.keeper.duplicate(studio.house), refusedAs('unsaved'));
+  const steps = studio.model.past.length;
+  await studio.keeper.rename(studio.house, 'Townhouse');
+  assert.equal(studio.model.past.length, steps + 1);
+  for (let i = 0; i < 4; i++) studio.model.undo();
+  assert.deepEqual(studio.doc(), build('House', 2));
+  // Whether the last save arrived is not known, so the build stays, and nothing is said to be deleted that is not.
+  await assert.rejects(studio.keeper.remove(studio.house), refusedAs('unsaved'));
+  assert.deepEqual(studio.doc(), build('House', 2));
+  // Once something else goes through the library is saved to again.
+  await studio.keeper.rename(studio.castle, 'Fort');
+  assert.equal(studio.keeper.state, 'ready');
+  assert.equal(await studio.keeper.remove(studio.house), true);
+  await studio.keeper.flush();
+  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(await names(shared), ['Fort']);
+});
+
+for (const verb of ['duplicate', 'remove', 'rename', 'restore', 'emptyTrash'])
+  test(`${verb} on a library that does not answer: refused after five seconds, and it does not happen later either`, async () => {
+    const shared = browser(),
+      studio = await twoBuilds(shared),
+      { id } = await shared.library.create({ doc: build('Boat', 1) });
+    await shared.library.remove(id);
+    const before = await everything(studio, shared);
+    studio.doors.shut();
+    const asked = {
+      duplicate: () => studio.keeper.duplicate(studio.castle),
+      remove: () => studio.keeper.remove(studio.castle),
+      rename: () => studio.keeper.rename(studio.castle, 'Fort'),
+      restore: () => studio.keeper.restore(id),
+      emptyTrash: () => studio.keeper.emptyTrash(Infinity),
+    }[verb]();
+    asked.catch(() => {});
+    await turns();
+    studio.later(5000);
+    await assert.rejects(asked, refusedAs('late'));
+    studio.doors.unlock();
+    await studio.keeper.flush();
+    assert.deepEqual(await everything(studio, shared), before);
+  });
+
+test('a change that is already on its way to the library when the five seconds are over is said to be that', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store;
+  let go;
+  studio.doors.store.batch = (ops) => new Promise((resolve) => (go = () => resolve(batch(ops))));
+  const asked = studio.keeper.remove(studio.castle);
+  asked.catch(() => {});
+  await until(() => go);
+  studio.later(5000);
+  await assert.rejects(asked, refusedAs('pending'));
+  go();
+  studio.doors.store.batch = batch;
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['House']);
+});
+
+test('deleting the build on the plate, done by the library only after the five seconds: it stays on the plate and in the library', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared),
+    { batch } = studio.doors.store,
+    { doc, build: plate, history } = await everything(studio, shared);
+  let go;
+  studio.doors.store.batch = (ops) => new Promise((resolve) => (go = () => resolve(batch(ops))));
+  const asked = studio.keeper.remove(studio.house);
+  asked.catch(() => {});
+  await until(() => go);
+  studio.later(5000);
+  await assert.rejects(asked, refusedAs('pending'));
+  studio.doors.store.batch = batch;
+  go();
+  await studio.keeper.flush();
+  const after = await everything(studio, shared);
+  assert.deepEqual([after.doc, after.build, after.history], [doc, plate, history]);
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+});
+
+test('opening a build while an edit and its autosave come in: both edits are saved and the build opens', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  studio.doors.shut();
+  add(studio);
+  const asked = studio.keeper.openProject(studio.castle);
+  asked.catch(() => {});
+  await turns();
+  const house = edit(studio);
+  studio.doors.unlock();
+  assert.equal((await asked).name, 'Castle');
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.house)).doc, house);
+});
+
+test('a new build that is dropped while the library does not answer is not in it later', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  let wanted = true;
+  studio.doors.shut();
+  const asked = studio.keeper.openNew(build('Boat', 3), { wanted: () => wanted });
+  await turns();
+  studio.later(2000);
+  wanted = false;
+  let answered = false;
+  asked.finally(() => (answered = true));
+  await until(() => (studio.later(2000), answered));
+  assert.equal(await asked, null);
+  studio.doors.unlock();
+  await studio.keeper.flush();
+  assert.deepEqual(await names(shared), ['Castle', 'House']);
+  assert.deepEqual(studio.doc(), build('House', 2));
+});
+
+test('opened again after another tab has changed it: Undo to how it was here does not write over what that tab did', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  await studio.keeper.openProject(studio.castle);
+  await studio.keeper.openProject(studio.house);
+  const other = build('Castle', 5);
+  await shared.library.save(studio.castle, other);
+  await studio.keeper.openProject(studio.castle);
+  assert.deepEqual(studio.doc(), other);
+  studio.model.undo();
+  studio.model.undo();
+  assert.deepEqual(studio.doc(), build('Castle', 4));
+  studio.keeper.autosave();
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.castle)).doc, other);
+  const mine = edit(studio);
+  await studio.keeper.flush();
+  assert.deepEqual((await shared.library.read(studio.castle)).doc, other);
+  assert.deepEqual(new Map(await named(shared)).get('Castle' + OTHER_TAB), { ...mine, name: 'Castle' + OTHER_TAB });
+});
+
+test('coming back to a tab: Undo of what another tab did, and an edit, are kept beside it and not over it', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const one = await visit(shared),
+    two = await visit(shared),
+    theirs = edit(two);
+  await two.keeper.flush();
+  assert.equal(await one.keeper.lookAgain(), 'updated');
+  one.model.undo();
+  assert.deepEqual(one.doc(), build('House', 2));
+  const mine = edit(one);
+  await one.keeper.flush();
+  assert.deepEqual(
+    new Map(await named(shared)),
+    new Map([
+      ['House', theirs],
+      ['House' + OTHER_TAB, { ...mine, name: 'House' + OTHER_TAB }],
+    ]),
+  );
+});
+
+test('coming back to a tab with something in hand: nothing is replaced under it', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const one = await visit(shared),
+    two = await visit(shared);
+  edit(two);
+  await two.keeper.flush();
+  assert.equal(await one.keeper.lookAgain({ wanted: () => false }), null);
+  assert.deepEqual(one.doc(), build('House', 2));
+});
+
+// Has something happen on the plate just as the library has read a project.
+function duringRead(studio, id, happen) {
+  const { get } = studio.doors.store;
+  let done = false;
+  studio.doors.store.get = async (name, key) => {
+    const record = await get(name, key);
+    if (key === `project:${id}` && !done) {
+      done = true;
+      happen();
+    }
+    return record;
+  };
+}
+test('opening a build: an edit made while the library is read, and that cannot be saved, keeps the build on the plate', async () => {
+  const shared = browser(),
+    studio = await twoBuilds(shared);
+  let edited;
+  duringRead(studio, studio.castle, () => {
+    add(studio);
+    edited = studio.doc();
+    studio.doors.refuse = FULL_DISK;
+  });
+  await assert.rejects(studio.keeper.openProject(studio.castle), refusedAs('unsaved'));
+  assert.equal(edited.bricks.length, 3);
+  assert.deepEqual(studio.doc(), edited);
+});
+
+test('coming back to a tab: an edit made while the library is read is not replaced by what the other tab did', async () => {
+  const shared = browser();
+  left(shared, build('House', 2));
+  const one = await gated(shared),
+    two = await visit(shared);
+  edit(two);
+  await two.keeper.flush();
+  let mine;
+  duringRead(one, one.keeper.project, () => {
+    add(one);
+    mine = one.doc();
+  });
+  assert.equal(await one.keeper.lookAgain(), null);
+  assert.deepEqual(one.doc(), mine);
+});

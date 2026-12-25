@@ -6,6 +6,7 @@ import { Workshop } from '../scene.js';
 import { HUD } from '../hud.js';
 import { restored } from './persist.js';
 import { action } from './actions.js';
+import { shelfState } from './builds.js';
 
 export const model = new Model();
 // Workshop settings are device preferences, kept apart from the project so exported files never carry them.
@@ -65,6 +66,7 @@ export function makeState() {
     menu: false,
     coach: settings.coach,
     backend: '',
+    library: shelfState(),
     ...greeting(),
     toastUntil: performance.now() + 5000,
     sound: settings.sound,

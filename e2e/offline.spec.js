@@ -123,6 +123,7 @@ function expectDrawn(d) {
 // Opens the Concorde from My builds and returns diagnostics once it is the build on the plate.
 async function openConcorde(studio) {
   await studio.click('projects');
+  await studio.click('lib:tab:new');
   await studio.click('marquee:concorde');
   return studio.until((d) => d.modal === null && d.undoLabel === 'Open project', 'the Concorde to open');
 }
@@ -239,6 +240,7 @@ test('keeps the newer file for offline use when one has changed on the server si
   // and opening it offline is a change that can be seen: opening the build that is already on the plate changes
   // nothing and leaves nothing to undo.
   await studio.click('projects');
+  await studio.click('lib:tab:new');
   await studio.click('starter:blank');
   await studio.until((d) => d.modal === null && d.pieces === 0, 'the empty plate');
   await studio.autosaved();

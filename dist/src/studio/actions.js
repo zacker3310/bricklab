@@ -1,6 +1,4 @@
 // The dispatcher. Every control, key and palette command ends in action(id), so each verb is done in one place.
-import { starter } from '../model.js';
-import { MARQUEE } from '../marquee.js';
 import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
@@ -8,9 +6,10 @@ import { model, session, state, hud, world } from './stage.js';
 import { saveSettings, dropCoach, keptText } from './persist.js';
 import { runCheck } from './changes.js';
 import { toast } from './feedback.js';
-import { carry, select, showSelection, selBricks, setSel } from './selection.js';
+import { carry, showSelection, selBricks, setSel } from './selection.js';
 import { applyHidden } from './visibility.js';
-import { download, safeName, photo, openMarquee } from './files.js';
+import { download, safeName, photo } from './files.js';
+import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
@@ -25,7 +24,8 @@ let viewIndex = 0;
 export function action(id, { keep = false } = {}) {
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
-  } else if (id === 'design') {
+  } else if (libraryAction(id));
+  else if (id === 'design') {
     state.modal = 'design';
     state.page = 0;
     closeWheel();
@@ -162,7 +162,7 @@ export function action(id, { keep = false } = {}) {
     viewIndex = (viewIndex + 1) % 3;
     world.home(['iso', 'top', 'front'][viewIndex]);
     toast(['Perspective view', 'Top view', 'Front view'][viewIndex]);
-  } else if (['projects', 'export', 'help', 'settings'].includes(id)) {
+  } else if (['export', 'help', 'settings'].includes(id)) {
     state.modal = id;
     closeWheel();
     world.preview(null);
@@ -184,17 +184,7 @@ export function action(id, { keep = false } = {}) {
             ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
             : 'Gravity on',
     );
-  } else if (id.startsWith('starter:')) {
-    model.replace(starter(id.slice(8)), { build: {} });
-    state.modal = null;
-    carry(null);
-    session.heightOffset = 0;
-    closeWheel();
-    select(null);
-    world.home();
-    toast(id === 'starter:blank' ? 'A fresh plate. What will you build?' : 'Ready for your own twist.');
   } else if (id === 'kept:download') download(new Blob([keptText()], { type: 'text/plain' }), 'bricklab-kept.txt');
-  else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
   else if (id === 'download') {
     download(
       new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),

@@ -920,7 +920,7 @@ test.describe('menu and dialogs', () => {
     {
       entry: 'projects',
       name: 'My builds',
-      zones: () => ['close', 'marquee:concorde', 'starter:blank', 'starter:studio', 'starter:tower', 'import'],
+      zones: () => ['close', 'lib:tab:builds', 'lib:tab:new', 'lib:tab:trash', 'lib:open:plate', 'lib:more:plate'],
     },
     { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
     { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound'] },
@@ -1063,6 +1063,7 @@ test.describe('menu and dialogs', () => {
     const mine = [piece('a', 'b24', 0, 0, 0, COLOR.coral)];
     await studio.open({ project: build('Mine', mine) });
     await menu(studio, 'projects');
+    await studio.tap('lib:tab:new');
     await studio.tap('starter:tower');
     const tower = await viewWhen(studio, (d) => d.project.name === 'Colour tower', 'the starter build to open');
     expect(tower.pieces).toBe(109);
@@ -1077,6 +1078,7 @@ test.describe('menu and dialogs', () => {
   test('My builds opens a project file through the file chooser', async ({ studio }) => {
     await studio.open();
     await menu(studio, 'projects');
+    await studio.tap('lib:tab:new');
     const [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), studio.tap('import')]);
     const file = build('From a file', [piece('z', 'p22', 2, 0, 2, COLOR.rose)]);
     await chooser.setFiles({
@@ -1684,6 +1686,7 @@ test.describe('hidden pieces', () => {
     await hideOne(studio);
     // Another build takes the place of this one, then Undo brings it back. The piece is still hidden in it.
     await menu(studio, 'projects');
+    await studio.tap('lib:tab:new');
     await studio.tap('starter:blank');
     const other = await studio.until((d) => d.pieces === 0, 'the empty plate to open');
     expect(other.visOff, 'pieces the studio still has down as hidden').toBe(1);

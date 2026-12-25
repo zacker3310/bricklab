@@ -239,6 +239,7 @@ test.describe('files the studio hands over', () => {
     // Start over on an empty plate, then open the file that was just downloaded.
     await studio.click('close');
     await studio.click('projects');
+    await studio.click('lib:tab:new');
     await studio.click('starter:blank');
     await studio.until((d) => d.pieces === 0 && d.modal === null, 'the empty plate');
     await chooseFile(studio, { name: file.name, mimeType: 'application/json', buffer: file.bytes });

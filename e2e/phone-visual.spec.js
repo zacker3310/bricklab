@@ -72,7 +72,7 @@ test('the menu matches its picture', async ({ studio }) => {
   await studio.until((d) => d.menu, 'the menu to open');
   const d = await still(studio, [
     ...frame(studio),
-    ...['My builds', 'Starter builds and your files'],
+    ...['My builds', 'Your builds, starters and files'],
     ...['Export', 'Download the project or a picture'],
     ...['Snapshot', 'Save a picture of the build'],
     ...['Workshop settings', 'Gravity and sounds'],

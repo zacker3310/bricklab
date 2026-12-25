@@ -13,9 +13,10 @@ import {
   titleOf,
   unread,
 } from '../exchange.js';
-import { model, session, state, hud, world } from './stage.js';
+import { model, state, hud, world } from './stage.js';
+import { keeper } from './persist.js';
+import { arrive, refuse } from './builds.js';
 import { toast } from './feedback.js';
-import { carry } from './selection.js';
 import { closeWheel } from './wheel-actions.js';
 import { download, safeName } from './files.js';
 import { plural } from './transform.js';
@@ -42,15 +43,14 @@ function read(text, name, done) {
 export const readText = (text, name) => new Promise((resolve) => read(text, name, resolve));
 
 // Puts what was read on the plate as a build of its own, in one undo step, and gives what there is to say of it. Its
-// pieces get new ids: every file has a first piece, and that is not the first piece of the file before it.
-export function openRead({ doc, report }) {
+// pieces get new ids: every file has a first piece, and that is not the first piece of the file before it. The build that
+// was there is saved first, and where that cannot be done this throws and nothing changes. Null where it was not `wanted`
+// any more when its turn came.
+export async function openRead({ doc, report }, wanted) {
   const bricks = doc.bricks.map((b) => ({ ...b, id: crypto.randomUUID() })),
     height = new Map(bricks.map((b) => [b.id, b.y]));
-  model.replace({ ...doc, bricks }, { label: 'Import LDraw', build: {} });
-  carry(null);
-  session.heightOffset = 0;
-  closeWheel();
-  world.home();
+  if (!(await keeper.openNew({ ...doc, bricks }, { label: 'Import LDraw', wanted }))) return null;
+  arrive();
   hud.dirty = true;
   return notesOn(report, model.bricks.filter((b) => b.y !== height.get(b.id)).length);
 }
@@ -63,13 +63,10 @@ function notesOn(report, fell) {
       `${number(report.ignoredLines)} ${report.ignoredLines === 1 ? 'line that only draws was' : 'lines that only draw were'} left out.`,
   ].filter(Boolean);
 }
-function showReport(result, file) {
-  let notes = [],
-    opened = !!result.doc;
-  if (opened) notes = openRead(result);
+function showReport(result, file, notes) {
   state.exchange = {
     file,
-    opened,
+    opened: !!result.doc,
     name: result.doc?.name ?? titleOf(file),
     rows: reportRows(result),
     notes,
@@ -97,10 +94,21 @@ export async function openLdraw(file) {
       reading?.cancel();
       toast(CANCELLED);
     }, 100),
-    finish = (result) => {
+    finish = async (result) => {
       if (!wanted()) return;
+      const { name } = model;
+      let notes = [];
+      try {
+        if (result.doc) notes = await openRead(result, wanted);
+      } catch (err) {
+        clearInterval(watch);
+        state.modal = null;
+        return refuse(err, 'plate', name);
+      }
+      // Closed while the build before it was being saved: the watch says so.
+      if (!notes) return;
       clearInterval(watch);
-      showReport(result, job.file);
+      showReport(result, job.file, notes);
     };
   if (file.size > LARGEST.ldraw) return finish(unread('The file is larger than 8 MB'));
   try {

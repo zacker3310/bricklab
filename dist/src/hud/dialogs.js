@@ -1,13 +1,13 @@
 // The dialogs: one frame and what each kind of dialog holds, and the Settings layout, which is measured first so the
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
-import { COLORS, part } from '../model.js';
+import { part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
-import { MARQUEE } from '../marquee.js';
 import { SEVERITY, C, plural } from './theme.js';
 import { evenLines } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
+import { buildsDialog } from './builds.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
 export function settingsLayout(mw) {
   const s = this.s,
@@ -76,20 +76,18 @@ export function modal(type) {
           ? this.settingsLayout(mw).height
           : type === 'check' || type === 'parts' || type === 'design'
             ? tall
-            : type === 'projects'
-              ? 520
-              : exchangeHeight(this, type, mw),
+            : exchangeHeight(this, type, mw),
     ),
     x = (w - mw) / 2,
     y = (h - mh) / 2;
   this.items.push({ kind: 'scrim', color: '#080f18c7' });
   this.zones = [];
+  if (type === 'projects') return buildsDialog(this);
   this.rr(x, y, mw, mh, 22, '#1a2734', '#4d6172');
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
   const titles = {
-    projects: 'Your next great build',
     help: 'A little help. A lot of possibility.',
     new: 'Start fresh?',
     settings: 'Workshop settings',
@@ -101,44 +99,6 @@ export function modal(type) {
     ts = this.w < 500 ? 19 : 24,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
-  if (type === 'projects') {
-    this.text(
-      'Choose a starting point. Your current build stays in undo.',
-      x + 24,
-      y + 76,
-      this.w < 500 ? 12 : 14,
-      C.muted,
-    );
-    const cards = [
-      ...MARQUEE.map((m) => ['marquee:' + m.id, m.title, `Marquee build, ${m.pieces} pieces`, 6, 's13']),
-      ['starter:blank', 'Empty plate', 'Start with a clean canvas', 2, 'b24'],
-      ['starter:studio', 'Sunshine studio', 'A tiny place for big ideas', 1, 'b24'],
-      ['starter:tower', 'Colour tower', 'Build a little higher', 0, 'b22'],
-    ]; // On short screens (a phone on its side) the cards sit side by side so the dialog fits.
-    const short = h < 560;
-    const cols = mw < 520 && h >= 424 ? 2 : cards.length;
-    cards.forEach(([id, title, sub, col, icon], i) => {
-      const edge = id.startsWith('marquee:') ? C.yellow : null;
-      if (short) {
-        const cw = (mw - 40 - (cols - 1) * 8) / cols,
-          xx = x + 20 + (i % cols) * (cw + 8),
-          yy = y + 96 + Math.floor(i / cols) * 120;
-        this.rr(xx, yy, cw, 112, 12, '#253644', edge, { role: 'card', id });
-        this.piece(part(icon), xx + cw / 2, yy + 20, 7, COLORS[col][1]);
-        this.text(title, xx + cw / 2, yy + 66, this.fit(title, cw - 16, 15, 650), C.text, 650, 'center');
-        this.text(sub, xx + cw / 2, yy + 88, this.fit(sub, cw - 16, 12, 400), C.muted, 400, 'center');
-        this.zones.push({ id, label: title, x: xx, y: yy, w: cw, h: 112 });
-        return;
-      }
-      const yy = y + 107 + i * 80;
-      this.rr(x + 20, yy, mw - 40, 68, 12, '#253644', edge, { role: 'card', id });
-      this.piece(part(icon), x + 58, yy + 22, 7, COLORS[col][1]);
-      this.text(title, x + 104, yy + 24, 16, C.text, 650);
-      this.text(sub, x + 104, yy + 46, this.fit(sub, mw - 144, 12, 400), C.muted);
-      this.zones.push({ id, label: title, x: x + 20, y: yy, w: mw - 40, h: 68 });
-    });
-    this.button('import', 'Open project file', x + 24, y + mh - (touch ? 60 : 62), mw - 48, touch ? 44 : 38);
-  }
   exchangeDialog(this, type, x, y, mw, mh);
   if (type === 'help') {
     const rows = [

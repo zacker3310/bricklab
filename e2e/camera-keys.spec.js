@@ -533,6 +533,7 @@ test('a build that had the focus in My builds has lost it when the dialog is clo
 }) => {
   await studio.open({ project: PAIR });
   await studio.click('projects');
+  await studio.click('lib:tab:new');
   await tab(studio, 'starter:studio');
   await studio.click('close');
   await studio.click('projects');
@@ -547,6 +548,7 @@ listening('a dialog that closes by itself leaves nothing focused, then or when r
   // My builds closes once the build picked in it has loaded.
   const openByKeyboard = async () => {
     await studio.click('projects');
+    await studio.click('lib:tab:new');
     await tab(studio, 'marquee:concorde');
     await studio.press('Enter');
     await studio.until((d) => d.modal === null && d.pieces > 100, 'the Concorde to open');

@@ -165,13 +165,15 @@ test('the My builds dialog matches its picture', async ({ studio }) => {
   await studio.open();
   await studio.click('projects');
   await studio.until((d) => d.modal === 'projects', 'My builds to open');
-  // The click left the mouse on the My builds button, which would show lit up behind the dialog.
+  await studio.click('lib:tab:new');
+  // The click left the mouse on a control, which would show lit up.
   await park(studio);
   const d = await still(studio, [
     ...frame({ name: 'Untitled build', saved: FRESH, pieces: 0 }),
     '×',
-    'Your next great build',
-    'Choose a starting point. Your current build stays in undo.',
+    'My builds',
+    ...['Builds', 'New', 'Trash'],
+    'Each one becomes a build of its own. What is on your plate stays in Builds.',
     ...['Concorde', 'Marquee build, 205 pieces'],
     ...['Empty plate', 'Start with a clean canvas'],
     ...['Sunshine studio', 'A tiny place for big ideas'],
@@ -181,6 +183,9 @@ test('the My builds dialog matches its picture', async ({ studio }) => {
   expect(d.modal).toBe('projects');
   expect(d.zones.map((zone) => zone.id)).toEqual([
     'close',
+    'lib:tab:builds',
+    'lib:tab:new',
+    'lib:tab:trash',
     'marquee:concorde',
     'starter:blank',
     'starter:studio',

@@ -615,6 +615,7 @@ test('one piece is called a piece, wherever the studio counts what it opened or 
   expect((await printedPages(page))[0]).toMatchObject({ heading: 'Single', summary: '1 piece in 1 step' });
 
   await studio.click('projects');
+  await studio.click('lib:tab:new');
   await studio.click('marquee:concorde');
   await opens('Concorde');
   await expect.poll(() => textSeen(studio)).toContain('Concorde: 1 piece. Take it apart, or open Steps.');

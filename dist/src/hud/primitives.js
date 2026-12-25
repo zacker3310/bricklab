@@ -1,8 +1,8 @@
 // The HUD's primitives. The drawing ones (tiles, text, icons, pieces, swatches, buttons, labels, typed fields and the
 // pager) add to the display list (`this.items`) and, for a control, to the hit zones (`this.zones`). The measuring ones
 // (`fit`, `lines`, `textWidth`) draw nothing. These functions run as HUD methods: hud.js attaches them to
-// HUD.prototype, so `this` is the HUD. The last five, which set text on even lines and find room for what floats over the
-// layout, are not methods: they are called by name.
+// HUD.prototype, so `this` is the HUD. The last six, which cut text, set it on even lines and find room for what floats over
+// the layout, are not methods: they are called by name.
 import { C, FONT } from './theme.js';
 // A moulded tile. `role` sets its thickness; `id` lets it lift on hover and press in on click.
 export function rr(x, y, w, h, r = 12, fill = C.panel, stroke = C.line, { role = 'panel', id = null } = {}) {
@@ -104,6 +104,19 @@ export function pager(x, y, mw, mh, page, pages) {
   this.button('page:prev', 'Back', x + 24, yy, 70, h, { small: true, disabled: page === 0 });
   this.text(`${page + 1} of ${pages}`, x + mw / 2, yy + h / 2, 13, C.muted, 500, 'center');
   this.button('page:next', 'More', x + mw - 94, yy, 70, h, { small: true, disabled: page >= pages - 1 });
+}
+// Text cut to a width, with an ellipsis where something is left out.
+export function clip(hud, str, width, size, weight = 400) {
+  if (hud.textWidth(str, size, weight) <= width) return str;
+  const letters = [...str];
+  let from = 0,
+    to = letters.length;
+  while (from < to) {
+    const middle = (from + to + 1) >> 1;
+    if (hud.textWidth(letters.slice(0, middle).join('') + '…', size, weight) <= width) from = middle;
+    else to = middle - 1;
+  }
+  return letters.slice(0, from).join('').trimEnd() + '…';
 }
 // Splits text into at most `n` lines of about the same width. Only a word wider than `limit` is broken.
 export function evenLines(hud, str, n, size, weight, limit = Infinity) {

@@ -22,8 +22,9 @@
 //   next     the project that was on the plate after this build, where the mirror could not be written with it. The next
 //            visit goes on there. It is left out otherwise.
 // Where this device has no room for the mark, the library keeps it among its `meta`.
-import { Library } from './library.js';
-import { validateProject } from './model.js';
+import { Library, LibraryError } from './library.js';
+import { Model, starter, validateProject } from './model.js';
+import { buildName, isNewer } from './shelf.js';
 
 const MIRROR = 'bricklab.project.v1',
   MARK = 'bricklab.library.v1',
@@ -245,6 +246,7 @@ function because(err, name) {
 //                        one for certain, so that the text in the mirror is not owed any more
 //   aside                its entry among the kept texts, or null
 //   sent                 the hash of the text the library was given last
+//   binned               whether this tab has moved its project to the trash, so that Undo takes it out again
 //   given                the hashes of what the project may hold without anybody else having built on it: what was there
 //                        when it was last seen, and every text since that this tab gave the library or left for others to
 //                        give it
@@ -266,6 +268,7 @@ const recordOf = (name) => ({
   passed: false,
   aside: null,
   sent: null,
+  binned: false,
   given: new Set(),
 });
 // Fills in the record of a build whose text was found, by the mark that was left with it (null when there was none).
@@ -291,6 +294,14 @@ function enter(record, { text, mark }) {
 // emptied is saved as it is.
 const owes = (record) => record.text !== record.held && (record.made || !record.empty);
 
+// An error of the library as it is told: a store that says no because the device is full is no other failure.
+const told = (err) =>
+  err.code === 'storage' && because(err, 'QuotaExceededError')
+    ? new LibraryError('full', 'This device is out of room.', { cause: err })
+    : err;
+const late = () => new LibraryError('late', 'The library does not answer.');
+const isLate = (err) => err.code === 'late' || err.code === 'pending';
+
 export class Keeper {
   // The library in this visit: 'opening', 'ready' or 'unavailable'.
   state = 'opening';
@@ -313,6 +324,8 @@ export class Keeper {
   // Whether the database was opened a second time in this visit.
   #reopened = false;
   #records = new WeakMap();
+  // The builds that have a record, for finding the one a project belongs to. They are not kept alive by it.
+  #builds = [];
   // The builds whose text was found and the library was not asked about yet, each with what is to be done about it.
   #found = new Map();
   // The builds the library still has to be given.
@@ -340,6 +353,12 @@ export class Keeper {
   // What is asked of the library, one round after the other, and the round that has not begun yet.
   #queue = Promise.resolve();
   #asked = null;
+  // What a person or an assistant asks of the builds, one after the other.
+  #wishes = Promise.resolve();
+  // Whether the library was given up because it took no more saves. It can still be looked at then.
+  #tired = false;
+  // What a person asked for that is being done, while it is: whether its time is over, and whether it has begun to write.
+  #turning = null;
   #told = new Set();
   // Tells what this tab wrote from what another did.
   #tab = Math.random().toString(36).slice(2, 10);
@@ -378,10 +397,11 @@ export class Keeper {
   get kept() {
     return this.#unopened().length;
   }
-  // The id of the project that is on the plate, once the library has it.
+  // The id of the project that is on the plate, once the library has it. It is still that one where the library takes no
+  // more saves.
   get project() {
     const record = this.#plate();
-    return this.state === 'ready' && record.made && !this.#found.has(record) ? record.project : null;
+    return this.reachable && record.made && !this.#found.has(record) ? record.project : null;
   }
 
   // Puts the build of the last visit on the plate. Where the mirror has it, it is there when this returns. Otherwise the
@@ -432,14 +452,372 @@ export class Keeper {
     return Promise.race([done, this.#wait(FLUSH).then(() => false)]);
   }
 
+  // --- What My builds asks for ---
+  //
+  // Each of these is done completely, or rejects with a LibraryError and has changed nothing. Its code says why:
+  //   'gone', 'name', 'storage'  as in library.js
+  //   'full'         this device has no room for it
+  //   'late'         the library has not answered in time, and nothing will come of it
+  //   'pending'      it was already writing when the time was over, so this can still happen. The one exception.
+  //   'unavailable'  there is no library in this visit
+  //   'unsaved'      the build on the plate could not be saved, so it does not go
+  //   'refused'      the studio cannot open the build, and the message says why, or 'newer', a later version wrote it
+  //   'not-trashed'  it is not in the trash
+  // They take turns, and the plate is compared with what was saved after the last wait and before it changes: Undo and an
+  // assistant's edit work while a build is on its way.
+
+  // The builds, newest change first, and what is in the trash, newest deletion first.
+  shelf() {
+    return this.#turn(async () => ({ builds: await this.#library.list(), trash: await this.#library.trashed() }));
+  }
+  // Whether there is a library to look at, though it may take no more saves.
+  get reachable() {
+    return !!this.#library && (this.state === 'ready' || this.#tired);
+  }
+  // A build with its doc, to be looked at.
+  read(id) {
+    return this.#turn(() => this.#library.read(id));
+  }
+  // Puts a build of the library on the plate, as one step. `wanted` is asked before the plate changes, and where the
+  // answer is no nothing is opened and this gives null.
+  openProject(id, { wanted = () => true } = {}) {
+    return this.#wish(async () => {
+      for (;;) {
+        if (id && id === this.project) return { ...this.#about(id), already: true };
+        const record = await this.#leave();
+        this.#needSaved(id);
+        const project = await this.#turn(() => this.#library.read(id));
+        if (!wanted()) return null;
+        if (!this.#rests(record)) continue;
+        this.#show(project);
+        return this.#about(id);
+      }
+    });
+  }
+  // Puts a document on the plate as a build of its own, as one step. The library has it before the plate does, so a
+  // device with no room for it keeps what is on the plate. An empty one becomes a project once somebody builds on it.
+  // Throws what validateProject throws. While the library says nothing the build opens all the same if this device has
+  // the one that is left, and the library is given both later. So it does in a visit without a library, as in 0.12.
+  openNew(doc, { wanted = () => true, label = 'Open project' } = {}) {
+    return this.#wish(async () => {
+      const text = this.#asOpened(doc),
+        build = {},
+        record = this.#recordFor(build, JSON.parse(text).name);
+      Object.assign(record, { first: text, plate: text, text, hash: hashOf(text), empty: isEmpty(JSON.parse(text)) });
+      try {
+        for (;;) {
+          let waits = false;
+          const left = await this.#leave(PATIENCE).catch((err) => {
+            const plate = this.#plate();
+            if (!(isLate(err) || !this.reachable) || !this.#isKept(plate)) throw err;
+            waits = true;
+            return plate;
+          });
+          waits ||= !this.reachable;
+          if (!waits && !record.empty && !record.made)
+            await this.#turn(() => this.#put(record), PATIENCE).catch((err) => {
+              if (!isLate(err)) throw err;
+              waits = true;
+            });
+          if (!wanted()) {
+            this.#drop(record);
+            return null;
+          }
+          if (waits ? !this.#same(left) : !this.#rests(left)) continue;
+          this.#swap(doc, { label, build });
+          record.plate = this.#text();
+          this.#track(record);
+          this.autosave();
+          return this.#about(record.project);
+        }
+      } catch (err) {
+        this.#drop(record);
+        throw err;
+      }
+    });
+  }
+  // Gives a build another name. For the one on the plate that is an edit like any other, and one step. Another one has no
+  // step, since undo belongs to the plate.
+  rename(id, name) {
+    return this.#wish(async () => {
+      const called = buildName(name);
+      if (called === null) throw new LibraryError('name', 'A build needs a name with at least one character in it.');
+      if (id !== null && id !== this.project) {
+        return this.#turn(async () => {
+          await this.#library.rename(id, called);
+          for (const [, record] of this.#known(id)) this.#call(record, called);
+          return called;
+        });
+      }
+      // It may be a name the build had before its project got another one, and it is meant now.
+      this.#plate().former.delete(called);
+      this.#model.transaction(() => (this.#model.name = called), 'Rename build');
+      this.autosave();
+      return called;
+    });
+  }
+  // Makes a copy, with the last edit where it is the build on the plate. The plate stays as it is.
+  duplicate(id) {
+    return this.#wish(async () => {
+      if (id && id === this.project) await this.#leave();
+      return this.#turn(() => this.#library.duplicate(id));
+    });
+  }
+  // Moves a build to the trash. Where it is the one on the plate an empty plate takes its place, as one step, and the
+  // answer is true.
+  remove(id) {
+    return this.#wish(async () => {
+      while (id && id === this.project) {
+        const record = await this.#leave();
+        const done = await this.#turn(async (turn) => {
+          await this.#library.remove(id);
+          this.#bin(id);
+          if (!turn.over && this.#rests(record)) {
+            this.#swap(starter('blank'), { label: 'Delete build', build: {} });
+            this.autosave();
+            return true;
+          }
+          // Somebody has gone on building, so the trash is to have that as well. This is done however late it is.
+          this.#turning = null;
+          await this.#library.restore(id);
+          this.#unbinned(id);
+          return false;
+        });
+        if (done) return true;
+      }
+      if (this.#known(id).length) {
+        await this.#ask();
+        this.#needSaved(id);
+      }
+      return this.#turn(async () => {
+        await this.#library.remove(id);
+        this.#bin(id);
+        return false;
+      });
+    });
+  }
+  // Takes a build out of the trash.
+  restore(id) {
+    return this.#wish(() =>
+      this.#turn(async () => {
+        const project = await this.#library.restore(id);
+        this.#unbinned(id);
+        return project;
+      }).catch((err) => {
+        throw err.code === 'gone' ? new LibraryError('not-trashed', err.message, { cause: err }) : err;
+      }),
+    );
+  }
+  // Forgets for good what was deleted before this moment, and answers how many builds that were.
+  emptyTrash(before) {
+    return this.#wish(() => this.#turn(() => this.#library.emptyTrash({ olderThan: before })));
+  }
+  // Somebody has come back to this tab. Where another tab has gone on with the build on the plate, and there is nothing
+  // here that is not saved, the plate gets that as one step: 'updated'. Where it was deleted there it stays here, and is
+  // saved again once somebody builds on it: 'gone'. A new name is taken over: 'renamed'. Otherwise null, as where
+  // `wanted` says no in the end.
+  async lookAgain({ wanted = () => true } = {}) {
+    const record = this.#plate();
+    if (this.state !== 'ready' || !this.#rests(record) || !record.made) return null;
+    return this.#wish(() =>
+      this.#turn(async (turn) => {
+        const project = await this.#find(record.project);
+        if (turn.over || !wanted() || !record.made || !this.#rests(record)) return null;
+        if (!project) {
+          this.#anew(record, record.text);
+          return 'gone';
+        }
+        if (project.modified === record.seen) return null;
+        if (record.given.has(project.hash)) {
+          const { name } = this.#model;
+          this.#belongs(record, project, record.held);
+          return this.#model.name === name ? null : 'renamed';
+        }
+        if (!project.opens) return null;
+        // To this tab it is another build from here on: Undo goes back to what was here, and an edit there must not be
+        // written over what the other tab did.
+        this.#lay(project, 'Update from another tab', {});
+        return 'updated';
+      }),
+    );
+  }
+
+  // Runs what was asked for after what was asked for before it, however that went.
+  #wish(work) {
+    const result = this.#wishes.then(work);
+    this.#wishes = result.catch(() => {});
+    return result;
+  }
+  // Runs something that needs the library, after the rounds that were asked for. After `ms` it is given up: what has not
+  // begun to write by then never does. A library that had been given up and takes this is given the rest as well.
+  #turn(work, ms = FLUSH) {
+    const turn = { over: false, writes: false },
+      result = this.#queue.then(async () => {
+        if (turn.over) return null;
+        if (!this.reachable) throw new LibraryError('unavailable', 'There is no library in this visit.');
+        this.#turning = turn;
+        try {
+          return await this.#reach(() => work(turn));
+        } finally {
+          this.#turning = null;
+        }
+      });
+    this.#queue = result.then(
+      () => turn.writes && this.#revive(),
+      () => {},
+    );
+    const enough = this.#wait(ms).then(() => {
+      turn.over = true;
+      throw turn.writes ? new LibraryError('pending', 'The library is still writing.') : late();
+    });
+    return Promise.race([result, enough]).catch((err) => {
+      throw told(err);
+    });
+  }
+  // The store, for as long as whoever asked is waiting. The library may get its turn long after that, when another tab
+  // lets go of it.
+  #timed(store) {
+    const inTime = (turn) => {
+      if (turn?.over) throw late();
+    };
+    return {
+      get: (...args) => store.get(...args),
+      all: (...args) => store.all(...args),
+      batch: async (ops) => {
+        const turn = this.#turning;
+        inTime(turn);
+        if (turn) turn.writes = true;
+        return store.batch(ops);
+      },
+      exclusive: (work) => {
+        const turn = this.#turning;
+        return store.exclusive(async () => {
+          inTime(turn);
+          return work();
+        });
+      },
+    };
+  }
+  #revive() {
+    if (!this.#tired) return;
+    this.#tired = false;
+    this.state = 'ready';
+    this.failures = 0;
+    this.#ask();
+  }
+  // Sees to it that the library has what is on the plate, and gives its record. Edits that are made meanwhile are saved
+  // too.
+  async #leave(ms = FLUSH) {
+    for (;;) {
+      this.autosave();
+      const record = this.#plate(),
+        { text } = record,
+        done = this.#ask().then(() => true);
+      if (!(await Promise.race([done, this.#wait(ms).then(() => false)]))) throw late();
+      if (this.#rests(record)) return record;
+      // An edit that was taken down meanwhile has not been asked for yet.
+      if (record.text === text && this.#same(record))
+        throw new LibraryError('unsaved', 'The build on the plate could not be saved.');
+    }
+  }
+  // Whether this is what is on the plate, as it was last taken down, and whether the library has all of it.
+  #same(record) {
+    return record === this.#plate() && this.#text() === record.plate;
+  }
+  #rests(record) {
+    return this.#same(record) && !owes(record) && !this.#found.has(record);
+  }
+  // The builds of this visit that are this project, each with its record, the latest last. There is more than one where
+  // another tab has changed the project in between.
+  #known(id) {
+    this.#builds = this.#builds.filter((ref) => ref.deref());
+    return this.#builds
+      .map((ref) => ref.deref())
+      .map((build) => [build, this.#records.get(build)])
+      .filter(([, { project, made }]) => made && project === id);
+  }
+  // A build that was left and that the library still has to be given is not to be read from there, or thrown away.
+  #needSaved(id) {
+    if (this.#known(id).some(([, record]) => owes(record)))
+      throw new LibraryError('storage', 'The library does not have the last edits of this build.');
+  }
+  #about(id) {
+    return { id, name: this.#model.name, pieces: this.#model.bricks.length };
+  }
+  // How a document reads once it is on the plate.
+  #asOpened(doc) {
+    const model = new Model({ gravity: this.#model.gravity });
+    Object.assign(model, validateProject(doc, { gravity: model.gravity }));
+    return JSON.stringify(model.serialize());
+  }
+  // Puts a document on the plate as a step. Whoever else listens to the model may fail over it, and it is there then all
+  // the same.
+  #swap(doc, { label, build }) {
+    const { revision } = this.#model;
+    try {
+      this.#model.replace(doc, { label, build });
+    } catch (err) {
+      if (this.#model.revision === revision) throw err;
+      this.#log('Something failed over the build that was opened', err);
+    }
+  }
+  #show(project) {
+    if (isNewer(project.doc)) throw new LibraryError('newer', 'A newer version of Bricklab saved this build.');
+    // Opened before in this visit it is the same build, or its two halves would be two tabs to each other. Where another
+    // tab has changed it since they are just that.
+    const [build, record] = this.#known(project.id).at(-1) ?? [];
+    try {
+      this.#lay(project, 'Open build', record?.given.has(hashOf(JSON.stringify(project.doc))) ? build : {});
+    } catch (err) {
+      throw new LibraryError('refused', err.message, { cause: err });
+    }
+  }
+  // Puts a project on the plate as this build, as one step.
+  #lay(project, label, build) {
+    const record = this.#recordFor(build, project.name);
+    this.#swap({ ...project.doc, name: project.name }, { label, build });
+    if (record.name !== project.name) record.former.add(record.name);
+    record.name = project.name;
+    record.former.delete(project.name);
+    this.#holds(record, project);
+    this.autosave();
+  }
+  // A build that was to be opened and is not. What the library was given of it goes again, whenever it answers.
+  #drop(record) {
+    this.#owing.delete(record);
+    this.#queue = this.#queue
+      .then(() => record.made && this.#reach(() => this.#library.forget(record.project)))
+      .catch((err) => this.#log('A build that was not opened is still in the library', err));
+  }
+  #bin(id) {
+    for (const [, record] of this.#known(id)) record.binned = true;
+    if (this.#current === id) this.#current = null;
+  }
+  #unbinned(id) {
+    for (const [, record] of this.#known(id)) record.binned = false;
+  }
+  // Takes a build that this tab has deleted out of the trash, and answers whether that could be done.
+  async #unbin(record) {
+    if (!record.binned) return false;
+    record.binned = false;
+    try {
+      await this.#library.restore(record.project);
+      return true;
+    } catch (err) {
+      if (err.code === 'gone') return false;
+      record.binned = true;
+      throw err;
+    }
+  }
+
   // --- The start ---
 
   async #connect(late) {
     try {
       const store = await Promise.race([this.#openStore(), late]);
       if (store === LATE) throw new Error('The library took too long to open.');
-      this.#store = store;
-      this.#library = new Library(store, { now: this.#now, id: this.#id });
+      this.#store = this.#timed(store);
+      this.#library = new Library(this.#store, { now: this.#now, id: this.#id });
       this.state = 'ready';
     } catch (err) {
       this.state = 'unavailable';
@@ -479,11 +857,15 @@ export class Keeper {
     if (this.#model.replace(project.doc)) this.#model.past.pop();
     this.restored = true;
     this.#model.name = project.name;
+    this.#holds(record, project);
+  }
+  // The build on the plate is this project as the library has it, so nothing is owed for it.
+  #holds(record, project) {
     const text = JSON.stringify(project.doc),
       hash = hashOf(text);
     Object.assign(record, { project: project.id, made: true, seen: project.modified, name: project.name });
     Object.assign(record, { plate: this.#text(), text, hash, empty: isEmpty(project.doc), held: text, sent: null });
-    Object.assign(record, { given: new Set([hash]), behind: true, passed: true });
+    Object.assign(record, { given: new Set([hash]), behind: true, passed: true, binned: false });
     this.#track(record);
   }
   // The start of a visit that has nothing to show before the library has answered.
@@ -758,7 +1140,10 @@ export class Keeper {
   #failed(err, partly = false) {
     this.#log('The library could not be used', err);
     this.failures = partly ? 1 : this.failures + 1;
-    if (this.failures >= TRIES) this.state = 'unavailable';
+    if (this.failures >= TRIES && this.state === 'ready') {
+      this.state = 'unavailable';
+      this.#tired = true;
+    }
     if (this.state === 'unavailable' && !this.#unwritten) this.#sayOnce(ONLY_HERE);
     return null;
   }
@@ -780,6 +1165,7 @@ export class Keeper {
       } catch (err) {
         if (tries > TRIES) throw err;
         if (err.code === 'gone') {
+          if (await this.#unbin(record)) continue;
           this.#anew(record);
           if (record === this.#plate()) this.#sayOnce(GONE);
           continue;
@@ -805,6 +1191,8 @@ export class Keeper {
   async #confirm(record, { text, mirror }, project) {
     if (record.mirror === mirror) record.passed = true;
     Object.assign(record, { project: project.id, made: true, seen: project.modified, held: text, sent: null });
+    // The build can have been given another name on the plate, and the project follows it.
+    if (JSON.parse(text).name === project.name) record.name = project.name;
     record.given = new Set([hashOf(text)]);
     this.#track(record);
     this.saves++;
@@ -822,7 +1210,8 @@ export class Keeper {
   async #follow() {
     const record = this.#plate();
     if (!record.made || record.project === this.#current || this.#found.has(record)) return;
-    const project = await this.#open(record.project);
+    let project = await this.#open(record.project);
+    if (!project && (await this.#unbin(record))) project = await this.#open(record.project);
     if (project) return this.#call(record, project.name);
     this.#anew(record);
     this.#sayOnce(GONE);
@@ -1092,7 +1481,10 @@ export class Keeper {
 
   #recordFor(build, name) {
     let record = this.#records.get(build);
-    if (!record) this.#records.set(build, (record = recordOf(name)));
+    if (!record) {
+      this.#records.set(build, (record = recordOf(name)));
+      this.#builds.push(new WeakRef(build));
+    }
     return record;
   }
   #plate() {

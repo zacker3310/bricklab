@@ -1,13 +1,18 @@
 // The WebMCP tools: what an assistant in the browser may read and change. They are registered only where the browser
-// offers document.modelContext.
-import { LIMIT } from '../model.js';
+// offers document.modelContext. What an assistant asks of My builds goes the way a person's presses do, through the keeper.
+import { LIMIT, starter, validateProject } from '../model.js';
 import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
+import { LibraryError } from '../library.js';
+import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
-import { model, hud } from './stage.js';
+import { model, state, hud } from './stage.js';
 import { asGlb, asLdraw, openRead, readText } from './interchange.js';
 import { safeName } from './files.js';
+import { keeper } from './persist.js';
+import { toast } from './feedback.js';
+import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -18,6 +23,151 @@ function foreign(items, allowed) {
     for (const key of Object.keys(item || {}))
       if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
   return null;
+}
+
+// --- The builds of My builds ---
+
+const ACTIONS = ['open', 'new', 'rename', 'duplicate', 'delete', 'restore'],
+  STARTERS = ['blank', 'studio', 'tower'],
+  WRONG_ID = 'Give the id of a build as text, as list_brick_builds has it.';
+const day = (time) => new Date(time).toISOString();
+const isId = (id) => typeof id === 'string' && id !== '';
+// Why something was not done, in the words a person gets.
+const reasonFor = (err, name) =>
+  err instanceof LibraryError ? reasonText(err.code, { name, reason: err.message }) : err.message;
+
+async function listBuilds(input) {
+  const library = keeper.state,
+    { id } = input ?? {};
+  try {
+    const wrong = foreign([input], ['id']) || (id !== undefined && !isId(id) ? WRONG_ID : null);
+    if (wrong) return { refused: wrong };
+    if (id !== undefined) {
+      const { name, pieces, created, modified, doc } = await keeper.read(id);
+      return {
+        build: { id, name, pieces, created: day(created), modified: day(modified) },
+        project: { ...doc, name },
+      };
+    }
+    const { builds, trash } = await keeper.shelf();
+    return {
+      library,
+      current: keeper.project,
+      builds: builds.map((b) => ({
+        id: b.id,
+        name: b.name,
+        pieces: b.pieces,
+        created: day(b.created),
+        modified: day(b.modified),
+      })),
+      trash: trash.map((b) => ({ id: b.id, name: b.name, pieces: b.pieces, deleted: day(b.deleted) })),
+    };
+  } catch (err) {
+    const refused = reasonFor(err);
+    return id === undefined ? { library, current: keeper.project, builds: [], trash: [], refused } : { refused };
+  }
+}
+// Why an edit of the library would be refused, or null. It only reads.
+async function refusal(input) {
+  const { action, id, name, starter: kind } = input ?? {},
+    named = name === undefined ? null : buildName(name);
+  if (!ACTIONS.includes(action)) return `Supply an action: ${ACTIONS.join(', ')}.`;
+  const wrong = foreign([input], ['action', 'id', 'name', 'starter', 'dry_run']);
+  if (wrong) return wrong;
+  if (name !== undefined && !['rename', 'new'].includes(action))
+    return 'A name does not say which build is meant. Give its id, and a name only to rename or new.';
+  if (kind !== undefined && action !== 'new') return 'Only a new build takes a starter.';
+  if (action === 'restore' && id === undefined) return 'Give the id of a build in the trash.';
+  if (id !== undefined && !isId(id)) return WRONG_ID;
+  if ((action === 'rename' && !named) || (action === 'new' && name !== undefined && !named))
+    return 'Give the build a name, as text.';
+  // The keeper cuts a long name, as the box does that a person types it in. An assistant is told.
+  if (['rename', 'new'].includes(action) && name?.trim().length > 60) return 'A name has 60 characters at most.';
+  if (action === 'new')
+    return kind === undefined || STARTERS.includes(kind) ? null : `Supply a starter: ${STARTERS.join(', ')}.`;
+  const here = id === undefined || id === keeper.project;
+  if (here && ['open', 'rename'].includes(action)) return null;
+  if (!keeper.reachable) return reasonText('unavailable');
+  if (here) return keeper.project || model.bricks.length ? null : reasonText('nothing');
+  const { builds, trash } = await keeper.shelf();
+  if (action === 'restore') return trash.some((b) => b.id === id) ? null : reasonText('not-trashed');
+  const found = builds.find((b) => b.id === id);
+  if (!found) return reasonText('gone');
+  if (action !== 'open') return null;
+  const { doc } = await keeper.read(id);
+  if (isNewer(doc)) return reasonText('newer', { name: found.name });
+  try {
+    validateProject({ ...doc, name: found.name }, { gravity: model.gravity });
+    return null;
+  } catch (err) {
+    return reasonText('refused', { name: found.name, reason: err.message });
+  }
+}
+// Does it, and answers which build it was about.
+const edits = {
+  async open(id) {
+    const opened = await keeper.openProject(id ?? keeper.project);
+    showOpened(opened);
+    return opened;
+  },
+  async new(_, { name, starter: kind = 'blank' }) {
+    const doc = starter(kind),
+      made = await keeper.openNew(name === undefined ? doc : { ...doc, name: buildName(name) });
+    arrive();
+    toast(`Opened ${displayName(made.name)}.`);
+    return made;
+  },
+  async rename(id, { name }) {
+    const called = await keeper.rename(id ?? keeper.project, name);
+    toast(`Renamed to ${displayName(called)}`);
+    return { ...(await pieces(id)), name: called };
+  },
+  async duplicate(id) {
+    const copy = await keeper.duplicate(id ?? (await onPlate()));
+    toast(`Duplicated as ${displayName(copy.name)}`);
+    return copy;
+  },
+  async delete(id) {
+    const project = id ?? (await onPlate()),
+      about = await pieces(project),
+      here = await keeper.remove(project);
+    if (here) putDown();
+    toast(`Deleted ${displayName(about.name)}`, here ? 'undo' : null);
+    return about;
+  },
+  async restore(id) {
+    const back = await keeper.restore(id);
+    toast(`Restored ${displayName(back.name)}`);
+    return back;
+  },
+};
+async function pieces(id = keeper.project) {
+  if (id === keeper.project) return { id, name: model.name, pieces: model.bricks.length };
+  return (await keeper.shelf()).builds.find((b) => b.id === id) ?? { id, name: 'This build', pieces: 0 };
+}
+// One call is judged and done before the next one is judged, since that one may be about what this one changes.
+let last = Promise.resolve();
+function inTurn(work) {
+  const done = last.then(work);
+  last = done.catch(() => {});
+  return done;
+}
+const editLibrary = (input) => inTurn(() => edit(input));
+async function edit(input) {
+  try {
+    const refused = await refusal(input);
+    if (refused || input.dry_run) return { ok: !refused, refused };
+    // An empty plate that is no project has nothing to open, and it is open.
+    if (input.action === 'open' && (input.id ?? keeper.project) === null)
+      return { ok: true, refused, build: await pieces() };
+    const { id, name, pieces: count } = await edits[input.action](input.id, input);
+    if (state.modal === 'projects') refresh();
+    hud.dirty = true;
+    return { ok: true, refused: null, build: { id, name, pieces: count } };
+  } catch (err) {
+    console.warn('[Bricklab] The library was not changed', err);
+    return { ok: false, refused: reasonFor(err, err.code === 'unsaved' ? model.name : undefined) };
+  }
 }
 
 export function registerTools() {
@@ -35,10 +185,16 @@ export function registerTools() {
     };
     register({
       name: 'inspect_brick_build',
-      description: 'Read the current brick project, the remaining capacity and whether gravity is on.',
+      description:
+        'Read the current brick project, the remaining capacity, whether gravity is on and which build of My builds is on the plate.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
-      execute: () => ({ project: model.serialize(), capacity: LIMIT, gravity: model.gravity }),
+      execute: () => ({
+        project: model.serialize(),
+        capacity: LIMIT,
+        gravity: model.gravity,
+        build: { id: keeper.project, name: model.name, library: keeper.state },
+      }),
     });
     register({
       name: 'add_build_bricks',
@@ -215,8 +371,14 @@ export function registerTools() {
           refused = doc ? null : report.refused[0]?.reason || 'The file places no part';
         if (input.dry_run) return { ok: !refused, refused, name: doc?.name ?? null, report };
         if (refused) throw Error(refused);
-        const notes = openRead(read);
-        return { ok: true, pieces: model.bricks.length, name: model.name, report, notes };
+        return inTurn(async () => {
+          try {
+            const notes = await openRead(read);
+            return { ok: true, pieces: model.bricks.length, name: model.name, report, notes };
+          } catch (err) {
+            throw Error(reasonFor(err, err.code === 'unsaved' ? model.name : undefined));
+          }
+        });
       },
     });
     register({
@@ -238,6 +400,32 @@ export function registerTools() {
         const { bytes, report } = asGlb();
         return { name: safeName() + '.glb', mime_type: 'model/gltf-binary', data: base64(bytes), report };
       },
+    });
+    register({
+      name: 'list_brick_builds',
+      description:
+        'List the builds in My builds, newest change first, and the trash. With the id of a build, read that one without opening it.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
+      annotations: { readOnlyHint: true },
+      execute: listBuilds,
+    });
+    register({
+      name: 'edit_brick_library',
+      description:
+        'Open, make, rename, duplicate or delete a build in My builds, or restore one from the trash. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ACTIONS },
+          id: { type: 'string' },
+          name: { type: 'string', maxLength: 60 },
+          starter: { type: 'string', enum: STARTERS },
+          dry_run: { type: 'boolean' },
+        },
+        required: ['action'],
+        additionalProperties: false,
+      },
+      execute: editLibrary,
     });
     window.addEventListener('pagehide', () => lifecycle.abort());
   }
