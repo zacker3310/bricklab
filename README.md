@@ -1,6 +1,6 @@
 # Bricklab
 
-A free 3D brick workshop that runs in your browser. Snap pieces onto a 32 × 32 stud plate, stack and paint them, and pick up where you left off. No framework, external fonts, CDN dependency or build step. Three.js 0.186.1 is vendored with its MIT license, with one patch: on WebGPU devices in compatibility mode (such as Android phones with older GPUs), Three compared shadow depths by hand but still bound the shadow map as a comparison depth texture, so every shadowed material failed to compile. The patched lines in `dist/vendor/three.webgpu.js` are marked "Bricklab patch".
+A free 3D brick workshop that runs in your browser. Snap pieces onto a plate of 16, 32, 48 or 64 studs a side, or onto a bare table, stack and paint them, and pick up where you left off. No framework, external fonts, CDN dependency or build step. Three.js 0.186.1 is vendored with its MIT license, with one patch: on WebGPU devices in compatibility mode (such as Android phones with older GPUs), Three compared shadow depths by hand but still bound the shadow map as a comparison depth texture, so every shadowed material failed to compile. The patched lines in `dist/vendor/three.webgpu.js` are marked "Bricklab patch".
 
 - **Studio:** https://bricklab-three.vercel.app/studio/
 - **Website:** https://bricklab-three.vercel.app/
@@ -125,6 +125,10 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 **I** picks up part, colour and finish from any piece, with any tool. **K**, or the clock beside Undo and Redo, shows the last steps in a row: press one to go there, and the later ones stay until you build something.
 
 Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
+
+## The build plate
+
+The size at the top right, **Build plate** in the phone's menu or in the Commands, chooses what the build stands on: a plate of 16, 32, 48 or 64 studs a side, or a bare table 128 studs wide with no studs of its own. The change is one undo step. When pieces would be off the new plate it is refused, and **Show them** selects those pieces. A build on another ground than the plate of 32 is saved as version 4, which older copies of the studio refuse to open.
 
 ## Snapping
 

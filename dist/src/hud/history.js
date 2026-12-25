@@ -6,6 +6,9 @@ import { C } from './theme.js';
 import { clip } from './primitives.js';
 import { viewPanelShown } from './view.js';
 
+// How many steps the model keeps.
+const KEPT = 80;
+
 // Whether the bar is up. It gives way to whatever stands in front of the build.
 export const historyShown = (s, touch) =>
   !!s.history &&
@@ -30,7 +33,8 @@ export function historyMetrics(hud) {
 // Draws the bar, and answers whether it leaves the panels of the tools their place.
 export function historyBar(hud) {
   const { box, track, pitch, fits, beside, narrow, back, forward, done, at, n, labels, first } = historyMetrics(hud),
-    name = (i) => (i ? labels[i - 1] : 'The start'),
+    // With as many steps as are kept, older ones may be gone.
+    name = (i) => (i ? labels[i - 1] : n < KEPT ? 'The start' : 'The oldest step kept'),
     id = (i) => `history:go:${i}`,
     over = [hud.pressed, hud.hover].find((zone) => zone?.startsWith('history:go:')),
     told = over ? Math.min(n, Number(over.slice(11))) : at,

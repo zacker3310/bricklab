@@ -75,3 +75,20 @@ kept).
 - Firefox and Safari.
 - The Linux pictures, which are not remade here.
 - Walking the history of a build whose steps add and remove thousands of pieces. The walk that was timed paints 500.
+
+## Review
+
+A fresh reviewer on the joined branch: no way to lose or silently change a build, none past a lock, none to be stuck locked.
+43,216 single replacements agreed with their dry run. Mended, each with a test that failed first:
+
+- Esc closed Replace or the history bar before an open wheel or a piece in hand.
+- What Replace gives was not among Recent.
+- The finish in hand was not given with its colour. A solid colour still leaves the finish of a piece alone.
+- A stack that comes apart with gravity on was refused in words that did not help.
+- "The start" was said of the oldest step kept. I left a copy in hand. Putting a waiting tool away wiped any message.
+- `e2e/phone.spec.js` still had the old line of Help.
+
+Tests were added for mistakes the reviewer planted unseen: keys held down, the catalog's page after picking up, a piece in hand
+when the bar opens or a step is gone to, and Esc for a waiting tool. Still without a test: the finish of a piece placed by touch,
+painting from the wheel with a finish in hand, Tab while the eyedropper waits, I during a drag, the queue of notices when one comes
+up late, and two labels on narrow phones.

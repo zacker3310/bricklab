@@ -5,7 +5,7 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
-import { finishOf, reach } from '../model.js';
+import { finishOf, reach, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
 import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
@@ -17,6 +17,7 @@ import { toast } from './feedback.js';
 import { brickOf, carry, gizmoPoint, selBricks, setSel, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky, takeInHand } from './wheel-actions.js';
+import { used } from './catalog-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
 import { edit, lockPieces, need, plural, withFallen } from './transform.js';
@@ -66,7 +67,9 @@ function arm(id) {
 }
 // The desktop says what to do in its hint line. The touch layouts have none.
 function say(words) {
-  if (hud.mode !== 'desktop') toast(words);
+  if (hud.mode === 'desktop') return;
+  toast(words);
+  state.asked = words;
 }
 function startLoops() {
   if (state.sticky?.id === 'lasso') {
@@ -93,6 +96,7 @@ function startPick() {
     b = brickOf(wheel?.id ?? chosen);
   if (b && !inHand(b)) {
     closeWheel();
+    carry(null);
     toast(`Picked up ${takeInHand(b)}`);
     return;
   }
@@ -118,13 +122,16 @@ function replaceWith(what) {
   const list = chosenPieces();
   if (!list) return;
   const paint = what === 'color',
-    update = paint ? recoloured(list, state.color) : replacedPart(list, state.part),
+    update = paint ? recoloured(list, state.color, state.finish) : replacedPart(list, state.part),
     held = update.filter(({ id }) => brickOf(id).locked === true).length,
     left = list.length - update.length;
   if (!update.length) toast(paint ? 'Nothing to paint' : 'Nothing to replace');
   else if (held && list.length > 1)
     toast(`${plural(held)} ${held === 1 ? 'is locked. Unlock it' : 'are locked. Unlock them'} first.`);
+  else if (!paint && list.length > 1 && model.check({ update }) === unheld(model.plate))
+    toast('They would not reach each other. Turn gravity off first.');
   else if (edit({ update }, `${paint ? 'Paint' : 'Replace'} ${plural(update.length)}`)) {
+    used(paint ? { colour: state.color } : { part: state.part });
     const done = paint ? 'painted' : 'replaced',
       why = `${left === 1 ? 'was' : 'were'} ${paint ? colourName(state.color) : 'that part'} already`;
     toast(

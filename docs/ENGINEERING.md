@@ -27,6 +27,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Interface               | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`                            | Layout, 3D-drawn UI, wheel, HTML inputs and palette                                                                                                                                                                                                                                                                                                     |
 | View                    | `dist/src/view.js`, `hud/view.js`, `studio/view-actions.js`                                                  | The lights and the kept choice, the View panel, and what its buttons, X-ray and the turntable do                                                                                                                                                                                                                                                        |
 | Editing tools           | `dist/src/outline.js`, `alternatives.js`, `hud/edit.js`, `studio/edit-actions.js`, `lasso.js`, `spots.js`    | The panel of groups and pieces, the lasso, the turning point, and the spots Tab goes round                                                                                                                                                                                                                                                              |
+| Ground                  | `dist/src/space.js`, `hud/plate.js`, `studio/plate.js`                                                       | What the size of the ground asks of the camera, the lights and the shadows, and the Build plate dialog. The sizes are `PLATES` and `TABLE` in `model.js`, and no other file may spell one (`tests/space.test.js`)                                                                                                                                       |
 | History bar             | `dist/src/timeline.js`, `hud/history.js`, `studio/history-bar.js`                                            | The undo steps as a row of marks. The icon of a mark is read from the wording of its step's label, so a label with new words gets a plain dot. A press on a mark is one change to the model                                                                                                                                                             |
 | Sharing                 | `dist/src/links.js`, `hud/sharing.js`, `studio/sharing.js`                                                   | What a link means, why one is refused, and the words for it. A link opens through `keeper.openNew` like any build from outside, so the one on the plate is kept. No text in it may pass 2,000 characters and no list but the pieces 1,000 entries                                                                                                       |
 | Versions                | `dist/src/hud/versions.js`, `studio/versions.js`                                                             | The versions of a build: their list, saving, restoring as one Undo step, and opening one as a copy. `keep.js` decides when one is kept                                                                                                                                                                                                                  |
@@ -163,7 +164,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   the library after it. So a page that closes has the build, an earlier version still opens it, and a library that is slow,
   refused or gone costs nothing but the library. A mark beside the text (`bricklab.library.v1`) says which project it is.
   Texts that cannot be read, and builds that wait for the library, are under `bricklab.kept.v1`.
-- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table).
+- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), and version 4 while it stands on anything but the plate of 32 studs.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -238,7 +239,7 @@ review asked for.
   view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
   one question for the modes in which a press does nothing.
 - A message's time begins with the frame that first shows it (`toastSeen` in `studio/feedback.js`), so a slow machine does not miss it.
-- The phone's menu is full with 13 entries: one more needs another arrangement.
+- The phone's menu has 14 entries and arranges them by their number. On a phone upright there is no room for more in one column of 44 px beyond 15.
 - A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
   what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
 - In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
@@ -260,6 +261,8 @@ review asked for.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Instruction edits don't exist yet, so steps are always regenerated.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
+- LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
+  is only the table.
 - LDraw: 12 of the 74 parts have no counterpart in the parts library. They are left out of a written file and named in its
   report. An import takes only parts that stand upright on whole studs and says what it left out. Where the browser has no
   workers, the largest file holds the page for a second or two.

@@ -1015,7 +1015,7 @@ test.describe('menu and dialogs', () => {
     await studio.open();
     await menu(studio, 'help');
     await studio.until((d) => d.modal === 'help', 'Help to open');
-    expect(await labels(studio)).toContain('F reset view · T top view · X X-ray · Esc cancel');
+    expect(await labels(studio)).toContain('F reset view · T top view · X X-ray · K undo steps · Esc cancel');
     expect((await labels(studio)).filter((label) => /[\u2013\u2014]/.test(label))).toEqual([]);
     await studio.tap('close');
     // F brings back the view that the studio starts with, however far away it was.
