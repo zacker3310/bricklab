@@ -2,19 +2,30 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { PARTS, dims, UNIT } from './model.js';
+import { DEFAULT_PLATE, PARTS, PLATES, dims, UNIT } from './model.js';
+import { boxOf } from './cad.js';
 import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { FOV, framed, spaceRig } from './space.js';
 import { namedView, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
 // How long the turntable takes to go round once.
 const TURN_SECONDS = 24;
+// The colours of the grid: its two middle lines, and the others.
+const GRID = ['#8bc0b7', '#719992'];
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
+// The studs of the largest plate, as the cells they stand in, from the middle outward ring by ring: the first of them are
+// those of every smaller plate.
+const WIDEST = Math.max(...PLATES),
+  STUDS = [];
+for (let half = 1; half <= WIDEST / 2; half++)
+  for (let x = -half; x < half; x++)
+    for (let z = -half; z < half; z++) if ([x, z].some((v) => v === -half || v === half - 1)) STUDS.push([x, z]);
 // The order the parts' meshes are in, which settles which piece is hit when a ray meets two at the same point.
 const ORDER = PARTS.map((p) => p.id);
 // Past this many ranges waiting on a buffer (a part that keeps changing while nothing draws it, so nothing takes them),
@@ -68,7 +79,7 @@ export class Workshop {
     this.model = model;
     this.scene = new T.Scene();
     this.scene.background = new T.Color('#16212c');
-    this.scene.fog = new T.Fog('#16212c', 70, 135);
+    this.scene.fog = new T.Fog('#16212c');
     this.renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl });
     await this.renderer.init();
     this.backend = this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
@@ -90,14 +101,10 @@ export class Workshop {
     this.renderer.shadowMap.type = T.PCFShadowMap; // Tone mapping applies to the whole frame, studio UI included, so it's Khronos Neutral: it keeps designed colours true and only rolls off highlights.
     this.renderer.toneMapping = T.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.camera = new T.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
-    this.camera.position.set(34, 30, 42);
+    this.camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight);
     this.controls = new OrbitControls(this.camera, input);
-    this.controls.target.set(0, 2.2, 0);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
-    this.controls.minDistance = 13;
-    this.controls.maxDistance = 90;
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
     this.controls.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
@@ -106,9 +113,7 @@ export class Workshop {
     const sun = new T.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -24, right: 24, near: 1, far: 100 });
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.04;
     // The sun's map is a drawing of the whole build, so it is kept until something that casts a shadow changes: see
     // recast(). The renderer draws it the first time without being asked.
     sun.shadow.autoUpdate = false;
@@ -118,19 +123,13 @@ export class Workshop {
     this.fill = new T.DirectionalLight();
     this.fill.position.set(20, 15, -20);
     this.scene.add(this.fill);
-    this.light(LIGHTS.workshop);
-    const ground = new T.Mesh(
-      new T.PlaneGeometry(500, 500),
-      new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }),
-    );
+    this.lit = LIGHTS.workshop;
+    const ground = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.72;
     ground.receiveShadow = true;
     this.scene.add(ground);
-    const base = new T.Mesh(
-      new RoundedBoxGeometry(32.25, 0.62, 32.25, 2, 0.14),
-      new T.MeshStandardMaterial({ color: '#56797a', roughness: 0.7 }),
-    );
+    this.ground = ground;
+    const base = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color: '#56797a', roughness: 0.7 }));
     base.position.y = -0.36;
     base.receiveShadow = true;
     base.castShadow = true;
@@ -139,21 +138,18 @@ export class Workshop {
     const studs = new T.InstancedMesh(
       new T.CylinderGeometry(0.285, 0.3, 0.14, 12),
       new T.MeshStandardMaterial({ color: '#698b89', roughness: 0.55 }),
-      1024,
+      STUDS.length,
     );
-    let n = 0;
-    for (let x = -16; x < 16; x++)
-      for (let z = -16; z < 16; z++) {
-        dummy.position.set(x + 0.5, 0.04, z + 0.5);
-        dummy.updateMatrix();
-        studs.setMatrixAt(n++, dummy.matrix);
-      }
+    STUDS.forEach(([x, z], i) => {
+      dummy.position.set(x + 0.5, 0.04, z + 0.5);
+      dummy.updateMatrix();
+      studs.setMatrixAt(i, dummy.matrix);
+    });
     studs.receiveShadow = true;
     this.scene.add(studs);
-    const grid = new T.GridHelper(32, 32, '#8bc0b7', '#719992');
-    grid.position.y = 0.011;
+    this.studs = studs;
+    const grid = new T.GridHelper(1, 1, ...GRID);
     grid.material.transparent = true;
-    grid.material.opacity = 0.18;
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
@@ -216,6 +212,7 @@ export class Workshop {
     this.controls.addEventListener('change', () => (this.dirty = true));
     this.resize();
     this.sync();
+    this.home();
     model.onChange(() => this.sync());
   }
   // Things drawn over the build that never touch the document: the transform gizmo, connection markers and the measure line.
@@ -455,21 +452,71 @@ export class Workshop {
   }
   // Has the sun's shadow map drawn again in the next drawing. Whatever adds, removes, moves, shows or hides something that
   // casts a shadow calls this, and whatever moves the sun: sync() does for the pieces, light() for the sun, and the base
-  // plate, the only other thing that casts one, never changes.
+  // plate, the only other thing that casts one, changes in setStage().
   recast() {
     this.sun.shadow.needsUpdate = true;
   }
+  // Lays out the ground the build stands on, `side` studs a side: the plate with its studs, or nothing but the floor for the
+  // bare table; the grid; and the sun with the box its shadows are drawn in. Nothing happens when it is laid out so
+  // already. The camera stays where it is until home() is called, so what it can see does not come closer than it needs
+  // from there.
+  setStage(plate, side) {
+    if (this.stage?.plate === plate && this.stage.side === side) return;
+    const rig = spaceRig(side);
+    this.stage = { plate, side };
+    this.rig = rig;
+    this.base.visible = this.studs.visible = !!plate;
+    if (plate) {
+      this.base.geometry.dispose();
+      this.base.geometry = new RoundedBoxGeometry(side + 0.25, 0.62, side + 0.25, 2, 0.14);
+      this.studs.count = side ** 2;
+      // The renderer keeps the sphere it culls them by, which has to be the one round these.
+      this.studs.computeBoundingSphere();
+    }
+    // Under a plate the floor is a little way down. As the table it is where the pieces stand.
+    this.ground.position.y = plate ? -0.72 : 0;
+    // On the table the grid is all there is to see of the ground.
+    this.grid.material.opacity = plate ? 0.18 : 0.36;
+    this.grid.geometry.dispose();
+    this.grid.geometry = new T.GridHelper(side, side, ...GRID).geometry;
+    this.grid.position.y = rig.grid;
+    // Made to size, not scaled: a scaled one is off by a shade here and there.
+    this.ground.geometry.dispose();
+    this.ground.geometry = new T.PlaneGeometry(rig.ground, rig.ground);
+    this.light(this.lit);
+    this.seeAsFar(Math.max(rig.K, Math.min(this.seen ?? 0, this.awayInHomes())));
+  }
+  // How far the camera is from what it looks at, counted in the distance that the default plate is first seen from.
+  awayInHomes() {
+    const { position, target } = namedView('iso');
+    return this.camera.position.distanceTo(this.controls.target) / Math.hypot(...position.map((v, i) => v - target[i]));
+  }
+  // Sets what goes by how far away the camera may be, for a ground that is `K` times the default one: how far it zooms
+  // out, what it draws and where the fog is.
+  seeAsFar(K) {
+    this.seen = K;
+    const { nearest, furthest, near, far, fog } = spaceRig(K * DEFAULT_PLATE);
+    Object.assign(this.controls, { minDistance: nearest, maxDistance: furthest });
+    Object.assign(this.camera, { near, far });
+    this.camera.updateProjectionMatrix();
+    [this.scene.fog.near, this.scene.fog.far] = fog;
+    this.dirty = true;
+  }
   // Sets the lights to one of LIGHTS. Another sun casts other shadows.
   light(preset) {
+    this.lit = preset;
+    const { K, sun } = this.rig;
     this.sky.color.set(preset.sky);
     this.sky.groundColor.set(preset.ground);
     this.sky.intensity = preset.hemi;
     this.sun.color.set(preset.sun);
     this.sun.intensity = preset.sunPower;
-    this.sun.position.set(...preset.sunAt);
-    const { camera } = this.sun.shadow;
-    [camera.top, camera.bottom] = preset.shade;
-    camera.updateProjectionMatrix();
+    this.sun.position.set(...preset.sunAt).multiplyScalar(K);
+    const { shadow } = this.sun,
+      [top, bottom] = preset.shade.map((v) => v * K);
+    Object.assign(shadow.camera, { left: -sun.across, right: sun.across, top, bottom, near: sun.near, far: sun.far });
+    shadow.camera.updateProjectionMatrix();
+    shadow.normalBias = sun.bias;
     this.fill.color.set(preset.fill);
     this.fill.intensity = preset.fillPower;
     this.recast();
@@ -501,6 +548,7 @@ export class Workshop {
   // are written and sent to the card. The pieces that can be picked are kept here too, so they are always exactly the
   // ones the meshes draw.
   sync() {
+    this.setStage(this.model.plate, this.model.width);
     const { hidden, hiddenSet, overrides, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);
@@ -734,11 +782,18 @@ export class Workshop {
     this.controls.update();
     this.controls.enableDamping = true;
   }
+  // Goes to one of the named views, further back where the build is too tall for it.
   home(view = 'iso') {
     this.settle();
-    const { position, target } = namedView(view);
+    const { K } = this.rig,
+      own = namedView(view, K),
+      { bricks } = this.model,
+      seen = framed(own, bricks.length ? boxOf(bricks) : null),
+      { position, target } = seen;
     this.controls.target.set(...target);
     this.camera.position.set(...position);
+    // A build so tall that the camera had to go further back is to be as clear from there as any.
+    this.seeAsFar(seen === own ? K : Math.max(K, this.awayInHomes()));
     this.controls.update();
     this.dirty = true;
   }

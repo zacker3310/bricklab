@@ -8,12 +8,18 @@ export { facing, ground, overlap };
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
 export const UNIT = 0.4,
-  LIMIT = 4000,
-  SIZE = 32;
-// The space pieces stand in: from LOW up to HIGH studs along x and along z, and CEILING plates high.
-export const LOW = -SIZE / 2,
-  HIGH = SIZE / 2,
+  LIMIT = 4000;
+// What a build stands on: a plate so many studs a side, or 0 for the bare table. The table has room for TABLE studs a side,
+// and nowhere is a build higher than CEILING plates. A document that says nothing of it stands on the default plate.
+export const PLATES = [16, 32, 48, 64, 0],
+  DEFAULT_PLATE = 32,
+  TABLE = 128,
   CEILING = 96;
+// How far from its middle that ground goes, in studs.
+export const reach = (plate) => (plate || TABLE) / 2;
+// How the studio speaks of it: by a word, and by the size as well.
+export const groundName = (plate) => (plate ? 'plate' : 'table'),
+  plateName = (plate) => (plate ? `${plate} × ${plate} plate` : 'bare table');
 // What everyone says who has to refuse a piece because the build is full.
 export const LIMIT_REACHED = `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`;
 // Gravity is opt-in: a new workshop lets pieces float until gravity is switched on in Workshop settings.
@@ -32,7 +38,12 @@ const SINGULAR = {
   Walls: 'Wall',
 };
 export const fullName = (p) => p.full ?? `${SINGULAR[p.group]} ${p.name}`;
-const COALESCE = 1200;
+const COALESCE = 1200,
+  // How many kinds of piece a refusal names.
+  NAMED = 3,
+  // The table is laid out in squares so many studs a side, as far as the build needs with so many studs to spare.
+  SQUARE = 16,
+  SPARE = 4;
 const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
 // The four turned shapes of every row, made once, here. A row that no part can be stops the studio.
@@ -64,7 +75,8 @@ export const FOREIGN_FINISH =
 // How many saved views a build keeps, and why one cannot be saved in a file with something unreadable under their name.
 export const VIEW_LIMIT = 24;
 export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
-export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
+export const unheld = (plate) => `Nothing is holding this up. Rest it on the ${groundName(plate)} or on another piece.`;
+export const UNHELD = unheld(DEFAULT_PLATE);
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
 // No two parts of today can say this to each other: under every cell of each of them is a socket or a hollow.
 export const STUD_CLASH = 'Studs need a matching socket or open space.';
@@ -122,14 +134,11 @@ export function side(b, o, a = bounds(b), ob = bounds(o)) {
 // studs and what lies round it, however large the plate is.
 const ROOM = 256;
 export const cell = (x, z) => (x + ROOM / 2) * ROOM + z + ROOM / 2;
-// Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop. `look` is
-// shown the bounds of each piece on the way, for a caller that would otherwise go through them all again.
-export function columns(bricks, look = null) {
+// Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop.
+export function columns(bricks) {
   const index = new Map();
   for (const b of bricks) {
-    const a = bounds(b);
-    look?.(a);
-    putIn(index, b, a);
+    putIn(index, b);
   }
   return index;
 }
@@ -163,9 +172,6 @@ function exchanged(index, gone, come) {
   const own = changedCells(index, gone, come);
   return { get: (k) => own.get(k) || index.get(k) };
 }
-const inside = (v) => v >= LOW && v < HIGH;
-// Whether a piece begins beyond the edge of the plate. No edit and no file puts one there.
-const beyond = ({ x, z }) => !(inside(x) && inside(z));
 // What touches a piece: the pieces it stands on, those that stand on it and those its side studs or side holes hold on to.
 // A piece in a window can do the first two at once. `gripBelow` are the pieces below that hold it by studs or a rail, with how
 // many, and `gripAbove` those above that it holds so.
@@ -197,12 +203,10 @@ export function contacts(b, index) {
   if (a.s.sideStuds.length || a.s.sideHoles.length) {
     const ring = [];
     for (let z = a.z; z < a.z2; z++) {
-      if (inside(a.x - 1)) ring.push(cell(a.x - 1, z));
-      if (inside(a.x2)) ring.push(cell(a.x2, z));
+      ring.push(cell(a.x - 1, z), cell(a.x2, z));
     }
     for (let x = a.x; x < a.x2; x++) {
-      if (inside(a.z - 1)) ring.push(cell(x, a.z - 1));
-      if (inside(a.z2)) ring.push(cell(x, a.z2));
+      ring.push(cell(x, a.z - 1), cell(x, a.z2));
     }
     for (const k of ring) for (const o of index.get(k) || []) if (between(a, bounds(o)) === 'grip') beside.add(o);
   }
@@ -217,12 +221,12 @@ export function neighbours(b, index) {
     };
   for (let x = a.x; x < a.x2; x++) for (let z = a.z; z < a.z2; z++) take(cell(x, z));
   for (let z = a.z; z < a.z2; z++) {
-    if (inside(a.x - 1)) take(cell(a.x - 1, z));
-    if (inside(a.x2)) take(cell(a.x2, z));
+    take(cell(a.x - 1, z));
+    take(cell(a.x2, z));
   }
   for (let x = a.x; x < a.x2; x++) {
-    if (inside(a.z - 1)) take(cell(x, a.z - 1));
-    if (inside(a.z2)) take(cell(x, a.z2));
+    take(cell(x, a.z - 1));
+    take(cell(x, a.z2));
   }
   return [...out];
 }
@@ -435,10 +439,7 @@ function clearance(group, index) {
 // grip each other hold each other, so all of a rigid group is held as soon as one of it is, and only its lowest piece is
 // asked. A piece that falls comes back as a new object, and one that does not is the object it was. `near`, if the
 // pieces were looked up before, is what touches each of them where it stands.
-//
-// `lopsided` is for a list with a piece beyond the plate's edge in it. Such a piece holds the one it grips on the edge and
-// is not held by it, so it matters which of the two is asked, and the whole list is walked after each step instead.
-function dropped(bricks, loose, index, near = null, lopsided = false) {
+function dropped(bricks, loose, index, near = null) {
   const from = bricks.filter((b) => loose.has(b)),
     to = from.map((b) => ({ ...b })),
     copy = new Map(from.map((b, i) => [b, to[i]])),
@@ -464,14 +465,9 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
     if (!lower(rigid)) lower(grouped(true));
     const air = new Set(falling),
       search = seeker(cells, (b) => !air.has(b));
-    if (lopsided) {
-      const holding = heldSet([...bricks.filter((b) => !loose.has(b)), ...to], cells);
-      falling = falling.filter((b) => !holding.has(b));
-    } else {
-      for (const g of rigid)
-        if (search.held(g.reduce((low, b) => (b.y < low.y ? b : low)))) for (const b of g) air.delete(b);
-      falling = falling.filter((b) => air.has(b));
-    }
+    for (const g of rigid)
+      if (search.held(g.reduce((low, b) => (b.y < low.y ? b : low)))) for (const b of g) air.delete(b);
+    falling = falling.filter((b) => air.has(b));
     asked += search.asked;
     grouped = (all) => groups(falling, search.near, all);
   }
@@ -497,7 +493,7 @@ export function settle(bricks) {
     holding = heldSet(bricks, index);
   if (holding.size === bricks.length) return { bricks, fallen: 0 };
   const loose = new Set(bricks.filter((b) => !holding.has(b))),
-    down = dropped(bricks, loose, index, null, bricks.some(beyond)).bricks;
+    down = dropped(bricks, loose, index).bricks;
   return { bricks: down, fallen: fell(bricks, down) };
 }
 // A piece, a group, a parameter and a pattern are values. Once one is in the document its object never changes: an edit
@@ -696,6 +692,14 @@ const HOLDS = Object.entries({
   // The fields of the file that this version does not know. serialize() writes them itself, last and each under
   // its own name.
   extra: { start: () => ({}), keep: kept, lend: (o) => ({ ...o }), same, write: () => undefined },
+  // What it stands on, one of PLATES. serialize() writes it, because the version of the file goes by it.
+  plate: {
+    start: () => DEFAULT_PLATE,
+    keep: (plate) => plate,
+    lend: (plate) => plate,
+    same: Object.is,
+    write: () => undefined,
+  },
   assemblies: { ...LIST, raises: true },
   parameters: { ...LIST, raises: true },
   features: {
@@ -718,6 +722,28 @@ function ofEach(make) {
   const out = {};
   for (const [key, how] of HOLDS) out[key] = make(how, key);
   return out;
+}
+// Whether a piece with these bounds is outside the space there is over a plate or the table.
+const isOff = (a, plate) =>
+  a.x < -reach(plate) || a.z < -reach(plate) || a.x2 > reach(plate) || a.z2 > reach(plate) || a.y < 0 || a.y2 > CEILING;
+// Why a build cannot stand on that plate, with the ids of the pieces it is for, or null. The pieces that would be off it
+// come first, and then those with no room for the studs of a plate, which only happens to a build that comes from the table.
+function offPlate(bricks, plate, from) {
+  const listed = (list) => {
+      const names = [...new Set(list.map((b) => fullName(part(b.part))))];
+      return names.length > NAMED ? `${names.slice(0, NAMED).join(', ')} and others` : names.join(', ');
+    },
+    count = (list) => `${list.length.toLocaleString('en-US')} piece${list.length === 1 ? '' : 's'}`,
+    off = bricks.filter((b) => isOff(bounds(b), plate));
+  if (off.length)
+    return { ids: off.map((b) => b.id), error: `${count(off)} would be off a ${plateName(plate)}: ${listed(off)}` };
+  const jammed = plate && !from ? bricks.filter((b) => ground(bounds(b)) === 'clash') : [];
+  if (jammed.length)
+    return {
+      ids: jammed.map((b) => b.id),
+      error: `${count(jammed)} would have no room for the studs of a plate: ${listed(jammed)}`,
+    };
+  return null;
 }
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
 const RESTED = new WeakSet();
@@ -752,8 +778,7 @@ export class Model {
     this.resting = [];
     // The list of pieces of the last snapshot. Every piece in it is frozen, and it is never written to.
     this.seen = [];
-    // The cell index of a build that was at rest, the list it is of and how many pieces of that lie beyond the plate, or
-    // null. restingCells() looks after it.
+    // The cell index of a build that was at rest and the list it is of, or null. restingCells() looks after it.
     this.cellIndex = null;
   }
   onChange(fn) {
@@ -902,33 +927,27 @@ export class Model {
   }
   // The cell index of a build in which what an edit leaves without support can be found near the edit, by loosened(): one
   // with gravity on that is known to rest. It is null for any other, and then the whole build has to be walked. So it is
-  // for two builds only a caller can make. Two pieces of one id (`twins`) cannot be told apart by it, and a piece beyond
-  // the plate can hold one that does not know of it, because contacts() looks no further than the edge.
+  // for a build that only a caller can make: two pieces of one id (`twins`) cannot be told apart by it.
   //
   // To make the index again takes longer than all the rest of a removal. So it is kept, and what has changed in the list
   // since it was last asked for is changed in it, whether that was one edit, an undo or several of either.
   restingCells() {
     if (!this.gravity || !this.rests() || this.byId().twins) return null;
     const list = this.resting,
-      kept = this.cellIndex || { list: [], map: new Map(), beyond: 0 };
+      kept = this.cellIndex || { list: [], map: new Map() };
     if (kept.list !== list) {
       const { gone, come } = difference(kept.list, list);
-      if (gone.length + come.length >= list.length) {
-        let over = 0;
-        const map = columns(list, (a) => (over += beyond(a)));
-        this.cellIndex = { list, map, beyond: over };
-      } else {
+      if (gone.length + come.length >= list.length) this.cellIndex = { list, map: columns(list) };
+      else {
         // Everything is worked out before anything is written, so that an error cannot leave the index half changed.
-        const cells = changedCells(kept.map, gone, come),
-          more = come.filter(beyond).length - gone.filter(beyond).length;
+        const cells = changedCells(kept.map, gone, come);
         for (const [k, own] of cells)
           if (own.length) kept.map.set(k, own);
           else kept.map.delete(k);
-        kept.beyond += more;
         kept.list = list;
       }
     }
-    return this.cellIndex.beyond ? null : this.cellIndex.map;
+    return this.cellIndex.map;
   }
   // What an edit of a build at rest leaves without support, found before the edit is made. A dry run says in `only` which
   // pieces it needs to know that of.
@@ -1006,16 +1025,16 @@ export class Model {
     const [a, p, wasA, wasP] = [b, o, ...was].map(bounds);
     return ['X', 'y', 'Z'].every((k) => a[k] - p[k] === wasA[k] - wasP[k]);
   }
-  // Whether b stood on the plate already with a stud of the plate where it has no room for one. Over the plate one place
-  // is like another a whole number of studs away.
+  // Whether b stood on a plate already with a stud of the plate where it has no room for one. Over a plate one place is
+  // like another a whole number of studs away.
   stoodDown(b) {
-    const was = this.piece(b.id);
+    const was = this.plate && this.piece(b.id);
     return !!was && was.part === b.part && was.r === b.r && ground(bounds(was)) === 'clash';
   }
   // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what studs meet, on top or at
   // the side, so two pieces can come to stand pressed on each other, and one on the plate. They may stay so, and go on
-  // together, until one is moved alone.
-  fits(b, ignore = null, others = this.bricks) {
+  // together, until one is moved alone. The table has no studs, so everything has room on it.
+  fits(b, ignore = null, others = this.bricks, plate = this.plate) {
     if (
       !part(b.part) ||
       !Number.isInteger(b.x) ||
@@ -1028,10 +1047,9 @@ export class Model {
     )
       return 'Invalid brick';
     const a = bounds(b);
-    if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
-      return 'Outside the build plate';
+    if (isOff(a, plate)) return `Outside the build ${plate ? 'plate' : 'space'}`;
     let clash = false,
-      studs = ground(a) === 'clash' && !this.stoodDown(b);
+      studs = !!plate && ground(a) === 'clash' && !this.stoodDown(b);
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
@@ -1059,7 +1077,7 @@ export class Model {
       index = cells ? exchanged(cells, aside, []) : columns(this.bricks.filter((o) => o.id !== ignore)),
       { held, asked } = carried(b, index, rests && !aside.length ? (o) => o !== b : undefined);
     this.supportAsked += asked;
-    return held ? null : UNHELD;
+    return held ? null : unheld(this.plate);
   }
   add(b) {
     if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
@@ -1099,9 +1117,11 @@ export class Model {
       parameters = this.parameters,
       features = this.features,
       cameras = this.cameras,
+      plate = this.plate,
     },
     dry = false,
   ) {
+    if (plate !== this.plate && !PLATES.includes(plate)) return { error: UNKNOWN_PLATE };
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
       byId = this.byId().map;
@@ -1216,8 +1236,11 @@ export class Model {
       }
       changed.push(...lastChanged);
     }
+    // Another plate is asked of every piece, and says for all of them at once which ones it has no place for.
+    const off = plate === this.plate ? null : offPlate(finished, plate, this.plate);
+    if (off) return off;
     for (const b of changed) {
-      const err = this.fits(b, null, []);
+      const err = this.fits(b, null, [], plate);
       if (err) return { error: err };
     }
     const cells = this.restingCells(),
@@ -1227,7 +1250,7 @@ export class Model {
           ? exchanged(cells, edit.gone, edit.come)
           : columns(finished);
     for (const b of changed) {
-      const err = this.fits(b, null, neighbours(b, index));
+      const err = this.fits(b, null, neighbours(b, index), plate);
       if (err) return { error: err };
     }
     // `found` is what the edit will leave without support, where that can be told without walking the build. Where it
@@ -1242,11 +1265,11 @@ export class Model {
       this.supportPasses++;
       this.supportAsked += finished.length;
       const holding = heldSet(finished, index);
-      if (!changed.every((b) => holding.has(b))) return { error: UNHELD };
+      if (!changed.every((b) => holding.has(b))) return { error: unheld(plate) };
       rests = holding.size === finished.length && finished.every(Object.isFrozen);
     }
-    if (found && changed.some((b) => found.loose.has(b))) return { error: UNHELD };
-    return { after: finished, added, features: nextFeatures, parameters, cameras, rests, found };
+    if (found && changed.some((b) => found.loose.has(b))) return { error: unheld(plate) };
+    return { after: finished, added, features: nextFeatures, parameters, cameras, plate, rests, found };
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
@@ -1262,6 +1285,7 @@ export class Model {
         this.features = plan.features;
         this.parameters = plan.parameters;
         this.cameras = plan.cameras;
+        this.plate = plan.plate;
         this.instructions = followed(this.instructions, was, plan.features);
         // An empty list that a file came with makes way for what is saved under its name.
         if (plan.cameras.length) delete this.extra.cameras;
@@ -1292,7 +1316,7 @@ export class Model {
     if (cells && !err) {
       const after = this.bricks.map((o) => (o === b ? next : o));
       found = this.judge({ taken: [b], put: [next] }, after, exchanged(cells, [b], [next]));
-      if (found.loose.has(next)) err = UNHELD;
+      if (found.loose.has(next)) err = unheld(this.plate);
     }
     if (err) return err;
     const index = this.tracked();
@@ -1336,6 +1360,30 @@ export class Model {
       null,
       found,
     );
+  }
+  // Puts the build on another plate, or on the bare table with 0, as one undo step. It is refused when a piece would have
+  // no place there, and then misfits() says which.
+  setPlate(plate) {
+    return this.batch({ plate }, plate ? `Change to a ${plateName(plate)}` : 'Take the plate away');
+  }
+  // The ids of the pieces that have no place on that plate.
+  misfits(plate) {
+    return offPlate(this.bricks, plate, this.plate)?.ids ?? [];
+  }
+  // How many studs a side of ground are laid out: the plate, or as much of the table as the build takes up.
+  get width() {
+    if (this.plate) return this.plate;
+    const c = this.widthCache;
+    if (c && c.list === this.bricks && c.size === this.bricks.length && c.revision === this.revision) return c.width;
+    let far = 0;
+    for (const b of this.bricks) {
+      const a = bounds(b);
+      far = Math.max(far, -a.x, -a.z, a.x2, a.z2);
+    }
+    const wanted = Math.ceil((2 * (far + SPARE)) / SQUARE) * SQUARE,
+      width = Math.max(DEFAULT_PLATE, Math.min(TABLE, wanted));
+    this.widthCache = { list: this.bricks, size: this.bricks.length, revision: this.revision, width };
+    return width;
   }
   // Turning gravity on drops floating pieces as one undoable step; undo brings back both the setting and the positions.
   setGravity(on) {
@@ -1489,7 +1537,7 @@ export class Model {
   // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
   serialize(state = this) {
     const held = HOLDS.some(([key, how]) => how.raises && state[key].length),
-      version = versionFor(state.bricks, held);
+      version = versionFor(state.bricks, held, state.plate);
     const out = {
       format: 'bricklab',
       version,
@@ -1500,11 +1548,15 @@ export class Model {
       const value = how.write(state[key]);
       if (value !== undefined) out[key] = value;
     }
-    return { ...out, ...state.extra };
+    // From the version that came with it on, a file always says what the build stands on.
+    return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
   }
 }
-// The version a file needs: 3 for a part that came with it, 2 for groups, parameters and patterns, and otherwise 1.
-export const versionFor = (bricks, held = false) => (bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1);
+// The version a file needs: 4 for another plate than the default one, 3 for a part that came with it, 2 for groups,
+// parameters and patterns, and otherwise 1.
+export const PLATE_VERSION = 4;
+export const versionFor = (bricks, held = false, plate = DEFAULT_PLATE) =>
+  plate !== DEFAULT_PLATE ? PLATE_VERSION : bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1;
 function describe(b, patch) {
   const name = fullName(part(b.part)),
     differs = (k) => k in patch && patch[k] !== b[k];
@@ -1615,11 +1667,13 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3];
-// Whether a file of version 3 may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
+export const FILE_VERSIONS = [1, 2, 3, 4];
+// What a file or an edit is told that asks for a plate there is not.
+const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
+// Whether a file of version 3 or later may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
 // not be honoured, and neither would a finish nobody knows. In versions 1 and 2 they are fields that nobody reads.
 const legible = (b) => !('dx' in b) && !('dz' in b) && (!('finish' in b) || finishOf(b));
-// A piece as a file of version 3 can have it. A file of version 1 or 2 may have brought such a field along, and once a new
+// A piece as such a file can have it. A file of version 1 or 2 may have brought such a field along, and once a new
 // part joins that build it has to be left out, or the studio would refuse the file that it wrote.
 function readable({ ...b }) {
   delete b.dx;
@@ -1635,12 +1689,17 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     data.bricks.length > LIMIT
   )
     throw Error('This is not a supported Bricklab project');
+  // In a file of an earlier version it is a field of somebody else's, and is kept with the unknown ones.
+  const says = data.version >= PLATE_VERSION && data.plate !== undefined,
+    plate = says ? data.plate : DEFAULT_PLATE;
+  if (says && !PLATES.includes(plate)) throw Error(UNKNOWN_PLATE);
   const assemblies = validAssemblies(data.assemblies),
     known = new Set(assemblies.map((a) => a.id));
   // The rules are asked of an empty model: nothing in a file stood anywhere before.
   const m = new Model(),
     rules = new Model(),
     index = new Map();
+  rules.plate = plate;
   const ids = new Set();
   for (const raw of data.bricks) {
     if (typeof raw.id !== 'string' || ids.has(raw.id)) throw Error('Invalid or duplicate brick ID');
@@ -1648,7 +1707,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
       throw Error('A piece refers to an assembly that is missing');
     const b = deepFrozen({ ...raw });
     if (data.version >= 3 && !legible(b)) throw Error('Invalid brick');
-    // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
+    // Where the piece may lie at all comes first, and then what is in its way there.
     // What a fall left pressed was saved so, and has to open. Check says where it is.
     const refuse = (err) => {
       if (err && err !== SIDE_CLASH && err !== STUD_CLASH) throw Error(err);
@@ -1672,7 +1731,10 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (assemblies.length) out.assemblies = assemblies;
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
-  const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN.has(k)));
+  if (plate !== DEFAULT_PLATE) out.plate = plate;
+  const extra = Object.fromEntries(
+    Object.entries(data).filter(([k]) => !KNOWN.has(k) && !(k === 'plate' && data.version >= PLATE_VERSION)),
+  );
   // What is under a later name is taken when it can be read. Otherwise it stays with the unknown fields as it is, and so
   // does an empty list, which the studio does not write itself.
   if (extra.cameras?.length && !camerasProblem(extra.cameras)) {

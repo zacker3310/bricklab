@@ -67,6 +67,11 @@ test('every label the studio gives a step has the kind of what was done, and ano
   ])
     for (const label of labels) assert.equal(kindOf(label), kind, label);
 });
+test('a change of the build plate has a mark of its own', () => {
+  const m = new Model();
+  for (const plate of [48, 0, 32]) m.setPlate(plate);
+  assert.deepEqual(timeline(m).labels.map(kindOf), ['grid', 'grid', 'grid']);
+});
 
 const SCREENS = [
   // width, height, mode, and where the dock or the rail leaves room

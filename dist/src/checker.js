@@ -4,7 +4,7 @@
 // tests/checker.test.js holds it to its rules.
 //
 // spawn(): a Worker-like object ({ postMessage, terminate, onmessage, onerror, onmessageerror }), or it throws.
-// check(doc): the check itself, run where it is called. doc is { bricks, parameters, features }.
+// check(doc): the check itself, run where it is called. doc is { bricks, parameters, features, plate }.
 // deliver(findings, revision, mode): what to do with an answer that is still wanted. mode says where the findings were
 // worked out: 'worker', or 'inline' for a check made here.
 // gaveUp(reason): optional, told once, when the worker is given up. reason is whatever there is to say why.
@@ -47,10 +47,10 @@ export function createChecker({ spawn, check, deliver, gaveUp = () => {} }) {
 
   // The message is put together from the build as it is now, which is at least as new as the request.
   function post() {
-    const { doc } = wanted;
+    const { bricks, parameters, features, plate } = wanted.doc;
     busy = wanted.job;
     try {
-      worker.postMessage({ job: busy, bricks: doc.bricks, parameters: doc.parameters, features: doc.features });
+      worker.postMessage({ job: busy, bricks, parameters, features, plate });
     } catch (err) {
       giveUp(err);
     }

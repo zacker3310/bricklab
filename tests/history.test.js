@@ -195,10 +195,10 @@ test('unknown fields survive a round trip and unknown versions are refused', () 
   assert.equal(m.serialize().bricks[0].decal, 'x');
   assert.throws(() => validateProject({ ...raw, version: 99 }));
 });
-test('a file of version 3 opens, and 0, 4 and 99 are refused', () => {
+test('files of versions 3 and 4 open, and 0, 5 and 99 are refused', () => {
   const raw = { format: 'bricklab', name: 'Three', bricks: [{ id: 'a', ...at('b11', 0, 0, 0) }] };
-  for (const version of [1, 2, 3]) assert.equal(validateProject({ ...raw, version }).bricks.length, 1);
-  for (const version of [0, 4, 99, '3', undefined])
+  for (const version of [1, 2, 3, 4]) assert.equal(validateProject({ ...raw, version }).bricks.length, 1);
+  for (const version of [0, 5, 99, '3', undefined])
     assert.throws(() => validateProject({ ...raw, version }), /^Error: This is not a supported Bricklab project$/);
 });
 test('version 3 refuses a half stud and a finish that cannot be read, and versions 1 and 2 carry them', () => {

@@ -1,4 +1,19 @@
-import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject, versionFor } from './model.js';
+import {
+  CEILING,
+  COLORS,
+  DEFAULT_PLATE,
+  LIMIT,
+  Model,
+  PLATES,
+  bounds,
+  cell,
+  dims,
+  fullName,
+  part,
+  reach,
+  validateProject,
+  versionFor,
+} from './model.js';
 import { buildSteps } from './steps.js';
 // LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
 // two tables of facts: which file of the LDraw parts library is which Bricklab part, and which official colour code is
@@ -358,6 +373,8 @@ export const oneLine = (s) =>
   String(s)
     .replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\s]+/gu, ' ')
     .trim();
+// The line of our own that says what plate a build stands on, 0 for none.
+const PLATE_LINE = '!BRICKLAB PLATE';
 // Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
 function title(name) {
@@ -389,10 +406,12 @@ function partLine(b, row) {
 // A piece whose part the library does not hold is left out and counted in the report; nothing stands in for it. `name`
 // is the file's name; the title is the build's own. The build is checked by the model first and refused in its words.
 export function exportLdraw(doc, { name } = {}) {
-  const { name: build, bricks } = validateProject(doc),
+  const { name: build, bricks, plate } = validateProject(doc),
     byId = new Map(bricks.map((b) => [b.id, b])),
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
     skipped = new Map();
+  // Other programs pass over a command they do not know. This studio puts the build back on its own plate.
+  if (plate !== undefined) lines.push(`0 ${PLATE_LINE} ${plate}`);
   let written = 0;
   for (const step of buildSteps(bricks)) {
     const before = written;
@@ -422,10 +441,7 @@ const MAX_TEXT = 8e6,
   MAX_LINES = 200000,
   MAX_DEPTH = 16,
   FAR = 1e6,
-  NEAR = 0.0001 + 1e-9,
-  // The workshop: studs along each side of the plate, and plates high.
-  WIDE = 32,
-  HIGH = 96;
+  NEAR = 0.0001 + 1e-9;
 const REFUSED = {
   unreadable: 'The line cannot be read',
   number: 'A number is not finite, or too large',
@@ -515,6 +531,8 @@ function readBlocks(lines) {
       if (command === '!data' || (command === 'nofile' && !tail)) at = null;
       if (!at) return;
       at.title ??= readTitle(rest);
+      const own = rest.startsWith(PLATE_LINE) ? Number(rest.slice(PLATE_LINE.length).trim() || NaN) : NaN;
+      if (PLATES.includes(own)) at.plate ??= own;
       if (command?.endsWith('ldraw_org')) at.kind = tail.trim().toLowerCase();
       if (command === '!colour') {
         const code = tail.match(/\s\S+\s+code\s+(\d+)(?!\S)/i)?.[1],
@@ -694,10 +712,11 @@ function fullest(list, a, b, size) {
 // Which pieces have plastic in each cell of the workshop, so that a placement is judged against what it could touch and no
 // more: the model's own rules decide, but asking them about every piece for every placement of a long file would take
 // minutes. A cell has one piece in it, but for the few cells that two of them share in halves.
-export function workshop() {
+export function workshop(plate = DEFAULT_PLATE) {
   const model = new Model(),
     cells = new Map(),
-    cellAt = (x, y, z) => ((x + 16) * 48 + z + 16) * 128 + y;
+    cellAt = (x, y, z) => cell(x, z) * 128 + y;
+  model.plate = plate;
   return {
     refusal(b) {
       const a = bounds(b),
@@ -706,7 +725,7 @@ export function workshop() {
       for (let x = a.x - 1; x <= a.x2; x++)
         for (let z = a.z - 1; z <= a.z2; z++)
           for (let y = Math.max(a.y - 1, 0); y <= a.y2; y++)
-            if (x >= -16 && z >= -16) for (const o of cells.get(cellAt(x, y, z)) || []) near.add(o);
+            for (const o of cells.get(cellAt(x, y, z)) || []) near.add(o);
       return model.fits(b, null, [...near]);
     },
     add(b) {
@@ -824,22 +843,24 @@ export function importLdraw(text, { name } = {}) {
   // too large for the workshop, that is done for the part of it that fits and has the most pieces, so that one piece far
   // away does not push all the others out. The height and the plate are settled one after the other, in the order that
   // keeps more, and pieces in one and the same place count once, because only one of them can stand there.
+  const plate = blocks.model.plate ?? DEFAULT_PLATE,
+    wide = 2 * reach(plate);
   let { lo, hi } = boxOf(on);
   const inside =
     offset?.every((v) => Math.abs(v) <= NEAR) &&
     lo[1] >= 0 &&
-    hi[1] <= HIGH &&
-    [0, 2].every((i) => lo[i] >= -WIDE / 2 && hi[i] <= WIDE / 2);
-  if (hi[1] - lo[1] > HIGH || [0, 2].some((i) => hi[i] - lo[i] > WIDE)) {
+    hi[1] <= CEILING &&
+    [0, 2].every((i) => lo[i] >= -wide / 2 && hi[i] <= wide / 2);
+  if (hi[1] - lo[1] > CEILING || [0, 2].some((i) => hi[i] - lo[i] > wide)) {
     const places = [...new Map(on.map((p) => [`${p.cell} ${p.end}`, p])).values()],
-      byHeight = (list) => fullest(list, 1, 1, HIGH),
-      overPlate = (list) => fullest(list, 0, 2, WIDE),
+      byHeight = (list) => fullest(list, 1, 1, CEILING),
+      overPlate = (list) => fullest(list, 0, 2, wide),
       a = overPlate(byHeight(places)),
       b = byHeight(overPlate(places));
     ({ lo, hi } = boxOf(b.length > a.length ? b : a));
   }
   const move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
-    shop = workshop();
+    shop = workshop(plate);
   let recoloured = 0,
     truncated = 0;
   for (const p of on) {
@@ -861,8 +882,10 @@ export function importLdraw(text, { name } = {}) {
   }
   const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
     title = brief(blocks.model.title || fileName) || 'Untitled build';
+  const doc = { format: 'bricklab', version: versionFor(bricks, false, plate), name: title, bricks };
+  if (plate !== DEFAULT_PLATE) doc.plate = plate;
   return {
-    doc: bricks.length ? { format: 'bricklab', version: versionFor(bricks), name: title, bricks } : null,
+    doc: bricks.length ? doc : null,
     report: {
       placed: bricks.length,
       refused: often(reasons),

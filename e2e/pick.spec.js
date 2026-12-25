@@ -68,7 +68,9 @@ for (const [renderer, name] of [
       // The studio picks with the camera of the last frame it drew, so each new view has to be drawn once. None of them
       // has to come to rest: every point is asked about with the camera where it is.
       await studio.press('t');
-      expect((await studio.diag()).camera.position[1]).toBe(52);
+      // The town is taller than the view from the top shows from its usual 52 studs up, so it is seen from further up.
+      const { position } = (await studio.diag()).camera;
+      expect([position[0], position[1] > 52 && position[1] < 90]).toEqual([0, true]);
       expect((await picks(studio, 'from the top')).ids.length).toBeGreaterThan(100);
       await studio.press('f');
 

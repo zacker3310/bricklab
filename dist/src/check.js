@@ -1,4 +1,16 @@
-import { bounds, columns, contacts, facing, ground, heldSet, neighbours, side, sideFaces } from './model.js';
+import {
+  DEFAULT_PLATE,
+  bounds,
+  columns,
+  contacts,
+  facing,
+  ground,
+  groundName,
+  heldSet,
+  neighbours,
+  side,
+  sideFaces,
+} from './model.js';
 import { graph, components } from './connect.js';
 import { studClash } from './shape.js';
 import { resolve, patternCopies } from './params.js';
@@ -7,7 +19,7 @@ import { resolve, patternCopies } from './params.js';
 const OVERHANG = 4,
   ORDER = { error: 0, warning: 1, info: 2 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-export function diagnose(bricks, { parameters = [], features = [] } = {}) {
+export function diagnose(bricks, { parameters = [], features = [], plate = DEFAULT_PLATE } = {}) {
   if (!bricks.length) return [];
   const index = columns(bricks),
     holding = heldSet(bricks, index),
@@ -21,8 +33,8 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
       code: 'floating',
       ids: floating,
       message: `${plural(floating.length, 'piece')} floating`,
-      why: 'Nothing connects them to the plate, so they would fall.',
-      fix: 'Rest them on the plate or on another piece, or turn gravity on to drop them.',
+      why: `Nothing connects them to the ${groundName(plate)}, so they would fall.`,
+      fix: `Rest them on the ${groundName(plate)} or on another piece, or turn gravity on to drop them.`,
     });
   // Named by the piece whose side studs press, which is the one to move.
   const presses = (b, o) => side(b, o) === 'clash' && sideFaces(b).studs.has(facing(bounds(b), bounds(o)));
@@ -43,7 +55,7 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
   const jammed = (boxes ? [] : bricks)
     .filter((b) => {
       const a = bounds(b);
-      return ground(a) === 'clash' || [...contacts(b, index).below].some((o) => studClash(bounds(o), a));
+      return (plate && ground(a) === 'clash') || [...contacts(b, index).below].some((o) => studClash(bounds(o), a));
     })
     .map((b) => b.id);
   if (jammed.length)
@@ -123,7 +135,7 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
       code: 'separate',
       ids: bricks.filter((b) => !largest.has(b.id)).map((b) => b.id),
       message: `${parts.length} separate structures`,
-      why: 'They stand apart on the plate, which may be what you intend.',
+      why: `They stand apart on the ${groundName(plate)}, which may be what you intend.`,
       fix: 'Connect them if they should lift as one model.',
     });
   }

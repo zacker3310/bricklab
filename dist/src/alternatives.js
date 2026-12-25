@@ -2,7 +2,7 @@
 // not asked to do anything else: this looks for the rest by itself, and has each one judged and explained by the solver.
 import { UNIT, anchor, bounds, dims, neighbours, part } from './model.js';
 import { edgesOf } from './connect.js';
-import { anchorIn, solve } from './snap.js';
+import { anchorIn, askedSpot, solve } from './snap.js';
 
 // How far from the pointer a place is looked for, in studs.
 const REACH = 2;
@@ -30,7 +30,7 @@ export function alternatives(model, asked, limit = 8) {
   if (raw || offset) return [first];
   const p = part(id),
     { index } = model.space(ignore),
-    from = base(asked),
+    from = askedSpot(model, asked),
     sided = p.sideStuds || p.sideHoles,
     spots = [];
   for (const turn of sided ? [0, 1, 2, 3] : [r])
