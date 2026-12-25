@@ -45,13 +45,15 @@ are test time only: starting the container, `npm ci` and the plan itself come on
 ## Rules broken on purpose
 
 26 changes that break a rule were made one at a time to a copy of the tool or of `ci.yml`, and three more after them. All
-but one failed a test, among them:
+but one failed a test, among them the ones below. The 26 were made twice: the first copy sat in a scratch folder that
+another agent wrote its own tree into half way through, so they were made again at `f916797` in a folder of their own,
+where the unbroken copy passes all 38 tests. The counts are from the second time, and all 26 failed a test.
 
 | Broken | Failed |
 |---|---|
-| dealing leaves the last test out | `plan` throws `in no list`, 16 tests |
-| the same, and the proof in `plan` taken out | "every test is in exactly one shard", "the twenty lists together", 8 more |
-| the comparison never reports a missing test | "lists that leave a test out", "check catches a planned test", 2 more |
+| dealing leaves the last test out | `plan` throws `in no list`, 17 tests |
+| the same, and the proof in `plan` taken out | "every test is in exactly one shard", "the twenty lists together", 9 more |
+| the comparison never reports a missing test | "lists that leave a test out", "check catches a planned test", 3 more |
 | shards filled by count | the 10 percent test: 359.9 s against 240.8 s |
 | no order between equal times | "ties", "the same lists in another order" |
 | each of the five refusals, one at a time | its own test and no other |
