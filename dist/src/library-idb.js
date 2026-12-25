@@ -95,11 +95,23 @@ function openDatabase(name) {
   });
 }
 
+// A promise like any other that the browser's closing of the connection rejects as well. What was under way on it may be
+// told nothing at all, neither that it is done nor that it was abandoned, and the call would hold its turn for ever, in
+// every tab.
+function whileOpen(db, work) {
+  let lost;
+  return new Promise((resolve, reject) => {
+    lost = () => reject(new DOMException('The browser closed the database.', 'AbortError'));
+    db.addEventListener('close', lost);
+    work(resolve, reject);
+  }).finally(() => db.removeEventListener('close', lost));
+}
+
 function storeOn(connected, databaseName) {
   // One request in a read-only transaction of its own.
   const read = async (name, ask) => {
     const db = await connected();
-    return new Promise((resolve, reject) => {
+    return whileOpen(db, (resolve, reject) => {
       const request = ask(db.transaction(name, 'readonly').objectStore(name));
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -111,7 +123,7 @@ function storeOn(connected, databaseName) {
     // One readwrite transaction over the stores the steps name: all of it happens or none of it does.
     batch: async (ops) => {
       const db = await connected();
-      return new Promise((resolve, reject) => {
+      return whileOpen(db, (resolve, reject) => {
         if (!ops.length) {
           resolve();
           return;

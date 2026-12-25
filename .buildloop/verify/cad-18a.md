@@ -104,3 +104,24 @@ Seen to fail first: every pair of calls at one moment, `onlyTrashed`, the closed
 and the two tabs at work (2 of 3 runs, against a store without turns). The tests for the mistakes above passed at once,
 as the code was right, and were seen to fail with each mistake planted. Of 13 mistakes planted in this round 12 were
 caught, the thirteenth being the one about pieces.
+
+## The last check
+
+A reader who had seen neither the code nor the reviews tried every repaired item again. All held, and no test had been
+weakened. One fault beside them was proven, older than this step: when Chromium closes the connection while a save is
+under way, it may tell that transaction nothing at all, and the call then kept its turn for ever, in every tab. Every
+call now ends when the connection does. The new test failed first ("never answered").
+
+With Chromium's own "Force close" and with the site's data cleared, on the store alone and on a library with 200 saves
+in its queue, the store of before the repair and the repaired one:
+
+| | before | after |
+|---|---|---|
+| Store, data cleared: a save never ended | 11 of 20 | 0 of 20 |
+| Store, forced to close: a save never ended | 15 of 20 | 0 of 20 |
+| Library, forced to close: everything stuck, in the other tab too | 3 of 30 | 0 of 30, and 0 of 20 |
+
+A read was never seen to hang in the real browser (40 rounds with the old store). It is covered by the stand-in only.
+
+Not repaired: when the connection is closed about ten times within a tenth of a second, opening the database again can go
+unanswered (22 of 28 rounds of that check). With one closing it did not happen in 30.

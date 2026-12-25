@@ -42,6 +42,8 @@
   storage error, and the library still runs in memory".
 - A connection the browser closed is opened again for the next call. Chromium: "a connection the browser itself closed is
   opened again for the next call".
+- A call under way when the browser closes the connection is refused and lets go of its turn. Chromium: "a call under way
+  when the browser closes the connection is refused, and the next one is answered".
 - A project and a version with one id keep their docs apart. Node: "a project and a version with one id between them keep
   their docs apart".
 - Six random sessions of 400 calls agree with a plain model, the new calls and the `opened` reason included, and after
