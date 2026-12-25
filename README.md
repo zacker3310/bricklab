@@ -43,7 +43,7 @@ npm run test:e2e
 - `e2e/` holds the browser tests: the driver in `e2e/support/studio.js` (the interface has no DOM controls, so it clicks the zones the studio reports through `bricklabDiagnostics()`), the screenshot baselines in `e2e/__screenshots__/` (one set per platform), and the performance harness in `e2e/perf/`.
 - `tools/` holds the merge gate (`ship.mjs`), the baseline helper for pictures drawn on CI (`baselines.mjs`), the checker that proves code moved between modules unchanged (`moved.mjs`) and the generators for the marquee build and the performance scenes.
 - `docs/ENGINEERING.md` is the capability matrix, roadmap, decisions and measurements. `.buildloop/` holds per-slice build records.
-- `.github/workflows/` runs the Node tests, the lint and format check and the browser tests on every push and pull request, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
+- `.github/workflows/` runs the Node tests, the lint and format check and the browser tests on every pull request, and on request against a deployed studio, and `vercel.json` deploys `site/` to `/` and `dist/` to `/studio/` on Vercel from `main`, after the tests pass.
 
 ## Architecture
 

@@ -41,10 +41,16 @@ The interface is drawn in 3D and has no DOM controls, so a test finds a control 
 changes studio state from inside the page; a test may leave data in device storage before the first load, as an earlier
 visit would have. Any console error or uncaught exception fails the test it happened in.
 
-CI (`.github/workflows/ci.yml`) runs the domain tests and the browser tests on every pull request and on main: the
-browser tests in the Playwright container, in software, one test at a time on twenty machines. A deploy does not run
-the browser tests, so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `lint`, `browser` and
-the Vercel preview are green on the commit it is about to merge.
+CI (`.github/workflows/ci.yml`) runs the domain tests and the browser tests on every pull request: the browser tests in
+the Playwright container, in software, one test at a time on twenty machines. A deploy does not run the browser tests,
+so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `lint`, `browser` and the Vercel preview
+are green on the commit it is about to merge. It also refuses a branch that is behind main, so main always gets the tree
+that was tested, and CI does not run a second time after the merge.
+
+The same twenty machines can drive a studio that is already deployed. Check first that it serves the files of the branch
+the tests come from (`node tools/ship.mjs live`), then
+`gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/`. `e2e/offline.spec.js` starts a
+server of its own and tests the checked-out files even then.
 
 The twenty are filled by time, not by count (`tools/shards.mjs`). Playwright's own `--shard` gives every machine the
 same number of tests, and with sixteen of them one took fourteen minutes while five took two; every merge waits for the
