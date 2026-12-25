@@ -68,6 +68,8 @@ const COMMANDS = [
   ['New build', ''],
   ['Rename build', ''],
   ['Duplicate build', ''],
+  ['Save a version', ''],
+  ['Versions', ''],
   ['Delete build', ''],
   ['Open the trash', ''],
   ['Open a file…', ''],

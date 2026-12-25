@@ -6,6 +6,7 @@ import { MARQUEE } from '../marquee.js';
 import { displayName, libraryLayout, reasonText, whenText, dayText } from '../shelf.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines } from './primitives.js';
+import { oneVersion, versionsList } from './versions.js';
 
 const PLATE = 'plate',
   // A brick as dark as a card would not be seen on it.
@@ -37,19 +38,21 @@ function shown({ s }) {
     plate = { id: PLATE, name, pieces: bricks.length, modified: builds?.find(({ id }) => id === project)?.modified };
   return project !== null || bricks.length || parameters.length || features.length ? [plate, ...others] : others;
 }
-// The page of the grid or the trash that is on screen.
+// The page of the grid, the trash or the versions that is on screen.
 export function pageOf(hud) {
-  const kind = hud.s.library.tab === 'trash' ? 'trash' : 'grid',
-    items = shown(hud);
-  let at = libraryLayout(hud, { kind });
-  if (items.length > at.cards.length) at = libraryLayout(hud, { kind, paged: true });
+  const { view: which, tab, id, versions } = hud.s.library,
+    ofVersions = which === 'versions',
+    view = ofVersions ? { kind: 'versions', save: id === PLATE } : { kind: tab === 'trash' ? 'trash' : 'grid' },
+    items = ofVersions ? (versions ?? []) : shown(hud);
+  let at = libraryLayout(hud, view);
+  if (items.length > at.cards.length) at = libraryLayout(hud, { ...view, paged: true });
   const per = at.cards.length,
     pages = Math.max(1, Math.ceil(items.length / per)),
     page = Math.min(hud.s.page, pages - 1);
   return { at, items: items.slice(page * per, (page + 1) * per), count: items.length, page, pages };
 }
 // Draws text into a box, on as many lines as it has room for. What does not fit ends in an ellipsis.
-function put(hud, str, { x, y, w, h }, { size = 13, color = C.muted, align = 'left', top = false } = {}) {
+export function put(hud, str, { x, y, w, h }, { size = 13, color = C.muted, align = 'left', top = false } = {}) {
   const high = (size) => size * 1.35;
   let fs = size,
     rows = hud.lines(str, w, fs);
@@ -60,7 +63,7 @@ function put(hud, str, { x, y, w, h }, { size = 13, color = C.muted, align = 'le
     left = align === 'center' ? x + w / 2 : x;
   rows.forEach((row, i) => hud.text(row, left, first + i * high(fs), fs, color, 400, align));
 }
-const named = (hud, name, w, size, weight) => displayName(clip(hud, displayName(name), w, size, weight));
+export const named = (hud, name, w, size, weight) => displayName(clip(hud, displayName(name), w, size, weight));
 // A brick that stands for a build, in a colour of its own.
 function picture(hud, id, { x, y, w, h }) {
   let sum = 7;
@@ -71,11 +74,13 @@ function picture(hud, id, { x, y, w, h }) {
 export function buildsDialog(hud) {
   const { view, tab } = hud.s.library;
   if (view === 'build') return onePage(hud);
+  if (view === 'versions') return versionsList(hud);
+  if (view === 'version') return oneVersion(hud);
   if (view === 'notice') return notice(hud);
   if (tab === 'new') return starts(hud);
   grid(hud, tab === 'trash');
 }
-function frame(hud, at, title = 'My builds') {
+export function frame(hud, at, title = 'My builds') {
   const { x, y, w, h } = at.frame;
   hud.rr(x, y, w, h, 22, '#1a2734', '#4d6172');
   hud.button('close', '×', at.close.x, at.close.y, at.close.w, at.close.h, { aria: 'Close My builds' });
@@ -83,7 +88,7 @@ function frame(hud, at, title = 'My builds') {
   const size = at.wide ? 22 : 19;
   hud.text(named(hud, title, at.title.w, size, 750), at.title.x, at.title.y + at.title.h / 2, size, C.text, 750);
 }
-const press = (hud, id, label, { x, y, w, h }, options) => hud.button(id, label, x, y, w, h, options);
+export const press = (hud, id, label, { x, y, w, h }, options) => hud.button(id, label, x, y, w, h, options);
 function tabs(hud, at) {
   TABS.forEach(([id, label], i) => {
     const active = hud.s.library.tab === id;
@@ -144,11 +149,13 @@ function grid(hud, trash) {
       whole = { x: x + 4, y: y + 8, w: last.x + last.w - x - 8, h: last.y + last.h - y - 16 };
     put(hud, words, whole, { size: 14, top: true });
   }
-  if (at.prev) {
-    press(hud, 'lib:page:prev', 'Back', at.prev, { small: true, disabled: page === 0, aria: 'Page before' });
-    press(hud, 'lib:page:next', 'More', at.next, { small: true, disabled: page >= pages - 1, aria: 'Next page' });
-  }
+  turner(hud, at, page, pages);
   foot(hud, at, trash, count, page, pages);
+}
+export function turner(hud, at, page, pages) {
+  if (!at.prev) return;
+  press(hud, 'lib:page:prev', 'Back', at.prev, { small: true, disabled: page === 0, aria: 'Page before' });
+  press(hud, 'lib:page:next', 'More', at.next, { small: true, disabled: page >= pages - 1, aria: 'Next page' });
 }
 function emptyWords({ s }, trash, count) {
   const { reachable, opening, builds, failed } = s.library;
@@ -216,6 +223,7 @@ function onePage(hud) {
     actions = [
       !onPlate && ['open', 'Open'],
       ['rename', 'Rename'],
+      reachable && (!onPlate || project) && ['versions', 'Versions'],
       reachable && (!onPlate || project) && ['duplicate', 'Duplicate'],
       ['file', 'Download file'],
       reachable && (!onPlate || project) && ['delete', 'Delete'],

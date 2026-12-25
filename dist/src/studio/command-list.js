@@ -52,6 +52,8 @@ export function defineCommands() {
     ['lib:new', 'New build', '', 'empty plate'],
     ['lib:rename', 'Rename build', '', 'name title'],
     ['lib:duplicate', 'Duplicate build'],
+    ['lib:keep', 'Save a version', '', 'snapshot history backup'],
+    ['lib:versions', 'Versions', '', 'history restore earlier'],
     ['lib:delete', 'Delete build', '', 'bin'],
     ['lib:trash', 'Open the trash', '', 'restore bin'],
     ['import', 'Open a file…', '', 'import ldraw ldr mpd project'],

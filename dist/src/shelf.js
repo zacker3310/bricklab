@@ -10,11 +10,12 @@ const NAME_LIMIT = 60,
 //   { kind: 'grid', paged }      the builds; `paged` where there are more of them than one page holds
 //   { kind: 'trash', paged }     the deleted ones
 //   { kind: 'new', cards }       what a new build can start from, so many of them
-//   { kind: 'page', buttons }    one build and what can be done with it
+//   { kind: 'page', buttons }    one build, or one version, and what can be done with it
+//   { kind: 'versions', paged, save }  the versions of a build, `save` where one can be saved there
 //   { kind: 'notice', buttons }  something to say or to ask
 // It answers boxes { x, y, w, h }: `frame`, `title`, `close`, `tabs`, and of the rest what the view has: `back`, `cards`,
-// `prev`, `next`, `gap` (the room between those two, or the whole of their row), `note`, `empty`, `file`, `info` and
-// `buttons`. A card is { x, y, w, h, picture, text } with what can be pressed of it: `open` and `more`, or `restore`.
+// `prev`, `next`, `gap` (the room between those two, or the whole of their row), `note`, `empty`, `save`, `file`, `info`
+// and `buttons`. A card is { x, y, w, h, picture, text } with what can be pressed of it: `open` and `more`, `restore`, or on a version `open`.
 // The controls of a card stand beside each other, never one on the other. What stays from view to view does not move.
 export function libraryLayout({ w, h, safe }, view) {
   const mw = Math.min(w - 24 - safe.l - safe.r, 720),
@@ -36,23 +37,24 @@ export function libraryLayout({ w, h, safe }, view) {
       buttons: [],
       wide,
     };
-  if (view.kind === 'page' || view.kind === 'notice') {
-    if (view.kind === 'page') {
-      at.back = { x: x + 12, y: y + 8, w: 72, h: TARGET };
-      at.title = { x: x + 96, y: y + 8, w: mw - 96 - 60, h: TARGET };
-    }
-    return view.kind === 'page' ? onePage(at, view.buttons, bottom) : notice(at, view.buttons, bottom);
+  if (view.kind === 'notice') return notice(at, view.buttons, bottom);
+  const versions = view.kind === 'versions';
+  if (view.kind === 'page' || versions) {
+    at.back = { x: x + 12, y: y + 8, w: 72, h: TARGET };
+    at.title = { x: x + 96, y: y + 8, w: mw - 96 - 60, h: TARGET };
+    if (!versions) return onePage(at, view.buttons, bottom);
+  } else {
+    // With no room for both, the tabs take the title's place.
+    const titled = !short || wide,
+      tabW = short ? (wide ? 92 : (inner - 40 - 2 * GAP) / 3) : (inner - 2 * GAP) / 3,
+      from = short ? at.close.x - GAP - 3 * tabW - 2 * GAP : left;
+    for (let i = 0; i < 3; i++)
+      at.tabs.push({ x: from + i * (tabW + GAP), y: y + (short ? 8 : 60), w: tabW, h: TARGET });
+    if (!titled) at.title = null;
+    else if (short) at.title.w = from - left - GAP;
   }
 
-  // With no room for both, the tabs take the title's place.
-  const titled = !short || wide,
-    tabW = short ? (wide ? 92 : (inner - 40 - 2 * GAP) / 3) : (inner - 2 * GAP) / 3,
-    from = short ? at.close.x - GAP - 3 * tabW - 2 * GAP : left;
-  for (let i = 0; i < 3; i++) at.tabs.push({ x: from + i * (tabW + GAP), y: y + (short ? 8 : 60), w: tabW, h: TARGET });
-  if (!titled) at.title = null;
-  else if (short) at.title.w = from - left - GAP;
-
-  let top = y + (short ? 60 : 116);
+  let top = y + (short || versions ? 60 : 116);
   if (view.kind === 'new') return newBuild(at, view.cards, left, top, inner, bottom);
 
   // The row at the foot: Back and More where there are pages, and between them what there is to say.
@@ -63,16 +65,17 @@ export function libraryLayout({ w, h, safe }, view) {
     at.next = { x: left + inner - 88, y: foot, w: 88, h: TARGET };
   }
   at.gap = { x: left + side, y: foot, w: inner - 2 * side, h: TARGET };
-  const trash = view.kind === 'trash';
-  if (trash) {
-    const emptyW = 112;
-    // Empty trash has a row of its own over the cards, unless the screen is too low for one.
+  const trash = view.kind === 'trash',
+    beside = trash ? 'empty' : versions && view.save ? 'save' : null;
+  if (beside) {
+    const bw = trash ? 112 : 132;
+    // Empty trash, or Save a version, has a row of its own over the cards, unless the screen is too low for one.
     if (short && wide) {
-      at.gap.w -= emptyW + GAP;
-      at.empty = { x: at.gap.x + at.gap.w + GAP, y: foot, w: emptyW, h: TARGET };
+      at.gap.w -= bw + GAP;
+      at[beside] = { x: at.gap.x + at.gap.w + GAP, y: foot, w: bw, h: TARGET };
     } else {
-      at.note = { x: left, y: top, w: inner - emptyW - GAP, h: TARGET };
-      at.empty = { x: left + inner - emptyW, y: top, w: emptyW, h: TARGET };
+      at.note = { x: left, y: top, w: inner - bw - GAP, h: TARGET };
+      at[beside] = { x: left + inner - bw, y: top, w: bw, h: TARGET };
       top += TARGET + GAP;
     }
   }
@@ -81,10 +84,10 @@ export function libraryLayout({ w, h, safe }, view) {
     cw = (inner - (cols - 1) * GAP) / cols,
     ch = room >= (wide ? 3 : 4) * (84 + GAP) - GAP ? 84 : 56,
     rows = Math.max(1, Math.floor((room + GAP) / (ch + GAP))),
-    act = trash ? 84 : TARGET,
+    act = trash ? 84 : versions ? 0 : TARGET,
     // A picture is 4 by 3. A deleted build on a narrow phone does without, or its name would have no room.
     ph = ch - 12,
-    pw = trash && cw < 300 ? 0 : Math.min((ph * 4) / 3, cw * 0.28);
+    pw = versions || (trash && cw < 300) ? 0 : Math.min((ph * 4) / 3, cw * 0.28);
   for (let i = 0; i < cols * rows; i++) {
     const cx = left + (i % cols) * (cw + GAP),
       cy = top + Math.floor(i / cols) * (ch + GAP),
@@ -93,6 +96,7 @@ export function libraryLayout({ w, h, safe }, view) {
     card.picture = pw ? { x: cx + 6, y: cy + 6, w: pw, h: ph } : null;
     card.text = { x: cx + pw + 14, y: cy, w: cw - pw - act - 28, h: ch };
     if (trash) card.restore = right;
+    else if (versions) card.open = { x: cx, y: cy, w: cw, h: ch };
     else {
       card.open = { x: cx, y: cy, w: cw - act - 12, h: ch };
       card.more = right;
@@ -175,6 +179,27 @@ export function whenText(time, now) {
   return dayText(time);
 }
 
+// The day and the time of something that was one of several that day, by this device's clock.
+export function momentText(time, now) {
+  const at = new Date(time);
+  if (Number.isNaN(at.getTime())) return '';
+  const two = (n) => String(n).padStart(2, '0'),
+    day = dayText(time),
+    before = new Date(now);
+  before.setDate(before.getDate() - 1);
+  const called = day === dayText(now) ? 'today' : day === dayText(before) ? 'yesterday' : day;
+  return `${called} ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+// Why a version was kept.
+export const whyText = (reason) =>
+  ({
+    opened: 'Before you started',
+    auto: 'While you worked',
+    manual: 'Saved by you',
+    'before-restore': 'Before a restore',
+    elsewhere: 'Changed in another tab',
+  })[reason] ?? 'Kept earlier';
+
 // A typed name as a build can have it, or null when nothing is left of it. The model and the library cut a name at the
 // same place, so it does not come back shorter.
 export function buildName(text) {
@@ -212,6 +237,9 @@ export function reasonText(code, { name = 'This build', reason = '' } = {}) {
     newer: `${name} was saved by a newer version of Bricklab. Update to open it.`,
     name: 'Give the build a name.',
     nothing: 'There is nothing here to keep yet.',
+    same: 'This version is the same as the build is now, so nothing was changed.',
+    'version-refused': `This version cannot be opened here: ${reason}. It is kept, unchanged.`,
+    'version-newer': 'This version was saved by a newer version of Bricklab. Update to open it.',
   };
   return words[code] ?? `That was not done. ${reason}`.trim();
 }

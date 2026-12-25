@@ -13,6 +13,7 @@ import { safeName } from './files.js';
 import { keeper } from './persist.js';
 import { toast } from './feedback.js';
 import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
+import { showRestored } from './versions.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -27,7 +28,7 @@ function foreign(items, allowed) {
 
 // --- The builds of My builds ---
 
-const ACTIONS = ['open', 'new', 'rename', 'duplicate', 'delete', 'restore'],
+const ACTIONS = ['open', 'new', 'rename', 'duplicate', 'delete', 'restore', 'save_version', 'restore_version'],
   STARTERS = ['blank', 'studio', 'tower'],
   WRONG_ID = 'Give the id of a build as text, as list_brick_builds has it.';
 const day = (time) => new Date(time).toISOString();
@@ -38,10 +39,17 @@ const reasonFor = (err, name) =>
 
 async function listBuilds(input) {
   const library = keeper.state,
-    { id } = input ?? {};
+    { id, versions_of: of } = input ?? {};
   try {
-    const wrong = foreign([input], ['id']) || (id !== undefined && !isId(id) ? WRONG_ID : null);
+    const wrong =
+      foreign([input], ['id', 'versions_of']) ||
+      ([id, of].some((one) => one !== undefined && !isId(one)) ? WRONG_ID : null) ||
+      (id !== undefined && of !== undefined ? 'Give id or versions_of, not both.' : null);
     if (wrong) return { refused: wrong };
+    if (of !== undefined)
+      return {
+        versions: (await keeper.versions(of)).map(({ time, ...about }) => ({ ...about, time: day(time) })),
+      };
     if (id !== undefined) {
       const { name, pieces, created, modified, doc } = await keeper.read(id);
       return {
@@ -64,16 +72,20 @@ async function listBuilds(input) {
     };
   } catch (err) {
     const refused = reasonFor(err);
-    return id === undefined ? { library, current: keeper.project, builds: [], trash: [], refused } : { refused };
+    return id === undefined && of === undefined
+      ? { library, current: keeper.project, builds: [], trash: [], refused }
+      : { refused };
   }
 }
 // Why an edit of the library would be refused, or null. It only reads.
 async function refusal(input) {
-  const { action, id, name, starter: kind } = input ?? {},
+  const { action, id, name, starter: kind, version, label } = input ?? {},
     named = name === undefined ? null : buildName(name);
   if (!ACTIONS.includes(action)) return `Supply an action: ${ACTIONS.join(', ')}.`;
-  const wrong = foreign([input], ['action', 'id', 'name', 'starter', 'dry_run']);
+  const wrong = foreign([input], ['action', 'id', 'name', 'starter', 'version', 'label', 'dry_run']);
   if (wrong) return wrong;
+  if (version !== undefined && action !== 'restore_version') return 'Only restore_version takes a version.';
+  if (label !== undefined && action !== 'save_version') return 'Only save_version takes a label.';
   if (name !== undefined && !['rename', 'new'].includes(action))
     return 'A name does not say which build is meant. Give its id, and a name only to rename or new.';
   if (kind !== undefined && action !== 'new') return 'Only a new build takes a starter.';
@@ -85,6 +97,8 @@ async function refusal(input) {
   if (['rename', 'new'].includes(action) && name?.trim().length > 60) return 'A name has 60 characters at most.';
   if (action === 'new')
     return kind === undefined || STARTERS.includes(kind) ? null : `Supply a starter: ${STARTERS.join(', ')}.`;
+  if (action === 'save_version') return refusedSave(id, label);
+  if (action === 'restore_version') return refusedRestore(id, version);
   const here = id === undefined || id === keeper.project;
   if (here && ['open', 'rename'].includes(action)) return null;
   if (!keeper.reachable) return reasonText('unavailable');
@@ -101,6 +115,25 @@ async function refusal(input) {
     return null;
   } catch (err) {
     return reasonText('refused', { name: found.name, reason: err.message });
+  }
+}
+function refusedSave(id, label) {
+  if (id !== undefined && id !== keeper.project)
+    return 'A version is saved of the build on the plate. Open the other one first.';
+  if (label !== undefined && !buildName(label)) return 'Give the version a label, as text, or none.';
+  if (label?.trim().length > 60) return 'A label has 60 characters at most.';
+  if (!keeper.reachable) return reasonText('unavailable');
+  return keeper.project || model.bricks.length ? null : reasonText('nothing');
+}
+async function refusedRestore(id, version) {
+  if (id !== undefined) return 'A version says which build it is of. Leave the id out.';
+  if (!isId(version)) return 'Give the id of a version as text, as list_brick_builds has it with versions_of.';
+  if (!keeper.reachable) return reasonText('unavailable');
+  try {
+    await keeper.mayRestore(version);
+    return null;
+  } catch (err) {
+    return reasonFor(err, 'This version');
   }
 }
 // Does it, and answers which build it was about.
@@ -140,6 +173,18 @@ const edits = {
     toast(`Restored ${displayName(back.name)}`);
     return back;
   },
+  async save_version(_, { label }) {
+    await onPlate();
+    const version = await keeper.saveVersion(label);
+    toast('Version saved');
+    return { ...(await pieces()), version: version.id };
+  },
+  async restore_version(_, { version }) {
+    const { time } = await keeper.version(version),
+      restored = await keeper.restoreVersion(version);
+    showRestored(restored, time);
+    return restored;
+  },
 };
 async function pieces(id = keeper.project) {
   if (id === keeper.project) return { id, name: model.name, pieces: model.bricks.length };
@@ -160,10 +205,10 @@ async function edit(input) {
     // An empty plate that is no project has nothing to open, and it is open.
     if (input.action === 'open' && (input.id ?? keeper.project) === null)
       return { ok: true, refused, build: await pieces() };
-    const { id, name, pieces: count } = await edits[input.action](input.id, input);
+    const { id, name, pieces: count, version } = await edits[input.action](input.id, input);
     if (state.modal === 'projects') refresh();
     hud.dirty = true;
-    return { ok: true, refused: null, build: { id, name, pieces: count } };
+    return { ok: true, refused: null, build: { id, name, pieces: count }, ...(version && { version }) };
   } catch (err) {
     console.warn('[Bricklab] The library was not changed', err);
     return { ok: false, refused: reasonFor(err, err.code === 'unsaved' ? model.name : undefined) };
@@ -404,15 +449,19 @@ export function registerTools() {
     register({
       name: 'list_brick_builds',
       description:
-        'List the builds in My builds, newest change first, and the trash. With the id of a build, read that one without opening it.',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
+        'List the builds in My builds, newest change first, and the trash. With the id of a build, read that one without opening it. With versions_of, the id of a build, list the versions kept of it, newest first.',
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string' }, versions_of: { type: 'string' } },
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
       execute: listBuilds,
     });
     register({
       name: 'edit_brick_library',
       description:
-        'Open, make, rename, duplicate or delete a build in My builds, or restore one from the trash. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
+        'Open, make, rename, duplicate or delete a build in My builds, or restore one from the trash. save_version keeps the build on the plate as a version, with an optional label. restore_version puts a version back as one undo step, opens its build first if it is not on the plate, and keeps what the build was as a version. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -420,6 +469,8 @@ export function registerTools() {
           id: { type: 'string' },
           name: { type: 'string', maxLength: 60 },
           starter: { type: 'string', enum: STARTERS },
+          version: { type: 'string' },
+          label: { type: 'string', maxLength: 60 },
           dry_run: { type: 'boolean' },
         },
         required: ['action'],
