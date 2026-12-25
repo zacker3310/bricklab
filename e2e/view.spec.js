@@ -671,26 +671,22 @@ for (const [renderer, name] of [
   }) => {
     await watchUploads(page);
     await openOn(studio, renderer, { project: wall(65) });
-    await studio.press('t');
-    await studio.press('f');
-    await quiet(studio);
+    await countMaps(studio);
     for (const xray of [false, true]) {
-      if (xray) {
-        await studio.press('x');
-        await quiet(studio);
-      }
+      if (xray) await studio.press('x');
       await command(studio, 'Turntable');
-      await turning(studio);
-      await studio.frames(5);
-      if (!xray) await countMaps(studio);
+      expect((await turning(studio)).view.xray).toBe(xray);
+      // The first map a studio draws is drawn once more when the camera first moves, which is now.
+      await studio.frames(4);
       await takeMaps(studio);
       await takeUploads(page);
-      await studio.frames(40);
+      // Without a graphics card a frame takes seconds, so not many.
+      await studio.frames(8);
       const { maps, frames } = await takeMaps(studio);
-      expect(frames, 'frames drawn').toBeGreaterThan(5);
+      expect(frames, 'frames drawn').toBeGreaterThan(3);
       expect(maps, 'maps drawn').toBe(0);
       expect(total(await takeUploads(page), 'vertex'), 'vertex bytes').toBe(0);
       await studio.press('Escape');
-      await stopped(studio);
+      await studio.until((d) => !d.view.turntable, 'the turntable to stop');
     }
   });
