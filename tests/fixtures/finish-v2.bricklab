@@ -1,0 +1,90 @@
+{
+  "format": "bricklab",
+  "version": 2,
+  "name": "Clear and metallic",
+  "bricks": [
+    {
+      "id": "pane-01",
+      "part": "b12",
+      "x": -8,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#397bd6",
+      "finish": "transparent"
+    },
+    {
+      "id": "pipe-01",
+      "part": "r11",
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "pipe"
+    },
+    {
+      "id": "pipe-02",
+      "part": "r11",
+      "x": 4,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "pipe",
+      "finish": "metallic"
+    },
+    {
+      "id": "panes/1/0",
+      "part": "b12",
+      "x": -8,
+      "y": 0,
+      "z": 2,
+      "r": 0,
+      "color": "#397bd6",
+      "feature": "panes",
+      "finish": "transparent"
+    },
+    {
+      "id": "panes/2/0",
+      "part": "b12",
+      "x": -8,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#397bd6",
+      "feature": "panes",
+      "finish": "transparent"
+    },
+    {
+      "id": "panes/3/0",
+      "part": "b12",
+      "x": -8,
+      "y": 0,
+      "z": 6,
+      "r": 0,
+      "color": "#397bd6",
+      "feature": "panes",
+      "finish": "transparent"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "pipe",
+      "name": "Pipe"
+    }
+  ],
+  "features": [
+    {
+      "id": "panes",
+      "name": "Panes",
+      "sources": [
+        "pane-01"
+      ],
+      "count": "4",
+      "x": "0",
+      "y": "0",
+      "z": "2"
+    }
+  ]
+}

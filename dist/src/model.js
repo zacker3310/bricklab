@@ -1,5 +1,6 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
+import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
 import { compile, facing, fall, grips, ground, overlap, side as between, standing, studClash, touch } from './shape.js';
 export { PARTS, COLORS, GROUPS };
 // What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
@@ -54,6 +55,13 @@ export function bounds(b) {
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
 // A piece is held when a chain of grips and resting contacts reaches the baseplate; anything else falls.
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
+export const LOCKED = 'This piece is locked. Unlock it first.';
+export const FOREIGN_LOCK = 'This file keeps something else under "locked" on a piece, so it cannot be locked here';
+export const FOREIGN_FINISH =
+  'This file keeps something else under "finish" on a piece, so its finish cannot be changed here';
+// How many saved views a build keeps, and why one cannot be saved in a file with something unreadable under their name.
+export const VIEW_LIMIT = 24;
+export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
 // No two parts of today can say this to each other: under every cell of each of them is a socket.
@@ -503,6 +511,68 @@ function without(o, key) {
   const { [key]: gone, ...rest } = o;
   return Object.freeze(rest);
 }
+// The fields of a piece that it need not have. `says` are the values an edit may store. `none` are those that say the same as
+// no field at all, and an edit that asks for one of them takes the field away. A file may hold any other value there:
+// it is carried as it is, says nothing here, and no edit writes over it, which is what `foreign` tells whoever tries.
+const none = (key, v) => v === undefined || OPTIONAL[key].none.includes(v);
+const OPTIONAL = {
+  locked: { says: [true], none: [false], foreign: FOREIGN_LOCK },
+  finish: { says: ['transparent', 'metallic'], none: ['solid'], foreign: FOREIGN_FINISH },
+};
+const OPTIONS = Object.keys(OPTIONAL);
+// How a piece is finished, 'transparent' or 'metallic', or undefined for a solid one. Whatever counts, copies or draws
+// pieces asks this and not the field, which may hold a word of another studio.
+export const finishOf = (b) =>
+  b.finish !== undefined && OPTIONAL.finish.says.includes(b.finish) ? b.finish : undefined;
+// Why a piece does not take a patch, or null. A locked one takes nothing but its unlocking.
+function barred(b, patch) {
+  if (b.locked === true && Object.keys(patch).some((key) => key !== 'locked')) return LOCKED;
+  for (const key of OPTIONS) {
+    if (!(key in patch) || Object.is(patch[key], b[key])) continue;
+    const { says, foreign } = OPTIONAL[key],
+      known = (v) => none(key, v) || says.includes(v);
+    if (!known(patch[key])) return 'Invalid brick';
+    if (!known(b[key])) return foreign;
+  }
+  return null;
+}
+// A piece as a patch leaves it, which barred() has let through.
+function edited(b, patch) {
+  if (!OPTIONS.some((key) => key in patch)) return patched(b, patch);
+  const rest = { ...patch },
+    gone = OPTIONS.filter((key) => key in rest && none(key, rest[key]));
+  for (const key of gone) delete rest[key];
+  return gone.filter((key) => !none(key, b[key])).reduce(without, patched(b, rest));
+}
+// A pattern's copy as it was, made again as `c`. It takes the finish of its source, and loses it when the source has
+// none. A finish that this studio does not know is not the pattern's, so it stays.
+function remade(was, c) {
+  if (was.finish === undefined || none('finish', was.finish)) return patched(was, c);
+  if (!finishOf(was)) return patched(was, without(c, 'finish'));
+  return c.finish ? patched(was, c) : without(patched(was, c), 'finish');
+}
+// A piece without the fields that say the same as no field at all.
+const plain = (b) => OPTIONS.filter((key) => key in b && none(key, b[key])).reduce(without, b);
+// The optional and unknown fields of a piece that is being added, or null when it says something no edit may store.
+function brought(raw) {
+  const { id, part, x, y, z, r, color, assembly, feature, ...own } = raw;
+  for (const key of Object.keys(own)) if (own[key] === undefined) delete own[key];
+  for (const key of OPTIONS) {
+    if (!(key in own)) continue;
+    if (none(key, own[key])) delete own[key];
+    else if (!OPTIONAL[key].says.includes(own[key])) return null;
+  }
+  return own;
+}
+// The ids of the pieces no edit may touch: the locked ones, and the copies a pattern makes of them. A copy has no lock of
+// its own. The end of its id says which of the pattern's sources it is made from.
+export function lockedIds({ bricks, features }) {
+  const out = new Set(bricks.filter((b) => b.locked === true).map((b) => b.id));
+  if (!out.size || !features.length) return out;
+  const sources = new Map(features.map((f) => [f.id, f.sources]));
+  for (const b of bricks) if (out.has(sources.get(b.feature)?.[b.id.split('/').at(-1)])) out.add(b.id);
+  return out;
+}
 // A pattern holds a list, and a field this version does not know can hold anything, lists and objects inside each other
 // included. What is known to be frozen all the way down is in here, so it is looked at once and not at every edit.
 const FROZEN = new WeakSet();
@@ -574,6 +644,49 @@ function sameAll(a, b) {
   for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
   return true;
 }
+// What a build holds besides its pieces, its name and the gravity it stands in, in the order a file has it. This is the
+// one list of it: a new build, an opened one, a snapshot, what undo puts back, what tells an edit from no edit and what a
+// file says all go by it, so nothing in it can stay behind from one build to the next or change without an undo step.
+//   start   what a build has of it before anybody edits it
+//   keep    what a snapshot holds of a value: something nobody can write to
+//   lend    what the model gets when a snapshot is put back: the lists and the unknown fields are its own to write to
+//   same    whether two values read the same in a file
+//   write   what a file says of it, sharing nothing a caller could write to, or undefined for no mention at all
+//   raises  whether a file that has it is one a version 1 studio cannot read
+const LIST = {
+  start: () => [],
+  keep: (list) => list.map(kept),
+  lend: (list) => [...list],
+  same: sameAll,
+  write: (list) => (list.length ? list.map((o) => ({ ...o })) : undefined),
+};
+const HOLDS = Object.entries({
+  // The fields of the file that this version does not know. serialize() writes them itself, last and each under
+  // its own name.
+  extra: { start: () => ({}), keep: kept, lend: (o) => ({ ...o }), same, write: () => undefined },
+  assemblies: { ...LIST, raises: true },
+  parameters: { ...LIST, raises: true },
+  features: {
+    ...LIST,
+    raises: true,
+    write: (list) => (list.length ? list.map((f) => ({ ...f, sources: [...f.sources] })) : undefined),
+  },
+  cameras: LIST,
+  // The builder's own order of the steps, or null for the automatic one. It is written as it is held. Tidying what it
+  // names is for an edit of the steps, or opening a file and saving it could cut something out of it.
+  instructions: {
+    start: () => null,
+    keep: (o) => o && kept(o),
+    lend: (o) => o,
+    same,
+    write: (o) => (o ? copied(o) : undefined),
+  },
+});
+function ofEach(make) {
+  const out = {};
+  for (const [key, how] of HOLDS) out[key] = make(how, key);
+  return out;
+}
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
 const RESTED = new WeakSet();
 export class Model {
@@ -585,10 +698,10 @@ export class Model {
     this.revision = 0;
     this.fallen = 0;
     this.gravity = gravity;
-    this.assemblies = [];
-    this.parameters = [];
-    this.features = [];
-    this.extra = {};
+    Object.assign(
+      this,
+      ofEach((how) => how.start()),
+    );
     // Which build is on the plate: an object that belongs to whoever opened the build. It is carried as it is, never
     // looked into and never written to, and it is no part of the document.
     this.build = {};
@@ -617,7 +730,7 @@ export class Model {
   }
   // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on, and which
   // build is on the plate, so undoing an opening brings back the build and which one it is together.
-  // A snapshot copies the four lists and shares what is in them, which nothing can write to: what the model makes is
+  // A snapshot copies the lists and shares what is in them, which nothing can write to: what the model makes is
   // frozen. So the steps kept for undo hold one object for each piece an edit did not touch, however many steps there
   // are. A piece, group, parameter or pattern that a caller put in a list itself and can still write to is copied, as
   // every one of them was before, so writing to it later changes neither a step kept for undo nor what a failed edit
@@ -634,23 +747,20 @@ export class Model {
       build: this.build,
       name: this.name,
       gravity: this.gravity,
-      extra: kept(this.extra),
-      assemblies: this.assemblies.map(kept),
-      parameters: this.parameters.map(kept),
-      features: this.features.map(kept),
+      ...ofEach((how, key) => how.keep(this[key])),
       bricks,
     };
   }
   // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
-  // and replaces entries of it in place, and so may a function given to transaction() with any of the four lists and the
+  // and replaces entries of it in place, and so may a function given to transaction() with any of the lists and the
   // fields this version does not know, so it takes copies and the snapshot's own stay as they were taken.
   restore(state) {
-    Object.assign(this, state);
-    this.extra = { ...state.extra };
+    Object.assign(
+      this,
+      state,
+      ofEach((how, key) => how.lend(state[key])),
+    );
     this.bricks = [...state.bricks];
-    this.assemblies = [...state.assemblies];
-    this.parameters = [...state.parameters];
-    this.features = [...state.features];
     this.resting = RESTED.has(state.bricks) ? state.bricks : null;
     this.seen = state.bricks;
   }
@@ -660,7 +770,7 @@ export class Model {
   emit(before = this) {
     this.revision++;
     const left = before.build === this.build ? undefined : Object.freeze(before);
-    if (left) for (const list of [left.bricks, left.assemblies, left.parameters, left.features]) Object.freeze(list);
+    if (left) for (const key of ['bricks', ...HOLDS.map(([key]) => key)]) Object.freeze(left[key]);
     for (const fn of this.listeners) fn(left);
   }
   get undoLabel() {
@@ -737,10 +847,7 @@ export class Model {
       old.name === this.name &&
       old.gravity === this.gravity &&
       sameAll(old.bricks, this.bricks) &&
-      sameAll(old.assemblies, this.assemblies) &&
-      sameAll(old.parameters, this.parameters) &&
-      sameAll(old.features, this.features) &&
-      same(old.extra, this.extra)
+      HOLDS.every(([key, how]) => how.same(old[key], this[key]))
     )
       return false;
     const now = performance.now();
@@ -918,10 +1025,10 @@ export class Model {
   }
   add(b) {
     if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
-    const err = this.valid(b);
+    const err = this.valid(b) || (OPTIONS.some((key) => key in b) && !brought(b) ? 'Invalid brick' : null);
     if (err) return err;
     const id = crypto.randomUUID(),
-      piece = deepFrozen({ ...b, id }),
+      piece = deepFrozen(plain({ ...b, id })),
       index = this.tracked(),
       // valid() has just found the piece held, so a build that rested still does with the piece in it.
       rested = this.gravity && this.rests();
@@ -946,7 +1053,17 @@ export class Model {
   // Works out what a batch would leave behind, or why it can't happen. The batch is judged as a whole against the finished
   // result, so a group can move into the space it is leaving. A dry run (`dry`) only needs to know whether it can happen, so
   // it does not find out what would fall.
-  plan({ add = [], update = [], remove = [], parameters = this.parameters, features = this.features }, dry = false) {
+  plan(
+    {
+      add = [],
+      update = [],
+      remove = [],
+      parameters = this.parameters,
+      features = this.features,
+      cameras = this.cameras,
+    },
+    dry = false,
+  ) {
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
       byId = this.byId().map;
@@ -961,6 +1078,22 @@ export class Model {
       patches.delete(id);
       gone.delete(id);
     }
+    for (const [id, patch] of patches) {
+      const error = barred(byId.get(id), patch);
+      if (error) return { error };
+    }
+    for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
+    if (cameras !== this.cameras) {
+      const { cameras: had } = this.extra;
+      if ('cameras' in this.extra && !(Array.isArray(had) && !had.length)) return { error: FOREIGN_VIEWS };
+      // A view that is new gets its id here.
+      if (Array.isArray(cameras))
+        cameras = cameras.map((c) =>
+          plainObject(c) ? deepFrozen({ ...c, id: c.id === undefined ? crypto.randomUUID() : c.id }) : c,
+        );
+      const error = camerasProblem(cameras);
+      if (error) return { error };
+    }
     const size = this.bricks.reduce((n, b) => n + (gone.has(b.id) ? 0 : 1), 0) + add.length;
     if (add.length && size > LIMIT) return { error: LIMIT_REACHED };
     const after = [],
@@ -969,13 +1102,15 @@ export class Model {
       if (gone.has(b.id)) continue;
       const patch = patches.get(b.id);
       if (patch) {
-        const next = patched(b, patch);
+        const next = edited(b, patch);
         after.push(next);
         changed.push(next);
       } else after.push(b);
     }
-    const added = add.map((raw) =>
-      Object.freeze({
+    const own = add.map(brought);
+    if (own.includes(null)) return { error: 'Invalid brick' };
+    const added = add.map((raw, i) => {
+      const b = {
         part: raw.part,
         x: raw.x,
         y: raw.y,
@@ -983,8 +1118,9 @@ export class Model {
         r: raw.r,
         color: raw.color,
         id: crypto.randomUUID(),
-      }),
-    );
+      };
+      return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
+    });
     after.push(...added);
     changed.push(...added);
     // Patterns rebuild from their sources' final state, and every copy is judged like any other changed piece.
@@ -1022,7 +1158,7 @@ export class Model {
           continue;
         }
         total += copies.length;
-        for (const c of copies) made.set(c.id, old.has(c.id) ? patched(old.get(c.id), c) : Object.freeze(c));
+        for (const c of copies) made.set(c.id, old.has(c.id) ? remade(old.get(c.id), c) : Object.freeze(c));
       }
       // Copies that still exist keep their place in the list, so regenerating to the same result is byte-identical.
       finished = [];
@@ -1072,7 +1208,7 @@ export class Model {
       rests = holding.size === finished.length && finished.every(Object.isFrozen);
     }
     if (found && changed.some((b) => found.loose.has(b))) return { error: UNHELD };
-    return { after: finished, added, features: nextFeatures, parameters, rests, found };
+    return { after: finished, added, features: nextFeatures, parameters, cameras, rests, found };
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
@@ -1086,6 +1222,9 @@ export class Model {
         this.bricks = plan.after;
         this.features = plan.features;
         this.parameters = plan.parameters;
+        this.cameras = plan.cameras;
+        // An empty list that a file came with makes way for what is saved under its name.
+        if (plan.cameras.length) delete this.extra.cameras;
         if (ops.assemblies) this.assemblies = ops.assemblies;
         if (plan.rests) this.resting = [...this.bricks];
       },
@@ -1103,8 +1242,10 @@ export class Model {
     const b = this.piece(id);
     if (!b) return 'Choose a brick first';
     if (b.feature) return COPY_LOCKED;
+    const bar = barred(b, patch);
+    if (bar) return bar;
     if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = patched(b, patch),
+    const next = edited(b, patch),
       cells = sameSpot(b, next) ? null : this.restingCells();
     let err = cells ? this.fits(next, id) : this.valid(next, id),
       found = null;
@@ -1130,9 +1271,11 @@ export class Model {
     );
     return null;
   }
+  // Says why not only when the piece is locked. One that is not there or is a pattern's copy is left alone without a word.
   remove(id) {
     const b = this.piece(id);
     if (!b || b.feature) return;
+    if (b.locked === true) return LOCKED;
     if (this.features.length) {
       this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`);
       return;
@@ -1160,26 +1303,30 @@ export class Model {
     this.transaction(() => (this.gravity = on), on ? 'Gravity on' : 'Gravity off');
   }
   undo() {
-    if (!this.past.length) return false;
-    const { label, state } = this.past.pop(),
-      before = this.snapshot();
-    this.future.push({ label, state: before });
-    this.restore(state);
-    this.coalesceKey = null;
-    this.fallen = 0;
-    this.emit(before);
-    return true;
+    return this.go(-1) !== 0;
   }
   redo() {
-    if (!this.future.length) return false;
-    const { label, state } = this.future.pop(),
-      before = this.snapshot();
-    this.past.push({ label, state: before });
+    return this.go(1) !== 0;
+  }
+  // Walks n steps through history, back when n is negative, as one change: whoever listens hears of it once. It goes as
+  // far as there are steps, and returns how many it made, with the same sign.
+  go(n) {
+    const back = n < 0,
+      [from, to] = back ? [this.past, this.future] : [this.future, this.past],
+      steps = Math.min(Math.abs(Math.trunc(n)), from.length);
+    if (!steps) return 0;
+    const before = this.snapshot();
+    let state = before;
+    for (let i = 0; i < steps; i++) {
+      const step = from.pop();
+      to.push({ label: step.label, state });
+      ({ state } = step);
+    }
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
     this.emit(before);
-    return true;
+    return back ? -steps : steps;
   }
   // Puts a document in place of the one on the plate, as one undo step with this label, and returns whether anything
   // changed. `build` is the object that says which build the document is; left out, the build on the plate stays the one
@@ -1192,9 +1339,24 @@ export class Model {
       this.supportAsked += clean.bricks.length;
     }
     return this.transaction(() => {
-      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean, { build });
+      Object.assign(
+        this,
+        ofEach((how) => how.start()),
+        clean,
+        { build },
+      );
       if (this.gravity) this.resting = [...this.bricks];
     }, label);
+  }
+  // Stores the builder's own order of the steps, as editSteps() in step-plan.js gives it, or goes back to the automatic
+  // one with null. What else the file says beside the steps stays. Holding a text to its limits is for whoever made it.
+  setInstructions(next, label = 'Edit steps', coalesce = null) {
+    if ('instructions' in this.extra) return FOREIGN_STEPS;
+    if (next && foreignSteps(next)) return 'That is not a list of steps';
+    const raw = { ...this.instructions, steps: [], ...next },
+      steps = raw.steps.length || Object.keys(raw).length > 1 ? validInstructions(raw, this.bricks) : null;
+    this.transaction(() => (this.instructions = steps && deepFrozen(steps)), label, coalesce);
+    return null;
   }
   // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
   setParameters(list, label = 'Change parameters') {
@@ -1288,13 +1450,14 @@ export class Model {
   serialize(state = this) {
     const out = {
       format: 'bricklab',
-      version: state.assemblies.length || state.parameters.length || state.features.length ? 2 : 1,
+      version: HOLDS.some(([key, how]) => how.raises && state[key].length) ? 2 : 1,
       name: state.name,
       bricks: state.bricks.map((b) => ({ ...b })),
     };
-    if (state.assemblies.length) out.assemblies = state.assemblies.map((a) => ({ ...a }));
-    if (state.parameters.length) out.parameters = state.parameters.map((p) => ({ ...p }));
-    if (state.features.length) out.features = state.features.map((f) => ({ ...f, sources: [...f.sources] }));
+    for (const [key, how] of HOLDS) {
+      const value = how.write(state[key]);
+      if (value !== undefined) out[key] = value;
+    }
     return { ...out, ...state.extra };
   }
 }
@@ -1305,6 +1468,8 @@ function describe(b, patch) {
   if (differs('x') || differs('z')) return `Move ${name}`;
   if (differs('r')) return `Rotate ${name}`;
   if (differs('y')) return `${patch.y > b.y ? 'Raise' : 'Lower'} ${name}`;
+  if (differs('finish')) return `Change the finish of ${name}`;
+  if (differs('locked')) return `${patch.locked ? 'Lock' : 'Unlock'} ${name}`;
   return `Edit ${name}`;
 }
 // Gravity can put pattern pieces somewhere their pattern wouldn't. Those patterns dissolve, keeping the pieces where they landed; otherwise every later edit would regenerate into a collision.
@@ -1384,6 +1549,27 @@ function validAssemblies(raw) {
   }
   return out;
 }
+// Why a list of saved views is not one this studio can read or save, or null. A view is where the camera stands and what
+// it looks at, in studs from the middle of the plate, under a name.
+export function camerasProblem(raw) {
+  if (!Array.isArray(raw)) return 'Invalid saved view list';
+  if (raw.length > VIEW_LIMIT) return `A build keeps up to ${VIEW_LIMIT} saved views`;
+  const ids = new Set(),
+    point = (p) => Array.isArray(p) && p.length === 3 && p.every((n) => Number.isFinite(n) && Math.abs(n) <= 1000);
+  for (const c of raw) {
+    if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'Invalid saved view';
+    if (typeof c.id !== 'string' || !c.id || ids.has(c.id)) return 'Invalid or duplicate saved view ID';
+    ids.add(c.id);
+    if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 60)
+      return 'A saved view needs a name of up to 60 characters';
+    if (!point(c.position) || !point(c.target)) return 'A saved view has an invalid position';
+    if (Math.hypot(...c.position.map((n, i) => n - c.target[i])) <= 0.001)
+      return 'A saved view has to look at something';
+    if (c.projection !== undefined && !['perspective', 'orthographic'].includes(c.projection))
+      return 'A saved view has an unknown projection';
+  }
+  return null;
+}
 // The file versions this studio opens.
 export const FILE_VERSIONS = [1, 2];
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
@@ -1428,6 +1614,16 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
   const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN.has(k)));
+  // What is under a later name is taken when it can be read. Otherwise it stays with the unknown fields as it is, and so
+  // does an empty list, which the studio does not write itself.
+  if (extra.cameras?.length && !camerasProblem(extra.cameras)) {
+    out.cameras = extra.cameras.map((c) => deepFrozen({ ...c }));
+    delete extra.cameras;
+  }
+  if (extra.instructions && !foreignSteps(extra.instructions)) {
+    out.instructions = deepFrozen({ ...extra.instructions });
+    delete extra.instructions;
+  }
   if (Object.keys(extra).length) out.extra = { ...deepFrozen(extra) };
   return out;
 }

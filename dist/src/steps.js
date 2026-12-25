@@ -1,4 +1,4 @@
-import { columns, contacts } from './model.js';
+import { columns, contacts, finishOf } from './model.js';
 // Instruction steps from how the build holds together, not from arbitrary batches. A piece is ready once something placed
 // holds it and everything it sits on is down; each step takes the lowest ready pieces, alike ones first, up to a handful.
 // When nothing qualifies (a piece that hangs from what it also carries, or one that floats) the rule relaxes, then gives up
@@ -8,10 +8,12 @@ import { columns, contacts } from './model.js';
 // the pieces that can go next wait in queues kept in rank order, so the work grows with the build and its contacts and
 // not with the build times the number of its steps.
 const MAX = 8,
-  rank = (a, b) =>
+  // Finishes are compared only in a build that has one, so the sort looks no more often at the pieces of any other.
+  ranking = (finishes) => (a, b) =>
     a.y - b.y ||
     a.part.localeCompare(b.part) ||
     a.color.localeCompare(b.color) ||
+    (finishes && (finishOf(a) ?? '').localeCompare(finishOf(b) ?? '')) ||
     a.x - b.x ||
     a.z - b.z ||
     a.id.localeCompare(b.id);
@@ -44,15 +46,18 @@ function take(queue) {
   queue[i] = n;
   return first;
 }
-// The parts to pick for a step: one entry for each part and colour among its pieces, in the order they come, and how
+// What pieces are counted under, and the entry that counts them. Only a piece with a finish has one in its entry.
+const keyOf = (b) => (finishOf(b) ? `${b.finish} ` : '') + b.part + b.color,
+  entryOf = (b) => ({ part: b.part, color: b.color, ...(finishOf(b) && { finish: b.finish }), qty: 0 });
+// The parts to pick for a step: one entry for each part, colour and finish among its pieces, in the order they come, and how
 // many. buildSteps counts them in a loop of its own that says the same. Called there once a step, this would now and
 // then not be seen by the count of work in tests/steps-growth.test.js, because an engine may build a short function
 // into the one that calls it.
 export function tally(pieces) {
   const parts = new Map();
   for (const b of pieces) {
-    const k = b.part + b.color;
-    if (!parts.has(k)) parts.set(k, { part: b.part, color: b.color, qty: 0 });
+    const k = keyOf(b);
+    if (!parts.has(k)) parts.set(k, entryOf(b));
     parts.get(k).qty++;
   }
   return [...parts.values()];
@@ -61,7 +66,7 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
   const index = columns(bricks),
     links = new Map(bricks.map((b) => [b, contacts(b, index)])),
     // Each piece once, in rank order. From here on a piece is its place in this list, and a lower place ranks first.
-    order = [...new Set([...bricks].sort(rank))],
+    order = [...new Set([...bricks].sort(ranking(bricks.some(finishOf))))],
     place = new Map(order.map((b, i) => [b, i])),
     // What placing a piece changes for others: `holds` lists the pieces it can hold, `carries` those sitting on it.
     holds = order.map(() => []),
@@ -76,7 +81,7 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
     for (const o of below) carries[place.get(o)].push(i);
     for (const o of [...below, ...beside, ...gripAbove.keys()]) holds[place.get(o)].push(i);
   });
-  // Pieces are alike when their part is the same and their colour is the same, by ===. `kind` is a number for each
+  // Pieces are alike when their part, their colour and their finish are the same, by ===. `kind` is a number for each
   // such pair. The pairs are kept in Maps, which differ from === on one value: NaN is equal to nothing, itself
   // included, so a piece in that colour is a kind of its own.
   const pairs = new Map();
@@ -84,9 +89,10 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
   const kind = order.map((b) => {
     if (Number.isNaN(b.color)) return kinds++;
     if (!pairs.has(b.part)) pairs.set(b.part, new Map());
-    const colours = pairs.get(b.part);
-    if (!colours.has(b.color)) colours.set(b.color, kinds++);
-    return colours.get(b.color);
+    const colours = pairs.get(b.part),
+      look = finishOf(b) ? `${b.finish} ${b.color}` : b.color;
+    if (!colours.has(look)) colours.set(look, kinds++);
+    return colours.get(look);
   });
   // The places of pieces that can go next wait in queues, lowest first: `all` of them in one, and the same places
   // again in one for each kind, where the pieces like the first of a step are found. `ready` has the pieces that are
@@ -150,8 +156,8 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
       }
     for (const i of chosen) {
       const b = order[i],
-        k = b.part + b.color;
-      if (!parts.has(k)) parts.set(k, { part: b.part, color: b.color, qty: 0 });
+        k = keyOf(b);
+      if (!parts.has(k)) parts.set(k, entryOf(b));
       parts.get(k).qty++;
     }
     // A piece holds the pieces sitting on it, so they are held by the time the last piece under them counts down.
