@@ -87,9 +87,13 @@ export function bindKeyboard() {
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     if (e.key === 'Tab') {
       e.preventDefault();
-      if (!e.shiftKey && tabGoesRound() && nextUnderPointer()) {
+      if (!e.shiftKey && tabGoesRound()) {
+        // The build may have changed since the pointer moved.
         updatePreview();
-        return;
+        if (nextUnderPointer()) {
+          updatePreview();
+          return;
+        }
       }
       // The key before this one may have changed the list and not been drawn yet.
       hud.draw();

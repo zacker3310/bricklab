@@ -8,7 +8,7 @@ import { armed } from '../wheel.js';
 import { SIZE } from '../model.js';
 import { pivotAt } from '../cad.js';
 import { askFields } from '../commands.js';
-import { arrange, listWindow, unitsOf } from '../outline.js';
+import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
 import { rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
 import { model, state, hud, world } from './stage.js';
@@ -42,6 +42,8 @@ export function editAction(id, { add = false } = {}) {
 }
 // Puts a tool in wait for a press. The tools work on the Move tool's selection, so it is taken up first.
 function arm(id) {
+  // In Steps a press does nothing, so there is none to wait for.
+  closeSteps();
   if (state.tool !== 'transform') action('tool:transform');
   closeWheel();
   carry(null);
@@ -222,10 +224,11 @@ function startRegroup() {
 function regroup(to) {
   const { groups, pieces, copies } = units();
   if (!groups.length && !pieces.length) {
-    if (copies.length) toast('Copies of a pattern go where their source goes');
+    if (copies.length) toast('Copies of a pattern cannot be in a group');
     return;
   }
-  const n = state.sel.length,
+  // A group takes its hidden pieces along, and a pattern leaves its copies behind.
+  const n = pieces.length + piecesIn(model, groups).length,
     name = model.assemblies.find((a) => a.id === to)?.name,
     label = name === undefined ? `Move ${plural(n)} out of groups` : `Move ${plural(n)} to ${name}`,
     { revision } = model,
@@ -239,7 +242,10 @@ function regroup(to) {
   state.picked = groups;
   stopSticky();
   if (model.revision === revision) toast('They are there already');
-  else toast(`${plural(n)} moved ${name === undefined ? 'out of groups' : `to ${displayName(name)}`}`, 'undo');
+  else {
+    const left = copies.length ? '. Copies of a pattern stay out of groups.' : '';
+    toast(`${plural(n)} moved ${name === undefined ? 'out of groups' : `to ${displayName(name)}`}${left}`, 'undo');
+  }
 }
 
 // How the list glides on after a finger has let go of it, or null.

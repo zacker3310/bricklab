@@ -5,7 +5,7 @@
 import { diagnose } from '../check.js';
 import { createChecker } from '../checker.js';
 import { missingParts } from '../exchange.js';
-import { model, settings, state, hud } from './stage.js';
+import { model, session, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
@@ -13,6 +13,7 @@ import { closeSteps } from './steps-view.js';
 import { ignoreId } from './aim.js';
 import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
+import { updatePreview } from './build-tool.js';
 import { forgetEdits } from './edit-actions.js';
 
 let saveTimer;
@@ -49,6 +50,8 @@ export function watchModel() {
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
     showSelection();
+    // The spot that Tab went on to belonged to the build as it was.
+    if (session.pick) updatePreview();
     clearTimeout(checkTimer);
     checkTimer = setTimeout(checkSoon, 500);
     hud.dirty = true;
