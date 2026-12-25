@@ -11,7 +11,7 @@ import { test, offScreen, smallTargets } from './support/phone.js';
 import { labels } from './support/visual.js';
 import { build, earlierBuilds, everything, recordOf, namesIn } from './support/shelf.js';
 import { fillDisk, press, openShelf, until } from './support/shelf.js';
-import { SHOTS, address, clipboard, fragment, heldBy, paste, refuseClipboard } from './support/links.js';
+import { SHOTS, address, clipboard, fragment, heldBy, paste, refuseClipboard, stepAside } from './support/links.js';
 import { shareSheet, shared } from './support/links.js';
 
 const phone = { hasTouch: true, isMobile: true };
@@ -182,7 +182,7 @@ test('2: a link opened at the start of a visit is a build of its own, once, and 
   page,
 }) => {
   const [castle, house] = await earlierBuilds(page, [CASTLE, HOUSE]);
-  await page.goto('./src/model.js');
+  await stepAside(page);
   const before = await everything(page),
     fort = build('Fort', 3);
   await visit(studio, await fragment(fort));
@@ -266,7 +266,7 @@ test('4: a link of a newer studio stays in the address, by its spelling and by t
     await studio.click('lib:back');
     await studio.until((d) => d.modal === null, 'the notice to go');
     expect(await address(page)).toBe(link);
-    await page.goto('./src/model.js');
+    await stepAside(page);
   }
   await studio.open();
   await context.setOffline(true);
@@ -417,7 +417,7 @@ test('2: on a full device nothing is opened, the plate stays, and the link waits
 test('2: a library that never answers is waited for two seconds, and then the link asks', async ({ studio, page }) => {
   await hangLibrary(page);
   await studio.open({ project: HOUSE });
-  await studio.page.goto('./src/model.js');
+  await stepAside(page);
   await visit(studio, await fragment(CASTLE));
   await studio.until((d) => d.zones.some((z) => z.id === 'lib:openlink'), 'the question');
   expect((await studio.diag()).project).toEqual(HOUSE);
