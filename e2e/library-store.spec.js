@@ -802,6 +802,49 @@ test('a connection the browser itself closed is opened again for the next call',
   expect(result).toEqual({ pieces: 3, refused: ['storage', 'storage'], saved: 4, opened: 3 });
 });
 
+test('a call under way when the browser closes the connection is refused, and the next one is answered', async ({
+  studio: { page },
+}) => {
+  await openPage(page);
+  const result = await page.evaluate(async () => {
+    const { openStore, build, outcome, library } = window.kit;
+    const lib = library(await openStore());
+    const { id } = await lib.create({ doc: build('Kept', 3) });
+    // Chromium can close a connection and tell what was under way on it nothing at all: neither how it ended nor that
+    // it was abandoned. Seen with its own "Force close" in a queue of saves. Here it is done by hand to the next
+    // transaction of the kind asked for, and `lost` is told the connection.
+    const real = IDBDatabase.prototype.transaction;
+    const silence = (mode) =>
+      new Promise((lost) => {
+        IDBDatabase.prototype.transaction = function (...asked) {
+          const transaction = real.apply(this, asked);
+          if (asked[1] !== mode) return transaction;
+          IDBDatabase.prototype.transaction = real;
+          const hush = (event) => event.stopImmediatePropagation();
+          for (const name of ['complete', 'abort', 'error', 'success']) transaction.addEventListener(name, hush, true);
+          if (mode === 'readwrite') transaction.commit = () => transaction.abort();
+          setTimeout(() => lost(this));
+          return transaction;
+        };
+      });
+    const during = async (mode, call) => {
+      const under = silence(mode),
+        answer = outcome(call),
+        connection = await under;
+      connection.close();
+      connection.dispatchEvent(new Event('close'));
+      return Promise.race([answer, new Promise((resolve) => setTimeout(() => resolve('never answered'), 3000))]);
+    };
+    const saved = await during('readwrite', () => lib.save(id, build('Kept', 4)));
+    if (saved === 'never answered') return { saved };
+    const listed = await during('readonly', () => lib.list());
+    if (listed === 'never answered') return { saved, listed };
+    return { saved, listed, after: (await lib.read(id)).pieces, again: (await lib.save(id, build('Kept', 5))).pieces };
+  });
+  const lost = { refused: 'storage', cause: 'AbortError' };
+  expect(result).toEqual({ saved: lost, listed: lost, after: 3, again: 5 });
+});
+
 // Ways a browser says no to IndexedDB, each put in place before the page's own scripts run.
 const REFUSALS = {
   // Two tabs could then cross and lose a build between them, so it is no better than having no storage.
