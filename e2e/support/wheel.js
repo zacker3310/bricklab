@@ -116,12 +116,15 @@ export async function holdForWheel(studio, point, early, late) {
 
 // Presses the mouse on a piece that stands on the plate and at once drags it a little way down the screen, keeping the
 // button down: a press that becomes a drag well inside the half second a hold takes. The driver sends press and movement
-// together and makes the press again if the studio read it as a hold all the same. Letting go there is harmless:
-// straight below the piece is Lower, which a piece on the plate does not offer.
+// together and makes the press again if the studio read it as a hold all the same. Returns where the pointer is, for
+// studio.letGo. Letting go there is harmless: straight below the piece is Lower, which a piece on the plate does not
+// offer.
 export async function pressAndDragAway(studio, id) {
   const point = await studio.worldPoint(...topOf(await find(studio, id)));
+  const away = { x: point.x, y: point.y + 30 };
   await studio.page.mouse.move(point.x, point.y);
-  await studio.pressAndMove(point, { x: point.x, y: point.y + 30 }, 'left');
+  await studio.pressAndMove(point, away);
+  return away;
 }
 
 // Presses a screen point, keeps the button down long enough for the studio to count the press as held, and lets go.

@@ -32,6 +32,28 @@ export const COLOR = {
   rose: '#ed9db5',
 };
 
+// The browser's input layer knows the mouse buttons and the modifier keys by these numbers.
+const BUTTONS = { left: 1, right: 2, middle: 4 };
+const MODIFIERS = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+// What a mouse with a button down does at a point, as an event for sendInput: mousePressed, mouseMoved or mouseReleased.
+const mouseEvent = (type, { x, y }, button, modifiers = []) => [
+  'Input.dispatchMouseEvent',
+  {
+    type,
+    x,
+    y,
+    button,
+    buttons: type === 'mouseReleased' ? 0 : BUTTONS[button],
+    clickCount: type === 'mouseMoved' ? 0 : 1,
+    modifiers: modifiers.reduce((sum, key) => sum + MODIFIERS[key], 0),
+  },
+];
+// The release of a key that was never pressed. See pressAndMove for what it is good for.
+const STRAY_KEY = [
+  'Input.dispatchKeyEvent',
+  { type: 'keyUp', key: 'ScrollLock', code: 'ScrollLock', windowsVirtualKeyCode: 145 },
+];
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -273,6 +295,12 @@ export class Studio {
     await this.frames();
   }
 
+  // Sends events straight to the browser's input layer, all in one go and in this order.
+  async sendInput(...events) {
+    this.input ??= await this.page.context().newCDPSession(this.page);
+    await Promise.all(events.map(([method, event]) => this.input.send(method, event)));
+  }
+
   // Drags the mouse between two screen points in small steps, the way a hand does.
   //
   // A drag is a press that moves at once, and the studio opens a piece's wheel when a press rests on the piece for 450 ms.
@@ -287,40 +315,41 @@ export class Studio {
     const lead = length > 14 ? 14 / length : 0;
     for (const key of modifiers) await this.page.keyboard.down(key);
     await this.page.mouse.move(from.x, from.y);
-    if (lead) await this.pressAndMove(from, along(lead), button);
-    else await this.page.mouse.down({ button });
+    if (lead) await this.pressAndMove(from, along(lead), button, modifiers);
+    else await this.sendInput(mouseEvent('mousePressed', from, button, modifiers));
     for (let i = 1; i <= steps; i++) {
       if (i / steps <= lead) continue;
-      const point = along(i / steps);
-      await this.page.mouse.move(point.x, point.y);
+      await this.sendInput(mouseEvent('mouseMoved', along(i / steps), button, modifiers));
     }
-    await this.page.mouse.up({ button });
+    await this.letGo(to, button, modifiers);
     for (const key of modifiers) await this.page.keyboard.up(key);
     await this.frames();
   }
 
-  // Presses at `from` and moves to `first` in the same breath. If the studio read a hold all the same (a wheel is open
-  // that was not), the press is let go, which picks nothing this close to where it began, the wheel is closed with Esc,
-  // which also puts the selection back as it was, and the press is made again.
-  // Presses the mouse and moves it at once, leaving the button down.
+  // Presses the mouse at `from` and moves it to `first` in the same breath, leaving the button down until letGo.
   //
   // Movement waits in the browser for the next frame, but an event that cannot wait takes everything queued before it
   // along. So three things are sent together: the press, the movement, and the release of a key that was never pressed.
   // The key release carries the movement in right behind the press, and the studio does nothing with it: the only key it
-  // acts on the release of is Alt. If the studio read the press as a hold all the same, the press is let go, the wheel
-  // is closed and the press is made again.
-  async pressAndMove(from, first, button) {
+  // acts on the release of is Alt. They go to the browser's input layer directly. Playwright's own mouse.move, with the
+  // left button down, first asks the page twice whether an HTML drag has begun: the key release overtook it every time,
+  // and the movement was left to wait out a frame about half the time.
+  //
+  // If the studio read the press as a hold all the same (a wheel is open that was not), the press is let go, which picks
+  // nothing this close to where it began, the wheel is closed with Esc, which also puts the selection back as it was, and
+  // the press is made again.
+  async pressAndMove(from, first, button = 'left', modifiers = []) {
     for (let tries = 1; ; tries++) {
       await this.frames();
       const open = !!(await this.diag()).wheel;
-      await Promise.all([
-        this.page.mouse.down({ button }),
-        this.page.mouse.move(first.x, first.y),
-        this.page.keyboard.up('ScrollLock'),
-      ]);
+      await this.sendInput(
+        mouseEvent('mousePressed', from, button, modifiers),
+        mouseEvent('mouseMoved', first, button, modifiers),
+        STRAY_KEY,
+      );
       await this.frames();
       if (open || !(await this.diag()).wheel) return;
-      await this.page.mouse.up({ button });
+      await this.letGo(first, button, modifiers);
       await this.page.keyboard.press('Escape');
       await this.until((d) => !d.wheel, 'the wheel that a slowly delivered press opened to close');
       if (tries === 5) {
@@ -330,6 +359,13 @@ export class Studio {
       }
       await this.page.mouse.move(from.x, from.y);
     }
+  }
+
+  // Releases the button that pressAndMove or a drag holds down. Playwright's own mouse knows nothing of either, so it is
+  // then moved to where the pointer already is: what a test does next with it starts from there.
+  async letGo(at, button = 'left', modifiers = []) {
+    await this.sendInput(mouseEvent('mouseReleased', at, button, modifiers));
+    await this.page.mouse.move(at.x, at.y);
   }
 
   // Takes the pointer off the build, so no hover ghost or highlight is left in a picture.

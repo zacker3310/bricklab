@@ -163,11 +163,11 @@ test('a press that drags away from a piece pans the view and never opens the whe
   const brick = piece('a', 'b24', 0, 0, 0);
   await studio.open({ project: bench(brick) });
   const before = await studio.settled();
-  await pressAndDragAway(studio, 'a');
+  const away = await pressAndDragAway(studio, 'a');
   // Keep the button down well past the half second a still press needs. The press moved, so it is not a hold.
   await pageWait(studio, 700);
   expect((await studio.diag()).wheel).toBeNull();
-  await studio.page.mouse.up();
+  await studio.letGo(away);
   const after = await studio.settled();
   expect(after.wheel).toBeNull();
   expect(after.project.bricks).toEqual([brick]);

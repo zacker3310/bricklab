@@ -149,8 +149,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   a second, and two studios at once starve each other. Tests wait on state, not on time, so slow is only slow.
 - **A drag is sent as a press and a first movement together.** The studio opens a piece's wheel when a press rests 450
   ms, and a browser hands pointer movement to a page as a frame begins. On a slow renderer a movement sent after the
-  press arrives after the timer. The driver sends both at once, checks what the studio did, and makes the press again
-  if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a known limitation.
+  press arrives after the timer. The driver sends both at once, straight to the browser's input layer, because
+  Playwright's own mouse stops to question the page before it moves with the left button down. Then it checks what the
+  studio did, and makes the press again if it was read as a hold (`e2e/driver.spec.js`). The studio's side of this is a
+  known limitation.
 - **Pictures are few and per platform.** Font and antialiasing differences between macOS and Linux are real, so each
   platform has its own baseline and nothing is compared across them. A new Linux baseline is taken from the CI run
   that lacked it, looked at, and committed.
