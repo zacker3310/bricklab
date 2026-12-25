@@ -8,7 +8,7 @@ import { boxOf, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
-import { solid, room, clearSpot } from './primitives.js';
+import { clip, solid, room, clearSpot } from './primitives.js';
 import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, selectionTools } from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
@@ -253,9 +253,12 @@ export function stepsBar(touch) {
       aria: 'Print these instructions',
     });
   const count = `Step ${i + 1} of ${list.length}`,
-    size = plural(step.ids.length, 'piece');
+    // The step in which a sub-build joins the build adds no pieces to pick, only the sub-build.
+    size = step.attach ? clip(this, `Add ${step.name}`, touch ? 120 : 104, 12) : plural(step.ids.length, 'piece');
   this.text(count, x + 66, y + 26, 14, C.text, 700);
   this.text(size, x + 66, y + 46, 12, C.muted);
+  // The sub-build that this step is a part of.
+  if (step.sub) this.text(clip(this, step.name, 80, 12), x + 66, y + 64, 12, C.muted);
   // The parts that fit, and how many more there are. On a touch screen they start right after the words.
   const words = Math.ceil(Math.max(this.textWidth(count, 14, 700), this.textWidth(size, 12))),
     from = touch ? x + 66 + words + 8 : x + 174,

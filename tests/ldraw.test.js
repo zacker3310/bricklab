@@ -354,6 +354,29 @@ test('pieces are written in the order of the building steps, with a step line af
   ]);
 });
 
+test('a build with steps of its own is written in that order, a sub-build where it is built and not again where it joins', () => {
+  const doc = {
+      ...project([at('b24', 0, 0, 0), at('b24', 0, 3, 0), at('b24', 6, 0, 0), at('b24', -6, 0, 0)]),
+    },
+    [low, high, right, left] = doc.bricks.map((b) => b.id),
+    lineOf = new Map(doc.bricks.map((b) => [b.id, partLines(exportLdraw(project([b])).text)[0]])),
+    steps = [
+      { ids: [right], note: 'First' },
+      { ids: [low], sub: 'w' },
+      { ids: [high], sub: 'w' },
+      { attach: 'w' },
+      { ids: [left] },
+    ];
+  const { text, report } = exportLdraw({ ...doc, instructions: { steps } });
+  assert.equal(report.written, 4);
+  assert.deepEqual(text.split('\r\n').slice(2), [
+    ...[right, low, high, left].flatMap((id) => [lineOf.get(id), '0 STEP']),
+    '',
+  ]);
+  // Something else under the name says nothing about the order.
+  assert.equal(exportLdraw({ ...doc, instructions: 'by hand' }).text, exportLdraw(doc).text);
+});
+
 test('a piece with no library file is left out and named in the report, and nothing is written in its place', () => {
   const doc = project([
     at('b24', 0, 0, 0),

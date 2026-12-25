@@ -4,6 +4,7 @@ import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
+import { stepsReport, worked } from './steps-view.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
@@ -55,6 +56,9 @@ export function exposeDiagnostics() {
     hiddenByHand: state.visOff.size,
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
+    // The step that is showing, and how often the studio has worked the order out since it was opened.
+    stepsView: stepsReport(),
+    stepsWorked: worked,
     view: { ...state.view },
     // How many pieces are held by a lock, with the copies of locked ones.
     locked: lockedIds(model).size,

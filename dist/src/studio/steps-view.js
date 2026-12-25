@@ -1,7 +1,7 @@
 // Instruction playback: stepping through the build order, and printing it.
 import { part, fullName } from '../model.js';
 import { colourName, partsList } from '../bom.js';
-import { buildSteps } from '../steps.js';
+import { placeOf, resolveSteps, shownAt } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -10,7 +10,16 @@ import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 
-// Instruction playback hides what isn't built yet and outlines what this step adds. Editing ends it, since the steps went stale.
+// How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
+// or edits them, and never because a piece was placed.
+export let worked = 0;
+// The steps of the build as it is now: the order it has stored, or the automatic one.
+export function stepsNow() {
+  worked++;
+  return resolveSteps(model.bricks, model.instructions);
+}
+// Instruction playback hides what isn't built yet and outlines what this step adds. An edit of the pieces ends it, since
+// the steps went stale. One of the steps themselves does not: see followSteps.
 export function openSteps() {
   if (!model.bricks.length) {
     toast('There is nothing to build yet');
@@ -24,7 +33,7 @@ export function openSteps() {
   world.marks(null);
   state.modal = null;
   state.view.panel = false;
-  state.steps = { list: buildSteps(model.bricks), i: 0 };
+  state.steps = { list: stepsNow(), i: 0, pieces: [...model.bricks] };
   applyHidden();
   showSelection();
 }
@@ -34,6 +43,33 @@ export function goStep(i) {
   st.i = i;
   applyHidden();
   showSelection();
+}
+// Called after every change of the document. While the pieces are what they were, the change was one of the order, or of
+// something the steps do not know of. Then Steps stays open at the pieces it was showing. Otherwise it closes. `left` is
+// there when another build has come on the plate.
+export function followSteps(left) {
+  const st = state.steps;
+  if (!st) return;
+  if (left || !sameBuild(st.pieces)) {
+    closeSteps();
+    return;
+  }
+  const step = st.list[st.i];
+  st.list = stepsNow();
+  st.i = placeOf(st.list, step, st.i);
+  applyHidden();
+}
+// An untouched piece is the same object after any edit and after undo. One that was put back may be another that says the
+// same.
+const sameBuild = (pieces) =>
+  pieces.length === model.bricks.length &&
+  pieces.every((b, i) => b === model.bricks[i] || JSON.stringify(b) === JSON.stringify(model.bricks[i]));
+// What diagnostics says of the step that is showing.
+export function stepsReport() {
+  if (!state.steps) return null;
+  const { list, i } = state.steps,
+    { ids, sub, attach, name, auto } = list[i];
+  return { kind: attach ? 'join' : sub ? 'sub' : 'step', name, auto, ids, shown: shownAt(list, i).size };
 }
 export function closeSteps() {
   if (!state.steps) return;
@@ -55,10 +91,11 @@ export function printSteps() {
     world.select(step.ids);
     world.render(false);
     const parts = step.parts
-      .map((p) => `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(colourName(p.color, p.finish))}</li>`)
-      .join('');
+        .map((p) => `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(colourName(p.color, p.finish))}</li>`)
+        .join(''),
+      about = step.attach ? `Add ${step.name}` : step.sub ? `Build ${step.name} on its own` : '';
     pages.push(
-      `<section><h2>Step ${n + 1} of ${st.list.length}</h2><ul>${parts}</ul><img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
+      `<section><h2>Step ${n + 1} of ${st.list.length}</h2>${about && `<p>${esc(about)}</p>`}${parts && `<ul>${parts}</ul>`}<img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
     );
   });
   st.i = at;
@@ -69,7 +106,7 @@ export function printSteps() {
     frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.title = 'Printable instructions';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(model.name)}: instructions</title><style>body{font:14px system-ui,sans-serif;color:#17202a;margin:24px}section{break-after:page}img{width:100%;border-radius:8px}h1{margin:0 0 6px}h2{margin:0 0 6px}ul{margin:0 0 12px;padding-left:18px}</style><section><h1>${esc(model.name)}</h1><p>${plural(l.total, 'piece')} in ${plural(st.list.length, 'step')}</p><ul>${l.rows.map((r) => `<li>${r.qty} × ${esc(r.name)}, ${esc(r.colour)}</li>`).join('')}</ul></section>${pages.join('')}`;
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(model.name)}: instructions</title><style>body{font:14px system-ui,sans-serif;color:#17202a;margin:24px}section{break-after:page}img{width:100%;border-radius:8px}h1{margin:0 0 6px}h2{margin:0 0 6px}h2+p{margin:0 0 6px}ul{margin:0 0 12px;padding-left:18px}</style><section><h1>${esc(model.name)}</h1><p>${plural(l.total, 'piece')} in ${plural(st.list.length, 'step')}</p><ul>${l.rows.map((r) => `<li>${r.qty} × ${esc(r.name)}, ${esc(r.colour)}</li>`).join('')}</ul></section>${pages.join('')}`;
   frame.onload = () => {
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);
