@@ -431,6 +431,22 @@ test('the focus stays on a button that changes its name, and does not slide onto
   expect(d.project.bricks).toEqual(PAIR.bricks);
 });
 
+test('Enter twice on Back in Design turns one page and removes no parameter', async ({ studio }) => {
+  const parameters = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, expr: '2' }));
+  const project = build('Numbers', PAIR.bricks, { parameters });
+  await studio.open({ project });
+  await studio.click('design');
+  await studio.click('page:next');
+  await tab(studio, 'page:prev');
+  // The first page has more rows than the second, and there the place of Back belongs to a button that removes one.
+  await studio.press('Enter');
+  await studio.press('Enter');
+  const d = await studio.diag();
+  expect(d.zones.map((zone) => zone.id)).toContain('param:edit:0');
+  expect(d.project).toEqual(project);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+});
+
 test('Shift+Enter on a focused action keeps it going, like a click with Shift', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.click('tool:select');
