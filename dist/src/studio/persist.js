@@ -40,7 +40,7 @@ export function autosave() {
     localStorage.setItem(STORAGE, JSON.stringify(model.serialize()));
     state.saved = 'Saved on this device';
   } catch (err) {
-    state.saved = 'Save failed — export your work';
+    state.saved = 'Save failed. Export your work.';
     toast('Device storage is full. Export your project to keep it.');
     console.warn('[Bricklab] Autosave failed', err);
   }

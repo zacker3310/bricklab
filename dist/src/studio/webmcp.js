@@ -68,7 +68,7 @@ export function registerTools() {
     register({
       name: 'check_brick_build',
       description:
-        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Only floating is fact; findings marked estimate are rules of thumb.',
+        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: () => ({ findings: diagnose(model.bricks, model) }),

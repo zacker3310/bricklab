@@ -188,8 +188,7 @@ after everything above, so it includes the undo history of the session.
 ### Drawing: `draw.calls`, `draw.triangles`
 
 The draw calls and triangles of one frame of the opening view, with no piece in hand. They include the studio's
-interface, which the same renderer draws. The renderer resets these counters on every animation frame, drawn or not,
-so the recorder reads them in the frame that drew; `bricklabDiagnostics()` shows 0 at any other moment.
+interface, which the same renderer draws. `bricklabDiagnostics()` keeps the counts of the last frame that drew.
 
 ## The table
 

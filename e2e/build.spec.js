@@ -650,3 +650,17 @@ test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
   await studio.hoverWorld(8, 0, 2);
   expect(await hint(studio)).toBe('On the plate');
 });
+
+test('the placement offset counts one plate as one', async ({ studio }) => {
+  await studio.open();
+  for (const [key, said] of [
+    [']', '1 plate'],
+    [']', '2 plates'],
+    ['[', '1 plate'],
+    ['[', '0 plates'],
+    ['[', '-1 plate'],
+  ]) {
+    await studio.press(key);
+    await expect.poll(async () => (await studio.diag()).toast).toBe(`Placement offset: ${said}`);
+  }
+});

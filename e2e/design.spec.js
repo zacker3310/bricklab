@@ -55,6 +55,34 @@ const LINKED = build('Fence', [post, copy(1), copy(2)], {
   features: [{ id: 'row', name: 'Pattern', sources: ['post'], count: '3', x: 'gap', y: '0', z: '0' }],
 });
 
+// The fence again, beside a parameter that can't be read, as a file is free to bring one. needy is worked out from it, a
+// second pattern needs it and so has made nothing, and nothing uses spare.
+const TROUBLED = build('Fence', LINKED.bricks, {
+  parameters: [
+    { name: 'gap', expr: '2' },
+    { name: 'wrong', expr: '2 +' },
+    { name: 'needy', expr: 'wrong * 2' },
+    { name: 'spare', expr: '5' },
+  ],
+  features: [...LINKED.features, { ...LINKED.features[0], id: 'tower', name: 'Tower', count: 'wrong', x: '0', y: '3' }],
+});
+
+// Three azure bricks on the plate carry a post each: the first post is the source and the other two are its copies.
+const under = (id, x) => piece(id, 'b11', x, 0, 4, COLOR.azure);
+const raised = (id, x) => piece(id, 'b11', x, 3, 4, COLOR.coral);
+const RAISED = build(
+  'Raised fence',
+  [
+    under('first', -8),
+    under('second', -6),
+    under('third', -4),
+    raised('source', -8),
+    { ...raised('row/1/0', -6), feature: 'row' },
+    { ...raised('row/2/0', -4), feature: 'row' },
+  ],
+  { features: [{ id: 'row', name: 'Pattern', sources: ['source'], count: '3', x: '2', y: '0', z: '0' }] },
+);
+
 // What Design says when there is nothing to list.
 const NO_PARAMETERS = 'Name a number, like gap = 2, and patterns can use it.';
 const NO_PATTERNS = 'Array with Keep linked makes one. Copies follow their source.';
@@ -62,6 +90,20 @@ const NO_PATTERNS = 'Array with Keep linked makes one. Copies follow their sourc
 const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 
 const along = (bricks) => bricks.map((b) => b.x);
+
+// Does something and returns what the studio says to it. The page listens from before it is done, so a message can't come
+// and go unheard on a busy machine.
+async function answer(studio, act) {
+  const { toast } = await studio.diag();
+  const [heard] = await Promise.all([
+    studio.page.waitForFunction((last) => {
+      const { toast } = window.bricklabDiagnostics();
+      return toast !== last && toast;
+    }, toast),
+    act(),
+  ]);
+  return heard.jsonValue();
+}
 
 async function openDesign(studio) {
   await studio.click('design');
@@ -282,6 +324,8 @@ test('the Add parameter form says why it refuses a name or an expression, and ad
     [{ name: 'gap', expr: '3' }, 'gap is defined twice'],
     [{ name: 'max', expr: '3' }, "max can't be a parameter name"],
     [{ name: '2x', expr: '3' }, "2x can't be a parameter name"],
+    [{ name: '', expr: '3' }, 'A parameter needs a name'],
+    [{ name: '  ', expr: '3' }, 'A parameter needs a name'],
   ];
   for (const [values, message] of refused) {
     await fillForm(page, values);
@@ -596,23 +640,8 @@ test('the Undo offered after Dissolve links the pattern again', async ({ studio 
 test('with gravity on, a pattern whose copy falls dissolves itself and says so, and undo links it again', async ({
   studio,
 }) => {
-  // Three azure bricks on the plate carry a post each: the first post is the source and the other two are its copies.
-  const under = (id, x) => piece(id, 'b11', x, 0, 4, COLOR.azure);
-  const raised = (id, x) => piece(id, 'b11', x, 3, 4, COLOR.coral);
-  const project = build(
-    'Raised fence',
-    [
-      under('first', -8),
-      under('second', -6),
-      under('third', -4),
-      raised('source', -8),
-      { ...raised('row/1/0', -6), feature: 'row' },
-      { ...raised('row/2/0', -4), feature: 'row' },
-    ],
-    { features: [{ id: 'row', name: 'Pattern', sources: ['source'], count: '3', x: '2', y: '0', z: '0' }] },
-  );
-  await studio.open({ project, settings: { gravity: true, sound: false } });
-  expect((await studio.diag()).project).toEqual(project);
+  await studio.open({ project: RAISED, settings: { gravity: true, sound: false } });
+  expect((await studio.diag()).project).toEqual(RAISED);
 
   // The third brick is slid a stud out from under its post, which drops onto the plate where the brick stood. A
   // copy that is no longer a step along from its source is no copy, so the pattern lets all its pieces go.
@@ -642,9 +671,144 @@ test('with gravity on, a pattern whose copy falls dissolves itself and says so, 
   // One undo puts the brick back under the post and the pattern back over all three.
   await studio.press('ControlOrMeta+Z');
   const back = await studio.until((d) => d.history.undo === 0, 'undo to take the nudge back');
-  expect(back.project).toEqual(project);
+  expect(back.project).toEqual(RAISED);
   expect(back.history).toEqual({ undo: 0, redo: 1 });
   expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '3 pieces · 3 × (2, 0, 0)']);
+});
+
+test('an edit with a message of its own also says that a pattern came apart, and its Undo links it again', async ({
+  studio,
+}) => {
+  await studio.open({ project: RAISED, settings: { gravity: true, sound: false } });
+  const cameApart = (d) => d.pieces === 5 && !d.project.features;
+  const together = (d) => d.pieces === 6 && d.project.features?.length === 1;
+  // How each edit puts it is its own affair, but the message tells of the fall and of the pattern, and of each once.
+  const tellings = (message) => message.toLowerCase().match(/fell|pattern/g);
+
+  // The brick under the third post is deleted with the Move tool, and the post drops onto the plate.
+  await studio.press('w');
+  await studio.clickWorld(-3.5, 1.5, 5);
+  expect((await studio.diag()).sel).toEqual(['third']);
+  expect(tellings(await answer(studio, () => studio.click('xf:delete')))).toEqual(['fell', 'pattern']);
+  await studio.until(cameApart, 'the brick to go and the pattern to come apart');
+  await studio.click('undo');
+  expect((await studio.until(together, 'Undo to link the pattern again')).project).toEqual(RAISED);
+
+  // The same from the wheel.
+  await studio.press('v');
+  await studio.clickWorld(-3.5, 1.5, 5);
+  await studio.until((d) => d.wheel?.id === 'third', 'the wheel to open on the brick');
+  expect(tellings(await answer(studio, () => studio.clickSlot('delete')))).toEqual(['fell', 'pattern']);
+  await studio.until(cameApart, 'the brick to go and the pattern to come apart again');
+
+  // The next thing the studio has to say is not about that fall any more.
+  expect(await answer(studio, () => studio.click('sound'))).toBe('Brick sounds on');
+  await studio.click('undo');
+  expect((await studio.until(together, 'Undo to link the pattern once more')).project).toEqual(RAISED);
+});
+
+test('a fall that takes no pattern apart is told without a word about patterns', async ({ studio }) => {
+  const project = build('Tower', [under('third', -4), raised('top', -4)]);
+  await studio.open({ project, settings: { gravity: true, sound: false } });
+  await studio.press('v');
+  await studio.clickWorld(-3.5, 1.5, 5);
+  await studio.until((d) => d.wheel?.id === 'third', 'the wheel to open on the brick');
+  expect(await answer(studio, () => studio.clickSlot('delete'))).toBe('Deleted. 1 piece fell');
+  expect((await studio.diag()).project.bricks).toEqual([{ ...raised('top', -4), y: 0 }]);
+});
+
+// Each copy hangs a brick higher than the one before it, so the two of them drop by different heights.
+const hung = (i) => ({ ...piece(`row/${i}/0`, 'b11', -8 + 2 * i, 3 * i, 0, COLOR.coral), feature: 'row' });
+const STAIR = build('Hanging stair', [post, hung(1), hung(2)], {
+  features: [{ id: 'row', name: 'Pattern', sources: ['post'], count: '3', x: '2', y: '3', z: '0' }],
+});
+
+test('Design says of a pattern that its parameter has a problem, not that there is no such parameter', async ({
+  studio,
+}) => {
+  const parameters = [{ name: 'gap', expr: 'ghost' }];
+  const features = [{ id: 'row', name: 'Pattern', sources: ['post'], count: '2', x: 'gap', y: '0', z: '0' }];
+  await studio.open({ project: build('Row', [post], { parameters, features }) });
+  await openDesign(studio);
+  expect((await patternsListed(studio))[1]).toBe('X step (gap) needs gap, which has a problem');
+});
+
+test('turning gravity on says when it takes a pattern apart', async ({ studio }) => {
+  await studio.open({ project: STAIR });
+  await studio.click('settings');
+  await studio.click('gravity');
+  const landed = await studio.until((d) => !d.project.features, 'the pattern to come apart');
+  expect(landed.project.bricks.map((b) => b.y)).toEqual([0, 0, 0]);
+  await expect.poll(() => textSeen(studio)).toContain('2 fell, pattern dissolved. Undo to bring them back.');
+
+  await studio.click('close');
+  await studio.press('ControlOrMeta+Z');
+  const back = await studio.until((d) => d.project.features?.length === 1, 'undo to link the pattern again');
+  expect(back.project).toEqual(STAIR);
+});
+
+// Held upright, a phone has the least room for a message: it is one line, with 16 px beside it at either edge, and what
+// offers Undo has Home to the right of it.
+test.describe('on a phone held upright', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  // Notes how wide each text came out when the studio printed it.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      window.textWidths = {};
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+        window.textWidths[text] = this.measureText(text).width;
+        return fillText.call(this, text, ...rest);
+      };
+    }),
+  );
+  const printedWidth = async (studio, text) => {
+    await studio.page.waitForFunction((text) => window.textWidths[text], text);
+    return studio.page.evaluate((text) => window.textWidths[text], text);
+  };
+
+  const DELETE = {
+    'the wheel': async (studio) => {
+      await studio.tap('tool:select');
+      await studio.tapWorld(-3.5, 1.5, 5);
+      await studio.until((d) => d.wheel?.id === 'third', 'the wheel to open on the brick');
+      return () => studio.tapSlot('delete');
+    },
+    'the Move tool': async (studio) => {
+      await studio.tap('tool:transform');
+      await studio.tapWorld(-3.5, 1.5, 5);
+      await studio.until((d) => d.sel[0] === 'third', 'the tap to select the brick');
+      return () => studio.tap('xf:delete');
+    },
+  };
+  for (const [way, reach] of Object.entries(DELETE)) {
+    test(`a delete by ${way} has room to say that a pattern came apart`, async ({ studio }) => {
+      await studio.open({ project: RAISED, settings: { gravity: true, sound: false } });
+      const message = await answer(studio, await reach(studio));
+      expect(message).toBe('1 fell, pattern dissolved');
+      const d = await studio.diag();
+      expect(d.project.features).toBeUndefined();
+
+      // The bar's Undo comes first and the message's after it.
+      const undo = d.zones.filter((zone) => zone.id === 'undo')[1];
+      const home = d.zones.find((zone) => zone.id === 'home');
+      expect(undo.x + undo.w, 'where Undo ends, and Home begins').toBeLessThanOrEqual(home.x);
+      // The message is centred. It goes on for 10 px after its Undo, and its words begin 18 px in. Mirrors dist/src/hud.js.
+      const begins = studio.viewport().width - (undo.x + undo.w + 10) + 18;
+      expect(begins + (await printedWidth(studio, message)), 'where the words end').toBeLessThanOrEqual(undo.x);
+    });
+  }
+
+  test('turning gravity on has room to say that a pattern came apart', async ({ studio }) => {
+    await studio.open({ project: STAIR });
+    await studio.tap('menu:toggle');
+    await studio.tap('menu:settings');
+    const message = await answer(studio, () => studio.tap('gravity'));
+    expect(message).toBe('2 fell, pattern dissolved. Undo to bring them back.');
+    expect((await studio.diag()).project.features).toBeUndefined();
+    expect(await printedWidth(studio, message)).toBeLessThanOrEqual(studio.viewport().width - 32);
+  });
 });
 
 test('a parameter that is still in use cannot be removed, and a spare one can', async ({ studio }) => {
@@ -682,4 +846,192 @@ test('a parameter that is still in use cannot be removed, and a spare one can', 
   expect(removed.history).toEqual({ undo: 1, redo: 0 });
   expect(zoneIds(removed).filter((id) => id.startsWith('param:remove:'))).toEqual(['param:remove:0', 'param:remove:1']);
   expect(await parametersListed(studio)).toEqual(listed.slice(0, 2));
+});
+
+test('a parameter that cannot be worked out leaves the rest of Design free to change', async ({ studio, page }) => {
+  await studio.open({ project: TROUBLED });
+  // That the three posts stand apart is only a note.
+  expect((await openDesign(studio)).findings).toEqual(['parameter', 'parameter', 'pattern', 'separate']);
+
+  // Another parameter changes, and the pattern that uses it follows.
+  await typeExpression(studio, 0, '3');
+  const wider = await studio.until((d) => d.project.parameters[0].expr === '3', 'gap to change');
+  expect(along(wider.project.bricks)).toEqual([-8, -5, -2]);
+  expect(wider.undoLabel).toBe('Change gap');
+
+  // One that nothing uses goes.
+  await studio.click('param:remove:3');
+  const without = await studio.until((d) => d.project.parameters.length === 3, 'spare to go');
+  expect(without.undoLabel).toBe('Remove spare');
+
+  // A new one is taken.
+  await studio.click('param:add');
+  await fillForm(page, { name: 'half', expr: 'gap / 2' });
+  await applyForm(page);
+  const added = await studio.until((d) => d.project.parameters.length === 4, 'half to be added');
+  expect(added.undoLabel).toBe('Add half');
+
+  // And so is a change to the pattern.
+  await studio.click('pattern:edit:0');
+  await fillForm(page, { count: '4' });
+  await applyForm(page);
+  const longer = await studio.until((d) => d.pieces === 4, 'the pattern to grow');
+  expect(along(longer.project.bricks)).toEqual([-8, -5, -2, 1]);
+  expect(longer.project.features).toEqual([{ ...TROUBLED.features[0], count: '4' }, TROUBLED.features[1]]);
+  expect(longer.undoLabel).toBe('Edit Pattern');
+
+  // What the file brought broken is as it was, and says so.
+  expect(await parametersListed(studio)).toEqual([
+    ['gap', '3', '= 3'],
+    ['wrong', '2 +', 'Can\'t read the expression "2 +"'],
+    ['needy', 'wrong * 2', 'needy needs wrong, which has a problem'],
+    ['half', 'gap / 2', '= 1.5'],
+  ]);
+
+  // Each change was one step, and four of them take it all back.
+  expect(longer.history).toEqual({ undo: 4, redo: 0 });
+  for (let i = 0; i < 4; i++) await studio.press('ControlOrMeta+Z');
+  const back = await studio.until((d) => d.history.redo === 4, 'undo to take the four changes back');
+  expect(back.project).toEqual(TROUBLED);
+});
+
+test('beside a broken parameter, a change is still refused for what is wrong with itself', async ({ studio, page }) => {
+  await studio.open({ project: TROUBLED });
+  await openDesign(studio);
+
+  await studio.click('param:edit:0');
+  for (const [text, message] of [
+    ['ghost', 'ghost is not defined'],
+    ['wrong', 'gap needs wrong, which has a problem'],
+    ['0.5', 'X step (gap) has to come to a whole number; it comes to 0.5'],
+    ['13', 'Outside the build plate'],
+  ]) {
+    await inline(page).fill(text);
+    await page.keyboard.press('Enter');
+    expect(await inlineError(page)).toBe(message);
+  }
+  await page.keyboard.press('Escape');
+
+  // The broken one is no exception once it is the one being changed.
+  await typeExpression(studio, 1, '3 +');
+  expect(await inlineError(page)).toBe('Can\'t read the expression "3 +"');
+  await page.keyboard.press('Escape');
+
+  await studio.click('param:add');
+  for (const [values, message] of [
+    [{ name: 'gap', expr: '3' }, 'gap is defined twice'],
+    [{ name: 'more', expr: 'wrong + 1' }, 'more needs wrong, which has a problem'],
+  ]) {
+    await fillForm(page, values);
+    await applyForm(page);
+    await expect(formError(page)).toHaveText(message);
+  }
+  await cancelForm(page);
+
+  await studio.click('pattern:edit:0');
+  for (const [values, message] of [
+    [{ count: '40', x: 'gap' }, 'Outside the build plate'],
+    [{ count: '3', x: 'wrong' }, 'X step (wrong) needs wrong, which has a problem'],
+  ]) {
+    await fillForm(page, values);
+    await applyForm(page);
+    await expect(formError(page)).toHaveText(message);
+  }
+  await cancelForm(page);
+
+  // What something else is worked out from has to stay, whether or not that works out.
+  await studio.click('param:remove:0');
+  expect(await textSeen(studio)).toContain('gap is still in use: gap is not defined');
+  await studio.click('param:remove:1');
+  expect(await textSeen(studio)).toContain('wrong is still in use: wrong is not defined');
+  const kept = await studio.diag();
+  expect(kept.project).toEqual(TROUBLED);
+  expect(kept.history).toEqual({ undo: 0, redo: 0 });
+
+  // Taken from the end, all of it goes.
+  await studio.click('pattern:dissolve:1');
+  await studio.until((d) => d.project.features.length === 1, 'the tower to be dissolved');
+  await studio.click('param:remove:2');
+  await studio.until((d) => d.project.parameters.length === 3, 'needy to go');
+  await studio.click('param:remove:1');
+  const sound = await studio.until((d) => d.findings.join() === 'separate', 'Check to find nothing wrong any more');
+  expect(sound.project).toEqual({ ...LINKED, parameters: [LINKED.parameters[0], TROUBLED.parameters[3]] });
+  expect(sound.undoLabel).toBe('Remove wrong');
+});
+
+test('a pattern that lacks two parameters takes them one at a time', async ({ studio, page }) => {
+  const project = build('Fence', LINKED.bricks, { features: [{ ...LINKED.features[0], count: 'posts', x: 'pitch' }] });
+  await studio.open({ project });
+  await openDesign(studio);
+  const patternSays = async () => (await patternsListed(studio))[1];
+  const add = async (name, expr) => {
+    await studio.click('param:add');
+    await fillForm(page, { name, expr });
+    await applyForm(page);
+    return studio.until((d) => d.undoLabel === `Add ${name}`, `${name} to be added`);
+  };
+  expect(await patternSays()).toBe('posts is not defined');
+
+  // With only the first, the posts stay where they are and the pattern asks for the other.
+  const half = { ...project, parameters: [{ name: 'posts', expr: '4' }] };
+  expect((await add('posts', '4')).project).toEqual(half);
+  expect(await patternSays()).toBe('pitch is not defined');
+
+  // A change to the pattern itself has to put all of it right.
+  await studio.click('pattern:edit:0');
+  await fillForm(page, { count: '2' });
+  await applyForm(page);
+  await expect(formError(page)).toHaveText('pitch is not defined');
+  await cancelForm(page);
+  expect((await studio.diag()).project).toEqual(half);
+
+  const whole = await add('pitch', '3');
+  expect(along(whole.project.bricks)).toEqual([-8, -5, -2, 1]);
+  expect(whole.history).toEqual({ undo: 2, redo: 0 });
+  expect(await patternSays()).toBe('4 pieces · posts × (pitch, 0, 0)');
+});
+
+test('of two parameters with one name either can go, unless the other would not fit', async ({ studio, page }) => {
+  const twice = [
+    { name: 'gap', expr: '2' },
+    { name: 'gap', expr: '13' },
+  ];
+  const project = build('Fence', LINKED.bricks, { parameters: twice, features: LINKED.features });
+  await studio.open({ project });
+  await openDesign(studio);
+  expect((await parametersListed(studio))[0]).toEqual(['gap', '2', 'gap is defined twice']);
+
+  // Without the first, gap would be 13 and the third post past the edge of the plate.
+  await studio.click('param:remove:0');
+  expect(await textSeen(studio)).toContain("gap can't be removed: Outside the build plate");
+  expect((await studio.diag()).project).toEqual(project);
+
+  // Two is one too many as it is.
+  await studio.click('param:add');
+  await fillForm(page, { name: 'gap', expr: '4' });
+  await applyForm(page);
+  await expect(formError(page)).toHaveText('gap is defined twice');
+  await cancelForm(page);
+
+  await studio.click('param:remove:1');
+  const one = await studio.until((d) => d.project.parameters.length === 1, 'the second gap to go');
+  expect(one.project).toEqual({ ...project, parameters: twice.slice(0, 1) });
+  expect(await parametersListed(studio)).toEqual([['gap', '2', '= 2']]);
+});
+
+test('a parameter that is worked out from itself is used by nothing else, and can go', async ({ studio }) => {
+  // The second one stays as broken as it was, and is no reason to keep the first.
+  const parameters = [
+    { name: 'gap', expr: '2' },
+    { name: 'echo', expr: 'echo + 1' },
+    { name: 'spin', expr: 'spin * 2' },
+  ];
+  const project = build('Fence', LINKED.bricks, { parameters, features: LINKED.features });
+  await studio.open({ project });
+  await openDesign(studio);
+  expect((await parametersListed(studio))[1]).toEqual(['echo', 'echo + 1', 'echo depends on itself through a loop']);
+  await studio.click('param:remove:1');
+  const without = await studio.until((d) => d.project.parameters.length === 2, 'echo to go');
+  expect(without.project).toEqual({ ...project, parameters: [parameters[0], parameters[2]] });
+  expect(without.undoLabel).toBe('Remove echo');
 });

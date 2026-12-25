@@ -226,7 +226,7 @@ export function bindKeyboard() {
       e.preventDefault();
       session.heightOffset += e.key === ']' ? 1 : -1;
       updatePreview();
-      toast('Placement offset: ' + session.heightOffset + ' plates');
+      toast(`Placement offset: ${session.heightOffset} plate${Math.abs(session.heightOffset) === 1 ? '' : 's'}`);
     }
   });
 }

@@ -1,5 +1,19 @@
 // Telling whether two answers are the same, all of each, and saying where they are not.
 
+// The answers that were changed on purpose since the oracle was cut: what the oracle says, and what is said now. Each is
+// held word for word, so any other change of the same answer is still a difference.
+const MEANT = [
+  // cad-24: a parameter without a name is asked for one.
+  (want, got) => /^\s* can't be a parameter name$/.test(want) && got === 'A parameter needs a name',
+  // cad-24: a pattern says that a parameter has a problem, where it said that there is none of that name.
+  (want, got) => {
+    const [, name] = /^(?:Count|[XYZ] step) \(.*\) needs (.+), which has a problem$/s.exec(got) ?? [];
+    return name !== undefined && want === `${name} is not defined`;
+  },
+];
+export const meant = (want, got) =>
+  typeof want === 'string' && typeof got === 'string' && MEANT.some((is) => is(want, got));
+
 // The first place where two answers differ, or null when they are the same all the way down. Lists, sets and maps are
 // the same when they hold the same things in the same order, and objects when they have the same keys in the same order
 // with the same things under them: a key only one of them has is a difference, whatever it holds, and so is a gap in a
@@ -9,6 +23,7 @@
 // handed compare. A getter is read, as a caller would read it.
 function walk(want, got, path) {
   if (want === got) return want !== 0 || Object.is(want, got) ? null : { path: [...path], want, got };
+  if (meant(want, got)) return null;
   if (typeof want !== 'object' || typeof got !== 'object' || want === null || got === null)
     return want !== want && got !== got ? null : { path: [...path], want, got };
   if (Object.getPrototypeOf(want) !== Object.getPrototypeOf(got)) return { path: [...path], want, got };

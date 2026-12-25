@@ -80,6 +80,7 @@ export function recorder({ types, frameFields, eventFields, timerFields }) {
   let seen = 0;
   let waiting = [];
   let probe = null;
+  let framesBefore = 0;
   let drawn = null;
   // Every timer that has neither run nor been cancelled, with its delay, and the promises waiting for the short ones.
   const live = new Map();
@@ -136,9 +137,10 @@ export function recorder({ types, frameFields, eventFields, timerFields }) {
       });
     },
     // Starts watching for the next frame the studio draws; `drawn()` then resolves with its draw calls and
-    // triangles, or with null if `limit` ms pass without one. The renderer zeroes its counters at the start of every
-    // animation frame, drawn or not, so they can only be read in the frame that drew.
+    // triangles, or with null if `limit` ms pass without one. Diagnostics keeps the counts of the last drawn frame, so
+    // the frame is told from the one before by the studio's own count of frames.
     watch(limit) {
+      framesBefore = window.bricklabDiagnostics?.().frames ?? 0;
       drawn = new Promise((resolve) => {
         probe = resolve;
         wait(() => {
@@ -195,7 +197,7 @@ export function recorder({ types, frameFields, eventFields, timerFields }) {
     if (perf.load === null && document.getElementById('splash')?.classList.contains('done')) perf.load = end;
     if (probe) {
       const d = window.bricklabDiagnostics?.();
-      if (d?.drawCalls > 0) {
+      if (d?.frames > framesBefore) {
         const resolve = probe;
         probe = null;
         resolve({ calls: d.drawCalls, triangles: d.triangles });

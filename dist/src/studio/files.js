@@ -4,6 +4,7 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, select, showSelection } from './selection.js';
 import { closeWheel } from './wheel-actions.js';
+import { plural } from './transform.js';
 
 export function download(blob, name) {
   const url = URL.createObjectURL(blob),
@@ -51,7 +52,7 @@ export async function openMarquee(m) {
     closeWheel();
     select(null);
     world.home();
-    toast(`${m.title}: ${model.bricks.length} pieces. Take it apart, or open Steps.`);
+    toast(`${m.title}: ${plural(model.bricks.length)}. Take it apart, or open Steps.`);
   } catch {
     toast(`Could not open ${m.title}. Check your connection and try again.`);
   }
@@ -68,7 +69,7 @@ export function bindFileInput() {
       closeWheel();
       carry(null);
       world.home();
-      toast('Project opened — ' + model.bricks.length + ' pieces');
+      toast(`Project opened: ${plural(model.bricks.length)}`);
     } catch (err) {
       toast('Could not open project: ' + err.message);
     }
