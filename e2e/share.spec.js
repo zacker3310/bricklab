@@ -561,9 +561,11 @@ test('1, 2: nothing is sent anywhere, neither when a link is made nor when one i
   await paste(page, await fragment(build('Fort', 3)));
   await studio.until((d) => d.project.name === 'Fort', 'Fort to open');
   await studio.page.waitForTimeout(800);
-  // The worker that checks a build fetches its own scripts after the first change. They are asked for as they are.
-  const plain = /^http:\/\/[^/]+\/src\/[\w-]+\.js$/;
-  expect(asked.filter(([method, url, body]) => method !== 'GET' || body !== null || !plain.test(url))).toEqual([]);
+  // The worker that checks a build fetches its own scripts after the first change. They are asked for as they are, from
+  // where the studio itself is served, with nothing added to their address.
+  const own = new URL('src/', page.url()).href,
+    plain = (url) => url.startsWith(own) && /^[\w-]+\.js$/.test(url.slice(own.length));
+  expect(asked.filter(([method, url, body]) => method !== 'GET' || body !== null || !plain(url))).toEqual([]);
 });
 
 test('2: pieces hidden in a build are not missing in a link of the same pieces', async ({ studio, page }) => {
