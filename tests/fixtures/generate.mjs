@@ -340,6 +340,23 @@ function wedges() {
   return saved(m);
 }
 
+// A narrow wall whose top course hangs out over it on inverted slopes, and carries a floor wider than the wall.
+function inverted() {
+  const m = workshop('Under the eaves');
+  put(m, 'wall-01', 'b14', 0, 0, 0, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 4, 0, 0, 0, colour.stone);
+  put(m, 'wall-03', 'b14', 0, 3, 0, 0, colour.cream);
+  put(m, 'wall-04', 'b12', 4, 3, 0, 0, colour.cream);
+  put(m, 'eave-01', 'i23', 0, 6, 0, 0, colour.coral);
+  put(m, 'eave-02', 'i22', 2, 6, 0, 0, colour.azure);
+  put(m, 'eave-03', 'i13', 4, 6, 0, 0, colour.leaf);
+  put(m, 'eave-04', 'i12', 5, 6, 0, 0, colour.lilac);
+  put(m, 'floor-01', 'p26', 0, 9, 0, 0, colour.stone);
+  put(m, 'low-01', 'i13', -4, 0, 0, 0, colour.coral);
+  put(m, 'low-02', 'p11', -4, 0, 2, 0, colour.ink);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -356,6 +373,7 @@ const files = {
   'strange-values-v1.bricklab': opens(strange()),
   'corners-v3.bricklab': opens(corners()),
   'wedges-v3.bricklab': opens(wedges()),
+  'inverted-v3.bricklab': opens(inverted()),
   ...refused(),
   'starters.json': starters,
 };

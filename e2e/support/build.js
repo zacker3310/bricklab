@@ -54,6 +54,10 @@ export const CATALOG = {
     ['s22', 'Slope 2 × 2', 2, 2],
     ['s23', 'Slope 2 × 3', 2, 3],
     ['s24', 'Slope 2 × 4', 4, 2],
+    ['i12', 'Slope 1 × 2, inverted', 1, 2],
+    ['i13', 'Slope 1 × 3, inverted', 1, 3],
+    ['i22', 'Slope 2 × 2, inverted', 2, 2],
+    ['i23', 'Slope 2 × 3, inverted', 2, 3],
   ],
   Round: [
     ['r11', 'Round 1 × 1 brick', 1, 1],

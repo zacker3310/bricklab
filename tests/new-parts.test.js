@@ -229,3 +229,51 @@ test('a whole wing mirrored is the other wing, piece for piece, and hangs togeth
     assert.equal(validateProject(m.serialize()).bricks.length, wing.length);
   }
 });
+
+// ---- Inverted slopes
+
+test('an inverted slope is held by its root alone, over its whole width, and has a stud on every cell', () => {
+  for (const [id, w, d] of [
+    ['i12', 1, 2],
+    ['i13', 1, 3],
+    ['i22', 2, 2],
+    ['i23', 2, 3],
+  ]) {
+    assert.equal(fullName(part(id)), `Slope ${w} × ${d}, inverted`);
+    const slope = at(id, 0, 3, 0, 0, 'slope'),
+      wall = at(w === 1 ? 'b11' : 'b12', 0, 0, 0, 0, 'wall'),
+      floor = at('p44', 0, 0, 0, 0, 'floor');
+    assert.deepEqual(held(slope, wall), { wall: w });
+    if (d === 2) assert.deepEqual(held({ ...slope, y: 1 }, floor), { floor: w }, 'over a field of studs');
+    const cap = at('p66', 0, 6, 0, 0, 'cap');
+    assert.deepEqual(held(cap, slope), { slope: w * d });
+  }
+});
+test('under a slope three deep only the far cells are free, and for one plate', () => {
+  const slope = at('i13', 0, 0);
+  assert.equal(fits(at('p11', 0, 0, 2), slope), null, 'a stud under the lip stands free');
+  assert.equal(fits(at('p11', 0, 1, 2), slope), OCCUPIED);
+  assert.equal(fits(at('b11', 0, 0, 2), slope), OCCUPIED);
+  assert.equal(fits(at('p11', 0, 0, 1), slope), OCCUPIED);
+});
+test('a roof of inverted slopes comes down when its wall goes, on what is under it, and Undo puts it back', () => {
+  const wall = [at('b14', 0, 0, 0, 0, 'low'), at('b14', 0, 3, 0, 0, 'high')],
+    roof = [
+      at('i23', 0, 6, 0, 0, 'a'),
+      at('i23', 2, 6, 0, 0, 'b'),
+      at('p24', 0, 9, 0, 0, 'top'),
+      at('b11', 0, 10, 0, 0, 'chimney'),
+    ];
+  const m = opened([...wall, ...roof, at('p11', 3, 0, 2, 0, 'under')], true),
+    before = JSON.stringify(m.serialize()),
+    heights = () => Object.fromEntries(m.bricks.map((b) => [b.id, b.y]));
+  assert.deepEqual(heights(), { low: 0, high: 3, a: 6, b: 6, top: 9, chimney: 10, under: 0 }, 'it stood');
+  m.remove('high');
+  assert.deepEqual(heights(), { low: 0, a: 3, b: 3, top: 6, chimney: 7, under: 0 }, 'one course lower');
+  m.remove('low');
+  // The far cells are free for one plate, so the slopes come down to the floor over the plate under their lip.
+  assert.deepEqual(heights(), { a: 0, b: 0, top: 3, chimney: 4, under: 0 });
+  m.undo();
+  m.undo();
+  assert.equal(JSON.stringify(m.serialize()), before);
+});

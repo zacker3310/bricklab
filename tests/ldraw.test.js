@@ -70,6 +70,10 @@ const FILES = [
   ['wc22', '26601.dat'],
   ['wc33', '2450.dat'],
   ['wc44', '30503.dat'],
+  ['i12', '3665b.dat'],
+  ['i13', '4287c.dat'],
+  ['i22', '3660b.dat'],
+  ['i23', '3747b.dat'],
 ];
 // The official colours as code and screen value, the solid ones and then all others.
 const SOLIDS = `

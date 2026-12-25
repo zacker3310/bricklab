@@ -40,6 +40,13 @@ export const LATER = [
     pieces: 12,
     parts: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
   },
+  {
+    file: 'inverted-v3.bricklab',
+    version: 3,
+    name: 'Under the eaves',
+    pieces: 11,
+    parts: ['i12', 'i13', 'i22', 'i23'],
+  },
 ];
 
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
