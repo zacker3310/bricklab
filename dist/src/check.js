@@ -1,5 +1,6 @@
-import { bounds, columns, facing, heldSet, neighbours, side, sideFaces } from './model.js';
+import { bounds, columns, contacts, facing, ground, heldSet, neighbours, side, sideFaces } from './model.js';
 import { graph, components } from './connect.js';
+import { studClash } from './shape.js';
 import { resolve, patternCopies } from './params.js';
 // Buildability findings, most serious first. Those marked `estimate` (smooth tops, single studs and long reaches) are rules
 // of thumb about clutch power, not structural analysis. The rest is fact.
@@ -36,6 +37,23 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
       message: `${plural(pressed.length, 'piece')} pressed onto side studs`,
       why: 'Their side studs have nowhere to go, so they cannot sit where they are drawn.',
       fix: 'Move them, or put a side hole or open space in front of the studs.',
+    });
+  // And by the piece on top, which has the underside with no room for a stud. Between two plain boxes there is none.
+  const boxes = bricks.every((b) => bounds(b).s.plain);
+  const jammed = (boxes ? [] : bricks)
+    .filter((b) => {
+      const a = bounds(b);
+      return ground(a) === 'clash' || [...contacts(b, index).below].some((o) => studClash(bounds(o), a));
+    })
+    .map((b) => b.id);
+  if (jammed.length)
+    out.push({
+      severity: 'error',
+      code: 'pressed',
+      ids: jammed,
+      message: `${plural(jammed.length, 'piece')} pressed onto studs`,
+      why: 'Studs under them have nowhere to go, so they cannot sit where they are drawn.',
+      fix: 'Move them, or put the studs under a socket or an opening.',
     });
   const float = new Set(floating),
     loose = components(bricks, g)

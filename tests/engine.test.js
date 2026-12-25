@@ -257,7 +257,7 @@ test('random builds of every part: the studs and sockets that meet are the edges
           back = g.get(b.id).filter((e) => e.id === a.id);
         for (const type of ['antistud', 'tube']) {
           const there = new Set(world[j].filter((c) => c.type === type).map((c) => c.pos.join())),
-            met = world[i].filter((c) => c.type === 'stud' && there.has(c.pos.join())).length,
+            met = world[i].filter((c) => /^(stud|openStud)$/.test(c.type) && there.has(c.pos.join())).length,
             edge = between.find((e) => e.dir === 'above' && e.type === (type === 'tube' ? 'tube' : 'stud'));
           assert.equal(edge?.count || 0, met, `build ${build}: ${a.id} ${a.part} under ${b.id} ${b.part}, ${type}`);
         }

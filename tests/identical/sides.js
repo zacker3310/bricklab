@@ -85,7 +85,18 @@ function worldConnectors(b) {
       out.push({ type: 'tube', pos: [x, a.y, z], dir: 'y-', dof: 0, confidence: 'nominal' });
   return out;
 }
-// WHAT CAD-33 CHANGED, the fifth. The studio opens files of version 3 as well, which hold parts that came later.
+// WHAT CAD-33 CHANGED, the fifth. The studio opens files of version 3 as well, which hold parts that came later. And a row
+// of sockets one stud wide has, after the tubes, a pin between each two of them, for the open studs of parts to come.
+function pins(b) {
+  const a = copies.model.bounds(b),
+    out = [];
+  if (a.x2 - a.x === 1 || a.z2 - a.z === 1)
+    for (let x = a.x + 0.5; x <= a.x2 - 0.5; x += 0.5)
+      for (let z = a.z + 0.5; z <= a.z2 - 0.5; z += 0.5)
+        if ((x - a.x) % 1 === 0 || (z - a.z) % 1 === 0)
+          out.push({ type: 'pin', pos: [x, a.y, z], dir: 'y-', dof: 0, confidence: 'nominal' });
+  return out;
+}
 export const oracle = {
   ...copies,
   model: {
@@ -105,13 +116,17 @@ export const oracle = {
     ...copies.connect,
     COMPATIBLE: {
       stud: ['antistud', 'tube'],
-      antistud: ['stud'],
-      tube: ['stud'],
+      openStud: ['antistud', 'tube', 'pin'],
+      antistud: ['stud', 'openStud'],
+      tube: ['stud', 'openStud'],
+      pin: ['openStud'],
+      rail: ['groove'],
+      groove: ['rail'],
       sideStud: ['sideHole'],
       sideHole: ['sideStud'],
     },
-    worldConnectors,
-    connectors: (p) => worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 }),
+    worldConnectors: (b) => [...worldConnectors(b), ...pins(b)],
+    connectors: (p) => oracle.connect.worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 }),
     edgesOf: (b, index) => directed(b, copies.connect.edgesOf(b, theirs(index))),
     graph: (bricks) => {
       const said = copies.connect.graph(bricks),

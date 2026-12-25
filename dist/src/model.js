@@ -66,7 +66,7 @@ export const VIEW_LIMIT = 24;
 export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
-// No two parts of today can say this to each other: under every cell of each of them is a socket.
+// No two parts of today can say this to each other: under every cell of each of them is a socket or a hollow.
 export const STUD_CLASH = 'Studs need a matching socket or open space.';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;
 export const studded = (b) => topStuds(part(b.part));
@@ -998,17 +998,23 @@ export class Model {
       },
     });
   }
-  // Whether b and o already stood beside each other just so before the edit that is being judged.
+  // Whether b and o already stood to each other just so before the edit that is being judged. In half studs, as the bounds
+  // have it.
   stood(b, o) {
-    const [a, p] = [this.piece(b.id), this.piece(o.id)];
-    return (
-      !!(a && p) &&
-      [a.part, a.r, p.part, p.r].join() === [b.part, b.r, o.part, o.r].join() &&
-      ['x', 'y', 'z'].every((k) => a[k] - p[k] === b[k] - o[k])
-    );
+    const was = [this.piece(b.id), this.piece(o.id)];
+    if (!was[0] || !was[1] || [b, o].some((c, i) => c.part !== was[i].part || c.r !== was[i].r)) return false;
+    const [a, p, wasA, wasP] = [b, o, ...was].map(bounds);
+    return ['X', 'y', 'Z'].every((k) => a[k] - p[k] === wasA[k] - wasP[k]);
   }
-  // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what side studs meet, so two
-  // pieces can come to stand pressed on each other. They may stay so, and go on together, until one is moved alone.
+  // Whether b stood on the plate already with a stud of the plate where it has no room for one. Over the plate one place
+  // is like another a whole number of studs away.
+  stoodDown(b) {
+    const was = this.piece(b.id);
+    return !!was && was.part === b.part && was.r === b.r && ground(bounds(was)) === 'clash';
+  }
+  // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what studs meet, on top or at
+  // the side, so two pieces can come to stand pressed on each other, and one on the plate. They may stay so, and go on
+  // together, until one is moved alone.
   fits(b, ignore = null, others = this.bricks) {
     if (
       !part(b.part) ||
@@ -1025,7 +1031,7 @@ export class Model {
     if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
       return 'Outside the build plate';
     let clash = false,
-      studs = ground(a) === 'clash';
+      studs = ground(a) === 'clash' && !this.stoodDown(b);
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
@@ -1643,9 +1649,12 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     const b = deepFrozen({ ...raw });
     if (data.version >= 3 && !legible(b)) throw Error('Invalid brick');
     // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
-    const err = rules.fits(b, null, []) || rules.fits(b, null, neighbours(b, index));
     // What a fall left pressed was saved so, and has to open. Check says where it is.
-    if (err && err !== SIDE_CLASH) throw Error(err);
+    const refuse = (err) => {
+      if (err && err !== SIDE_CLASH && err !== STUD_CLASH) throw Error(err);
+    };
+    refuse(rules.fits(b, null, []));
+    refuse(rules.fits(b, null, neighbours(b, index)));
     m.bricks.push(b);
     putIn(index, b);
     ids.add(b.id);
