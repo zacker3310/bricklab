@@ -43,8 +43,9 @@ export class ShareError extends Error {
 const PREFIX = 'b1.',
   PLAIN = 0,
   PACKED = 1;
-// The studio's limit for a project file. A body may not decompress into more, and a packed build may not unfold into
-// more than the plain form could have carried.
+// The most a link may hold, counted as a project file: far more than fits in an address, and little enough that a link
+// made to do harm does none. A body may not decompress into more, and a packed build may not unfold into more than the
+// plain form could have carried.
 const BYTE_LIMIT = 2_000_000,
   // A build of that size which would not compress at all, with as many ids as it could have, is about 3,100,000
   // characters. Nothing longer can be a build, so nothing longer is looked at.
@@ -63,7 +64,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const damaged = (what, cause) =>
   new ShareError('malformed', `This link is damaged and cannot be opened: ${what}.`, { cause });
 const tooLarge = () =>
-  new ShareError('too-large', 'The build in this link is larger than a project file may be, so it was not opened.');
+  new ShareError('too-large', 'The build in this link is larger than a link may hold, so it was not opened.');
 const notALink = () => new ShareError('malformed', 'This is not a Bricklab share link.');
 const notABuild = (cause) => new ShareError('malformed', 'Only a Bricklab build can go into a link.', { cause });
 const unsupported = (cause) =>
@@ -284,8 +285,7 @@ export async function encodeShare(doc) {
   const clean = JSON.parse(json);
   if (!isBuild(clean)) throw notABuild();
   const plain = utf8.encode(json);
-  if (plain.length + 1 > BYTE_LIMIT)
-    throw new ShareError('too-large', 'This build is larger than a project file may be, so no link can hold it.');
+  if (plain.length + 1 > BYTE_LIMIT) throw new ShareError('too-large', 'This build is larger than a link may hold.');
   // With no pieces to pack, a packed body is a few bytes longer than the plain one. That only matters at the very
   // limit, where the plain form still fits.
   let packed = pack(clean);
@@ -404,7 +404,7 @@ function pack(doc) {
 // --- Reading a link ---
 
 // The build a text stands for. Rejects with ShareError and nothing else: 'malformed' for anything that is not a
-// whole, undamaged link, 'too-large' for one that would unfold into more than a project file may hold, 'unsupported'
+// whole, undamaged link, 'too-large' for one that would unfold into more than a link may hold, 'unsupported'
 // where the browser cannot decompress.
 export async function decodeShare(text) {
   try {

@@ -111,7 +111,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Part library                              | 54 parametric parts, tabs                                                                                     | B       | Search, favourites, real part geometry (LDraw licensing to confirm)                    | Catalog search                       |
 | Interchange                               | `.bricklab` v1/v2, LDraw in and out, glTF out, CSV out, PNG, print                                            | B+      | LDraw for every part, share links                                                      | Share links                          |
 | Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows                                                             | A-      | Ortho camera, section, X-ray, presentation mode                                        | Ortho and section                    |
-| Performance                               | 2,000 piece cap                                                                                               | B       | Partial buffer updates, higher cap                                                     | See below                            |
+| Performance                               | 4,000 piece cap                                                                                               | B       | Partial buffer updates, higher cap                                                     | See below                            |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts, LDraw and glTF, list and edit the library   | B       | Plan and preview flow                                                                  | After parametrics                    |
 | Touch                                     | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls                                            | B+      | Box select by touch                                                                    | Box select by touch                  |
 
@@ -123,7 +123,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 4. Done: diagnostics and parts list.
 5. Done: support-ordered instructions.
 6. Done: parameters and linked linear patterns.
-7. Raise the piece cap. Instance buffers are updated in part since 0.12.10.
+7. Raise the piece cap. 4,000 since 0.12.25; WebGL 2 while the view turns is what holds it there.
 8. Orthographic camera and section views.
 9. Technic parts with real connector types and joints, then the kinematic solver.
 10. LDraw subset import and export. Done in 0.12.23.
@@ -220,8 +220,11 @@ review asked for.
 - The frame in which a part outgrows its room (64 pieces, then twice as many each time) builds a new mesh and is several
   times slower than its neighbours. On WebGL 2 the buffers of the mesh it replaces are not released until the page closes.
 - Where two surfaces tie in depth, a few pixels depend on the order pieces were placed and deleted in.
-- Shadows are redrawn on every drawn frame, and printed steps draw them wrongly: pieces added after the first step cast
-  none.
+- The sun's shadow map is kept between frames and drawn again after `sync()` changed something or `world.recast()` was
+  called. Whatever shows, hides, moves or resizes a thing that casts a shadow by another way must call it.
+- Printed steps draw shadows wrongly: pieces added after the first step cast none.
+- With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
+  the build rest. Printing a full build holds the page for about 20 s.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.
 - Diagnostics rerun in full half a second after an edit, not incrementally. They run in a worker, except at start and

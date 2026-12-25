@@ -1,6 +1,6 @@
 // Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
 // plain click does with each tool.
-import { LIMIT } from '../model.js';
+import { LIMIT, LIMIT_REACHED } from '../model.js';
 import { solve } from '../snap.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
@@ -84,11 +84,7 @@ export function updatePreview() {
     ok = !!session.candidate && lastSolve.ok && !full;
   world.preview(session.candidate, ok);
   world.marks(ok ? lastSolve.marks : null);
-  const why = !session.candidate
-    ? ''
-    : full
-      ? `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`
-      : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
+  const why = !session.candidate ? '' : full ? LIMIT_REACHED : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     hud.dirty = true;

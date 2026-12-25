@@ -9,14 +9,16 @@
 // and timed as if they were the studio's.
 import { expect, project, shape, COLOR } from '../support/studio.js';
 import { autosaved, centreOf, glide, grip, piecesOf, quiet, reachesBuild } from '../support/perf.js';
-import { scene, size, spots, summit, APRON_Z, LIFT, REACH, TOWER_PIECES } from '../../tools/perf-scene.mjs';
+import * as town from '../../tools/perf-scene.mjs';
 import { test } from './browser.js';
 import { sweep } from './pointer.js';
 import { decode, recorder, LAYOUT } from './recorder.js';
 import { environment, identity, memory } from './probe.js';
 import { summary } from './stats.js';
 
-const SIZES = [200, 2000];
+const { scene, size, spots, summit, APRON_Z, LIFT, PLATE_PIECES, REACH, TOWER_PIECES } = town;
+// PERF_SIZES=5000,8000 measures builds of other sizes.
+const SIZES = (process.env.PERF_SIZES || '200,2000,4000').split(',').map(Number);
 const RENDERERS = { webgpu: 'WebGPU', webgl: 'WebGL 2' };
 const SEED = 1;
 const ORBIT_MS = 5000;
@@ -399,9 +401,11 @@ async function placements(studio, bricks) {
   };
 }
 
-for (const pieces of SIZES) {
+function measurements(pieces) {
   for (const [renderer, backend] of Object.entries(RENDERERS)) {
     test(`records how fast a build of ${pieces} pieces is on ${backend}`, async ({ studio, page }, testInfo) => {
+      const there = await page.request.get('./');
+      test.skip(!there.ok(), 'this server has no studio with a plate that large');
       const build = scene(pieces, SEED);
       const dome = summit(build.bricks);
       const tower = build.bricks.slice(0, TOWER_PIECES);
@@ -484,3 +488,9 @@ for (const pieces of SIZES) {
     });
   }
 }
+for (const pieces of SIZES)
+  test.describe(() => {
+    // The largest scene needs a larger plate, which the harness's own server has under a path of its own.
+    if (pieces > PLATE_PIECES) test.use({ baseURL: ({ baseURL }, use) => use(new URL('wide-plate/', baseURL).href) });
+    measurements(pieces);
+  });

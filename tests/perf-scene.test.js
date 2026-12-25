@@ -3,9 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Model, bounds, PARTS, COLORS, GROUPS, LIMIT, part } from '../dist/src/model.js';
 import { connectedTo } from '../dist/src/connect.js';
 import { moved } from '../dist/src/cad.js';
+import { widened } from '../e2e/perf/plate.mjs';
 import { scene, size, spots, summit, CATALOG, APRON_Z, TOWER_PIECES, LIFT, REACH } from '../tools/perf-scene.mjs';
 
 const SIZES = [200, 2000];
@@ -45,8 +47,33 @@ test('every piece is held up: a scene opened with gravity on comes back exactly 
 });
 
 test('sizes the studio or the scene cannot hold are refused', () => {
-  assert.equal(LIMIT, 2000);
-  for (const n of [0, 199, 2001, 200.5, '200']) assert.throws(() => scene(n), RangeError, String(n));
+  assert.equal(LIMIT, 4000);
+  for (const n of [0, 199, 10001, 200.5, '200']) assert.throws(() => scene(n), RangeError, String(n));
+});
+
+// The largest scene the harness measures is a full build. It goes on past the plate, so it is opened as the harness opens
+// it: in the studio's own model with a larger plate.
+test('a full build is the same town gone on past the plate, and stands on a larger one', async () => {
+  const file = new URL('../dist/src/model.js', import.meta.url),
+    text = widened(readFileSync(file, 'utf8')).replace(
+      "'./params.js'",
+      JSON.stringify(new URL('./params.js', file).href),
+    ),
+    wide = await import(`data:text/javascript,${encodeURIComponent(text)}`),
+    data = scene(LIMIT),
+    model = new wide.Model({ gravity: true });
+  model.replace(data);
+  assert.deepEqual(model.serialize(), data, 'something fell');
+  assert.deepEqual(data.bricks.slice(0, 2000), scenes.get(2000).bricks);
+  assert.throws(() => new Model().replace(data), { message: 'Outside the build plate' });
+  const dome = summit(data.bricks);
+  assert.equal(dome.id, summit(scenes.get(2000).bricks).id);
+  for (const b of data.bricks) {
+    assert.ok(bounds(b).z2 <= APRON_Z, `${b.id} stands in the clear rows`);
+    if (b !== dome) assert.ok(bounds(b).y2 < dome.y + size(dome).h / 2, `${b.id} is as high as the dome`);
+  }
+  assert.equal(connectedTo(dome.id, data.bricks).size, TOWER_PIECES);
+  assert.equal(digest(data), '13cd86be28d023c956ecfc0a050ae1e2515cdc1208d4480f64d7d47289165d5e');
 });
 
 test('the same size and seed always give the same scene, and another seed gives another', () => {
@@ -57,7 +84,7 @@ test('the same size and seed always give the same scene, and another seed gives 
   }
 });
 
-test('any seed has room for the largest scene', () => {
+test('any seed has room for the scene that fills the plate', () => {
   for (let seed = 2; seed <= 9; seed++) assert.equal(scene(2000, seed).bricks.length, 2000);
 });
 

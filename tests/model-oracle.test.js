@@ -7,9 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import * as oracle from './oracle/model.js';
+import { raised } from './identical/raised.js';
 import * as shipped from '../dist/src/model.js';
 
+// 0.12.0 with today's piece limit in it: raised.js says what that changes.
+const { model: oracle } = await raised('oracle', ['params.js', 'model.js']),
+  { LIMIT } = shipped;
 const SESSIONS = Number(process.env.MODEL_ORACLE_SESSIONS || 24),
   STEPS = Number(process.env.MODEL_ORACLE_STEPS || 120),
   ONLY = process.env.MODEL_ORACLE_SEED === undefined ? null : Number(process.env.MODEL_ORACLE_SEED),
@@ -365,7 +368,7 @@ const PARAMETERS = [
   ],
   [{ name: 'n', expr: '2.5' }],
 ];
-const COUNTS = ['2', '2', '3', '3', 'n', 'n', 'n + 1', '0', '1.5', 'ghost', '2000', '2002'],
+const COUNTS = ['2', '2', '3', '3', 'n', 'n', 'n + 1', '0', '1.5', 'ghost', String(LIMIT), String(LIMIT + 2)],
   ALONG = ['0', '1', '2', '2', '3', '-2', 'gap', 'n'],
   UP = ['0', '0', '0', '3', '1', 'rise'];
 // A saved project small enough to read: a group, a parameter, a pattern, and one plate that floats.
@@ -830,12 +833,12 @@ function script(gravity, entries) {
 }
 const brick = (x, y, z, more = {}) => ({ part: 'b11', x, y, z, r: 0, color: HEX[0], ...more });
 
-test('at the 2,000-piece limit the two refuse and accept the same edits', () => {
+test('at the piece limit the two refuse and accept the same edits', () => {
   const full = {
     format: 'bricklab',
     version: 1,
     name: 'Full',
-    bricks: Array.from({ length: 1998 }, (_, i) => ({
+    bricks: Array.from({ length: LIMIT - 2 }, (_, i) => ({
       id: 'p' + i,
       part: 'p11',
       x: (i % 32) - 16,
@@ -845,27 +848,32 @@ test('at the 2,000-piece limit the two refuse and accept the same edits', () => 
       color: HEX[i % HEX.length],
     })),
   };
+  // The first plate layer that is free above the full ones.
+  const top = Math.ceil(LIMIT / 1024);
   for (const gravity of [false, true])
     script(gravity, [
       { op: 'replace', data: full },
-      { op: 'add', piece: brick(0, 2, 0) },
-      { op: 'addMany', list: [brick(1, 2, 0), brick(2, 2, 0)] },
-      { op: 'add', piece: brick(1, 2, 0) },
-      { op: 'add', piece: brick(2, 2, 0) },
-      { op: 'addMany', list: [brick(3, 2, 0)] },
-      { op: 'batch', ops: { add: [brick(3, 2, 0)], remove: ['nope'] } },
-      (v) => ({ op: 'batch', ops: { add: [brick(3, 2, 0)], remove: [v.bricks[1999].id] }, label: 'Swap' }),
-      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[1999].id], count: '2', x: '1', y: '0', z: '0' } }),
+      { op: 'add', piece: brick(0, top, 0) },
+      { op: 'addMany', list: [brick(1, top, 0), brick(2, top, 0)] },
+      { op: 'add', piece: brick(1, top, 0) },
+      { op: 'add', piece: brick(2, top, 0) },
+      { op: 'addMany', list: [brick(3, top, 0)] },
+      { op: 'batch', ops: { add: [brick(3, top, 0)], remove: ['nope'] } },
+      (v) => ({ op: 'batch', ops: { add: [brick(3, top, 0)], remove: [v.bricks[LIMIT - 1].id] }, label: 'Swap' }),
+      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[LIMIT - 1].id], count: '2', x: '1', y: '0', z: '0' } }),
       (v) => ({ op: 'remove', id: v.bricks[0].id }),
-      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[1998].id], count: '3', x: '1', y: '0', z: '0' } }),
-      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[1998].id], count: '2', x: '1', y: '0', z: '0' } }),
-      { op: 'add', piece: brick(6, 2, 0) },
+      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[LIMIT - 2].id], count: '3', x: '1', y: '0', z: '0' } }),
+      (v) => ({ op: 'addPattern', pattern: { sources: [v.bricks[LIMIT - 2].id], count: '2', x: '1', y: '0', z: '0' } }),
+      { op: 'add', piece: brick(6, top, 0) },
       (v) => ({ op: 'update', id: v.bricks[5].id, patch: { color: HEX[3] } }),
       { op: 'undo' },
       { op: 'undo' },
       { op: 'undo' },
       { op: 'redo' },
-      { op: 'replace', data: { ...full, bricks: [...full.bricks, ...full.bricks, ...full.bricks].slice(0, 2001) } },
+      {
+        op: 'replace',
+        data: { ...full, bricks: [...full.bricks, ...full.bricks, ...full.bricks].slice(0, LIMIT + 1) },
+      },
     ]);
 });
 

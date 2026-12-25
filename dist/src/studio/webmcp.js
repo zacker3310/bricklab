@@ -305,7 +305,7 @@ export function registerTools() {
           },
           update: {
             type: 'array',
-            maxItems: 2000,
+            maxItems: 4000,
             items: {
               type: 'object',
               properties: {
@@ -326,7 +326,7 @@ export function registerTools() {
               additionalProperties: false,
             },
           },
-          remove: { type: 'array', maxItems: 2000, items: { type: 'string' } },
+          remove: { type: 'array', maxItems: 4000, items: { type: 'string' } },
         },
         additionalProperties: false,
       },

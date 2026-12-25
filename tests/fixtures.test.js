@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { COLORS, Model, part, starter, validateProject } from '../dist/src/model.js';
+import { COLORS, LIMIT, Model, part, starter, validateProject } from '../dist/src/model.js';
 import { LANDS_AT, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
 
 // The files were saved by a workshop with gravity off, which is how the studio starts, and that is how they are opened
@@ -191,9 +191,9 @@ test('refused-not-json.bricklab is cut off part way through, so it is not JSON a
 
 test('refused-too-many.bricklab is refused for its count alone: with one piece fewer it opens', () => {
   const data = dataOf('refused-too-many.bricklab');
-  assert.equal(data.bricks.length, 2001);
-  const full = { ...data, bricks: data.bricks.slice(0, 2000) };
-  assert.equal(open(full).bricks.length, 2000);
+  assert.equal(data.bricks.length, LIMIT + 1);
+  const full = { ...data, bricks: data.bricks.slice(0, LIMIT) };
+  assert.equal(open(full).bricks.length, LIMIT);
   assert.deepEqual(open(full).serialize(), full);
 });
 

@@ -532,16 +532,16 @@ test.describe('project files the studio is given', () => {
     await says(studio, opened(3));
   });
 
-  // The studio takes project files up to 2,000,000 bytes. plain-v1 is padded with spaces, which JSON allows after the
+  // The studio takes project files up to 8,000,000 bytes. plain-v1 is padded with spaces, which JSON allows after the
   // closing brace, so the two files below differ from a file that opens only in their size.
-  const LIMIT = 2_000_000;
+  const LIMIT = 8_000_000;
   const padded = (name, bytes) => {
     const text = Buffer.from(textOf('plain-v1.bricklab'));
     const buffer = Buffer.concat([text, Buffer.alloc(bytes - text.length, ' ')]);
     return { name, mimeType: 'application/json', buffer };
   };
 
-  test('a project file of exactly 2 MB still opens', async ({ studio }) => {
+  test('a project file of exactly 8 MB still opens', async ({ studio }) => {
     await studio.open();
     await chooseFile(studio, padded('just-fits.bricklab', LIMIT));
     const loaded = await studio.until((d) => d.modal === null && d.pieces === 13, 'the file to open');
@@ -556,9 +556,9 @@ test.describe('project files the studio is given', () => {
       reason: why === null ? /^Could not open project: \S/ : `Could not open project: ${why}`,
     })),
     {
-      what: 'a file one byte over 2 MB',
+      what: 'a file one byte over 8 MB',
       file: () => padded('too-big.bricklab', LIMIT + 1),
-      reason: 'Could not open project: Project file exceeds 2 MB',
+      reason: 'Could not open project: Project file exceeds 8 MB',
     },
   ];
   for (const { what, file, reason } of REFUSALS) {

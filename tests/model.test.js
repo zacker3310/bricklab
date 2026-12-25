@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model, starter, validateProject, COLORS } from '../dist/src/model.js';
+import { LIMIT, Model, starter, validateProject, COLORS } from '../dist/src/model.js';
 const b = { part: 'b24', x: 0, y: 0, z: 0, r: 0, color: COLORS[0][1] };
 test('snapping volumes reject overlap and allow exact stacking', () => {
   const m = new Model();
@@ -49,7 +49,7 @@ test('all starter models round-trip with no collision or invalid pieces', () => 
 });
 test('capacity and import bounds reject pathological data', () => {
   const d = starter('blank');
-  assert.throws(() => validateProject({ ...d, bricks: Array(2001).fill(b) }));
+  assert.throws(() => validateProject({ ...d, bricks: Array(LIMIT + 1).fill(b) }));
   assert.throws(() => validateProject({ ...d, version: 99 }));
 });
 test('2000-piece scene validates within a bounded budget', () => {

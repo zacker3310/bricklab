@@ -847,7 +847,7 @@ test('an edit that gives a piece the id of another one counts what fell as it di
 });
 
 // What an edit costs is counted, because a count is the same on every machine: how many pieces were looked up to see what
-// holds them or what they hold. The plate and the limit hold 2,000 pieces, so how the work grows with the build is
+// holds them or what they hold. The plate and the limit hold a build to 4,000 pieces, so how the work grows with the build is
 // asked of a copy of the model with both lifted, as tools/bench-model.mjs lifts them, and with a tally of how often a piece
 // is looked up, how often a search goes on to what holds one, how often a cell index is made from a list, and how many
 // pieces of a list are sorted into the same and the changed. `left` is how often it may still ask where a piece lies
@@ -856,7 +856,7 @@ async function roomy() {
   const file = new URL('../dist/src/model.js', import.meta.url);
   let source = readFileSync(file, 'utf8');
   for (const [from, to, times] of [
-    ['LIMIT = 2000', 'LIMIT = 1e9', 1],
+    ['LIMIT = 4000', 'LIMIT = 1e9', 1],
     ['SIZE = 32', 'SIZE = 256', 1],
     ['< -16', '< -128', 2],
     ['> 16', '> 128', 2],

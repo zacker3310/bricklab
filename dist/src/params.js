@@ -1,3 +1,4 @@
+import { LIMIT, LIMIT_REACHED } from './model.js';
 // Named numbers and patterns built from them. Expressions go through this small parser, never eval, so a project file can only
 // do arithmetic. Parameters carry an optional unit as a label; there is no unit arithmetic.
 const FUNCTIONS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
@@ -14,8 +15,7 @@ function tokens(text) {
   }
   return out;
 }
-const MAX_EXPRESSION = 500,
-  MAX_COPIES = 2000;
+const MAX_EXPRESSION = 500;
 export function parseExpression(text) {
   if (String(text).length > MAX_EXPRESSION)
     throw Error(`That expression is too long; keep it under ${MAX_EXPRESSION} characters`);
@@ -163,7 +163,8 @@ export function patternCopies(f, sources, values, errors = {}) {
   try {
     const count = whole('Count', f.count, values, errors);
     if (count < 1) throw Error(`A pattern needs at least 1 in total; ${f.count} comes to ${count}`);
-    if ((count - 1) * sources.length > MAX_COPIES) throw Error('That pattern goes past the 2,000-piece limit');
+    if ((count - 1) * sources.length > LIMIT)
+      throw Error(`That pattern goes past the ${LIMIT.toLocaleString('en-US')}-piece limit`);
     const x = whole('X step', f.x, values, errors),
       y = whole('Y step', f.y, values, errors),
       z = whole('Z step', f.z, values, errors),
@@ -197,7 +198,7 @@ export function problems({ bricks, parameters, features }) {
   for (const f of features) {
     const sources = f.sources.map((id) => loose.get(id)).filter(Boolean),
       { copies, error } = patternCopies(f, sources, values, errors),
-      why = error || (total + copies.length > MAX_COPIES ? 'The 2,000-piece limit is reached' : null);
+      why = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
     if (why) patterns.set(f.id, why);
     total += why ? bricks.filter((b) => b.feature === f.id).length : copies.length;
   }
