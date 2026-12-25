@@ -4,9 +4,9 @@
 //   node --expose-gc tools/bench-model.mjs
 //   BENCH_SIZES=2000,10000 BENCH_RUNS=1 node --expose-gc tools/bench-model.mjs
 //
-// The model stops at 2,000 pieces on a 32 x 32 plate. To measure past that, both models are copied into a directory of
-// their own under the system's temporary directory, the cap and the plate are lifted in the copies, and the copies are
-// what runs. No file of the repository is changed, and the directory is removed at the end.
+// The model stops at 4,000 pieces and 0.12.0 at 2,000, on a 32 x 32 plate. To measure past that, both models are copied
+// into a directory of their own under the system's temporary directory, the cap and the plate are lifted in the copies,
+// and the copies are what runs. No file of the repository is changed, and the directory is removed at the end.
 //
 // The build is the one the 0.12.0 numbers were first taken on: layers of 2 x 2 bricks on a 96 x 96 field, every other
 // layer shifted by a stud so that each brick grips the ones below. It is put in place directly, as the studio does at
@@ -29,7 +29,7 @@ const SIZES = (process.env.BENCH_SIZES || '2000,10000,20000').split(',').map(Num
 // The cap and the edges of the plate, however the model spaces them, and how often each must be found. A model that
 // words one of them another way stops the script here instead of being measured with the cap still on.
 const LIFT = [
-  [/LIMIT\s*=\s*2000/g, 'LIMIT = 1e9', 1],
+  [/LIMIT\s*=\s*\d+/g, 'LIMIT = 1e9', 1],
   [/SIZE\s*=\s*32/g, 'SIZE = 256', 1],
   [/a\.(x|z)\s*<\s*-16/g, 'a.$1 < -128', 2],
   [/a\.(x2|z2)\s*>\s*16/g, 'a.$1 > 128', 2],

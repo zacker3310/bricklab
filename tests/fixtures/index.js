@@ -12,6 +12,8 @@ export const VALID = [
   { file: 'pattern-v2.bricklab', version: 2, name: 'Parametric fence', pieces: 12 },
   { file: 'unknown-field-v1.bricklab', version: 1, name: 'Unknown field', pieces: 3 },
   { file: 'unknown-piece-field-v1.bricklab', version: 1, name: 'Unknown piece field', pieces: 2 },
+  // As 0.12.0 could not save it but another program could: one piece more than a build held until 4,000 fitted.
+  { file: 'crowded-v1.bricklab', version: 1, name: 'Refused', pieces: 2001 },
   { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
 ];
 

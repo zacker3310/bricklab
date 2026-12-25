@@ -2,12 +2,18 @@
 // the page cross-origin isolated. The studio does nothing differently for that; the browser does one thing: the page's
 // clock moves in steps of 0.005 ms instead of 0.1 ms, and the shortest things the harness times are a few tenths of a
 // millisecond long. Usage: node e2e/perf/serve.mjs <folder> <port>
+//
+// Under /wide-plate/ it serves the same files with one difference: the model's plate is a larger one (plate.mjs),
+// because the largest scene does not fit on the studio's own. No file is changed.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { widened } from './plate.mjs';
 
 const root = resolve(process.argv[2] || 'dist');
 const port = Number(process.argv[3] || 4173);
+
+const PREFIX = '/wide-plate/';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -31,21 +37,25 @@ const ISOLATED = {
 
 const server = createServer(async (request, response) => {
   try {
-    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const asked = decodeURIComponent(new URL(request.url, 'http://localhost').pathname),
+      wide = asked.startsWith(PREFIX),
+      path = wide ? asked.slice(PREFIX.length - 1) : asked;
     let file = normalize(join(root, path));
     if (file !== root && !file.startsWith(root + sep)) {
       response.writeHead(403).end('Forbidden');
       return;
     }
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
-    const body = await readFile(file);
+    let body = await readFile(file);
+    if (wide && path === '/src/model.js') body = widened(body.toString());
     response.writeHead(200, {
       'content-type': TYPES[extname(file)] || 'application/octet-stream',
       'cache-control': 'no-store',
       ...ISOLATED,
     });
     response.end(body);
-  } catch {
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error(error.message);
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found');
   }
 });

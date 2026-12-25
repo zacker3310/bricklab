@@ -603,13 +603,13 @@ test('the build volume ends 96 plates up: a brick fits with its top there and no
   expect(d.history).toEqual({ undo: 1, redo: 0 });
 });
 
-test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
+test('a build holds 4,000 pieces and not one more', async ({ studio }) => {
   // A full build is the heaviest scene the studio draws.
   test.slow();
-  // One short of the limit: a brick to aim at, and single-stud plates piled eight deep on the far quarter of the plate,
+  // One short of the limit: a brick to aim at, and single-stud plates piled sixteen deep on the far quarter of the plate,
   // which leaves the rest bare to click on.
   const perch = { id: 'perch', ...brick('b24', 6, 0, -9, 0, COLOR.stone) };
-  const bricks = Array.from({ length: 1998 }, (_, i) => ({
+  const bricks = Array.from({ length: 3998 }, (_, i) => ({
     id: `seed-${i}`,
     part: 'p11',
     x: (i % 16) - 16,
@@ -619,7 +619,7 @@ test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
     color: COLOR.stone,
   }));
   await studio.open({ project: { format: 'bricklab', version: 1, name: 'Nearly full', bricks: [...bricks, perch] } });
-  expect((await studio.diag()).pieces).toBe(1999);
+  expect((await studio.diag()).pieces).toBe(3999);
   // What is drawn of a brick aimed at the top of that one: the middle of the ghost, and the eight studs under it.
   const studs = [6.5, 7.5, 8.5, 9.5].flatMap((x) => [-8.5, -7.5].map((z) => [x, 3, z]));
   const aimed = () => coloursAt(studio, [[8, 6, -8], ...studs], { ...AIM, allowed: COLOR.sunflower });
@@ -630,12 +630,12 @@ test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
 
   expect(await place(studio, 8, 0, 8)).toEqual(brick('b24', 6, 0, 7));
   const full = await studio.diag();
-  expect(past(full)).toEqual({ pieces: 2000, history: { undo: 1, redo: 0 }, undo: 'Place Brick 2 × 4', redo: null });
+  expect(past(full)).toEqual({ pieces: 4000, history: { undo: 1, redo: 0 }, undo: 'Place Brick 2 × 4', redo: null });
 
   // There is plenty of room left on the plate, but not in the count, and the hint says so before the click. So does the
   // ghost: it is drawn as refused, and locks onto nothing.
   await studio.hoverWorld(8, 3, -8);
-  expect(await hint(studio)).toBe('The 2,000-piece limit is reached');
+  expect(await hint(studio)).toBe('The 4,000-piece limit is reached');
   expect(await aimed()).toEqual(['refused', ...studs.map(() => 'refused')]);
   await studio.clickWorld(8, 3, -8);
   const after = await studio.diag();

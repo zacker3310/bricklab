@@ -7,6 +7,8 @@
 // smaller scene is therefore the start of a larger one.
 //
 // What the harness relies on, and tests/perf-scene.test.js proves:
+// - up to PLATE_PIECES pieces stand on the studio's own 32 x 32 plate. A larger town goes on past it to the left, the
+//   right and the back, up to FIELD studs across, and needs a studio with a plate that large (e2e/perf/serve.mjs);
 // - the rows nearest the camera (z >= APRON_Z) stay empty, so there is always open plate to place a piece on;
 // - the tower is TOWER_PIECES linked pieces and its dome is the highest piece in the scene, with nothing else as high
 //   as its middle, so a click on the dome always lands on it. The tower can be lifted LIFT plates and the dome slid
@@ -24,7 +26,9 @@ export const REACH = 12;
 // is still low enough for the opening view to show it under the studio's top bar and its messages.
 const CEILING = 36;
 const MIN = 200;
-const MAX = 2000;
+export const PLATE_PIECES = 2000;
+export const FIELD = 128;
+const MAX = 10000;
 
 const COLOR = {
   sunflower: '#f4c747',
@@ -520,8 +524,21 @@ function generate(n, seed) {
     // view, like seats in a theatre, so that view sees the whole town.
     const far = (lot) => Math.max(Math.abs(lot.x0 + lot.x1), Math.abs(lot.z0 + lot.z1)) / 2;
     const back = (lot) => 32 - (lot.x0 + lot.x1 + lot.z0 + lot.z1) / 2;
-    lots.sort((a, b) => far(a) - far(b) || a.x0 - b.x0 || a.z0 - b.z0);
-    for (const lot of lots) building({ ...lot, height: Math.min(CEILING, 14 + Math.round(back(lot) * 0.4) + int(6)) });
+    const build = () => {
+      lots.sort((a, b) => far(a) - far(b) || a.x0 - b.x0 || a.z0 - b.z0);
+      for (const lot of lots.splice(0)) {
+        building({ ...lot, height: Math.max(8, Math.min(CEILING, 14 + Math.round(back(lot) * 0.4) + int(6))) });
+      }
+    };
+    build();
+    // Past the plate it goes on in half rings of eight studs, open to the front.
+    for (let edge = 16; edge < FIELD / 2; edge += 8) {
+      const out = edge + 8;
+      divide({ x0: -out, x1: -edge, z0: -out, z1: APRON_Z });
+      divide({ x0: edge, x1: out, z0: -out, z1: APRON_Z });
+      divide({ x0: -edge, x1: edge, z0: -out, z1: -edge });
+      build();
+    }
   } catch (stop) {
     if (stop !== FULL) throw stop;
     return bricks;
@@ -537,5 +554,7 @@ export function scene(n, seed = 1) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  process.stdout.write(JSON.stringify(scene(Number(process.argv[2] || MAX), Number(process.argv[3] || 1))) + '\n');
+  process.stdout.write(
+    JSON.stringify(scene(Number(process.argv[2] || PLATE_PIECES), Number(process.argv[3] || 1))) + '\n',
+  );
 }

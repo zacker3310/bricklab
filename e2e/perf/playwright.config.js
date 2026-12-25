@@ -1,7 +1,7 @@
 // The performance harness. It measures the studio and records what it found; it is not part of the browser tests, so
 // it has a configuration of its own and file names the main one does not match. See README.md beside this file.
 //
-//   npx playwright test --config=e2e/perf/playwright.config.js                       all four measurements
+//   npx playwright test --config=e2e/perf/playwright.config.js                       all six measurements
 //   npx playwright test --config=e2e/perf/playwright.config.js -g '2000 pieces'      just the large build
 //   npx playwright test --config=e2e/perf/playwright.config.js --repeat-each=3       medians of three
 import { defineConfig } from '@playwright/test';

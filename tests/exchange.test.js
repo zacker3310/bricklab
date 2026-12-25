@@ -134,7 +134,7 @@ test('the report has four counts, each with its first names, that add up to what
 
 test('pieces over the limit of a build are counted as refused, with the reason', () => {
   const lines = [];
-  for (let y = 0; y < 2; y++)
+  for (let y = 0; y < 5; y++)
     for (let x = 0; x < 32; x++)
       for (let z = 0; z < 32; z++)
         lines.push(`1 14 ${20 * x - 310} ${-8 * y - 8} ${310 - 20 * z} 1 0 0 0 1 0 0 0 1 3024.dat`);
@@ -143,8 +143,8 @@ test('pieces over the limit of a build are counted as refused, with the reason',
   assert.deepEqual(rows[1], {
     id: 'refused',
     label: 'Refused',
-    count: 2048 - LIMIT,
-    names: [`A build holds 2,000 pieces at most (${2048 - LIMIT})`],
+    count: 5120 - LIMIT,
+    names: [`A build holds 4,000 pieces at most (1,120)`],
   });
 });
 

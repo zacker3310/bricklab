@@ -17,12 +17,13 @@ npm run perf
 | To                                               | Add                                        |
 | ------------------------------------------------ | ------------------------------------------ |
 | measure one build size or one renderer           | `-- -g '2000 pieces'` or `-- -g 'WebGL 2'` |
+| measure builds of other sizes, up to 10,000      | `PERF_SIZES=3000,8000` in front            |
 | measure everything five times and report medians | `-- --repeat-each=5`                       |
 | use another port for the local server            | `E2E_PORT=4217` in front                   |
 | measure a deployed studio instead of `dist/`     | `BASE_URL=https://host/studio/` in front   |
 
-A run takes about five minutes: a little over a minute for each of its four measurements, and half a minute for the
-checks of the harness itself. Five passes take about twenty-five. A busy machine takes longer, and its numbers are not
+A run takes about eight minutes: a little over a minute for each of its six measurements, and half a minute for the
+checks of the harness itself. Five passes take about forty. A busy machine takes longer, and its numbers are not
 worth keeping. The run ends by printing a Markdown table and writing one file, `e2e/perf/.out/<start time>.json`,
 which git ignores. Copy that file somewhere it is kept when it is a baseline.
 
@@ -31,13 +32,18 @@ The harness starts a server of its own (`serve.mjs`) and will not use one that i
 
 ## What a run does
 
-There are four measurements: a build of 200 pieces and one of 2,000, each on WebGPU (`?renderer=webgpu`) and on WebGL 2
+There are six measurements: a build of 200 pieces, one of 2,000 and one of 4,000, which is the studio's limit, each on WebGPU (`?renderer=webgpu`) and on WebGL 2
 (`?renderer=webgl`). Each one starts a new headless Chromium with the GPU, alone, at 1440 x 900 with a device scale
 factor of 2, and opens the build from device storage the way a returning visitor's build opens.
 
 The builds come from `tools/perf-scene.mjs`: a small town around a tower, the same pieces every time for the same size
-and seed. `tests/perf-scene.test.js` pins the exact bytes of both, so a number from today and a number from next month
+and seed. `tests/perf-scene.test.js` pins the exact bytes of all three, so a number from today and a number from next month
 are about the same build, or that test says they are not.
+
+The town of 4,000 does not fit on the studio's 32 x 32 plate. The harness's server has the studio a second time under
+`/wide-plate/`, with one difference: the plate in `model.js` is as large as the town needs (`plate.mjs`). A deployed
+studio has no such path, and that size is skipped there. A size over the studio's limit needs a studio whose limit was
+raised by hand: the one here does not open it.
 
 Everything is done with a real mouse and keyboard. After every step the harness checks that the studio did exactly
 what was asked (the camera turned as far as the drag was long, the brick landed on the stud it was aimed at, the tower
@@ -156,8 +162,8 @@ An edit is timed in three parts.
 - **First**: the first edit of a session also starts the click sound, and creating the audio context takes far
   longer than the edit. So one nudge is made before the others and reported apart, as single values.
 
-Before the placements the harness deletes two pieces, the dome and the plate under it. The large build is at the
-studio's limit of 2,000 pieces and would refuse another, and every 25th piece is greeted with a message that a
+Before the placements the harness deletes two pieces, the dome and the plate under it. The largest build is at the
+studio's limit and would refuse another, and every 25th piece is greeted with a message that a
 placement should not be timed with. `pieces` beside each summary is the size of the build the edit was made to.
 
 ### Drag: `drag.one`, `drag.hundred`

@@ -1,13 +1,6 @@
 // The two sets of domain modules the identity test holds against each other: the copies frozen in tests/oracle-1/
 // and the ones the studio ships. Each is a side: its eight modules under their names.
-import * as oracleModel from '../oracle-1/model.js';
-import * as oracleParams from '../oracle-1/params.js';
-import * as oracleConnect from '../oracle-1/connect.js';
-import * as oracleSnap from '../oracle-1/snap.js';
-import * as oracleCheck from '../oracle-1/check.js';
-import * as oracleSteps from '../oracle-1/steps.js';
-import * as oracleCad from '../oracle-1/cad.js';
-import * as oracleBom from '../oracle-1/bom.js';
+import { raised } from './raised.js';
 import * as liveModel from '../../dist/src/model.js';
 import * as liveParams from '../../dist/src/params.js';
 import * as liveConnect from '../../dist/src/connect.js';
@@ -17,13 +10,19 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// WHAT CAD-31 CHANGED, the one difference from the copies that is meant, and it is said here and nowhere else. An edit
+// Two differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
+export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
+export const oracle = await raised(
+  'oracle-1',
+  ['params', 'model', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'].map((name) => `${name}.js`),
+);
+// WHAT CAD-31 CHANGED, the second, and it is said here and nowhere else. An edit
 // of a build known to rest walks the support of none of it, where the copies walk all of it, once or twice, when the edit
 // takes a piece from its place or asks whether it may. So the copies' count of those walks is put back after such an
 // edit, and supportPasses goes on being compared after every step: opening a project, switching gravity on and editing a
 // build not known to rest walk it as often as they did, and no other edit walks it at all. What an edit answers, and
 // everything it leaves behind, is compared as it was.
-const copied = oracleModel.Model.prototype;
+const copied = oracle.model.Model.prototype;
 for (const name of ['update', 'remove', 'batch', 'check']) {
   const edit = copied[name];
   copied[name] = function (...args) {
@@ -36,17 +35,6 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
     }
   };
 }
-export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
-export const oracle = {
-  model: oracleModel,
-  params: oracleParams,
-  connect: oracleConnect,
-  snap: oracleSnap,
-  check: oracleCheck,
-  steps: oracleSteps,
-  cad: oracleCad,
-  bom: oracleBom,
-};
 export const live = {
   model: liveModel,
   params: liveParams,

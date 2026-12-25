@@ -9,10 +9,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lib from '../dist/src/model.js';
-import * as earlier from './oracle/model.js';
+import { raised } from './identical/raised.js';
 import { REFUSED, VALID, dataOf, textOf } from './fixtures/index.js';
 
 const { COLORS, LIMIT, Model, starter, validateProject } = lib,
+  // 0.12.0 with today's piece limit in it: raised.js says what that changes.
+  { model: earlier } = await raised('oracle', ['params.js', 'model.js']),
   { Model: Earlier } = earlier;
 const HEX = COLORS.map((c) => c[1]);
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: HEX[0], ...more });
@@ -377,7 +379,8 @@ test('replace says whether anything changed: not for the document that is there,
         mine = {},
         ear = listen(m);
       m.replace(data, { build: mine });
-      m.add(at('b11', -16, 0, -16));
+      // An edit that every one of them takes, so that there is something to redo.
+      m.transaction(() => (m.name = 'Edited'));
       m.undo();
       ear.take();
       const before = moment(m),
@@ -1571,7 +1574,7 @@ test('a piece hung in the air from outside falls with the next edit, after an op
   }
 });
 
-test('two builds of 2,000 pieces take turns on the plate, and each is handed over whole', () => {
+test('two full builds take turns on the plate, and each is handed over whole', () => {
   const m = new Model({ gravity: true }),
     ear = listen(m),
     docs = [full('First', HEX[1]), full('Second', HEX[2])],

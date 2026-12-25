@@ -1561,7 +1561,7 @@ function crowd(rnd, n) {
   h.at = rnd(Object.keys(h.top).length + 1);
   return h;
 }
-test('a packed link may unfold into a build as large as a project file may be, and not one byte larger', async () => {
+test('a packed link may unfold into a build of 2,000,000 bytes, and not one byte larger', async () => {
   // The plain form is one byte and the build as JSON, and it may not be more than 2,000,000 bytes. A packed link is
   // held to the same build: here to the very byte, with the size worked out by JSON.stringify and not by the reader.
   const fileBytes = (h) => Buffer.byteLength(JSON.stringify(standsFor(h))),
@@ -1576,7 +1576,7 @@ test('a packed link may unfold into a build as large as a project file may be, a
     await refuses(decodeShare(byHand(padded(1))), 'too-large', `round ${round}, one byte more: ${JSON.stringify(h)}`);
   }
 });
-test('a build as large as a project file may be goes into a text and back, and a larger one is refused', async () => {
+test('a build of 2,000,000 bytes goes into a text and back, and a larger one is refused', async () => {
   const padTo = (doc, bytes) => {
     const pad = 'p'.repeat(bytes - Buffer.byteLength(JSON.stringify({ ...doc, pad: '' })));
     return { ...doc, pad };

@@ -63,7 +63,7 @@ export function bindFileInput() {
     try {
       if (kindOf(file.name, await file.slice(0, 4096).text()) === 'ldraw') await openLdraw(file);
       else {
-        if (file.size > LARGEST.project) throw Error('Project file exceeds 2 MB');
+        if (file.size > LARGEST.project) throw Error('Project file exceeds 8 MB');
         const data = JSON.parse(await file.text());
         if (await openNew(data)) toast(`Project opened: ${plural(model.bricks.length)}`);
       }

@@ -1056,9 +1056,9 @@ test('text that is too long, has too many lines or is no text is refused whole, 
 });
 
 test('no more pieces are placed than a build may hold, and the report says how many were left', () => {
-  // 32 by 32 plates to a layer: two layers are 2,048 placements. The first is said twice, so one is refused on the way.
+  // 32 by 32 plates to a layer: five layers are 5,120 placements. The first is said twice, so one is refused on the way.
   const lines = [line(14, -310, -8, 310, '3024.dat')];
-  for (let y = 0; y < 2; y++)
+  for (let y = 0; y < 5; y++)
     for (let x = 0; x < 32; x++)
       for (let z = 0; z < 32; z++) lines.push(line(14, 20 * x - 310, -8 * y - 8, 310 - 20 * z, '3024.dat'));
   const { doc, report } = read(lines.join('\n'));
@@ -1067,7 +1067,7 @@ test('no more pieces are placed than a build may hold, and the report says how m
     ...REPORT,
     placed: LIMIT,
     refused: [refusal('Space is occupied', 1, 'Line 2: 3024.dat')],
-    truncated: 2048 - LIMIT,
+    truncated: 5120 - LIMIT,
   });
   assert.equal(read(lines.slice(0, LIMIT + 1).join('\n')).report.truncated, 0);
 });

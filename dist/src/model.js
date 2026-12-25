@@ -2,8 +2,10 @@ import { resolve, patternCopies } from './params.js';
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
 export const UNIT = 0.4,
-  LIMIT = 2000,
+  LIMIT = 4000,
   SIZE = 32;
+// What everyone says who has to refuse a piece because the build is full.
+export const LIMIT_REACHED = `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`;
 // Gravity is opt-in: a new workshop lets pieces float until gravity is switched on in Workshop settings.
 export const DEFAULT_GRAVITY = false;
 export const COLORS = [
@@ -229,14 +231,17 @@ export function columns(bricks, look = null) {
   for (const b of bricks) {
     const a = bounds(b);
     look?.(a);
-    for (let x = a.x; x < a.x2; x++)
-      for (let z = a.z; z < a.z2; z++) {
-        const k = cell(x, z);
-        if (!index.has(k)) index.set(k, []);
-        index.get(k).push(b);
-      }
+    putIn(index, b, a);
   }
   return index;
+}
+function putIn(index, b, a = bounds(b)) {
+  for (let x = a.x; x < a.x2; x++)
+    for (let z = a.z; z < a.z2; z++) {
+      const k = cell(x, z);
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(b);
+    }
 }
 // The cells of an index that change when the pieces in `gone` are taken out of it and those in `come` put in, each with
 // the pieces it then has. `index` itself is not written to, nor is any list in it.
@@ -999,7 +1004,7 @@ export class Model {
     return held ? null : UNHELD;
   }
   add(b) {
-    if (this.bricks.length >= LIMIT) return 'The 2,000-piece limit is reached';
+    if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
     const err = this.valid(b);
     if (err) return err;
     const id = crypto.randomUUID(),
@@ -1044,7 +1049,7 @@ export class Model {
       gone.delete(id);
     }
     const size = this.bricks.reduce((n, b) => n + (gone.has(b.id) ? 0 : 1), 0) + add.length;
-    if (add.length && size > LIMIT) return { error: 'The 2,000-piece limit is reached' };
+    if (add.length && size > LIMIT) return { error: LIMIT_REACHED };
     const after = [],
       changed = [];
     for (const b of this.bricks) {
@@ -1093,7 +1098,7 @@ export class Model {
       for (const f of nextFeatures) {
         const sources = f.sources.map((id) => live.get(id)),
           { copies, error } = patternCopies(f, sources, values),
-          failure = error || (total + copies.length > LIMIT ? 'The 2,000-piece limit is reached' : null);
+          failure = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
         if (failure && touching) return { error: failure };
         if (failure) {
           for (const [id, b] of old)
@@ -1475,16 +1480,19 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     throw Error('This is not a supported Bricklab project');
   const assemblies = validAssemblies(data.assemblies),
     known = new Set(assemblies.map((a) => a.id));
-  const m = new Model();
+  const m = new Model(),
+    index = new Map();
   const ids = new Set();
   for (const raw of data.bricks) {
     if (typeof raw.id !== 'string' || ids.has(raw.id)) throw Error('Invalid or duplicate brick ID');
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
     const b = deepFrozen({ ...raw });
-    const err = m.fits(b);
+    // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
+    const err = m.fits(b, null, []) || m.fits(b, null, neighbours(b, index));
     if (err) throw Error(err);
     m.bricks.push(b);
+    putIn(index, b);
     ids.add(b.id);
   }
   // With gravity on, floating pieces settle onto whatever is below them rather than failing the import.

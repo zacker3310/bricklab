@@ -9,7 +9,7 @@
 // today's model would still write the same thing. To add a fixture, add it below and to index.js, then run the script.
 // Never regenerate one to make a test pass.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { COLORS, Model, starter, validateProject } from '../../dist/src/model.js';
+import { COLORS, LIMIT, Model, starter, validateProject } from '../../dist/src/model.js';
 
 const colour = Object.fromEntries(COLORS.map(([name, hex]) => [name.toLowerCase(), hex]));
 
@@ -152,7 +152,7 @@ function floating() {
 }
 
 // One-stud bricks, each sound and on a stud of its own: they fill the plate a layer at a time. The model stops adding
-// at 2,000 pieces, so a file with more than that has to be written out by hand.
+// at its limit, so a file with more than that has to be written out by hand.
 const crowd = (count) =>
   Array.from({ length: count }, (_, i) => ({
     id: `crowd-${String(i + 1).padStart(4, '0')}`,
@@ -178,7 +178,7 @@ function refused() {
   const walled = { ...sound, version: 2, bricks: [first, second].map((b) => ({ ...b, assembly: wall.id })) };
   opens({ ...walled, assemblies: [wall] });
   // As many pieces as a build may hold still open. One more is one too many.
-  validateProject({ ...sound, bricks: crowd(2000) }, { gravity: false });
+  validateProject({ ...sound, bricks: crowd(LIMIT) }, { gravity: false });
   return {
     'refused-not-json.bricklab': JSON.stringify(sound, null, 2).slice(0, 180),
     'refused-wrong-format.bricklab': { ...sound, format: 'brickworks' },
@@ -193,7 +193,7 @@ function refused() {
       assemblies: [wall],
     },
     'refused-orphan-group.bricklab': { ...walled, assemblies: [{ ...wall, parent: 'gone' }] },
-    'refused-too-many.bricklab': { ...sound, bricks: crowd(2001) },
+    'refused-too-many.bricklab': { ...sound, bricks: crowd(LIMIT + 1) },
   };
 }
 
@@ -208,7 +208,7 @@ function opens(data) {
 
 // The studio's own Download project writes JSON indented by two spaces, with no newline at the end.
 const asDownloaded = (content) => JSON.stringify(content, null, 2);
-// The two long lists are written a piece to a line instead. The studio's way, 2,001 pieces would run to 18,000 lines.
+// The two long lists are written a piece to a line instead. The studio's way, 4,001 pieces would run to 36,000 lines.
 const lines = (pieces, write) => pieces.map((piece) => '    ' + write(piece)).join(',\n');
 const crowded = ({ bricks, ...rest }) =>
   asDownloaded({ ...rest, bricks: [] }).replace('"bricks": []', `"bricks": [\n${lines(bricks, JSON.stringify)}\n  ]`);
@@ -221,7 +221,7 @@ const listed = (builds) => {
   const build = ([id, pieces]) => `  "${id}": ` + (pieces.length ? `[\n${lines(pieces, spaced)}\n  ]` : '[]');
   return `{\n${Object.entries(builds).map(build).join(',\n')}\n}\n`;
 };
-const LAYOUT = { 'refused-too-many.bricklab': crowded, 'starters.json': listed };
+const LAYOUT = { 'refused-too-many.bricklab': crowded, 'crowded-v1.bricklab': crowded, 'starters.json': listed };
 
 const files = {
   'plain-v1.bricklab': opens(plain()),
@@ -230,6 +230,8 @@ const files = {
   'unknown-field-v1.bricklab': opens(unknownField()),
   'unknown-piece-field-v1.bricklab': opens(unknownPieceField()),
   'floating-v1.bricklab': opens(floating()),
+  // The file that was refused as one piece too many while a build held 2,000.
+  'crowded-v1.bricklab': opens({ format: 'bricklab', version: 1, name: 'Refused', bricks: crowd(2001) }),
   ...refused(),
   'starters.json': starters,
 };

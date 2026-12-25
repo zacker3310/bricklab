@@ -4,6 +4,7 @@
 // matched up: what the two hold after every step is compared as it stands. A step is made up from what the oracle's
 // model holds, which the live model holds too for as long as nothing has differed. A session ends at its first
 // difference, because after that the two are no longer doing the same thing.
+import { LIMIT } from '../../dist/src/model.js';
 import { EXISTING, HEX } from './frozen.js';
 import { Findings, outcome, shared, untouched } from './compare.js';
 import { random } from './random.js';
@@ -438,10 +439,10 @@ export function moments(oracle, live) {
   return { findings, kept };
 }
 
-// One session at the piece limit: 1,999 pieces, then the last that fits and the ones that do not.
+// One session at the piece limit: all pieces but one, then the last that fits and the ones that do not.
 export function limit(oracle, live, { full = false } = {}) {
   const piece = (x, y, z) => ({ part: 'p11', x, y, z, r: 0, color: HEX[0] }),
-    bricks = Array.from({ length: 1999 }, (_, i) => ({
+    bricks = Array.from({ length: LIMIT - 1 }, (_, i) => ({
       id: `b${i}`,
       ...piece((i % 32) - 16, Math.floor(i / 1024), (Math.floor(i / 32) % 32) - 16),
     })),
@@ -481,7 +482,7 @@ export function limit(oracle, live, { full = false } = {}) {
       {
         op: 'fill',
         bricks: [
-          ...bricks.slice(0, 1980),
+          ...bricks.slice(0, LIMIT - 20),
           ...Array.from({ length: 15 }, (_, i) => ({ ...piece(i, 20, 0), id: `lost/${i + 1}/0`, feature: 'lost' })),
         ],
         features: [
@@ -490,7 +491,7 @@ export function limit(oracle, live, { full = false } = {}) {
         ],
       },
       { op: 'update', id: 'b9', patch: { color: HEX[3] } },
-      // A file of exactly 2,000 pieces is not too long. The full run opens one. Here the second piece has the first
+      // A file of exactly as many pieces as fit is not too long. The full run opens one. Here the second piece has the first
       // one's id, so that this is why it is refused, long before all of them have been compared with each other.
       ...(full ? [{ op: 'replace', data: { ...data, bricks: [...bricks, { ...piece(1, 9, 0), id: 'c1' }] } }] : []),
       { op: 'replace', data: { ...data, bricks: [bricks[0], ...bricks] } },

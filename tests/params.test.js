@@ -447,7 +447,7 @@ test('a settled import drops patterns its positions no longer match', () => {
   assert.ok(v.bricks.every((b) => !b.feature));
 });
 test('a crafted count in a file cannot stall the studio or block its edits', () => {
-  for (const count of ['1000000*1000000', '5000']) {
+  for (const count of ['1000000*1000000', String(3 * LIMIT)]) {
     const src = [{ ...at('b11', 0, 0, 0), id: 'a' }],
       f = { id: 'f', name: 'R', sources: ['a'], count, x: '1', y: '0', z: '0' },
       t = performance.now(),
@@ -690,7 +690,7 @@ test('beside something broken, the piece limit counts every pattern and the copi
     const before = doc(m);
     assert.equal(
       changeDesign(m, reshaped(m, 'row', { count: '6' }), 'Edit Row', 'row'),
-      'The 2,000-piece limit is reached',
+      'The 4,000-piece limit is reached',
       what,
     );
     assert.equal(doc(m), before, what);

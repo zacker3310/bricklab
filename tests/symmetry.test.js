@@ -1,7 +1,7 @@
 // Live symmetry: what an edit on one side becomes on both, judged by the real model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model, PARTS, COLORS, COPY_LOCKED, bounds, part, sideFaces, turn } from '../dist/src/model.js';
+import { LIMIT, Model, PARTS, COLORS, COPY_LOCKED, bounds, part, sideFaces, turn } from '../dist/src/model.js';
 import {
   partnerOf,
   symmetric,
@@ -524,10 +524,10 @@ test('a plane at minus zero is a plane at zero', () => {
 });
 test('at the piece limit a pair is refused whole', () => {
   const m = new Model();
-  for (let i = 0; i < 1999; i++)
+  for (let i = 0; i < LIMIT - 1; i++)
     m.bricks.push(at('f' + i, 'p11', (i % 32) - 16, Math.floor(i / 512), (Math.floor(i / 32) % 16) - 16));
-  assert.equal(run(m, { add: [at('', 'b11', 4, 0, 5)] }), 'The 2,000-piece limit is reached');
-  assert.equal(m.bricks.length, 1999);
+  assert.equal(run(m, { add: [at('', 'b11', 4, 0, 5)] }), 'The 4,000-piece limit is reached');
+  assert.equal(m.bricks.length, LIMIT - 1);
 });
 test('with gravity on the pair is judged together', () => {
   const m = pair();

@@ -5,7 +5,7 @@ import { LIMIT, fullName, part } from './model.js';
 import { LDRAW_PARTS, importLdraw, oneLine } from './ldraw.js';
 
 // The most a file may weigh, in bytes, before it is read at all.
-export const LARGEST = { project: 2_000_000, ldraw: 8_000_000 };
+export const LARGEST = { project: 8_000_000, ldraw: 8_000_000 };
 const LDRAW_ENDING = /\.(ldr|mpd|dat)$/i;
 
 // Whether a file is a Bricklab project or LDraw, from its name and its first few thousand characters. What is in the file

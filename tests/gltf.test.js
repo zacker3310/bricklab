@@ -407,19 +407,19 @@ test('an empty build is a file with a root and nothing under it', () => {
 test('a full build stays small, because pieces share their shapes', () => {
   const bricks = [];
   for (let y = 0; bricks.length < LIMIT; y += 3)
-    for (let x = -16; x <= 12 && bricks.length < LIMIT; x += 4)
-      for (let z = -16; z <= 12 && bricks.length < LIMIT; z += 4) {
+    for (let x = -16; x <= 14 && bricks.length < LIMIT; x += 2)
+      for (let z = -16; z <= 14 && bricks.length < LIMIT; z += 2) {
         const n = bricks.length,
-          small = PARTS.filter((p) => p.w < 4 && p.d < 4);
-        bricks.push({ ...at(small[n % small.length].id, x, y % 96, z, 0), id: `n${n}`, color: COLORS[n % 12][1] });
+          small = PARTS.filter((p) => p.w < 3 && p.d < 3 && !['Studs', 'Links'].includes(p.group));
+        bricks.push({ ...at(small[n % small.length].id, x, y, z, 0), id: `n${n}`, color: COLORS[n % 12][1] });
       }
-  // 64 to a layer and 32 layers hold them all.
+  // 256 to a layer, with no side studs in it that would meet a neighbour, and 32 layers would hold more than all.
   const { bytes, report } = exportGlb(project(bricks), box),
     { json } = readGlb(bytes);
   assert.equal(json.nodes.length, LIMIT + 1);
   assert.equal(report.pieces, LIMIT);
   assert.equal(report.triangles, 12 * LIMIT);
-  assert.ok(bytes.length < 600000, `${bytes.length} bytes`);
+  assert.ok(bytes.length < 300 * LIMIT, `${bytes.length} bytes`);
   assert.deepEqual(
     [...new Set(json.nodes.slice(1).map((n) => n.name))].sort(),
     [...new Set(bricks.map((b) => fullName(part(b.part))))].sort(),

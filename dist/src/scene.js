@@ -117,7 +117,12 @@ export class Workshop {
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 100 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.04;
+    // The sun's map is a drawing of the whole build, so it is kept until something that casts a shadow changes: see
+    // recast(). The renderer draws it the first time without being asked.
+    sun.shadow.autoUpdate = false;
+    sun.shadow.needsUpdate = true;
     this.scene.add(sun);
+    this.sun = sun;
     const fill = new T.DirectionalLight('#92d8ff', 1.3);
     fill.position.set(20, 15, -20);
     this.scene.add(fill);
@@ -569,6 +574,12 @@ export class Workshop {
     other.visible = on;
     mesh.visible = !on;
   }
+  // Has the sun's shadow map drawn again in the next drawing. Whatever adds, removes, moves, shows or hides something that
+  // casts a shadow calls this: sync() does for the pieces, and the base plate, the only other thing that casts one, never
+  // changes.
+  recast() {
+    this.sun.shadow.needsUpdate = true;
+  }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
   // drag has it. Every edit and every step of a drag comes through here, some of them twice, so it looks only at the
   // pieces that may be drawn differently than they were. The table works out which slots that changes, and only those
@@ -630,6 +641,7 @@ export class Workshop {
       }
       mesh.computeBoundingSphere();
       this.changed.add(part);
+      this.recast();
     }
     this.dirty = true;
   }
@@ -814,18 +826,26 @@ export class Workshop {
   }
   // Draws the build, then the studio UI over it without clearing colour. Snapshots pass false to capture the build alone.
   render(withUI = true) {
-    const r = this.renderer;
+    const r = this.renderer,
+      again = this.drawn === r.info.frame;
     // The renderer passes a mesh's changed ranges on to the card once in each of its frames, the first time it draws
     // the mesh in that frame. A part that changes after that and is drawn again before the next frame (a snapshot
     // straight after an edit, each step of printed instructions) can be drawn as it was before the change. Such a part
     // is drawn from its stand-in until the frame is over, and its own mesh, left out, keeps its ranges for the next
     // one.
-    if (this.drawn !== r.info.frame) this.late.clear();
+    if (!again) this.late.clear();
     else for (const part of this.changed) this.late.add(part);
     this.changed.clear();
     this.drawn = r.info.frame;
     for (const part of this.late) this.standIn(part, true);
+    // The sun's map belongs to a frame's first drawing, and later ones in that frame use it as it is. A map that became
+    // due in between waits for the next frame, where the parts are drawn from their own meshes again: the stand-ins are
+    // never in it.
+    const { shadow } = this.sun,
+      due = shadow.needsUpdate;
+    if (again) shadow.needsUpdate = false;
     r.render(this.scene, this.camera);
+    if (again) shadow.needsUpdate = due;
     // The sun's pass and the camera's each keep their own note of how new a mesh's matrices on the card are, begun
     // the first time that pass draws the mesh, and a pass that begins its note while ranges are waiting takes the card
     // to hold them already: it draws what the card held before, and if the other pass is not drawing the part in that

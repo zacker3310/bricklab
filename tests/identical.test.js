@@ -97,7 +97,7 @@ test('D. edits join into one undo step for as long as they did', (t) => {
 test('D. at the piece limit edits are taken and refused as they were', (t) => {
   const { findings, said } = D.limit(oracle, live, { full: FULL });
   same(t, { findings });
-  assert.ok(said.includes('The 2,000-piece limit is reached') && said.includes(null));
+  assert.ok(said.includes('The 4,000-piece limit is reached') && said.includes(null));
 });
 test('D. calls the studio does not make are answered as they were', (t) => {
   const { findings, said } = D.odd(oracle, live);
