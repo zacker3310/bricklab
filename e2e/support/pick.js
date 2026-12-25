@@ -307,5 +307,5 @@ export function everyPart() {
       deepest = Math.max(deepest, deep);
     }
   }
-  return { format: 'bricklab', version: 1, name: 'Every piece, every way round', bricks };
+  return { format: 'bricklab', version: 3, name: 'Every piece, every way round', bricks };
 }

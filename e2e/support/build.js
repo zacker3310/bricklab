@@ -9,7 +9,7 @@ export const HOME = { position: [34, 30, 42], target: [0, 2.2, 0] };
 export const TOP = { position: [0, 52, 0.01], target: [0, 2.2, 0] };
 export const FRONT = { position: [0, 16, 51], target: [0, 2.2, 0] };
 
-// The catalog as the README promises it: 54 pieces in eight groups, each as [id, name, studs along x, studs along z].
+// The catalog, tab by tab, each piece as [id, name, studs along x, studs along z].
 // The name is the one the studio uses outside the catalog, in undo labels and toasts. Mirrors PARTS in
 // dist/src/model.js.
 export const CATALOG = {
@@ -24,6 +24,7 @@ export const CATALOG = {
     ['b23', 'Brick 2 × 3', 3, 2],
     ['b24', 'Brick 2 × 4', 4, 2],
     ['b26', 'Brick 2 × 6', 6, 2],
+    ['cb22', 'Brick 2 × 2, corner', 2, 2],
   ],
   Plates: [
     ['p11', 'Plate 1 × 1', 1, 1],
@@ -37,6 +38,7 @@ export const CATALOG = {
     ['p26', 'Plate 2 × 6', 6, 2],
     ['p44', 'Plate 4 × 4', 4, 4],
     ['p66', 'Plate 6 × 6', 6, 6],
+    ['cp22', 'Plate 2 × 2, corner', 2, 2],
   ],
   Tiles: [
     ['t11', 'Tile 1 × 1', 1, 1],

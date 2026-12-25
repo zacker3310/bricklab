@@ -89,8 +89,8 @@ const MENU = [
 ];
 // The catalog, tab by tab. Mirrors PARTS in dist/src/model.js.
 const CATALOG = {
-  Bricks: ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26'],
-  Plates: ['p11', 'p12', 'p13', 'p14', 'p16', 'p22', 'p23', 'p24', 'p26', 'p44', 'p66'],
+  Bricks: ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26', 'cb22'],
+  Plates: ['p11', 'p12', 'p13', 'p14', 'p16', 'p22', 'p23', 'p24', 'p26', 'p44', 'p66', 'cp22'],
   Tiles: ['t11', 't12', 't14', 't22', 't24', 'tr22'],
   Slopes: ['s12', 's13', 's22', 's23', 's24'],
   Round: ['r11', 'r22', 'rp11', 'rp22', 'c11', 'd22'],
