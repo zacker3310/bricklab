@@ -428,23 +428,52 @@ export function settle(bricks) {
 // `b` with `patch` laid over it: `b` itself when that leaves exactly what is already there, a new object otherwise.
 function patched(b, patch) {
   const same = Object.keys(patch).every((k) => Object.hasOwn(b, k) && Object.is(b[k], patch[k]));
-  return same ? b : Object.freeze({ ...b, ...patch });
+  return same ? b : deepFrozen({ ...b, ...patch });
 }
 // `o` without one of its fields.
 function without(o, key) {
   const { [key]: gone, ...rest } = o;
   return Object.freeze(rest);
 }
-// What can be kept for later as it is: `o` itself when nothing can write to it, a frozen copy when somebody still can.
-const kept = (o) => (Object.isFrozen(o) ? o : Object.freeze({ ...o }));
-const keptPattern = (f) =>
-  Object.isFrozen(f) && Object.isFrozen(f.sources)
-    ? f
-    : Object.freeze({ ...f, sources: Object.freeze([...f.sources]) });
+// A pattern holds a list, and a field this version does not know can hold anything, lists and objects inside each other
+// included. What is known to be frozen all the way down is in here, so it is looked at once and not at every edit.
+const FROZEN = new WeakSet();
+// A list or an object that somebody may still be able to write to. A file holds no other kind of value with something in
+// it, and one that a caller put there (a date, a function) is taken as it is and not looked into.
+const writable = (v) => (Array.isArray(v) || plainObject(v)) && !FROZEN.has(v);
+// Freezes `o`, which the model has just made, all the way down: a list or an object inside it that somebody can still
+// write to is replaced by a frozen copy. Each is copied once, one after the other, because a file can hold them nested
+// deeper than a function can call itself.
+function deepFrozen(o) {
+  const copies = new Map([[o, o]]);
+  // Copying what is inside adds to the map, so this goes on until there is nothing further in.
+  for (const c of copies.values()) {
+    for (const key of Object.keys(c)) {
+      const v = c[key];
+      if (!writable(v)) continue;
+      if (!copies.has(v)) copies.set(v, Array.isArray(v) ? [...v] : { ...v });
+      c[key] = copies.get(v);
+    }
+    FROZEN.add(Object.freeze(c));
+  }
+  return o;
+}
+// What can be kept for later as it is: `o` itself when nothing can write to it or to anything in it, and a copy like
+// that when somebody still can.
+function kept(o) {
+  if (FROZEN.has(o)) return o;
+  if (!Object.isFrozen(o)) return deepFrozen({ ...o });
+  for (const key in o) if (writable(o[key])) return deepFrozen({ ...o });
+  if (writable(o)) FROZEN.add(o);
+  return o;
+}
 // Whether two entries of a list would read the same in a file, which is how the model has always told an edit from no
 // edit. The same object is the same entry. Two different objects are compared field by field: with the same keys in the
-// same order and nothing but text, numbers a file can hold and booleans in them, they read the same exactly when every
-// field is equal. Anything else (a key only one has, a nested value, undefined) is left to JSON, which decided before.
+// same order they read the same when every field holds the very same value, and differ when one holds another text,
+// number a file can hold or boolean. Anything else (a key only one has, two nested values, undefined) is left to JSON,
+// which decided before.
+// JSON cannot write every value: a list nested tens of thousands deep, which a file can hold, is too much for it. Two
+// such entries count as different, so an edit that changed the document is never cut short before its step is recorded.
 const plainValue = (v) =>
   typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
 const plainObject = (o) =>
@@ -459,14 +488,16 @@ function same(a, b) {
       others = Object.keys(b);
     if (keys.length === others.length) {
       let i = 0;
-      while (i < keys.length && keys[i] === others[i] && plainValue(a[keys[i]]) && plainValue(b[keys[i]])) {
-        if (a[keys[i]] !== b[keys[i]]) return false;
-        i++;
-      }
+      while (i < keys.length && keys[i] === others[i] && a[keys[i]] === b[keys[i]]) i++;
       if (i === keys.length) return true;
+      if (keys[i] === others[i] && plainValue(a[keys[i]]) && plainValue(b[keys[i]])) return false;
     }
   }
-  return JSON.stringify([a]) === JSON.stringify([b]);
+  try {
+    return JSON.stringify([a]) === JSON.stringify([b]);
+  } catch {
+    return false;
+  }
 }
 // Two lists read the same when they are as long as each other and every entry reads the same as the one in its place,
 // so the same entries in another order are a change. An edit that touched nothing is found by comparing references.
@@ -490,6 +521,9 @@ export class Model {
     this.parameters = [];
     this.features = [];
     this.extra = {};
+    // Which build is on the plate: an object that belongs to whoever opened the build. It is carried as it is, never
+    // looked into and never written to, and it is no part of the document.
+    this.build = {};
     this.lastAdded = [];
     this.listeners = new Set();
     this.idIndex = null;
@@ -507,13 +541,15 @@ export class Model {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
-  // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on.
+  // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on, and which
+  // build is on the plate, so undoing an opening brings back the build and which one it is together.
   // A snapshot copies the four lists and shares what is in them, which nothing can write to: what the model makes is
   // frozen. So the steps kept for undo hold one object for each piece an edit did not touch, however many steps there
   // are. A piece, group, parameter or pattern that a caller put in a list itself and can still write to is copied, as
   // every one of them was before, so writing to it later changes neither a step kept for undo nor what a failed edit
-  // goes back to. A piece that is the one in its place in the last snapshot was frozen then and is not asked again,
-  // so only the pieces that changed since are asked.
+  // goes back to. The same goes for the fields this version does not know, which anybody can write to. A piece that is
+  // the one in its place in the last snapshot was frozen then and is not asked again, so only the pieces that changed
+  // since are asked.
   snapshot() {
     const bricks = [...this.bricks],
       seen = this.seen;
@@ -521,26 +557,37 @@ export class Model {
     this.seen = bricks;
     if (this.rests()) RESTED.add(bricks);
     return {
+      build: this.build,
       name: this.name,
       gravity: this.gravity,
-      extra: this.extra,
+      extra: kept(this.extra),
       assemblies: this.assemblies.map(kept),
       parameters: this.parameters.map(kept),
-      features: this.features.map(keptPattern),
+      features: this.features.map(kept),
       bricks,
     };
   }
   // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
-  // and replaces entries of it in place, so it takes a copy and the snapshot's own list stays as it was taken.
+  // and replaces entries of it in place, and so may a function given to transaction() with any of the four lists and the
+  // fields this version does not know, so it takes copies and the snapshot's own stay as they were taken.
   restore(state) {
     Object.assign(this, state);
+    this.extra = { ...state.extra };
     this.bricks = [...state.bricks];
+    this.assemblies = [...state.assemblies];
+    this.parameters = [...state.parameters];
+    this.features = [...state.features];
     this.resting = RESTED.has(state.bricks) ? state.bricks : null;
     this.seen = state.bricks;
   }
-  emit() {
+  // Tells everyone who listens that something changed. `before` is the snapshot taken before the change. When the change
+  // put another build on the plate, each of them is handed that snapshot, the build that was left, and serialize() writes
+  // it as a document. The history holds the same snapshot, so nobody can write to it from then on.
+  emit(before = this) {
     this.revision++;
-    for (const fn of this.listeners) fn();
+    const left = before.build === this.build ? undefined : Object.freeze(before);
+    if (left) for (const list of [left.bricks, left.assemblies, left.parameters, left.features]) Object.freeze(list);
+    for (const fn of this.listeners) fn(left);
   }
   get undoLabel() {
     return this.past.at(-1)?.label || null;
@@ -601,12 +648,14 @@ export class Model {
       throw err;
     }
     if (
+      old.build === this.build &&
       old.name === this.name &&
       old.gravity === this.gravity &&
       sameAll(old.bricks, this.bricks) &&
       sameAll(old.assemblies, this.assemblies) &&
       sameAll(old.parameters, this.parameters) &&
-      sameAll(old.features, this.features)
+      sameAll(old.features, this.features) &&
+      same(old.extra, this.extra)
     )
       return false;
     const now = performance.now();
@@ -617,7 +666,7 @@ export class Model {
     this.coalesceKey = coalesce;
     this.coalesceAt = now;
     this.future = [];
-    this.emit();
+    this.emit(old);
     return true;
   }
   // Whether the build as it stands is known to be wholly held: entry for entry, it is the list last seen to be.
@@ -733,7 +782,7 @@ export class Model {
     const err = this.valid(b);
     if (err) return err;
     const id = crypto.randomUUID(),
-      piece = Object.freeze({ ...b, id }),
+      piece = deepFrozen({ ...b, id }),
       index = this.tracked(),
       // valid() has just found the piece held, so a build that rested still does with the piece in it.
       rested = this.gravity && this.rests();
@@ -813,7 +862,7 @@ export class Model {
           const sources = f.sources.filter((id) => live.has(id));
           return sources.length === f.sources.length && Object.isFrozen(f) && Object.isFrozen(f.sources)
             ? f
-            : Object.freeze({ ...f, sources: Object.freeze(sources) });
+            : deepFrozen({ ...f, sources });
         })
         .filter((f) => f.sources.length);
       const old = new Map(this.bricks.filter((b) => b.feature).map((b) => [b.id, b])),
@@ -952,32 +1001,37 @@ export class Model {
   }
   undo() {
     if (!this.past.length) return false;
-    const { label, state } = this.past.pop();
-    this.future.push({ label, state: this.snapshot() });
+    const { label, state } = this.past.pop(),
+      before = this.snapshot();
+    this.future.push({ label, state: before });
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
-    this.emit();
+    this.emit(before);
     return true;
   }
   redo() {
     if (!this.future.length) return false;
-    const { label, state } = this.future.pop();
-    this.past.push({ label, state: this.snapshot() });
+    const { label, state } = this.future.pop(),
+      before = this.snapshot();
+    this.past.push({ label, state: before });
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
-    this.emit();
+    this.emit(before);
     return true;
   }
-  replace(data) {
+  // Puts a document in place of the one on the plate, as one undo step with this label, and returns whether anything
+  // changed. `build` is the object that says which build the document is; left out, the build on the plate stays the one
+  // it is and only its content changes. A document that is refused throws what validateProject throws and changes nothing.
+  replace(data, { label = 'Open project', build = this.build } = {}) {
     const clean = validateProject(data, { gravity: this.gravity });
     // With gravity on, validateProject has just settled the whole build, so the edit need not do it a second time.
     if (this.gravity) this.supportPasses++;
-    this.transaction(() => {
-      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean);
+    return this.transaction(() => {
+      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean, { build });
       if (this.gravity) this.resting = [...this.bricks];
-    }, 'Open project');
+    }, label);
   }
   // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
   setParameters(list, label = 'Change parameters') {
@@ -1067,17 +1121,18 @@ export class Model {
   }
   // Gravity is a workshop setting, not part of the project, so files never carry it. Files stay at version 1 until they hold
   // something version 1 can't say, so an older studio can still open them. Fields this version doesn't know pass through.
-  serialize() {
+  // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
+  serialize(state = this) {
     const out = {
       format: 'bricklab',
-      version: this.assemblies.length || this.parameters.length || this.features.length ? 2 : 1,
-      name: this.name,
-      bricks: this.bricks.map((b) => ({ ...b })),
+      version: state.assemblies.length || state.parameters.length || state.features.length ? 2 : 1,
+      name: state.name,
+      bricks: state.bricks.map((b) => ({ ...b })),
     };
-    if (this.assemblies.length) out.assemblies = this.assemblies.map((a) => ({ ...a }));
-    if (this.parameters.length) out.parameters = this.parameters.map((p) => ({ ...p }));
-    if (this.features.length) out.features = this.features.map((f) => ({ ...f, sources: [...f.sources] }));
-    return { ...out, ...this.extra };
+    if (state.assemblies.length) out.assemblies = state.assemblies.map((a) => ({ ...a }));
+    if (state.parameters.length) out.parameters = state.parameters.map((p) => ({ ...p }));
+    if (state.features.length) out.features = state.features.map((f) => ({ ...f, sources: [...f.sources] }));
+    return { ...out, ...state.extra };
   }
 }
 function describe(b, patch) {
@@ -1117,7 +1172,7 @@ function validParameters(raw) {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw Error('Invalid parameter list');
   for (const p of raw) if (typeof p?.name !== 'string' || typeof p.expr !== 'string') throw Error('Invalid parameter');
-  return raw.map((p) => Object.freeze({ ...p }));
+  return raw.map((p) => deepFrozen({ ...p }));
 }
 function validFeatures(raw, bricks) {
   if (raw === undefined) return [];
@@ -1140,9 +1195,7 @@ function validFeatures(raw, bricks) {
   }
   for (const b of bricks)
     if (b.feature !== undefined && !ids.has(b.feature)) throw Error('A piece refers to a pattern that is missing');
-  return raw.map((f) =>
-    Object.freeze({ ...f, name: String(f.name || 'Pattern').slice(0, 60), sources: Object.freeze([...f.sources]) }),
-  );
+  return raw.map((f) => deepFrozen({ ...f, name: String(f.name || 'Pattern').slice(0, 60) }));
 }
 function validAssemblies(raw) {
   if (raw === undefined) return [];
@@ -1152,7 +1205,7 @@ function validAssemblies(raw) {
   for (const a of raw) {
     if (typeof a?.id !== 'string' || ids.has(a.id)) throw Error('Invalid or duplicate assembly ID');
     ids.add(a.id);
-    out.push(Object.freeze({ ...a, name: String(a.name || 'Group').slice(0, 60) }));
+    out.push(deepFrozen({ ...a, name: String(a.name || 'Group').slice(0, 60) }));
   }
   const byId = new Map(out.map((a) => [a.id, a]));
   for (const a of out) {
@@ -1165,10 +1218,12 @@ function validAssemblies(raw) {
   }
   return out;
 }
+// The file versions this studio opens.
+export const FILE_VERSIONS = [1, 2];
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||
-    ![1, 2].includes(data.version) ||
+    !FILE_VERSIONS.includes(data.version) ||
     !Array.isArray(data.bricks) ||
     data.bricks.length > LIMIT
   )
@@ -1181,7 +1236,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     if (typeof raw.id !== 'string' || ids.has(raw.id)) throw Error('Invalid or duplicate brick ID');
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
-    const b = Object.freeze({ ...raw });
+    const b = deepFrozen({ ...raw });
     const err = m.fits(b);
     if (err) throw Error(err);
     m.bricks.push(b);
@@ -1201,7 +1256,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
   const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN.has(k)));
-  if (Object.keys(extra).length) out.extra = extra;
+  if (Object.keys(extra).length) out.extra = { ...deepFrozen(extra) };
   return out;
 }
 export function starter(kind = 'blank') {

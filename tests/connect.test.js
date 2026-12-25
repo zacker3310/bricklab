@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model, PARTS, COLORS, part, validateProject, starter } from '../dist/src/model.js';
+import { Model, COLORS, part, validateProject, starter } from '../dist/src/model.js';
 import { connectors, worldConnectors, graph, components, connectedTo, COMPATIBLE } from '../dist/src/connect.js';
+import { EXISTING } from './identical/frozen.js';
 const c = COLORS[0][1],
   at = (p, x, y, z, r = 0, id = `${p}.${x}.${y}.${z}`) => ({ id, part: p, x, y, z, r, color: c });
 const edge = (g, a, b, type) => g.get(a).find((e) => e.id === b && (!type || e.type === type));
@@ -44,7 +45,8 @@ test('property: connector matching agrees with the graph on random valid builds'
   let seed = 11;
   const rnd = (k) => (seed = (seed * 16807) % 2147483647) % k,
     m = new Model();
-  const ids = PARTS.map((p) => p.id);
+  // The parts as they stood when slice 3 began. Rows added later get a property of their own.
+  const ids = EXISTING;
   for (let i = 0; i < 260; i++)
     m.add({
       part: ids[rnd(ids.length)],

@@ -28,6 +28,10 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # The identity test again in full: every pair of shapes and eight times the seeds. A deploy runs only the sample.
+      - run: node --test tests/identical.test.js
+        env:
+          BRICKLAB_FULL: 1
 
   # Names that are used but never imported, the format, and the move checker's own tests. These need the dev
   # dependencies, which is why they are not part of npm test.

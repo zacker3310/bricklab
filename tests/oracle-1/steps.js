@@ -1,0 +1,153 @@
+import { columns, contacts, studded } from './model.js';
+// Instruction steps from how the build holds together, not from arbitrary batches. A piece is ready once something placed
+// holds it and everything it sits on is down; each step takes the lowest ready pieces, alike ones first, up to a handful.
+// When nothing qualifies (a piece that hangs from what it also carries, or one that floats) the rule relaxes, then gives up
+// on support, so no piece is ever left out.
+//
+// The contacts are found once. After that a piece is looked at again only when one of its neighbours is placed, and
+// the pieces that can go next wait in queues kept in rank order, so the work grows with the build and its contacts and
+// not with the build times the number of its steps.
+const MAX = 8,
+  rank = (a, b) =>
+    a.y - b.y ||
+    a.part.localeCompare(b.part) ||
+    a.color.localeCompare(b.color) ||
+    a.x - b.x ||
+    a.z - b.z ||
+    a.id.localeCompare(b.id);
+// A queue is a list of whole numbers kept as a binary heap, which has the lowest of them first: the number at i is no
+// larger than the two at 2i + 1 and 2i + 2, so adding a number or taking the first moves numbers along one path
+// between the top and the bottom.
+function add(queue, n) {
+  let i = queue.length;
+  while (i > 0) {
+    const above = (i - 1) >> 1;
+    if (queue[above] <= n) break;
+    queue[i] = queue[above];
+    i = above;
+  }
+  queue[i] = n;
+}
+function take(queue) {
+  const first = queue[0],
+    n = queue.pop();
+  if (!queue.length) return first;
+  let i = 0;
+  for (;;) {
+    let below = 2 * i + 1;
+    if (below >= queue.length) break;
+    if (below + 1 < queue.length && queue[below + 1] < queue[below]) below++;
+    if (queue[below] >= n) break;
+    queue[i] = queue[below];
+    i = below;
+  }
+  queue[i] = n;
+  return first;
+}
+export function buildSteps(bricks, { perStep = MAX } = {}) {
+  const index = columns(bricks),
+    links = new Map(bricks.map((b) => [b, contacts(b, index)])),
+    // Each piece once, in rank order. From here on a piece is its place in this list, and a lower place ranks first.
+    order = [...new Set([...bricks].sort(rank))],
+    place = new Map(order.map((b, i) => [b, i])),
+    // What placing a piece changes for others: `holds` lists the pieces it can hold, `carries` those sitting on it.
+    holds = order.map(() => []),
+    carries = order.map(() => []),
+    // How many of the pieces under each are not down yet, whether something placed holds it, and whether it is down.
+    waiting = order.map((b) => links.get(b).below.size),
+    held = order.map(() => false),
+    down = order.map(() => false),
+    steps = [];
+  order.forEach((b, i) => {
+    const { below, above, beside } = links.get(b);
+    for (const o of below) carries[place.get(o)].push(i);
+    for (const o of [...below, ...beside, ...(studded(b) ? above : [])]) holds[place.get(o)].push(i);
+  });
+  // Pieces are alike when their part is the same and their colour is the same, by ===. `kind` is a number for each
+  // such pair. The pairs are kept in Maps, which differ from === on one value: NaN is equal to nothing, itself
+  // included, so a piece in that colour is a kind of its own.
+  const pairs = new Map();
+  let kinds = 0;
+  const kind = order.map((b) => {
+    if (Number.isNaN(b.color)) return kinds++;
+    if (!pairs.has(b.part)) pairs.set(b.part, new Map());
+    const colours = pairs.get(b.part);
+    if (!colours.has(b.color)) colours.set(b.color, kinds++);
+    return colours.get(b.color);
+  });
+  // The places of pieces that can go next wait in queues, lowest first: `all` of them in one, and the same places
+  // again in one for each kind, where the pieces like the first of a step are found. `ready` has the pieces that are
+  // held with everything under them down, and `holding` all the pieces that are held.
+  const queues = () => ({ all: [], alike: Array.from({ length: kinds }, () => []) }),
+    ready = queues(),
+    holding = queues();
+  const join = (group, i) => {
+    add(group.all, i);
+    add(group.alike[kind[i]], i);
+  };
+  // Pieces are placed and never taken away, so a piece that is held stays held, and one with everything under it down
+  // stays that way. A piece therefore joins `holding` once, when it is first held, and `ready` when it is held with
+  // nothing left under it to wait for: here, or below when the last piece under it goes down.
+  const hold = (i) => {
+    if (held[i]) return;
+    held[i] = true;
+    join(holding, i);
+    if (!waiting[i]) join(ready, i);
+  };
+  order.forEach((b, i) => {
+    if (b.y === 0) hold(i);
+  });
+  // The first place in a queue whose piece is not down. A piece goes on from one queue and stays listed in the others
+  // it joined, and one that went on unheld or unsettled joins them later, already down. Such a place is dropped here
+  // when it comes to the front.
+  const first = (queue) => {
+    while (queue.length && down[queue[0]]) take(queue);
+    return queue[0];
+  };
+  let next = 0,
+    left = order.length;
+  while (left) {
+    // The ready pieces go first. With none, the pieces that are only held may go. With none of those either, the first
+    // piece left goes on with no support, queued as if it were ready.
+    let from = ready;
+    if (first(ready.all) === undefined) {
+      from = holding;
+      if (first(holding.all) === undefined) {
+        while (down[next]) next++;
+        join(ready, next);
+        from = ready;
+      }
+    }
+    const lead = from.all[0],
+      y = order[lead].y,
+      // A step is a whole number of pieces: perStep 2.5 means two. It is read here, once a step, so a build with no
+      // pieces never reads it.
+      most = Math.floor(perStep),
+      chosen = [],
+      parts = new Map();
+    // A step is the lowest course of the pieces that can go, the ones like its first piece ahead of the others, cut to
+    // perStep. Rank sorts by height before anything else, so in every queue the pieces of the lowest course come
+    // first. The like ones are taken from the queue of their kind, and then the others from the queue of all, each in
+    // rank order. A piece is down as soon as it is taken, which is what drops it from the queue it was not taken from.
+    for (const queue of [from.alike[kind[lead]], from.all])
+      while (chosen.length < most && first(queue) !== undefined && order[queue[0]].y === y) {
+        const i = take(queue);
+        down[i] = true;
+        chosen.push(i);
+      }
+    for (const i of chosen) {
+      const b = order[i],
+        k = b.part + b.color;
+      if (!parts.has(k)) parts.set(k, { part: b.part, color: b.color, qty: 0 });
+      parts.get(k).qty++;
+    }
+    // A piece holds the pieces sitting on it, so they are held by the time the last piece under them counts down.
+    for (const i of chosen) {
+      for (const j of holds[i]) hold(j);
+      for (const j of carries[i]) if (--waiting[j] === 0) join(ready, j);
+    }
+    left -= chosen.length;
+    steps.push({ ids: chosen.map((i) => order[i].id), y, parts: [...parts.values()] });
+  }
+  return steps;
+}

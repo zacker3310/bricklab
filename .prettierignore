@@ -5,4 +5,5 @@ e2e/.report/
 e2e/perf/.out/
 e2e/.ci/
 tests/oracle/
+tests/oracle-1/
 e2e/durations.json

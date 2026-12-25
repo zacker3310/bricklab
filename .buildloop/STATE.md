@@ -24,6 +24,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #16 | `14f020a` | cad-18a: the library lists, reads and forgets a build without opening it | 0.12.11 |
 | #17 | `0c96233` | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address | 0.12.12 |
 | #18 | `b4e2234` | cad-25: LDraw and glTF as functions, not wired in | 0.12.13 |
+| #19 | `22151df` | cad-21: the keyboard, the command palette and dialogs | 0.12.14 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -33,33 +34,28 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (01:10 on 2026-12-25)
+## In flight (03:15 on 2026-12-25)
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
 **Landing, in this order**
-1. **cad-21** (0.12.14), branch `cad-21-land`, on main: the keyboard, the palette and dialogs. In its pull request.
-2. **cad-18b with cad-26** (0.12.15), branch `cad-26-land`: which build is on the plate, and the harness that holds the
-   eight domain modules to a frozen copy. After its reviews cad-18b's fixer changed `model.js` itself (fields the studio
-   does not know are frozen all the way down). So, once the lane's last check has passed: take its commits, cut the frozen copy
-   again, rerun the full comparisons, merge into cad-31. Text `<scratchpad>/pr-18b.md`.
-3. **cad-22** (`fix-pointer`), **cad-24** (`fix-words`), **cad-23** (`fix-phone`, cut from cad-53) as their lanes end.
-4. **New files only, any order:** cad-54, cad-55, cad-40, cad-56.
+1. **cad-18b with cad-26** (0.12.15), branch `cad-26-land`: which build is on the plate, and the harness that holds the
+   eight domain modules to a frozen copy. Reviewed, mended, rechecked, copy cut again. In its pull request. Then its
+   `model.js` goes into cad-31 and cad-17.
+2. **cad-22** (`fix-pointer`), **cad-24** (`fix-words`), **cad-23** (`fix-phone`, cut from cad-53) as their lanes end.
+3. **New files only, any order:** cad-54 (finished and rechecked), cad-55, cad-40, cad-56.
 
 **Lanes running** (run id, step, stage)
 
 | Run | Step | Stage |
 |---|---|---|
 | `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | author |
-| `wf_f5b0d2ba-b63` | cad-18b | fixing its tests and records |
 | `wf_19f44ac4-01b` | cad-31 the support search, cut from `cad-26-land`; owns `model.js` | author |
 | `wf_b6896058-543` | cad-17 the studio keeps its builds in the library, cut from `cad-18b-land` | author |
-| `wf_a145e8f8-b4f` | cad-21 keys and dialogs | mending seven findings |
 | `wf_a27fba99-c5b` | cad-22 pointer and wheel | mending: two of 13 fixes were incomplete |
 | `wf_756a3161-dd1` | cad-24 words, Design, diagnostics | author |
 | `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | author |
-| `wf_9c60e936-826` | cad-54 slice 3's moulds, new files only | author |
 | `wf_90c33272-045` | cad-40 stored instruction steps as pure functions, new files only | author |
 | `wf_2e990874-559` | cad-55 slice 3's shapes, new files only | author |
 | `wf_a0e040c9-b25` | cad-56 the catalog as functions, new files only | author |

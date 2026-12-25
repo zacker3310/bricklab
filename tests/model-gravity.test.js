@@ -39,11 +39,20 @@ function together(m, o) {
     return m.supportPasses - before;
   };
 }
+// 0.12.0 answered nothing when a project was opened. The model now says whether anything changed, which 0.12.0 shows by
+// its revision.
+class Earlier extends oracle.Model {
+  replace(data) {
+    const { revision } = this;
+    super.replace(data);
+    return this.revision !== revision;
+  }
+}
 const twins = new Map(),
   pairOf = (m) => twins.get(m);
 function pair(gravity = true) {
   const m = new Model({ gravity }),
-    o = new oracle.Model({ gravity });
+    o = new Earlier({ gravity });
   twins.set(m, o);
   return { m, o, step: together(m, o) };
 }
