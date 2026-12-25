@@ -58,6 +58,9 @@ export const LOCKED = 'This piece is locked. Unlock it first.';
 export const FOREIGN_LOCK = 'This file keeps something else under "locked" on a piece, so it cannot be locked here';
 export const FOREIGN_FINISH =
   'This file keeps something else under "finish" on a piece, so its finish cannot be changed here';
+// How many saved views a build keeps, and why one cannot be saved in a file with something unreadable under their name.
+export const VIEW_LIMIT = 24;
+export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
 // No two parts of today can say this to each other: under every cell of each of them is a socket.
@@ -667,6 +670,7 @@ const HOLDS = Object.entries({
     raises: true,
     write: (list) => (list.length ? list.map((f) => ({ ...f, sources: [...f.sources] })) : undefined),
   },
+  cameras: LIST,
 });
 const ofEach = (make) => Object.fromEntries(HOLDS.map(([key, how]) => [key, make(how, key)]));
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
@@ -1035,7 +1039,17 @@ export class Model {
   // Works out what a batch would leave behind, or why it can't happen. The batch is judged as a whole against the finished
   // result, so a group can move into the space it is leaving. A dry run (`dry`) only needs to know whether it can happen, so
   // it does not find out what would fall.
-  plan({ add = [], update = [], remove = [], parameters = this.parameters, features = this.features }, dry = false) {
+  plan(
+    {
+      add = [],
+      update = [],
+      remove = [],
+      parameters = this.parameters,
+      features = this.features,
+      cameras = this.cameras,
+    },
+    dry = false,
+  ) {
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
       byId = this.byId().map;
@@ -1055,6 +1069,16 @@ export class Model {
       if (error) return { error };
     }
     for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
+    if (cameras !== this.cameras) {
+      if (this.extra.cameras?.length !== 0 && 'cameras' in this.extra) return { error: FOREIGN_VIEWS };
+      // A view that is new gets its id here.
+      if (Array.isArray(cameras))
+        cameras = cameras.map((c) =>
+          plainObject(c) ? deepFrozen({ ...c, id: c.id === undefined ? crypto.randomUUID() : c.id }) : c,
+        );
+      const error = camerasProblem(cameras);
+      if (error) return { error };
+    }
     const size = this.bricks.reduce((n, b) => n + (gone.has(b.id) ? 0 : 1), 0) + add.length;
     if (add.length && size > LIMIT) return { error: LIMIT_REACHED };
     const after = [],
@@ -1169,7 +1193,7 @@ export class Model {
       rests = holding.size === finished.length && finished.every(Object.isFrozen);
     }
     if (found && changed.some((b) => found.loose.has(b))) return { error: UNHELD };
-    return { after: finished, added, features: nextFeatures, parameters, rests, found };
+    return { after: finished, added, features: nextFeatures, parameters, cameras, rests, found };
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
@@ -1183,6 +1207,9 @@ export class Model {
         this.bricks = plan.after;
         this.features = plan.features;
         this.parameters = plan.parameters;
+        this.cameras = plan.cameras;
+        // An empty list that a file came with makes way for what is saved under its name.
+        if (plan.cameras.length) delete this.extra.cameras;
         if (ops.assemblies) this.assemblies = ops.assemblies;
         if (plan.rests) this.resting = [...this.bricks];
       },
@@ -1497,6 +1524,27 @@ function validAssemblies(raw) {
   }
   return out;
 }
+// Why a list of saved views is not one this studio can read or save, or null. A view is where the camera stands and what
+// it looks at, in studs from the middle of the plate, under a name.
+export function camerasProblem(raw) {
+  if (!Array.isArray(raw)) return 'Invalid saved view list';
+  if (raw.length > VIEW_LIMIT) return `A build keeps up to ${VIEW_LIMIT} saved views`;
+  const ids = new Set(),
+    point = (p) => Array.isArray(p) && p.length === 3 && p.every((n) => Number.isFinite(n) && Math.abs(n) <= 1000);
+  for (const c of raw) {
+    if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'Invalid saved view';
+    if (typeof c.id !== 'string' || !c.id || ids.has(c.id)) return 'Invalid or duplicate saved view ID';
+    ids.add(c.id);
+    if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 60)
+      return 'A saved view needs a name of up to 60 characters';
+    if (!point(c.position) || !point(c.target)) return 'A saved view has an invalid position';
+    if (Math.hypot(...c.position.map((n, i) => n - c.target[i])) <= 0.001)
+      return 'A saved view has to look at something';
+    if (c.projection !== undefined && !['perspective', 'orthographic'].includes(c.projection))
+      return 'A saved view has an unknown projection';
+  }
+  return null;
+}
 // The file versions this studio opens.
 export const FILE_VERSIONS = [1, 2];
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
@@ -1539,6 +1587,12 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
   const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN.has(k)));
+  // What is under a later name is taken when it can be read. Otherwise it stays with the unknown fields as it is, and so
+  // does an empty list, which the studio does not write itself.
+  if (extra.cameras?.length && !camerasProblem(extra.cameras)) {
+    out.cameras = extra.cameras.map((c) => deepFrozen({ ...c }));
+    delete extra.cameras;
+  }
   if (Object.keys(extra).length) out.extra = { ...deepFrozen(extra) };
   return out;
 }

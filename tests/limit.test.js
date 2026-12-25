@@ -36,7 +36,7 @@ async function roomy() {
   const file = new URL('../dist/src/model.js', import.meta.url);
   let source = readFileSync(file, 'utf8');
   for (const [find, put, times] of [
-    [/LIMIT = [\d_]+/g, 'LIMIT = 1e9', 1],
+    [/\bLIMIT = [\d_]+/g, 'LIMIT = 1e9', 1],
     [/SIZE = 32/g, 'SIZE = 128', 1],
     [/LOW = -SIZE \/ 2/g, 'LOW = -64', 1],
     [/HIGH = SIZE \/ 2/g, 'HIGH = 64', 1],
