@@ -74,6 +74,9 @@ async function refusal(input) {
   if (!ACTIONS.includes(action)) return `Supply an action: ${ACTIONS.join(', ')}.`;
   const wrong = foreign([input], ['action', 'id', 'name', 'starter', 'dry_run']);
   if (wrong) return wrong;
+  if (name !== undefined && !['rename', 'new'].includes(action))
+    return 'A name does not say which build is meant. Give its id, and a name only to rename or new.';
+  if (kind !== undefined && action !== 'new') return 'Only a new build takes a starter.';
   if (action === 'restore' && id === undefined) return 'Give the id of a build in the trash.';
   if (id !== undefined && !isId(id)) return WRONG_ID;
   if ((action === 'rename' && !named) || (action === 'new' && name !== undefined && !named))
