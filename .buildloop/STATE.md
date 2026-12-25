@@ -26,6 +26,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #18 | `b4e2234` | cad-25: LDraw and glTF as functions, not wired in | 0.12.13 |
 | #19 | `22151df` | cad-21: the keyboard, the command palette and dialogs | 0.12.14 |
 | #20 | `15d5348` | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy | 0.12.15 |
+| #21 | `7d4071c` | cad-22: the pointer, the wheel and the gizmo | 0.12.16 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -41,10 +42,11 @@ takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, spec
 git and exist only on this disk.
 
 **Landing, in this order**
-1. **cad-22** (0.12.16), branch `cad-22-land`: the pointer, the wheel, the gizmo. In its pull request.
-2. **New files only, together** (0.12.17): cad-54 (finished, branch `cad-54-land`), cad-56 (two small mendings by the
-   integrator: a text over the limit is never written over; a waiting star that got a place stays in sight), cad-55, cad-40.
-3. **cad-24** (`fix-words`; `VERSION` in `studio/diagnostics.js` must follow the release), **cad-23** (`fix-phone`).
+1. **cad-24** (0.12.17), branch `cad-24-land`: what the studio says, and broken parameters in Design. In its pull request.
+2. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-56 and cad-40 are in it, cad-55 joins when it
+   is finished.
+3. **cad-23** (`fix-phone`): built, in review. It lands before or with cad-17, whose messages do not fit an upright phone
+   without it.
 
 `model.js` of 0.12.15 goes into cad-31 and cad-17 before their last test runs.
 
@@ -55,9 +57,7 @@ git and exist only on this disk.
 | `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | author |
 | `wf_19f44ac4-01b` | cad-31 the support search, cut from `cad-26-land`; owns `model.js` | author |
 | `wf_b6896058-543` | cad-17 the studio keeps its builds in the library, cut from `cad-18b-land` | author |
-| `wf_756a3161-dd1` | cad-24 words, Design, diagnostics | author |
 | `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | author |
-| `wf_90c33272-045` | cad-40 stored instruction steps as pure functions, new files only | author |
 | `wf_2e990874-559` | cad-55 slice 3's shapes, new files only | author |
 
 ## Next
@@ -100,7 +100,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
   on the head commit and the branch contains main, and it merges exactly that commit.
 - After merge: `node tools/ship.mjs live` (every file in `dist/` equals what production serves), then
   `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`.
-- Every PR that changes `dist/` bumps the version (package.json and `sw.js` VERSION) so "live" is checkable.
+- Every PR that changes `dist/` bumps the version (package.json, `sw.js` VERSION and, from 0.12.17, VERSION in `studio/diagnostics.js`) so "live" is checkable.
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).
 - Linux runs: `docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test`

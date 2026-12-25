@@ -285,7 +285,7 @@ export function designPanel(x, y, mw, mh) {
   m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {
     const i = page * perF + k,
       sources = f.sources.map((id) => m.bricks.find((b) => b.id === id)).filter(Boolean),
-      { copies, error } = patternCopies(f, sources, values),
+      { copies, error } = patternCopies(f, sources, values, errors),
       head = `${i + 1}. ${f.name}`,
       sub = error || `${copies.length + sources.length} pieces · ${f.count} × (${f.x}, ${f.y}, ${f.z})`;
     this.rr(x + 20, yy, mw - 40, rh - 4, 10, '#253644', null, { role: 'card' });

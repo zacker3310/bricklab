@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Model, COLORS, validateProject, LIMIT } from '../dist/src/model.js';
-import { parseExpression, evaluate, dependencies, resolve, patternCopies } from '../dist/src/params.js';
+import {
+  parseExpression,
+  evaluate,
+  dependencies,
+  resolve,
+  patternCopies,
+  problems,
+  inUse,
+  changeDesign,
+} from '../dist/src/params.js';
 import { diagnose } from '../dist/src/check.js';
 const c = COLORS[0][1],
   at = (p, x, y, z, r = 0) => ({ part: p, x, y, z, r, color: c }),
@@ -75,6 +84,14 @@ test('resolve reports cycles, unknowns, bad syntax, division by zero and duplica
   const bad = resolve([named('9x', '1'), named('min', '1')]);
   assert.ok(bad.errors['9x']);
   assert.ok(bad.errors.min);
+});
+test('a parameter without a name is asked for one, however many spaces stand in for it', () => {
+  for (const name of ['', ' ', '  \t'])
+    assert.deepEqual(resolve([named(name, '1'), named('a', '2')]), {
+      values: { a: 2 },
+      errors: { [name]: 'A parameter needs a name' },
+    });
+  assert.equal(resolve([named('a b', '1')]).errors['a b'], "a b can't be a parameter name");
 });
 test('a dependent of a broken parameter is itself reported, not silently zero', () => {
   const r = resolve([named('a', '1/0'), named('b', 'a+1')]);
@@ -516,4 +533,250 @@ test('an edit that names a source can include its copies: select all, then delet
   const copy = m.bricks.find((b) => b.feature);
   assert.match(m.batch({ remove: [copy.id] }, 'Delete'), /pattern/i);
   assert.ok(id);
+});
+// A row of three posts two studs apart, which `gap` steps, beside `wrong`, which can't be read, `needy`, which is worked
+// out from it, and `spare`, which nothing uses.
+const beside = ({ parameters, features, bricks = [], gravity = false } = {}) => {
+  const m = new Model({ gravity });
+  m.replace({
+    format: 'bricklab',
+    version: 2,
+    name: 'x',
+    bricks: [
+      { ...at('b11', -8, 0, 0), id: 'a' },
+      { ...at('b11', -6, 0, 0), id: 'row/1/0', feature: 'row' },
+      { ...at('b11', -4, 0, 0), id: 'row/2/0', feature: 'row' },
+      ...bricks,
+    ],
+    parameters: parameters || [
+      named('gap', '2'),
+      named('wrong', '2 +'),
+      named('needy', 'wrong * 2'),
+      named('spare', '5'),
+    ],
+    features: features || [{ id: 'row', name: 'Row', sources: ['a'], count: '3', x: 'gap', y: '0', z: '0' }],
+  });
+  return m;
+};
+// The parameters of `m` with one expression changed, or its patterns with some fields of one changed.
+const retyped = (m, name, expr) => ({ parameters: m.parameters.map((p) => (p.name === name ? { ...p, expr } : p)) }),
+  reshaped = (m, id, patch) => ({ features: m.features.map((f) => (f.id === id ? { ...f, ...patch } : f)) }),
+  added = (m, name, expr) => ({ parameters: [...m.parameters, named(name, expr)] }),
+  removed = (m, name) => ({ parameters: m.parameters.filter((p) => p.name !== name) }),
+  xs = (m) => m.bricks.filter((b) => b.z === 0).map((b) => b.x);
+test('problems lists what cannot be worked out, by parameter name and by pattern id, and nothing that can', () => {
+  assert.deepEqual(problems(beside()), {
+    parameters: new Map([
+      ['wrong', 'Can\'t read the expression "2 +"'],
+      ['needy', 'needy needs wrong, which has a problem'],
+    ]),
+    features: new Map(),
+  });
+  // A pattern is told that a parameter has a problem, not that there is no such parameter.
+  const { bricks, parameters, features } = beside(),
+    says = (fields) => problems({ bricks, parameters, features: [{ ...features[0], ...fields }] }).features;
+  for (const [field, called] of [
+    ['count', 'Count'],
+    ['x', 'X step'],
+    ['y', 'Y step'],
+    ['z', 'Z step'],
+  ]) {
+    const broken = `${called} (wrong) needs wrong, which has a problem`;
+    assert.deepEqual(says({ [field]: 'wrong' }), new Map([['row', broken]]));
+    assert.deepEqual(says({ [field]: 'ghost' }), new Map([['row', 'ghost is not defined']]));
+  }
+});
+test('a parameter is in use when another expression that can be read names it', () => {
+  const m = beside();
+  assert.ok(inUse('gap', m), 'by a pattern');
+  assert.ok(inUse('wrong', m), 'by a parameter');
+  assert.ok(!inUse('spare', m));
+  assert.ok(!inUse('needy', m));
+  for (const field of ['count', 'x', 'y', 'z'])
+    assert.ok(inUse('spare', { parameters: [], features: [{ ...m.features[0], [field]: '1 + spare' }] }), field);
+  assert.ok(!inUse('spare', { parameters: [named('odd', 'spare +')], features: [] }), 'not by one that cannot be read');
+  assert.ok(!inUse('max', { parameters: [named('most', 'max(1, 2)')], features: [] }), 'a function is not a parameter');
+});
+test('beside something broken, any other change in Design goes through as one step that undo takes back', () => {
+  const changes = [
+    ['Change gap', (m) => [retyped(m, 'gap', '3'), 'gap'], [-8, -5, -2]],
+    ['Change spare', (m) => [retyped(m, 'spare', 'gap + 1'), 'spare'], [-8, -6, -4]],
+    ['Add half', (m) => [added(m, 'half', 'gap / 2'), 'half'], [-8, -6, -4]],
+    ['Remove spare', (m) => [removed(m, 'spare')], [-8, -6, -4]],
+    ['Remove needy', (m) => [removed(m, 'needy')], [-8, -6, -4]],
+    ['Edit Row', (m) => [reshaped(m, 'row', { count: '4' }), 'row'], [-8, -6, -4, -2]],
+  ];
+  for (const [label, change, now] of changes) {
+    const m = beside(),
+      before = doc(m),
+      [next, about] = change(m),
+      steps = m.past.length;
+    assert.equal(changeDesign(m, next, label, about), null, label);
+    const data = JSON.parse(doc(m));
+    assert.deepEqual(data.parameters, (next.parameters || JSON.parse(before).parameters).slice(), label);
+    assert.deepEqual(data.features, (next.features || JSON.parse(before).features).slice(), label);
+    assert.deepEqual(xs(m), now, label);
+    assert.equal(m.past.length, steps + 1, label);
+    assert.equal(m.undoLabel, label);
+    assert.ok([...m.parameters, ...m.features, ...m.bricks].every(Object.isFrozen), label);
+    m.undo();
+    assert.equal(doc(m), before, label);
+  }
+});
+test('a change in Design is refused for its own problem, for what it breaks and for what does not fit, and then nothing changes', () => {
+  const extra = { bricks: [{ ...at('b11', -2, 0, 0), id: 'wall' }] },
+    refused = [
+      [(m) => [retyped(m, 'gap', 'ghost'), 'gap'], 'ghost is not defined'],
+      [(m) => [retyped(m, 'gap', 'gap'), 'gap'], 'gap depends on itself through a loop'],
+      [(m) => [retyped(m, 'gap', 'needy'), 'gap'], 'gap needs needy, which has a problem'],
+      [(m) => [retyped(m, 'wrong', '3 +'), 'wrong'], 'Can\'t read the expression "3 +"'],
+      [(m) => [added(m, 'gap', '3'), 'gap'], 'gap is defined twice'],
+      [(m) => [added(m, 'max', '3'), 'max'], "max can't be a parameter name"],
+      // Its own expression is sound, but the row would not come out on the studs.
+      [(m) => [retyped(m, 'gap', '0.5'), 'gap'], 'X step (gap) has to come to a whole number; it comes to 0.5'],
+      [(m) => [removed(m, 'gap')], 'gap is not defined'],
+      [(m) => [reshaped(m, 'row', { x: 'wrong' }), 'row'], 'X step (wrong) needs wrong, which has a problem'],
+      [(m) => [reshaped(m, 'row', { count: '0' }), 'row'], 'A pattern needs at least 1 in total; 0 comes to 0'],
+      [(m) => [retyped(m, 'gap', '3'), 'gap'], 'Space is occupied'],
+      [(m) => [reshaped(m, 'row', { x: '30' }), 'row'], 'Outside the build plate'],
+    ];
+  for (const [change, why] of refused) {
+    const m = beside(extra),
+      before = doc(m),
+      { revision } = m,
+      steps = m.past.length,
+      [next, about] = change(m);
+    assert.equal(changeDesign(m, next, 'Refused', about), why);
+    assert.equal(doc(m), before, why);
+    assert.equal(m.past.length, steps, why);
+    assert.equal(m.revision, revision, why);
+  }
+});
+test('what was broken may stay broken for another reason, and the pattern moves once nothing is missing', () => {
+  const m = beside({
+    parameters: [],
+    features: [{ id: 'row', name: 'Row', sources: ['a'], count: 'posts', x: 'pitch', y: '0', z: '0' }],
+  });
+  assert.deepEqual([...problems(m).features], [['row', 'posts is not defined']]);
+  assert.equal(changeDesign(m, added(m, 'posts', '2'), 'Add posts', 'posts'), null);
+  assert.deepEqual([...problems(m).features], [['row', 'pitch is not defined']]);
+  assert.deepEqual(xs(m), [-8, -6, -4], 'its copies stay as they were');
+  // A change to the pattern itself has to put it right.
+  assert.equal(changeDesign(m, reshaped(m, 'row', { count: '3' }), 'Edit Row', 'row'), 'pitch is not defined');
+  assert.equal(changeDesign(m, added(m, 'pitch', '5'), 'Add pitch', 'pitch'), null);
+  assert.deepEqual(xs(m), [-8, -3]);
+  // Mending it can still ask for more than there is room for.
+  m.undo();
+  assert.equal(changeDesign(m, added(m, 'pitch', '30'), 'Add pitch', 'pitch'), 'Outside the build plate');
+  assert.deepEqual(xs(m), [-8, -6, -4]);
+});
+test('beside something broken, the piece limit counts every pattern and the copies a broken one keeps', () => {
+  const full = (free) => {
+      const bricks = [];
+      for (let y = 6; bricks.length < LIMIT - 3 - free; y += 3)
+        for (let x = -16; x < 16; x++)
+          for (let z = -16; z < 16 && bricks.length < LIMIT - 3 - free; z++)
+            bricks.push({ ...at('b11', x, y, z), id: `${x},${y},${z}` });
+      return bricks;
+    },
+    stuck = { id: 'stuck', name: 'Stuck', sources: ['a'], count: 'wrong', x: '0', y: '3', z: '0' },
+    row = { id: 'row', name: 'Row', sources: ['a'], count: '3', x: 'gap', y: '0', z: '0' };
+  for (const [what, features, more] of [
+    ['a parameter is broken', [row], []],
+    ['a pattern before it keeps a copy', [stuck, row], [{ ...at('b11', -8, 3, 0), id: 'stuck/1/0', feature: 'stuck' }]],
+  ]) {
+    const m = beside({ features, bricks: [...full(2 + more.length), ...more] });
+    assert.equal(m.bricks.length, LIMIT - 2, what);
+    const before = doc(m);
+    assert.equal(
+      changeDesign(m, reshaped(m, 'row', { count: '6' }), 'Edit Row', 'row'),
+      'The 2,000-piece limit is reached',
+      what,
+    );
+    assert.equal(doc(m), before, what);
+    assert.equal(changeDesign(m, reshaped(m, 'row', { count: '5' }), 'Edit Row', 'row'), null, what);
+    assert.equal(m.bricks.length, LIMIT, what);
+  }
+});
+test('beside something broken, gravity is minded as in every other edit', () => {
+  // A plate lies on the second post alone. When the row spreads, the plate drops onto the plate below it.
+  const m = beside({ gravity: true, bricks: [{ ...at('p11', -6, 3, 0), id: 'lid' }] }),
+    before = doc(m),
+    lid = () => m.bricks.find((b) => b.id === 'lid').y;
+  assert.equal(lid(), 3);
+  assert.equal(changeDesign(m, retyped(m, 'gap', '3'), 'Change gap', 'gap'), null);
+  assert.equal(lid(), 0);
+  assert.equal(m.fallen, 1);
+  m.undo();
+  assert.equal(doc(m), before);
+  // A copy that nothing would hold is refused.
+  assert.match(changeDesign(m, reshaped(m, 'row', { y: '1', z: '2' }), 'Edit Row', 'row'), /holding/);
+  assert.equal(doc(m), before);
+});
+test('a change in Design does just what the model does on its own, also beside something broken', () => {
+  let seed = 11;
+  const rnd = (k) => (seed = (seed * 16807) % 2147483647) % k,
+    exprs = ['1', '2', '3', 'n', 'gap + 1', '0', '0.5', '40', 'ghost', '1 / 0', '2 +'],
+    start = JSON.parse(doc(row(3).m)),
+    [pattern] = start.features,
+    open = (data) => {
+      const m = new Model();
+      m.replace(data);
+      return m;
+    },
+    model = open(start),
+    alone = open(start),
+    // The same row beside a parameter that can't be read and a pattern that needs it. No change here is about those two.
+    troubled = open({
+      ...start,
+      parameters: [named('wrong', '2 +'), ...start.parameters],
+      features: [{ ...pattern, id: 'stuck', name: 'Stuck', count: 'wrong' }, ...start.features],
+    }),
+    rest = (m) => {
+      const { bricks, parameters, features } = m.serialize();
+      return {
+        bricks,
+        parameters: parameters.filter((p) => p.name !== 'wrong'),
+        features: features.filter((f) => f.id !== 'stuck'),
+      };
+    },
+    answers = new Map();
+  for (let i = 0; i < 300; i++) {
+    const expr = exprs[rnd(exprs.length)],
+      name = [null, null, 'gap', 'n'][rnd(4)],
+      field = ['count', 'x', 'z'][rnd(3)],
+      next = (m) => (name ? retyped(m, name, expr) : reshaped(m, pattern.id, { [field]: expr })),
+      label = name ? `Change ${name}` : `Edit ${pattern.name}`,
+      answer = name
+        ? model.setParameters(next(model).parameters, label)
+        : model.editPattern(pattern.id, { [field]: expr }),
+      // The model names the first parameter it finds in a loop, and a change in Design the one it is about.
+      expected = answer?.includes('loop') ? answer.replace(/^\w+/, name) : answer;
+    answers.set(expected, (answers.get(expected) || 0) + 1);
+    for (const m of [alone, troubled]) {
+      assert.equal(changeDesign(m, next(m), label, name || pattern.id), expected);
+      assert.deepEqual(rest(m), rest(model));
+      assert.equal(m.past.length, model.past.length);
+      assert.equal(m.undoLabel, model.undoLabel);
+    }
+    if (rnd(6) === 0 && model.past.length > 1) for (const m of [model, alone, troubled]) m.undo();
+  }
+  assert.ok(answers.get(null) > 50 && answers.size > 12, JSON.stringify([...answers]));
+});
+test('a change in Design does not hide what goes wrong in somebody who listens to the model', () => {
+  const m = beside();
+  m.onChange(() => {
+    throw Error('listening went wrong');
+  });
+  assert.throws(() => changeDesign(m, retyped(m, 'gap', '3'), 'Change gap', 'gap'), /listening went wrong/);
+});
+
+test('Check tells a pattern whose parameter has a problem from one whose parameter is not there', () => {
+  const why = (parameters, count) =>
+    diagnose([{ id: 'post', part: 'b11', x: 0, y: 0, z: 0, r: 0, color: '#efb52c' }], {
+      parameters,
+      features: [{ id: 'row', name: 'Row', sources: ['post'], count, x: '2', y: '0', z: '0' }],
+    }).find((finding) => finding.code === 'pattern').why;
+  assert.equal(why([{ name: 'gap', expr: 'ghost' }], 'gap'), 'Count (gap) needs gap, which has a problem');
+  assert.equal(why([], 'gap'), 'gap is not defined');
 });
