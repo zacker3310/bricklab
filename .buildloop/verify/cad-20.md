@@ -57,3 +57,7 @@ a test that failed before:
 
 Known: the browser's Back can bring back a link that another one was pasted over. "Open it" pressed twice has no test.
 Not tested: Safari, Firefox, a real phone, a real share sheet, chat programs that cut long links.
+
+On the first CI run one test of 1,187 failed: between two visits it stepped onto a script file, for which the browser asks
+for an icon that is none, and a slow machine logs the 404 before the page is left. It was made to fail here with a wait of
+1.5 s, and does not with `stepAside` in `e2e/support/links.js`. The studio was not at fault.
