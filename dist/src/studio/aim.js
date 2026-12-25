@@ -1,9 +1,10 @@
 // Aiming by touch: the ghost that shows where a piece would go, the adjustments in its bubble, and putting it down.
-import { dims } from '../model.js';
+import { dims, UNIT } from '../model.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { carry } from './selection.js';
 import { makeCandidate, updatePreview } from './build-tool.js';
+import { withFallen } from './transform.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
 // adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
@@ -26,14 +27,29 @@ export function followAim(force = false) {
     hud.dirty = true;
   }
 }
-function inAim(point) {
+// Whether a screen point is on the ghost as it is seen: the view ray enters the space the piece would fill, and nothing
+// built stands in front of it there.
+function onAim(x, y) {
   const a = state.aim,
-    d = dims(a);
-  return point.x >= a.x && point.x <= a.x + d.w && point.z >= a.z && point.z <= a.z + d.d;
+    d = dims(a),
+    { origin, dir } = world.rayAt(x, y),
+    low = { x: a.x, y: a.y * UNIT, z: a.z },
+    high = { x: a.x + d.w, y: (a.y + d.h) * UNIT, z: a.z + d.d };
+  let enter = 0,
+    leave = Infinity;
+  for (const k of ['x', 'y', 'z']) {
+    // Looking straight along an axis plane a direction can be 0, which must not divide 0 by 0.
+    const step = dir[k] || 1e-9,
+      t = [(low[k] - origin[k]) / step, (high[k] - origin[k]) / step];
+    enter = Math.max(enter, Math.min(...t));
+    leave = Math.min(leave, Math.max(...t));
+  }
+  if (enter > leave) return false;
+  const { id, point } = world.hit(x, y) || {};
+  return !id || Math.hypot(point.x - origin.x, point.y - origin.y, point.z - origin.z) > enter - 0.01;
 }
 export function aimOrPlace(x, y) {
-  const hit = world.hit(x, y);
-  if (state.aim && hit && inAim(hit.point)) {
+  if (state.aim && onAim(x, y)) {
     placeAim();
     return;
   }
@@ -62,7 +78,7 @@ export function placeAim() {
   } catch {}
   if (c && !(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   setAim(null);
-  toast(c?.mode === 'move' ? 'Moved' : 'Placed', 'undo');
+  toast(withFallen(c?.mode === 'move' ? 'Moved' : 'Placed'), 'undo');
 }
 // Adjusts the aimed ghost from its bubble. Turning also turns the piece in hand, so the next aim keeps the rotation.
 export function adjustAim(how) {

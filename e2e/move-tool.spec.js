@@ -16,7 +16,11 @@ import {
   squareDrag,
   ringDrag,
   arrowStep,
+  countRebuilds,
+  gesture,
+  gizmoDistance,
   gizmoShift,
+  handle,
   recordWords,
   words,
 } from './support/move.js';
@@ -523,10 +527,83 @@ test('a gizmo drag into an occupied spot is refused on release: the pieces go ba
   await expect.poll(() => layout(studio)).toEqual({ a: [2, 0, 0, 0], k: [6, 0, 0, 0] });
 });
 
-test('undo in the middle of a gizmo drag takes back the edit before it and drops the drag', async ({ studio }) => {
+test('undo, redo and letting go of a gizmo drag each redraw the build once', async ({ studio }) => {
   await openWithMove(studio, [a, b]);
   await clickPiece(studio, a);
-  const start = await studio.diag();
+  const rebuilds = await countRebuilds(studio);
+
+  await hold(studio, await arrowDrag(studio, 'x', 3));
+  expect(await rebuilds(), 'the drag itself is drawn as it goes').toBeGreaterThan(0);
+  await release(studio);
+  await studio.until((d) => d.history.undo === 1, 'the drag to land');
+  expect(await rebuilds(), 'letting go').toBe(1);
+  await studio.press('ControlOrMeta+z');
+  await studio.until((d) => d.history.undo === 0, 'undo to take the move back');
+  expect(await rebuilds(), 'undo').toBe(1);
+  await studio.press('ControlOrMeta+Shift+z');
+  await studio.until((d) => d.history.undo === 1, 'redo to bring the move back');
+  expect(await rebuilds(), 'redo').toBe(1);
+
+  // A drag that is refused or cancelled changes no document, so it has to draw the pieces back itself, once.
+  await hold(studio, await arrowDrag(studio, 'y', -2));
+  await rebuilds();
+  await release(studio);
+  expect(await rebuilds(), 'letting go of a refused drag').toBe(1);
+  await hold(studio, await arrowDrag(studio, 'x', 2));
+  await rebuilds();
+  await studio.press('Escape');
+  expect(await rebuilds(), 'Esc').toBe(1);
+  await release(studio);
+  expect(await rebuilds(), 'letting go after Esc').toBe(0);
+
+  // Undo with a piece in hand puts the piece back into the scene and undoes the edit before it in the same redraw.
+  await studio.press('Escape');
+  await clickPiece(studio, b, { button: 'right' });
+  await studio.until((d) => d.wheel?.id === 'b', 'the wheel to open');
+  await studio.press('m');
+  await studio.until((d) => d.carry, 'the piece to be picked up');
+  await rebuilds();
+  await studio.press('ControlOrMeta+z');
+  const back = await studio.until((d) => !d.carry, 'the piece to be put back');
+  expect(back.history.undo).toBe(0);
+  expect(await rebuilds(), 'undo with a piece in hand').toBe(1);
+  await clickPiece(studio, b);
+  await expect.poll(() => selection(studio)).toEqual(['b']);
+});
+
+test('Esc in the middle of a gizmo drag puts the pieces back, and letting go then moves nothing', async ({
+  studio,
+}) => {
+  await openWithMove(studio, [a, b]);
+  await clickPiece(studio, a);
+  const before = await studio.diag();
+
+  await hold(studio, await arrowDrag(studio, 'x', 3));
+  expect(gizmoShift(before, await studio.diag())).toBeGreaterThan(5);
+  await studio.press('Escape');
+  // Only the drag is over: the piece is still selected, with the gizmo back where it first stood.
+  const cancelled = await studio.diag();
+  expectUntouched(cancelled, before);
+  expect(cancelled.sel).toEqual(['a']);
+  expect(gizmoShift(before, cancelled)).toBeLessThan(0.5);
+
+  await release(studio);
+  expectUntouched(await studio.diag(), before);
+  // A second Esc is an ordinary one and clears the selection. The brick is drawn back where it was, too: a click on
+  // its old place finds it there.
+  await studio.press('Escape');
+  await expect.poll(() => selection(studio)).toEqual([]);
+  await clickPiece(studio, a);
+  await expect.poll(() => selection(studio)).toEqual(['a']);
+  // The next drag is a drag like any other.
+  await hold(studio, await arrowDrag(studio, 'x', 2));
+  await release(studio);
+  await expect.poll(() => layout(studio)).toEqual({ a: [2, 0, 0, 0], b: four.b });
+});
+
+test('undo in the middle of a gizmo drag cancels the drag and leaves the edit before it alone', async ({ studio }) => {
+  await openWithMove(studio, [a, b]);
+  await clickPiece(studio, a);
   await studio.click('xf:nudge:z:1');
   const nudged = await studio.until((d) => d.history.undo === 1, 'the nudge to land');
   expect(spots(nudged.project.bricks)).toEqual({ a: [0, 0, 1, 0], b: four.b });
@@ -534,40 +611,177 @@ test('undo in the middle of a gizmo drag takes back the edit before it and drops
   await hold(studio, await arrowDrag(studio, 'x', 3));
   expect(gizmoShift(nudged, await studio.diag())).toBeGreaterThan(5);
   await studio.press('ControlOrMeta+z');
-  // The nudge is undone, and the drag is over: the gizmo is back on the piece where it first stood.
-  const undone = await studio.until((d) => d.history.redo === 1, 'undo to take the nudge back');
-  expect(undone.project).toEqual(start.project);
-  expect(undone.history).toEqual({ undo: 0, redo: 1 });
-  expect(undone.redoLabel).toBe('Move 1 piece');
-  expect(undone.sel).toEqual(['a']);
-  expect(gizmoShift(start, undone)).toBeLessThan(0.5);
+  // The drag is over and nothing else happened: the gizmo is back on the piece where the nudge left it.
+  const cancelled = await studio.diag();
+  expectUntouched(cancelled, nudged);
+  expect(cancelled.sel).toEqual(['a']);
+  expect(gizmoShift(nudged, cancelled)).toBeLessThan(0.5);
 
   // Letting go of the mouse now moves nothing.
   await release(studio);
+  expectUntouched(await studio.diag(), nudged);
+  // With no drag going on, undo takes the nudge back.
+  await studio.press('ControlOrMeta+z');
+  await expect.poll(() => layout(studio)).toEqual({ a: four.a, b: four.b });
+  const undone = await studio.diag();
+  expect(undone.history).toEqual({ undo: 0, redo: 1 });
+  expect(undone.redoLabel).toBe('Move 1 piece');
+
+  // Redo in the middle of a drag cancels the drag the same way, and the nudge can still be redone afterwards.
+  await hold(studio, await arrowDrag(studio, 'x', 3));
+  await studio.press('ControlOrMeta+Shift+z');
+  await release(studio);
   expectUntouched(await studio.diag(), undone);
-  // Redo brings back the nudge alone; the dragged move never happened.
   await studio.press('ControlOrMeta+Shift+z');
   await expect.poll(() => layout(studio)).toEqual({ a: [0, 0, 1, 0], b: four.b });
+  // It brings back the nudge alone; the dragged moves never happened.
   expect((await studio.diag()).history).toEqual({ undo: 1, redo: 0 });
 });
 
-test('undo in the middle of a gizmo drag with nothing to undo leaves the drag to finish', async ({ studio }) => {
+test('undo in the middle of a gizmo drag with nothing to undo cancels the drag too', async ({ studio }) => {
   await openWithMove(studio, [a, b]);
   await clickPiece(studio, a);
   const before = await studio.diag();
   expect(before.history).toEqual({ undo: 0, redo: 0 });
 
   await hold(studio, await arrowDrag(studio, 'x', 3));
-  const during = await studio.diag();
+  expect(gizmoShift(before, await studio.diag())).toBeGreaterThan(5);
   await studio.press('ControlOrMeta+z');
-  const pressed = await studio.diag();
-  expectUntouched(pressed, before);
-  expect(gizmoShift(during, pressed)).toBeLessThan(0.5);
+  const cancelled = await studio.diag();
+  expectUntouched(cancelled, before);
+  expect(gizmoShift(before, cancelled)).toBeLessThan(0.5);
 
   await release(studio);
-  const after = await studio.until((d) => d.history.undo === 1, 'the drag to land');
-  expect(spots(after.project.bricks)).toEqual({ a: [3, 0, 0, 0], b: four.b });
-  expect(after.history).toEqual({ undo: 1, redo: 0 });
+  expectUntouched(await studio.diag(), before);
+});
+
+// The three shapes of screen the studio lays itself out for. The gizmo is the same size on each and the build is not: on a
+// phone held sideways a stud is some 8 px long, so a finger that slips by half that is already nearer the next one.
+const SCREENS = {
+  'a wide screen': { width: 1440, height: 900 },
+  'a phone held upright': { width: 390, height: 844 },
+  'a phone on its side': { width: 844, height: 390 },
+};
+// How near a handle of the gizmo a finger or a pen takes hold of it, in pixels. Mirrors dist/src/studio/pointer.js.
+const FINGER_REACH = 26;
+
+// Selects `a`, and returns a screen point on the piece `n` beside it that the gizmo's x arrow runs over, and a function
+// that gives the point `by` pixels further along that arrow.
+async function overNeighbour(studio) {
+  await openWithMove(studio, [a, n]);
+  await studio.tapWorld(2, 3, 1);
+  await expect.poll(() => selection(studio)).toEqual(['a']);
+  const at = await studio.worldPoint(5, 3, 0.5);
+  const d = await studio.diag();
+  expect(gizmoDistance(d.gizmo, at), 'the point is in reach of a handle').toBeLessThan(FINGER_REACH);
+  const [tail, tip] = handle(d, 'x');
+  const length = Math.hypot(tip.x - tail.x, tip.y - tail.y);
+  const along = (by) => ({
+    x: at.x + ((tip.x - tail.x) / length) * by,
+    y: at.y + ((tip.y - tail.y) / length) * by,
+  });
+  return { at, along };
+}
+
+for (const [screen, viewport] of Object.entries(SCREENS)) {
+  test.describe(`with a finger on ${screen}`, () => {
+    test.use({ hasTouch: true, viewport });
+
+    test('a tap near the gizmo that slips a little still reaches the piece under it', async ({ studio }) => {
+      const { at, along } = await overNeighbour(studio);
+      const before = await studio.diag();
+      // No finger lands and lifts on the same spot. Anywhere else on the build up to 6 px is a tap, so it is here too.
+      let picked = false;
+      for (const slip of [0, 1, 2, 4, 5, -1, -4]) {
+        await gesture(studio, [[0, at], [40, along(slip)], [80]]);
+        picked = !picked;
+        const tapped = await studio.diag();
+        expect(tapped.sel, `after a slip of ${slip} px`).toEqual(picked ? ['a', 'n'] : ['a']);
+        expectUntouched(tapped, before);
+      }
+    });
+  });
+}
+
+test('a tap of a pen near the gizmo that slips a little still reaches the piece under it', async ({ studio }) => {
+  await openWithMove(studio, [a, n]);
+  await clickPiece(studio, a);
+  const before = await studio.diag();
+  const at = await studio.worldPoint(5, 3, 0.5);
+  expect(gizmoDistance(before.gizmo, at), 'the point is in reach of a handle').toBeLessThan(FINGER_REACH);
+  await gesture(studio, [[0, at], [40, { x: at.x + 3, y: at.y }], [80]], { pointer: 'pen' });
+  const tapped = await studio.diag();
+  expect(tapped.sel).toEqual(['a', 'n']);
+  expectUntouched(tapped, before);
+});
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap near the gizmo reaches the piece under it, and a drag there still moves the selection', async ({
+    studio,
+  }) => {
+    const { at } = await overNeighbour(studio);
+    await studio.page.touchscreen.tap(at.x, at.y);
+    await expect.poll(() => selection(studio)).toEqual(['a', 'n']);
+    await studio.page.touchscreen.tap(at.x, at.y);
+    await expect.poll(() => selection(studio)).toEqual(['a']);
+    expect((await studio.diag()).history).toEqual({ undo: 0, redo: 0 });
+
+    // From the same spot, two studs back along the arrow. However quick it is, it picks nothing under the finger.
+    const [from, to] = await arrowDrag(studio, 'x', -2);
+    const back = { x: at.x + to.x - from.x, y: at.y + to.y - from.y };
+    await gesture(studio, [[0, at], [60, back], [120]]);
+    await expect.poll(() => layout(studio)).toEqual({ a: [-2, 0, 0, 0], n: [4, 0, 0, 0] });
+    expect(await selection(studio)).toEqual(['a']);
+
+    // And a second tap in the middle of the selected piece lets go of it.
+    await studio.tapWorld(0, 3, 1);
+    await expect.poll(() => selection(studio)).toEqual([]);
+  });
+
+  test('a finger that comes back from a drag, rests, or is joined by another near the gizmo makes no tap', async ({
+    studio,
+  }) => {
+    const { at, along } = await overNeighbour(studio);
+    const before = await studio.diag();
+    const outAndBack = [[0, at], [60, along(60)], [120, at], [180]];
+    const TOUCHES = [
+      // As quick as a tap, and a drag all the same: it ends where it began.
+      ['goes out and comes back', outAndBack],
+      ['goes out and comes back within one frame', outAndBack, { atOnce: true }],
+      // As still as a tap, and longer.
+      ['rests for more than half a second', [[0, at], [600]]],
+      ['is joined by another', [[0, at], [40, at, along(-60)], [80]]],
+    ];
+    for (const [what, steps, options] of TOUCHES) {
+      await gesture(studio, steps, options);
+      const after = await studio.diag();
+      expectUntouched(after, before);
+      expect(after.sel, `after a finger that ${what}`).toEqual(['a']);
+    }
+    // The spot is a good one: a tap there does reach the piece.
+    await gesture(studio, [[0, at], [80]]);
+    expect(await selection(studio)).toEqual(['a', 'n']);
+  });
+});
+
+test('a click on a handle of the gizmo does not reach the piece under it', async ({ studio }) => {
+  await openWithMove(studio, [a, n]);
+  await clickPiece(studio, a);
+  const before = await studio.diag();
+  // A mouse points finely enough to miss the handle, so the handle keeps what hits it: here where it crosses `n`.
+  const [tail, tip] = handle(before, 'x');
+  const over = await studio.screen(5, 1.5, 1);
+  const part = Math.hypot(over.x - tail.x, over.y - tail.y) / Math.hypot(tip.x - tail.x, tip.y - tail.y);
+  await studio.mouseClick(tail.x + (tip.x - tail.x) * part, tail.y + (tip.y - tail.y) * part);
+  const after = await studio.diag();
+  expectUntouched(after, before);
+  expect(after.sel).toEqual(['a']);
+  // Without a selection there is no gizmo, and the same click picks the piece.
+  await studio.press('Escape');
+  await studio.mouseClick(tail.x + (tip.x - tail.x) * part, tail.y + (tip.y - tail.y) * part);
+  await expect.poll(() => selection(studio)).toEqual(['n']);
 });
 
 // ---- Typed positions ----
@@ -826,6 +1040,28 @@ test('Delete removes the selection and the toast offers Undo, which brings it ba
   await studio.page.mouse.click(toast.x + toast.w / 2, toast.y + toast.h / 2);
   await expect.poll(() => layout(studio)).toEqual(four);
   expect((await studio.diag()).history).toEqual({ undo: 0, redo: 1 });
+});
+
+test('with gravity on, Delete says how many pieces fell and which patterns came apart', async ({ studio }) => {
+  const rider = piece('rider', 'b22', 1, 3, 0, COLOR.coral);
+  const twin = { ...piece('f/1/0', 'b22', -4, 3, 0, COLOR.coral), feature: 'f' };
+  const under = piece('under', 'b22', -4, 0, 0, COLOR.stone);
+  const pattern = { id: 'f', name: 'Row', sources: ['rider'], count: '2', x: '-5', y: '0', z: '0' };
+  await recordWords(studio);
+  await studio.open({
+    project: build([a, under, rider, twin], { version: 2, features: [pattern] }),
+    settings: { gravity: true, sound: true },
+  });
+  await studio.press('w');
+  await studio.until((d) => d.tool === 'transform', 'the Move tool to be in hand');
+  // The rider hides the top of the brick, so click its front face.
+  await studio.clickWorld(2, 1.5, 2);
+  await expect.poll(() => selection(studio)).toEqual(['a']);
+  await studio.press('Delete');
+  const gone = await studio.until((d) => d.pieces === 3, 'the support to be deleted');
+  expect(spots(gone.project.bricks).rider).toEqual([1, 0, 0, 0]);
+  expect(gone.project.features ?? []).toEqual([]);
+  await expect.poll(() => words(studio)).toContain('1 fell, pattern dissolved');
 });
 
 test('Delete in the panel and the Backspace key remove the selection too', async ({ studio }) => {

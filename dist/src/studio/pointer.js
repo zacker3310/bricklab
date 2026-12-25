@@ -1,17 +1,19 @@
 // Mouse, pen and touch on the canvas: presses, moves and releases, sorted into clicks on controls, clicks in the world,
 // drags, long presses and flicks on the wheel.
-import { SLOTS, slotAt, blockedSlots } from '../wheel.js';
+import { SLOTS, slotAt } from '../wheel.js';
 import { pickHandle } from '../cad.js';
-import { model, session, state, canvas, hud, world } from './stage.js';
+import { session, state, canvas, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf } from './selection.js';
 import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
+import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview, clickWorld } from './build-tool.js';
-import { startDrag, moveDrag, endDrag, endBox } from './drag.js';
+import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
 
 // Pointer input. Presses on a piece can open the wheel three ways: a click with Select, a right-click with any tool, or a
 // long press with any tool. With Select, pressing on a piece and flicking toward a slot picks it in one motion.
+// A press is long by the times its two events carry. The timer only opens the wheel while the button is still down; on a
+// busy machine it can run before a release that happened first is handled, and then the release takes it back.
 const LONG_PRESS = 450,
   FLICK = 22;
 let activePointers = new Set(),
@@ -19,6 +21,7 @@ let activePointers = new Set(),
   pressTimer = 0;
 export let lastPointerType = 'mouse';
 export function bindPointer() {
+  bindDragKeys();
   canvas.addEventListener(
     'pointerdown',
     (e) => {
@@ -75,18 +78,23 @@ export function bindPointer() {
         flickable,
         shift: e.shiftKey,
         add: e.shiftKey || e.metaKey || e.ctrlKey,
+        at: e.timeStamp,
+        // Whether holding still here means something: on a piece, or on a slot or wheel colour.
+        holdable: !!brick || /^(slot|wheelcolor):/.test(zone?.id || ''),
         held: false,
+        aim: null,
       };
       hud.pressed = zone && !zone.disabled ? zone.id : null;
       hud.dirty = true;
       // Holding still on a piece opens its wheel; holding a slot or a wheel colour keeps that action going.
       clearTimeout(pressTimer);
-      if (brick || /^(slot|wheelcolor):/.test(zone?.id || ''))
+      if (session.start.holdable)
         pressTimer = setTimeout(() => {
           if (!session.start || multiGesture) return;
           session.start.held = true;
           if (session.start.brick) {
             world.controls.enabled = false;
+            session.start.aim = state.aim;
             openWheel(session.start.brick, { x: session.start.x, y: session.start.y });
           } else hud.dirty = true;
         }, LONG_PRESS);
@@ -115,7 +123,10 @@ export function bindPointer() {
     }
     canvas.style.cursor = z ? 'pointer' : state.carry || state.tool === 'build' ? 'crosshair' : 'grab';
     const dist = session.start ? Math.hypot(e.clientX - session.start.x, e.clientY - session.start.y) : 0;
-    if (dist > 10) clearTimeout(pressTimer);
+    if (dist > 10) {
+      clearTimeout(pressTimer);
+      session.start.holdable = false;
+    }
     if (session.start?.flickable && !state.wheel && dist > FLICK)
       openWheel(session.start.brick, { x: session.start.x, y: session.start.y });
     const w = state.wheel;
@@ -138,7 +149,10 @@ export function bindPointer() {
       activePointers.delete(e.pointerId);
       clearTimeout(pressTimer);
       if (state.drag) {
+        const { tap } = state.drag;
         endDrag(true);
+        // A finger's reach round a handle covers the pieces near it, so a tap there goes to them.
+        if (tap && !multiGesture && e.timeStamp - tap.at < LONG_PRESS) clickWorld(tap.x, tap.y, true);
         return;
       }
       if (state.box) {
@@ -150,8 +164,20 @@ export function bindPointer() {
         return;
       }
       const st = session.start,
-        moved = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 6,
-        zone = hud.hit(e.clientX, e.clientY),
+        dist = Math.hypot(e.clientX - st.x, e.clientY - st.y),
+        moved = dist > 6,
+        long = e.timeStamp - st.at >= LONG_PRESS,
+        // Held long enough, but let go before the timer had a chance to run.
+        late = long && !st.held && st.holdable && !multiGesture;
+      if (st.held && !long) {
+        st.held = false;
+        // A flick with Select would have opened the wheel anyway, so that one stays.
+        if (st.brick && !(st.flickable && dist > FLICK)) {
+          closeWheel();
+          if (st.aim) setAim(st.aim);
+        }
+      } else if (late) st.held = true;
+      const zone = hud.hit(e.clientX, e.clientY),
         w = state.wheel;
       session.start = null;
       hud.pressed = null;
@@ -162,8 +188,7 @@ export function bindPointer() {
         if (w.hi >= 0) {
           const slot = SLOTS[w.hi];
           w.hi = -1;
-          if (!blockedSlots(model, brickOf(w.id))[slot.id]) useSlot(slot.id, w.id, st.shift);
-          else toast(`${slot.label}: ${blockedSlots(model, brickOf(w.id))[slot.id]}`);
+          useSlot(slot.id, w.id, st.shift);
         }
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
@@ -171,7 +196,8 @@ export function bindPointer() {
         } else action(st.zone, { keep: st.shift || st.held });
       } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal) {
         if (state.wheel) closeWheel();
-        else if (st.button === 2 && st.brick) openWheel(st.brick);
+        else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
+        // A held press whose wheel is gone by now had it closed with a key, so there is nothing left to do.
         else if (st.button === 0 && !st.held)
           clickWorld(e.clientX, e.clientY, e.pointerType !== 'mouse', { add: st.add });
       }

@@ -22,9 +22,7 @@ export function hint() {
       ? `Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ${shortcut('K')} commands`
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry)
-    return s.snapWhy
-      ? `${s.snapWhy}  ·  R to turn  ·  Esc puts it back`
-      : 'Click where it should go  ·  R to turn  ·  Esc puts it back';
+    return `${s.snapWhy || 'Click where it should go'}  ·  R to turn  ·  Esc ${s.carry.mode === 'copy' ? 'cancels' : 'puts it back'}`;
   if (slot && b) {
     const why = blockedSlots(s.model, b)[slot.id];
     if (why) return `${slot.label}: ${why}`;

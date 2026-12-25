@@ -7,10 +7,12 @@
 // the walls that face that way and place far pieces before near ones.
 import { test, expect, shape, COLOR } from './support/studio.js';
 import {
+  AIM,
   CATALOG,
   SPOTS,
   brick,
   catalogParts,
+  coloursAt,
   hint,
   historyButtons,
   holding,
@@ -498,6 +500,40 @@ test('undo reaches back 80 steps and no further', async ({ studio }) => {
   expect(again.history).toEqual({ undo: 80, redo: 0 });
 });
 
+// Aiming with a finger
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap on the top of a raised ghost puts it down where it stands', async ({ studio }) => {
+    await studio.open();
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => d.aim, 'the tap to aim');
+    for (let i = 1; i <= 8; i++) {
+      await studio.tap('aim:raise');
+      await studio.until((d) => d.aim.y === i, `the ghost to rise to ${i}`);
+    }
+    // The plate behind this point is well away from the ghost's footprint.
+    await studio.tapWorld(2, 11, 1);
+    const placed = await studio.until((d) => d.pieces || d.aim.y !== 8, 'the tap to be handled');
+    expect(placed.project.bricks.map(shape)).toEqual([brick('b24', 0, 8, 0)]);
+    expect(placed.aim).toBeNull();
+  });
+
+  test('a tap on a piece that stands in front of the ghost aims on that piece', async ({ studio }) => {
+    // Hanging between the camera and one end of a long brick's ghost, clear of the spot the first tap goes to.
+    const front = { id: 'front', ...brick('b22', 6, 8, 5, 0, COLOR.coral) };
+    await studio.open({ project: { format: 'bricklab', version: 1, name: 'In front', bricks: [front] } });
+    await studio.tap('part:b18');
+    await studio.tapWorld(0, 0, 0.5);
+    await studio.until((d) => d.aim?.y === 0, 'the tap to aim behind the piece');
+    await studio.tapWorld(7, 11, 6);
+    const moved = await studio.until((d) => d.pieces > 1 || d.aim?.y, 'the second tap to be handled');
+    expect(moved.pieces).toBe(1);
+    expect(moved.aim.y).toBe(11);
+  });
+});
+
 // What the build refuses
 
 test('with gravity on, a brick aimed at mid-air is refused and the hint says nothing holds it up', async ({
@@ -568,9 +604,10 @@ test('the build volume ends 96 plates up: a brick fits with its top there and no
 test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
   // A full build is the heaviest scene the studio draws.
   test.slow();
-  // One short of the limit: single-stud plates piled eight deep on the far quarter of the plate, which leaves the
-  // rest bare to click on.
-  const bricks = Array.from({ length: 1999 }, (_, i) => ({
+  // One short of the limit: a brick to aim at, and single-stud plates piled eight deep on the far quarter of the plate,
+  // which leaves the rest bare to click on.
+  const perch = { id: 'perch', ...brick('b24', 6, 0, -9, 0, COLOR.stone) };
+  const bricks = Array.from({ length: 1998 }, (_, i) => ({
     id: `seed-${i}`,
     part: 'p11',
     x: (i % 16) - 16,
@@ -579,17 +616,37 @@ test('a build holds 2,000 pieces and not one more', async ({ studio }) => {
     r: 0,
     color: COLOR.stone,
   }));
-  await studio.open({ project: { format: 'bricklab', version: 1, name: 'Nearly full', bricks } });
+  await studio.open({ project: { format: 'bricklab', version: 1, name: 'Nearly full', bricks: [...bricks, perch] } });
   expect((await studio.diag()).pieces).toBe(1999);
+  // What is drawn of a brick aimed at the top of that one: the middle of the ghost, and the eight studs under it.
+  const studs = [6.5, 7.5, 8.5, 9.5].flatMap((x) => [-8.5, -7.5].map((z) => [x, 3, z]));
+  const aimed = () => coloursAt(studio, [[8, 6, -8], ...studs], { ...AIM, allowed: COLOR.sunflower });
+
+  await studio.hoverWorld(8, 3, -8);
+  expect(await hint(studio)).toBe('Locks 8 studs onto Brick 2 × 4');
+  expect(await aimed()).toEqual(['allowed', ...studs.map(() => 'stud')]);
 
   expect(await place(studio, 8, 0, 8)).toEqual(brick('b24', 6, 0, 7));
   const full = await studio.diag();
   expect(past(full)).toEqual({ pieces: 2000, history: { undo: 1, redo: 0 }, undo: 'Place Brick 2 × 4', redo: null });
 
-  // There is plenty of room left on the plate, but not in the count.
-  await studio.clickWorld(8, 0, -8);
+  // There is plenty of room left on the plate, but not in the count, and the hint says so before the click. So does the
+  // ghost: it is drawn as refused, and locks onto nothing.
+  await studio.hoverWorld(8, 3, -8);
+  expect(await hint(studio)).toBe('The 2,000-piece limit is reached');
+  expect(await aimed()).toEqual(['refused', ...studs.map(() => 'refused')]);
+  await studio.clickWorld(8, 3, -8);
   const after = await studio.diag();
   expect(past(after)).toEqual(past(full));
   expect(after.revision).toBe(full.revision);
   expect(after.project.bricks.at(-1)).toEqual(full.project.bricks.at(-1));
+
+  // A piece that only moves adds nothing to the count, so its hint is about the spot.
+  await studio.click('tool:select');
+  await studio.clickWorld(8, 3, 8);
+  await studio.until((d) => d.wheel, 'the wheel to open on the brick');
+  await studio.press('m');
+  await studio.until((d) => d.carry?.mode === 'move', 'the brick to be picked up');
+  await studio.hoverWorld(8, 0, 2);
+  expect(await hint(studio)).toBe('On the plate');
 });

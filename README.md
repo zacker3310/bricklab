@@ -130,11 +130,12 @@ Gravity is off by default, so pieces stay wherever you put them, even in mid-air
 The rules decide support only. There's no tipping, centre-of-mass or load-strength simulation, so a long cantilever held by one stud stays put.
 
 ## Known limitations
+
 - **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
 - **WebGL 2 fallback.** On one macOS machine in October 2026, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. The same machine no longer shows it: with Chromium 161 in December 2026 the WebGL 2 studio draws its first frame in about half a second and orbits a 2,000-piece build at 60 frames a second, and every browser test runs on WebGL 2. Reports from other machines are welcome.
 - **Phone controls smaller than 44 px.** Every dialog's close button (32 by 32), the catalog tabs (40 high), the catalog sheet's grip (30 high), the catalog colours in landscape (36 by 36), Undo on a toast (68 by 30), the Stop chip (64 by 34), Import in My builds (38 high), the gravity and sound switches (84 by 36) and several controls in Check and Design. On phones shorter than 390 px the menu rows and colours shrink further. The phone tests hold the full list and fail when a control shrinks or a new small one appears.
 - **Outside the safe areas on a phone.** The piece wheel, its colour ring and the aim bubble can open under a notch or the home indicator, and the aim bubble can cover the dock or the rail.
-- **A press is judged by a timer.** A piece's wheel opens when a press has rested 450 ms by the studio's own clock, so on a device slow enough to deliver input late, a click or the start of a drag can open the wheel.
+- **A drag that is delivered very late can open the wheel.** A click is judged by when the button really went down and came up, but on a page that stalls just as a drag begins, the wheel can open for a moment and that drag is lost.
 
 ## Verification status: 24 December 2026
 

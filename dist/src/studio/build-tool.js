@@ -1,11 +1,13 @@
 // Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
 // plain click does with each tool.
+import { LIMIT } from '../model.js';
 import { solve } from '../snap.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry, select, showSelection, setSel } from './selection.js';
 import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
+import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
 
 let lastSolve = null;
@@ -29,7 +31,7 @@ function dropCarried() {
   }
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
-  toast(c.mode === 'move' ? 'Moved' : 'Copy placed', 'undo');
+  toast(withFallen(c.mode === 'move' ? 'Moved' : 'Copy placed'), 'undo');
   updatePreview();
 }
 // Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
@@ -77,9 +79,16 @@ export function updatePreview() {
     return;
   }
   session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
-  world.preview(session.candidate, !!lastSolve?.ok && !!session.candidate);
-  world.marks(session.candidate && lastSolve.ok ? lastSolve.marks : null);
-  const why = session.candidate ? (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why : '';
+  // A full build takes no new piece anywhere. One that only moves is already counted.
+  const full = model.bricks.length >= LIMIT && state.carry?.mode !== 'move',
+    ok = !!session.candidate && lastSolve.ok && !full;
+  world.preview(session.candidate, ok);
+  world.marks(ok ? lastSolve.marks : null);
+  const why = !session.candidate
+    ? ''
+    : full
+      ? `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`
+      : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     hud.dirty = true;
@@ -91,7 +100,8 @@ export function clickWorld(x, y, touch = false, mods = {}) {
   if (state.steps) return;
   if (state.tool === 'measure' && !state.carry) {
     const id = world.hit(x, y)?.id;
-    if (id) {
+    // A piece is measured against another one, so a second click on the first changes nothing.
+    if (id && !(state.measure.length === 1 && state.measure[0] === id)) {
       state.measure = state.measure.length >= 2 ? [id] : [...state.measure, id];
       showSelection();
     }

@@ -8,7 +8,8 @@ export const brickOf = (id) => model.bricks.find((b) => b.id === id);
 // Sets or clears the piece in hand; a piece being moved is hidden from the scene until it's dropped or put back.
 export function carry(c) {
   state.carry = c;
-  world.carrying(c?.mode === 'move' ? c.id : null);
+  const hidden = c?.mode === 'move' ? c.id : null;
+  if (hidden !== (world.hidden ?? null)) world.carrying(hidden);
   if (!c) world.preview(null);
   hud.dirty = true;
 }

@@ -18,6 +18,7 @@ import { COMMANDS } from './command-list.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
+import { endDrag } from './drag.js';
 
 let viewIndex = 0;
 export function action(id, { keep = false } = {}) {
@@ -138,9 +139,16 @@ export function action(id, { keep = false } = {}) {
       state.rotation = (state.rotation + 1) % 4;
       updatePreview();
     }
+  } else if ((id === 'undo' || id === 'redo') && state.drag) {
+    // The drag is not an edit yet, so it is what gets taken back, and the edits before it stay as they are.
+    endDrag(false);
   } else if (id === 'undo' || id === 'redo') {
-    const label = id === 'undo' ? model.undoLabel : model.redoLabel;
+    const label = id === 'undo' ? model.undoLabel : model.redoLabel,
+      { hidden } = world;
+    // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
+    world.hidden = null;
     if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
+    else if (hidden) world.sync();
     carry(null);
   } else if (id === 'home') world.home();
   else if (id === 'plus') world.zoom(0.85);

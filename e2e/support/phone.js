@@ -346,8 +346,9 @@ export function gizmoDistance(gizmo, point) {
   return nearest;
 }
 
-// Taps a world point with the Move tool. With a selection up, the gizmo takes any touch that starts near one of its
-// handles, so this refuses a point the gizmo would swallow instead of letting the tap vanish without a word.
+// Taps a world point with the Move tool. With a selection up, a drag or a long press that starts near one of the gizmo's
+// handles belongs to the gizmo. A tap there goes to the piece under it, but a tap that was read as something else would
+// vanish without a word, so this refuses a point within its reach.
 export async function tapClearOfGizmo(studio, x, y, z) {
   const point = await studio.worldPoint(x, y, z);
   const gap = gizmoDistance((await studio.diag()).gizmo, point);
