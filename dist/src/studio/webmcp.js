@@ -6,6 +6,17 @@ import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { model, hud } from './stage.js';
 
+// A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
+// two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
+const PLACE = ['x', 'y', 'z', 'r', 'color'];
+const PIECE = ['part', ...PLACE];
+function foreign(items, allowed) {
+  for (const item of items)
+    for (const key of Object.keys(item || {}))
+      if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
+  return null;
+}
+
 export function registerTools() {
   const context = document.modelContext;
   if (context?.registerTool) {
@@ -58,7 +69,7 @@ export function registerTools() {
       execute: (input) => {
         if (!Array.isArray(input?.bricks) || input.bricks.length < 1 || input.bricks.length > 100)
           throw Error('Supply 1–100 bricks');
-        const err = model.addMany(input.bricks);
+        const err = foreign(input.bricks, PIECE) || model.addMany(input.bricks);
         if (err) throw Error(err);
         hud.dirty = true;
         hud.draw();
@@ -162,11 +173,17 @@ export function registerTools() {
       },
       execute: (input) => {
         const ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
+        const wrong =
+          foreign(ops.add, PIECE) ||
+          foreign(
+            ops.update.map((u) => u?.patch),
+            PLACE,
+          );
         if (input?.dry_run) {
-          const refused = model.check(ops);
+          const refused = wrong || model.check(ops);
           return { ok: !refused, refused };
         }
-        const refused = model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
+        const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
         hud.dirty = true;
         return { ok: true, pieces: model.bricks.length, added: model.lastAdded };

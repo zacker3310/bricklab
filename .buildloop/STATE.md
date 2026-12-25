@@ -30,6 +30,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #21             | `7d4071c`                               | cad-22: the pointer, the wheel and the gizmo                                                                  | 0.12.16 |
 | #22             | `984e09b`                               | cad-24: what the studio says, and broken parameters in Design                                                 | 0.12.17 |
 | #23             | `e2d3f90`                               | cad-40, cad-54, cad-55, cad-56: steps, moulds, shapes and the catalog as functions, not wired in              | 0.12.18 |
+| #24             | `53e8255`                               | cad-23: the touch layouts, 44 px, messages off the controls, Show all, typed position                         | 0.12.19 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -39,27 +40,24 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (05:25 on 2026-12-25)
+## In flight (06:10 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
-**Landing, in this order**
+**Landing, in this order** (each stacked on the one before, built, reviewed and tested here)
 
-1. **cad-23** (0.12.19), branch `cad-23-land`: the touch layouts. In its pull request, #24.
-2. **cad-31**, when it is mended. Its landing list and cad-15's are in `.claude/design/regroup.md`.
-3. **cad-15**, then **cad-17**.
+1. **cad-15** (0.12.20), branch `cad-15-land`: the pointer asks a grid; the agent tools refuse fields they do not offer.
+2. **cad-31** (0.12.21), branch `cad-31-land`: with gravity on, an edit asks only what stood on it.
+3. **cad-17** (0.12.22), branch `cad-17-land`: the studio keeps its builds in the library.
 
-`model.js` of 0.12.15 goes into cad-31 and cad-17 before their last test runs.
+**Lanes running** (agents of this session, on top of `cad-17-land`)
 
-**Lanes running** (run id, step, stage)
-
-| Run               | Step                                                             | Stage                                                                               |
-| ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | built and reviewed, being mended                                                    |
-| `wf_19f44ac4-01b` | cad-31 the support search; owns `model.js`                       | built and reviewed twice, being mended                                              |
-| `wf_b6896058-543` | cad-17 the studio keeps its builds in the library                | review found four ways to lose a build; being mended (rulings 29 to 34 of its spec) |
+| Worktree             | Step                                                     | Owns                           |
+| -------------------- | -------------------------------------------------------- | ------------------------------ |
+| `cad-16-piece-limit` | a kept shadow map, then a higher piece limit             | `model.js`, `scene.js`         |
+| `cad-18c-my-builds`  | My builds as a library (18c), then its agent tools (18e) | the studio and interface files |
 
 ## Next
 
