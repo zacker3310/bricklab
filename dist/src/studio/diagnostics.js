@@ -1,10 +1,11 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
+import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.21';
+const VERSION = '0.12.22';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -52,6 +53,7 @@ export function exposeDiagnostics() {
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),
     check: { ...lastCheck },
+    library: libraryReport(),
     undoLabel: model.undoLabel,
     redoLabel: model.redoLabel,
     backend: world.backend,

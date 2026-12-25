@@ -1,0 +1,109 @@
+import * as T from 'three';
+import {OrbitControls} from '../vendor/OrbitControls.js';
+import {RoundedBoxGeometry} from '../vendor/RoundedBoxGeometry.js';
+import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
+import {PARTS,part,dims,UNIT,LIMIT,topStuds} from './model.js';
+const dummy=new T.Object3D(),color=new T.Color();
+// Turns a geometry inside out (reversed winding, inward normals) so a tube reads as the wall of a hole.
+function inward(g){g=g.index?g.toNonIndexed():g;for(const attr of Object.values(g.attributes)){const n=attr.itemSize,arr=attr.array;for(let i=0;i<attr.count;i+=3)for(let j=0;j<n;j++){const t=arr[(i+1)*n+j];arr[(i+1)*n+j]=arr[(i+2)*n+j];arr[(i+2)*n+j]=t;}}const nor=g.attributes.normal.array;for(let i=0;i<nor.length;i++)nor[i]=-nor[i];return g;}
+export class Workshop{
+ // `webgl` picks the WebGL 2 backend over WebGPU. On WebGPU, `onFailure` hears of a lost device ({lost:true}) or an
+ // uncaptured error, after Three has logged it. A pipeline the GPU rejects fails the frame that first uses it, so that
+ // reaches it as an uncaptured error.
+ async init(canvas,input,model,{webgl=false,onFailure=null}={}){
+ this.model=model;this.scene=new T.Scene();this.scene.background=new T.Color('#16212c');this.scene.fog=new T.Fog('#16212c',70,135);
+ this.renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:webgl});
+ await this.renderer.init();this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';
+ if(this.backend==='WebGPU'&&onFailure){const r=this.renderer,lost=r.onDeviceLost.bind(r),failed=r.onError.bind(r);r.onDeviceLost=info=>{lost(info);onFailure({...info,lost:true});};r.onError=info=>{failed(info);onFailure(info);};}
+ this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;// Tone mapping applies to the whole frame, studio UI included, so it's Khronos Neutral: it keeps designed colours true and only rolls off highlights.
+ this.renderer.toneMapping=T.NeutralToneMapping;this.renderer.toneMappingExposure=1;
+ this.camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.1,200);this.camera.position.set(34,30,42);
+ this.controls=new OrbitControls(this.camera,input);this.controls.target.set(0,2.2,0);this.controls.enableDamping=true;this.controls.dampingFactor=.12;this.controls.minDistance=13;this.controls.maxDistance=90;this.controls.maxPolarAngle=Math.PI*.47;this.controls.mouseButtons={LEFT:T.MOUSE.PAN,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.ROTATE};this.controls.touches={ONE:T.TOUCH.ROTATE,TWO:T.TOUCH.DOLLY_PAN};
+ this.scene.add(new T.HemisphereLight('#dcefff','#354255',3));const sun=new T.DirectionalLight('#fff0d4',4);sun.position.set(-20,40,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100});sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;this.scene.add(sun);const fill=new T.DirectionalLight('#92d8ff',1.3);fill.position.set(20,15,-20);this.scene.add(fill);
+ const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:'#1d2a36',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.72;ground.receiveShadow=true;this.scene.add(ground);
+ const base=new T.Mesh(new RoundedBoxGeometry(32.25,.62,32.25,2,.14),new T.MeshStandardMaterial({color:'#56797a',roughness:.7}));base.position.y=-.36;base.receiveShadow=true;base.castShadow=true;this.scene.add(base);this.base=base;
+ const studs=new T.InstancedMesh(new T.CylinderGeometry(.285,.3,.14,12),new T.MeshStandardMaterial({color:'#698b89',roughness:.55}),1024);let n=0;for(let x=-16;x<16;x++)for(let z=-16;z<16;z++){dummy.position.set(x+.5,.04,z+.5);dummy.updateMatrix();studs.setMatrixAt(n++,dummy.matrix);}studs.receiveShadow=true;this.scene.add(studs);
+ const grid=new T.GridHelper(32,32,'#8bc0b7','#719992');grid.position.y=.011;grid.material.transparent=true;grid.material.opacity=.18;this.scene.add(grid);this.grid=grid;
+ this.geometries=new Map();this.batches=new Map();this.material=new T.MeshStandardMaterial({roughness:.3,metalness:.02,vertexColors:true});
+ // Every batch carries its colour buffer from the start. The renderer settles a mesh's pipeline the first time it draws it,
+ // so a buffer that only appeared with the batch's first piece would be ignored and that piece would draw white.
+ for(const p of PARTS){const geo=this.geometry(p);this.geometries.set(p.id,geo);const mesh=new T.InstancedMesh(geo,this.material,LIMIT);mesh.count=0;mesh.castShadow=true;mesh.receiveShadow=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(LIMIT*3).fill(1),3).setUsage(T.DynamicDrawUsage);mesh.userData.ids=[];this.scene.add(mesh);this.batches.set(p.id,mesh);}
+ this.ghost=new T.Mesh(this.geometries.get('b24'),new T.MeshStandardMaterial({color:'#f4c747',transparent:true,opacity:.55,depthWrite:false}));this.ghost.visible=false;this.ghost.renderOrder=5;this.scene.add(this.ghost);
+ this.outlineOk=new T.Color('#ffe085');this.outlineBad=new T.Color('#ff485d');this.outline=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:this.outlineOk}));this.outline.visible=false;this.outline.frustumCulled=false;this.scene.add(this.outline);this.selectedIds=[];this.overrides=new Map();this.hiddenSet=new Set();
+ this.buildOverlays();
+ this.ray=new T.Raycaster();this.plane=new T.Plane(new T.Vector3(0,1,0),0);this.dirty=true;this.frames=0;this.frameMs=0;this.lastTime=0;
+ this.controls.addEventListener('change',()=>this.dirty=true);this.resize();this.sync();model.onChange(()=>this.sync());
+ }
+ // One merged, non-indexed geometry per part, shared by every colour. A vertex colour of 1 lets the instance colour show;
+ // hole interiors use a dark vertex colour so they read as openings whatever colour the brick is.
+ geometry(p){const h=p.h*UNIT,hw=(p.w-.045)/2,hd=(p.d-.045)/2,parts=[];
+ const add=(g,shade=1)=>{g=g.index?g.toNonIndexed():g;g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(shade),3));parts.push(g);};
+ let body;if(p.cone){body=new T.CylinderGeometry(.2,p.w/2-.04,h-.035,24);body.translate(0,h/2,0);}
+ else if(p.dome){const r=p.w/2-.04,base=h*.3;body=mergeGeometries([new T.CylinderGeometry(r,r,base,32).translate(0,base/2,0).toNonIndexed(),new T.SphereGeometry(r,32,12,0,Math.PI*2,0,Math.PI/2).scale(1,(h-.035-base)/r,1).translate(0,base,0).toNonIndexed()]);}
+ else if(p.round){body=new T.CylinderGeometry(p.w/2-.04,p.w/2-.04,h-.035,24);body.translate(0,h/2,0);}
+ else if(p.slope){body=new T.BoxGeometry(p.w-.045,h-.035,p.d-.045);const pos=body.attributes.position;for(let i=0;i<pos.count;i++){if(pos.getY(i)>0&&pos.getZ(i)>0)pos.setY(i,-h/2+.16);}body.computeVertexNormals();body.translate(0,h/2,0);}
+ else if(!p.sideHoles){body=new RoundedBoxGeometry(p.w-.045,h-.035,p.d-.045,2,.035);body.translate(0,h/2,0);}
+ if(body)add(body);
+ if(topStuds(p)){const r=p.cone?.15:.285;for(let x=0;x<p.w;x++)for(let z=0;z<p.d;z++){const g=new T.CylinderGeometry(r,r+.01,.15,12);g.translate(x-(p.w-1)/2,h+.055,z-(p.d-1)/2);add(g);}}
+ // Side features sit at mid-height, one per stud cell along each face. Each face: outward offset, cells along it, and the turn that points +z outward.
+ const faces={'x+':[hw,p.d,Math.PI/2],'x-':[-hw,p.d,-Math.PI/2],'z+':[hd,p.w,0],'z-':[-hd,p.w,Math.PI]},R=.27,mid=(h-.035)/2;
+ const cells=face=>Array.from({length:faces[face][1]},(_,k)=>k-(faces[face][1]-1)/2);
+ // Moves a feature built around the origin (facing +z) onto a face cell, `out` units outside the face.
+ const place=(g,face,along,out,shade=1)=>{const [edge,,turn]=faces[face],isX=face[0]==='x',sign=edge<0?-1:1;g.rotateY(turn);g.translate(isX?edge+sign*out:along,mid,isX?along:edge+sign*out);add(g,shade);};
+ for(const face of p.sideStuds||[])for(const along of cells(face))place(new T.CylinderGeometry(.25,.25,.15,20).rotateX(Math.PI/2),face,along,.075);
+ if(p.sideHoles){const holes=new Set(p.sideHoles),W=p.w-.045,D=p.d-.045,Ht=h-.035;
+  // Top and bottom, then each side as a flat face with a round cut-out wherever it has holes.
+  add(new T.PlaneGeometry(W,D).rotateX(-Math.PI/2).translate(0,Ht,0));add(new T.PlaneGeometry(W,D).rotateX(Math.PI/2));
+  for(const face of Object.keys(faces)){const width=face[0]==='x'?D:W,shape=new T.Shape().moveTo(-width/2,-Ht/2).lineTo(width/2,-Ht/2).lineTo(width/2,Ht/2).lineTo(-width/2,Ht/2).closePath();
+   if(holes.has(face))for(const along of cells(face))shape.holes.push(new T.Path().absarc(face[0]==='x'?-along:along,0,R,0,Math.PI*2,true));
+   place(new T.ShapeGeometry(shape,24),face,0,0);}
+  // Holes on both faces of one axis, and nowhere else, run straight through; any other hole is a recess with a dark back.
+  const through=axis=>holes.has(axis+'-')&&holes.has(axis+'+')&&![...holes].some(f=>f[0]!==axis);
+  for(const axis of ['x','z'])if(through(axis))for(const along of cells(axis+'+')){const g=inward(new T.CylinderGeometry(R,R,axis==='x'?W:D,24,1,true));g.rotateX(Math.PI/2);place(g,axis+'+',along,-(axis==='x'?hw:hd),.55);}
+  for(const face of holes)if(!through(face[0]))for(const along of cells(face)){const depth=.28,g=inward(new T.CylinderGeometry(R,R,depth,24,1,true));g.rotateX(Math.PI/2);place(g,face,along,-depth/2,.5);place(new T.CircleGeometry(R,24),face,along,-depth,.22);}}
+ const out=mergeGeometries(parts);parts.forEach(g=>g.dispose());return out;}
+ // Things drawn over the build that never touch the document: the transform gizmo, connection markers and the measure line.
+ buildOverlays(){const flat=color=>new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true});this.gizmoRoot=new T.Group();this.gizmoRoot.visible=false;this.scene.add(this.gizmoRoot);this.handleMeshes={};const arrow=(id,color,rx,rz)=>{const m=flat(color),shaft=new T.Mesh(new T.CylinderGeometry(.022,.022,.8,12).translate(0,.4,0),m),tip=new T.Mesh(new T.ConeGeometry(.075,.22,16).translate(0,.89,0),m),g=new T.Group();g.add(shaft,tip);g.rotation.set(rx,0,rz);shaft.renderOrder=tip.renderOrder=20;this.gizmoRoot.add(g);this.handleMeshes[id]={material:m,color};};
+  arrow('x','#ef6454',0,-Math.PI/2);arrow('y','#65a45b',0,0);arrow('z','#397bd6',Math.PI/2,0);
+  const pm=flat('#f4c747');pm.opacity=.65;pm.side=T.DoubleSide;const plate=new T.Mesh(new T.PlaneGeometry(.24,.24).rotateX(-Math.PI/2).translate(.3,0,.3),pm);plate.renderOrder=20;this.gizmoRoot.add(plate);this.handleMeshes.xz={material:pm,color:'#f4c747'};
+  const rm=flat('#eee7d3');rm.opacity=.85;const ring=new T.Mesh(new T.TorusGeometry(1.2,.014,8,72).rotateX(Math.PI/2),rm);ring.renderOrder=20;this.gizmoRoot.add(ring);this.handleMeshes.ring={material:rm,color:'#eee7d3'};
+  this.gizmoAt=null;this.markMesh=new T.InstancedMesh(new T.SphereGeometry(.13,12,8),flat('#7dffb2'),64);this.markMesh.count=0;this.markMesh.renderOrder=21;this.markMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);this.markMesh.frustumCulled=false;this.scene.add(this.markMesh);
+  this.measureLine=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Float32Array(6),3)),new T.LineBasicMaterial({color:'#7dffb2',depthTest:false,transparent:true}));this.measureLine.visible=false;this.measureLine.frustumCulled=false;this.measureLine.renderOrder=21;this.scene.add(this.measureLine);
+  this.controls.addEventListener('change',()=>this.scaleGizmo());}
+ // Keeps the gizmo the same size on screen, about 110 px to an arrow tip, wherever the camera goes.
+ scaleGizmo(){if(!this.gizmoAt)return;const dist=this.camera.position.distanceTo(this.gizmoAt),s=dist*Math.tan(this.camera.fov*Math.PI/360)*2*110/innerHeight;this.gizmoScale=s;this.gizmoRoot.scale.setScalar(s);this.gizmoRoot.position.copy(this.gizmoAt);this.dirty=true;}
+ // Shows the gizmo at a world point, or hides it with null.
+ gizmo(point){if(!point){this.gizmoAt=null;this.gizmoRoot.visible=false;this.dirty=true;return;}this.gizmoAt=new T.Vector3(point.x,point.y,point.z);this.gizmoRoot.visible=true;this.scaleGizmo();}
+ gizmoActive(id){for(const [k,h] of Object.entries(this.handleMeshes))h.material.color.set(k===id?'#ffffff':h.color);this.dirty=true;}
+ project(x,y,z){const v=new T.Vector3(x,y,z).project(this.camera);return {x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight};}
+ // Each handle as a screen-space polyline, for picking by distance.
+ gizmoHandles(){if(!this.gizmoAt)return [];this.camera.updateMatrixWorld();const o=this.gizmoAt,s=this.gizmoScale,line=(id,dx,dy,dz)=>({id,points:[this.project(o.x+dx*s*.12,o.y+dy*s*.12,o.z+dz*s*.12),this.project(o.x+dx*s*1.05,o.y+dy*s*1.05,o.z+dz*s*1.05)]}),square=[[.18,.18],[.42,.18],[.42,.42],[.18,.42],[.18,.18],[.42,.42]].map(([a,b])=>this.project(o.x+a*s,o.y,o.z+b*s)),circle=[];for(let i=0;i<=48;i++){const a=i/48*Math.PI*2;circle.push(this.project(o.x+Math.cos(a)*1.2*s,o.y,o.z+Math.sin(a)*1.2*s));}return [line('x',1,0,0),line('y',0,1,0),line('z',0,0,1),{id:'xz',points:square},{id:'ring',points:circle}];}
+ // The view ray under a screen point, as plain numbers.
+ rayAt(x,y){this.ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,-y/innerHeight*2+1),this.camera);const {origin:o,direction:d}=this.ray.ray;return {origin:{x:o.x,y:o.y,z:o.z},dir:{x:d.x,y:d.y,z:d.z}};}
+ // The world axes nearest the screen's right and away-from-viewer directions, so arrow keys go where they look like they go.
+ cameraAxes(){const look=new T.Vector3();this.camera.getWorldDirection(look);const away=Math.abs(look.x)>Math.abs(look.z)?{axis:'x',sign:Math.sign(look.x)}:{axis:'z',sign:Math.sign(look.z)},right=away.axis==='x'?{axis:'z',sign:away.sign}:{axis:'x',sign:-away.sign};return {right,away};}
+ marks(points){const m=this.markMesh,list=points||[];m.count=Math.min(list.length,64);for(let i=0;i<m.count;i++){const [x,y,z]=list[i];dummy.position.set(x,y*UNIT,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);}m.instanceMatrix.needsUpdate=true;this.dirty=true;}
+ line(a,b){this.measureLine.visible=!!a;if(a){const p=this.measureLine.geometry.attributes.position;p.setXYZ(0,a.x,a.y,a.z);p.setXYZ(1,b.x,b.y,b.z);p.needsUpdate=true;}this.dirty=true;}
+ // Moves the view to frame a lattice box without changing the viewing direction.
+ focus(box){const c=new T.Vector3((box.x+box.x2)/2,(box.y+box.y2)/2*UNIT,(box.z+box.z2)/2),size=Math.max(box.x2-box.x,(box.y2-box.y)*UNIT,box.z2-box.z),dir=this.camera.position.clone().sub(this.controls.target).normalize();this.controls.target.copy(c);this.camera.position.copy(c).addScaledVector(dir,Math.max(this.controls.minDistance,size*3));this.controls.update();this.dirty=true;}
+ // The piece being moved is left out while it's carried, so only its ghost shows and it can't be stacked onto itself.
+ carrying(id){this.hidden=id;this.sync();}
+ // Pieces left out of the drawing and of picking: hidden by hand, or not reached yet in instruction playback.
+ setHidden(set){this.hiddenSet=set;this.sync();}
+ // Live positions for pieces being dragged, drawn in place of the document's until the drag ends.
+ setOverrides(map){this.overrides=map;this.sync();this.select(this.selectedIds,this.outlineWarn);}
+ sync(){for(const mesh of this.batches.values()){mesh.count=0;mesh.userData.ids=[];}for(const stored of this.model.bricks){if(stored.id===this.hidden||this.hiddenSet.has(stored.id))continue;const over=this.overrides.get(stored.id),b=over?{...stored,...over}:stored,mesh=this.batches.get(b.part),d=dims(b);dummy.position.set(b.x+d.w/2,b.y*UNIT,b.z+d.d/2);dummy.rotation.set(0,b.r*Math.PI/2,0);dummy.scale.set(1,1,1);dummy.updateMatrix();mesh.setMatrixAt(mesh.count,dummy.matrix);mesh.setColorAt(mesh.count,color.set(b.color));mesh.userData.ids.push(b.id);mesh.count++;}for(const mesh of this.batches.values()){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();}this.dirty=true;}
+ resize(){const w=innerWidth,h=innerHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.dirty=true;}
+ hit(x,y){this.ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,-y/innerHeight*2+1),this.camera);const hits=this.ray.intersectObjects([...this.batches.values()].filter(m=>m.count),false);if(hits.length){const hit=hits[0];return {point:hit.point,id:hit.object.userData.ids[hit.instanceId]};}const point=new T.Vector3();return this.ray.ray.intersectPlane(this.plane,point)?{point,id:null}:null;}
+ preview(b,valid){if(!b){this.ghost.visible=false;this.dirty=true;return;}const d=dims(b);this.ghost.geometry=this.geometries.get(b.part);this.ghost.position.set(b.x+d.w/2,b.y*UNIT,b.z+d.d/2);this.ghost.rotation.y=b.r*Math.PI/2;this.ghost.material.color.set(valid?b.color:'#ff485d');this.ghost.visible=true;this.dirty=true;}
+ // Outlines any number of pieces with one line object; `warn` turns it red for a drag that would be refused.
+ select(ids,warn=false){const list=ids==null?[]:Array.isArray(ids)?ids:[ids];this.selectedIds=list;this.outlineWarn=warn;const wanted=new Set(list),out=[];for(const stored of this.model.bricks){if(!wanted.has(stored.id))continue;const over=this.overrides.get(stored.id),b=over?{...stored,...over}:stored,d=dims(b),x0=b.x-.04,x1=b.x+d.w+.04,y0=b.y*UNIT-.04,y1=(b.y+d.h)*UNIT+.2,z0=b.z-.04,z1=b.z+d.d+.04;out.push(x0,y0,z0,x1,y0,z0,x1,y0,z0,x1,y0,z1,x1,y0,z1,x0,y0,z1,x0,y0,z1,x0,y0,z0,x0,y1,z0,x1,y1,z0,x1,y1,z0,x1,y1,z1,x1,y1,z1,x0,y1,z1,x0,y1,z1,x0,y1,z0,x0,y0,z0,x0,y1,z0,x1,y0,z0,x1,y1,z0,x1,y0,z1,x1,y1,z1,x0,y0,z1,x0,y1,z1);}
+  this.outline.visible=out.length>0;if(out.length){this.outline.geometry.dispose();this.outline.geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(out,3));this.outline.material.color.copy(warn?this.outlineBad:this.outlineOk);}this.dirty=true;}
+ // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
+ screenOf(b){const d=dims(b);this.camera.updateMatrixWorld();const v=new T.Vector3(b.x+d.w/2,(b.y+d.h)*UNIT,b.z+d.d/2).project(this.camera);return {x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight};}
+ home(view='iso'){this.controls.target.set(0,2.2,0);const p={top:[0,52,.01],front:[0,16,51],back:[0,16,-51],left:[-51,16,0],right:[51,16,0]}[view]||[34,30,42];this.camera.position.set(...p);this.controls.update();this.dirty=true;}
+ zoom(factor){this.camera.position.sub(this.controls.target).multiplyScalar(factor).add(this.controls.target);this.controls.update();this.dirty=true;}
+ // Draws the build, then the studio UI over it without clearing colour. Snapshots pass false to capture the build alone.
+ render(withUI=true){const r=this.renderer;r.render(this.scene,this.camera);if(withUI&&this.ui){r.autoClearColor=false;r.render(this.ui.scene,this.ui.camera);r.autoClearColor=true;}}
+ tick(time){this.controls.update();if(this.dirty){const start=performance.now();this.render();this.frameMs=performance.now()-start;this.frames++;this.dirty=false;}}
+}

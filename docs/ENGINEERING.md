@@ -12,7 +12,8 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Connections             | `dist/src/connect.js`                                                             | Typed connectors, connection graph, grip components                                                                                                                                                                                              |
 | Placement               | `dist/src/snap.js`                                                                | Ranked, explained placement search                                                                                                                                                                                                               |
 | Parametrics             | `dist/src/params.js`                                                              | Expression parser, parameter resolution, pattern copies                                                                                                                                                                                          |
-| Library                 | `dist/src/library.js`, `library-idb.js`, `share.js`                               | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet                                                                                                                            |
+| Library                 | `dist/src/library.js`, `library-idb.js`, `share.js`                               | Named projects, versions and trash over IndexedDB, and builds as text for a link. Versions, trash and links are not wired in yet                                                                                                                 |
+| Keeping builds          | `dist/src/keep.js`                                                                | Decides which build opens, where each one is saved and what the studio says of it. `studio/persist.js` gives it the plate, the browser's storage and the library                                                                                 |
 | Engineering             | `dist/src/check.js`, `bom.js`, `steps.js`                                         | Diagnostics, parts list, instruction order                                                                                                                                                                                                       |
 | Interchange             | `dist/src/ldraw.js`, `gltf.js`                                                    | A build as LDraw and back with a report, and as binary glTF. Nothing in the studio uses them yet                                                                                                                                                 |
 | Background check        | `dist/src/checker.js`, `check-worker.js`                                          | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used                                                                                                       |
@@ -151,6 +152,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   asks only the pieces it can have left without support (`loosened()` in `model.js`), through an index of the plate's
   cells that is kept from edit to edit. Opening a build walks it once. `tests/support.test.js` holds every answer against
   a walk of the whole build.
+- **A build is saved twice, the old way first.** The text under `bricklab.project.v1` is written at once, as 0.12 writes it, and
+  the library after it. So a page that closes has the build, an earlier version still opens it, and a library that is slow,
+  refused or gone costs nothing but the library. A mark beside the text (`bricklab.library.v1`) says which project it is.
+  Texts that cannot be read, and builds that wait for the library, are under `bricklab.kept.v1`.
 - **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
@@ -206,6 +211,8 @@ review asked for.
 - On a page that stalls just as a drag begins, the hold timer can open the wheel and that drag is lost. A click is not
   touched by this: a press is long or short by the times its two events carry (`dist/src/studio/pointer.js`).
 
+- Where the browser refuses both of its stores at the same moment, even the note of which project is open, the studio can say
+  that the library has a build and open an empty plate next time. The build is in the library.
 - `scene.sync()` still walks every piece on an edit, but only the slots that changed are written and sent
   (`dist/src/instances.js`). More than eight scattered changes in one part are sent as one span. What the pointer is on is
   asked of a grid over the plate first (`dist/src/pick-grid.js`), so only a few pieces go through the exact ray test.

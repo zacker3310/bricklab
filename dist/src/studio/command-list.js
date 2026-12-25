@@ -2,7 +2,10 @@
 import { shortcut } from '../commands.js';
 
 // The list is computed, and a studio module only declares, so the entry builds it by calling defineCommands(). It has
-// no value until then.
+// no value until then. One command is there only while there is something for it to download, so the list is built again
+// when the studio keeps a text it could not open.
+import { keptText } from './persist.js';
+
 export let COMMANDS;
 export function defineCommands() {
   COMMANDS = [
@@ -48,6 +51,9 @@ export function defineCommands() {
     ['projects', 'My builds', '', 'open starter'],
     ['download', 'Download project', shortcut('S'), 'save export'],
     ['photo', 'Save a snapshot', '', 'image png'],
+    ...(keptText() === null
+      ? []
+      : [['kept:download', 'Download the build that could not be opened', '', 'recover damaged text']]),
     ['settings', 'Workshop settings', '', 'gravity sound'],
     ['help', 'Help', 'H'],
   ].map(([id, label, keys = '', search = '']) => ({ id, label, keys, search }));

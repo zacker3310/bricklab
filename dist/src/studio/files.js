@@ -45,7 +45,7 @@ export async function openMarquee(m) {
     if (!res.ok) throw Error();
     const data = await res.json();
     if (state.modal !== 'projects' || model.revision !== revision) return;
-    model.replace(data);
+    model.replace(data, { build: {} });
     state.modal = null;
     carry(null);
     session.heightOffset = 0;
@@ -64,7 +64,7 @@ export function bindFileInput() {
     try {
       if (file.size > 2_000_000) throw Error('Project file exceeds 2 MB');
       const data = JSON.parse(await file.text());
-      model.replace(data);
+      model.replace(data, { build: {} });
       state.modal = null;
       closeWheel();
       carry(null);

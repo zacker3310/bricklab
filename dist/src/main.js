@@ -1,12 +1,12 @@
 // The entry. It starts the studio, one step per line, and the order of the lines is the behaviour: the service worker
-// goes first, the saved build is restored before the state that reports on it is made, and the renderer is up before
-// anything listens for input. If the renderer cannot start, startRenderer() throws: the splash keeps its message and
-// nothing after it runs.
+// goes first, the saved build is restored before the state that reports on it is made, saving listens for changes
+// before anything else does, and the renderer is up and the plate as it will be before anything listens for input. If
+// the renderer cannot start, startRenderer() throws: the splash keeps its message and nothing after it runs.
 // The steps themselves live in ./studio/. Those modules only declare, so this file alone decides what runs and when.
 import { makeState, openStage, bindResize } from './studio/stage.js';
 import { updateSplash, chooseRenderer, startRenderer } from './studio/boot.js';
-import { restore } from './studio/persist.js';
-import { watchModel, runCheck, saveOnLeave } from './studio/changes.js';
+import { restore, sayNext } from './studio/persist.js';
+import { saveOnChange, watchModel, runCheck, saveOnLeave } from './studio/changes.js';
 import { bindFileInput } from './studio/files.js';
 import { defineCommands } from './studio/command-list.js';
 import { bindPointer } from './studio/pointer.js';
@@ -21,12 +21,15 @@ if ('serviceWorker' in navigator)
   navigator.serviceWorker
     .register('./sw.js')
     .catch((err) => console.warn('[Bricklab] Offline support is unavailable', err));
-restore();
+const opened = restore();
 makeState();
+saveOnChange();
 updateSplash();
 chooseRenderer();
 openStage();
-await startRenderer();
+// A build that only the library has is waited for beside the renderer, and for two seconds at most.
+await Promise.all([startRenderer(), opened]);
+sayNext();
 watchModel();
 runCheck();
 saveOnLeave();

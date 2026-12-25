@@ -7,3 +7,4 @@ e2e/.ci/
 tests/oracle/
 tests/oracle-1/
 e2e/durations.json
+e2e/fixtures/studio-0.12.0/
