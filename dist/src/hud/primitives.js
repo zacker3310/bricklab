@@ -1,7 +1,8 @@
 // The HUD's primitives. The drawing ones (tiles, text, icons, pieces, swatches, buttons, labels, typed fields and the
 // pager) add to the display list (`this.items`) and, for a control, to the hit zones (`this.zones`). The measuring ones
 // (`fit`, `lines`, `textWidth`) draw nothing. These functions run as HUD methods: hud.js attaches them to
-// HUD.prototype, so `this` is the HUD.
+// HUD.prototype, so `this` is the HUD. The last five, which set text on even lines and find room for what floats over the
+// layout, are not methods: they are called by name.
 import { C, FONT } from './theme.js';
 // A moulded tile. `role` sets its thickness; `id` lets it lift on hover and press in on click.
 export function rr(x, y, w, h, r = 12, fill = C.panel, stroke = C.line, { role = 'panel', id = null } = {}) {
@@ -61,10 +62,11 @@ export function label(name, x, y, maxWidth, size, color) {
   const fs = Math.min(...lines.map((l) => this.fit(l, maxWidth, size)));
   lines.forEach((l, i) => this.text(l, x, y + i * (fs + 2), fs, color, 550, 'center'));
 }
-// Splits text into lines no wider than maxWidth at the given size.
-export function lines(str, maxWidth, size) {
+// Splits text into lines no wider than maxWidth at the given size. A word that is wider than a line by itself, such as a
+// long parameter name, is broken wherever the line is full.
+export function lines(str, maxWidth, size, weight = 400) {
   const c = this.ctx;
-  c.font = `400 ${size}px ${FONT}`;
+  c.font = `${weight} ${size}px ${FONT}`;
   const out = [];
   let line = '';
   for (const word of str.split(' ')) {
@@ -73,6 +75,14 @@ export function lines(str, maxWidth, size) {
       out.push(line);
       line = word;
     } else line = next;
+    while (c.measureText(line).width > maxWidth) {
+      const letters = [...line];
+      let n = letters.length - 1;
+      while (n > 1 && c.measureText(letters.slice(0, n).join('')).width > maxWidth) n--;
+      if (n < 1) break;
+      out.push(letters.slice(0, n).join(''));
+      line = letters.slice(n).join('');
+    }
   }
   if (line) out.push(line);
   return out;
@@ -88,7 +98,80 @@ export function field(id, value, x, y, w, h, label) {
   this.zones.push({ id, label, x, y, w, h });
 }
 export function pager(x, y, mw, mh, page, pages) {
-  this.button('page:prev', 'Back', x + 24, y + mh - 52, 70, 38, { small: true, disabled: page === 0 });
-  this.text(`${page + 1} of ${pages}`, x + mw / 2, y + mh - 33, 13, C.muted, 500, 'center');
-  this.button('page:next', 'More', x + mw - 94, y + mh - 52, 70, 38, { small: true, disabled: page >= pages - 1 });
+  const touch = this.mode !== 'desktop',
+    h = touch ? 44 : 38,
+    yy = y + mh - (touch ? 56 : 52);
+  this.button('page:prev', 'Back', x + 24, yy, 70, h, { small: true, disabled: page === 0 });
+  this.text(`${page + 1} of ${pages}`, x + mw / 2, yy + h / 2, 13, C.muted, 500, 'center');
+  this.button('page:next', 'More', x + mw - 94, yy, 70, h, { small: true, disabled: page >= pages - 1 });
+}
+// Splits text into at most `n` lines of about the same width. Only a word wider than `limit` is broken.
+export function evenLines(hud, str, n, size, weight, limit = Infinity) {
+  const longest = Math.max(...str.split(' ').map((word) => hud.textWidth(word, size, weight)));
+  let widest = Math.max(hud.textWidth(str, size, weight) / n, Math.min(longest, limit)),
+    rows = hud.lines(str, widest, size, weight);
+  while (rows.length > n) rows = hud.lines(str, (widest += 4), size, weight);
+  return rows;
+}
+// The boxes of everything the HUD has drawn so far that is solid: panels, buttons, swatches and the wheel.
+export const solid = (hud) =>
+  hud.items.flatMap((it) => {
+    if (it.kind === 'sector') return [{ x: it.cx - it.r1, y: it.cy - it.r1, w: it.r1 * 2, h: it.r1 * 2 }];
+    return it.kind === 'swatch' || (it.kind === 'tile' && it.fill) ? [it] : [];
+  });
+// The screen inside its safe areas, less a margin: `side` pixels left and right, 8 above and below.
+export const room = ({ w, h, safe }, side = 8) => ({
+  x: safe.l + side,
+  y: safe.t + 8,
+  w: w - safe.l - safe.r - side * 2,
+  h: h - safe.t - safe.b - 16,
+});
+// Where a box can stand inside `frame` with a gap all round it that none of `blocks` reaches into, as near as possible to
+// the corner it asks for. Null when there is no such place.
+export function clearSpot({ x, y, w, h }, frame, blocks, gap = 8) {
+  const xs = [x, frame.x, frame.x + frame.w - w],
+    ys = [y, frame.y, frame.y + frame.h - h],
+    slack = 0.01;
+  for (const b of blocks) {
+    xs.push(b.x - gap - w, b.x + b.w + gap);
+    ys.push(b.y - gap - h, b.y + b.h + gap);
+  }
+  const clear = (left, top) =>
+    !blocks.some(
+      (b) =>
+        left < b.x + b.w + gap - slack &&
+        b.x < left + w + gap - slack &&
+        top < b.y + b.h + gap - slack &&
+        b.y < top + h + gap - slack,
+    );
+  // The same edge comes up for every tile of a row, and there is no need to look at a place twice.
+  const inside = (at, from, size, length) => at >= from - slack && at + length <= from + size + slack,
+    lefts = [...new Set(xs)].filter((left) => inside(left, frame.x, frame.w, w)),
+    tops = [...new Set(ys)].filter((top) => inside(top, frame.y, frame.h, h));
+  let best = null;
+  for (const left of lefts)
+    for (const top of tops) {
+      const far = Math.hypot(left - x, top - y);
+      if ((!best || far < best.far) && clear(left, top)) best = { x: left, y: top, far };
+    }
+  return best;
+}
+// Where a box covers least of `blocks`, for when there is no clear spot: of such places inside `frame`, the one nearest to
+// the corner it asks for.
+export function leastSpot({ x, y, w, h }, frame, blocks) {
+  const covers = (left, top) =>
+    blocks.reduce((sum, b) => {
+      const across = Math.min(left + w, b.x + b.w) - Math.max(left, b.x),
+        down = Math.min(top + h, b.y + b.h) - Math.max(top, b.y);
+      return sum + Math.max(0, across) * Math.max(0, down);
+    }, 0);
+  let best = null;
+  for (const left of [x, frame.x, frame.x + frame.w - w])
+    for (let top = frame.y; top === frame.y || top + h <= frame.y + frame.h; top += 4) {
+      const under = covers(left, top),
+        far = Math.hypot(left - x, top - y);
+      if (!best || under < best.under || (under === best.under && far < best.far))
+        best = { x: left, y: top, under, far };
+    }
+  return best;
 }

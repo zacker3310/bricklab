@@ -2,6 +2,7 @@ import { stickyLabel } from './wheel.js';
 import { C } from './hud/theme.js';
 import { safeAreas } from './hud/safe-area.js';
 import { rr, text, icon, piece, swatch, button, fit, label, lines, textWidth, field, pager } from './hud/primitives.js';
+import { evenLines, solid, room, clearSpot, leastSpot } from './hud/primitives.js';
 import { desktop } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
@@ -27,6 +28,7 @@ export class HUD {
     this.w = innerWidth;
     this.h = innerHeight;
     this.safe = safeAreas();
+    this.coarse = matchMedia('(pointer: coarse)').matches;
     this.dirty = true;
   }
   // Zones are rebuilt when the HUD lays out, so lay out any pending change first and never hit-test a stale layout.
@@ -36,22 +38,25 @@ export class HUD {
       .reverse()
       .find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h && (!z.contains || z.contains(x, y)));
   }
-  // Which layout fits the window: the desktop studio, or a phone layout (portrait with a dock, landscape with a rail).
+  // Which layout fits the window: the desktop studio, or a phone layout (portrait with a dock, landscape with a rail). A
+  // screen that is worked with a finger gets a phone layout at any size, because the desktop's controls are too small.
   layoutMode() {
-    return this.w < 760 || this.h < 520 ? (this.w > this.h ? 'landscape' : 'portrait') : 'desktop';
+    if (!this.coarse && this.w >= 760 && this.h >= 520) return 'desktop';
+    return this.w > this.h ? 'landscape' : 'portrait';
   }
   // Rebuilds the display list when something changed; `version` tells the renderer there is a new list to build.
   draw() {
     if (!this.dirty) return false;
     this.dirty = false;
-    const s = this.s,
-      w = this.w;
+    const s = this.s;
     this.zones = [];
     this.items = [];
     this.mode = this.layoutMode();
     const touch = this.mode !== 'desktop';
     if (touch) this.phone();
     else this.desktop();
+    const over = touch && (s.sheet || s.menu);
+    if (s.sticky && !s.modal && !over) stopChip(this, touch);
     if (s.box)
       this.rr(
         Math.min(s.box.x0, s.box.x1),
@@ -75,34 +80,117 @@ export class HUD {
     if (touch && !s.modal) {
       if (s.sheet) this.sheet();
       else if (s.menu) this.menu();
+      if (s.sticky && over) stopChip(this, touch);
     }
     if (s.modal) this.modal(s.modal);
-    const toasting = s.toast && performance.now() < s.toastUntil,
-      ty = this.toastY;
-    if (toasting) {
-      const act = s.toastAction,
-        width = Math.min(w - 32, Math.max(220, s.toast.length * 7.2 + 36 + (act ? 80 : 0))),
-        x = (w - width) / 2;
-      this.rr(x, ty, width, 42, 12, '#263a43', '#5f8586', { role: 'toast' });
-      if (act) {
-        this.text(s.toast, x + 18, ty + 21, 14, C.text, 500);
-        this.button(act.id, act.label, x + width - 78, ty + 6, 68, 30, { small: true });
-      } else this.text(s.toast, w / 2, ty + 21, 14, C.text, 500, 'center');
-    }
-    if (s.sticky && !s.modal) {
-      const label = stickyLabel(s.sticky),
-        width = Math.min(w - 32, Math.max(220, label.length * 8 + 110)),
-        x = (w - width) / 2,
-        y = toasting ? ty + 50 : ty;
-      this.rr(x, y, width, 44, 22, C.yellow, null, { role: 'toast' });
-      this.text(label, x + 18, y + 22, 14, '#17202a', 650);
-      this.button('sticky:stop', 'Stop', x + width - 74, y + 5, 64, 34, { small: true, fill: '#24323f' });
-    }
+    if (s.toast && performance.now() < s.toastUntil) message(this, touch);
     const focused = this.zones[this.focus];
-    if (focused) this.rr(focused.x - 3, focused.y - 3, focused.w + 6, focused.h + 6, 12, null, '#ffffff');
+    if (focused) focusMark(this, focused.mark || focused);
     this.version++;
     return true;
   }
+}
+// The white line round the control that keyboard focus is on, no nearer to the edge of the screen than can be seen.
+function focusMark(hud, { x, y, w, h }) {
+  const left = Math.max(3, x - 3),
+    top = Math.max(3, y - 3),
+    right = Math.min(hud.w - 3, x + w + 3),
+    bottom = Math.min(hud.h - 3, y + h + 3);
+  hud.rr(left, top, right - left, bottom - top, 12, null, '#ffffff');
+}
+// The chip of an action that keeps going, and its Stop button. It is laid out before any message, so it does not move
+// under the finger or the pointer when one comes or goes. An open catalog or menu leaves less room: the chip then lies
+// over it, off the controls in it, and where the words do not fit it is the Stop button alone.
+function stopChip(hud, touch) {
+  const label = stickyLabel(hud.s.sticky),
+    w = Math.max(220, touch ? hud.textWidth(label, 14, 650) + 106 : label.length * 8 + 110),
+    h = touch ? 52 : 44,
+    bh = touch ? 44 : 34,
+    at = (w, h) => ({ x: (hud.w - w) / 2, y: hud.toastY, w, h }),
+    frame = room(hud, touch ? 8 : 16);
+  let spot = clearSpot(at(w, h), frame, solid(hud));
+  if (!spot && (hud.s.sheet || hud.s.menu)) {
+    const live = inFront(hud);
+    spot = clearSpot(at(w, h), frame, [...live, ...words(hud)]);
+    if (!spot) {
+      const small = at(64, bh),
+        { x, y } =
+          clearSpot(small, frame, solid(hud)) ||
+          clearSpot(small, frame, [...live, ...words(hud)]) ||
+          clearSpot(small, frame, live, 0) ||
+          leastSpot(small, frame, live);
+      hud.button('sticky:stop', 'Stop', x, y, 64, bh, { small: true, active: true, aria: `Stop: ${label}` });
+      return;
+    }
+  }
+  const { x, y } = spot || at(w, h);
+  hud.rr(x, y, w, h, h / 2, C.yellow, null, { role: 'toast' });
+  hud.text(label, x + 18, y + h / 2, 14, '#17202a', 650);
+  hud.button('sticky:stop', 'Stop', x + w - 74, y + (h - bh) / 2, 64, bh, { small: true, fill: '#24323f' });
+}
+// Zones that are not controls: what a press lands on beside the catalog or the menu, and the catalog's own panel.
+const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel'];
+const controls = (zones) => zones.filter((z) => !BACKDROP.includes(z.id));
+// The controls that a press can reach: with the catalog or the menu open, the ones it has laid out.
+const inFront = ({ zones }) =>
+  controls(zones.slice(zones.findLastIndex((z) => z.id === 'sheet:close' || z.id === 'menu:close') + 1));
+// The message of the moment and the button it may carry. It stands under the top bar in the middle of the screen, or as
+// near to that as it can without lying over a control, on two or three lines where one would have to move further. It
+// keeps off everything the HUD has drawn while there is room for that. An open dialog can leave none: then it lies on the
+// dialog, off its words, or over them, and takes more lines if it has to. Over an open catalog or menu it may lie on the
+// controls behind. A message is always drawn: where no spot is clear of every control, it covers as little of them as it can.
+function message(hud, touch) {
+  const s = hud.s,
+    act = s.toastAction,
+    frame = room(hud, touch ? 8 : 16),
+    limit = frame.w - 36 - (act ? 80 : 0),
+    all = controls(hud.zones),
+    places = [solid(hud), [...all, ...words(hud)], all],
+    set = (rows) => {
+      const w = Math.max(
+          touch ? 0 : 220,
+          Math.max(...rows.map((row) => hud.textWidth(row, 14, 500))) + 36 + (act ? 80 : 0),
+        ),
+        h = Math.max(touch && act ? 52 : 42, rows.length * 19 + 23);
+      return { x: (hud.w - w) / 2, y: hud.toastY, w, h, rows };
+    };
+  let best = null;
+  for (const [blocks, counts, gap] of [
+    ...places.map((blocks) => [blocks, [1, 2, 3]]),
+    [inFront(hud), [1, 2, 3, 4, 5, 6], 0],
+  ]) {
+    for (const n of counts) {
+      const box = set(evenLines(hud, s.toast, n, 14, 500, limit)),
+        spot = clearSpot(box, frame, blocks, gap);
+      if (spot && (!best || spot.far + (n - 1) * 40 < best.cost))
+        best = { ...box, ...spot, cost: spot.far + (n - 1) * 40 };
+    }
+    if (best) break;
+  }
+  if (!best) {
+    const box = set(hud.lines(s.toast, limit, 14, 500));
+    best = { ...box, ...leastSpot(box, frame, inFront(hud)) };
+  }
+  const { x, y, w, h, rows } = best,
+    bh = touch ? 44 : 30;
+  hud.rr(x, y, w, h, 12, '#263a43', '#5f8586', { role: 'toast' });
+  rows.forEach((row, i) => {
+    const line = y + h / 2 + (i - (rows.length - 1) / 2) * 19;
+    if (act) hud.text(row, x + 18, line, 14, C.text, 500);
+    else hud.text(row, x + w / 2, line, 14, C.text, 500, 'center');
+  });
+  if (act) hud.button(act.id, act.label, x + w - 78, y + (h - bh) / 2, 68, bh, { small: true });
+}
+// The boxes of the words and catalog pieces that are in front: over the last scrim, where there is one.
+function words(hud) {
+  const front = hud.items.findLastIndex((it) => it.kind === 'scrim') + 1;
+  return hud.items.slice(front).flatMap((it) => {
+    if (it.kind === 'piece') return [{ x: it.x - 24, y: it.y - 20, w: 48, h: 48 }];
+    if (it.kind !== 'text') return [];
+    const w = hud.textWidth(it.str, it.size, it.weight),
+      left = { left: 0, center: w / 2, right: w }[it.align];
+    return [{ x: it.x - left, y: it.y - it.size * 0.6, w, h: it.size * 1.2 }];
+  });
 }
 // The rest of the HUD's methods are plain functions in hud/. They run as HUD methods: each one uses `this` and reaches
 // the others through it, so every one of them has to be attached here by name.

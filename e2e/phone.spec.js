@@ -2,9 +2,27 @@
 // projects. Where the two layouts really differ the test branches on the orientation and says why.
 import fs from 'node:fs';
 import { shape, project, UNIT, COLOR } from './support/studio.js';
-// The `studio` of the files tests also records the words the studio writes, which diagnostics does not report.
-import { test, expect, says, written, decodePng } from './support/files.js';
+import { expect, says, written, decodePng } from './support/files.js';
 import {
+  controls,
+  covered,
+  expectFocusMarked,
+  expectNoFrame,
+  expectOffControls,
+  labels,
+  letMessageGo,
+  lettered,
+  lettering,
+  messageUp,
+  picture,
+  stopClock,
+  VIEW,
+} from './support/visual.js';
+import {
+  test,
+  SCREENS,
+  shortScreens,
+  TABLETS,
   TARGET,
   build,
   piece,
@@ -12,6 +30,7 @@ import {
   view,
   viewWhen,
   cameraAt,
+  atRest,
   menu,
   tapAt,
   tapZone,
@@ -19,15 +38,19 @@ import {
   holdWorld,
   longPress,
   swipe,
+  twoFingers,
   interruptedTouch,
   offScreen,
   smallTargets,
   slotTarget,
+  turnTo,
   savedSettings,
   domBox,
   smallControls,
   typeOver,
   tapUndo,
+  topZone,
+  setPointer,
   setSafeAreas,
   outsideSafeArea,
   pixelAt,
@@ -109,10 +132,15 @@ const DESIGNED = build(
   },
 );
 
+// Every screen the layout is held to: the phone the project stands for, then the phones and tablets of SCREENS, lying the
+// same way.
+const EVERY_SCREEN = [['this phone', null], ...SCREENS.map((size) => [`a ${size.join(' by ')} screen`, size])];
+
 const brick24 = { part: 'b24', x: 0, y: 0, z: 0, r: 0, color: COLOR.sunflower };
 const range = (count) => Array.from({ length: count }, (_, i) => i);
 const ids = (d) => d.zones.map((zone) => zone.id);
 const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
+const count = (d, id) => d.zones.filter((zone) => zone.id === id).length;
 const right = (zone) => zone.x + zone.w;
 const bottom = (zone) => zone.y + zone.h;
 const partsShown = (d) =>
@@ -127,13 +155,12 @@ const insideEdge = (zone) => ({ x: Math.round(zone.x + 4), y: Math.round(zone.y 
 const inside = (zone, frame) =>
   zone.x >= frame.x && zone.y >= frame.y && right(zone) <= right(frame) + 0.01 && bottom(zone) <= bottom(frame) + 0.01;
 
+// The pairs among these controls that are drawn over one another, as readable strings.
+const overlaps = (zones) =>
+  zones.flatMap((a, i) => zones.slice(i + 1).flatMap((b) => (apart(a, b) ? [] : [`${a.id} over ${b.id}`])));
 // Fails if any two of these controls are drawn over one another.
 function expectApart(zones) {
-  const clashes = [];
-  zones.forEach((a, i) => {
-    for (const b of zones.slice(i + 1)) if (!apart(a, b)) clashes.push(`${a.id} over ${b.id}`);
-  });
-  expect(clashes, 'controls drawn over one another').toEqual([]);
+  expect(overlaps(zones), 'controls drawn over one another').toEqual([]);
 }
 
 // Each zone in order starts where the one before it ends, or later, along `axis`.
@@ -201,6 +228,68 @@ test.describe('layout', () => {
       expect(at('topview').x).toBe(at('home').x);
       expectInOrder(['menu:toggle', 'home', 'topview'].map(at), 'y');
     }
+  });
+
+  // Which layout is on screen, told by where the tools are.
+  const layoutOf = (d) => {
+    if (!ids(d).includes('menu:toggle')) return 'desktop';
+    const [build, select] = [zoneOf(d, 'tool:build'), zoneOf(d, 'tool:select')];
+    return build.y === select.y ? 'dock' : build.x === select.x ? 'rail' : 'neither';
+  };
+
+  for (const size of TABLETS) {
+    test(`a tablet of ${size.join(' by ')} has the phone's layout for the way it is held`, async ({ studio }) => {
+      await turnTo(studio, size);
+      await studio.open();
+      const d = await view(studio);
+      expect(layoutOf(d)).toBe(isLandscape(studio) ? 'rail' : 'dock');
+      expect(ids(d).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
+      if (!isLandscape(studio)) {
+        // The dock is as wide as the catalog that opens over it, so nothing in it is far from the rest.
+        await studio.tap('sheet:toggle');
+        const panel = zoneOf(
+          await viewWhen(studio, (now) => ids(now).includes('sheet:panel'), 'the sheet'),
+          'sheet:panel',
+        );
+        expect(panel).toMatchObject({ x: (size[0] - 600) / 2, w: 600 });
+        const [first, last] = [zoneOf(d, 'tool:build'), zoneOf(d, 'rotate')];
+        expect(first.x - panel.x, 'the dock starts where the catalog does').toBeCloseTo(14);
+        expect(right(panel) - right(last), 'the dock ends where the catalog does').toBeCloseTo(14);
+      }
+    });
+  }
+
+  test('with a mouse or a trackpad the size of the window alone picks the layout', async ({ studio }) => {
+    await setPointer(studio, 'fine');
+    await studio.open();
+    for (const [width, height, layout] of [
+      [390, 844, 'dock'],
+      [844, 390, 'rail'],
+      [759, 900, 'dock'],
+      [760, 900, 'desktop'],
+      [1200, 519, 'rail'],
+      [1200, 520, 'desktop'],
+      [820, 1180, 'desktop'],
+      [1024, 768, 'desktop'],
+    ]) {
+      await studio.page.setViewportSize({ width, height });
+      await studio.frames(2);
+      expect.soft(layoutOf(await studio.diag()), `${width} by ${height}`).toBe(layout);
+    }
+  });
+
+  test('a tablet that is given a mouse has the desktop layout from the next change of its window', async ({
+    studio,
+  }) => {
+    await setPointer(studio, 'coarse');
+    await studio.page.setViewportSize({ width: 1024, height: 768 });
+    await studio.open();
+    expect(layoutOf(await studio.diag())).toBe('rail');
+    await studio.page.evaluate(() => {
+      window.e2ePointer = 'fine';
+    });
+    await studio.page.setViewportSize({ width: 1000, height: 768 });
+    await studio.until((d) => layoutOf(d) === 'desktop', 'the desktop layout');
   });
 
   test('turning the phone onto its side swaps the dock for the rail, keeps the ghost and refits the view', async ({
@@ -636,6 +725,17 @@ test.describe('coach mark', () => {
     expect(ids(after).sort()).toEqual([...HOME].sort());
   });
 
+  test('the tip steps aside for the Steps bar, which stands where it does', async ({ studio }) => {
+    await studio.open({ project: BUSY });
+    await studio.zone('coach:dismiss');
+    await menu(studio, 'steps:open');
+    const steps = await viewWhen(studio, (d) => !!d.steps && ids(d).includes('steps:close'), 'Steps to open');
+    expect(ids(steps)).not.toContain('coach:dismiss');
+    expectApart(steps.zones);
+    await studio.tap('steps:close');
+    await viewWhen(studio, (d) => !d.steps && ids(d).includes('coach:dismiss'), 'the tip to come back after Steps');
+  });
+
   test('tapping the tip dismisses it without aiming', async ({ studio }) => {
     await studio.open();
     await studio.tap('coach:dismiss');
@@ -781,6 +881,13 @@ test.describe('catalog sheet', () => {
 });
 
 test.describe('menu and dialogs', () => {
+  // Opens a build and lets the message that greets it go, for tests that look for letters in a picture.
+  async function openQuietly(studio, project) {
+    await stopClock(studio);
+    await studio.open({ project });
+    await letMessageGo(studio, 'Welcome back');
+  }
+
   const DIALOGS = [
     {
       entry: 'projects',
@@ -850,6 +957,51 @@ test.describe('menu and dialogs', () => {
       expect(closed.pieces).toBe(10);
     });
   }
+
+  test('Parts and Design count one of a thing as one', async ({ studio }) => {
+    const one = build('One', [piece('a', 'b22', 0, 0, 0, COLOR.coral)], {
+      features: [{ id: 'pat', name: 'Pattern 1', sources: ['a'], count: '1', x: '2', y: '0', z: '0' }],
+    });
+    await studio.open({ project: one });
+    await menu(studio, 'parts');
+    await expect.poll(() => labels(studio)).toContain('1 piece · 1 different part · 1 colour');
+    await studio.tap('close');
+    await menu(studio, 'design');
+    await expect.poll(() => labels(studio)).toContain('1 piece · 1 × (2, 0, 0)');
+  });
+
+  test('Help says that F resets the view, and has no long dash in it', async ({ studio }) => {
+    await studio.open();
+    await menu(studio, 'help');
+    await studio.until((d) => d.modal === 'help', 'Help to open');
+    expect(await labels(studio)).toContain('F reset view · T top view · Esc cancel');
+    expect((await labels(studio)).filter((label) => /[\u2013\u2014]/.test(label))).toEqual([]);
+    await studio.tap('close');
+    // F brings back the view that the studio starts with, however far away it was.
+    await studio.press('t');
+    await cameraAt(studio, VIEW.top.position, 'the top view');
+    await studio.press('f');
+    await cameraAt(studio, VIEW.home.position, 'the view at the start');
+  });
+
+  test('the title of every dialog ends before its Close, on every screen', async ({ studio }) => {
+    await openQuietly(studio, BUSY);
+    const own = studio.viewport();
+    for (const { entry, name } of DIALOGS) {
+      await menu(studio, entry);
+      await studio.until((d) => d.modal === entry && ids(d).includes('close'), `${name} to open`);
+      for (const [where, size] of EVERY_SCREEN) {
+        if (size) await turnTo(studio, size);
+        const close = zoneOf(await view(studio), 'close');
+        const gap = { x: close.x - 8, y: close.y, w: 8, h: close.h };
+        expect.soft(lettered(await picture(studio), gap), `${name} on ${where}: letters up against Close`).toBe(false);
+      }
+      await studio.page.setViewportSize(own);
+      await studio.frames(2);
+      await studio.tap('close');
+      await studio.until((d) => d.modal === null, `${name} to close`);
+    }
+  });
 
   test('the menu opens Steps on the first step of the build', async ({ studio }) => {
     await studio.open({ project: BUSY });
@@ -1011,6 +1163,90 @@ test.describe('menu and dialogs', () => {
     expect(ids(picked)).toContain('xf:clear');
   });
 
+  // Walks the pages of the open Check dialog, on this phone and then on every screen, and looks whether the words of each
+  // finding keep to their card. Returns what the dialog says on each screen, all pages in one string.
+  async function expectOnTheirCards(studio) {
+    const all = [];
+    for (const [where, size] of EVERY_SCREEN) {
+      if (size) await turnTo(studio, size);
+      const pages = [];
+      for (let page = 1; page < 10; page++) {
+        const d = await view(studio);
+        const at = `${where}, page ${page}`;
+        const shows = d.zones.filter((zone) => zone.id.startsWith('check:show:'));
+        const seen = await picture(studio);
+        // Words too long for the room beside Show would show in the gap before it, and words too long for the card in
+        // the margin after it.
+        const before = shows.filter((show) => lettered(seen, { x: show.x - 8, y: show.y, w: 8, h: show.h }));
+        expect.soft(ids({ zones: before }), `${at}: words that run into Show`).toEqual([]);
+        const [top, edge] = [shows[0].y, right(shows[0]) + 1];
+        const margin = { x: edge, y: top, w: right(zoneOf(d, 'close')) - edge, h: zoneOf(d, 'page:next').y - top };
+        expect.soft(lettered(seen, margin), `${at}: words that run off the card`).toBe(false);
+        const said = await lettering(studio);
+        const dialog = said.slice(said.findIndex(({ text }) => text === 'Check the build'));
+        expect
+          .soft(
+            dialog.filter((label) => label.size < 11),
+            `${at}: words too small to read`,
+          )
+          .toEqual([]);
+        pages.push(...dialog.map(({ text }) => text));
+        if (zoneOf(d, 'page:next').disabled) break;
+        await studio.tap('page:next');
+      }
+      all.push(pages.join(' '));
+      while (!zoneOf(await studio.diag(), 'page:prev').disabled) await studio.tap('page:prev');
+    }
+    return all;
+  }
+
+  test('Check writes every finding out on its card, clear of Show, on every screen', async ({ studio }) => {
+    await openQuietly(studio, BUSY);
+    await menu(studio, 'check');
+    await studio.until((d) => d.modal === 'check' && ids(d).includes('page:next'), 'Check to open with pages');
+    await expectOnTheirCards(studio);
+  });
+
+  test('a finding that names a parameter in one long word keeps clear of Show too', async ({ studio }) => {
+    const parameters = [{ name: 'numberOfWindowsAcross', expr: '2 +' }];
+    await openQuietly(studio, { ...BUSY, version: 2, parameters, features: [] });
+    await menu(studio, 'check');
+    const open = await studio.until((d) => d.modal === 'check' && ids(d).includes('page:next'), 'Check to open');
+    expect(open.findings).toContain('parameter');
+    // Where the word is broken over two lines, both halves of it are there.
+    for (const said of await expectOnTheirCards(studio)) {
+      expect.soft(said.replaceAll(' ', '')).toContain('numberOfWindowsAcross');
+    }
+  });
+
+  test('a finding with a reason of many lines keeps to its card, where three of them fit', async ({ studio }) => {
+    // The count of this pattern is no whole number, and the reason quotes all of it. The other findings make a page or
+    // two of their own.
+    const count = `2.5${' + 0'.repeat(60)}`;
+    const project = { ...BUSY, version: 2, features: [{ ...DESIGNED.features[0], sources: ['a'], count, x: '4' }] };
+    await openQuietly(studio, project);
+    await menu(studio, 'check');
+    const open = await studio.until((d) => d.modal === 'check' && ids(d).includes('page:next'), 'Check to open');
+    expect(open.findings).toContain('pattern');
+    for (const said of await expectOnTheirCards(studio)) {
+      expect.soft(said).toMatch(/can't regenerate .*Count \(2\.5( \+ 0)+.*… Fix its expression or add the missing/);
+    }
+  });
+
+  test('Check says that it found nothing inside the dialog, on every screen', async ({ studio }) => {
+    await openQuietly(studio, build('Sound', [piece('a', 'b24', 0, 0, 0, COLOR.sunflower)]));
+    await menu(studio, 'check');
+    await studio.until((d) => d.modal === 'check' && ids(d).includes('close'), 'Check to open');
+    for (const [where, size] of EVERY_SCREEN) {
+      if (size) await turnTo(studio, size);
+      const close = zoneOf(await view(studio), 'close');
+      const said = (await labels(studio)).join(' ');
+      expect(said).toContain('No problems found. These are rules of thumb, not a guarantee.');
+      const margin = { x: right(close), y: bottom(close), w: 8, h: 80 };
+      expect.soft(lettered(await picture(studio), margin), `${where}: words that run off the dialog`).toBe(false);
+    }
+  });
+
   test('the Parts list shows every row, a page at a time, and downloads them as a spreadsheet', async ({ studio }) => {
     await studio.open({ project: BUSY });
     await menu(studio, 'parts');
@@ -1039,7 +1275,7 @@ test.describe('menu and dialogs', () => {
       't22,Tile 2 × 2,Azure,#397bd6,1',
     ]);
 
-    // The dialog lists the same rows in the same order: eight to a page upright, three on a phone's side, where it
+    // The dialog lists the same rows in the same order: eight to a page upright, four on a phone's side, where it
     // is shorter. A row is written with the name of its colour and the ten rows have ten colours, so the names
     // written so far say which rows have been on screen.
     const colours = rows.slice(1).map((row) => row.split(',')[2]);
@@ -1047,14 +1283,14 @@ test.describe('menu and dialogs', () => {
       const lines = await written(studio);
       return colours.filter((name) => lines.includes(name));
     };
-    const perPage = isLandscape(studio) ? 3 : 8;
+    const perPage = isLandscape(studio) ? 4 : 8;
     let pages = 1;
     for (; pages < 10; pages++) {
       await expect.poll(shown, `the rows shown up to page ${pages}`).toEqual(colours.slice(0, pages * perPage));
       if (zoneOf(await view(studio), 'page:next').disabled) break;
       await studio.tap('page:next');
     }
-    expect(pages).toBe(isLandscape(studio) ? 4 : 2);
+    expect(pages).toBe(isLandscape(studio) ? 3 : 2);
     expect(zoneOf(await studio.diag(), 'page:prev').disabled).toBe(false);
   });
 
@@ -1090,9 +1326,7 @@ test.describe('menu and dialogs', () => {
     const form = studio.page.locator('dialog.bl-dialog');
     await expect(form).toBeVisible();
     expect(offScreen([await domBox(studio, 'dialog.bl-dialog')], studio.viewport())).toEqual([]);
-    // Known small, like the controls in KNOWN_SMALL below: the boxes to type in are under 44 px high. Cancel and Apply
-    // are not, and this fails if either of them comes out smaller than that.
-    expect(await smallControls(studio, 'dialog.bl-dialog', ['name', 'expr', 'unit'])).toEqual([]);
+    expect(await smallControls(studio, 'dialog.bl-dialog')).toEqual([]);
 
     await typeOver(studio, 'dialog.bl-dialog input[name=name]', 'span');
     await typeOver(studio, 'dialog.bl-dialog input[name=expr]', 'gap*2');
@@ -1102,6 +1336,376 @@ test.describe('menu and dialogs', () => {
     expect(added.project.parameters.at(-1)).toEqual({ name: 'span', expr: 'gap*2' });
     expect(added.undoLabel).toBe('Add span');
     expect(added.modal).toBe('design');
+  });
+});
+
+test.describe('messages', () => {
+  for (const [where, size] of EVERY_SCREEN) {
+    test(`the welcome and the message after placing lie over no control on ${where}`, async ({ studio }) => {
+      if (size) await turnTo(studio, size);
+      await stopClock(studio);
+      await studio.open();
+      await expectOffControls(studio, 'Make yourself at home. Add your first brick.');
+
+      await studio.tapWorld(2, 0, 1);
+      await studio.tap('aim:place');
+      await studio.until((d) => d.pieces === 1, 'Place to put the piece down');
+      await studio.autosaved();
+      const placed = await view(studio, await expectOffControls(studio, 'Placed'));
+      expect(count(placed, 'undo')).toBe(2);
+      expectApart(placed.zones);
+    });
+
+    test(`a message raised in an open dialog lies over none of its controls on ${where}`, async ({ studio }) => {
+      if (size) await turnTo(studio, size);
+      await stopClock(studio);
+      await studio.open();
+      await letMessageGo(studio, 'Make yourself at home.');
+      await menu(studio, 'settings');
+      await studio.tap('gravity');
+      await view(studio, await expectOffControls(studio, 'Gravity on'));
+    });
+
+    test(`a message with Undo raised in an open dialog keeps off its controls too on ${where}`, async ({ studio }) => {
+      if (size) await turnTo(studio, size);
+      await stopClock(studio);
+      await studio.open({ project: DESIGNED });
+      await letMessageGo(studio, 'Welcome back');
+      await menu(studio, 'design');
+      await studio.tap('pattern:dissolve:0');
+      const dissolved = await view(studio, await expectOffControls(studio, 'Pattern 1 dissolved. Its pieces stay.'));
+      expect(count(dissolved, 'undo')).toBe(1);
+      expectApart(dissolved.zones);
+    });
+  }
+
+  // The Undo that the message on screen carries, after checking that a press on its middle lands on it.
+  function undoOfMessage(d, bars, where) {
+    const undos = d.zones.filter((zone) => zone.id === 'undo');
+    expect(undos, `${where}: Undo on the message, beside ${bars} in the bars`).toHaveLength(bars + 1);
+    const undo = undos.at(-1);
+    expect(topZone(d.zones, undo.x + undo.w / 2, undo.y + undo.h / 2), `${where}: what a tap on Undo lands on`).toBe(
+      undo,
+    );
+    return undo;
+  }
+
+  for (const [what, name] of [
+    ['many words', 'A row of windows along the whole of the northern outer wall'],
+    ['one word', 'RowOfWindowsAlongTheWholeOfTheNorthernOuterWallOfTheHouse'],
+  ]) {
+    test(`a message with a long name of ${what} is there in full on a small screen, and so is its Undo`, async ({
+      studio,
+    }) => {
+      await turnTo(studio, [320, 568]);
+      await stopClock(studio);
+      await studio.open({ project: { ...DESIGNED, features: [{ ...DESIGNED.features[0], name }] } });
+      await letMessageGo(studio, 'Welcome back');
+      await menu(studio, 'design');
+      await studio.tap('pattern:dissolve:0');
+      const said = async () => (await labels(studio)).join('').replaceAll(' ', '');
+      await expect.poll(said).toContain(`${name} dissolved. Its pieces stay.`.replaceAll(' ', ''));
+      const d = await view(studio);
+      expect(d.project.features ?? []).toEqual([]);
+      const undo = undoOfMessage(d, 0, 'Design');
+      expect(overlaps(d.zones)).toEqual([]);
+      await tapZone(studio, undo);
+      const back = await studio.until((now) => now.project.features?.length === 1, 'Undo to bring the pattern back');
+      expect(back.project.features[0].name).toBe(name);
+    });
+  }
+
+  for (const [what, open] of [
+    ['catalog', 'sheet:toggle'],
+    ['menu', 'menu:toggle'],
+  ]) {
+    test(`a message still up when the ${what} opens is there on every small screen, and so is its Undo`, async ({
+      studio,
+    }) => {
+      await stopClock(studio);
+      await studio.open();
+      await letMessageGo(studio, 'Make yourself at home.');
+      await studio.tapWorld(2, 0, 1);
+      await studio.tap('aim:place');
+      await messageUp(studio, 'Placed');
+      await studio.tap(open);
+      let undo;
+      for (const size of [...SCREENS, ...shortScreens(studio)]) {
+        await turnTo(studio, size);
+        const where = `${what}, ${size.join(' by ')}`;
+        expect(await labels(studio), where).toContain('Placed');
+        undo = undoOfMessage(await view(studio), 1, where);
+      }
+      await tapZone(studio, undo);
+      await studio.until((d) => d.pieces === 0, 'Undo to take the piece away again');
+    });
+  }
+
+  test('a message from the open wheel lies beside it, off its slots', async ({ studio }) => {
+    // The piece stands in the far corner, so its wheel is where a message would like to be.
+    await stopClock(studio);
+    await studio.open({ project: build('Far', [piece('a', 'b22', -14, 0, -13, COLOR.coral)]) });
+    await letMessageGo(studio, 'Welcome back');
+    const open = await holdWorld(studio, -13, 3, -12);
+    expect(zoneOf(open, 'slot:lower').disabled).toBe(true);
+    await studio.tapSlot('lower');
+    const said = await expectOffControls(studio, 'Lower: The plate is in the way');
+    expect(said.wheel).toMatchObject({ id: 'a' });
+  });
+
+  for (const [what, open, close] of [
+    ['catalog', 'sheet:toggle', 'sheet:handle'],
+    ['menu', 'menu:toggle', 'menu:close'],
+  ]) {
+    test(`a message still up when the ${what} opens gets out of its way`, async ({ studio }) => {
+      await stopClock(studio);
+      await studio.open();
+      await letMessageGo(studio, 'Make yourself at home.');
+      await studio.tapWorld(2, 0, 1);
+      await studio.tap('aim:place');
+      await messageUp(studio, 'Placed');
+      await studio.autosaved();
+      await studio.tap(open);
+      const shown = await view(studio, await expectOffControls(studio, 'Placed'));
+      const [, undo] = shown.zones.filter((zone) => zone.id === 'undo');
+      expect(undo, "the message's Undo").toBeDefined();
+      const under = controls(shown.zones).filter((zone) => zone !== undo && !apart(zone, undo));
+      expect(under.map((zone) => zone.id)).toEqual([]);
+      await tapUncovered(studio, close);
+      await studio.until((d) => !d.sheet && !d.menu, `the ${what} to close`);
+    });
+  }
+
+  test('the Stop chip stands where it is while messages come and go', async ({ studio }) => {
+    await stopClock(studio);
+    const pair = [piece('a', 'b24', 0, 0, 0, COLOR.coral), piece('b', 'b22', 8, 0, 8, COLOR.leaf)];
+    await studio.open({ project: build('Pair', pair) });
+    await letMessageGo(studio, 'Welcome back');
+    await holdWorld(studio, 2, 3, 1);
+    await longPress(studio, await studio.slotPoint('delete'));
+    await studio.until((d) => d.sticky?.id === 'delete' && ids(d).includes('sticky:stop'), 'Delete to keep going');
+    const up = await expectOffControls(studio, 'Brick 2 × 4 deleted');
+    const gone = await view(studio);
+    expect(zoneOf(up, 'sticky:stop')).toEqual(zoneOf(gone, 'sticky:stop'));
+    expectApart(up.zones);
+    expectApart(gone.zones);
+  });
+
+  // Holds Rotate on the wheel of a piece until it keeps going, with no message up.
+  async function keepRotating(studio) {
+    await stopClock(studio);
+    await studio.open({ project: build('One', [piece('a', 'b24', 0, 0, 0, COLOR.coral)]) });
+    await letMessageGo(studio, 'Welcome back');
+    await studio.tap('tool:select');
+    await holdWorld(studio, 2, 3, 1);
+    await longPress(studio, await studio.slotPoint('rotate'));
+    await studio.until((d) => d.sticky?.id === 'rotate' && ids(d).includes('sticky:stop'), 'Rotate to keep going');
+  }
+
+  test('the Stop chip lies over no control on any screen', async ({ studio }) => {
+    await keepRotating(studio);
+    const own = studio.viewport();
+    const sizes = [[Math.min(own.width, own.height), Math.max(own.width, own.height)], ...SCREENS];
+    const up = [];
+    for (const size of sizes) {
+      await turnTo(studio, size);
+      await atRest(studio);
+      up.push(await picture(studio));
+    }
+    await studio.tap('sticky:stop');
+    await studio.until((d) => !d.sticky, 'Stop to stop it');
+    for (const [i, size] of sizes.entries()) {
+      await turnTo(studio, size);
+      const { zones } = await atRest(studio);
+      const under = covered(up[i], await picture(studio), zones);
+      expect.soft(under, `controls under the chip on a ${size.join(' by ')} screen`).toEqual([]);
+    }
+  });
+
+  for (const [what, open, isOpen] of [
+    ['catalog', 'sheet:toggle', (d) => d.sheet],
+    ['menu', 'menu:toggle', (d) => d.menu],
+  ]) {
+    test(`Stop stops the action with the ${what} open, and leaves it open, on every screen`, async ({ studio }) => {
+      await keepRotating(studio);
+      await studio.tap(open);
+      await studio.until((d) => isOpen(d) && ids(d).includes('sticky:stop'), `the ${what} to open`);
+      for (const [where, size] of [...EVERY_SCREEN, ...shortScreens(studio).map((s) => [`${s.join(' by ')}`, s])]) {
+        if (size) await turnTo(studio, size);
+        const d = await view(studio);
+        const stop = zoneOf(d, 'sticky:stop');
+        expect.soft(topZone(d.zones, stop.x + stop.w / 2, stop.y + stop.h / 2)?.id, where).toBe('sticky:stop');
+        expect.soft(smallTargets([stop]), where).toEqual([]);
+        // On a screen as short as the last of these the catalog fills all of it, and Stop has to lie over some of it.
+        if (size && shortScreens(studio).some(([a, b]) => a === size[0] && b === size[1])) continue;
+        const live = controls(d.zones.slice(d.zones.findLastIndex((zone) => /^(sheet|menu):close$/.test(zone.id)) + 1));
+        expect.soft(overlaps(live), `${where}: controls drawn over one another`).toEqual([]);
+      }
+      await studio.tap('sticky:stop');
+      const stopped = await studio.until((d) => !d.sticky, 'Stop to stop it');
+      expect(isOpen(stopped), `the ${what} is still open`).toBe(true);
+    });
+  }
+
+  test('what Measure reads out lies over no control on any screen', async ({ studio }) => {
+    await studio.open({ project: BUSY });
+    await menu(studio, 'tool:measure');
+    await studio.tapWorld(1, 9, 1);
+    await studio.until((d) => d.measure.length === 1, 'the first tap to pick a piece');
+    for (const [where, size] of EVERY_SCREEN) {
+      if (size) await turnTo(studio, size);
+      await studio.tapWorld(9, 4, 1);
+      await viewWhen(studio, (d) => d.measure.length === 2, 'the second tap to pick a piece');
+      const up = await picture(studio);
+      // A third tap starts over, and the readout goes.
+      await studio.tapWorld(1, 9, 1);
+      const { zones } = await viewWhen(studio, (d) => d.measure.length === 1, 'the third tap to start over');
+      expect.soft(covered(up, await picture(studio), zones), `controls under the readout on ${where}`).toEqual([]);
+    }
+  });
+});
+
+// A keyboard works on a phone or a tablet too. Tab walks the controls and the studio marks the one that has the focus.
+test.describe('keyboard focus', () => {
+  test('a tap draws no frame round the studio', async ({ studio }) => {
+    await studio.open();
+    await studio.press('v');
+    await expectNoFrame(studio, () => studio.tapWorld(2, 0, 10));
+  });
+
+  const OPEN = {
+    'the home screen': async () => {},
+    'the open catalog': (studio) => studio.tap('sheet:toggle'),
+    'the open menu': (studio) => studio.tap('menu:toggle'),
+    'the wheel with its ring of colours': async (studio) => {
+      await holdWorld(studio, -5, 3, 1);
+      await studio.tapSlot('paint');
+      await studio.until((d) => d.wheel?.ring, 'the ring of colours to open');
+    },
+    'the Design dialog': async (studio) => {
+      await menu(studio, 'design');
+      await studio.until((d) => d.modal === 'design', 'Design to open');
+    },
+  };
+  for (const [what, open] of Object.entries(OPEN)) {
+    test(`Tab marks every control of ${what} in turn`, async ({ studio }) => {
+      // The greeting lies over nothing, but it goes while the test is looking.
+      await stopClock(studio);
+      await studio.open({ project: DESIGNED });
+      await letMessageGo(studio, 'Welcome back');
+      await open(studio);
+      await studio.frames(2);
+      await expectFocusMarked(studio);
+    });
+  }
+});
+
+test.describe('hidden pieces', () => {
+  // Pieces are hidden by commands, so a keyboard opens the palette and types the name of one.
+  async function command(studio, name) {
+    await studio.press('ControlOrMeta+k');
+    await expect(studio.page.locator('dialog.bl-palette input')).toBeFocused();
+    await studio.page.keyboard.type(name);
+    await studio.press('Enter');
+  }
+
+  for (const [name, hidden, left] of [
+    ['Isolate selection', 9, 1],
+    ['Hide selection', 1, 0],
+  ]) {
+    test(`after ${name}, Show all is there with and without a selection until it is tapped`, async ({ studio }) => {
+      await studio.open({ project: BUSY });
+      await studio.tap('tool:transform');
+      await studio.tapWorld(9, 4, 1);
+      const picked = await studio.until((d) => d.sel.length === 1, 'the tap to select a piece');
+      expect(ids(picked)).not.toContain('xf:showall');
+      await command(studio, name);
+      const gone = await studio.until((d) => d.visOff === hidden && d.sel.length === left, 'the pieces to be hidden');
+      expect(count(gone, 'xf:showall')).toBe(1);
+      await audit(studio, `after ${name}`);
+      if (left) {
+        // Done on the bar takes the selection away, and the bar with it.
+        await studio.tap('xf:clear');
+        await studio.until((d) => !d.sel.length, 'Done to clear the selection');
+        await audit(studio, `after ${name} and Done`);
+      }
+      expect(ids(await studio.diag()).sort()).toEqual([...HOME, 'xf:showall'].sort());
+
+      await studio.tap('xf:showall');
+      const all = await studio.until((d) => d.visOff === 0, 'Show all to bring the pieces back');
+      expect(ids(all).sort()).toEqual([...HOME].sort());
+    });
+  }
+
+  // Hides the second of two pieces, and leaves nothing selected.
+  const PAIR = build('Pair', [piece('a', 'b24', 0, 0, 0, COLOR.coral), piece('b', 'b22', 8, 0, 4, COLOR.leaf)]);
+  async function hideOne(studio) {
+    await studio.open({ project: PAIR });
+    await studio.tap('tool:transform');
+    await studio.tapWorld(9, 3, 5);
+    await studio.until((d) => d.sel.length === 1, 'the tap to select a piece');
+    await command(studio, 'Hide selection');
+    await studio.until((d) => d.visOff === 1 && ids(d).includes('xf:showall'), 'the piece to be hidden');
+  }
+  const shown = async (studio) => {
+    await studio.tap('xf:showall');
+    return studio.until((d) => d.visOff === 0, 'Show all to bring the piece back');
+  };
+
+  test('Show all goes when the hidden piece does, and comes back with it', async ({ studio }) => {
+    await hideOne(studio);
+    // Another build takes the place of this one, then Undo brings it back. The piece is still hidden in it.
+    await menu(studio, 'projects');
+    await studio.tap('starter:blank');
+    const other = await studio.until((d) => d.pieces === 0, 'the empty plate to open');
+    expect(other.visOff, 'pieces the studio still has down as hidden').toBe(1);
+    expect(ids(other)).not.toContain('xf:showall');
+    await tapUndo(studio);
+    const back = await studio.until((d) => d.pieces === 2, 'Undo to bring the build back');
+    expect(ids(back)).toContain('xf:showall');
+  });
+
+  // Show all shows the pieces and does nothing else: what is in hand stays there.
+  test('Show all keeps an aimed ghost where it is', async ({ studio }) => {
+    await hideOne(studio);
+    await studio.tap('tool:build');
+    await studio.tapWorld(-6, 0, 6);
+    const { aim } = await studio.until((d) => d.aim, 'the tap to aim');
+    const d = await shown(studio);
+    expect(d.tool).toBe('build');
+    expect(d.aim).toMatchObject({ x: aim.x, y: aim.y, z: aim.z, r: aim.r });
+  });
+
+  test('Show all keeps a copy in hand', async ({ studio }) => {
+    await hideOne(studio);
+    await studio.tap('tool:select');
+    await holdWorld(studio, 1, 3, 1);
+    await studio.tapSlot('copy');
+    await studio.until((d) => d.carry, 'Copy to put the piece in hand');
+    const d = await shown(studio);
+    expect(d.tool).toBe('select');
+    expect(d.carry).toEqual({ mode: 'copy' });
+  });
+
+  test('Show all leaves an action that keeps going alone', async ({ studio }) => {
+    await hideOne(studio);
+    await studio.tap('tool:select');
+    await holdWorld(studio, 1, 3, 1);
+    await longPress(studio, await studio.slotPoint('rotate'));
+    await studio.until((d) => d.sticky, 'Rotate to keep going');
+    const d = await shown(studio);
+    expect(d.tool).toBe('select');
+    expect(d.sticky).toMatchObject({ id: 'rotate' });
+  });
+
+  test('Show all stays on the step that Steps is at', async ({ studio }) => {
+    await hideOne(studio);
+    await studio.tap('tool:build');
+    await menu(studio, 'steps:open');
+    await studio.until((d) => d.steps, 'Steps to open');
+    const d = await shown(studio);
+    expect(d.tool).toBe('build');
+    expect(d.steps).toMatchObject({ i: 0 });
   });
 });
 
@@ -1143,8 +1747,6 @@ test.describe('safe areas', () => {
     const home = await safe('home');
     expect(ids(home).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
 
-    // Mid-plate only. The bubble is kept on the screen, not inside the safe area, so zoomed in and aimed beside the
-    // edge of the screen it does reach into the strips.
     await studio.tapWorld(2, 0, 1);
     await safe('aiming', await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim'));
     await studio.tap('aim:place');
@@ -1156,6 +1758,47 @@ test.describe('safe areas', () => {
       // Upright the island pushes the top bar down, and the toast has to go down with it to stay below the bar.
       const [bar, toast] = [zoneOf(placed, 'menu:toggle'), zoneOf(placed, 'undo')];
       expect(toast.y, 'the toast starts below the top bar').toBeGreaterThanOrEqual(bottom(bar));
+    }
+  });
+
+  test('wherever its ghost goes on the screen, the aim bubble keeps to the safe area and off the other controls', async ({
+    studio,
+  }) => {
+    const safe = await openWithNotch(studio);
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
+    // Two fingers move the view, and the ghost with it, far enough to reach the controls at the edges: upright the view
+    // buttons under the top bar and the dock below, and on its side the rail and the two groups of buttons on the right.
+    const { width, height } = studio.viewport();
+    const middle = { x: width / 2, y: height * 0.6 };
+    const grip = [
+      { x: middle.x - 40, y: middle.y },
+      { x: middle.x + 40, y: middle.y },
+    ];
+    const ways = isLandscape(studio)
+      ? [
+          ['the left', -330, 0],
+          ['the right', 330, 0],
+          ['the top right', 330, -150],
+        ]
+      : [
+          ['the top', 0, -330],
+          ['the bottom', 0, 330],
+        ];
+    for (const [where, x, y] of ways) {
+      const moved = grip.map((finger) => ({ x: finger.x + x, y: finger.y + y }));
+      await twoFingers(studio, grip, moved);
+      const d = await safe(`aiming at ${where}`, await atRest(studio));
+      expect(d.aim).toMatchObject({ x: 0, y: 0, z: 0 });
+      expect.soft(overlaps(d.zones), `aiming at ${where}: controls drawn over one another`).toEqual([]);
+      // The bubble is a little larger than its buttons, and stands off the ghost it belongs to.
+      const [first, last] = [zoneOf(d, 'aim:rotate'), zoneOf(d, 'aim:cancel')];
+      const bubble = { x: first.x - 8, y: first.y - 6, w: right(last) + 8 - (first.x - 8), h: first.h + 12 };
+      expect
+        .soft(topZone([bubble], d.aim.sx, d.aim.sy), `aiming at ${where}: the bubble over its ghost`)
+        .toBeUndefined();
+      await studio.tap('home');
+      await studio.frames(2);
     }
   });
 
@@ -1225,6 +1868,42 @@ test.describe('safe areas', () => {
     }
   });
 
+  test('the wheel and its ring of colours keep clear of the island and the indicator, beside an edge too', async ({
+    studio,
+  }) => {
+    // Low on the screen the wheel is pushed up from the indicator, and on a phone's side, at either end of the screen,
+    // in from the island. Two fingers bring the piece there.
+    const project = build('Low', [piece('a', 'b22', 8, 0, 8, COLOR.coral)]);
+    const { width, height } = studio.viewport();
+    const safe = await openWithNotch(studio, { project });
+    await studio.tap('coach:dismiss');
+    const middle = { x: width / 2, y: height * 0.4 };
+    const grip = [
+      { x: middle.x - 40, y: middle.y },
+      { x: middle.x + 40, y: middle.y },
+    ];
+    const ways = isLandscape(studio)
+      ? [
+          ['the bottom', 0, 60],
+          ['the left end', -270, 0],
+          ['the right end', 330, 0],
+        ]
+      : [['the bottom', 0, 100]];
+    for (const [where, x, y] of ways) {
+      const moved = grip.map((finger) => ({ x: finger.x + x, y: finger.y + y }));
+      await twoFingers(studio, grip, moved);
+      await atRest(studio);
+      await safe(`the wheel at ${where}`, await holdWorld(studio, 9, 3, 9));
+      await studio.tapSlot('paint');
+      const ring = (d) => d.wheel?.ring && ids(d).includes(`wheelcolor:${COLOR.rose}`);
+      await safe(`the ring at ${where}`, await studio.until(ring, 'the ring'));
+      await studio.tap('wheel:close');
+      await studio.until((d) => !d.wheel, 'the middle of the wheel to close it');
+      await studio.tap('home');
+      await studio.frames(2);
+    }
+  });
+
   test('the transform bar, the Steps bar and the Stop chip keep clear of the island and the indicator', async ({
     studio,
   }) => {
@@ -1247,9 +1926,7 @@ test.describe('safe areas', () => {
     await studio.tap('steps:close');
     await studio.until((d) => !d.steps, 'Steps to close');
 
-    // The wheel that leads to the chip is left out of the check. It is kept on the screen, not inside the safe area,
-    // so beside an edge its outer slots can sit under the island or the indicator.
-    await holdWorld(studio, 9, 4, 1);
+    await safe('wheel', await holdWorld(studio, 9, 4, 1));
     await longPress(studio, await studio.slotPoint('rotate'));
     await studio.until((d) => d.sticky?.id === 'rotate' && ids(d).includes('sticky:stop'), 'Rotate to keep going');
     await safe('sticky');
@@ -1276,49 +1953,44 @@ test.describe('safe areas', () => {
   });
 });
 
-// The README promises that on phones "every target is at least 44 px". These are the controls the studio draws smaller
-// than that, each with the size its short sides were measured at. Every one is a finding, not a goal, so the checks
-// below look one way only. They fail when a control that is not listed is under 44 px, and when a listed control comes
-// out smaller still than it was measured. A listed control that grows fails nothing, whether it reaches 44 px or not.
-const KNOWN_SMALL = [
-  [/^close$/, '32 wide, 32 high'], // the corner button of every dialog
-  [/^category:/, '40 high'], // the catalog's tabs
-  [/^sheet:handle$/, '30 high'], // the grip that closes the catalog
-  [/^import$/, '38 high'], // My builds: Open project file
-  [/^(gravity|sound)$/, '36 high'], // Workshop settings: the On / Off switches
-  [/^check:show:\d+$/, '40 high'], // Check the build: Show
-  [/^page:(prev|next)$/, '38 high'], // Back and More under Check, Parts and Design
-  [/^parts:csv$/, '40 high'], // Parts list: Download CSV
-  [/^param:add$/, '34 high'], // Design: Add parameter
-  [/^param:(edit|remove):\d+$/, '36 high'], // Design: a parameter's value and its Remove
-  [/^pattern:(edit|dissolve):\d+$/, '34 high'], // Design: a pattern's Edit and Unlink
-  [/^wheelcolor:/, '32 wide, 32 high'], // the ring of colours around the piece wheel
-  [/^sticky:stop$/, '34 high'], // Stop on the chip of an action that keeps going
-];
-// Two more share an id with controls that are big enough: the Undo on a toast (the Undo button in the bar, drawn
-// before it, is 44 px), and the catalog's colours on a phone's side, where one row has to hold all twelve (upright
-// they are 44 px). The HTML forms have small controls of their own, listed in the tests that open them.
-const TOAST_UNDO = '30 high';
-const SIDE_SWATCH = '36 wide, 36 high';
+// The README promises that on phones "every target is at least 44 px". A control that is drawn smaller all the same has to
+// be listed here, by its id and the size its short sides were measured at, so that nobody makes it smaller still. None is,
+// so the checks below fail as soon as any control comes out under 44 px.
+const KNOWN_SMALL = [];
 
-// Checks one state of the studio: nothing past the edge of the screen, and nothing under 44 px except the known small
-// controls, each of exactly the size it is known to have. One that is made big enough has to leave the list, or it
-// could shrink back unnoticed. The state is `shown`, the diagnostics a wait has just returned, or else the one the
-// studio is in now.
-async function audit(studio, where, shown = null) {
-  const d = shown ?? (await studio.diag());
-  const side = isLandscape(studio);
-  const listed = (zone, index) => {
-    if (zone.id === 'undo') return d.zones.findIndex((other) => other.id === 'undo') < index ? TOAST_UNDO : null;
-    if (side && zone.id.startsWith('color:')) return SIDE_SWATCH;
-    return KNOWN_SMALL.find(([pattern]) => pattern.test(zone.id))?.[1];
+// Checks one state of the studio, on this phone and then on each of `screens`: nothing past the edge of the screen,
+// nothing under 44 px except the known small controls, each of exactly the size it is known to have, and no control
+// drawn over another. A known one that is made big enough has to leave the list, or it could shrink back unnoticed. The
+// state is `shown`, the diagnostics a wait has just returned, or else the one the studio is in now.
+async function audit(studio, where, { shown = null, screens = SCREENS } = {}) {
+  const check = (d, screen) => {
+    const known = d.zones.flatMap((zone) => {
+      const size = KNOWN_SMALL.find(([pattern]) => pattern.test(zone.id))?.[1];
+      return size ? [`${zone.id}: ${size}`] : [];
+    });
+    const { width, height } = studio.viewport();
+    const at = `${where}, ${screen} (${width} by ${height})`;
+    expect.soft(offScreen(d.zones, { width, height }), `${at}: controls past the edge of the screen`).toEqual([]);
+    expect.soft(smallTargets(d.zones), `${at}: controls under ${TARGET} px, against the list`).toEqual(known);
+    // What a catalog or a menu lies over is dimmed and takes no press. The wheel's slots are wedges of one disc and
+    // share its box, which the ring of colours follows closely, so one slot stands for the disc and the ring goes apart.
+    const top = d.zones.findLastIndex((zone) => zone.id === 'sheet:close' || zone.id === 'menu:close');
+    const live = controls(d.zones.slice(top + 1));
+    const others = live.filter((zone) => !/^(slot:|wheel)/.test(zone.id));
+    const disc = live.filter((zone) => zone.id === 'slot:raise');
+    const ring = live.filter((zone) => zone.id.startsWith('wheelcolor:'));
+    const clashes = [...overlaps([...others, ...disc]), ...overlaps([...others, ...ring])];
+    expect.soft(clashes, `${at}: controls drawn over one another`).toEqual([]);
   };
-  const known = d.zones.flatMap((zone, index) => {
-    const size = listed(zone, index);
-    return size ? [`${zone.id}: ${size}`] : [];
-  });
-  expect.soft(offScreen(d.zones, studio.viewport()), `${where}: controls past the edge of the screen`).toEqual([]);
-  expect.soft(smallTargets(d.zones), `${where}: controls under ${TARGET} px, against the list`).toEqual(known);
+  const d = shown ?? (await studio.diag());
+  check(d, 'this phone');
+  const own = studio.viewport();
+  for (const size of screens) {
+    await turnTo(studio, size);
+    check(await studio.diag(), 'another');
+  }
+  if (screens.length) await studio.page.setViewportSize(own);
+  await studio.frames(2);
   return d;
 }
 
@@ -1338,32 +2010,34 @@ test.describe('target sizes and fit', () => {
     await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
     const left = await audit(studio, 'aiming at the left');
     expect(ids(left).sort()).toEqual([...HOME, ...AIM].sort());
-    expectApart(left.zones);
     await studio.tap('aim:cancel');
     await studio.until((d) => !d.aim, 'Cancel to put the ghost away');
     // A ghost in the far corner, which on a phone's side is right under the top of the screen.
     await studio.tapWorld(-14, 0, -15);
     const far = await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
     expect(far.aim).toMatchObject({ x: -16, y: 0, z: -16, ok: true });
-    expectApart((await audit(studio, 'aiming in the far corner')).zones);
+    await audit(studio, 'aiming in the far corner');
   });
 
-  test('just after placing: the toast is on screen, and no control but its Undo is under 44 px', async ({ studio }) => {
+  test('just after placing: the toast is on screen, and its Undo is as big as any other control', async ({
+    studio,
+  }) => {
     await studio.open();
     await studio.tapWorld(2, 0, 1);
     await studio.tap('aim:place');
     // The toast is gone again within seconds, so the check is made on the very look that found it.
     const toasted = (d) => d.pieces === 1 && d.zones.filter((zone) => zone.id === 'undo').length === 2;
-    await audit(studio, 'placed', await studio.until(toasted, 'the toast with its Undo'));
+    await audit(studio, 'placed', { shown: await studio.until(toasted, 'the toast with its Undo'), screens: [] });
   });
 
-  test('the catalog on every tab: on screen, and under 44 px only where the list says so', async ({ studio }) => {
+  test('the catalog on every tab: every control is on screen and at least 44 px', async ({ studio }) => {
     await studio.open();
     await studio.tap('sheet:toggle');
     for (const group of GROUPS) {
       await studio.tap(`category:${group}`);
       const shows = (d) => partsShown(d)[0] === CATALOG[group][0];
-      const d = await audit(studio, `catalog, ${group}`, await studio.until(shows, `the ${group} tab's pieces`));
+      await studio.until(shows, `the ${group} tab's pieces`);
+      const d = await audit(studio, `catalog, ${group}`, { screens: [...SCREENS, ...shortScreens(studio)] });
       expect(ids(d).filter((id) => id.startsWith('color:'))).toHaveLength(COLORS.length);
     }
   });
@@ -1373,7 +2047,7 @@ test.describe('target sizes and fit', () => {
     await studio.tap('menu:toggle');
     const d = await studio.until((now) => ids(now).includes('menu:palette'), 'the menu to open');
     expect(ids(d).filter((id) => id.startsWith('menu:'))).toHaveLength(MENU.length + 2);
-    await audit(studio, 'menu');
+    await audit(studio, 'menu', { screens: [...SCREENS, ...shortScreens(studio)] });
   });
 
   for (const [entry, name] of [
@@ -1382,7 +2056,7 @@ test.describe('target sizes and fit', () => {
     ['settings', 'Workshop settings'],
     ['help', 'Help'],
   ]) {
-    test(`${name}: on screen, and under 44 px only where the list says so`, async ({ studio }) => {
+    test(`${name}: every control is on screen and at least 44 px`, async ({ studio }) => {
       await studio.open();
       await menu(studio, entry);
       await studio.until((d) => d.modal === entry && ids(d).includes('close'), `${name} to open`);
@@ -1395,7 +2069,7 @@ test.describe('target sizes and fit', () => {
     ['parts', 'Parts list', BUSY],
     ['design', 'Design', DESIGNED],
   ]) {
-    test(`${name}, every page: on screen, and under 44 px only where the list says so`, async ({ studio }) => {
+    test(`${name}, every page: every control is on screen and at least 44 px`, async ({ studio }) => {
       await studio.open({ project });
       await menu(studio, entry);
       await studio.until((d) => d.modal === entry && ids(d).includes('page:next'), `${name} to open with pages`);
@@ -1407,6 +2081,15 @@ test.describe('target sizes and fit', () => {
       expect(zoneOf(await studio.diag(), 'page:next').disabled, 'the walk reached the last page').toBe(true);
     });
   }
+
+  test('the command palette: the box to type in and every command are at least 44 px high', async ({ studio }) => {
+    await studio.open();
+    await studio.press('ControlOrMeta+k');
+    const options = studio.page.locator('dialog.bl-palette [role=option]');
+    await expect(options.first()).toBeVisible();
+    expect(await options.count()).toBeGreaterThan(20);
+    expect(await smallControls(studio, 'dialog.bl-palette')).toEqual([]);
+  });
 
   test('the piece wheel and its ring of colours: pushed in from the edge, slots a fingertip wide', async ({
     studio,
@@ -1428,7 +2111,7 @@ test.describe('target sizes and fit', () => {
     await audit(studio, 'paint ring');
   });
 
-  test('an action that keeps going: the Stop chip is on screen and nothing else is under 44 px', async ({ studio }) => {
+  test('an action that keeps going: the Stop chip is on screen and Stop is at least 44 px', async ({ studio }) => {
     await studio.open({ project: build('One brick', [piece('a', 'b24', 0, 0, 0, COLOR.sunflower)]) });
     await holdWorld(studio, 2, 3, 1);
     await longPress(studio, await studio.slotPoint('rotate'));
@@ -1443,6 +2126,38 @@ test.describe('target sizes and fit', () => {
     const d = await studio.until((now) => now.sel.length === 1 && ids(now).includes('xf:clear'), 'the bar');
     expect(ids(d).filter((id) => id.startsWith('xf:'))).toHaveLength(12);
     await audit(studio, 'transform bar');
+    // On a tablet a hand holds one side, so the bar is no wider than a thumb can reach along, and stands in the middle.
+    for (const size of TABLETS) {
+      await turnTo(studio, size);
+      const now = await studio.diag();
+      const bar = now.zones.filter((zone) => zone.id.startsWith('xf:'));
+      const [from, to] = [Math.min(...bar.map((zone) => zone.x)), Math.max(...bar.map(right))];
+      const start = isLandscape(studio) ? right(zoneOf(now, 'tool:build')) + 16 : 0;
+      const { width } = studio.viewport();
+      const at = `on a tablet of ${size.join(' by ')}`;
+      expect.soft(to - from, `how wide the bar is ${at}`).toBeLessThanOrEqual(isLandscape(studio) ? 760 : 584);
+      expect.soft(Math.abs(from - start - (width - to)), `how far off the middle it is ${at}`).toBeLessThanOrEqual(8);
+    }
+  });
+
+  test('Steps counts the parts of a step that its bar has no room to draw, on every screen', async ({ studio }) => {
+    const parts = ['b11', 'b12', 'b13', 'b14', 'b22', 'b23', 'b24'];
+    const row = parts.map((id, i) => piece(id, id, -14 + 4 * i, 0, 0, COLOR.coral));
+    await studio.open({ project: build('Seven parts', row) });
+    await menu(studio, 'steps:open');
+    await studio.until((d) => !!d.steps, 'Steps to open');
+    for (const [screen, size] of EVERY_SCREEN) {
+      if (size) await turnTo(studio, size);
+      const said = await labels(studio);
+      expect(said, screen).toContain('Step 1 of 1');
+      const drawn = said.filter((label) => label === '× 1').length;
+      const more = said.filter((label) => /^\+\d+$/.test(label));
+      // They start right after the words, which on this phone makes room for one more than a fixed place would.
+      if (!size) expect(drawn, 'parts drawn on this phone').toBe(isLandscape(studio) ? 4 : 1);
+      expect(more, `${screen}, with ${drawn} parts drawn`).toEqual(
+        drawn === parts.length ? [] : [`+${parts.length - drawn}`],
+      );
+    }
   });
 
   test('Steps: the bar is on screen and every button on it is at least 44 px', async ({ studio }) => {

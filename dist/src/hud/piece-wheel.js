@@ -3,13 +3,25 @@
 import { COLORS, part } from '../model.js';
 import { SLOTS, SEGMENT, slotAngle, slotAt, blockedSlots, wheelCentre } from '../wheel.js';
 import { WHEEL, C } from './theme.js';
-// The piece wheel: eight curved slots around the piece, a centre naming it, and an outer colour ring for Paint.
+import { solid, room, clearSpot } from './primitives.js';
+// The piece wheel: eight curved slots around the piece, a centre naming it, and an outer colour ring for Paint. On a touch
+// screen all of it stands clear of the bars and buttons, as near to the piece as that allows, and where the screen is
+// too narrow for the ring, the ring and the slots inside it are drawn a little smaller.
 export function wheel(b, mobile) {
   const s = this.s,
-    { inner, outer, ring } = mobile ? WHEEL.touch : WHEEL.pointer,
+    sizes = mobile ? WHEEL.touch : WHEEL.pointer,
+    { inner, swatch } = sizes,
+    free = room(this),
+    ring = Math.min(sizes.ring, Math.min(free.w, free.h) / 2 - swatch / 2),
+    outer = Math.min(sizes.outer, ring - 28),
     p = part(b.part),
     blocked = blockedSlots(s.model, b),
-    { x: cx, y: cy } = wheelCentre(s.wheel.x, s.wheel.y, s.wheel.ring ? ring + 18 : outer, this.w, this.h);
+    radius = s.wheel.ring ? ring + (mobile ? 22 : 18) : outer,
+    box = { x: s.wheel.x - radius, y: s.wheel.y - radius, w: radius * 2, h: radius * 2 },
+    spot = mobile && (clearSpot(box, free, solid(this), 4) || clearSpot(box, free, [])),
+    { x: cx, y: cy } = spot
+      ? { x: spot.x + radius, y: spot.y + radius }
+      : wheelCentre(s.wheel.x, s.wheel.y, radius, this.w, this.h);
   SLOTS.forEach((slot, i) => {
     const id = 'slot:' + slot.id,
       why = blocked[slot.id],
@@ -40,6 +52,8 @@ export function wheel(b, mobile) {
       y: cy - outer,
       w: outer * 2,
       h: outer * 2,
+      // The box is the same for all eight, so keyboard focus is shown round the icon and its word.
+      mark: { x: ix - 20, y: iy - 20, w: 40, h: 40 },
       disabled: !!why,
       contains: (x, y) => Math.hypot(x - cx, y - cy) <= outer && slotAt(x - cx, y - cy, inner) === i,
     });
@@ -67,16 +81,15 @@ export function wheel(b, mobile) {
   this.text(COLORS.find((c) => c[1] === b.color)?.[0] || '', cx, cy + 11, 10, C.muted, 500, 'center');
   if (s.wheel.ring)
     COLORS.forEach(([name, col], i) => {
-      const a = -Math.PI / 2 + (i * Math.PI * 2) / 12,
-        size = mobile ? 32 : 28;
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 12;
       this.swatch(
         'wheelcolor:' + col,
         name,
         col,
-        cx + ring * Math.cos(a) - size / 2,
-        cy + ring * Math.sin(a) - size / 2,
-        size,
-        size,
+        cx + ring * Math.cos(a) - swatch / 2,
+        cy + ring * Math.sin(a) - swatch / 2,
+        swatch,
+        swatch,
         b.color === col,
       );
     });

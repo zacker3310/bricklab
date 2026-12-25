@@ -39,7 +39,8 @@ export function action(id, { keep = false } = {}) {
       model.dissolvePattern(f.id);
       toast(`${f.name} dissolved. Its pieces stay.`, 'undo');
     }
-  } else if (id.startsWith('xf:')) {
+  } else if (id === 'xf:showall') transformAction('showall');
+  else if (id.startsWith('xf:')) {
     if (state.tool !== 'transform') action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));

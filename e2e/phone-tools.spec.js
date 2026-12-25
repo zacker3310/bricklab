@@ -337,8 +337,7 @@ test.describe('piece wheel', () => {
     expect(second.undoLabel).toBe('Delete Plate 2 × 2');
     expect(second.sticky).toEqual({ id: 'delete' });
 
-    // The Stop chip moves up when the toast above it goes, so let the toast go before reaching for it.
-    await studio.until((d) => count(d, 'undo') === 1, 'the toast to go');
+    // The message about the last piece is up now, or has just gone: the Stop chip stands in the same place either way.
     await studio.tap('sticky:stop');
     const stopped = await viewWhen(studio, (d) => !d.sticky, 'Stop to end it');
     expect(ids(stopped)).not.toContain('sticky:stop');
@@ -562,9 +561,7 @@ test.describe('Move tool', () => {
     await studio.tap('xf:array');
     await expect(form).toBeVisible();
     expect(offScreen([await domBox(studio, 'dialog.bl-dialog')], studio.viewport())).toEqual([]);
-    // Known small, like the controls listed in phone.spec.js: the boxes to type in and the tick box are under 44 px.
-    // Cancel and Apply are not, and this fails if either of them comes out smaller than that.
-    expect(await smallControls(studio, 'dialog.bl-dialog', ['count', 'x', 'y', 'z', 'link'])).toEqual([]);
+    expect(await smallControls(studio, 'dialog.bl-dialog')).toEqual([]);
     // It offers three in a row, each a piece's width from the last.
     await expect(form.locator('input[name=count]')).toHaveValue('3');
     await expect(form.locator('input[name=x]')).toHaveValue('2');

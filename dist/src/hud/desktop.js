@@ -2,7 +2,8 @@
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
 import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { shortcut } from '../commands.js';
-import { C, FONT } from './theme.js';
+import { C, FONT, plural } from './theme.js';
+import { showAll } from './panels.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
   const s = this.s,
@@ -122,6 +123,8 @@ export function desktop() {
     }),
   );
   this.button('view', 'View', w - 62, 343, 42, 34, { small: true });
+  // With a selection the inspector stands here and has a button of its own for it. The wheel and Steps take its place.
+  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps) showAll(this, w - 142, 343, 72, 34);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
   const tools = [
       ['build', 'Build', 'B'],
@@ -159,7 +162,7 @@ export function desktop() {
   const hw = this.ctx.measureText(hint).width + 24;
   this.rr(tx - 12, h - 141, hw, 28, 14, '#131e2bd9', null);
   this.text(hint, tx, h - 127, 13, C.muted);
-  this.text(`${s.model.bricks.length} pieces`, 26, h - 28, 13, C.text, 600);
+  this.text(plural(s.model.bricks.length, 'piece'), 26, h - 28, 13, C.text, 600);
   this.text('•', 116, h - 28, 12, C.muted);
   this.text(s.backend || 'Starting renderer', 132, h - 28, 12, C.muted);
   this.button('sound', s.sound ? 'Sound on' : 'Sound off', w - 233, h - 46, 83, 31, { small: true });
