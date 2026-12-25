@@ -12,3 +12,4 @@ _site/
 e2e/.results/
 e2e/.report/
 e2e/.ci/
+e2e/.shards/
