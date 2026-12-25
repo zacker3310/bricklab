@@ -357,6 +357,22 @@ function inverted() {
   return saved(m);
 }
 
+// The four arches, with what fits under each: a tile and a brick, two plates, a plate, and nothing.
+function arches() {
+  const m = workshop('Through the arch');
+  put(m, 'arch-01', 'a162', 1, 0, 0, 0, colour.coral);
+  put(m, 'path-01', 'b12', 3, 0, 0, 0, colour.ink);
+  put(m, 'arch-02', 'a142', -5, 0, 0, 0, colour.azure);
+  put(m, 'path-02', 'p12', -4, 0, 0, 0, colour.cream);
+  put(m, 'path-03', 'p12', -4, 1, 0, 0, colour.cream);
+  put(m, 'arch-03', 'a16', 1, 0, 4, 0, colour.leaf);
+  put(m, 'path-04', 't12', 3, 0, 4, 0, colour.cream);
+  put(m, 'arch-04', 'a14', -5, 0, 4, 0, colour.lilac);
+  put(m, 'wall-01', 'b14', -5, 3, 4, 0, colour.stone);
+  put(m, 'wall-02', 'b16', 1, 6, 0, 0, colour.stone);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -374,6 +390,7 @@ const files = {
   'corners-v3.bricklab': opens(corners()),
   'wedges-v3.bricklab': opens(wedges()),
   'inverted-v3.bricklab': opens(inverted()),
+  'arches-v3.bricklab': opens(arches()),
   ...refused(),
   'starters.json': starters,
 };

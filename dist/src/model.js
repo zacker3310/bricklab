@@ -29,6 +29,7 @@ const SINGULAR = {
   Holes: 'Holes',
   Links: 'Link',
   Wedges: 'Wedge plate',
+  Walls: 'Wall',
 };
 export const fullName = (p) => p.full ?? `${SINGULAR[p.group]} ${p.name}`;
 const COALESCE = 1200;

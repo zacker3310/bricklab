@@ -98,6 +98,12 @@ export const CATALOG = {
     ['wc33', 'Wedge plate 3 × 3, cut corner', 3, 3],
     ['wc44', 'Wedge plate 4 × 4, cut corner', 4, 4],
   ],
+  Walls: [
+    ['a14', 'Arch 1 × 4', 4, 1],
+    ['a16', 'Arch 1 × 6', 6, 1],
+    ['a142', 'Arch 1 × 4 × 2', 4, 1],
+    ['a162', 'Arch 1 × 6 × 2', 6, 1],
+  ],
 };
 
 // Twelve corners on the plate, far enough apart for the largest pieces (8 studs long, 6 deep) not to touch. They run

@@ -1,0 +1,97 @@
+{
+  "format": "bricklab",
+  "version": 3,
+  "name": "Through the arch",
+  "bricks": [
+    {
+      "id": "arch-01",
+      "part": "a162",
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "path-01",
+      "part": "b12",
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#29333d"
+    },
+    {
+      "id": "arch-02",
+      "part": "a142",
+      "x": -5,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#397bd6"
+    },
+    {
+      "id": "path-02",
+      "part": "p12",
+      "x": -4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "path-03",
+      "part": "p12",
+      "x": -4,
+      "y": 1,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "arch-03",
+      "part": "a16",
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#65a45b"
+    },
+    {
+      "id": "path-04",
+      "part": "t12",
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "arch-04",
+      "part": "a14",
+      "x": -5,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#ac83d0"
+    },
+    {
+      "id": "wall-01",
+      "part": "b14",
+      "x": -5,
+      "y": 3,
+      "z": 4,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "wall-02",
+      "part": "b16",
+      "x": 1,
+      "y": 6,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    }
+  ]
+}

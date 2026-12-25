@@ -1038,7 +1038,7 @@ test('signs stand for themselves in a search, and ten thousand characters are on
     assert.deepEqual(found(sign), [], sign);
   assert.deepEqual(
     found(','),
-    those((p) => p.name.includes(',')),
+    those((p) => fullName(p).includes(',')),
   );
   assert.deepEqual(found('('.repeat(10000)), []);
   assert.deepEqual(found('2x4'.repeat(3334)), []);

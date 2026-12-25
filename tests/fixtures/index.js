@@ -47,6 +47,13 @@ export const LATER = [
     pieces: 11,
     parts: ['i12', 'i13', 'i22', 'i23'],
   },
+  {
+    file: 'arches-v3.bricklab',
+    version: 3,
+    name: 'Through the arch',
+    pieces: 10,
+    parts: ['a14', 'a16', 'a142', 'a162'],
+  },
 ];
 
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.

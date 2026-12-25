@@ -277,3 +277,65 @@ test('a roof of inverted slopes comes down when its wall goes, on what is under 
   m.undo();
   assert.equal(JSON.stringify(m.serialize()), before);
 });
+
+// ---- Arches
+
+test('an arch stands on its piers, and only what is lower than its opening goes under it', () => {
+  // For each: where the free cells start, how many there are, and how many plates high they are.
+  for (const [id, w, from, free, high] of [
+    ['a14', 4, 0, 0, 0],
+    ['a16', 6, 2, 2, 1],
+    ['a142', 4, 1, 2, 2],
+    ['a162', 6, 2, 2, 3],
+  ]) {
+    assert.match(fullName(part(id)), /^Arch 1 × \d/);
+    const under = at('b18', 0, 0, 0, 0, 'under'),
+      arch = at(id, 0, 3, 0, 0, 'arch');
+    assert.deepEqual(held(arch, under), { under: 2 }, id);
+    for (let x = 0; x < w; x++)
+      for (let y = 0; y < part(id).h; y++) {
+        const open = x >= from && x < from + free && y < high;
+        for (const small of ['t11', 'p11'])
+          assert.equal(fits(at(small, x, y), at(id, 0, 0)), open ? null : OCCUPIED, `${id}: ${small} at ${x}, ${y}`);
+      }
+    if (high === 3) assert.equal(fits(at('b12', from, 0), at(id, 0, 0)), null);
+    if (high === 2) assert.equal(fits(at('b12', from, 0), at(id, 0, 0)), OCCUPIED);
+    // All of its top carries studs.
+    assert.deepEqual(held(at('b18', 0, 3 + part(id).h), arch), { arch: w });
+  }
+});
+test('a tile falls inside an arch to the plate, and one dropped from above stays on top', () => {
+  const arch = at('a162', 0, 0);
+  assert.equal(down(arch, at('t12', 2, 2, 0, 0, 't')).t, 0);
+  assert.equal(down(arch, at('t12', 2, 20, 0, 0, 't')).t, 6);
+  // The arch falls round what is inside it, and no further than its crown lets it.
+  assert.deepEqual(down(at('a162', 0, 9, 0, 0, 'arch'), at('b12', 2, 0, 0, 0, 'b')), { arch: 0, b: 0 });
+  assert.deepEqual(down(at('a162', 0, 9, 0, 0, 'arch'), at('b12', 2, 0, 0, 0, 'b'), at('p12', 2, 3, 0, 0, 'p')), {
+    arch: 1,
+    b: 0,
+    p: 3,
+  });
+});
+test('an arch set down over what does not fit under it is lifted on top, or refused where it was asked for', () => {
+  const wall = at('b12', 1, 0),
+    m = opened([wall]);
+  const { spot, ok } = solve(m, { part: 'a14', r: 0, color: HEX, target: wall, point: { x: 2, y: 3 * UNIT, z: 0.5 } });
+  assert.deepEqual([ok, spot.y], [true, 3]);
+  const before = JSON.stringify(m.serialize());
+  assert.equal(m.add(at('a14', 0, 0)), OCCUPIED);
+  assert.equal(JSON.stringify(m.serialize()), before);
+});
+test('a click inside the opening of an arch offers the place inside', () => {
+  const arch = at('a162', 0, 0),
+    dir = { x: -0.8, y: -0.6, z: 0 },
+    found = solve(opened([arch]), {
+      part: 'b11',
+      r: 0,
+      color: HEX,
+      target: arch,
+      point: { x: 1.5, y: UNIT, z: 0.5 },
+      dir,
+    });
+  assert.equal(found.ok, true);
+  assert.deepEqual(found.spot, { x: 2, y: 0, z: 0, r: 0 });
+});

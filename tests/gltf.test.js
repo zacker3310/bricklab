@@ -253,7 +253,7 @@ test('every part in every turn stands where the scene draws it, at its real size
       for (const [x, y, z] of [
         [0, 0, 0],
         [-16, 7, 3],
-        [5, 93, -9],
+        [5, 96 - p.h, -9],
       ]) {
         const b = at(p.id, x, y, z, r),
           glb = readGlb(exportGlb(project([b]), box).bytes),
