@@ -7,7 +7,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 
 | Layer | File | Owns |
 |---|---|---|
-| Document | `dist/src/model.js` | Pieces, catalog, grip rules, gravity, transactions, history, assemblies, file format |
+| Document | `dist/src/model.js` | Pieces, catalog, grip rules, gravity, transactions, history, assemblies, file format, and which build is on the plate (`model.build`, kept with every undo step) |
 | Geometry | `dist/src/cad.js` | Nominal units, group turn/mirror/array, measuring, gizmo maths, typed numbers |
 | Connections | `dist/src/connect.js` | Typed connectors, connection graph, grip components |
 | Placement | `dist/src/snap.js` | Ranked, explained placement search |
