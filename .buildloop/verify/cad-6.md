@@ -26,8 +26,8 @@ not a review.
   handler CPU plus frame CPU; nothing a timer does after an edit is measured, and the build check stalls the page 30
   to 65 ms at 2,000 pieces; frames are counted whether or not the studio drew in them; memory leaves out the buffers;
   a failed measurement's figures are printed beside good ones; the picture tolerance passes a 3 percent colour shift
-  and a missing character; three parts of the service worker can go with the offline tests green. A fixer is at work;
-  the fixes and the first performance record land as a follow-up pull request.
+  and a missing character; three parts of the service worker can go with the offline tests green. Fixed in a
+  follow-up pull request, see the last section; the first performance record follows it.
 - **Files and phone, move and panels, build and wheel**: reviews not finished when this merged. They land as
   follow-up pull requests. Until then those tests have been attacked only by their authors.
 
@@ -55,3 +55,48 @@ Safari and Firefox. A real phone or tablet: touch is emulated, at a pixel ratio 
 layouts. WebGPU, except by the performance harness on one Mac. A lost graphics device. The WebMCP tools. A real print
 dialog and paper. Sound reaching a speaker. The service worker's update path from one version to the next. Linux
 pictures were drawn by CI and looked at by the reviewer on all 22 and by the integrator on two.
+
+## Follow-up: the performance harness and the pictures, repaired
+
+The fixer was cut off by a usage limit after its last commit and before a report. The integrator applied its commits to
+main at 0.12.2 (three-way, no conflict but one table in a README), read its logs and ran the result again.
+
+The mistakes that had survived, planted again. Before: every one passed, except the phone subtitle in one layout.
+
+| Planted | Before | After |
+| --- | --- | --- |
+| panel 3 of 255 lighter; the status bullet gone; sun 2.5 percent dimmer; grid stronger | 5 of 5 pictures pass | 5 fail |
+| bricks 3 percent darker | 5 pass | 3 fail |
+| a full stop gone from My builds | 5 pass | 1 fails |
+| phone subtitle; the leaf of the logo | 1 and 0 of 6 fail | 2 fail each |
+| service worker: search ignored, navigation fallback, refresh of the copy, one at a time | 2 of 2 pass | 1 fails each |
+| recorder: event stamp, frame time, `now` for frame time, passive listeners | 7 of 7 pass | 1 or 2 fail each |
+| the studio draws every second frame | passes, and reads as faster | the measurement fails |
+| 100 ms in the timers after an edit; 20 ms in every pointer move | no row shows it | rows of their own |
+
+Run on this branch, macOS, Chromium 161: the 17 picture and offline tests on all three layouts pass; the harness's own 24
+checks and the WebGL 2 measurement at 200 pieces pass (load average about 40, so its figures are not kept); 229 unit
+tests; `npm run check` clean. `dist/` is untouched.
+
+**The first CI run failed all eleven pictures** (run 51693296746): CI's machines do not all have the same processor, and
+the software renderer rounds differently on them. Measured: one level in 12 to 150 pixels a picture, more than one level
+in 0 to 31. The 31 are in the Sunshine picture, most along one roof edge and the rest mainly on the plate's rim; the
+largest is 41 levels. Linux now forgives one level and 40 pixels beyond it; a Mac still forgives nothing. With Linux's
+allowance switched on, on a Mac against the Mac baselines, the untouched studio passes 11 of 11 and each of the nine
+picture mistakes planted is still caught:
+
+| Planted | Pictures that fail, of 11 |
+| --- | --- |
+| panel 3 levels lighter | 4 |
+| status bullet gone | 5 |
+| bricks 3 percent darker | 3 |
+| full stop gone from My builds | 1 |
+| sun 2.5 percent dimmer | 6 |
+| grid stronger | 6 |
+| bricks rougher (.3 to .4) | 2 |
+| leaf colour, 5 levels of red | 7 |
+| phone subtitle, one letter | 2 |
+
+Not checked: those mistakes on Linux itself; a third kind of processor, which could need more than was measured here
+(raise it only by a new measurement); the harness against a deployed studio; WebGPU and 2,000 pieces
+on this branch, which the 0.12.0 record will exercise. The record is taken with this harness on 0.12.0's own files.

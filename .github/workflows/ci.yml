@@ -38,8 +38,13 @@ jobs:
   # The studio in a real browser. It runs in the Playwright container so that fonts and the software renderer match the
   # machine the Linux screenshot baselines were made on. The image tag follows the @playwright/test version in
   # package.json; tests/tooling.test.js fails if they drift.
+  #
+  # Twenty machines. tools/shards.mjs deals each the tests of one list by the times in e2e/durations.json, so that all
+  # twenty take about as long. Every job makes the whole plan for itself and runs the list with its own number: the
+  # plan is the same in each because it depends on nothing but the checked-out tree. The number of shards is written
+  # four times below and the matrix counts up to it; tools/shards.test.mjs fails if they disagree.
   browser-shard:
-    name: browser (${{ matrix.shard }}/16)
+    name: browser (${{ matrix.shard }}/20)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -48,13 +53,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v7
       - run: npm ci
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/16
+      - run: node tools/shards.mjs plan 20
+      - id: tests
+        run: npm run test:e2e -- --test-list e2e/.shards/${{ matrix.shard }}-of-20.txt
+      # Given a list that names a test it cannot find, Playwright runs the rest and exits 0. This fails the job unless
+      # the report holds exactly the tests of the list, each once. It runs when the tests were green, which is when its
+      # answer is needed: after a red test step the job has failed already and this step is skipped.
+      - run: node tools/shards.mjs check ${{ matrix.shard }} 20
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        # When an earlier step stopped the job there is no report, and a second error would bury the reason.
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         with:
           name: browser-results-${{ matrix.shard }}
           path: |

@@ -858,3 +858,17 @@ called from another wrapper, an extra listener inside a wrapper, `if (true) wrap
 prints no line of that kind: its only lines for a person are the two values computed while a module loads and the
 nine names given their value later, which are explained above, and the entry calls each of its sixteen wrappers
 once, at its top level, in a row. Such lines remain things a person has to read.
+
+### How the review ended
+
+Three reviewers in turn, the first two cut off by a usage limit. The third drove the old and the new build side by side
+with the page clock paused and compared state, display list, storage, private variables and pixels: about 1,800 points
+on desktop, 631 upright and 610 on its side by touch, 3,692 around thresholds, keys and interruptions, 70 with the
+renderer failing on WebGPU and WebGL 2, 33 special starts, 2,307 random steps. Verdict: a pure move, no defect.
+
+Named differences: one promise turn at "Ready", which nothing uses; 64 pixels on the corners of an HTML form, browser
+noise; five points in one run where two private timer ids were one lower, not seen again in three reruns, cause not
+proven. The desktop run was killed in its last section, which was then run again alone and matched.
+
+Not covered: Safari, Firefox, real phones, a real loss of the graphics device, an update from an installed older
+version, load time on a slow network with 22 more files.

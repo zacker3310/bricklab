@@ -45,9 +45,13 @@ async function privateMemory(client) {
   return bytes;
 }
 
-// The page's JavaScript heap after a forced collection, and the private memory of the two processes that do the
-// studio's work: the renderer process the page lives in, and the GPU process. A process the browser gives no figure
-// for is null.
+// The page's memory after a forced collection, and the private memory of the two processes that do the studio's work:
+// the renderer process the page lives in, and the GPU process. A process the browser gives no figure for is null.
+//
+// The JavaScript heap holds objects, and not the numbers a build is drawn from: where every piece stands, its colour
+// and the shape of every part are typed arrays, whose bytes the browser keeps outside the heap and counts as backing
+// stores, together with the text of the scripts. So the heap alone hardly moves with the build, and a leak of those
+// arrays would not show in it. The embedder's heap is the browser's own objects for the page, such as its canvases.
 export async function memory(page) {
   const session = await page.context().newCDPSession(page);
   await session.send('HeapProfiler.enable');
@@ -66,6 +70,9 @@ export async function memory(page) {
   return {
     jsHeapUsedBytes: heap.usedSize,
     jsHeapTotalBytes: heap.totalSize,
+    backingStoreBytes: heap.backingStorageSize ?? null,
+    embedderHeapUsedBytes: heap.embedderHeapUsedSize ?? null,
+    jsHeapAndBuffersBytes: heap.backingStorageSize == null ? null : heap.usedSize + heap.backingStorageSize,
     rendererPrivateBytes: bytes.get(renderers[0]?.id) ?? null,
     gpuPrivateBytes: bytes.get(gpu?.id) ?? null,
   };
@@ -97,6 +104,8 @@ export async function environment(page) {
       ...page.viewportSize(),
       deviceScaleFactor: await page.evaluate(() => window.devicePixelRatio),
     },
+    // Whether the page was served so that the browser gives it a fine clock: see serve.mjs.
+    crossOriginIsolated: await page.evaluate(() => window.crossOriginIsolated),
     node: process.version,
   };
 }
