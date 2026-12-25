@@ -1,6 +1,6 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
-import { COLORS, part, fullName } from '../model.js';
+import { COLORS, part, finishOf, fullName } from '../model.js';
 import { SLOTS, armed, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
@@ -86,7 +86,8 @@ export function useSlot(slotId, id, keep = false) {
     closeWheel();
     toast(withFallen(`${name} deleted`, 'Deleted'), 'undo');
   } else if (slot.kind === 'carry') {
-    carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r });
+    const finish = slotId === 'copy' && finishOf(b);
+    carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r, ...(finish && { finish }) });
     session.heightOffset = 0;
     closeWheel();
     const touch = hud.mode !== 'desktop';

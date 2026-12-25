@@ -23,6 +23,7 @@
 //            visit goes on there. It is left out otherwise.
 // Where this device has no room for the mark, the library keeps it among its `meta`.
 import { Library, LibraryError, copyName } from './library.js';
+import { foreignSteps, validInstructions } from './instructions.js';
 import { Model, starter, validateProject } from './model.js';
 import { buildName, isNewer } from './shelf.js';
 
@@ -86,11 +87,14 @@ export function hashOf(text) {
   return [a, b].map((half) => (half >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
+const isLeftOver = (steps) => !foreignSteps(steps) && !validInstructions(steps, []);
 // Whether a build has nothing in it that somebody made: no pieces, groups, parameters or patterns, and no field that a
 // later studio put there. A name alone is nothing. Such a build never becomes a project.
 export function isEmpty(doc) {
   const none = (list) => !Array.isArray(doc[list]) || !doc[list].length;
-  return ['bricks', 'assemblies', 'parameters', 'features'].every(none) && Object.keys(doc).every((k) => KNOWN.has(k));
+  // Steps of pieces that are all gone are nothing either.
+  const left = (key) => !KNOWN.has(key) && !(key === 'instructions' && isLeftOver(doc.instructions));
+  return ['bricks', 'assemblies', 'parameters', 'features'].every(none) && !Object.keys(doc).some(left);
 }
 
 export const markText = (mark) => JSON.stringify(mark).padEnd(MARK_LENGTH);

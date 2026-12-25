@@ -133,9 +133,9 @@ In Array, turn on **Keep linked** and any field can use a parameter. The copies 
 
 ## Locks, finishes, views and steps in the file
 
-A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. The controls for them come in later versions.
+A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. **Lock selection** and **Unlock selection** are among the Commands; the other controls come in later versions.
 
-- **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it.
+- **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it for as long as the pattern is there. A copy of your own has the finish and not the lock.
 - **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio does not draw it yet.
 - **Saved views** (`cameras`), 24 at most.
 - **Building steps** (`instructions`) in an order of your own. The Steps view does not show it yet.
