@@ -239,7 +239,7 @@ review asked for.
   view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
   one question for the modes in which a press does nothing.
 - A message's time begins with the frame that first shows it (`toastSeen` in `studio/feedback.js`), so a slow machine does not miss it.
-- The phone's menu has 14 entries and arranges them by their number. On a phone upright there is no room for more in one column of 44 px beyond 15.
+- The phone's menu has 14 entries and arranges them by their number. Look at every phone size when one is added.
 - A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
   what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
 - In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
