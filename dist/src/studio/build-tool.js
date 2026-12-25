@@ -43,6 +43,7 @@ export function makeCandidate(x, y) {
   const hit = world.hit(x, y);
   if (!hit) return null;
   const c = state.carry,
+    finish = c ? c.finish : state.finish,
     ignore = c?.mode === 'move' ? c.id : null,
     id = c ? c.part : state.part,
     target = hit.id && hit.id !== ignore ? brickOf(hit.id) : null,
@@ -58,7 +59,7 @@ export function makeCandidate(x, y) {
     },
     found = chosen(asked, solve(model, asked));
   lastSolve = found;
-  return { part: id, color: c ? c.color : state.color, ...(c?.finish && { finish: c.finish }), ...found.spot };
+  return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }
 export function updatePreview() {
   if (state.aim) {
@@ -67,6 +68,7 @@ export function updatePreview() {
   }
   if (
     lookOnly() ||
+    armed(state.sticky) ||
     lastPointerType !== 'mouse' ||
     !session.lastPointer ||
     state.modal ||
@@ -107,7 +109,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
   if (lookOnly()) return;
   if (armed(state.sticky)) {
-    pressArmed(x, y);
+    pressArmed(x, y, mods.add);
     return;
   }
   if (state.tool === 'measure' && !state.carry) {

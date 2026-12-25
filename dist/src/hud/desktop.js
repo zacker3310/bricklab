@@ -2,6 +2,7 @@
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
 import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { shortcut } from '../commands.js';
+import { colourName } from '../bom.js';
 import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
@@ -103,7 +104,7 @@ function catalog() {
   });
   const cy = top + ph - 181;
   this.text('COLOUR', left + 16, cy, 12, C.muted, 700);
-  this.text(COLORS.find((v) => v[1] === s.color)?.[0] || '', left + pw - 16, cy, 12, C.text, 500, 'right');
+  this.text(colourName(s.color, s.finish), left + pw - 16, cy, 12, C.text, 500, 'right');
   COLORS.forEach(([name, col], i) =>
     this.swatch(
       'color:' + col,

@@ -19,6 +19,7 @@ export function hint() {
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
   if (s.sticky?.id === 'pivot') return 'Click the point to turn about  ·  Esc stops';
+  if (s.sticky?.id === 'pick') return 'Click a piece to pick it up  ·  Shift goes on  ·  Esc stops';
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';

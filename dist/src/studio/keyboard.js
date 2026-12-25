@@ -57,6 +57,7 @@ const tabGoesRound = () =>
   lastPointerType === 'mouse' &&
   hud.focus < 0 &&
   !session.clicked &&
+  !armed(state.sticky) &&
   !state.modal &&
   !lookOnly() &&
   !state.wheel &&
@@ -163,6 +164,7 @@ export function bindKeyboard() {
     if (key === 'escape') {
       if (armed(state.sticky) && !state.modal) stopSticky();
       else if (viewPanelShown(state, hud.mode !== 'desktop') && !state.carry) closeViewPanel();
+      else if (state.replacing && !state.modal && !state.sheet && !state.menu) state.replacing = false;
       else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
@@ -265,12 +267,13 @@ export function bindKeyboard() {
       j: 'edit:lasso',
       n: 'edit:pivot',
       l: 'edit:lock',
+      i: 'edit:pick',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash, and L would lock and unlock by turns.
-      if (!'xl'.includes(key) || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash, and L and I would do and undo by turns.
+      if (!'xli'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

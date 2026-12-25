@@ -72,6 +72,14 @@ export function exposeDiagnostics() {
     lastSubmissionMs: Number(world.frameMs.toFixed(2)),
     selected: state.selected,
     tool: state.tool,
+    // The piece in hand. A finish is named only where it has one.
+    hand: {
+      part: state.part,
+      color: state.color,
+      rotation: state.rotation,
+      ...(state.finish && { finish: state.finish }),
+    },
+    replacing: state.replacing,
     wheel: state.wheel && {
       id: state.wheel.id,
       ring: state.wheel.ring,

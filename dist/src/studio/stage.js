@@ -55,6 +55,8 @@ export function makeState() {
     lasso: null,
     // Whether the edit tools stand in place of the Move bar on a touch screen.
     tools: false,
+    // Whether the panel that gives the part or the colour in hand to the selection is open.
+    replacing: false,
     visOff: new Set(),
     measure: [],
     steps: null,
@@ -72,6 +74,9 @@ export function makeState() {
     model,
     part: 'b24',
     color: COLORS[0][1],
+    // The finish the piece in hand has beside its colour, or undefined for a solid one. Only a piece that is picked up
+    // brings one, and a colour chosen from a swatch is solid.
+    finish: undefined,
     category: 'Bricks',
     rotation: 0,
     tool: 'build',

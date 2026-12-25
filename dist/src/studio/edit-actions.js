@@ -5,8 +5,9 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
-import { SIZE } from '../model.js';
-import { pivotAt } from '../cad.js';
+import { SIZE, finishOf } from '../model.js';
+import { pivotAt, recoloured, replacedPart } from '../cad.js';
+import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
@@ -15,11 +16,12 @@ import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, gizmoPoint, selBricks, setSel, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
-import { closeWheel, stopSticky } from './wheel-actions.js';
+import { closeWheel, stopSticky, takeInHand } from './wheel-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
-import { lockPieces, need, plural } from './transform.js';
+import { edit, lockPieces, need, plural, withFallen } from './transform.js';
 import { action } from './actions.js';
+import { updatePreview } from './build-tool.js';
 import { focusOn } from './keyboard.js';
 
 const units = () => unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden: state.visOff });
@@ -30,6 +32,9 @@ export function editAction(id, { add = false } = {}) {
   else if (id === 'edit:lasso') startLoops();
   else if (id === 'edit:pivot') togglePivot();
   else if (id === 'edit:pivot:at') typePivot();
+  else if (id === 'edit:pick') startPick();
+  else if (id === 'edit:replace') toggleReplace();
+  else if (id === 'edit:replace:part' || id === 'edit:replace:color') replaceWith(id.slice(13));
   else if (id === 'edit:lock') toggleLock();
   else if (id === 'edit:unlock') unlockAll();
   else if (id === 'edit:more') state.tools = !state.tools;
@@ -43,11 +48,12 @@ export function editAction(id, { add = false } = {}) {
   else return false;
   return true;
 }
-// Puts a tool in wait for a press. The tools work on the Move tool's selection, so it is taken up first.
+// Puts a tool in wait for a press. The tools work on the Move tool's selection, so it is taken up first, but for the
+// eyedropper: that one works with any tool in hand.
 function arm(id) {
   // In Steps a press does nothing, so there is none to wait for.
   closeSteps();
-  if (state.tool !== 'transform') action('tool:transform');
+  if (id !== 'pick' && state.tool !== 'transform') action('tool:transform');
   closeWheel();
   carry(null);
   setAim(null);
@@ -56,6 +62,7 @@ function arm(id) {
   state.menu = false;
   state.sticky = { id };
   showSelection();
+  updatePreview();
 }
 // The desktop says what to do in its hint line. The touch layouts have none.
 function say(words) {
@@ -68,6 +75,63 @@ function startLoops() {
   }
   arm('lasso');
   say('Draw around the pieces');
+}
+// --- The eyedropper and Replace ---
+
+const inHand = (b) =>
+  b.part === state.part && b.color === state.color && b.r === state.rotation && finishOf(b) === state.finish;
+// A piece that is pointed out already, by the open wheel or as the only one selected, is picked up at once, so that the
+// keyboard can do it alone. When that is what is in hand, or is to be replaced, another one is meant.
+function startPick() {
+  if (state.drag) return;
+  if (state.sticky?.id === 'pick') {
+    stopSticky();
+    return;
+  }
+  const { wheel, sel } = state,
+    chosen = state.tool === 'transform' && !state.replacing && sel.length === 1 ? sel[0] : null,
+    b = brickOf(wheel?.id ?? chosen);
+  if (b && !inHand(b)) {
+    closeWheel();
+    toast(`Picked up ${takeInHand(b)}`);
+    return;
+  }
+  arm('pick');
+  say('Tap a piece to pick it up');
+}
+// Goes to what the Move tool has selected, or says that there is nothing.
+function chosenPieces() {
+  if (state.tool !== 'transform') action('tool:transform');
+  else if (state.carry) carry(null);
+  return need();
+}
+function toggleReplace() {
+  const byKey = hud.focus >= 0;
+  if (state.replacing) state.replacing = false;
+  else if (chosenPieces()) {
+    state.replacing = true;
+    if (byKey) focusOn('edit:replace:part');
+  }
+}
+// Gives the part or the colour in hand to everything selected, as one step, or to nothing.
+function replaceWith(what) {
+  const list = chosenPieces();
+  if (!list) return;
+  const paint = what === 'color',
+    update = paint ? recoloured(list, state.color) : replacedPart(list, state.part),
+    held = update.filter(({ id }) => brickOf(id).locked === true).length,
+    left = list.length - update.length;
+  if (!update.length) toast(paint ? 'Nothing to paint' : 'Nothing to replace');
+  else if (held && list.length > 1)
+    toast(`${plural(held)} ${held === 1 ? 'is locked. Unlock it' : 'are locked. Unlock them'} first.`);
+  else if (edit({ update }, `${paint ? 'Paint' : 'Replace'} ${plural(update.length)}`)) {
+    const done = paint ? 'painted' : 'replaced',
+      why = `${left === 1 ? 'was' : 'were'} ${paint ? colourName(state.color) : 'that part'} already`;
+    toast(
+      withFallen(`${plural(update.length)} ${done}${left ? `, ${left} ${why}` : ''}`, paint ? 'Painted' : 'Replaced'),
+      'undo',
+    );
+  }
 }
 // --- The lock ---
 
@@ -128,9 +192,15 @@ async function typePivot() {
   setPivot(read(values));
 }
 // A press on the build while a tool waits for one.
-export function pressArmed(x, y) {
+export function pressArmed(x, y, keep) {
   const hit = world.hit(x, y),
     id = hit?.id;
+  if (state.sticky.id === 'pick') {
+    const taken = id && takeInHand(brickOf(id));
+    if (!taken || !keep) stopSticky();
+    if (taken) toast(`Picked up ${taken}`);
+    return;
+  }
   if (state.sticky.id === 'pivot' && hit) {
     state.pivot = pivotAt(hit.point);
     stopSticky();
@@ -148,6 +218,7 @@ export function forgetEdits() {
   state.tree = { open: new Set(), at: 0 };
   state.picked = [];
   state.pivot = null;
+  state.replacing = false;
   if (armed(state.sticky)) stopSticky();
 }
 

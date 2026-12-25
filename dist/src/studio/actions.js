@@ -82,7 +82,8 @@ export function action(id, { keep = false, add = false } = {}) {
     toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');
   } else if (id.startsWith('part:')) {
     state.part = id.slice(5);
-    state.tool = 'build';
+    // Chosen for the selection that is being replaced, it leaves the Move tool where it is.
+    if (!state.replacing) state.tool = 'build';
     state.sheet = false;
     carry(null);
     session.heightOffset = 0;
@@ -98,6 +99,7 @@ export function action(id, { keep = false, add = false } = {}) {
       });
   } else if (id.startsWith('color:')) {
     state.color = id.slice(6);
+    state.finish = undefined;
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
   } else if (id.startsWith('category:')) state.category = id.slice(9);
   else if (id.startsWith('tool:')) {

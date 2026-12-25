@@ -25,6 +25,8 @@ export function select(id) {
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
+  // Replacing is about what the Move tool has selected.
+  if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
   // The turntable shows the build and nothing about it.
   if (state.view.turntable) {
     world.select([]);

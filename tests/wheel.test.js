@@ -70,7 +70,7 @@ test('sticky modes describe themselves in plain words', () => {
   assert.equal(stickyLabel({ id: 'copy' }), 'Copying');
 });
 test('the tools that wait for a press have a name in the chip too, and are told from the actions of the wheel', () => {
-  for (const id of ['lasso', 'pivot', 'regroup']) {
+  for (const id of ['lasso', 'pivot', 'regroup', 'pick']) {
     assert.ok(armed({ id }), id);
     assert.ok(stickyLabel({ id }), id);
   }

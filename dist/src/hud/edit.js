@@ -1,7 +1,8 @@
 // The tools for editing by structure and shape: the hierarchy panel, which stands in the catalog's place on the desktop
 // and comes up as a sheet on touch screens, and the edit tools of the touch layouts. These are plain functions that are
 // given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
-import { lockedIds } from '../model.js';
+import { fullName, lockedIds, part } from '../model.js';
+import { colourName } from '../bom.js';
 import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { displayName } from '../shelf.js';
@@ -257,7 +258,16 @@ const lockTool = (s) => {
   return ['edit:lock', all ? 'Unlock' : 'Lock', { aria: `${all ? 'Unlock' : 'Lock'} the selection (L)` }];
 };
 // The second row of the inspector's, for what is done to the selection.
-export const selectionTools = (s) => [lockTool(s)];
+export const selectionTools = (s) => [
+  pickTool(s),
+  lockTool(s),
+  ['edit:replace', 'Replace', { aria: 'Replace the part or the colour of the selection' }],
+];
+const pickTool = (s) => [
+  'edit:pick',
+  'Pick up',
+  { aria: 'Pick up the part and colour of a piece (I)', active: s.sticky?.id === 'pick' },
+];
 
 // The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
 export const editTools = (s) => [
@@ -290,7 +300,7 @@ export function lassoLine(hud) {
     dot({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n }, '#c9d3da', 4);
 }
 export function editRow(hud) {
-  const tools = editTools(hud.s),
+  const tools = [...editTools(hud.s), pickTool(hud.s)],
     bw = 60,
     w = tools.length * (bw + 4) + 20,
     x = hud.w - 72 - w;
@@ -315,8 +325,8 @@ export function editBar(hud) {
   const { s } = hud,
     tools = [
       ...editTools(s),
-      groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
       ...selectionTools(s),
+      groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
       ['edit:more', 'Back', { aria: 'Close the edit tools' }],
     ],
     land = hud.mode === 'landscape',
@@ -337,6 +347,52 @@ export function editBar(hud) {
       hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * 52, bw, 46, { small: true, ...options }),
     );
   });
+}
+// What the selection can be given: the part in hand or its colour, each on a button that shows it. It stands where the
+// inspector or the Move bar would, and stays for the next press, as the part and the colour often change together.
+export function replacePanel(hud, touch) {
+  const { s } = hud,
+    choices = [
+      ['part', `To ${fullName(part(s.part))}`],
+      ['color', `To ${colourName(s.color)}`],
+    ],
+    others = [pickTool(s), ['edit:replace', 'Done', { aria: 'Close Replace' }]],
+    choice = ([what, label], x, y, w, h) => {
+      const id = `edit:replace:${what}`,
+        def = part(s.part);
+      hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
+      if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, Math.min(9, 24 / (def.w + def.d)), s.color);
+      else hud.rr(x + 15, y + h / 2 - 11, 22, 22, 11, s.color, null, { role: 'swatch' });
+      hud.text(label, x + 50, y + h / 2, hud.fit(label, w - 58, 14, 600), C.text, 600);
+      hud.zones.push({ id, label: `${label}: all that is selected`, x, y, w, h });
+    };
+  if (!touch) {
+    const w = 212,
+      x = hud.w - w - 72;
+    hud.rr(x, 90, w, 194, 16, '#172330f2');
+    hud.text(`Replace ${plural(s.sel.length, 'piece')}`, x + 14, 112, 14, C.text, 700);
+    choices.forEach((one, i) => choice(one, x + 12, 132 + i * 54, w - 24, 50));
+    others.forEach(([id, label, options], i) =>
+      hud.button(id, label, x + 12 + i * 96, 242, 92, 30, { small: true, ...options }),
+    );
+    return;
+  }
+  const land = hud.mode === 'landscape',
+    from = land ? hud.safe.l + 90 : 8,
+    free = hud.w - from - (land ? hud.safe.r + 8 : 8),
+    width = Math.min(free, 584),
+    left = from + (free - width) / 2,
+    one = width >= 500,
+    y = hud.dockY - (one ? 58 : 110) - (land ? 4 : 6),
+    small = one ? 64 : (width - 20) / 2,
+    big = one ? (width - 16 - 2 * (small + 4) - 4) / 2 : small,
+    under = one ? { x: left + 8 + 2 * (big + 4), y: y + 6 } : { x: left + 8, y: y + 58 };
+  hud.rr(left, y, width, one ? 58 : 110, 16, '#172330f5', null);
+  choices.forEach((it, i) => choice(it, left + 8 + i * (big + 4), y + 6, big, 46));
+  others.forEach(([id, label, options], i) =>
+    hud.button(id, label, under.x + i * (small + 4), under.y, small, 46, { small: true, ...options }),
+  );
+  lockedChip(hud, left, y - 58);
 }
 // Over the left end of the Move bar while a lock holds something of the selection: what refuses to move, and the way out.
 export function lockedChip(hud, left, y) {

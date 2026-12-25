@@ -21,7 +21,7 @@ export function withFallen(message, did = message) {
   if (model.dissolved) return `${model.fallen} fell, pattern${model.dissolved === 1 ? '' : 's'} dissolved`;
   return `${did}. ${plural(model.fallen)} fell`;
 }
-function edit(ops, label, coalesce = null) {
+export function edit(ops, label, coalesce = null) {
   const err = model.batch(ops, label, coalesce);
   if (err) {
     toast(err);

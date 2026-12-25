@@ -2,6 +2,7 @@
 // piece in hand, the view buttons, the catalog sheet, the menu and the bubble that touch placement shows. These
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
 import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
+import { colourName } from '../bom.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
@@ -117,7 +118,7 @@ export function pieceChip(x, y, w, h, square) {
   const s = this.s,
     p = part(s.part),
     id = 'sheet:toggle',
-    colour = COLORS.find((c) => c[1] === s.color)?.[0] || '';
+    colour = colourName(s.color, s.finish);
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
   if (square) this.piece(p, x + w / 2, y + 14, Math.min(9, 22 / (p.w + p.d)), s.color);
   else {

@@ -106,7 +106,7 @@ export function modal(type) {
       ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
       ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
-      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick'],
+      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
