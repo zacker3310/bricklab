@@ -33,6 +33,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #24             | `53e8255`                               | cad-23: the touch layouts, 44 px, messages off the controls, Show all, typed position                         | 0.12.19 |
 | #25             | `6d209de`                               | cad-15: the pointer asks a grid; the agent tools refuse fields they do not offer                              | 0.12.20 |
 | #26             | `b1cbc44`                               | cad-31: with gravity on, an edit asks only what stood on it                                                   | 0.12.21 |
+| #27             | `3d7f057`                               | cad-17: the studio keeps its builds in a library on the device                                                | 0.12.22 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -42,23 +43,19 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (06:35 on 2026-12-25)
+## In flight (07:01 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
-**Landing, in this order** (each stacked on the one before, built, reviewed and tested here)
+**Landing, in this order**
 
-1. **cad-17** (0.12.22), branch `cad-17-land`: the studio keeps its builds in the library.
-
-**Lanes running** (agents of this session, on top of `cad-17-land`)
-
-| Worktree             | Step                                                     | Owns                              |
-| -------------------- | -------------------------------------------------------- | --------------------------------- |
-| `cad-16-piece-limit` | a kept shadow map, then a higher piece limit             | `model.js`, `scene.js`            |
-| `cad-18c-my-builds`  | My builds as a library (18c), then its agent tools (18e) | the studio and interface files    |
-| `cad-42-interchange` | LDraw in and out, glTF out, in the studio                | `ldraw.js`, `files.js`, new files |
+1. **cad-42** (0.12.23), branch `cad-42-land`: LDraw in and out, glTF out. Reviewed and mended.
+2. **cad-18c with 18e** (0.12.24), from `cad-18c-my-builds`: My builds as a library, and its agent tools. Built; the
+   mending of its first review and the tools still need a second reader.
+3. **cad-16** (0.12.25), from `cad-16-piece-limit`: a kept shadow map and a higher piece limit. Built, not reviewed. The
+   number (4,000 or 5,000) is settled by a measurement on a quiet Mac.
 
 ## Next
 
