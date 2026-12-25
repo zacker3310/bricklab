@@ -130,17 +130,16 @@ export function pieceChip(x, y, w, h, square) {
 export function viewButtons(x, y) {
   this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset view' });
   this.button('topview', '', x, y + 52, 44, 44, { icon: 'grid', aria: 'Top view' });
-  // On a phone's side the space under these two belongs to the bars along the bottom, so the rest stand beside them.
-  const land = this.mode === 'landscape',
-    vx = land ? x - 52 : x,
-    vy = land ? y : y + 104;
-  this.button('view', '', vx, vy, 44, 44, {
+  // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
+  this.button('view', '', x - 52, y, 44, 44, {
     icon: 'camera',
     active: viewPanelShown(this.s),
     disabled: !!this.s.steps,
     aria: 'View panel',
   });
-  showAll(this, vx - 92, vy, 84, 44);
+  // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.
+  if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
+  else showAll(this, x - 40, y + 104, 84, 44);
 }
 // The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. It sizes itself to the tab's
 // pieces so nothing scrolls; picking a piece puts it away, picking a colour leaves it open. On a short screen the

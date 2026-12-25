@@ -561,6 +561,36 @@ test.describe('the turntable', () => {
     expect(await drawn()).toEqual({ outline: false, ghost: false });
   });
 
+  test('the marks of Measure and of a step go while it runs, and come back', async ({ studio }) => {
+    const drawn = () =>
+      studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return [world.outline.visible, world.measureLine.visible];
+      });
+    await studio.open({ project: PAIR });
+    await studio.press('m');
+    await clickPiece(studio, 'a');
+    await clickPiece(studio, 'b');
+    await studio.until((d) => d.measure.length === 2, 'the two pieces');
+    expect(await drawn()).toEqual([true, true]);
+    await command(studio, 'Turntable');
+    await turning(studio);
+    expect(await drawn()).toEqual([false, false]);
+    await studio.press('Escape');
+    await stopped(studio);
+    expect(await drawn()).toEqual([true, true]);
+
+    await studio.press('b');
+    await studio.click('steps:open');
+    expect(await drawn()).toEqual([true, false]);
+    await command(studio, 'Turntable');
+    await turning(studio);
+    expect(await drawn()).toEqual([false, false]);
+    await studio.press('Escape');
+    await stopped(studio);
+    expect(await drawn()).toEqual([true, false]);
+  });
+
   test('another command stops it first and then does what it does', async ({ studio }) => {
     await studio.open({ project: PAIR });
     await command(studio, 'Turntable');
@@ -609,10 +639,13 @@ test.describe('the turntable', () => {
     const file = await chooser;
     await command(studio, 'Turntable');
     await turning(studio);
+    await studio.press('Tab');
+    expect((await studio.diag()).focus).toBe('turntable');
     await file.setFiles({ name: 'broken.ldr', mimeType: 'text/plain', buffer: Buffer.from('1 nothing') });
     const after = await studio.until((now) => now.modal === 'report' || !now.view.turntable, 'the report');
     expect(after.view.turntable).toBe(false);
     expect(ids(after)).not.toContain('turntable');
+    expect(after.focus, 'the focus goes with the button that had it').toBeNull();
   });
 
   test('a key held down starts it once', async ({ studio }) => {

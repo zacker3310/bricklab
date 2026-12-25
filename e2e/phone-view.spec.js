@@ -2,18 +2,7 @@
 import { shape, COLOR } from './support/studio.js';
 import { expect } from './support/files.js';
 import { controls } from './support/visual.js';
-import {
-  test,
-  piece,
-  build,
-  view,
-  viewWhen,
-  cameraAt,
-  menu,
-  isLandscape,
-  topZone,
-  offScreen,
-} from './support/phone.js';
+import { test, piece, build, view, viewWhen, cameraAt, menu, topZone, offScreen } from './support/phone.js';
 
 const ids = (d) => d.zones.map((zone) => zone.id);
 const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
@@ -82,7 +71,7 @@ test('Move with the panel open puts the Move bar in its place', async ({ studio 
   expect(ids(d)).toContain('xf:clear');
 });
 
-test('Show all stands beside the View button, off everything', async ({ studio }) => {
+test('Show all stands clear of the View button and of everything else', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.tap('tool:transform');
   await studio.tapWorld(-3, 3, 1);
@@ -90,10 +79,12 @@ test('Show all stands beside the View button, off everything', async ({ studio }
   await menu(studio, 'palette');
   await studio.page.locator('dialog.bl-palette li[role=option]', { hasText: 'Hide selection' }).tap();
   const d = await viewWhen(studio, (now) => now.hiddenByHand === 1, 'the piece to be hidden');
-  const [all, button] = [zoneOf(d, 'xf:showall'), zoneOf(d, 'view')];
-  expect(all.y).toBe(button.y);
-  expect(all.x + all.w).toBeLessThanOrEqual(button.x - 8);
-  expect(button.y + button.h).toBeLessThan(isLandscape(studio) ? 120 : 280);
+  const all = zoneOf(d, 'xf:showall');
+  for (const other of controls(d.zones).filter((zone) => zone !== all))
+    expect(
+      all.x + all.w <= other.x || other.x + other.w <= all.x || all.y + all.h <= other.y || other.y + other.h <= all.y,
+      `Show all is clear of ${other.id}`,
+    ).toBe(true);
 });
 
 test('Turn puts everything away but Stop, a tap places nothing, and a tap on Stop ends it', async ({ studio }) => {
