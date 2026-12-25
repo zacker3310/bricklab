@@ -373,6 +373,22 @@ function arches() {
   return saved(m);
 }
 
+// A balcony: low panels on a wall, one the other way round, and a tall one that carries a plate.
+function panels() {
+  const m = workshop('Low walls');
+  put(m, 'wall-01', 'b14', -4, 0, 0, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 0, 0, 0, 0, colour.stone);
+  put(m, 'wall-03', 'b12', 2, 0, 0, 0, colour.stone);
+  put(m, 'panel-01', 'pn14', -4, 3, 0, 0, colour.azure);
+  put(m, 'panel-02', 'pn12', 0, 3, 0, 0, colour.coral);
+  put(m, 'panel-03', 'pn122', 2, 3, 0, 0, colour.leaf);
+  put(m, 'cap-01', 'p12', 2, 9, 0, 0, colour.cream);
+  put(m, 'panel-04', 'pn14', -4, 0, 4, 2, colour.lilac);
+  put(m, 'panel-05', 'pn122', 1, 0, 4, 3, colour.sunflower);
+  put(m, 'rest-01', 'b12', -4, 6, 0, 0, colour.ink);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -391,6 +407,7 @@ const files = {
   'wedges-v3.bricklab': opens(wedges()),
   'inverted-v3.bricklab': opens(inverted()),
   'arches-v3.bricklab': opens(arches()),
+  'panels-v3.bricklab': opens(panels()),
   ...refused(),
   'starters.json': starters,
 };

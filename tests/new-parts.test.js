@@ -339,3 +339,31 @@ test('a click inside the opening of an arch offers the place inside', () => {
   assert.equal(found.ok, true);
   assert.deepEqual(found.spot, { x: 2, y: 0, z: 0, r: 0 });
 });
+
+// ---- Panels
+
+test('a low panel is held and holds nothing, and a tall one carries what stands on it', () => {
+  for (const [id, w, studs] of [
+    ['pn12', 2, 0],
+    ['pn14', 4, 0],
+    ['pn122', 2, 2],
+  ]) {
+    const { h } = part(id),
+      panel = at(id, 0, 3, 0, 0, 'panel'),
+      under = at(w === 4 ? 'b14' : 'b12', 0, 0, 0, 0, 'under'),
+      over = { ...under, id: 'over', y: 3 + h };
+    assert.equal(fullName(part(id)), `Panel ${part(id).name.split(',')[0]}`);
+    assert.deepEqual(held(panel, under), { under: w });
+    assert.equal(fits(over, panel, under), null);
+    assert.deepEqual(held(over, panel), studs ? { panel: studs } : {});
+    assert.equal([...contacts(over, columns([over, panel])).below][0].id, 'panel');
+    // Its wall is in every cell, so no whole piece goes in front of it on its floor.
+    for (let x = 0; x < w; x++) assert.equal(fits(at('t11', x, 4), panel), OCCUPIED);
+  }
+});
+test('gravity keeps a smooth panel on a wall, and lets a brick rest on it', () => {
+  const m = opened([at('b14', 0, 0), at('pn14', 0, 3), at('b14', 0, 6, 0, 0, 'top')], true);
+  assert.equal(m.bricks.at(-1).y, 6);
+  m.remove(m.bricks[1].id);
+  assert.equal(m.bricks.at(-1).y, 3);
+});

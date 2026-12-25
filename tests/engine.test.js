@@ -348,7 +348,11 @@ test('a pointer that lands inside the box of a part puts the piece in the openin
     };
   assert.deepEqual(aim(frame, [2.5, 4, 0.5], [0, -1, -1]), { x: 2, y: 4, z: 0 }, 'on the sill');
   assert.deepEqual(aim(frame, [1.5, 11, 0.5], [0, 1, -1]), { x: 1, y: 4, z: 0 }, 'on the soffit of the lintel');
-  assert.deepEqual(aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]), { x: 1, y: 4, z: 0 }, 'on a post half a stud thick, from inside');
+  assert.deepEqual(
+    aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]),
+    { x: 1, y: 4, z: 0 },
+    'on a post half a stud thick, from inside',
+  );
   assert.deepEqual(aim(frame, [2.5, 3.5, 0.5], [0, -1, -0.1]), { x: 2, y: 4, z: 0 }, 'a good way into the sill');
   const { w, d } = part('b14'),
     long = Math.max(w, d);

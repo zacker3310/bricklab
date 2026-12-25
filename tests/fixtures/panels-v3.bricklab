@@ -1,0 +1,97 @@
+{
+  "format": "bricklab",
+  "version": 3,
+  "name": "Low walls",
+  "bricks": [
+    {
+      "id": "wall-01",
+      "part": "b14",
+      "x": -4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "wall-02",
+      "part": "b12",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "wall-03",
+      "part": "b12",
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "panel-01",
+      "part": "pn14",
+      "x": -4,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#397bd6"
+    },
+    {
+      "id": "panel-02",
+      "part": "pn12",
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "panel-03",
+      "part": "pn122",
+      "x": 2,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#65a45b"
+    },
+    {
+      "id": "cap-01",
+      "part": "p12",
+      "x": 2,
+      "y": 9,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3"
+    },
+    {
+      "id": "panel-04",
+      "part": "pn14",
+      "x": -4,
+      "y": 0,
+      "z": 4,
+      "r": 2,
+      "color": "#ac83d0"
+    },
+    {
+      "id": "panel-05",
+      "part": "pn122",
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "r": 3,
+      "color": "#f4c747"
+    },
+    {
+      "id": "rest-01",
+      "part": "b12",
+      "x": -4,
+      "y": 6,
+      "z": 0,
+      "r": 0,
+      "color": "#29333d"
+    }
+  ]
+}

@@ -54,6 +54,7 @@ export const LATER = [
     pieces: 10,
     parts: ['a14', 'a16', 'a142', 'a162'],
   },
+  { file: 'panels-v3.bricklab', version: 3, name: 'Low walls', pieces: 10, parts: ['pn12', 'pn14', 'pn122'] },
 ];
 
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.

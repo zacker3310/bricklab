@@ -77,53 +77,6 @@ export const ROWS = [
     bot: [2, 2, 1, 1],
   },
 
-  // Panels: a floor and a thin wall at z-. The wall takes the half of the cells it stands in and leaves the other half
-  // open above the floor. The tall one has studs, so it has a ceiling to carry them.
-  {
-    id: 'pn12',
-    name: '1 × 2 × 1, panel',
-    full: 'Panel 1 × 2 × 1',
-    group: 'Walls',
-    w: 2,
-    d: 1,
-    h: 3,
-    since: 3,
-    panel: true,
-    words: 'thin',
-    front: true,
-    vol: [7, 7, 7, 7, 1, 1, 1, 1],
-    top: [0, 0],
-  },
-  {
-    id: 'pn14',
-    name: '1 × 4 × 1, panel',
-    full: 'Panel 1 × 4 × 1',
-    group: 'Walls',
-    w: 4,
-    d: 1,
-    h: 3,
-    since: 3,
-    panel: true,
-    words: 'thin',
-    front: true,
-    vol: [7, 7, 7, 7, 7, 7, 7, 7, 1, 1, 1, 1, 1, 1, 1, 1],
-    top: [0, 0, 0, 0],
-  },
-  {
-    id: 'pn122',
-    name: '1 × 2 × 2, panel',
-    full: 'Panel 1 × 2 × 2',
-    group: 'Walls',
-    w: 2,
-    d: 1,
-    h: 6,
-    since: 3,
-    panel: true,
-    words: 'thin',
-    front: true,
-    vol: [63, 63, 63, 63, 33, 33, 33, 33],
-  },
-
   // Frames: a post at each end, a sill or a threshold one plate high and a lintel. The two that take a pane or a leaf have
   // posts half a stud thick, given by the half cell. A pane or a leaf has the box of its frame, so it goes in where the
   // frame stands. It claims what the frame leaves free, between the posts, and its groove holds it on the rail.
