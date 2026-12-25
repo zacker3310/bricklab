@@ -33,7 +33,7 @@ npm run test:e2e
 
 `npm run check` lints (names used but never imported, unused variables, writes to imports or constants), checks the format (`npm run format` writes it) and runs the tools' own tests. It needs the dev dependencies, so it is not part of `npm test`.
 
-`npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
+`npm run test:e2e -- --project=desktop e2e/build.spec.js` runs one file. The projects are `desktop` (1440 × 900), `phone-portrait` (390 × 844) and `phone-landscape` (844 × 390, both with touch). The run starts its own server on port 4173 and stops if something is already there; `E2E_PORT=4180` picks another port. `BASE_URL=https://host/studio/ npm run test:e2e -- --grep @smoke` runs the smoke test against a deployed studio. `npm run perf` measures frame time, edit latency and memory at 200 and 2,000 pieces on both renderers and prints a table; `e2e/perf/README.md` says what each number means.
 
 ## Repository layout
 
@@ -53,6 +53,7 @@ npm run test:e2e
 - `dist/src/connect.js`: typed connectors and the connection graph.
 - `dist/src/snap.js`: the placement solver, which ranks nearby spots by distance and connection and explains its choice.
 - `dist/src/check.js`, `dist/src/bom.js`, `dist/src/steps.js`: build diagnostics, the parts list and support-ordered instruction steps. `checker.js` and `check-worker.js` run the diagnostics in a worker after an edit.
+- `dist/src/ldraw.js` and `dist/src/gltf.js`: a build as an LDraw file and back, with a report of what an import left out and why, and a build as binary glTF. Nothing in the studio uses them yet.
 - `dist/src/commands.js`: the command palette and the HTML number inputs.
 - `dist/src/scene.js`: WebGPU renderer with Three.js automatic WebGL 2 fallback (and a report to `main.js` when WebGPU fails mid-session), geometry caches, instanced part batches, lighting, camera, raycasting and placement feedback.
 - `dist/src/hud.js`: the HUD: which layout a window gets, hit zones, hover, press and keyboard focus. It produces a display list and draws nothing itself.
@@ -200,5 +201,7 @@ Issues and pull requests are welcome. Keep the studio dependency-free and build-
 ## License
 
 [MIT](LICENSE). Three.js is included under its own MIT license in `dist/vendor/THREE-LICENSE.txt`.
+
+The tables in `dist/src/ldraw.js` name files of the [LDraw.org Parts Library](https://library.ldraw.org) (release 2026-11, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and give the codes and values of its colours, from `LDConfig.ldr` by LDraw.org. They were rearranged into tables; no part file or part geometry is included. LDraw™ is a trademark owned and licensed by the Estate of James Jessiman, which does not endorse Bricklab.
 
 Bricklab is an independent fan project and isn't affiliated with any toy brick maker.

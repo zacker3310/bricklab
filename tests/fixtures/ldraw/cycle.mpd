@@ -1,0 +1,14 @@
+0 FILE main.ldr
+0 A chain three files long that comes back to itself
+1 14 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 12 20 0 0 1 0 0 0 1 0 0 0 1 one.ldr
+0 FILE one.ldr
+1 16 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 16 20 0 0 1 0 0 0 1 0 0 0 1 two.ldr
+0 FILE two.ldr
+1 16 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 16 20 0 0 1 0 0 0 1 0 0 0 1 three.ldr
+0 FILE three.ldr
+1 16 10 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 16 20 0 0 1 0 0 0 1 0 0 0 1 one.ldr
+1 16 20 0 0 1 0 0 0 1 0 0 0 1 three.ldr
