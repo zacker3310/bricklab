@@ -1,15 +1,21 @@
 name: CI
 
+# On every pull request. Not again on main: a merge is refused unless the branch holds everything on main, so main gets
+# the tree that was tested here. By hand, with an address, the browser tests drive the studio that is deployed there:
+#   gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: The studio to test, ending in /studio/. Empty tests the branch itself.
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -50,6 +56,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001 --ipc=host
+    env:
+      BASE_URL: ${{ inputs.address }}
     strategy:
       fail-fast: false
       matrix:

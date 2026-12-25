@@ -19,7 +19,7 @@ Last updated: 2026-12-24
   no difference caused by the split in over 4,000 comparison points on desktop, both phones, WebGL and WebGPU.
 
 ## In flight
-State at 19:15 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 22:50 on 2026-12-24, oldest entries first. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. The main checkout sits on a local branch `integrator` (main plus this file's
 latest text); each landing branch takes this file from it when its pull request is opened.
 
@@ -163,6 +163,17 @@ latest text); each landing branch takes this file from it when its pull request 
   as the screen, dock at full size) goes into `e2e/phone.spec.js`.
 - Lane C's second reviewer: 30 of 30 replanted breaks caught, 21 new ones of its own got through; fixer at work since
   22:24. Lane cad-18b still building; cad-21 and cad-22 are with their reviewers.
+- **PR #14 merged and live** (`e6871d4`, 0.12.10, 22:46): cad-10. All 25 checks green, main equals the tested tree, 67
+  files served, production smoke passed. **cad-30 goes up next**, then cad-18a (0.12.11) once its recheck is back.
+- **cad-26 is back** (`d3b7b7f`, branch `cad-26-identity`): the frozen copy of today's eight modules and the harness that
+  compares every answer with it. Its reviewer got 81 changes past it; 70 are caught now, 11 change no answer. 342 unit
+  tests, full comparison 106 s. To land: cut the frozen copy again from current main (`node tools/oracle.mjs cut`), name
+  the new files in `docs/ENGINEERING.md`, merge its step in `ci.yml` with cad-30's.
+- **cad-15 (picking) starts 22:50**: it owns `dist/src/scene.js` from here.
+- **Slice 3's six interface steps have their specs** (`.claude/design/s3-*-spec.md`), in a new order: catalog, search,
+  recent and starred beside the model steps; then colours, then finishes, then half-stud positions. The twelve new
+  colours were tried on real bricks and four of them changed: Rust could not be told from Cherry.
+- 35 worktrees of merged steps were removed (each clean, its commits on a branch, nothing running in it).
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
