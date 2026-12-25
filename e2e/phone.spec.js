@@ -270,8 +270,8 @@ test.describe('layout', () => {
       [844, 390, 'rail'],
       [759, 900, 'dock'],
       [760, 900, 'desktop'],
-      [1200, 519, 'rail'],
-      [1200, 520, 'desktop'],
+      [1200, 559, 'rail'],
+      [1200, 560, 'desktop'],
       [820, 1180, 'desktop'],
       [1024, 768, 'desktop'],
     ]) {
@@ -790,7 +790,9 @@ test.describe('catalog sheet', () => {
       'sheet:close',
       'sheet:panel',
       'sheet:handle',
-      ...GROUPS.map((group) => `category:${group}`),
+      'pieces',
+      'star',
+      ...[...GROUPS, 'Recent', 'Starred'].map((group) => `category:${group}`),
       ...CATALOG.Bricks.map((part) => `part:${part}`),
       ...COLORS.map((color) => `color:${color}`),
     ]);

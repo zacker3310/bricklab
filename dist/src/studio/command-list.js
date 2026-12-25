@@ -2,9 +2,11 @@
 import { shortcut } from '../commands.js';
 
 // The list is computed, and a studio module only declares, so the entry builds it by calling defineCommands(). It has
-// no value until then. One command is there only while there is something for it to download, so the list is built again
-// when the studio keeps a text it could not open.
+// no value until then. One command is there only while there is something for it to download, and one is named
+// after what it would do now, so the list is built again when the studio keeps a text it could not open and whenever the
+// palette opens.
 import { keptText } from './persist.js';
+import { state } from './stage.js';
 
 export let COMMANDS;
 export function defineCommands() {
@@ -40,6 +42,10 @@ export function defineCommands() {
     ['edit:lasso', 'Select by drawing a loop', 'J', 'lasso'],
     ['edit:pivot', 'Set or clear the pivot', 'N', 'turn centre'],
     ['edit:pivot:at', 'Type the pivot…', '', 'turn centre x z'],
+    ['pieces', 'Search pieces…', '/', 'find catalog brick'],
+    ['catalog:recent', 'Recent pieces', '', 'last used placed'],
+    ['catalog:starred', 'Starred pieces', '', 'favourites'],
+    ['star', `${state.starred.includes(state.part) ? 'Unstar' : 'Star'} this piece`, '', 'favourite'],
     ['aim:next', 'Next spot for the piece in hand', 'Tab', 'cycle alternative'],
     ['design', 'Parameters and patterns', '', 'design parametric linked feature history timeline'],
     ['check', 'Check the build', '', 'validate diagnostics floating weak'],

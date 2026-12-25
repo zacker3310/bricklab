@@ -8,6 +8,7 @@ import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
 import { withFallen } from './transform.js';
+import { used } from './catalog-actions.js';
 
 // The piece wheel. It opens on a piece and follows it on screen; `flick` is the press point when it was opened by
 // pressing on the piece, so dragging from there toward a slot and letting go picks that slot.
@@ -98,6 +99,7 @@ export function useSlot(slotId, id, keep = false) {
     state.color = b.color;
     state.rotation = b.r;
     state.category = part(b.part).group;
+    state.leaf = null;
     state.tool = 'build';
     // Sticky modes work with Select in hand, so none outlasts the switch to Build, and Use has none of its own.
     stopSticky();
@@ -121,6 +123,7 @@ export function paintFromWheel(color, keep) {
     return;
   }
   state.color = color;
+  used({ colour: color });
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };
@@ -135,6 +138,9 @@ export function applySticky(id) {
   if (st.id === 'paint') {
     const err = model.update(id, { color: st.color });
     if (err) toast(err);
-    else clickSound();
+    else {
+      used({ colour: st.color });
+      clickSound();
+    }
   } else useSlot(st.id, id);
 }

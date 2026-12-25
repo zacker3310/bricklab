@@ -112,7 +112,7 @@ export function modal(type) {
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
       ['Quick views', 'F reset view · T top view · X X-ray · Esc cancel'],
       ['Precise moves', 'W for Move: handles, arrows or typed values · N sets the turning point'],
-      ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
+      ['Measure and search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
       ['Keep your work', 'Autosave is local to this browser and device'],
     ];
     const twoCols = h < 620,

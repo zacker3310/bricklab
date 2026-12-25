@@ -28,6 +28,18 @@ export function focusOn(id) {
   focused = hud.zones[hud.focus];
   hud.dirty = true;
 }
+const ONCE = new Set(['pieces', 'star']);
+// The control that was just pressed keeps the focus where the press put others before it in the list or took them away,
+// as turning a page of the catalog does. It may be off now, as More is on the last page.
+function follow(id) {
+  if (hud.focus < 0) return;
+  hud.draw();
+  const at = hud.zones.findIndex((zone) => zone.id === id);
+  if (at < 0) return;
+  hud.focus = at;
+  focused = hud.zones[at];
+  hud.dirty = true;
+}
 function dropStaleFocus() {
   if (hud.focus < 0) return;
   // Lays out any pending change first, as a click does.
@@ -114,7 +126,9 @@ export function bindKeyboard() {
     if ((e.key === 'Enter' || e.key === ' ') && hud.focus >= 0) {
       e.preventDefault();
       const z = hud.zones[hud.focus];
-      if (z && !z.disabled) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
+      // A key held down does not go on opening the search or turning the star on and off.
+      if (z && !z.disabled && !(e.repeat && ONCE.has(z.id))) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
+      follow(z?.id);
       dropStaleFocus();
       return;
     }
@@ -240,6 +254,12 @@ export function bindKeyboard() {
         useSlot(SLOTS[w.hi].id, w.id, e.shiftKey);
         return;
       }
+    }
+    // By the sign and not by its place: some keyboards need Shift and a digit for it, and those digits pick from the wheel.
+    if (e.key === '/' && !w && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      action('pieces');
+      return;
     }
     const slotKey = SLOTS.find((s) => s.key === key)?.id || (key === 'delete' || key === 'backspace' ? 'delete' : null);
     if (w && slotKey) {
