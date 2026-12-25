@@ -123,7 +123,10 @@ test('the parts of a step are counted by part and colour, in the order they come
 // tests/steps-growth.test.js counts how often everything in steps.js runs and wants the same count every time. A short
 // function that is called once a step drops out of that count when the engine builds it into its caller, at a moment
 // that changes from run to run. So making the steps does not go through tally.
-test('making the automatic steps does not call the function that counts parts for others', () => {
+//
+// V8 puts exact counters into a function when it first compiles it, and only while it is told to count. The functions of
+// steps.js have run already by now, so the counting is done in a copy of the module that is loaded after it is turned on.
+test('making the automatic steps does not call the function that counts parts for others', async () => {
   const session = new Session();
   session.connect();
   const ask = (command, params) => {
@@ -137,21 +140,24 @@ test('making the automatic steps does not call the function that counts parts fo
   };
   ask('enable');
   ask('startPreciseCoverage', { callCount: true, detailed: true });
-  const STEPS = new URL('../dist/src/steps.js', import.meta.url).href,
+  const STEPS = new URL('../dist/src/steps.js?counted', import.meta.url).href,
     calls = (work) => {
       ask('takePreciseCoverage');
       work();
       const script = ask('takePreciseCoverage').result.find((s) => s.url === STEPS);
-      return script?.functions.find((f) => f.functionName === 'tally')?.ranges[0].count ?? 0;
+      const found = script.functions.find((f) => f.functionName === 'tally');
+      if (found) assert.ok(found.isBlockCoverage, 'counted by its own counters');
+      return found?.ranges[0].count ?? 0;
     };
   try {
+    const counted = await import(STEPS);
     assert.equal(
-      calls(() => tally(TOWER)),
+      calls(() => counted.tally(TOWER)),
       1,
       'a call is seen',
     );
     assert.equal(
-      calls(() => buildSteps(TOWER)),
+      calls(() => counted.buildSteps(TOWER)),
       0,
     );
   } finally {
