@@ -1,11 +1,12 @@
 // The file format's contract. tests/fixtures/ holds project files as Bricklab 0.12.0 wrote them, plus files it refuses.
 // Whatever the format becomes, these keep opening exactly as written and saving back unchanged, and the refused ones
-// stay refused. e2e/files.spec.js puts the same files through the browser.
+// stay refused. e2e/files.spec.js puts the same files through the browser. The folder also holds the starter builds as
+// 0.12.0 makes them, which e2e/starters.spec.js expects on the plate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { COLORS, Model, part, validateProject } from '../dist/src/model.js';
-import { LANDS_AT, REFUSED, VALID, dataOf, textOf } from './fixtures/index.js';
+import { COLORS, Model, part, starter, validateProject } from '../dist/src/model.js';
+import { LANDS_AT, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
 
 // The files were saved by a workshop with gravity off, which is how the studio starts, and that is how they are opened
 // here unless a test says otherwise.
@@ -144,6 +145,19 @@ test('the unknown field in unknown-field-v1 comes through an edit, an undo and a
   assert.deepEqual(model.serialize(), data);
 });
 
+test('the unknown field on one piece of unknown-piece-field-v1 stays on it through a move, an undo and a save', () => {
+  const data = dataOf('unknown-piece-field-v1.bricklab');
+  const [marked, plain] = data.bricks;
+  assert.deepEqual(marked.thirdParty, { tool: 'fixture', mark: 'kept as written' });
+  assert.equal('thirdParty' in plain, false);
+  const model = open(data);
+  // Turned and set down somewhere else, the piece is written afresh and still carries its field.
+  assert.equal(model.update(marked.id, { x: 6, y: 0, z: -1, r: 1 }), null);
+  assert.deepEqual(model.serialize().bricks, [{ ...marked, x: 6, r: 1 }, plain]);
+  model.undo();
+  assert.deepEqual(model.serialize(), data);
+});
+
 test('every file but floating-v1 stands on the plate, so a workshop with gravity on opens it just the same', () => {
   const standing = VALID.filter(({ file }) => file !== 'floating-v1.bricklab');
   assert.equal(standing.length, VALID.length - 1);
@@ -175,6 +189,14 @@ test('refused-not-json.bricklab is cut off part way through, so it is not JSON a
   assert.throws(() => JSON.parse(textOf('refused-not-json.bricklab')), SyntaxError);
 });
 
+test('refused-too-many.bricklab is refused for its count alone: with one piece fewer it opens', () => {
+  const data = dataOf('refused-too-many.bricklab');
+  assert.equal(data.bricks.length, 2001);
+  const full = { ...data, bricks: data.bricks.slice(0, 2000) };
+  assert.equal(open(full).bricks.length, 2000);
+  assert.deepEqual(open(full).serialize(), full);
+});
+
 for (const { file, what, why } of REFUSED.filter((entry) => entry.why !== null)) {
   test(`${file}: ${what} is refused, and the open build and its history stay as they were`, () => {
     const data = dataOf(file);
@@ -197,3 +219,16 @@ for (const { file, what, why } of REFUSED.filter((entry) => entry.why !== null))
     assert.equal(model.bricks.length, 2);
   });
 }
+
+test('the starter builds are still the ones frozen in starters.json, piece for piece', () => {
+  const shape = ({ part, x, y, z, r, color }) => ({ part, x, y, z, r, color });
+  assert.deepEqual(
+    Object.entries(STARTERS).map(([id, pieces]) => [id, pieces.length]),
+    [
+      ['blank', 0],
+      ['studio', 157],
+      ['tower', 109],
+    ],
+  );
+  for (const [id, pieces] of Object.entries(STARTERS)) assert.deepEqual(starter(id).bricks.map(shape), pieces, id);
+});

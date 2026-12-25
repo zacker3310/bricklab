@@ -1,0 +1,29 @@
+{
+  "format": "bricklab",
+  "version": 1,
+  "name": "Unknown piece field",
+  "bricks": [
+    {
+      "id": "marked-01",
+      "part": "b24",
+      "x": -2,
+      "y": 0,
+      "z": -1,
+      "r": 0,
+      "color": "#2895a6",
+      "thirdParty": {
+        "tool": "fixture",
+        "mark": "kept as written"
+      }
+    },
+    {
+      "id": "plain-01",
+      "part": "b22",
+      "x": -2,
+      "y": 3,
+      "z": -1,
+      "r": 0,
+      "color": "#eee7d3"
+    }
+  ]
+}

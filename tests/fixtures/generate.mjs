@@ -4,13 +4,19 @@
 //
 // The files hold what the model of Bricklab 0.12.0 saves, with the keys of each piece put in one tidy order, and they
 // are frozen. They stand for files people already have on disk, so every later studio has to keep opening them
-// (tests/fixtures.test.js and e2e/files.spec.js check that). A file that is already here is never rewritten: this
-// script only reports whether today's model would still write the same thing. To add a fixture, add it below and to
-// index.js, then run the script. Never regenerate one to make a test pass.
+// (tests/fixtures.test.js and e2e/files.spec.js check that). starters.json holds the starter builds the same way: what
+// 0.12.0 puts on the plate, frozen. A file that is already here is never rewritten: this script only reports whether
+// today's model would still write the same thing. To add a fixture, add it below and to index.js, then run the script.
+// Never regenerate one to make a test pass.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { COLORS, Model, validateProject } from '../../dist/src/model.js';
+import { COLORS, Model, starter, validateProject } from '../../dist/src/model.js';
 
 const colour = Object.fromEntries(COLORS.map(([name, hex]) => [name.toLowerCase(), hex]));
+
+// The starter builds under My builds: every piece of each, in the order the model adds them and without its id, which
+// is new every time. They are worked out here, before the model's ids are taken in hand below.
+const shapeOf = ({ part, x, y, z, r, color }) => ({ part, x, y, z, r, color });
+const starters = Object.fromEntries(['blank', 'studio', 'tower'].map((id) => [id, starter(id).bricks.map(shapeOf)]));
 
 // The model names new pieces, groups and patterns with crypto.randomUUID. Here each one is handed its name instead.
 const names = [];
@@ -39,9 +45,13 @@ function group(model, id, name, ids) {
   refuse(model.group(ids, name));
 }
 
-// Pieces as a file lists them: the id first, then shape and place, then what the piece belongs to.
+// Pieces as a file lists them: the id first, then shape and place, then what the piece belongs to, then anything the
+// studio does not know, in the order it came.
 const KEYS = ['id', 'part', 'x', 'y', 'z', 'r', 'color', 'assembly', 'feature'];
-const tidy = (brick) => Object.fromEntries(KEYS.filter((key) => key in brick).map((key) => [key, brick[key]]));
+const tidy = (brick) => {
+  const keys = [...KEYS.filter((key) => key in brick), ...Object.keys(brick).filter((key) => !KEYS.includes(key))];
+  return Object.fromEntries(keys.map((key) => [key, brick[key]]));
+};
 const saved = (model, extra = {}) => {
   const out = { ...model.serialize(), ...extra };
   return { ...out, bricks: out.bricks.map(tidy) };
@@ -120,6 +130,17 @@ function unknownField() {
   return saved(m, { thirdParty: { tool: 'fixture', tags: ['kept', 'as', 'written'], nested: { count: 3, on: true } } });
 }
 
+// Version 1 with a field this studio has never heard of on one of its pieces. Like a field on the build itself, it
+// has to come back out of every save untouched, and on the piece it was on.
+function unknownPieceField() {
+  const m = workshop('Unknown piece field');
+  put(m, 'marked-01', 'b24', -2, 0, -1, 0, colour.ocean);
+  put(m, 'plain-01', 'b22', -2, 3, -1, 0, colour.cream);
+  const out = saved(m);
+  const [marked, plain] = out.bricks;
+  return { ...out, bricks: [{ ...marked, thirdParty: { tool: 'fixture', mark: 'kept as written' } }, plain] };
+}
+
 // Version 1 with pieces in mid-air, which a workshop with gravity off allows. They are part of the file as written; a
 // workshop with gravity on lets them land instead of refusing the file.
 function floating() {
@@ -130,6 +151,19 @@ function floating() {
   return saved(m);
 }
 
+// One-stud bricks, each sound and on a stud of its own: they fill the plate a layer at a time. The model stops adding
+// at 2,000 pieces, so a file with more than that has to be written out by hand.
+const crowd = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `crowd-${String(i + 1).padStart(4, '0')}`,
+    part: 'b11',
+    x: (i % 32) - 16,
+    y: 3 * Math.floor(i / 1024),
+    z: (Math.floor(i / 32) % 32) - 16,
+    r: 0,
+    color: colour.sunflower,
+  }));
+
 // Files that have to be refused. Each one is a small sound project broken in exactly one way.
 function refused() {
   const m = workshop('Refused');
@@ -138,6 +172,13 @@ function refused() {
   const sound = saved(m);
   const [first, second] = sound.bricks;
   const row = { id: 'row', name: 'Row', sources: ['gone-01'], count: '3', x: '4', y: '0', z: '0' };
+  // Both pieces in one group, which is sound. One file then has a piece in a group that is not there, the other has the
+  // group itself inside one that is not there.
+  const wall = { id: 'wall', name: 'Wall' };
+  const walled = { ...sound, version: 2, bricks: [first, second].map((b) => ({ ...b, assembly: wall.id })) };
+  opens({ ...walled, assemblies: [wall] });
+  // As many pieces as a build may hold still open. One more is one too many.
+  validateProject({ ...sound, bricks: crowd(2000) }, { gravity: false });
   return {
     'refused-not-json.bricklab': JSON.stringify(sound, null, 2).slice(0, 180),
     'refused-wrong-format.bricklab': { ...sound, format: 'brickworks' },
@@ -146,31 +187,56 @@ function refused() {
     'refused-overlap.bricklab': { ...sound, bricks: [first, { ...second, x: 2, y: 0 }] },
     'refused-off-plate.bricklab': { ...sound, bricks: [first, { ...second, x: 14, y: 0 }] },
     'refused-missing-source.bricklab': { ...sound, version: 2, features: [row] },
+    'refused-missing-group.bricklab': {
+      ...walled,
+      bricks: [walled.bricks[0], { ...walled.bricks[1], assembly: 'gone' }],
+      assemblies: [wall],
+    },
+    'refused-orphan-group.bricklab': { ...walled, assemblies: [{ ...wall, parent: 'gone' }] },
+    'refused-too-many.bricklab': { ...sound, bricks: crowd(2001) },
   };
 }
 
-const opens = (data) => {
+function opens(data) {
   const model = new Model({ gravity: false });
   model.replace(data);
   if (JSON.stringify(saved(model)) !== JSON.stringify(data)) {
     throw new Error(`${data.name} does not save back unchanged`);
   }
   return data;
+}
+
+// The studio's own Download project writes JSON indented by two spaces, with no newline at the end.
+const asDownloaded = (content) => JSON.stringify(content, null, 2);
+// The two long lists are written a piece to a line instead. The studio's way, 2,001 pieces would run to 18,000 lines.
+const lines = (pieces, write) => pieces.map((piece) => '    ' + write(piece)).join(',\n');
+const crowded = ({ bricks, ...rest }) =>
+  asDownloaded({ ...rest, bricks: [] }).replace('"bricks": []', `"bricks": [\n${lines(bricks, JSON.stringify)}\n  ]`);
+// starters.json is no project file but a JSON file of the repository, so it is spaced the way Prettier spaces JSON.
+const spaced = (piece) => {
+  const fields = Object.entries(piece).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+  return `{ ${fields.join(', ')} }`;
 };
+const listed = (builds) => {
+  const build = ([id, pieces]) => `  "${id}": ` + (pieces.length ? `[\n${lines(pieces, spaced)}\n  ]` : '[]');
+  return `{\n${Object.entries(builds).map(build).join(',\n')}\n}\n`;
+};
+const LAYOUT = { 'refused-too-many.bricklab': crowded, 'starters.json': listed };
 
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
   'pattern-v2.bricklab': opens(pattern()),
   'unknown-field-v1.bricklab': opens(unknownField()),
+  'unknown-piece-field-v1.bricklab': opens(unknownPieceField()),
   'floating-v1.bricklab': opens(floating()),
   ...refused(),
+  'starters.json': starters,
 };
 
 for (const [name, content] of Object.entries(files)) {
   const path = new URL(name, import.meta.url);
-  // The studio's own Download project writes JSON indented by two spaces, with no newline at the end.
-  const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+  const text = typeof content === 'string' ? content : (LAYOUT[name] || asDownloaded)(content);
   if (typeof content !== 'string' && name.startsWith('refused-')) {
     let why = null;
     try {

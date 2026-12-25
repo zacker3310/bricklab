@@ -11,6 +11,7 @@ export const VALID = [
   { file: 'assemblies-v2.bricklab', version: 2, name: 'Nested groups', pieces: 9 },
   { file: 'pattern-v2.bricklab', version: 2, name: 'Parametric fence', pieces: 12 },
   { file: 'unknown-field-v1.bricklab', version: 1, name: 'Unknown field', pieces: 3 },
+  { file: 'unknown-piece-field-v1.bricklab', version: 1, name: 'Unknown piece field', pieces: 2 },
   { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
 ];
 
@@ -43,8 +44,27 @@ export const REFUSED = [
     what: 'a file whose pattern names a piece that is not there',
     why: 'A pattern refers to a source piece that is missing',
   },
+  {
+    file: 'refused-missing-group.bricklab',
+    what: 'a file with a piece in a group that is not there',
+    why: 'A piece refers to an assembly that is missing',
+  },
+  {
+    file: 'refused-orphan-group.bricklab',
+    what: 'a file with a group inside a group that is not there',
+    why: 'An assembly refers to a parent that is missing',
+  },
+  {
+    file: 'refused-too-many.bricklab',
+    what: 'a file with one piece more than a build may hold',
+    why: 'This is not a supported Bricklab project',
+  },
 ];
 
 export const pathOf = (file) => fileURLToPath(new URL(file, import.meta.url));
 export const textOf = (file) => readFileSync(pathOf(file), 'utf8');
 export const dataOf = (file) => JSON.parse(textOf(file));
+
+// The starter builds under My builds as Bricklab 0.12.0 makes them: every piece of each, in the order the model adds
+// them and without its id. A starter that changes is a decision, and this file is where it gets written down.
+export const STARTERS = dataOf('starters.json');

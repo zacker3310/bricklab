@@ -1,7 +1,6 @@
 // Starting points under My builds: the three starters and the marquee build. Each one replaces the build as a single
 // step that Undo takes back, and a marquee build that cannot be fetched leaves the build alone.
 import { readFileSync } from 'node:fs';
-import { starter } from '../dist/src/model.js';
 import { COLOR, shape } from './support/studio.js';
 import {
   test,
@@ -11,10 +10,12 @@ import {
   kept,
   view,
   openMyBuilds,
+  brickAt,
   placeBrick,
+  copyInHand,
   buildWithHistory,
 } from './support/files.js';
-import { dataOf, textOf } from '../tests/fixtures/index.js';
+import { STARTERS as PIECES_OF, dataOf, textOf } from '../tests/fixtures/index.js';
 
 // What each starter is: its card under My builds, the name it gives the build, how many pieces of each colour it has
 // and what the studio says once it is open.
@@ -71,9 +72,10 @@ for (const { id, title, name, pieces, colours, toast } of STARTERS) {
   test(`${title} opens from My builds in place of the build, and Undo brings the old build back`, async ({
     studio,
   }) => {
-    // The model says where every piece of the starter goes. Its ids are new every time, so pieces are compared
-    // without them.
-    const starts = starter(id).bricks.map(shape);
+    // Where every piece of the starter goes is written down in tests/fixtures/starters.json, as Bricklab 0.12.0 built
+    // it. Asking the studio's own model instead would agree with whatever the model does. The ids are new every time,
+    // so pieces are compared without them.
+    const starts = PIECES_OF[id];
 
     // The build it replaces has parameters and linked patterns of its own. None of them may outlive it, and all of
     // them have to come back with Undo.
@@ -151,6 +153,21 @@ test('the Concorde marquee build opens from My builds with its 205 pieces, and U
   expect(undone.project).toEqual(before);
 });
 
+const OPENED_OVER_A_COPY = [
+  { what: 'a starter', card: 'starter:tower', pieces: 109 },
+  { what: 'the Concorde', card: 'marquee:concorde', pieces: 205 },
+];
+for (const { what, card, pieces } of OPENED_OVER_A_COPY) {
+  test(`opening ${what} puts down a copy that was in hand`, async ({ studio }) => {
+    await studio.open();
+    await copyInHand(studio);
+    await openMyBuilds(studio);
+    await studio.click(card);
+    const loaded = await studio.until((d) => d.modal === null && d.pieces === pieces, `${what} to open`);
+    expect(loaded.carry).toBeNull();
+  });
+}
+
 const answer = (status, file) => (route) =>
   route.fulfill({ status, contentType: 'application/json', body: textOf(file) });
 // `logged` is set where the browser itself writes the failed request to the console. `said` is what the studio tells
@@ -183,22 +200,34 @@ for (const { how, respond, logged, said } of FAILURES) {
     expect(await kept(studio)).toEqual(before);
     expect(await written(studio)).not.toContain(CONCORDE_OPENED);
 
-    // The message says to try again. Once the file can be fetched, that works.
+    // The message says to try again, and My builds is still open for it. Once the file can be fetched, that works.
+    expect((await studio.diag()).modal).toBe('projects');
     await page.unroute(CONCORDE);
-    await openMyBuilds(studio);
     await studio.click('marquee:concorde');
     const loaded = await studio.until((d) => d.pieces === 205, 'the Concorde to open');
     expect(loaded.project).toEqual(concorde);
   });
 }
 
-test('closing My builds while the Concorde is still on its way leaves the build alone', async ({ studio, page }) => {
-  let arrive;
-  const held = new Promise((resolve) => (arrive = resolve));
-  await page.route(CONCORDE, async (route) => {
+// Keeps the Concorde file on its way from the server. The function it returns lets the file through, and comes back
+// once the browser has all of it and the studio has had a few frames to do what it does with it.
+async function holdConcorde(studio) {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await studio.page.route(CONCORDE, async (route) => {
     await held;
     await route.continue();
   });
+  return async () => {
+    const answered = studio.page.waitForResponse(CONCORDE);
+    release();
+    await (await answered).finished();
+    await studio.frames(5);
+  };
+}
+
+test('closing My builds while the Concorde is still on its way leaves the build alone', async ({ studio }) => {
+  const arrive = await holdConcorde(studio);
   await studio.open();
   await buildWithHistory(studio);
   const before = await kept(studio);
@@ -210,10 +239,36 @@ test('closing My builds while the Concorde is still on its way leaves the build 
   await studio.until((d) => d.modal === null, 'My builds to close');
 
   // Now the file arrives, in full, to a studio whose user has moved on.
-  const answered = page.waitForResponse(CONCORDE);
-  arrive();
-  await (await answered).finished();
-  await studio.frames(5);
+  await arrive();
   expect(await kept(studio)).toEqual(before);
   expect(await written(studio)).not.toContain(CONCORDE_OPENED);
+});
+
+test('a build changed while the Concorde is still on its way is not replaced when the file arrives', async ({
+  studio,
+}) => {
+  const arrive = await holdConcorde(studio);
+  await studio.open();
+  await buildWithHistory(studio);
+
+  await openMyBuilds(studio);
+  await studio.click('marquee:concorde');
+  await says(studio, 'Opening Concorde...');
+  // My builds stays open, and Undo from the keyboard reaches the build behind it: the first brick goes too.
+  await studio.press('ControlOrMeta+z');
+  await studio.until((d) => d.pieces === 0 && d.history.redo === 2, 'undo to take the first brick back');
+  await studio.autosaved();
+  const before = await kept(studio);
+  expect(before.project.bricks).toEqual([]);
+
+  // The file arrives, in full, for a build that is no longer the one it was asked to replace.
+  await arrive();
+  expect(await kept(studio)).toEqual(before);
+  expect(await written(studio)).not.toContain(CONCORDE_OPENED);
+
+  // Nothing of the change was lost either: Redo still brings both bricks back.
+  await studio.press('ControlOrMeta+Shift+Z');
+  await studio.press('ControlOrMeta+Shift+Z');
+  const redone = await studio.until((d) => d.history.redo === 0, 'redo to bring both bricks back');
+  expect(redone.project.bricks.map(shape)).toEqual([brickAt(0, 0), brickAt(0, 4)]);
 });

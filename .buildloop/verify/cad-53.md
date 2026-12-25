@@ -26,6 +26,33 @@ fixed-gpu  { w: 390, h: 664, scale: 1, backend: 'WebGPU' }
 
 The pictures of all three were looked at.
 
+## The offline tests at any address
+
+The whole browser suite ran on GitHub against the live 0.12.10 (run `51721021001`), the first time it was run on a
+deployed studio. Fifteen of its twenty machines passed. The other five each had one failure, all in
+`e2e/offline.spec.js` and none of them the studio's: four looked for `/src/main.js` where the studio is at `/studio/`,
+and one opened a build file as a page, which a deployed studio hands over as a download. The paths now come from the
+address, and that test opens a script instead. All six pass here and against the live studio, and with `ignoreSearch`
+taken out of `dist/sw.js` the changed test fails ("text/html" where a script should answer).
+
+## The file, starter and phone tests
+
+These tests were attacked twice while they were written on a branch of their own.
+
+- The first reviewer named twenty gaps. All were closed, 28 breaks planted in the studio were caught, and one harmless
+  change passed as it should.
+- The second reviewer planted 30 of those breaks again: 30 caught. Of 30 more of its own, 21 got past the tests. Each has
+  a test or a stronger assertion now, seen to fail under its break in the layout it applies to.
+- On that branch the audit of small controls had been loosened: a listed control could grow to 44 px and later shrink
+  back unnoticed. That was not carried over. The list is exact again in both directions: with one control planted 6 px
+  taller, and with it planted 4 px shorter, its test fails in both layouts; untouched, all 32 pass.
+
+The breaks were planted in the studio as it was before its two largest files were split, and were not planted again after
+the tests were brought over.
+
+Here, on the branch as it lands: `files`, `starters` and `offline` 61 passed; `phone` and `phone-tools` 200 passed; 585
+unit tests and 66 tests of the tools passed.
+
 ## Not checked
 
 - A real phone. Chromium's phone emulation has the same rule for pages wider than the screen, and Safari's is similar,
