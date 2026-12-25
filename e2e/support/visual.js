@@ -7,17 +7,21 @@ import { decodePng } from './files.js';
 
 export { expect };
 
-// How closely a picture must match its baseline, by the platform that draws it: bit for bit. On one machine the studio
-// draws the same picture run after run (0 pixels different in 33 captures on a Mac and in 33 in the Linux container),
-// so slack buys nothing, and the slack this file once allowed (5 grey levels a pixel and 20 pixels beyond that) let
-// through a panel 3 levels lighter, bricks 3 percent darker, a dimmer sun, a stronger grid, a redder swatch and a
-// missing bullet, full stop and letter.
+// How closely a picture must match its baseline, by the platform that draws it.
 //
-// If CI is ever seen to need slack on a platform, give it to that platform only, no more than was measured, and write
-// the measurement beside it. The words (see still) and the flat spots (see matches) are held exactly whatever is
-// allowed here; a stronger grid line is the one change of those above that only an exact comparison sees.
+// On a Mac bit for bit: the studio draws the same picture run after run (0 pixels different in 33 captures), so slack
+// buys nothing, and the slack this file once allowed (5 grey levels a pixel and 20 pixels beyond that) let through a
+// panel 3 levels lighter, bricks 3 percent darker, a dimmer sun, a stronger grid, a redder swatch and a missing bullet,
+// full stop and letter.
+//
+// CI's machines do not all have the same processor, and the software renderer rounds differently on them. Measured on
+// CI run 51693296746: the eleven pictures differ from their baselines by one level in 12 to 150 scattered pixels, along
+// edges and in letters, and by more than one level in 0 to 31. So Linux forgives one level (the largest such step, one
+// level in every channel, measures .0039 as Playwright counts it; two levels of grey measure .0076) and 40 pixels beyond
+// that. The words (see still) are held exactly there too, and the flat spots (see matches) to one level.
 const EXACT = { threshold: 0, maxDiffPixels: 0 };
-const MATCH = { darwin: EXACT, linux: EXACT };
+const MATCH = { darwin: EXACT, linux: { threshold: 0.004, maxDiffPixels: 40 } };
+const LEVELS = { darwin: 0, linux: 1 };
 
 // Where the studio puts the camera for its named views. Mirrors home() in dist/src/scene.js.
 export const VIEW = {
@@ -152,10 +156,10 @@ export const swatches = (d) =>
     .map((zone) => spot(`the swatch ${zone.id.slice(6)}`, zone.x + zone.w / 2, zone.y + zone.h / 2));
 
 // Compares the screen with the picture kept under `name`, then holds each of the `flat` spots to that picture exactly:
-// the nine pixels around the spot must be the nine of the baseline, to the last level. The comparison above already
-// asks for that everywhere, so this adds nothing until a platform is given slack in MATCH; from then on it is what
-// still sees a colour that moved by less than the slack. A spot is refused if the baseline is not flat there, because
-// an edge or a letter is where two machines may differ honestly.
+// the nine pixels around the spot must be the nine of the baseline, to the last level on a Mac and to one on Linux. On
+// Linux, where the comparison above forgives a few pixels, this is what still sees a small spot change its colour. A
+// spot is refused if the baseline is not flat there, because an edge or a letter is where two machines may differ
+// honestly.
 export async function matches(studio, name, flat) {
   const { page } = studio;
   await expect(page).toHaveScreenshot(name, MATCH[process.platform] ?? EXACT);
@@ -168,6 +172,9 @@ export async function matches(studio, name, flat) {
     const spread = Math.max(...[0, 1, 2].map((channel) => Math.max(...levels(channel)) - Math.min(...levels(channel))));
     const where = `${what} at ${x}, ${y}`;
     expect(spread, `how far the baseline's colours differ around ${where}: not a flat spot`).toBeLessThanOrEqual(FLAT);
-    expect(is, `the colour of ${where}`).toEqual(was);
+    const off = Math.max(...is.flatMap((pixel, i) => pixel.map((level, channel) => Math.abs(level - was[i][channel]))));
+    expect(off, `how many levels the colour of ${where} is off: ${is} for ${was}`).toBeLessThanOrEqual(
+      LEVELS[process.platform] ?? 0,
+    );
   }
 }

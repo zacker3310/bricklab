@@ -78,5 +78,25 @@ Run on this branch, macOS, Chromium 161: the 17 picture and offline tests on all
 checks and the WebGL 2 measurement at 200 pieces pass (load average about 40, so its figures are not kept); 229 unit
 tests; `npm run check` clean. `dist/` is untouched.
 
-Not checked: the pictures on Linux before CI ran them; the harness against a deployed studio; WebGPU and 2,000 pieces
+**The first CI run failed all eleven pictures** (run 51693296746): CI's machines do not all have the same processor, and
+the software renderer rounds differently on them. Measured: one level in 12 to 150 pixels a picture, more than one level
+in 0 to 31. The 31 are in the Sunshine picture, most along one roof edge and the rest mainly on the plate's rim; the
+largest is 41 levels. Linux now forgives one level and 40 pixels beyond it; a Mac still forgives nothing. With Linux's
+allowance switched on, on a Mac against the Mac baselines, the untouched studio passes 11 of 11 and each of the nine
+picture mistakes planted is still caught:
+
+| Planted | Pictures that fail, of 11 |
+| --- | --- |
+| panel 3 levels lighter | 4 |
+| status bullet gone | 5 |
+| bricks 3 percent darker | 3 |
+| full stop gone from My builds | 1 |
+| sun 2.5 percent dimmer | 6 |
+| grid stronger | 6 |
+| bricks rougher (.3 to .4) | 2 |
+| leaf colour, 5 levels of red | 7 |
+| phone subtitle, one letter | 2 |
+
+Not checked: those mistakes on Linux itself; a third kind of processor, which could need more than was measured here
+(raise it only by a new measurement); the harness against a deployed studio; WebGPU and 2,000 pieces
 on this branch, which the 0.12.0 record will exercise. The record is taken with this harness on 0.12.0's own files.
