@@ -2,7 +2,7 @@
 // verbs that change the selection itself or what is hidden.
 import { COPY_LOCKED, lockedIds } from '../model.js';
 import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
-import { connectedTo } from '../connect.js';
+import { joinedTo } from '../outline.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
@@ -216,7 +216,7 @@ export function transformAction(how) {
     const on = new Set(state.sel);
     setSel(model.bricks.filter((o) => !on.has(o.id) && !state.visOff.has(o.id)).map((o) => o.id));
   } else if (verb === 'connected') {
-    if (need()) setSel(state.sel.flatMap((id) => [...connectedTo(id, model.bricks)]));
+    if (need()) setSel(joinedTo(model.bricks, state.sel));
   } else if (verb === 'samepart') {
     const parts = new Set((need() || []).map((o) => o.part));
     setSel(model.bricks.filter((o) => parts.has(o.part) && !state.visOff.has(o.id)).map((o) => o.id));

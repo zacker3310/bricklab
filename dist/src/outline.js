@@ -2,6 +2,7 @@
 // selection stands for when it is moved to another group or its group is dissolved, new names, and which rows of a long
 // list are in sight. The rows themselves come from tree() in cad.js. `doc` is a Model, or anything with its lists.
 import { COPY_LOCKED } from './model.js';
+import { components } from './connect.js';
 import { buildName } from './shelf.js';
 
 // The topmost group over each group, by id. Parents that form a loop, which a file cannot hold, count as one group.
@@ -40,6 +41,15 @@ export function withGroups(bricks, assemblies, ids) {
       for (const o of inside.get(group)) out.add(o);
     }
   }
+  return out;
+}
+// The ids of every piece that grips one of `ids`, or grips a piece that does, themselves among them. The connections of
+// the build are worked out once, however many ids there are.
+export function joinedTo(bricks, ids) {
+  const on = new Set(ids),
+    out = new Set();
+  for (const joined of components(bricks))
+    if ([...joined].some((id) => on.has(id))) for (const id of joined) out.add(id);
   return out;
 }
 // The groups from a group up to the top, nearest first.
