@@ -7,6 +7,7 @@ import { shortcut } from '../commands.js';
 import { MARQUEE } from '../marquee.js';
 import { SEVERITY, C, plural } from './theme.js';
 import { evenLines } from './primitives.js';
+import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
 export function settingsLayout(mw) {
   const s = this.s,
@@ -77,7 +78,7 @@ export function modal(type) {
             ? tall
             : type === 'projects'
               ? 520
-              : 440,
+              : exchangeHeight(this, type, mw),
     ),
     x = (w - mw) / 2,
     y = (h - mh) / 2;
@@ -89,7 +90,6 @@ export function modal(type) {
   // A title too long for the room beside Close takes two lines.
   const titles = {
     projects: 'Your next great build',
-    export: 'Take your build with you',
     help: 'A little help. A lot of possibility.',
     new: 'Start fresh?',
     settings: 'Workshop settings',
@@ -97,7 +97,7 @@ export function modal(type) {
     parts: 'Parts list',
     design: 'Design',
   };
-  const title = titles[type] || type,
+  const title = titles[type] || exchangeTitle(this, type) || type,
     ts = this.w < 500 ? 19 : 24,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
@@ -139,26 +139,7 @@ export function modal(type) {
     });
     this.button('import', 'Open project file', x + 24, y + mh - (touch ? 60 : 62), mw - 48, touch ? 44 : 38);
   }
-  if (type === 'export') {
-    this.text(s.model.name, x + 24, y + 79, 16, C.muted);
-    this.button('download', 'Download project (.bricklab)', x + 24, y + 119, mw - 48, 52);
-    this.text(
-      'Editable file • includes every brick, colour and position',
-      x + 24,
-      y + 187,
-      this.w < 500 ? 11 : 13,
-      C.muted,
-    );
-    this.button('photo', 'Save image (.png)', x + 24, y + 222, mw - 48, 52);
-    this.text('A clean picture of your current camera view', x + 24, y + 291, 13, C.muted);
-    this.text(
-      'Your work also saves automatically in this browser.',
-      x + 24,
-      y + mh - 43,
-      this.w < 500 ? 11 : 13,
-      C.muted,
-    );
-  }
+  exchangeDialog(this, type, x, y, mw, mh);
   if (type === 'help') {
     const rows = [
       ['Place a brick', 'Build tool, then click the plate or a brick'],

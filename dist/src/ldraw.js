@@ -401,7 +401,10 @@ const MAX_TEXT = 8e6,
   MAX_LINES = 200000,
   MAX_DEPTH = 16,
   FAR = 1e6,
-  NEAR = 0.0001 + 1e-9;
+  NEAR = 0.0001 + 1e-9,
+  // The workshop: studs along each side of the plate, and plates high.
+  WIDE = 32,
+  HIGH = 96;
 const REFUSED = {
   unreadable: 'The line cannot be read',
   number: 'A number is not finite, or too large',
@@ -601,6 +604,69 @@ function latticeOf(placed) {
   }
   return best;
 }
+// The box round some placements, in cells: its lowest corner and its highest.
+function boxOf(list) {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of list)
+    for (let i = 0; i < 3; i++) {
+      lo[i] = Math.min(lo[i], p.cell[i]);
+      hi[i] = Math.max(hi[i], p.end[i]);
+    }
+  return { lo, hi };
+}
+// The placements that a square of `size` cells along the axes `a` and `b` holds, where it holds the most; of squares as
+// good, the lowest along `a` and then along `b`. Some square that holds the most begins where one of its placements does
+// along both axes, so only those are asked. The square is swept along `a`, and a tree over the places it can begin along
+// `b` counts what it holds at each: `most` is the highest count under a node, `extra` what every place under it gained.
+function fullest(list, a, b, size) {
+  const starts = [...new Set(list.map((p) => p.cell[b]))].sort((m, n) => m - n),
+    width = 2 ** Math.ceil(Math.log2(starts.length)),
+    most = new Int32Array(2 * width),
+    extra = new Int32Array(2 * width),
+    first = (v) => {
+      let lo = 0,
+        hi = starts.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (starts[mid] < v) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    },
+    count = (from, to, by, node = 1, left = 0, right = width) => {
+      if (to <= left || right <= from) return;
+      if (from <= left && right <= to) {
+        most[node] += by;
+        extra[node] += by;
+        return;
+      }
+      const mid = (left + right) / 2;
+      count(from, to, by, 2 * node, left, mid);
+      count(from, to, by, 2 * node + 1, mid, right);
+      most[node] = extra[node] + Math.max(most[2 * node], most[2 * node + 1]);
+    },
+    // The places along `b` from which a square holds this placement.
+    change = (p, by) => count(first(p.end[b] - size), first(p.cell[b] + 1), by),
+    coming = list.toSorted((p, q) => p.end[a] - q.end[a]),
+    going = list.toSorted((p, q) => p.cell[a] - q.cell[a]);
+  let best = null,
+    held = 0,
+    came = 0,
+    gone = 0;
+  for (const { cell } of going) {
+    const at = cell[a];
+    while (came < coming.length && coming[came].end[a] <= at + size) change(coming[came++], 1);
+    while (going[gone].cell[a] < at) change(going[gone++], -1);
+    if (most[1] > held) {
+      let node = 1;
+      while (node < width) node = most[2 * node] >= most[2 * node + 1] ? 2 * node : 2 * node + 1;
+      held = most[1];
+      best = [at, starts[node - width]];
+    }
+  }
+  return list.filter((p) => [a, b].every((i, k) => p.cell[i] >= best[k] && p.end[i] <= best[k] + size));
+}
 // Which piece fills each cell of the workshop, so that a placement is judged against what it could touch and no more: the
 // model's own rules decide, but asking them about every piece for every placement of a long file would take minutes.
 function workshop() {
@@ -713,24 +779,25 @@ export function importLdraw(text, { name } = {}) {
       if (fits) p.cell = [0, 1, 2].map((i) => cellOf(p.corner, offset, i));
       else refuse(REFUSED.lattice, p.ref);
       return fits;
-    }),
-    lo = [Infinity, Infinity, Infinity],
-    hi = [-Infinity, -Infinity, -Infinity];
+    });
   for (const p of on) {
     const d = dims(p);
-    [d.w, d.h, d.d].forEach((size, i) => {
-      lo[i] = Math.min(lo[i], p.cell[i]);
-      hi[i] = Math.max(hi[i], p.cell[i] + size);
-    });
+    p.end = [d.w, d.h, d.d].map((size, i) => p.cell[i] + size);
   }
   // A model that already stands inside the workshop stays where it is, so a build written here comes back in place. Any
-  // other is moved as a whole: its lowest piece onto the plate, the middle of its footprint to the middle.
+  // other is moved as a whole: its lowest piece onto the plate, the middle of its footprint to the middle. Where it is
+  // too large for the workshop, that is done for the part of it that fits and has the most pieces, so that one piece far
+  // away does not push all the others out: first by height, then over the plate.
+  let core = on,
+    { lo, hi } = boxOf(core);
   const inside =
-      offset?.every((v) => Math.abs(v) <= NEAR) &&
-      lo[1] >= 0 &&
-      hi[1] <= 96 &&
-      [0, 2].every((i) => lo[i] >= -16 && hi[i] <= 16),
-    move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
+    offset?.every((v) => Math.abs(v) <= NEAR) &&
+    lo[1] >= 0 &&
+    hi[1] <= HIGH &&
+    [0, 2].every((i) => lo[i] >= -WIDE / 2 && hi[i] <= WIDE / 2);
+  if (hi[1] - lo[1] > HIGH) ({ lo, hi } = boxOf((core = fullest(core, 1, 1, HIGH))));
+  if ([0, 2].some((i) => hi[i] - lo[i] > WIDE)) ({ lo, hi } = boxOf((core = fullest(core, 0, 2, WIDE))));
+  const move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
     shop = workshop();
   let recoloured = 0,
     truncated = 0;

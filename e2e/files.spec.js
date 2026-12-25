@@ -420,7 +420,7 @@ test.describe('project files the studio is given', () => {
     const before = await kept(studio);
     const chooser = await chooseFile(studio, []);
     expect(chooser.isMultiple()).toBe(false);
-    expect(await chooser.element().getAttribute('accept')).toBe('.json,.bricklab,application/json');
+    expect(await chooser.element().getAttribute('accept')).toBe('.json,.bricklab,.ldr,.mpd,.dat,application/json');
     await studio.frames(3);
     expect(await kept(studio)).toEqual(before);
     expect(await written(studio)).not.toContainEqual(expect.stringMatching(/^(Could not open|Project opened)/));

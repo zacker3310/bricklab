@@ -19,6 +19,7 @@ import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions
 import { setAim, placeAim, adjustAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
+import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 let viewIndex = 0;
 export function action(id, { keep = false } = {}) {
@@ -202,6 +203,13 @@ export function action(id, { keep = false } = {}) {
     toast('Project downloaded');
   } else if (id === 'photo') photo();
   else if (id === 'import') document.querySelector('#file').click();
+  else if (id === 'ldraw:export') exportLdr();
+  else if (id === 'ldraw:anyway') {
+    state.modal = 'export';
+    writeLdr();
+  } else if (id === 'gltf:export') exportGltf();
+  else if (id === 'reading:cancel') state.modal = null;
+  else if (id === 'report:copy') copyReport();
   hud.dirty = true;
   world.dirty = true;
 }

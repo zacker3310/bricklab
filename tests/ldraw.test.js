@@ -924,14 +924,72 @@ test('the rules of the model hold: what it turns down is left out with its own r
   });
 });
 
-test('a model larger than the workshop is centred, and what reaches past the edge is left out', () => {
+test('a model larger than the workshop is placed where most of it fits, and what reaches past the edge is left out', () => {
   const { doc, report } = read(ldraw('large.ldr'));
-  assert.deepEqual(pieces(doc), ['b24 -12 0 -1 r0 Sunflower', 'b24 0 0 -1 r0 Sunflower']);
+  assert.deepEqual(pieces(doc), ['b24 -12 0 -1 r0 Sunflower', 'b24 -4 0 -1 r0 Sunflower', 'b24 8 0 -1 r0 Sunflower']);
   assert.deepEqual(report, {
     ...REPORT,
-    placed: 2,
-    refused: [refusal('Outside the build plate', 3, 'Line 2: 3001.dat', 'Line 5: 3001.dat', 'Line 6: 3001.dat')],
+    placed: 3,
+    refused: [refusal('Outside the build plate', 2, 'Line 5: 3001.dat', 'Line 6: 3001.dat')],
   });
+});
+
+test('one piece far away does not push the rest off the plate, whichever way it lies', () => {
+  const plate = (x, y, z) => line(14, 20 * x + 10, -8 * y - 8, -20 * z - 10, '3024.dat'),
+    model = [plate(100, 0, 0), plate(101, 0, 0), plate(101, 1, 0), plate(100, 0, 5)],
+    alone = pieces(read(model.join('\n')).doc);
+  assert.deepEqual(alone, [
+    'p11 -1 0 -3 r0 Sunflower',
+    'p11 0 0 -3 r0 Sunflower',
+    'p11 0 1 -3 r0 Sunflower',
+    'p11 -1 0 2 r0 Sunflower',
+  ]);
+  for (const stray of [
+    [4000, 0, 0],
+    [-4000, 0, 0],
+    [100, 0, 4000],
+    [100, 0, -4000],
+    [100, 9000, 0],
+    [100, -9000, 0],
+    // Lower than the rest, but not by more than the workshop is high: the rest stands on the plate, not in the air.
+    [4000, -9, 0],
+    [-4000, -20, 4000],
+  ]) {
+    for (const lines of [
+      [plate(...stray), ...model],
+      [...model, plate(...stray)],
+    ]) {
+      const { doc, report } = read(lines.join('\n'));
+      assert.deepEqual(pieces(doc), alone, String(stray));
+      assert.deepEqual(report.refused, [
+        refusal('Outside the build plate', 1, `Line ${lines.indexOf(plate(...stray)) + 1}: 3024.dat`),
+      ]);
+    }
+  }
+});
+
+test('of a model in many places as many pieces are on the plate as any one spot would hold', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const next = rng(seed),
+      spots = new Map(),
+      far = seed % 2 ? 90 : 45;
+    while (spots.size < 25) {
+      const [x, z] = [Math.floor(next() * far), Math.floor(next() * far)];
+      spots.set(`${x} ${z}`, [x, z]);
+    }
+    const all = [...spots.values()],
+      { report } = read(all.map(([x, z]) => line(14, 20 * x + 10, -8, -20 * z - 10, '3024.dat')).join('\n'));
+    let most = 0;
+    for (const [x] of all)
+      for (const [, z] of all)
+        most = Math.max(most, all.filter(([a, b]) => a >= x && a < x + 32 && b >= z && b < z + 32).length);
+    assert.equal(report.placed, most, `seed ${seed}`);
+    assert.equal(
+      report.refused.reduce((n, r) => n + r.count, 0),
+      25 - most,
+      `seed ${seed}`,
+    );
+  }
 });
 
 test('the name is the title of the file, a quoted title comes back bare, and a file without one takes the name given', () => {

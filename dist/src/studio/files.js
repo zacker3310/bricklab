@@ -5,6 +5,8 @@ import { toast } from './feedback.js';
 import { carry, select, showSelection } from './selection.js';
 import { closeWheel } from './wheel-actions.js';
 import { plural } from './transform.js';
+import { LARGEST, kindOf } from '../exchange.js';
+import { openLdraw } from './interchange.js';
 
 export function download(blob, name) {
   const url = URL.createObjectURL(blob),
@@ -62,14 +64,17 @@ export function bindFileInput() {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      if (file.size > 2_000_000) throw Error('Project file exceeds 2 MB');
-      const data = JSON.parse(await file.text());
-      model.replace(data, { build: {} });
-      state.modal = null;
-      closeWheel();
-      carry(null);
-      world.home();
-      toast(`Project opened: ${plural(model.bricks.length)}`);
+      if (kindOf(file.name, await file.slice(0, 4096).text()) === 'ldraw') await openLdraw(file);
+      else {
+        if (file.size > LARGEST.project) throw Error('Project file exceeds 2 MB');
+        const data = JSON.parse(await file.text());
+        model.replace(data, { build: {} });
+        state.modal = null;
+        closeWheel();
+        carry(null);
+        world.home();
+        toast(`Project opened: ${plural(model.bricks.length)}`);
+      }
     } catch (err) {
       toast('Could not open project: ' + err.message);
     }
