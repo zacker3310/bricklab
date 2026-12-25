@@ -147,3 +147,17 @@ $ npx playwright test (library-wiring, files, starters, smoke, offline) --projec
   offline.spec.js with src/keep.js listed in a throwaway copy   6 passed, and tests/pwa.test.js 5 of 5
   library-wiring.spec.js on the code the review read            27 passed, 8 failed (8 of the new tests)
 ```
+
+## Landing
+
+- Merged with 0.12.21: five conflicts. "Save failed. Export your work." is main's wording since 0.12.17. The fixture of 0.12.0 has its
+  own `index.html` now, because today's differs; its list of checksums noticed.
+- **Second review**, of the merged version, by a reader who had not seen the first. Five findings, none with a working library and
+  room on the device. Mended, each with a test that failed first: an open tab's build pushed off the device by other tabs without a
+  library; "Saved in your library" beside another tab's text; the same words after Undo before the mark was written. Left and written
+  down: both stores refusing at once; the older build shown without a word when only the library has the mark.
+- The reviewer's own random sessions, 3,000 of each kind, before and after the mending: wrong build on return 4 and 2; lost with
+  several tabs 5 and 6; lost with plenty of room 3 and 3. Every loss had a tab without a library in it, and was a build beyond the
+  three that wait, or one that a full device had no room for. The sixth: a tab that saves its build again on leaving pushes out
+  another waiting one.
+- The mending of the second review was read by nobody but the integrator.

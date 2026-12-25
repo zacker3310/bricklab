@@ -6,6 +6,7 @@ gives it the plate, the storage and the library, and shows what it says. A test 
 `tests/keep.test.js`, W is `e2e/library-wiring.spec.js`, F is `e2e/files.spec.js`.
 
 Opening
+
 - Each row of the table is a line of `ROWS` in K ("row 1: ..." to "row 9: ...") and is played through on a small storage
   and a library in memory in the tests of K whose title begins with that row.
 - A build that opens from the mirror is on the plate before the library has answered: W 5b; "row 4a: the build of the last
@@ -14,6 +15,7 @@ Opening
   show waits for it...". Only time in which the browser could have answered counts: W "a studio that is slow to start...".
 
 Saving
+
 - Mirror first and at once, the same text as 0.12, then the mark: "saving: the old key gets the text 0.12 would write...".
 - One save under way and one waiting, with the newest text: "saving: at most one save is under way...".
 - `gone` makes a new project and says so once; three failures in a row end the library for the visit, and say so once:
@@ -32,11 +34,12 @@ Saving
   the mark makes room...". A setting gets its room from the waiting builds as well: W "without a library a changed
   setting...", K "a setting that has no room...".
 - Where no mark can be written anywhere the studio does not say "Saved in your library": K "saving: where the mark has no
-  room anywhere...". A visit without a library that shows the older build says that the library cannot be saved to: K
+  room anywhere...". A visit without a library that shows the older build says that the library cannot be saved to, if the mark is on the device (if only the library has it, nobody can know): K
   "saving: with no room for a mark..." and "saving: a build opened on a full device...".
 - Looking writes nothing: "saving: an autosave that finds nothing changed...", W 8 (the untouched tab closed last).
 
 The unreadable build
+
 - In the library as it is, or among the kept texts, or not written over: W 7 (three tests), the three tests in F, and in K
   the tests "row 7...", "row 8...", "row 9..." and "the unreadable build...".
 - What was built beside such a text while it could not be moved is on the plate at the next visit, and the text is still
@@ -48,8 +51,17 @@ The unreadable build
   turns up...".
 
 Builds that are left, and other writers
+
 - A build that is left is saved from its snapshot in the same turn: "a build that is left..." (19 tests in K), W "opening a
   starter...", W "opening a file...", W "opening the Concorde...", W "what was put aside...".
 - It is saved also where the scene's listener throws: W "an edit is saved where the scene fails to follow it".
 - What 0.12 or another tab wrote to the old key is moved out of the way before the mirror is written: "0.12 by turns..."
   and "two tabs..." in K, W 6, W 8, W 8b.
+
+After the second review
+
+- "Saved in your library" is not said while another tab's text is what the next visit goes by: "two tabs: one does not put its own
+  mark on the text the other wrote...".
+- The mark names the build Undo went back to before the studio says it is saved: "saving: Undo back to a build the library has...".
+- Without a library a build that other tabs pushed off the device is saved again when its tab is left: "two tabs: without a library
+  a build that others pushed off this device...".
