@@ -1457,14 +1457,17 @@ function validAssemblies(raw) {
     ids.add(a.id);
     out.push(deepFrozen({ ...a, name: String(a.name || 'Group').slice(0, 60) }));
   }
-  const byId = new Map(out.map((a) => [a.id, a]));
+  // Those whose way up is known to end. A walk stops at one, so groups nested thousands deep are each walked once.
+  const byId = new Map(out.map((a) => [a.id, a])),
+    ends = new Set();
   for (const a of out) {
     if (a.parent !== undefined && !byId.has(a.parent)) throw Error('An assembly refers to a parent that is missing');
     const seen = new Set([a.id]);
-    for (let p = byId.get(a.parent); p; p = byId.get(p.parent)) {
+    for (let p = byId.get(a.parent); p && !ends.has(p.id); p = byId.get(p.parent)) {
       if (seen.has(p.id)) throw Error('Assembly parents form a loop');
       seen.add(p.id);
     }
+    for (const id of seen) ends.add(id);
   }
   return out;
 }

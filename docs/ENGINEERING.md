@@ -223,7 +223,7 @@ review asked for.
 - The sun's shadow map is kept between frames and drawn again after `sync()` changed something or `world.recast()` was
   called. Whatever shows, hides, moves or resizes a thing that casts a shadow by another way must call it.
 - Printed steps draw shadows wrongly: pieces added after the first step cast none.
-- With gravity on, the first edit after a build is opened takes up to 40 ms at 5,000 pieces, because the model has not seen
+- With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
   the build rest. Printing a full build holds the page for about 20 s.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.

@@ -124,3 +124,17 @@ now, and `e2e/limit.spec.js` run there again: 5 passed (3.2 min).
 - That a file over 8,000,000 bytes is not read first: by reading `files.js`; the test sees only the refusal.
 - What the first turn of the camera sends to the card after a resize.
 - Printing all 625 steps of a full build is not in a test. Once by hand it took 21 s, and the studio stands still meanwhile.
+
+## The review
+
+A fresh reader attacked the landing: random sessions of 900 rounds with every frame held against a forced map, 80,000
+comparisons of `validateProject` with the old one, hostile files up to 7.4 MB, and full builds. No stale shadow, no difference,
+and 15 of 15 planted mistakes noticed. Mended:
+
+- A file whose groups are each inside the one before froze the page: 2.5 s at 10,000 groups, 47 s at 40,000. The walk is
+  older than this step, but files may now be four times as large. Each group is walked once. The test counts the looks
+  (2,001,000 for 2,000 groups before) and holds 3,000 random lists against the old answers.
+- WebGPU does not draw the same frame twice alike to the pixel, so the shadow test allows it 20 pixels there. None on WebGL 2.
+- The hint for a full build uses the model's sentence. Texts that still spoke of 5,000 are right.
+
+Known: a field nobody knows that is nested 900,000 deep opens and cannot be written out. Older than this step.

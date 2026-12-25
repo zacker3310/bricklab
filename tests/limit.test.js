@@ -151,6 +151,42 @@ const holding = (count, gravity) => {
 };
 const state = (m) => JSON.stringify([m.serialize(), m.past.length, m.future.length, m.undoLabel]);
 
+test('groups that are each inside the one before are looked at a few times each, and loops are still found', () => {
+  const chain = (n) =>
+    Array.from({ length: n }, (_, i) => ({ id: `g${i}`, name: 'G', ...(i && { parent: `g${i - 1}` }) }));
+  const { get } = Map.prototype;
+  const looks = (assemblies) => {
+    let count = 0;
+    Map.prototype.get = function (key) {
+      count++;
+      return get.call(this, key);
+    };
+    try {
+      validateProject(document([], { version: 2, assemblies }));
+    } finally {
+      Map.prototype.get = get;
+    }
+    return count;
+  };
+  for (const list of [chain(2000), chain(2000).reverse()])
+    assert.ok(looks(list) < 10 * 2000, `${looks(list)} looks at 2,000 groups`);
+  const rnd = random(16);
+  for (let round = 0; round < 3000; round++) {
+    const n = 1 + rnd(8),
+      assemblies = Array.from({ length: n }, (_, i) => ({
+        id: `g${i}`,
+        name: 'G',
+        ...(rnd(4) && { parent: `g${rnd(n + (rnd(9) ? 0 : 1))}` }),
+      })),
+      doc = document([], { version: 2, assemblies });
+    assert.equal(
+      answer(() => validateProject(doc)),
+      answer(() => earlier.validateProject(doc)),
+      JSON.stringify(assemblies),
+    );
+  }
+});
+
 test('a build holds 4,000 pieces, and one place says so', () => {
   assert.equal(LIMIT, 4000);
   assert.equal(LIMIT_REACHED, REACHED);
@@ -161,6 +197,10 @@ test('a build holds 4,000 pieces, and one place says so', () => {
       /\b(2|5),?_?000\b/,
       file,
     );
+  assert.doesNotMatch(
+    readFileSync(new URL('../dist/src/studio/build-tool.js', import.meta.url), 'utf8'),
+    /limit is reached/,
+  );
   // The assistant's tool takes the number as part of its schema.
   const tool = readFileSync(new URL('../dist/src/studio/webmcp.js', import.meta.url), 'utf8');
   assert.deepEqual(
