@@ -267,6 +267,28 @@ export async function lit(studio, id) {
   return shows(shot.at(zone.x + 7, zone.cy), '#f4c747');
 }
 
+// The controls that the ring of the keyboard focus is drawn round. The studio draws it 3 px outside a control, in white
+// and 2 px wide, so a control has it when there is white there on all four of its sides. Diagnostics does not say where
+// the focus is.
+export async function ringed(studio) {
+  await studio.frames(3);
+  const { zones } = await studio.diag();
+  const shot = await picture(studio.page);
+  const white = (x, y, w, h) =>
+    shot
+      .box({ x, y, w, h })
+      .flat()
+      .some((rgb) => shows(rgb, '#ffffff'));
+  return zones
+    .filter(({ x, y, w, h }) => {
+      const [cx, cy] = [x + w / 2, y + h / 2];
+      return (
+        white(x - 5, cy, 2, 1) && white(x + w + 3, cy, 2, 1) && white(cx, y - 5, 1, 2) && white(cx, y + h + 3, 1, 2)
+      );
+    })
+    .map((zone) => zone.id);
+}
+
 // Which of the named colours a pixel shows, or null when it shows none of them (a panel, the plate, the backdrop).
 // `colours` maps names to hex values, like the driver's COLOR, but should hold only the colours that could be there:
 // colours are told apart by hue, and some of the catalog's twelve share one (azure and ink, coral and cocoa).

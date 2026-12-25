@@ -5,8 +5,40 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids);
   return n;
 };
+// How this platform's keyboard names a shortcut: ⇧⌘Z on Apple's, Ctrl+Shift+Z on any other. The studio takes both keys
+// everywhere; this is only what it prints. iPads and iPhones say so in the platform too, or call themselves a Mac.
+const apple = () => /^(Mac|iP)/.test(navigator.platform);
+export const commandKey = () => (apple() ? '⌘' : 'Ctrl');
+export function shortcut(letter, { shift = false } = {}) {
+  if (apple()) return `${shift ? '⇧' : ''}⌘${letter}`;
+  return `Ctrl+${shift ? 'Shift+' : ''}${letter}`;
+}
+// A tap opens a dialog as the finger lifts, and only after that does the browser send the tap's mouse events. They land
+// on whatever the dialog put under the finger: its edge, which closes it and takes the keyboard from its first box, or a
+// command, which runs. They belong to the tap that is over, so they are dropped, up to its click or the next real press.
+// Called before the dialog is shown.
+function dropOpeningTap(dialog) {
+  const opener = window.event;
+  if (opener?.type !== 'pointerup' || opener.pointerType !== 'touch') return;
+  const over = new AbortController(),
+    on = (type, listener) => dialog.addEventListener(type, listener, { capture: true, signal: over.signal });
+  for (const type of ['pointerdown', 'keydown']) on(type, () => over.abort());
+  for (const type of ['mousedown', 'mouseup', 'click'])
+    on(type, (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (type === 'click') over.abort();
+    });
+}
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
-// A number field dropped over a drawn field. Enter commits, Esc or clicking away cancels. `commit` returns an error to keep it open.
+// What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
+// example names no parameter, since in that parameter's own box it would be refused.
+const inlineLabel = ({ id, label }) =>
+  id.startsWith('param:')
+    ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
+    : 'Position: a number, +2 for relative, or a unit like 24mm';
+// A text box dropped over a drawn field, whose hit zone is `rect`. Enter commits, Esc or clicking away cancels. `commit`
+// returns an error to keep it open.
 export function inlineInput(rect, value, commit) {
   document.querySelector('input.bl-inline')?.remove();
   const input = el('input', {
@@ -16,7 +48,7 @@ export function inlineInput(rect, value, commit) {
     autocomplete: 'off',
     spellcheck: false,
   });
-  input.setAttribute('aria-label', 'Position: a number, +2 for relative, or a unit like 24mm');
+  input.setAttribute('aria-label', inlineLabel(rect));
   Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
   let open = true;
   const close = () => {
@@ -91,6 +123,7 @@ export function askFields(title, fields, check = () => null) {
     });
     dialog.addEventListener('keydown', (e) => e.stopPropagation());
     document.body.append(dialog);
+    dropOpeningTap(dialog);
     dialog.showModal();
     inputs[0].input.select?.();
   });
@@ -161,6 +194,7 @@ export function openPalette(commands, run) {
   });
   draw();
   document.body.append(dialog);
+  dropOpeningTap(dialog);
   dialog.showModal();
   input.focus();
 }

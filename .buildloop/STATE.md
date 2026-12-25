@@ -22,53 +22,52 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #13 | `0000eb5` | cad-29: tree, lasso, pivot, replace, symmetry as functions, not wired in | 0.12.9 |
 | #14 | `e6871d4` | cad-10: an edit sends only the pieces it changed | 0.12.10 |
 | #16 | `14f020a` | cad-18a: the library lists, reads and forgets a build without opening it | 0.12.11 |
+| #17 | `0c96233` | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address | 0.12.12 |
+| #18 | `b4e2234` | cad-25: LDraw and glTF as functions, not wired in | 0.12.13 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
 
-Slice 0 is done but for three things: cad-53's tests (in its pull request), lane B's second half with lane A (tests for
-build, wheel, move and panels; `lane-a.js`), and the 0.12.0 performance record, which needs a quiet machine.
+Slice 0 is done but for two things: lane B's second half with lane A (tests for build, wheel, move and panels;
+`lane-a.js`; after cad-21 to cad-24, which change the same files), and the 0.12.0 performance record, which needs a quiet
+machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (23:50 on 2026-12-24)
+## In flight (01:10 on 2026-12-25)
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
 **Landing, in this order**
-1. **cad-53** (0.12.12), PR #17, branch `cad-53-turned-phone`: a phone turned back upright at full size, Print in shape,
-   offline tests at any address, lane C's tests. Reviewed; what the review proved is fixed. CI running since 23:45.
-2. **cad-25** (0.12.13), branch `cad-25-land` on top of cad-53: LDraw and glTF as functions, with the credit in the README.
-   Reviewed; nothing wired in. Text `<scratchpad>/pr-25.md`.
-3. **cad-18b** (`cad-18b-land`, stacked on cad-53): which build is on the plate, in the document model. Two reviewers at
-   work on `cad-18b-which-build` (`965774f`); add its later commits, then a version.
-4. **cad-26** (`cad-26-land`, on top of `cad-18b-land`, not committed): the harness that holds the eight domain modules to
-   a frozen copy. Both comparisons it needs are done: the copy frozen earlier against main shows only cad-11's declared
-   change (a caller's own object is copied into history), and main against cad-18b only cad-18b's declared ones (`extra`
-   frozen, `replace` answers whether anything changed, snapshots carry `build`, a document that differs only in unknown
-   fields is a change). The new copy is cut from `cad-18b-land`; cut it again if cad-18b's code still changes.
-5. **cad-21** (`fix-keys`), **cad-22** (`fix-pointer`), **cad-24** (`fix-words`), **cad-23** (`fix-phone`, cut from cad-53) as
-   their lanes end.
+1. **cad-21** (0.12.14), branch `cad-21-land`, on main: the keyboard, the palette and dialogs. In its pull request.
+2. **cad-18b with cad-26** (0.12.15), branch `cad-26-land`: which build is on the plate, and the harness that holds the
+   eight domain modules to a frozen copy. After its reviews cad-18b's fixer changed `model.js` itself (fields the studio
+   does not know are frozen all the way down). So, once the lane's last check has passed: take its commits, cut the frozen copy
+   again, rerun the full comparisons, merge into cad-31. Text `<scratchpad>/pr-18b.md`.
+3. **cad-22** (`fix-pointer`), **cad-24** (`fix-words`), **cad-23** (`fix-phone`, cut from cad-53) as their lanes end.
+4. **New files only, any order:** cad-54, cad-55, cad-40, cad-56.
 
 **Lanes running** (run id, step, stage)
 
 | Run | Step | Stage |
 |---|---|---|
 | `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | author |
-| `wf_f5b0d2ba-b63` | cad-18b | two reviewers |
+| `wf_f5b0d2ba-b63` | cad-18b | fixing its tests and records |
+| `wf_19f44ac4-01b` | cad-31 the support search, cut from `cad-26-land`; owns `model.js` | author |
 | `wf_b6896058-543` | cad-17 the studio keeps its builds in the library, cut from `cad-18b-land` | author |
 | `wf_a145e8f8-b4f` | cad-21 keys and dialogs | mending seven findings |
-| `wf_a27fba99-c5b` | cad-22 pointer and wheel | reviewer |
+| `wf_a27fba99-c5b` | cad-22 pointer and wheel | mending: two of 13 fixes were incomplete |
 | `wf_756a3161-dd1` | cad-24 words, Design, diagnostics | author |
 | `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | author |
 | `wf_9c60e936-826` | cad-54 slice 3's moulds, new files only | author |
 | `wf_90c33272-045` | cad-40 stored instruction steps as pure functions, new files only | author |
 | `wf_2e990874-559` | cad-55 slice 3's shapes, new files only | author |
+| `wf_a0e040c9-b25` | cad-56 the catalog as functions, new files only | author |
 
 ## Next
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-56.
+The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
 - **The document model has one owner at a time, and its queue is the critical path:** cad-18b, (cad-26), cad-31 (support
-  search, starts as soon as cad-18b's code is final), cad-16 (the cap, by the integrator, after 15 and 31), cad-27 (tables
+  search, running), cad-16 (the cap, by the integrator, after 15 and 31), cad-27 (tables
   and plate), cad-32 (all optional fields at once), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
   (half studs), cad-36.
 - **The scene has one owner at a time too:** cad-15, cad-28 (slice 6), 18d, cad-43, cad-44, cad-33's step C, cad-52, cad-45,
@@ -79,6 +78,8 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-56.
   production (`gh workflow run ci.yml ... -f address=...`).
 
 ## What the next landings must not forget
+- **cad-23 or cad-22, whichever lands second:** on an upright phone the longer toast ("... deleted. 1 piece fell") puts its
+  Undo over the Home button, so a tap on Home undoes the delete (`dist/src/hud.js`, the toast's width and place).
 - **cad-22:** `keyboard.js` Escape with a copy in hand says "Copy cancelled"; README's and ENGINEERING's lines about a press
   judged by a timer change; two tests import `stage.js` in the page only to count.
 - **cad-21:** two of its last runs used port 4382, which cad-22's reviewer also used: run its tests again when it lands.
@@ -123,12 +124,12 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-56.
 - **Planted mistakes can loop for ever**, and stopping the test runner leaves its children running: start the runner in a
   process group of its own and kill the group. When the Mac is slow, look for `node --test` with parent 1.
 - **Landing a stacked branch:** apply the lane's own diff to a worktree on main with `git apply --3way --index`, run
-  `shell.py <worktree> <version>`, documents, tests, pull request; after an earlier one is squashed, `git merge
-  origin/main`.
+  `shell.py <worktree> <version>`, documents, tests, pull request; after the one below it is squashed,
+  `.claude/cad6/tools/restack.sh "<message>"` records main as merged when main has the tree of one of its commits.
 - **A usage limit kills every agent at once.** It happened at 15:10 on 2026-12-24 with twelve agents in flight. Every
   agent prompt now says to commit work in progress after each step, and work is launched as short sequential lanes
-  whose results are files and commits, so a cut-off lane is resumed from git, not from the agent's memory. If the
-  Fable limit is hit again, relaunch on Opus rather than wait.
+  whose results are files and commits, so a cut-off lane is resumed from git, not from the agent's memory. The Fable
+  limit was hit again at 19:00 (until 31 December); the session runs on Opus since.
 
 ## Decisions
 - **Commits use `[cad-N]`.** No vector project maps to this repository, so nothing is posted to vector.

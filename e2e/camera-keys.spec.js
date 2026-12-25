@@ -20,6 +20,12 @@ import {
   wheel,
   zoomed,
 } from './support/build.js';
+import { piece, build, savedSettings } from './support/phone.js';
+import { openWheel, clickPiece, pickColour, undoZones } from './support/wheel.js';
+import { test as listening, textSeen, textShown, palette, ringed } from './support/panels.js';
+
+// Two bricks standing apart, a little above the plate, so either can go up or down.
+const PAIR = build('Pair', [piece('a', 'b22', -4, 6, 0, COLOR.coral), piece('b', 'b22', 4, 6, 0, COLOR.azure)]);
 
 // How far the camera stands from the point it looks at in the default view.
 const REACH = Math.hypot(...HOME.position.map((value, i) => value - HOME.target[i]));
@@ -319,3 +325,395 @@ test('Tab reaches Undo and Redo, and Enter on them steps back and forward', asyn
   expect(redone.history).toEqual({ undo: 1, redo: 0 });
   expect(redone.project.bricks.map(shape)).toEqual([brick('b24', 0, 0, 0)]);
 });
+
+test('Shift+Tab moves the focus one control back, and a modifier key pressed alone leaves it where it is', async ({
+  studio,
+}) => {
+  await studio.open();
+  // From nothing it starts at the last control: Help.
+  await studio.press('Shift+Tab');
+  await studio.press('Enter');
+  expect((await studio.diag()).modal).toBe('help');
+  await studio.press('Escape');
+
+  await tab(studio, 'check');
+  await studio.press('Shift+Tab');
+  await studio.press('Enter');
+  expect((await studio.diag()).modal, 'Parts comes before Check').toBe('parts');
+  await studio.press('Escape');
+
+  await tab(studio, 'tool:measure');
+  for (const key of ['Shift', 'Control', 'Alt', 'Meta']) await studio.press(key);
+  await studio.press('Enter');
+  expect((await studio.diag()).tool).toBe('measure');
+});
+
+test('Shift+Tab starts at the last control again once the control that had the focus is gone', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  // The last control is Help, unless a message is up that offers Undo.
+  const reachesHelp = async (after) => {
+    await studio.until((d) => undoZones(d).length === 1, 'the message to go');
+    await studio.press('Shift+Tab');
+    await studio.press('Enter');
+    expect((await studio.diag()).modal, after).toBe('help');
+    await studio.press('Escape');
+  };
+
+  // Three controls that go when they are used: Done in Steps, and Delete in the Move panel and on the wheel.
+  await studio.click('steps:open');
+  await tab(studio, 'steps:close');
+  await studio.press('Enter');
+  expect((await studio.diag()).steps).toBeNull();
+  await reachesHelp('after Done in Steps');
+
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await tab(studio, 'slot:delete');
+  await studio.press('Enter');
+  expect((await studio.diag()).project.bricks.map((b) => b.id)).toEqual(['b']);
+  await reachesHelp('after Delete on the wheel');
+
+  await studio.press('w');
+  await studio.press('ControlOrMeta+a');
+  await tab(studio, 'xf:delete');
+  await studio.press('Enter');
+  expect((await studio.diag()).pieces).toBe(0);
+  await reachesHelp('after Delete in the Move panel');
+
+  // And one that goes without being used: a click on the plate clears the selection, and the Move panel with it.
+  await studio.press('ControlOrMeta+z');
+  await studio.press('ControlOrMeta+a');
+  await tab(studio, 'xf:rotate');
+  await studio.clickWorld(0, 0, 9);
+  expect((await studio.diag()).sel).toEqual([]);
+  await reachesHelp('after a click cleared the selection');
+});
+
+test('Shift+Tab right behind the key that opens a dialog lands in the dialog', async ({ studio, page }) => {
+  await studio.open();
+  const { keyboard } = page;
+  // Sent together, so that the studio gets the second key before it has drawn the dialog. Now and then a frame comes
+  // between them all the same, so this is done a few times over.
+  for (let i = 0; i < 6; i++) {
+    await Promise.all([keyboard.press('h'), keyboard.down('Shift'), keyboard.press('Tab'), keyboard.up('Shift')]);
+    await studio.frames();
+    expect((await studio.diag()).modal).toBe('help');
+    await studio.press('Enter');
+    expect((await studio.diag()).modal, 'Enter on the close button').toBeNull();
+  }
+});
+
+test('the focus stays on a button that changes its name, and does not slide onto a control that takes its place', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.press('ControlOrMeta+a');
+  await tab(studio, 'xf:group');
+  await studio.press('Enter');
+  expect((await studio.diag()).undoLabel).toBe('Group 2 pieces');
+  // The button reads Ungroup now, and Enter takes the group apart again.
+  await studio.press('Enter');
+  const ungrouped = await studio.diag();
+  expect(ungrouped.history.undo).toBe(2);
+  expect(ungrouped.project).toEqual(PAIR);
+
+  // The catalog comes before the wheel in the order of the controls, and there are fewer tiles than bricks. So the place
+  // Raise had in that order now belongs to Lower, on the same wheel.
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await tab(studio, 'slot:raise');
+  await studio.click('category:Tiles');
+  expect(await catalogParts(studio)).toEqual(CATALOG.Tiles.map(([id]) => id));
+  await studio.press('Enter');
+  const d = await studio.diag();
+  expect(d.wheel.id).toBe('a');
+  expect(d.project.bricks).toEqual(PAIR.bricks);
+});
+
+test('Enter twice on Back in Design turns one page and removes no parameter', async ({ studio }) => {
+  const parameters = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, expr: '2' }));
+  const project = build('Numbers', PAIR.bricks, { parameters });
+  await studio.open({ project });
+  await studio.click('design');
+  await studio.click('page:next');
+  await tab(studio, 'page:prev');
+  // The first page has more rows than the second, and there the place of Back belongs to a button that removes one.
+  await studio.press('Enter');
+  await studio.press('Enter');
+  const d = await studio.diag();
+  expect(d.zones.map((zone) => zone.id)).toContain('param:edit:0');
+  expect(d.project).toEqual(project);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+});
+
+test('Shift+Enter on a focused action keeps it going, like a click with Shift', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.click('tool:select');
+  await openWheel(studio, 'a');
+  await tab(studio, 'slot:rotate');
+  await studio.press('Shift+Enter');
+  const kept = await studio.until((d) => d.sticky, 'Rotate to keep going');
+  expect(kept.sticky).toEqual({ id: 'rotate' });
+  expect(kept.project.bricks.map((b) => b.r)).toEqual([1, 0]);
+  await clickPiece(studio, 'b');
+  const turned = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be turned');
+  expect(turned.project.bricks.map((b) => b.r)).toEqual([1, 1]);
+});
+
+test('Shift+Enter on Raise keeps it going however often it is pressed, or held down', async ({ studio, page }) => {
+  await studio.open({ project: PAIR });
+  await studio.click('tool:select');
+  // The Stop button of the message that names the action comes where Raise was in the order of the controls.
+  for (const height of [7, 8]) {
+    await openWheel(studio, 'a');
+    await tab(studio, 'slot:raise');
+    await page.keyboard.down('Shift');
+    await studio.press('Enter');
+    // A key held down is pressed again and again without being let go.
+    if (height === 7) await studio.press('Enter');
+    else for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.keyboard.up('Shift');
+    await studio.frames();
+    const d = await studio.diag();
+    expect(d.sticky).toEqual({ id: 'raise' });
+    expect(d.project.bricks.map((b) => b.y)).toEqual([height, 6]);
+    await studio.press('Escape');
+    expect((await studio.diag()).sticky).toBeNull();
+  }
+});
+
+test('a dialog opens and closes with nothing focused, however it was opened', async ({ studio, page }) => {
+  await studio.open();
+  const nothingFocused = async (modal) => {
+    expect(await ringed(studio), 'the controls with the ring').toEqual([]);
+    await studio.press('Enter');
+    expect((await studio.diag()).modal).toBe(modal);
+    expect(await savedSettings(studio), 'no switch was thrown').toBeNull();
+  };
+  // By keyboard, by mouse with the focus left on another control, and from the palette opened by its button.
+  await tab(studio, 'settings');
+  expect(await ringed(studio)).toEqual(['settings']);
+  await studio.press('Enter');
+  await nothingFocused('settings');
+  await studio.press('Escape');
+
+  await tab(studio, 'palette');
+  await studio.click('settings');
+  await nothingFocused('settings');
+  await tab(studio, 'gravity');
+  expect(await ringed(studio)).toEqual(['gravity']);
+  await studio.click('close');
+  await nothingFocused(null);
+
+  await tab(studio, 'palette');
+  await studio.press('Enter');
+  await expect(palette(page)).toBeVisible();
+  await page.keyboard.type('workshop');
+  await page.keyboard.press('Enter');
+  await studio.until((d) => d.modal === 'settings', 'the settings to open');
+  await nothingFocused('settings');
+
+  // Inside the dialog Tab goes round its own controls, and a switch keeps the focus when it is thrown.
+  await tab(studio, 'gravity');
+  await studio.press('Enter');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: true });
+  await studio.press('Enter');
+  await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true });
+  await studio.press('Shift+Tab');
+  await studio.press('Enter');
+  expect((await studio.diag()).modal, 'Enter on the close button').toBeNull();
+  await studio.press('Enter');
+  expect((await studio.diag()).modal, 'and nothing is focused behind it').toBeNull();
+});
+
+test('a build that had the focus in My builds has lost it when the dialog is closed and opened again by mouse', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.click('projects');
+  await tab(studio, 'starter:studio');
+  await studio.click('close');
+  await studio.click('projects');
+  await studio.press('Enter');
+  const d = await studio.diag();
+  expect(d.modal).toBe('projects');
+  expect(d.project).toEqual(PAIR);
+});
+
+listening('a dialog that closes by itself leaves nothing focused, then or when reopened', async ({ studio, page }) => {
+  await studio.open({ project: PAIR });
+  // My builds closes once the build picked in it has loaded.
+  const openByKeyboard = async () => {
+    await studio.click('projects');
+    await tab(studio, 'marquee:concorde');
+    await studio.press('Enter');
+    await studio.until((d) => d.modal === null && d.pieces > 100, 'the Concorde to open');
+  };
+  await openByKeyboard();
+  await studio.press('Enter');
+  await expect(palette(page)).toHaveCount(0);
+  expect((await studio.diag()).modal).toBeNull();
+
+  await openByKeyboard();
+  await studio.click('projects');
+  await studio.press('Enter');
+  // Were the Concorde picked again, the studio would say it is opening it, and then close the dialog.
+  expect((await textShown(studio)).filter((text) => text.startsWith('Opening'))).toEqual([]);
+  expect((await studio.diag()).modal).toBe('projects');
+});
+
+// Shift with a bracket or a digit. The keys are named by their place on the keyboard: with Shift held, a US one sends
+// another character, { or #, where Playwright's 'Shift+[' would send a plain bracket.
+
+// Presses a key as another keyboard layout does: `key` is the character it types there, and `code` is its place.
+// Playwright's own keyboard is always a US one, so this speaks to the browser's input layer directly.
+async function typeAs(studio, { key, code, shift = false, alt = false }) {
+  const { keyboard } = studio.page;
+  if (alt) await keyboard.down('Alt');
+  if (shift) await keyboard.down('Shift');
+  const client = await studio.page.context().newCDPSession(studio.page);
+  const modifiers = (alt ? 1 : 0) + (shift ? 8 : 0);
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers, text: key });
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
+  await client.detach();
+  if (shift) await keyboard.up('Shift');
+  if (alt) await keyboard.up('Alt');
+  await studio.frames();
+}
+
+test("Shift with a bracket moves the selection by a brick's height, and leaves where the next piece goes alone", async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.press('ControlOrMeta+a');
+  const heights = async () => (await studio.diag()).project.bricks.map((b) => b.y);
+  await studio.press('Shift+BracketRight');
+  expect(await heights()).toEqual([9, 9]);
+  await studio.press('Shift+BracketLeft');
+  await studio.press('Shift+BracketLeft');
+  expect(await heights()).toEqual([3, 3]);
+
+  await studio.press('b');
+  await studio.press('Shift+BracketRight');
+  expect(await place(studio, 2, 0, 9)).toEqual(brick('b24', 0, 0, 8));
+});
+
+test('a bracket moves where the next piece goes by one plate, on keyboards that type it with Shift too', async ({
+  studio,
+}) => {
+  await studio.open();
+  // As a Latin American keyboard types it, and then as a French one does on a Mac, with Option as well.
+  await typeAs(studio, { key: ']', code: 'Backslash', shift: true });
+  expect(await place(studio, 2, 0, 1)).toEqual(brick('b24', 0, 1, 0));
+  await typeAs(studio, { key: ']', code: 'Minus', shift: true, alt: true });
+  expect(await place(studio, 2, 0, 9)).toEqual(brick('b24', 0, 2, 8));
+  await typeAs(studio, { key: '[', code: 'Quote', shift: true });
+  expect(await place(studio, -8, 0, 9)).toEqual(brick('b24', -10, 1, 8));
+});
+
+test('Shift with a digit or a bracket on the open wheel keeps that action going', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.click('tool:select');
+  for (const [key, id, after] of [
+    ['Digit3', 'rotate', { r: 1 }],
+    ['BracketRight', 'raise', { y: 7 }],
+    ['Digit1', 'raise', { y: 8 }],
+    ['BracketLeft', 'lower', { y: 7 }],
+  ]) {
+    await openWheel(studio, 'a');
+    await studio.press(`Shift+${key}`);
+    const kept = await studio.until((d) => d.sticky, `Shift+${key} to keep going`);
+    expect(kept.sticky).toEqual({ id });
+    expect(kept.wheel).toBeNull();
+    expect(kept.project.bricks[0]).toMatchObject(after);
+    await studio.press('Escape');
+    expect((await studio.diag()).sticky).toBeNull();
+  }
+  // Paint asks for its colour first, and then keeps painting.
+  await openWheel(studio, 'a');
+  await studio.press('Shift+Digit2');
+  await studio.until((d) => d.wheel?.ring, 'the colours to open');
+  await pickColour(studio, COLOR.leaf);
+  const painting = await studio.until((d) => d.sticky, 'Paint to keep going');
+  expect(painting.sticky).toEqual({ id: 'paint', color: COLOR.leaf });
+});
+
+test('a key in the row of digits is the letter or the digit it types, on keyboards that have others there', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.click('tool:select');
+  // Dvorak for the left hand alone types M with Shift+6 and P with Shift+4.
+  const M = { key: 'M', code: 'Digit6', shift: true };
+  await openWheel(studio, 'a');
+  await typeAs(studio, M);
+  const moving = await studio.diag();
+  expect(moving.carry).toEqual({ mode: 'move' });
+  expect(moving.project).toEqual(PAIR);
+  await studio.press('Escape');
+  await studio.press('Escape');
+
+  await openWheel(studio, 'a');
+  await typeAs(studio, { key: 'P', code: 'Digit4', shift: true });
+  expect((await studio.diag()).wheel).toMatchObject({ id: 'a', ring: true });
+  await studio.press('Escape');
+
+  // Dvorak for programmers types its digits with Shift, and 3 where 4 is on others.
+  await openWheel(studio, 'a');
+  await typeAs(studio, { key: '3', code: 'Digit4', shift: true });
+  const turned = await studio.diag();
+  expect(turned.sticky).toEqual({ id: 'rotate' });
+  expect(turned.project.bricks.map((b) => b.r)).toEqual([1, 0]);
+  await studio.press('Escape');
+
+  await typeAs(studio, M);
+  expect((await studio.diag()).tool).toBe('measure');
+});
+
+listening('a bracket with the Move tool and nothing selected asks for a selection', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.press(']');
+  await studio.press('[');
+  const said = await textSeen(studio);
+  expect(said).toContain('Select some pieces with the Move tool first');
+  expect(said.filter((text) => text.startsWith('Placement offset'))).toEqual([]);
+  expect((await studio.diag()).project).toEqual(PAIR);
+});
+
+listening('Page Up and Page Down with the Move tool and nothing selected do and say nothing', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.press('ControlOrMeta+a');
+  await studio.press('Delete');
+  expect((await studio.diag()).pieces).toBe(0);
+  // Anything they said would take the place of the message that offers to undo the delete.
+  await studio.press('PageDown');
+  await studio.press('PageUp');
+  const said = await textSeen(studio);
+  expect(said).toContain('2 pieces deleted');
+  expect(said).not.toContain('Select some pieces with the Move tool first');
+  expect((await studio.diag()).history).toEqual({ undo: 1, redo: 0 });
+});
+
+listening(
+  'the browser keeps its own Cmd and Ctrl with a bracket while nothing is selected',
+  async ({ studio, page }) => {
+    await studio.open({ project: PAIR });
+    await studio.press('w');
+    // Hears every key after the studio has, and notes the ones it left for the browser to act on.
+    await page.evaluate(() => {
+      window.leftToBrowser = [];
+      window.addEventListener('keydown', (e) => e.defaultPrevented || window.leftToBrowser.push(e.key));
+    });
+    await studio.press(']');
+    await studio.press('ControlOrMeta+BracketLeft');
+    await studio.press('ControlOrMeta+BracketRight');
+    const left = await page.evaluate(() => window.leftToBrowser);
+    expect(left.filter((key) => key === '[' || key === ']')).toEqual(['[', ']']);
+    expect((await studio.diag()).project).toEqual(PAIR);
+  },
+);
