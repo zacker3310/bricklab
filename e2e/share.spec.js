@@ -6,7 +6,7 @@ import { deflateRawSync } from 'node:zlib';
 import { expect, written, placeBrick, download } from './support/files.js';
 import { hangLibrary, refuseLibrary } from './support/library.js';
 import { listenForTools, call, about } from './support/tools.js';
-import { form, palette } from './support/panels.js';
+import { applyForm, fillForm, form, palette } from './support/panels.js';
 import { test, offScreen, smallTargets } from './support/phone.js';
 import { labels } from './support/visual.js';
 import { build, earlierBuilds, everything, recordOf, namesIn } from './support/shelf.js';
@@ -159,7 +159,7 @@ for (const { name, use } of DEVICES)
       const link = await fragment(CASTLE);
       await paste(page, link);
       await notice(studio);
-      await reads(studio, /This link holds a build: Castle, 4/);
+      await reads(studio, /This link holds a build, "Castle", 4/);
       await fits(studio, page, 'asked');
       expect((await studio.diag()).project).toEqual(HOUSE);
       await press(studio, 'lib:back');
@@ -575,4 +575,81 @@ test('2: pieces hidden in a build are not missing in a link of the same pieces',
   await paste(page, await fragment({ ...HOUSE, name: 'House of a friend' }));
   const d = await studio.until((d) => d.project.name === 'House of a friend', 'the link to open');
   expect(d.hiddenByHand).toBe(0);
+});
+
+test('4: a unit that is no text is not shown, and Design opens', async ({ studio, page }) => {
+  const parameters = [
+    { name: 'a', expr: '2', unit: { toString: 1, valueOf: 1 } },
+    { name: 'constructor', expr: '3' },
+  ];
+  await visit(studio, await fragment({ ...CASTLE, parameters }));
+  await studio.until((d) => d.project.name === 'Castle', 'the link to open');
+  await run(studio, 'Parameters and patterns');
+  await studio.until((d) => d.modal === 'design', 'Design to open');
+  await reads(studio, /a .*= 2.*constructor.*= 3/);
+  await studio.press('Escape');
+  await studio.until((d) => !d.modal, 'the studio to go on');
+});
+
+test('2: a link that comes while a form is open waits for it, and what the form does is done to the build it is about', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: HOUSE });
+  await run(studio, 'Parameters and patterns');
+  await studio.click('param:add');
+  await expect(form(page)).toBeVisible();
+  await paste(page, await fragment(CASTLE));
+  await page.waitForTimeout(400);
+  expect((await studio.diag()).project.name).toBe('House');
+  await fillForm(page, { name: 'gap', expr: '2' });
+  await applyForm(page);
+  const d = await studio.until((d) => d.project.name === 'Castle', 'the link to open after the form');
+  expect(d.project.parameters ?? []).toEqual([]);
+  await studio.press('ControlOrMeta+z');
+  const back = await studio.until((d) => d.project.name === 'House', 'undo to go back');
+  expect(back.project.parameters.map(({ name }) => name)).toEqual(['gap']);
+});
+
+test('1: a clipboard that never answers holds up nothing else in My builds', async ({ studio, page }) => {
+  await studio.open({ project: HOUSE });
+  await page.evaluate(() => {
+    const never = () => new Promise(() => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { write: never, writeText: never } });
+  });
+  await run(studio, 'Share');
+  await studio.until((d) => d.zones.some(({ id }) => id === 'lib:copylink'), 'the link to be ready');
+  await press(studio, 'lib:copylink');
+  await press(studio, 'lib:back');
+  const copies = (await studio.diag()).zones.find(({ id }) => id.startsWith('lib:duplicate'));
+  await press(studio, copies.id);
+  await until(async () => namesIn(await everything(page)), 'the copy').toContain('House copy');
+});
+
+test('2: a link at a slow start waits to hear whether there is a library, and does not ask', async ({
+  studio,
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const { open } = IDBFactory.prototype;
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args),
+        add = request.addEventListener.bind(request);
+      // The database answers after 800 ms.
+      const late = (heard) => (event) => setTimeout(() => heard.call(request, event), 800);
+      request.addEventListener = (type, heard, options) => add(type, late(heard), options);
+      let onsuccess = null;
+      Object.defineProperty(request, 'onsuccess', {
+        get: () => onsuccess,
+        set: (heard) => {
+          onsuccess = heard;
+          add('success', late(heard));
+        },
+      });
+      return request;
+    };
+  });
+  await visit(studio, await fragment(CASTLE));
+  const d = await studio.until((d) => d.project.name === 'Castle' || d.modal === 'projects', 'an answer to the link');
+  expect(d.modal).toBeNull();
 });

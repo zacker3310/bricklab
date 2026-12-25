@@ -36,3 +36,24 @@ NOT tested
 - A link in an installed window, and through real chat and mail programs that may cut or wrap 8,000 characters.
 - The suites not named above, the Linux pictures, and anything on GitHub's machines.
 - cad-32's new fields. A field a piece has beyond today's goes in the plain form, which is exact and longer.
+
+## The joined branch and its review
+
+Joined with the document fields. A `b2.` link is known now, so the test of a newer link uses `b9.`.
+
+A fresh reader found no way to lose the build on the plate, no lasting lockout and nothing that leaves the device: 11
+starters and files and 400 random builds came back exactly, and 720 builds round the limit agreed with it. Mended, each with
+a test that failed before:
+
+- A parameter whose unit is no text stopped the studio for good when Design was opened. Design shows only a text now, also
+  for a project file.
+- A thousand parameters in loops took 560 to 775 ms at every start and every redraw of Design, and take about 15 now
+  (`tests/params-loops.test.js`, held to the frozen copy word for word).
+- A link that came while a form was open put what the form did into the stranger's build. It waits for the form.
+- A clipboard that never answers left My builds dead.
+- A name could pass for the studio's own words in the question of a window without a library. It stands in quotation marks.
+- A parameter called `constructor` showed the browser's own code as its problem.
+- The wait for the library at a slow start had no test.
+
+Known: the browser's Back can bring back a link that another one was pasted over. "Open it" pressed twice has no test.
+Not tested: Safari, Firefox, a real phone, a real share sheet, chat programs that cut long links.

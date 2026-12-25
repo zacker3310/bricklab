@@ -24,7 +24,8 @@ export const NOTHING = 'There is nothing here to share yet.';
 export const sharingState = () => ({ share: null });
 export const shareVerbs = {
   share: (id) => once(() => share(id)),
-  copylink: () => once(copyAgain),
+  // Not one of the changes that wait for each other: a clipboard may never answer.
+  copylink: () => copyAgain(),
   showlink: () => showLink(state.library.share.url),
   sendlink: () => sendLink(),
   sendfile: () => sendFile(),
@@ -170,7 +171,9 @@ async function openLink(text, wanted) {
     refused = { text: err.message, newer: err.newer };
   }
   // Whether there is a library is known two seconds after the start at the latest.
-  while (keeper.state === 'opening') await new Promise((resolve) => setTimeout(resolve, 50));
+  // And a form that is open is about the build on the plate, so that stays until the form is done.
+  while (keeper.state === 'opening' || document.querySelector('dialog[open]'))
+    await new Promise((resolve) => setTimeout(resolve, 50));
   if (!wanted()) return;
   if (refused) return refuseLink(text, refused);
   const plate = model.serialize();
@@ -183,7 +186,7 @@ async function openLink(text, wanted) {
   asked = { text, doc, wanted };
   const { name, bricks } = doc;
   notify(
-    `This link holds a build: ${displayName(String(name || 'Untitled build').slice(0, 60))}, ${plural(bricks.length, 'piece')}. This window cannot keep a library, so opening it takes the place of the build on the plate. Undo brings yours back.`,
+    `This link holds a build, "${displayName(String(name || 'Untitled build').slice(0, 60))}", ${plural(bricks.length, 'piece')}. This window cannot keep a library, so opening it takes the place of the build on the plate. Undo brings yours back.`,
     [
       ['lib:back', 'Not now'],
       ['lib:openlink', 'Open it'],

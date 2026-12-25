@@ -105,19 +105,29 @@ export function resolve(parameters = []) {
       }
     }
   }
+  // A way back to a parameter on the path closes a loop of all that come after it there. `free` has the places on the path
+  // of those that are in no loop yet, so that each is marked once, however many ways back there are.
   const state = new Map(),
-    visit = (name, path) => {
-      if (state.get(name) === 'done') return;
-      if (state.get(name) === 'busy') {
-        for (const n of path.slice(path.indexOf(name))) errors[n] = `${n} depends on itself through a loop`;
+    path = [],
+    free = [],
+    visit = (name) => {
+      if (state.has(name)) {
+        const from = state.get(name);
+        let n = free.length;
+        while (n && free[n - 1] >= from) n--;
+        for (const at of free.splice(n)) errors[path[at]] = `${path[at]} depends on itself through a loop`;
         return;
       }
-      state.set(name, 'busy');
+      const at = path.push(name) - 1;
+      state.set(name, at);
+      free.push(at);
       const e = byName.get(name);
-      if (e) for (const dep of dependencies(e)) if (byName.has(dep)) visit(dep, [...path, name]);
-      state.set(name, 'done');
+      if (e) for (const dep of dependencies(e)) if (byName.has(dep)) visit(dep);
+      state.set(name, Infinity);
+      path.pop();
+      if (free.at(-1) === at) free.pop();
     };
-  for (const name of byName.keys()) visit(name, []);
+  for (const name of byName.keys()) visit(name);
   const order = [],
     seen = new Set(),
     walk = (name) => {
