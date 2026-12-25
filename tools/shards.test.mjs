@@ -120,7 +120,13 @@ const LIST = {
 // The same shape, written short, for suites made up here.
 const spec = (title, ...projects) => ({ title, tests: projects.map(listed) });
 const block = (title, specs, suites) => ({ title, specs, ...(suites && { suites }) });
-const file = (name, specs, suites) => ({ ...block(name, specs, suites), file: name });
+// Playwright says of every test which file it was declared in. Unless the test here says otherwise, that is this one.
+const declaredIn = (name, within) => ({
+  ...within,
+  specs: within.specs.map((one) => ({ file: name, ...one })),
+  ...(within.suites && { suites: within.suites.map((inner) => declaredIn(name, inner)) }),
+});
+const file = (name, specs, suites) => ({ ...declaredIn(name, block(name, specs, suites)), file: name });
 const list = (...suites) => ({ suites, errors: [] });
 
 test("a test's key is its project, its file and its title path, as a list file names it", () => {
@@ -246,6 +252,15 @@ test('plan refuses a test named as the describe block beside it, whose tests its
     ),
     '',
   );
+});
+
+test('plan refuses a test declared by a function in another file, which no line of a list file selects', () => {
+  // Playwright loads a file by the name of the spec and picks a test by the name of the file that called test().
+  const shared = { ...spec('shared', 'desktop'), file: 'support/shared.js' };
+  const message = refused(file('a.spec.js', [spec('own', 'desktop'), shared], [block('group', [shared])]));
+  assert.match(message, /a test is declared in another file, support\/shared\.js: desktop a\.spec\.js \["shared"\]$/m);
+  assert.match(message, /support\/shared\.js: desktop a\.spec\.js \["group","shared"\]$/m);
+  assert.doesNotMatch(message, /own/);
 });
 
 test('plan refuses a list that Playwright could not finish, which holds no tests at all', () => {
@@ -394,7 +409,7 @@ function invent(roll) {
     files.push(file(name, ...fill([name], phone ? ['phone-portrait', 'phone-landscape'] : ['desktop'], 0)));
   }
   if (!keys.length) {
-    files[0].specs.push(spec('the only test', 'desktop'));
+    files[0].specs.push({ ...spec('the only test', 'desktop'), file: files[0].file });
     keys.push(`[desktop] › ${files[0].file} › the only test`);
   }
   // Times for about two tests in three, many of them equal, so that ties and unknown tests are the usual case.
@@ -499,6 +514,10 @@ test('check catches a planned test that did not run', () => {
   // A test the report names but holds no result for did not run either: the run was cut short before it.
   const cut = list(file('a.spec.js', [reported('a', ran('desktop', 8335)), spec('b', 'desktop')]));
   assert.deepEqual(compare(listFile(k('a'), k('b')), cut), { missing: [k('b')], extra: [], twice: [] });
+  // So did one the run was cut short in the middle of. A test that failed did run: the red is Playwright's to give.
+  const stopped = (status) => list(file('a.spec.js', [reported('a', ran('desktop', 8335, status))]));
+  assert.deepEqual(compare(listFile(k('a')), stopped('interrupted')), { missing: [k('a')], extra: [], twice: [] });
+  assert.deepEqual(compare(listFile(k('a')), stopped('failed')), { missing: [], extra: [], twice: [] });
   assert.deepEqual(compare(listFile(k('a'), k('b')), list()), { missing: [k('a'), k('b')], extra: [], twice: [] });
 });
 
@@ -523,6 +542,15 @@ test('check catches a test that ran twice', () => {
     ]),
   );
   assert.deepEqual(compare(listFile(k('a'), k('b')), report), { missing: [], extra: [], twice: [k('a')] });
+  // How a retry is reported: one test with two results. Playwright calls it flaky and exits 0, and this repository has
+  // no retries, whatever one spec may ask for.
+  const flaky = { ...ran('desktop', 8335), status: 'flaky' };
+  flaky.results = [
+    { ...flaky.results[0], status: 'failed' },
+    { ...flaky.results[0], retry: 1 },
+  ];
+  const retried = list(file('a.spec.js', [reported('a', flaky), reported('b', ran('desktop', 10893))]));
+  assert.deepEqual(compare(listFile(k('a'), k('b')), retried), { missing: [], extra: [], twice: [k('a')] });
 });
 
 test('record writes one line a test, sorted by key, in seconds to one decimal', () => {
@@ -740,6 +768,18 @@ test('plan stops and says why when a spec file does not load, though the other f
   );
 });
 
+test('plan names the tests that a function in another file declares, as the installed Playwright lists them', (t) => {
+  const { root, run, write } = scratchSuite(t, {
+    'a.spec.js': "import { shared } from './support/shared.js';\n\nshared();\ntest('own', () => {});",
+  });
+  mkdirSync(join(root, 'e2e/support'));
+  const body = "export const shared = () => test('shared', () => {});";
+  write('e2e/support/shared.js', `import { test } from '@playwright/test';\n\n${body}\n`);
+  const said = run('plan', '2');
+  assert.equal(said.status, 1);
+  assert.match(said.stderr, /^No plan was made:\n {2}a test is declared in another file, support\/shared\.js: .*\n$/);
+});
+
 test('plan trusts no list but the one Playwright has just written, and no exit but 0', (t) => {
   const { root, run, write } = scratchTree(t);
   write('e2e/durations.json', '{}\n');
@@ -815,38 +855,59 @@ test("on the real suite, Playwright's own reading of a list file selects exactly
   assert.deepEqual([...projects].sort(), ['[desktop]', '[phone-landscape]', '[phone-portrait]']);
 });
 
+// One job of the workflow as text, without its comments, and the steps of it.
+const job = (ci, name) => {
+  const [, text] = ci.replace(/^ *#.*\n/gm, '').match(new RegExp(`^  ${name}:\\n((?: {4}.*\\n|\\n)*)`, 'm'));
+  const steps = text.split(/^ {6}- /m).slice(1);
+  return { text: text.trimEnd(), steps: steps.map((step) => step.trimEnd()) };
+};
+
 test('CI runs every shard of one plan: plan, then the tests of its list, then the check, with one total', () => {
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-  const total = Number(ci.match(/node tools\/shards\.mjs plan (\d+)/)?.[1]);
+  const { text, steps } = job(ci, 'browser-shard');
+  const total = Number(text.match(/node tools\/shards\.mjs plan (\d+)/)?.[1]);
   assert.ok(total > 1, 'the browser job plans its shards');
-  // A shard with no job is a list of tests that nothing runs, and every job that exists would be green.
-  const matrix = ci
-    .match(/^ {8}shard: \[([\d, ]+)\]$/m)[1]
-    .split(', ')
-    .map(Number);
-  assert.deepEqual(
-    matrix,
-    Array.from({ length: total }, (_, index) => index + 1),
-  );
-  assert.ok(ci.includes(`    name: browser (\${{ matrix.shard }}/${total})\n`), 'the jobs are named browser (K/total)');
-  const steps = [
-    `node tools/shards.mjs plan ${total}`,
-    `npm run test:e2e -- --test-list e2e/.shards/\${{ matrix.shard }}-of-${total}.txt`,
-    `node tools/shards.mjs check \${{ matrix.shard }} ${total}`,
-  ];
-  // Each is a step of one line, so no condition and no continue-on-error can let a red one pass or skip the check.
-  const at = steps.map((step) =>
-    ci.search(new RegExp(`^ {6}- run: ${step.replace(/[$(){}.|/]/g, '\\$&')}\\n( *#.*\\n)* {6}- `, 'm')),
-  );
+  // A shard with no job is a list of tests that nothing runs, and every job that exists would be green. The numbers are
+  // all the matrix holds: an exclude under them would take a job away.
+  const matrix = text.match(/^ {6}matrix:\n((?: {8}.*\n)*)/m)[1];
+  const numbers = Array.from({ length: total }, (_, index) => index + 1);
+  assert.equal(matrix, `        shard: [${numbers.join(', ')}]\n`);
   assert.ok(
-    at.every((index) => index > 0),
-    `steps found at ${at}`,
+    text.includes(`    name: browser (\${{ matrix.shard }}/${total})\n`),
+    'the jobs are named browser (K/total)',
   );
-  // The check comes straight after the tests and before the upload, which may fail without taking the check with it.
-  const upload = ci.indexOf('- uses: actions/upload-artifact');
-  assert.deepEqual(
-    [...at, upload],
-    [...at, upload].sort((a, b) => a - b),
-  );
+  // The three are whole steps, one straight after the other, so none has a condition that could skip it, and the upload
+  // may fail without taking the check with it.
+  const at = steps.findIndex((step) => step.includes('shards.mjs plan'));
+  assert.deepEqual(steps.slice(at, at + 3), [
+    `run: node tools/shards.mjs plan ${total}`,
+    `id: tests\n        run: npm run test:e2e -- --test-list e2e/.shards/\${{ matrix.shard }}-of-${total}.txt`,
+    `run: node tools/shards.mjs check \${{ matrix.shard }} ${total}`,
+  ]);
+  // On a step or on the whole job, this would let a red one pass.
+  assert.doesNotMatch(text, /continue-on-error/);
   assert.doesNotMatch(ci, /--shard[= ]/, 'nothing still fills a shard by count');
+});
+
+test('CI keeps the report of every shard whose tests started, and does not look for one when they did not', () => {
+  // When plan refuses the suite its reason is the last thing the job says, not that an upload found no report. Any other
+  // outcome of the tests uploads, a cancelled run aside, and so does a misspelt id.
+  const { steps } = job(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), 'browser-shard');
+  const upload = steps.find((step) => step.startsWith('uses: actions/upload-artifact'));
+  assert.match(upload, /^ {8}if: \$\{\{ !cancelled\(\) && steps\.tests\.outcome != 'skipped' \}\}$/m);
+});
+
+test('the check that a merge waits for is green only when every shard is', () => {
+  // The whole job: always run, because a job skipped after a red shard would not be red itself, and one command.
+  const { text } = job(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), 'browser');
+  assert.equal(
+    text,
+    [
+      '    needs: browser-shard',
+      '    if: ${{ always() }}',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - run: test "${{ needs.browser-shard.result }}" = "success"',
+    ].join('\n'),
+  );
 });
