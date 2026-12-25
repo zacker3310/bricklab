@@ -9,10 +9,41 @@ const VERSION = 1,
 const refused = (why, cause) =>
   new LibraryError('storage', `Your projects cannot be kept in this browser's storage: ${why}.`, { cause });
 
-// Resolves to a store: get, all and batch, and exclusive where the browser has locks. Rejects with LibraryError('storage') when
-// IndexedDB is missing or refused (some private modes), when another tab is in the way of an upgrade, and when the
-// database cannot be made or is one a newer version of the studio made.
-export function openStore(name = 'bricklab') {
+// Resolves to a store: get, all, batch and exclusive. Rejects with LibraryError('storage') when IndexedDB is missing or
+// refused (some private modes), when another tab is in the way of an upgrade, when the database cannot be made or is
+// one a newer version of the studio made, and when the browser has no locks.
+export async function openStore(name = 'bricklab') {
+  // Without them two tabs could cross and lose a build between them. Where they are missing (Safari before 15.4, a page
+  // that was not served securely) crypto.randomUUID is missing too, so the studio cannot place a brick there anyway.
+  if (!globalThis.navigator?.locks)
+    throw refused('the browser cannot keep two tabs apart', new Error('This browser has no Web Locks.'));
+  return storeOn(await connection(name), name);
+}
+
+// Resolves to a function that gives the open database. The browser can close a connection by itself, as Chromium does
+// when a write finds the disk full to the last byte. The database is then opened again for the next call, or every call
+// would fail until the page is reloaded. With nothing free it cannot be opened either, so the calls are refused until
+// there is some room on the disk, and then they go on.
+async function connection(name) {
+  let opened = null;
+  const open = async () => {
+    const db = await openDatabase(name);
+    // Only the browser's own closing is told by this event, and not a close() from here.
+    db.onclose = () => (opened = null);
+    return db;
+  };
+  const current = () => {
+    opened ??= open().catch((err) => {
+      opened = null;
+      throw err;
+    });
+    return opened;
+  };
+  await current();
+  return current;
+}
+
+function openDatabase(name) {
   return new Promise((resolve, reject) => {
     let request,
       blocked = false;
@@ -59,25 +90,40 @@ export function openStore(name = 'bricklab') {
       }
       // A newer tab wants to upgrade the database. Letting go lets it; every later call on this store then rejects.
       db.onversionchange = () => db.close();
-      resolve(storeOn(db, name));
+      resolve(db);
     };
   });
 }
 
-function storeOn(db, databaseName) {
+// A promise like any other that the browser's closing of the connection rejects as well. What was under way on it may be
+// told nothing at all, neither that it is done nor that it was abandoned, and the call would hold its turn for ever, in
+// every tab.
+function whileOpen(db, work) {
+  let lost;
+  return new Promise((resolve, reject) => {
+    lost = () => reject(new DOMException('The browser closed the database.', 'AbortError'));
+    db.addEventListener('close', lost);
+    work(resolve, reject);
+  }).finally(() => db.removeEventListener('close', lost));
+}
+
+function storeOn(connected, databaseName) {
   // One request in a read-only transaction of its own.
-  const read = (name, ask) =>
-    new Promise((resolve, reject) => {
+  const read = async (name, ask) => {
+    const db = await connected();
+    return whileOpen(db, (resolve, reject) => {
       const request = ask(db.transaction(name, 'readonly').objectStore(name));
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
+  };
   return {
     get: (name, key) => read(name, (records) => records.get(key)),
     all: (name) => read(name, (records) => records.getAll()),
     // One readwrite transaction over the stores the steps name: all of it happens or none of it does.
-    batch: (ops) =>
-      new Promise((resolve, reject) => {
+    batch: async (ops) => {
+      const db = await connected();
+      return whileOpen(db, (resolve, reject) => {
         if (!ops.length) {
           resolve();
           return;
@@ -108,11 +154,10 @@ function storeOn(db, databaseName) {
             // Already aborted, which is what was wanted.
           }
         }
-      }),
+      });
+    },
     // One piece of work at a time over every tab that has this database open. The browser lets go of the lock when a
-    // tab dies in the middle. A browser without locks (Safari before 15.4) runs the calls as they come.
-    ...(globalThis.navigator?.locks && {
-      exclusive: (work) => navigator.locks.request(`bricklab library: ${databaseName}`, work),
-    }),
+    // tab dies in the middle.
+    exclusive: (work) => navigator.locks.request(`bricklab library: ${databaseName}`, work),
   };
 }

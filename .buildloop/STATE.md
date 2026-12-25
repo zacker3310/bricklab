@@ -174,6 +174,19 @@ latest text); each landing branch takes this file from it when its pull request 
   recent and starred beside the model steps; then colours, then finishes, then half-stud positions. The twelve new
   colours were tried on real bricks and four of them changed: Rust could not be told from Cherry.
 - 35 worktrees of merged steps were removed (each clean, its commits on a branch, nothing running in it).
+- **PR #15 merged** (`29084a2`, 22:59): cad-30, no version change. Every check green, no second run on main any more.
+  The first hand-started run against production is `51721021001` (whole browser suite on the live 0.12.10): read which
+  tests cannot use a deployed studio and write them here.
+- **cad-26 lands after cad-18b, not before:** run on today's main the harness finds two differences, both the change
+  cad-11's own review asked for (an object a caller can still write to is copied into history). The frozen copy is cut
+  from the main that has cad-18b, after listing every difference once. Worktree `cad-26-land` has the harness on main.
+- **New step cad-31, before the piece limit is raised:** with gravity on, moving or removing one piece walks the whole
+  build (94 to 129 ms at 10,000 pieces under load, 12 to 15 at 2,000). Spec `.claude/design/cad-31-spec.md`.
+- **The rest of the plan is regrouped** (`.claude/design/regroup.md`): about sixty steps become about thirty lanes, one
+  author for two to four related steps. The document model's queue is the longest: 18b, (26), 31, 27, 32 (all optional
+  fields at once), 33, 34, 35, 36. Specs for the lanes are in `.claude/design/cad-*-spec.md` and `s3-*-spec.md`;
+  `.claude/cad6/tools/launch.py` makes a lane's worktree and records from one of them; slice 2's interface steps run
+  with `.claude/cad6/lanes/slice-2.js`, most others with `lane-ui.js` or `lane2.js`.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.

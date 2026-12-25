@@ -70,7 +70,53 @@ async function install() {
       n = 0;
     return new Library(store, { now: () => (time += 10), id: () => `${prefix}-${++n}` });
   };
-  window.kit = { Library, LibraryError, memoryStore, openStore, build, plain, dump, outcome, library };
+  // Text that does not compress, so that a build takes the room it looks to take.
+  const noise = (length) => {
+    const bytes = new Uint8Array(length);
+    for (let at = 0; at < length; at += 65536) crypto.getRandomValues(bytes.subarray(at, at + 65536));
+    return Array.from(bytes, (byte) => String.fromCharCode(33 + (byte % 90))).join('');
+  };
+  // Fills what is left of the device, down to the last few bytes. It answers how the last write was refused, or null
+  // where nothing was.
+  const fillUp = async (store) => {
+    let refused = null;
+    for (let size = 150_000; size >= 1; size = Math.floor(size / 2)) {
+      refused = null;
+      for (let i = 0; i < 60 && !refused; i++)
+        refused = await store.batch([{ put: 'meta', value: { id: `filler:${size}:${i}`, padding: noise(size) } }]).then(
+          () => null,
+          (err) => err.name,
+        );
+      if (!refused) return null;
+    }
+    return refused;
+  };
+  // Asks again for as long as the device says there is no room, for half a minute at most: the room that was given up
+  // is back when the browser says so.
+  const onceThereIsRoom = async (call) => {
+    const end = Date.now() + 30_000;
+    let last;
+    do last = await outcome(call);
+    while (last.cause === 'QuotaExceededError' && Date.now() < end);
+    return last;
+  };
+  // What a store holds that has lost its other half: a project or a version without its doc, a doc or a version
+  // without its owner, a project whose doc has another number of pieces than it says.
+  const torn = async (store) => {
+    const { projects, trash, versions, meta } = await dump(store);
+    const docs = new Map(meta.filter((row) => 'doc' in row).map((row) => [row.id, row.doc.bricks.length]));
+    const owners = [...projects, ...trash.map((entry) => entry.project)],
+      ids = owners.map((project) => project.id),
+      found = [];
+    for (const { id, pieces } of owners)
+      if (docs.get(`project:${id}`) !== pieces) found.push(`project ${id}: ${docs.get(`project:${id}`)} of ${pieces}`);
+    for (const { id, project } of versions)
+      if (!docs.has(`doc:${id}`) || !ids.includes(project)) found.push(`version ${id} of ${project}`);
+    if (docs.size !== owners.length + versions.length) found.push(`${docs.size} docs`);
+    return found;
+  };
+  Object.assign((window.kit = {}), { Library, LibraryError, memoryStore, openStore, build, plain, dump, outcome });
+  Object.assign(window.kit, { library, noise, fillUp, onceThereIsRoom, torn });
 }
 
 test('a library kept in IndexedDB is the same library after a reload', async ({ studio: { page } }) => {
@@ -110,6 +156,9 @@ test('a library kept in IndexedDB is the same library after a reload', async ({ 
       doomed = seen.held.trash[0].id;
     return {
       seen,
+      trashed: await plain(await lib.trashed()),
+      read: await plain(await lib.read(house.id)),
+      currentAfterRead: await lib.current(),
       opened: await plain(await lib.open(house.id)),
       versions: await lib.versions(house.id),
       versionDocs: await Promise.all((await lib.versions(house.id)).map(async (v) => (await lib.version(v.id)).doc)),
@@ -123,7 +172,11 @@ test('a library kept in IndexedDB is the same library after a reload', async ({ 
     };
   });
   expect(after.seen).toEqual(before);
-  expect(after.opened.doc).toEqual(before.held.projects.find((p) => p.name === 'House').doc);
+  expect(after.opened.doc).toEqual(before.held.meta.find((row) => row.id === `project:${after.opened.id}`).doc);
+  expect(after.opened.doc.bricks).toHaveLength(5);
+  expect(after.trashed.map((p) => [p.name, p.pieces])).toEqual([['Doomed', 2]]);
+  expect(after.read).toEqual(after.opened);
+  expect(after.currentAfterRead).toBe(before.current);
   expect(after.opened.doc.camera).toEqual({ fov: 38, target: [0, 1.5, 0] });
   expect(after.opened.thumb).toEqual({ blob: 'image/webp', bytes: Array.from({ length: 256 }, (_, i) => i) });
   expect(after.versions.map((v) => [v.label, v.reason, v.pieces])).toEqual([
@@ -183,7 +236,7 @@ test('300 random calls leave IndexedDB holding exactly what the memory store hol
   const session = await page.evaluate(async (steps) => {
     const { memoryStore, openStore, build, dump, outcome, library } = window.kit;
     // Seeded, so a failure can be run again.
-    let seed = 20261224;
+    let seed = 20261225;
     const rnd = (n) => {
       seed ^= seed << 13;
       seed >>>= 0;
@@ -197,9 +250,10 @@ test('300 random calls leave IndexedDB holding exactly what the memory store hol
       libraries = { memory: library(stores.memory), browser: library(stores.browser) };
     const names = ['House', '  Two   words ', '', 'L'.repeat(120), '🏠 home', 'House copy'],
       texts = [JSON.stringify(build('Old key', 2)), JSON.stringify(build('Old key', 3)), '{ not json', null],
-      ops = 'create create save save save rename duplicate remove restore emptyTrash snapshot snapshot snapshot'
-        .concat(' versions version setThumb open open adoptLegacy noteLegacy')
-        .split(' ');
+      ops =
+        'create create save save save rename duplicate remove restore emptyTrash forget trashed read snapshot snapshot snapshot'
+          .concat(' versions version setThumb open open adoptLegacy noteLegacy')
+          .split(' ');
     const differences = [],
       counts = {};
     for (let step = 0; step < steps; step++) {
@@ -215,6 +269,7 @@ test('300 random calls leave IndexedDB holding exactly what the memory store hol
         name = pick(names),
         given = rnd(2) ? { name } : {},
         label = rnd(4) ? null : name,
+        reason = pick(['auto', 'opened']),
         text = pick(texts),
         olderThan = rnd(3) ? 1000 + rnd(step * 10 + 1) : Infinity,
         picture = rnd(4) ? Uint8Array.from({ length: 1 + rnd(40) }, () => rnd(256)) : null;
@@ -226,7 +281,10 @@ test('300 random calls leave IndexedDB holding exactly what the memory store hol
         remove: (lib) => lib.remove(id),
         restore: (lib) => lib.restore(id),
         emptyTrash: (lib) => lib.emptyTrash({ olderThan }),
-        snapshot: (lib) => lib.snapshot(id, { label, reason: 'auto' }),
+        forget: (lib) => lib.forget(id),
+        trashed: (lib) => lib.trashed(),
+        read: (lib) => lib.read(id),
+        snapshot: (lib) => lib.snapshot(id, { label, reason }),
         versions: (lib) => lib.versions(id),
         version: (lib) => lib.version(versionId),
         setThumb: (lib) => lib.setThumb(id, picture && new Blob([picture], { type: 'image/png' })),
@@ -252,7 +310,19 @@ test('300 random calls leave IndexedDB holding exactly what the memory store hol
   // The session is only worth something if it did everything, and was refused in every way, at least once.
   for (const op of [
     ...['create', 'save', 'rename', 'duplicate', 'remove', 'restore', 'emptyTrash', 'snapshot', 'versions', 'version'],
-    ...['setThumb', 'open', 'adoptLegacy', 'noteLegacy', 'save refused', 'rename refused', 'create refused'],
+    ...[
+      'forget',
+      'trashed',
+      'read',
+      'forget refused',
+      'setThumb',
+      'open',
+      'adoptLegacy',
+      'noteLegacy',
+      'save refused',
+      'rename refused',
+      'create refused',
+    ],
   ])
     expect(session.counts[op] ?? 0, `${op} happened`).toBeGreaterThan(0);
   expect(session.memory.projects.length).toBeGreaterThan(3);
@@ -370,8 +440,9 @@ test('a batch is one readwrite transaction over the stores it names, and settles
   });
   // Each is committed by hand once its last request is made. A transaction left to commit by itself does so only when
   // the page has heard that request succeed, and a page that is going away never does.
+  // A project is its summary and its doc, and the clock makes three.
   expect(seen.created).toEqual([
-    { names: ['meta', 'projects'], mode: 'readwrite', requests: 2, committedAt: 2, succeeded: 2, completed: true },
+    { names: ['meta', 'projects'], mode: 'readwrite', requests: 3, committedAt: 3, succeeded: 3, completed: true },
   ]);
   // A version, its doc and the clock: two stores, and one transaction, so that neither is ever there without the other.
   expect(seen.versioned).toEqual([
@@ -466,7 +537,7 @@ test('a change the device has no room for is refused whole, though every request
   expect(result.restored).toBe(5);
 });
 
-test('a full device refuses a move to the trash, which is a write, and emptying the trash still makes room', async ({
+test('a full device refuses even the few bytes of a move to the trash, and forgetting big builds still makes room', async ({
   studio: { page },
 }) => {
   await openPage(page);
@@ -476,47 +547,89 @@ test('a full device refuses a move to the trash, which is a write, and emptying 
   const probe = await overfill(page);
   test.skip(probe.ended === 'complete', 'This browser did not hold IndexedDB to the room it was given.');
   const result = await page.evaluate(async () => {
-    const { openStore, build, outcome, library } = window.kit;
+    const { openStore, build, plain, dump, outcome, library, noise, fillUp, onceThereIsRoom } = window.kit;
     const store = await openStore(),
       lib = library(store);
-    // Text that does not compress, so that a build takes the room it looks to take.
-    const noise = (length) => {
-      const bytes = new Uint8Array(length);
-      for (let at = 0; at < length; at += 65536) crypto.getRandomValues(bytes.subarray(at, at + 65536));
-      return Array.from(bytes, (byte) => String.fromCharCode(33 + (byte % 90))).join('');
-    };
     const sized = (name, characters) => build(name, 1, { padding: noise(characters) });
     const live = await lib.create({ doc: sized('Live', 160_000) }),
-      doomed = await lib.create({ doc: sized('In the trash', 400_000) });
-    await lib.remove(doomed.id);
-    // Fill the device with builds a little smaller than the live one, until one is refused.
-    let full = null;
-    for (let i = 0; i < 40 && !full; i++) {
-      const filler = await outcome(() => lib.create({ doc: sized(`Filler ${i}`, 150_000) }));
-      if (filler.refused) full = filler;
-    }
+      doomed = await lib.create({ doc: sized('Doomed', 300_000) }),
+      trashed = await lib.create({ doc: sized('In the trash', 300_000) });
+    await lib.setThumb(live.id, new Blob([noise(20_000)], { type: 'image/png' }));
+    await lib.snapshot(doomed.id, { reason: 'opened' });
+    await lib.open(doomed.id);
+    await lib.remove(trashed.id);
+    const full = await fillUp(store);
     if (!full) return { full };
-    const listed = (await lib.list()).length;
-    // A move to the trash writes the project there before it takes it out of the library, so it needs the room of
-    // another copy, and there is none.
-    const kept = await outcome(() => lib.remove(live.id)),
-      stillListed = (await lib.list()).length === listed;
-    // Forgetting what is in the trash writes nothing, so it goes through, and it is the way out.
-    const emptied = await outcome(() => lib.emptyTrash({ olderThan: Infinity }));
-    // The room is back when the browser says so: this asks until it does, or until the test runs out of time.
-    let moved;
-    do moved = await outcome(() => lib.remove(live.id));
-    while (moved.cause === 'QuotaExceededError');
-    return { full, kept, stillListed, emptied, moved, id: live.id, trash: (await store.all('trash')).map((t) => t.id) };
+    const before = JSON.stringify(await dump(store));
+    // A move to the trash writes no build, only its record. There is no room for that either.
+    const refused = {
+      remove: await outcome(() => lib.remove(live.id)),
+      rename: await outcome(() => lib.rename(live.id, 'Renamed')),
+      restore: await outcome(() => lib.restore(trashed.id)),
+      setThumb: await outcome(() => lib.setThumb(live.id, null)),
+    };
+    const unchanged = JSON.stringify(await dump(store)) === before;
+    // Reading needs no room.
+    const read = (await lib.read(live.id)).doc.padding.length,
+      seen = [(await lib.list()).map((p) => p.name), (await lib.trashed()).map((p) => p.name)];
+    // Forgetting writes nothing, so it goes through while the device is full, and it is the way out.
+    const forgotten = await outcome(() => lib.forget(doomed.id)),
+      emptied = await outcome(() => lib.emptyTrash({ olderThan: Infinity }));
+    const moved = await onceThereIsRoom(() => lib.remove(live.id));
+    const held = await dump(store);
+    return {
+      ...{ full, refused, unchanged, read, seen, forgotten, emptied, moved },
+      trashed: (await plain(await lib.trashed())).map((p) => [p.name, p.thumb.bytes.length]),
+      left: [held.projects, held.versions].map((rows) => rows.length),
+      docs: held.meta.filter((row) => 'doc' in row).map((row) => row.id),
+      doc: `project:${live.id}`,
+    };
   });
   const noRoom = { refused: 'storage', cause: 'QuotaExceededError' };
-  expect(result.full).toEqual(noRoom);
-  expect(result.kept).toEqual(noRoom);
-  expect(result.stillListed).toBe(true);
+  expect(result.full).toBe('QuotaExceededError');
+  expect(result.refused).toEqual({ remove: noRoom, rename: noRoom, restore: noRoom, setThumb: noRoom });
+  expect(result.unchanged).toBe(true);
+  expect(result.read).toBe(160_000);
+  expect(result.seen).toEqual([['Doomed', 'Live'], ['In the trash']]);
+  expect(result.forgotten.refused).toBeUndefined();
   expect(result.emptied).toEqual({ value: 1 });
   expect(result.moved.refused).toBeUndefined();
-  expect(result.trash).toEqual([result.id]);
+  expect(result.trashed).toEqual([['Live', 20_000]]);
+  expect(result.left).toEqual([0, 0]);
+  expect(result.docs).toEqual([result.doc]);
 });
+// With a big build, a quarter of all the room. Chromium gives back the room of small ones only when it next tidies its
+// files, so there one call promises nothing.
+for (const call of ['forget', 'emptyTrash'])
+  test(`on a full device ${call} of one big build makes the room for the next save`, async ({ studio: { page } }) => {
+    await openPage(page);
+    const client = await page.context().newCDPSession(page);
+    await client.send('Storage.overrideQuotaForOrigin', { origin: new URL(page.url()).origin, quotaSize: 2_000_000 });
+    const probe = await overfill(page);
+    test.skip(probe.ended === 'complete', 'This browser did not hold IndexedDB to the room it was given.');
+    const result = await page.evaluate(async (call) => {
+      const { openStore, build, outcome, library, noise, fillUp, onceThereIsRoom } = window.kit;
+      const store = await openStore(),
+        lib = library(store);
+      const kept = await lib.create({ doc: build('Kept', 1) }),
+        big = await lib.create({ doc: build('Big', 1, { padding: noise(500_000) }) });
+      if (call === 'emptyTrash') await lib.remove(big.id);
+      const full = await fillUp(store);
+      const save = () => outcome(() => lib.save(kept.id, build('Kept', 9)));
+      const refused = await save();
+      const made = await outcome(() =>
+        call === 'forget' ? lib.forget(big.id) : lib.emptyTrash({ olderThan: Infinity }),
+      );
+      await onceThereIsRoom(save);
+      return { full, refused, made: made.refused ?? 'done', pieces: (await lib.read(kept.id)).doc.bricks.length };
+    }, call);
+    expect(result).toEqual({
+      full: 'QuotaExceededError',
+      refused: { refused: 'storage', cause: 'QuotaExceededError' },
+      made: 'done',
+      pieces: 9,
+    });
+  });
 
 test('a connection lets go when another asks for a newer version, and says so on its next call', async ({
   studio: { page },
@@ -654,8 +767,88 @@ test('a read that fails inside IndexedDB is a storage error, and the next call s
   expect(result).toEqual({ opened: failed, listed: failed, after: ['Readable'], again: 'Readable' });
 });
 
+test('a connection the browser itself closed is opened again for the next call', async ({ studio: { page } }) => {
+  await openPage(page);
+  const result = await page.evaluate(async () => {
+    const { openStore, build, outcome, library } = window.kit;
+    // Chromium closes a connection when a write finds the disk full to the last byte, and says so with `close`. A test
+    // cannot fill the disk, so both are done by hand, to the connection the store holds.
+    const connections = [],
+      real = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...asked) {
+      const request = real.apply(this, asked);
+      request.addEventListener('success', () => connections.push(request.result));
+      return request;
+    };
+    const lib = library(await openStore());
+    const { id } = await lib.create({ doc: build('Kept', 3) });
+    const drop = () => {
+      connections.at(-1).close();
+      connections.at(-1).dispatchEvent(new Event('close'));
+    };
+    drop();
+    const read = await outcome(() => lib.read(id));
+    // While it cannot be opened again the calls are refused, and it is tried again for each.
+    drop();
+    const again = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('Not now.', 'UnknownError');
+    };
+    const refused = [await outcome(() => lib.list()), await outcome(() => lib.forget(id))].map((o) => o.refused);
+    IDBFactory.prototype.open = again;
+    const saved = await outcome(() => lib.save(id, build('Kept', 4)));
+    return { pieces: read.value?.pieces, refused, saved: saved.value?.pieces, opened: connections.length };
+  });
+  expect(result).toEqual({ pieces: 3, refused: ['storage', 'storage'], saved: 4, opened: 3 });
+});
+
+test('a call under way when the browser closes the connection is refused, and the next one is answered', async ({
+  studio: { page },
+}) => {
+  await openPage(page);
+  const result = await page.evaluate(async () => {
+    const { openStore, build, outcome, library } = window.kit;
+    const lib = library(await openStore());
+    const { id } = await lib.create({ doc: build('Kept', 3) });
+    // Chromium can close a connection and tell what was under way on it nothing at all: neither how it ended nor that
+    // it was abandoned. Seen with its own "Force close" in a queue of saves. Here it is done by hand to the next
+    // transaction of the kind asked for, and `lost` is told the connection.
+    const real = IDBDatabase.prototype.transaction;
+    const silence = (mode) =>
+      new Promise((lost) => {
+        IDBDatabase.prototype.transaction = function (...asked) {
+          const transaction = real.apply(this, asked);
+          if (asked[1] !== mode) return transaction;
+          IDBDatabase.prototype.transaction = real;
+          const hush = (event) => event.stopImmediatePropagation();
+          for (const name of ['complete', 'abort', 'error', 'success']) transaction.addEventListener(name, hush, true);
+          if (mode === 'readwrite') transaction.commit = () => transaction.abort();
+          setTimeout(() => lost(this));
+          return transaction;
+        };
+      });
+    const during = async (mode, call) => {
+      const under = silence(mode),
+        answer = outcome(call),
+        connection = await under;
+      connection.close();
+      connection.dispatchEvent(new Event('close'));
+      return Promise.race([answer, new Promise((resolve) => setTimeout(() => resolve('never answered'), 3000))]);
+    };
+    const saved = await during('readwrite', () => lib.save(id, build('Kept', 4)));
+    if (saved === 'never answered') return { saved };
+    const listed = await during('readonly', () => lib.list());
+    if (listed === 'never answered') return { saved, listed };
+    return { saved, listed, after: (await lib.read(id)).pieces, again: (await lib.save(id, build('Kept', 5))).pieces };
+  });
+  const lost = { refused: 'storage', cause: 'AbortError' };
+  expect(result).toEqual({ saved: lost, listed: lost, after: 3, again: 5 });
+});
+
 // Ways a browser says no to IndexedDB, each put in place before the page's own scripts run.
 const REFUSALS = {
+  // Two tabs could then cross and lose a build between them, so it is no better than having no storage.
+  'has no Web Locks': () => Object.defineProperty(Navigator.prototype, 'locks', { value: undefined }),
   'has no IndexedDB': () => Object.defineProperty(window, 'indexedDB', { value: undefined }),
   'throws when IndexedDB is asked for': () =>
     Object.defineProperty(window, 'indexedDB', {
@@ -871,6 +1064,7 @@ for (const [what, call] of Object.entries({
   rename: (id) => window.lib.rename(id, 'Renamed there'),
   'a new picture': (id) => window.lib.setThumb(id, new Blob(['pixels'], { type: 'image/png' })),
   remove: (id) => window.lib.remove(id),
+  'forgetting it': (id) => window.lib.forget(id),
 }))
   test(`a save waits for ${what} in another tab, and neither writes over the other`, async ({ studio: { page } }) => {
     await openPage(page);
@@ -921,7 +1115,7 @@ for (const [what, call] of Object.entries({
     const there = await other.evaluate(() => window.there),
       here = await page.evaluate(() => window.here);
     expect(there.refused).toBeUndefined();
-    if (what === 'remove') {
+    if (what === 'remove' || what === 'forgetting it') {
       expect(here).toEqual({ refused: 'gone', cause: null });
       expect(await page.evaluate(() => window.lib.list())).toEqual([]);
     } else {
@@ -933,6 +1127,59 @@ for (const [what, call] of Object.entries({
     await other.close();
   });
 
+test('two tabs at work on the same builds leave every one whole', async ({ studio: { page } }) => {
+  await openPage(page);
+  const other = await page.context().newPage();
+  await openPage(other);
+  for (const [tab, prefix] of [
+    [page, 'here'],
+    [other, 'there'],
+  ])
+    await tab.evaluate(async (prefix) => {
+      const { openStore, library } = window.kit;
+      const store = (window.store = await openStore());
+      // A wait between what a call reads and what it writes, or the two tabs would hardly ever meet there.
+      const batch = async (ops) => {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        return store.batch(ops);
+      };
+      window.lib = library({ ...store, batch }, prefix);
+    }, prefix);
+  await page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await window.lib.create({ doc: window.kit.build('Shared', i) });
+  });
+  const session = (seed) => {
+    const { build, outcome } = window.kit;
+    let s = seed;
+    const rnd = (n) => (s = (s * 48271) % 2147483647) % n;
+    const calls = [
+      (id) => window.lib.save(id, build('Shared', rnd(30))),
+      (id) => window.lib.rename(id, `Name ${rnd(9)}`),
+      (id) => window.lib.setThumb(id, null),
+      (id) => window.lib.snapshot(id, { reason: 'opened' }),
+      (id) => window.lib.remove(id),
+      (id) => window.lib.restore(id),
+      (id) => window.lib.restore(id),
+      (id) => window.lib.duplicate(id),
+      () => window.lib.create({ doc: build('New', rnd(30)) }),
+      (id) => (rnd(3) ? window.lib.read(id) : window.lib.forget(id)),
+      () => (rnd(3) ? window.lib.list() : window.lib.emptyTrash({ olderThan: Infinity })),
+    ];
+    return Promise.all(
+      Array.from({ length: 150 }, () => {
+        const call = calls[rnd(calls.length)],
+          id = `${rnd(2) ? 'here' : 'there'}-${1 + rnd(8)}`;
+        return outcome(() => call(id));
+      }),
+    );
+  };
+  const outcomes = (await Promise.all([page.evaluate(session, 11), other.evaluate(session, 23)])).flat();
+  const refused = new Set(outcomes.map((o) => o.refused).filter(Boolean));
+  expect([...refused]).toEqual(['gone']);
+  expect(outcomes.filter((o) => !o.refused).length).toBeGreaterThan(80);
+  expect(await page.evaluate(() => window.kit.torn(window.store))).toEqual([]);
+  await other.close();
+});
 test('an edit made as the page goes away is in its own project at the next start', async ({ studio: { page } }) => {
   // The studio saves on `pagehide`, and by then nothing that has to be waited for gets done: no library call, and no
   // note to go with the old key. This plays through what the spec asks of the wiring ("What the wiring must do").
