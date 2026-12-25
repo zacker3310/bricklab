@@ -21,8 +21,21 @@ import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { editAction } from './edit-actions.js';
+import { openPlates, choosePlate } from './plate.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
+// Leaves whatever is open and shows these pieces: selected, in the middle, and none hidden.
+function showPieces(ids) {
+  state.modal = null;
+  closeSteps();
+  if (state.tool !== 'transform') action('tool:transform');
+  if (state.visOff.size) {
+    state.visOff = new Set();
+    applyHidden();
+  }
+  setSel(ids);
+  if (ids.length) world.focus(boxOf(selBricks()));
+}
 export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
@@ -62,18 +75,11 @@ export function action(id, { keep = false, add = false } = {}) {
     state.page = 0;
     closeWheel();
     world.preview(null);
-  } else if (id.startsWith('check:show:')) {
-    const f = state.findings[+id.slice(11)];
-    state.modal = null;
-    closeSteps();
-    if (state.tool !== 'transform') action('tool:transform');
-    if (state.visOff.size) {
-      state.visOff = new Set();
-      applyHidden();
-    }
-    setSel(f.ids);
-    if (f.ids.length) world.focus(boxOf(selBricks()));
-  } else if (id === 'page:prev') state.page = Math.max(0, state.page - 1);
+  } else if (id.startsWith('check:show:')) showPieces(state.findings[+id.slice(11)].ids);
+  else if (id === 'plate') openPlates();
+  else if (id === 'plate:show') showPieces(model.misfits(state.plateAsked));
+  else if (id.startsWith('plate:')) choosePlate(+id.slice(6));
+  else if (id === 'page:prev') state.page = Math.max(0, state.page - 1);
   else if (id === 'page:next') state.page++;
   else if (id === 'parts:csv') {
     download(new Blob([partsCsv(model.bricks)], { type: 'text/csv' }), safeName() + '-parts.csv');

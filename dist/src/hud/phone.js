@@ -1,7 +1,7 @@
 // The phone layouts, portrait and landscape: the controls that stay on screen (a top bar and a dock, or a rail), the
 // piece in hand, the view buttons, the catalog sheet, the menu and the bubble that touch placement shows. These
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
-import { COLORS, part, fullName } from '../model.js';
+import { COLORS, groundName, part, fullName } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
@@ -106,7 +106,7 @@ export function phone() {
     !s.wheel &&
     !s.steps
   ) {
-    const text = 'Tap the plate to aim a brick, then tap Place.',
+    const text = `Tap the ${groundName(s.model.plate)} to aim a brick, then tap Place.`,
       cw = Math.min(w - 32, this.textWidth(text, 14, 650) + 36),
       cx = (w - cw) / 2;
     this.rr(cx, this.coachY, cw, 46, 16, C.yellow, null, { role: 'toast', id: 'coach:dismiss' });
@@ -199,6 +199,7 @@ export function menu() {
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
   const items = [
     ['projects', 'My builds', 'Your builds, starters and files'],
+    ['plate', 'Build plate', 'Its size, or the bare table'],
     ['lib:share', 'Share', 'A link that holds this build'],
     ['export', 'Export', 'Download the project or a picture'],
     ['photo', 'Snapshot', 'Save a picture of the build'],
@@ -212,17 +213,18 @@ export function menu() {
     ['palette', 'Commands', 'Every action, searchable'],
   ];
   // It hangs under the top row. On a screen too short for rows of a fingertip there, it stands beside its button, and on
-  // one too short for that as well it takes another column.
-  const few = land ? 2 : 1,
+  // one too short for that as well it takes another column. On a phone's side there is the width for another one first.
+  const below = (cols) => (land ? h - sf.b - 80 : h - sf.t - sf.b - 100) / Math.ceil(items.length / cols),
+    few = !land ? 1 : below(2) < 46 && below(3) >= 46 ? 3 : 2,
     tall = h - sf.t - sf.b - 32,
     cols = tall / Math.ceil(items.length / few) < 46 ? few + 1 : few,
     rows = Math.ceil(items.length / cols),
-    under = land ? (h - sf.b - 80) / rows : (h - sf.t - sf.b - 100) / rows,
+    under = below(cols),
     beside = under < 46,
     y = beside ? sf.t + 8 : land ? 64 : sf.t + 68,
     left = land ? sf.l + (beside ? 8 : 98) : beside ? 68 : 12,
     right = land ? sf.r + (beside ? 64 : 12) : beside ? 8 : 12,
-    mw = Math.min(cols > 2 ? 600 : cols > few ? 360 : land ? 500 : 270, w - left - right),
+    mw = Math.min(cols > 2 ? 540 : cols > few ? 360 : land ? 500 : 270, w - left - right),
     x = land ? w - right - mw : left,
     cw = (mw - 16) / cols,
     pitch = Math.min(54, beside ? (h - sf.b - y - 24) / rows : under),

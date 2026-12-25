@@ -79,6 +79,7 @@ const COMMANDS = [
   ['Lighting', ''],
   ['Turntable', ''],
   ['Toggle grid', ''],
+  ['Build plate…', ''],
   ['My builds', ''],
   ['New build', ''],
   ['Rename build', ''],

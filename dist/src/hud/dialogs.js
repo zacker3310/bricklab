@@ -1,13 +1,14 @@
 // The dialogs: one frame and what each kind of dialog holds, and the Settings layout, which is measured first so the
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
-import { part } from '../model.js';
+import { groundName, part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
 import { evenLines } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
+import { plateDialog, plateHeight } from './plate.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
 export function settingsLayout(mw) {
   const s = this.s,
@@ -76,7 +77,9 @@ export function modal(type) {
           ? this.settingsLayout(mw).height
           : type === 'check' || type === 'parts' || type === 'design'
             ? tall
-            : exchangeHeight(this, type, mw),
+            : type === 'plate'
+              ? plateHeight(this, mw)
+              : exchangeHeight(this, type, mw),
     ),
     x = (w - mw) / 2,
     y = (h - mh) / 2;
@@ -94,15 +97,17 @@ export function modal(type) {
     check: 'Check the build',
     parts: 'Parts list',
     design: 'Design',
+    plate: 'Build plate',
   };
   const title = titles[type] || exchangeTitle(this, type) || type,
     ts = this.w < 500 ? 19 : 24,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   exchangeDialog(this, type, x, y, mw, mh);
+  if (type === 'plate') plateDialog(this, x, y, mw);
   if (type === 'help') {
     const rows = [
-      ['Place a brick', 'Click the plate or a brick · Tab for the next spot'],
+      ['Place a brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
       ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
       ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],

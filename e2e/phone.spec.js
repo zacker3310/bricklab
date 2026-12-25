@@ -76,6 +76,7 @@ const HOME = [
 const AIM = ['aim:rotate', 'aim:raise', 'aim:lower', 'aim:place', 'aim:next', 'aim:cancel'];
 const MENU = [
   'projects',
+  'plate',
   'lib:share',
   'export',
   'photo',
@@ -944,6 +945,11 @@ test.describe('menu and dialogs', () => {
     },
     { entry: 'parts', name: 'Parts list', zones: () => ['close', 'page:prev', 'page:next', 'parts:csv'] },
     { entry: 'design', name: 'Design', zones: () => ['close', 'param:add'] },
+    {
+      entry: 'plate',
+      name: 'Build plate',
+      zones: () => ['close', 'plate:16', 'plate:32', 'plate:48', 'plate:64', 'plate:0'],
+    },
   ];
   test('the menu button lists everything else, and a tap outside closes it', async ({ studio }) => {
     await studio.open();
@@ -958,9 +964,9 @@ test.describe('menu and dialogs', () => {
     }
     const columns = new Set(entries.map((zone) => zone.x));
     if (isLandscape(studio)) {
-      // Twelve entries do not fit one above another on a short screen, so they take two columns under the corner
-      // buttons on the right.
-      expect(columns.size).toBe(2);
+      // Thirteen entries do not fit one above another on a short screen, nor a fingertip high in two columns, so they
+      // take three under the corner buttons on the right.
+      expect(columns.size).toBe(3);
       for (const entry of entries) expect(entry.x).toBeGreaterThan(width / 3);
     } else {
       expect(columns.size).toBe(1);

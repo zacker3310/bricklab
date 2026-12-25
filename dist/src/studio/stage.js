@@ -64,6 +64,8 @@ export function makeState() {
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
     page: 0,
+    // The plate that was asked for in the dialog and refused, or null: see plate.js.
+    plateAsked: null,
     box: null,
     drag: null,
     // What the piece in hand would do under the pointer, and whether Tab chose the spot.

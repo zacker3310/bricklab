@@ -101,3 +101,12 @@ test('no file of the studio spells the size of the plate, its edges or the heigh
   }
   assert.deepEqual(found, SPELLED);
 });
+
+// The number 32 stands in many a layout as a height or a gap, so the words are what is looked for in the interface.
+test('nothing in the interface spells the size of a plate', () => {
+  const root = new URL('../dist/src/', import.meta.url),
+    found = readdirSync(root, { recursive: true })
+      .filter((n) => /^(hud|studio)\b.*\.js$/.test(n))
+      .flatMap((n) => readFileSync(new URL(n, root), 'utf8').match(/^.*\b(16|32|48|64)( ×|x| by) ?\1?\b.*$/gm) ?? []);
+  assert.deepEqual(found, []);
+});
