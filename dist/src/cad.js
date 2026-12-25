@@ -1,4 +1,4 @@
-import { bounds, dims, finishOf, fullName, overlap, turn, part } from './model.js';
+import { bounds, dims, finishOf, fullName, overlap, shapeOf, turn, part } from './model.js';
 // Lattice geometry with no renderer in it: nominal units, group transforms, measuring, gizmo maths and number entry.
 // Positions are whole studs and plates, turns are quarter turns about +y. Group transforms return patches for Model.batch.
 export const STUD_MM = 8,
@@ -41,53 +41,62 @@ export function pivotAt({ x, z }) {
     far = (p) => Math.hypot(p.x - x, p.z - z);
   return far(corner) <= far(middle) ? corner : middle;
 }
-// What a piece's asymmetry looks like at a given turn: where each kind of side feature and a slope's low edge face.
-const look = (p, r) => ({
-  studs: (p.sideStuds || [])
-    .map((f) => turn(f, r))
-    .sort()
-    .join(),
-  holes: (p.sideHoles || [])
-    .map((f) => turn(f, r))
-    .sort()
-    .join(),
-  low: p.slope ? turn('z+', r) : '',
-});
 const flip = (face, axis) => (face.startsWith(axis) ? axis + (face[1] === '+' ? '-' : '+') : face);
-// The turn that makes a part look like its mirror image, keeping its footprint. Null if the catalog can't make that shape.
-export function mirrorTurn(p, r, axis) {
-  const now = look(p, r),
-    want = {
-      studs:
-        now.studs &&
-        now.studs
-          .split(',')
-          .map((f) => flip(f, axis))
-          .sort()
-          .join(),
-      holes:
-        now.holes &&
-        now.holes
-          .split(',')
-          .map((f) => flip(f, axis))
-          .sort()
-          .join(),
-      low: now.low && flip(now.low, axis),
-    };
-  for (const t of [r, (r + 2) % 4, (r + 1) % 4, (r + 3) % 4]) {
-    if (p.w !== p.d && t % 2 !== r % 2) continue;
-    const l = look(p, t);
-    if (l.studs === want.studs && l.holes === want.holes && l.low === want.low) return t;
+// What a part looks like at a given turn, or in a mirror across `axis`, as a number: what looks the same has the same one,
+// whatever the part and the turn. Each is worked out once, from its plastic and what is under it by the half cell, its
+// studs and tubes, where each kind of side feature faces and a slope's low edge.
+const LOOKS = new Map(),
+  SEEN = new Map();
+function look(p, r, axis = '') {
+  const key = p.id + r + axis;
+  if (!LOOKS.has(key)) {
+    const text = described(p, r, axis);
+    if (!SEEN.has(text)) SEEN.set(text, SEEN.size);
+    LOOKS.set(key, SEEN.get(text));
   }
+  return LOOKS.get(key);
+}
+function described(p, r, axis) {
+  const s = shapeOf({ part: p.id, r }),
+    [W, D] = [2 * s.w, 2 * s.d],
+    from = (i) => {
+      const [X, Z] = [i % W, Math.floor(i / W)];
+      return axis === 'x' ? Z * W + W - 1 - X : axis === 'z' ? (D - 1 - Z) * W + X : i;
+    },
+    points = (list) =>
+      list
+        .map(([X, Z, y]) => [axis === 'x' ? W - X : X, axis === 'z' ? D - Z : Z, y].join(' '))
+        .sort()
+        .join(),
+    faces = (list = []) =>
+      list
+        .map((f) => flip(turn(f, r), axis || '-'))
+        .sort()
+        .join();
+  return [
+    `${s.w} ${s.d} ${s.h}`,
+    s.vol.map((_, i) => `${s.vol[from(i)]}.${s.bot[from(i)]}`).join(),
+    ...[s.studs, s.rails, s.tubes].map(points),
+    ...[p.sideStuds, p.sideHoles, p.slope && ['z+']].map((list) => faces(list || [])),
+  ].join('|');
+}
+// The part and the turn that make the mirror image of a part, in the footprint it has. The part is its own image where it
+// can be, and otherwise the image is the part its row names. Null if the catalog can't make that shape.
+function mirrorOf(p, r, axis) {
+  const want = look(p, r, axis);
+  for (const q of p.mirror ? [p, part(p.mirror)] : [p])
+    for (const t of [r, (r + 2) % 4, (r + 1) % 4, (r + 3) % 4]) if (look(q, t) === want) return { part: q.id, r: t };
   return null;
 }
+export const mirrorTurn = (p, r, axis) => mirrorOf(p, r, axis)?.r ?? null;
 export function mirrored(list, axis, { plane = null } = {}) {
   const box = boxOf(list),
     twice = plane === null ? (axis === 'x' ? box.x + box.x2 : box.z + box.z2) : plane * 2;
   return list.map((b) => {
     const a = bounds(b),
-      p = part(b.part),
-      patch = { r: mirrorTurn(p, b.r, axis) ?? b.r };
+      image = mirrorOf(part(b.part), b.r, axis),
+      patch = { r: image?.r ?? b.r };
+    if (image && image.part !== b.part) patch.part = image.part;
     if (axis === 'x') patch.x = twice - a.x2;
     else patch.z = twice - a.z2;
     return { id: b.id, patch };
@@ -99,9 +108,8 @@ const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at 
 // Where a piece stands and what it looks like there, as text. Two pieces with the same text can't be told apart by shape,
 // whatever turn each is written with.
 const standing = (b) => {
-  const a = bounds(b),
-    l = look(part(b.part), b.r);
-  return [b.part, a.x, a.y, a.z, a.x2, a.z2, l.studs, l.holes, l.low].join('|');
+  const a = bounds(b);
+  return [b.part, a.x, a.y, a.z, a.x2, a.z2, look(part(b.part), b.r)].join('|');
 };
 // Pieces by where they stand, for finding many partners in one build. Pattern copies are left out: a copy goes where its
 // source sends it, so it can't answer for another piece.

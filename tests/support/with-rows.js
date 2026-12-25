@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const MODULES = ['params', 'parts', 'shape', 'instructions', 'model', 'connect', 'snap', 'check', 'steps'];
+const MODULES = [
+  ...['params', 'parts', 'shape', 'instructions', 'model', 'connect', 'snap', 'check', 'steps'],
+  ...['cad', 'step-plan', 'alternatives', 'ldraw'],
+];
 export async function withRows(rows) {
   const folder = mkdtempSync(join(tmpdir(), 'bricklab-rows-'));
   try {

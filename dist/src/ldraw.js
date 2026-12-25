@@ -671,29 +671,40 @@ function fullest(list, a, b, size) {
   }
   return list.filter((p) => [a, b].every((i, k) => p.cell[i] >= best[k] && p.end[i] <= best[k] + size));
 }
-// Which piece fills each cell of the workshop, so that a placement is judged against what it could touch and no more: the
-// model's own rules decide, but asking them about every piece for every placement of a long file would take minutes.
-function workshop() {
+// Which pieces have plastic in each cell of the workshop, so that a placement is judged against what it could touch and no
+// more: the model's own rules decide, but asking them about every piece for every placement of a long file would take
+// minutes. A cell has one piece in it, but for the few cells that two of them share in halves.
+export function workshop() {
   const model = new Model(),
     cells = new Map(),
-    at = (x, y, z) => cells.get(((x + 16) * 48 + z + 16) * 128 + y);
+    cellAt = (x, y, z) => ((x + 16) * 48 + z + 16) * 128 + y;
   return {
     refusal(b) {
       const a = bounds(b),
         near = new Set();
+      // A plate below it and a plate above are asked too: that is where its studs and theirs come up into something.
       for (let x = a.x - 1; x <= a.x2; x++)
         for (let z = a.z - 1; z <= a.z2; z++)
-          for (let y = a.y; y < a.y2; y++) {
-            const o = x >= -16 && z >= -16 && at(x, y, z);
-            if (o) near.add(o);
-          }
+          for (let y = Math.max(a.y - 1, 0); y <= a.y2; y++)
+            if (x >= -16 && z >= -16) for (const o of cells.get(cellAt(x, y, z)) || []) near.add(o);
       return model.fits(b, null, [...near]);
     },
     add(b) {
-      const a = bounds(b);
+      const a = bounds(b),
+        { runs } = a.s,
+        W = 2 * a.w;
       for (let x = a.x; x < a.x2; x++)
-        for (let z = a.z; z < a.z2; z++)
-          for (let y = a.y; y < a.y2; y++) cells.set(((x + 16) * 48 + z + 16) * 128 + y, b);
+        for (let z = a.z; z < a.z2; z++) {
+          const i = 2 * (z - a.z) * W + 2 * (x - a.x);
+          for (const list of new Set([runs[i], runs[i + 1], runs[i + W], runs[i + W + 1]]))
+            for (const [from, to] of list)
+              for (let y = a.y + from; y < a.y + to; y++) {
+                const k = cellAt(x, y, z),
+                  there = cells.get(k);
+                if (!there) cells.set(k, [b]);
+                else if (!there.includes(b)) there.push(b);
+              }
+        }
     },
   };
 }
