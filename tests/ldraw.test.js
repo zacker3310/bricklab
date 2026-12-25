@@ -924,14 +924,72 @@ test('the rules of the model hold: what it turns down is left out with its own r
   });
 });
 
-test('a model larger than the workshop is centred, and what reaches past the edge is left out', () => {
+test('a model larger than the workshop is placed where most of it fits, and what reaches past the edge is left out', () => {
   const { doc, report } = read(ldraw('large.ldr'));
-  assert.deepEqual(pieces(doc), ['b24 -12 0 -1 r0 Sunflower', 'b24 0 0 -1 r0 Sunflower']);
+  assert.deepEqual(pieces(doc), ['b24 -12 0 -1 r0 Sunflower', 'b24 -4 0 -1 r0 Sunflower', 'b24 8 0 -1 r0 Sunflower']);
   assert.deepEqual(report, {
     ...REPORT,
-    placed: 2,
-    refused: [refusal('Outside the build plate', 3, 'Line 2: 3001.dat', 'Line 5: 3001.dat', 'Line 6: 3001.dat')],
+    placed: 3,
+    refused: [refusal('Outside the build plate', 2, 'Line 5: 3001.dat', 'Line 6: 3001.dat')],
   });
+});
+
+test('one piece far away does not push the rest off the plate, whichever way it lies', () => {
+  const plate = (x, y, z) => line(14, 20 * x + 10, -8 * y - 8, -20 * z - 10, '3024.dat'),
+    model = [plate(100, 0, 0), plate(101, 0, 0), plate(101, 1, 0), plate(100, 0, 5)],
+    alone = pieces(read(model.join('\n')).doc);
+  assert.deepEqual(alone, [
+    'p11 -1 0 -3 r0 Sunflower',
+    'p11 0 0 -3 r0 Sunflower',
+    'p11 0 1 -3 r0 Sunflower',
+    'p11 -1 0 2 r0 Sunflower',
+  ]);
+  for (const stray of [
+    [4000, 0, 0],
+    [-4000, 0, 0],
+    [100, 0, 4000],
+    [100, 0, -4000],
+    [100, 9000, 0],
+    [100, -9000, 0],
+    // Lower than the rest, but not by more than the workshop is high: the rest stands on the plate, not in the air.
+    [4000, -9, 0],
+    [-4000, -20, 4000],
+  ]) {
+    for (const lines of [
+      [plate(...stray), ...model],
+      [...model, plate(...stray)],
+    ]) {
+      const { doc, report } = read(lines.join('\n'));
+      assert.deepEqual(pieces(doc), alone, String(stray));
+      assert.deepEqual(report.refused, [
+        refusal('Outside the build plate', 1, `Line ${lines.indexOf(plate(...stray)) + 1}: 3024.dat`),
+      ]);
+    }
+  }
+});
+
+test('of a model in many places as many pieces are on the plate as any one spot would hold', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const next = rng(seed),
+      spots = new Map(),
+      far = seed % 2 ? 90 : 45;
+    while (spots.size < 25) {
+      const [x, z] = [Math.floor(next() * far), Math.floor(next() * far)];
+      spots.set(`${x} ${z}`, [x, z]);
+    }
+    const all = [...spots.values()],
+      { report } = read(all.map(([x, z]) => line(14, 20 * x + 10, -8, -20 * z - 10, '3024.dat')).join('\n'));
+    let most = 0;
+    for (const [x] of all)
+      for (const [, z] of all)
+        most = Math.max(most, all.filter(([a, b]) => a >= x && a < x + 32 && b >= z && b < z + 32).length);
+    assert.equal(report.placed, most, `seed ${seed}`);
+    assert.equal(
+      report.refused.reduce((n, r) => n + r.count, 0),
+      25 - most,
+      `seed ${seed}`,
+    );
+  }
 });
 
 test('the name is the title of the file, a quoted title comes back bare, and a file without one takes the name given', () => {
@@ -1041,6 +1099,40 @@ test('a number the format allows but a build cannot hold is refused, wherever in
     ['0 FILE a', line(14, 0, 0, 0, 'b', '9e5 0 0 0 1 0 0 0 1'), '0 FILE b', line(14, 9e5, 0, 0, '3005.dat')].join('\n'),
   );
   assert.deepEqual(far.report.refused, [refusal(NUMBER, 1, 'Line 4: 3005.dat')]);
+});
+
+test('a small model that stands together goes before many pieces that do not, whichever way they are spread', () => {
+  const brick = (x, y, z) => line(14, 20 * x + 10, -8 * y - 24, -20 * z - 10, '3005.dat'),
+    model = (x, y) => Array.from({ length: 50 }, (_, i) => brick(x + (i % 10), y + 3 * Math.floor(i / 10), 0)),
+    spread = Array.from({ length: 100 }, (_, i) => brick(100 * i, 0, 0)),
+    pile = Array.from({ length: 100 }, () => brick(0, 0, 0));
+  assert.equal(read([...spread, ...model(0, 200)].join('\n')).report.placed, 50, 'spread over the ground');
+  assert.equal(read([...pile, ...model(500, 0)].join('\n')).report.placed, 50, 'a hundred in one place');
+});
+
+test('characters that turn the reading direction are taken out of names, and joined ones stay', () => {
+  const { doc, report } = read(
+    [
+      '0 \u202eRight to left\u2069 \u{1f469}\u200d\u{1f680}',
+      line(14, 10, -24, -10, '3005.dat'),
+      line(14, 10, -24, -10, '\u202efdp.exe.dat'),
+    ].join('\n'),
+  );
+  assert.equal(doc.name, 'Right to left \u{1f469}\u200d\u{1f680}');
+  assert.equal(report.unknownParts[0].file, 'fdp.exe.dat');
+});
+
+test('a block with nothing in it that is placed is named in the report', () => {
+  const { report } = read(
+    [
+      '0 FILE main.ldr',
+      line(14, 40, -24, -20, '3001.dat'),
+      line(14, 140, -24, -20, 'foo.dat'),
+      '0 FILE foo.dat',
+      '0 Only remarks',
+    ].join('\n'),
+  );
+  assert.deepEqual(report, { ...REPORT, placed: 1, unknownParts: [{ file: 'foo.dat', count: 1 }] });
 });
 
 test('an example in the report is one short line of plain text, whatever the file says', () => {

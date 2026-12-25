@@ -42,6 +42,8 @@ export function makeState() {
     measure: [],
     steps: null,
     findings: [],
+    // The LDraw file being read, or the report of the last one: see interchange.js.
+    exchange: null,
     page: 0,
     box: null,
     drag: null,

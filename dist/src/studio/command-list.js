@@ -49,7 +49,10 @@ export function defineCommands() {
     ['view:right', 'Right view'],
     ['grid', 'Toggle grid'],
     ['projects', 'My builds', '', 'open starter'],
+    ['import', 'Open a file…', '', 'import ldraw ldr mpd project'],
     ['download', 'Download project', shortcut('S'), 'save export'],
+    ['ldraw:export', 'Export as LDraw', '', 'ldr download'],
+    ['gltf:export', 'Export as a 3D model', '', 'gltf glb download'],
     ['photo', 'Save a snapshot', '', 'image png'],
     ...(keptText() === null
       ? []

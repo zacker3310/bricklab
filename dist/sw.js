@@ -3,7 +3,7 @@
 // consistent version and local edits show straight away. Each response also refreshes the offline copy. Offline, files
 // come from that copy. Installing a new version precaches the whole studio, so it opens offline from the first visit
 // after install. VERSION follows package.json and SHELL lists every file in dist/; tests/pwa.test.js checks both.
-const VERSION = '0.12.22';
+const VERSION = '0.12.23';
 const CACHE = `bricklab-${VERSION}`;
 const SHELL = [
   './',
@@ -24,10 +24,12 @@ const SHELL = [
   'src/checker.js',
   'src/commands.js',
   'src/connect.js',
+  'src/exchange.js',
   'src/gltf.js',
   'src/hud.js',
   'src/hud/desktop.js',
   'src/hud/dialogs.js',
+  'src/hud/exchange.js',
   'src/hud/panels.js',
   'src/hud/phone.js',
   'src/hud/piece-wheel.js',
@@ -37,6 +39,7 @@ const SHELL = [
   'src/instances.js',
   'src/instructions.js',
   'src/keep.js',
+  'src/ldraw-worker.js',
   'src/ldraw.js',
   'src/library-idb.js',
   'src/library.js',
@@ -64,6 +67,7 @@ const SHELL = [
   'src/studio/drag.js',
   'src/studio/feedback.js',
   'src/studio/files.js',
+  'src/studio/interchange.js',
   'src/studio/keyboard.js',
   'src/studio/loop.js',
   'src/studio/persist.js',

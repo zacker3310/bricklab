@@ -4,6 +4,7 @@
 // change, also when one of the others fails.
 import { diagnose } from '../check.js';
 import { createChecker } from '../checker.js';
+import { missingParts } from '../exchange.js';
 import { model, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
@@ -35,6 +36,8 @@ export function watchModel() {
     if (state.steps) {
       closeSteps();
     }
+    // The dialog that says which pieces an LDraw file would leave out has nothing to say once they are gone.
+    if (state.modal === 'missing' && !missingParts(model.bricks).length) state.modal = 'export';
     const live = (id) => !!brickOf(id);
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);

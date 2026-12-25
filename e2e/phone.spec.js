@@ -922,7 +922,7 @@ test.describe('menu and dialogs', () => {
       name: 'My builds',
       zones: () => ['close', 'marquee:concorde', 'starter:blank', 'starter:studio', 'starter:tower', 'import'],
     },
-    { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo'] },
+    { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
     { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound'] },
     { entry: 'help', name: 'Help', zones: () => ['close'] },
     {
