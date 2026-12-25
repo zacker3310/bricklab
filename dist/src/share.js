@@ -37,6 +37,8 @@ export class ShareError extends Error {
     super(message, options);
     this.name = 'ShareError';
     this.code = code;
+    // Whether an update of the studio would open what this version cannot.
+    this.newer = !!options?.newer;
   }
 }
 
@@ -419,7 +421,9 @@ async function decode(text) {
   if (!text.startsWith(PREFIX)) {
     const version = /^b(\d{1,9})\./.exec(text);
     if (version && Number(version[1]) > 1)
-      throw new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.');
+      throw new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.', {
+        newer: true,
+      });
     throw notALink();
   }
   if (text.length > TEXT_LIMIT) throw tooLarge();
