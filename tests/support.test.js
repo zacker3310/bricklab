@@ -858,8 +858,8 @@ async function roomy() {
   for (const [from, to, times] of [
     ['LIMIT = 4000', 'LIMIT = 1e9', 1],
     ['SIZE = 32', 'SIZE = 256', 1],
-    ['< -16', '< -128', 2],
-    ['> 16', '> 128', 2],
+    ['LOW = -SIZE / 2', 'LOW = -128', 1],
+    ['HIGH = SIZE / 2', 'HIGH = 128', 1],
     ["'./params.js'", JSON.stringify(new URL('./params.js', file).href), 1],
     [
       'export function contacts(b, index) {',

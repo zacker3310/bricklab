@@ -4,6 +4,10 @@ import { resolve, patternCopies } from './params.js';
 export const UNIT = 0.4,
   LIMIT = 4000,
   SIZE = 32;
+// The space pieces stand in: from LOW up to HIGH studs along x and along z, and CEILING plates high.
+export const LOW = -SIZE / 2,
+  HIGH = SIZE / 2,
+  CEILING = 96;
 // What everyone says who has to refuse a piece because the build is full.
 export const LIMIT_REACHED = `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`;
 // Gravity is opt-in: a new workshop lets pieces float until gravity is switched on in Workshop settings.
@@ -223,7 +227,10 @@ export function side(b, o, a = bounds(b), ob = bounds(o)) {
     ? 'grip'
     : 'clash';
 }
-const cell = (x, z) => (x + SIZE / 2) * SIZE + z + SIZE / 2;
+// The number of a stud cell. It is one of its own for every cell from -128 up to 127, which is room for a space of 128
+// studs and what lies round it, however large the plate is.
+const ROOM = 256;
+export const cell = (x, z) => (x + ROOM / 2) * ROOM + z + ROOM / 2;
 // Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop. `look` is
 // shown the bounds of each piece on the way, for a caller that would otherwise go through them all again.
 export function columns(bricks, look = null) {
@@ -265,7 +272,7 @@ function exchanged(index, gone, come) {
   const own = changedCells(index, gone, come);
   return { get: (k) => own.get(k) || index.get(k) };
 }
-const inside = (v) => v >= -SIZE / 2 && v < SIZE / 2;
+const inside = (v) => v >= LOW && v < HIGH;
 // Whether a piece begins beyond the edge of the plate. No edit and no file puts one there.
 const beyond = ({ x, z }) => !(inside(x) && inside(z));
 export function contacts(b, index) {
@@ -976,7 +983,8 @@ export class Model {
     )
       return 'Invalid brick';
     const a = bounds(b);
-    if (a.x < -16 || a.z < -16 || a.x2 > 16 || a.z2 > 16 || a.y < 0 || a.y2 > 96) return 'Outside the build plate';
+    if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
+      return 'Outside the build plate';
     let clash = false;
     for (const o of others) {
       if (o.id === ignore || o === b) continue;

@@ -26,17 +26,26 @@ const SIZES = (process.env.BENCH_SIZES || '2000,10000,20000').split(',').map(Num
   COLORS = ['#f4c747', '#ef6454', '#2895a6', '#397bd6'],
   repo = (path) => fileURLToPath(new URL('../' + path, import.meta.url));
 
-// The cap and the edges of the plate, however the model spaces them, and how often each must be found. A model that
-// words one of them another way stops the script here instead of being measured with the cap still on.
+// The cap and the edges of the plate, however each model spaces them, and how often each must be found. A model that
+// words one of them another way stops the script here instead of being measured with the cap still on. 0.12.0 spells its
+// edges out, and those of the shipped model follow from the size of its plate.
 const LIFT = [
-  [/LIMIT\s*=\s*\d+/g, 'LIMIT = 1e9', 1],
-  [/SIZE\s*=\s*32/g, 'SIZE = 256', 1],
-  [/a\.(x|z)\s*<\s*-16/g, 'a.$1 < -128', 2],
-  [/a\.(x2|z2)\s*>\s*16/g, 'a.$1 > 128', 2],
-];
+    [/LIMIT\s*=\s*\d+/g, 'LIMIT = 1e9', 1],
+    [/SIZE\s*=\s*32/g, 'SIZE = 256', 1],
+  ],
+  EDGES = {
+    'tests/oracle': [
+      [/a\.(x|z)\s*<\s*-16/g, 'a.$1 < -128', 2],
+      [/a\.(x2|z2)\s*>\s*16/g, 'a.$1 > 128', 2],
+    ],
+    'dist/src': [
+      [/LOW\s*=\s*-SIZE \/ 2/g, 'LOW = -128', 1],
+      [/HIGH\s*=\s*SIZE \/ 2/g, 'HIGH = 128', 1],
+    ],
+  };
 async function lifted(scratch, name, from) {
   let source = readFileSync(repo(`${from}/model.js`), 'utf8');
-  for (const [find, put, times] of LIFT) {
+  for (const [find, put, times] of [...LIFT, ...EDGES[from]]) {
     const found = (source.match(find) || []).length;
     if (found !== times) throw Error(`${from}/model.js: ${find} was found ${found} times, not ${times}`);
     source = source.replace(find, put);

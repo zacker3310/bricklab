@@ -10,9 +10,9 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// Two differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
+// Three differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
-export const oracle = await raised(
+const copies = await raised(
   'oracle-1',
   ['params', 'model', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'].map((name) => `${name}.js`),
 );
@@ -22,7 +22,7 @@ export const oracle = await raised(
 // edit, and supportPasses goes on being compared after every step: opening a project, switching gravity on and editing a
 // build not known to rest walk it as often as they did, and no other edit walks it at all. What an edit answers, and
 // everything it leaves behind, is compared as it was.
-const copied = oracle.model.Model.prototype;
+const copied = copies.model.Model.prototype;
 for (const name of ['update', 'remove', 'batch', 'check']) {
   const edit = copied[name];
   copied[name] = function (...args) {
@@ -35,6 +35,25 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
     }
   };
 }
+// WHAT CAD-27 CHANGED, the third, and it is said here and nowhere else. Some answers say more than they did, and each
+// addition is given to the copies' answer below, worked out here and not asked of the live modules. So the live side is
+// held to exactly these additions and to every answer it gave before, in its place and its order.
+//   The number of a cell in the index has room for a larger space. The copies' own functions go on asking by theirs.
+const wide = (k) => (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
+  theirs = (index) => ({ get: (k) => index.get(wide(k)) }),
+  asked = (fn) => (b, index) => fn(b, theirs(index));
+export const oracle = {
+  ...copies,
+  model: {
+    ...copies.model,
+    columns: (bricks) => new Map([...copies.model.columns(bricks)].map(([k, list]) => [wide(k), list])),
+    contacts: asked(copies.model.contacts),
+    holders: asked(copies.model.holders),
+    neighbours: asked(copies.model.neighbours),
+    heldSet: asked(copies.model.heldSet),
+  },
+  connect: { ...copies.connect, edgesOf: asked(copies.connect.edgesOf) },
+};
 export const live = {
   model: liveModel,
   params: liveParams,

@@ -2,12 +2,12 @@
 // and comes out with only the plate changed, as tools/bench-model.mjs does it: the piece limit stays the studio's own.
 import { FIELD } from '../../tools/perf-scene.mjs';
 
-// The plate as the model words it, and how often each must be found: a model that words one of them another way is an
-// error here instead of a plate with an edge in the wrong place.
+// The plate as the model words it, its edges following from its size, and how often each must be found: a model that words
+// one of them another way is an error here instead of a plate with an edge in the wrong place.
 const PLATE = [
   [/SIZE\s*=\s*32/g, `SIZE = ${FIELD}`, 1],
-  [/a\.(x|z)\s*<\s*-16/g, `a.$1 < -${FIELD / 2}`, 2],
-  [/a\.(x2|z2)\s*>\s*16/g, `a.$1 > ${FIELD / 2}`, 2],
+  [/LOW\s*=\s*-SIZE \/ 2/g, `LOW = -${FIELD / 2}`, 1],
+  [/HIGH\s*=\s*SIZE \/ 2/g, `HIGH = ${FIELD / 2}`, 1],
 ];
 export function widened(source) {
   for (const [find, put, times] of PLATE) {

@@ -1,4 +1,4 @@
-import { part, fullName, anchor, neighbours, UNHELD, SIZE } from './model.js';
+import { part, fullName, anchor, neighbours, cell, UNHELD, LOW, HIGH } from './model.js';
 import { edgesOf } from './connect.js';
 // The snap solver: given where the pointer lands, find where the piece should go and say why. A spot that already works is
 // kept exactly, so snapping never argues with a clear placement. Only a refused spot (or a side-feature piece that could be
@@ -74,8 +74,7 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
       return { x: c.x + w / 2, z: c.z + d / 2 };
     },
     found = [],
-    seen = new Set(),
-    half = SIZE / 2;
+    seen = new Set();
   const consider = (x, y, z, turn) => {
     const key = `${x},${y},${z},${turn}`;
     if (seen.has(key)) return;
@@ -98,7 +97,7 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
         (side ? 1.5 : 0),
     });
   };
-  const clamp = (v, size) => Math.max(-half, Math.min(half - size, v)),
+  const clamp = (v, size) => Math.max(LOW, Math.min(HIGH - size, v)),
     w = r % 2 ? p.d : p.w,
     d = r % 2 ? p.w : p.d,
     x0 = clamp(base.x, w),
@@ -108,7 +107,7 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
   const tops = [];
   for (let x = x0; x < x0 + w; x++)
     for (let z = z0; z < z0 + d; z++)
-      for (const o of space.index.get((x + half) * SIZE + z + half) || []) {
+      for (const o of space.index.get(cell(x, z)) || []) {
         const t = o.y + part(o.part).h;
         if (t >= base.y && !tops.includes(t)) tops.push(t);
       }
