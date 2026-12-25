@@ -1,5 +1,6 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
+import { compile, standing } from './shape.js';
 export { PARTS, COLORS, GROUPS };
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
@@ -29,13 +30,22 @@ export const fullName = (p) => `${SINGULAR[p.group]} ${p.name}`;
 const COALESCE = 1200;
 const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
+// The four turned shapes of every row, made once, here. A row that no part can be stops the studio.
+const SHAPES = new Map(PARTS.map((p) => [p.id, compile(p, PARTS)]));
+// Of a turn that is none of the four, which only a caller can make up, the box is what dims() says.
+export function shapeOf(b) {
+  const turns = SHAPES.get(b.part);
+  return turns && (turns[b.r] || turns[b.r % 2 ? 1 : 0]);
+}
 export function dims(b) {
   const p = part(b.part);
   return b.r % 2 ? { w: p.d, d: p.w, h: p.h } : { w: p.w, d: p.d, h: p.h };
 }
+// Where a piece is: the box of cells it covers, the same box in half studs, and its shape. No file version says yet that a
+// piece stands half a stud off, so `dx` and `dz` in a file are fields the studio does not know, and are not read here.
 export function bounds(b) {
-  const d = dims(b);
-  return { ...d, x: b.x, z: b.z, y: b.y, x2: b.x + d.w, z2: b.z + d.d, y2: b.y + d.h };
+  // Of a part that is not in the table dims() throws what it always has.
+  return standing(shapeOf(b) || dims(b), b.x, b.y, b.z);
 }
 export function overlap(a, b) {
   return a.x < b.x2 && a.x2 > b.x && a.z < b.z2 && a.z2 > b.z && a.y < b.y2 && a.y2 > b.y;

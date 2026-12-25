@@ -860,7 +860,11 @@ async function roomy() {
     ['SIZE = 32', 'SIZE = 256', 1],
     ['LOW = -SIZE / 2', 'LOW = -128', 1],
     ['HIGH = SIZE / 2', 'HIGH = 128', 1],
-    ...['params', 'parts'].map((name) => [`'./${name}.js'`, JSON.stringify(new URL(`./${name}.js`, file).href), 1]),
+    ...['params', 'parts', 'shape'].map((name) => [
+      `'./${name}.js'`,
+      JSON.stringify(new URL(`./${name}.js`, file).href),
+      1,
+    ]),
     [
       'export function contacts(b, index) {',
       'export const tally = { looks: 0, meets: 0, made: 0, sorted: 0, left: Infinity };\n$&\n  tally.looks++;',

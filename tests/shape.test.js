@@ -5,8 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PARTS, bounds, sideFaces } from '../dist/src/model.js';
-import { worldConnectors } from '../dist/src/connect.js';
+import { PARTS } from '../dist/src/model.js';
+// The studio as it was before it read shapes.
+import { bounds, sideFaces } from './oracle-1/model.js';
+import { worldConnectors } from './oracle-1/connect.js';
 import { compile, placed } from '../dist/src/shape.js';
 import { PENDING, dice, part, randomRow } from './support/slow-shape.js';
 

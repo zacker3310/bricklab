@@ -1371,90 +1371,81 @@ test('an edit does not look into the fields this version does not know, however 
   });
 });
 
-// Reads of one piece that an edit leaves alone, and of the height of its part, which is asked for whenever somebody looks
-// at where a piece stands or what holds it. The numbers were counted on af194e8, gravity off and on, and are the most
-// there may be: whoever reads less is welcome.
+// Reads of one piece that an edit leaves alone, and of how it is turned, which is asked for whenever somebody looks at
+// where a piece stands or what holds it. The numbers were counted on af194e8, gravity off and on, and are the most there
+// may be: whoever reads less is welcome. The second of them was counted then by the height of its part, which the model
+// has since worked out once for all pieces and no longer reads.
 test('an edit, an Undo and a Redo look at the pieces they leave alone no more often than before', () => {
-  const tally = { reads: 0, heights: 0 },
+  const tally = { reads: 0, turns: 0 },
     // Says how often a field of it is read. Nobody can write to it, so the model takes it as it is.
     counted = (o) => {
       const fields = Object.entries(o).map(([key, value]) => [
         key,
-        { enumerable: true, get: () => (tally.reads++, value) },
+        { enumerable: true, get: () => (tally.reads++, (tally.turns += key === 'r'), value) },
       ]);
       return Object.freeze(Object.defineProperties({}, Object.fromEntries(fields)));
     },
     took = (fn) => {
-      const { reads, heights } = tally;
+      const { reads, turns } = tally;
       fn();
-      return [tally.reads - reads, tally.heights - heights];
-    },
-    dome = lib.part('d22'),
-    { h } = dome;
-  Object.defineProperty(dome, 'h', { configurable: true, enumerable: true, get: () => (tally.heights++, h) });
-  try {
-    for (const gravity of [false, true]) {
-      const m = new Model({ gravity }),
-        most = (what, off, on, fn) => {
-          const { revision } = m,
-            [reads, heights] = took(fn),
-            limit = (gravity && on) || off;
-          assert.ok(
-            reads <= limit[0] && heights <= limit[1],
-            `${what}, gravity ${gravity}: ${reads} reads and ${heights} heights, at most ${limit}`,
-          );
-          return m.revision - revision;
-        };
-      m.replace(document('Counted', [...EVERYTHING.bricks.slice(2, 3), { id: 'e', ...at('b11', 9, 0, 0) }]));
-      m.setParameters([{ name: 'n', expr: '2' }]);
-      m.addMany([at('b22', 0, 0, 0), at('b22', 0, 3, 0)]);
-      m.bricks.push(counted({ id: 'dome', ...at('d22', 0, 0, 9) }));
-      // The model looks once at a piece it has not seen, and with gravity on it finds out that the build is held.
-      m.transaction(() => (m.name = 'Seen'));
-      const pair = m.bricks.slice(2, 4).map((b) => b.id),
-        none = [0, 0];
-      for (const [what, off, on, fn] of [
-        ['a new name', none, none, () => m.transaction(() => (m.name = 'Renamed'))],
-        ['another field', none, none, () => m.transaction(() => (m.extra = { tag: 'mine' }))],
-        ['another build', none, none, () => m.transaction(() => (m.build = {}))],
-        ['paint', [10, 1], null, () => m.update('c', { color: HEX[1] })],
-        ['a move', [9, 1], [26, 3], () => m.update('c', { x: 7 })],
-        ['a piece added', [9, 1], null, () => m.add(at('b11', -9, 0, -9))],
-        ['a batch', [11, 1], null, () => m.batch({ update: [{ id: 'c', patch: { color: HEX[3] } }] })],
-        ['a group', [2, 0], null, () => m.group(pair)],
-        ['a group taken apart', none, none, () => m.ungroup(m.assemblies[0].id)],
-        ['parameters', [12, 1], null, () => m.setParameters([{ name: 'n', expr: '3' }])],
-        ['a delete', [2, 0], [19, 2], () => m.remove('e')],
-        ['a pattern', [13, 1], null, () => m.addPattern({ sources: ['c'], count: '2', x: '0', y: '0', z: '3' })],
-        ['a pattern taken apart', none, none, () => m.dissolvePattern(m.features[0].id)],
-      ])
-        assert.equal(most(what, off, on, fn), 1, `${what} is an edit`);
-      most('nothing', none, none, () => m.transaction(() => {}));
-      most('an edit that fails', none, none, () => fails(m));
-      for (const step of ['undo', 'redo'])
-        most(step, none, none, () => {
-          for (let i = 0; i < 13; i++) assert.equal(m[step](), true);
-        });
-      // Leaving a build and coming back to it looks at no piece of either.
-      m.replace(SMALL, { build: {} });
-      for (const step of ['undo', 'redo']) most(`an opening, ${step}`, none, none, () => m[step]());
-      // An opening looks at its document as often as validateProject does when it is asked alone: it is read once, and
-      // the support of the build is walked once.
-      const data = document('Opened', [
-          counted({ id: 'd', ...at('d22', 0, 0, 0) }),
-          { id: 'q', ...at('b11', 6, 0, 0) },
-        ]),
-        alone = took(() => validateProject(data, { gravity }));
-      assert.ok(alone[0] > 0 && alone[1] > 0);
-      for (const options of [undefined, { build: {} }, { build: {} }])
-        assert.deepEqual(
-          took(() => m.replace(data, options)),
-          alone,
-          `opened, gravity ${gravity}`,
+      return [tally.reads - reads, tally.turns - turns];
+    };
+  for (const gravity of [false, true]) {
+    const m = new Model({ gravity }),
+      most = (what, off, on, fn) => {
+        const { revision } = m,
+          [reads, turns] = took(fn),
+          limit = (gravity && on) || off;
+        assert.ok(
+          reads <= limit[0] && turns <= limit[1],
+          `${what}, gravity ${gravity}: ${reads} reads and ${turns} of its turn, at most ${limit}`,
         );
-    }
-  } finally {
-    Object.defineProperty(dome, 'h', { value: h, configurable: true, enumerable: true, writable: true });
+        return m.revision - revision;
+      };
+    m.replace(document('Counted', [...EVERYTHING.bricks.slice(2, 3), { id: 'e', ...at('b11', 9, 0, 0) }]));
+    m.setParameters([{ name: 'n', expr: '2' }]);
+    m.addMany([at('b22', 0, 0, 0), at('b22', 0, 3, 0)]);
+    m.bricks.push(counted({ id: 'dome', ...at('d22', 0, 0, 9) }));
+    // The model looks once at a piece it has not seen, and with gravity on it finds out that the build is held.
+    m.transaction(() => (m.name = 'Seen'));
+    const pair = m.bricks.slice(2, 4).map((b) => b.id),
+      none = [0, 0];
+    for (const [what, off, on, fn] of [
+      ['a new name', none, none, () => m.transaction(() => (m.name = 'Renamed'))],
+      ['another field', none, none, () => m.transaction(() => (m.extra = { tag: 'mine' }))],
+      ['another build', none, none, () => m.transaction(() => (m.build = {}))],
+      ['paint', [10, 1], null, () => m.update('c', { color: HEX[1] })],
+      ['a move', [9, 1], [26, 3], () => m.update('c', { x: 7 })],
+      ['a piece added', [9, 1], null, () => m.add(at('b11', -9, 0, -9))],
+      ['a batch', [11, 1], null, () => m.batch({ update: [{ id: 'c', patch: { color: HEX[3] } }] })],
+      ['a group', [2, 0], null, () => m.group(pair)],
+      ['a group taken apart', none, none, () => m.ungroup(m.assemblies[0].id)],
+      ['parameters', [12, 1], null, () => m.setParameters([{ name: 'n', expr: '3' }])],
+      ['a delete', [2, 0], [19, 2], () => m.remove('e')],
+      ['a pattern', [13, 1], null, () => m.addPattern({ sources: ['c'], count: '2', x: '0', y: '0', z: '3' })],
+      ['a pattern taken apart', none, none, () => m.dissolvePattern(m.features[0].id)],
+    ])
+      assert.equal(most(what, off, on, fn), 1, `${what} is an edit`);
+    most('nothing', none, none, () => m.transaction(() => {}));
+    most('an edit that fails', none, none, () => fails(m));
+    for (const step of ['undo', 'redo'])
+      most(step, none, none, () => {
+        for (let i = 0; i < 13; i++) assert.equal(m[step](), true);
+      });
+    // Leaving a build and coming back to it looks at no piece of either.
+    m.replace(SMALL, { build: {} });
+    for (const step of ['undo', 'redo']) most(`an opening, ${step}`, none, none, () => m[step]());
+    // An opening looks at its document as often as validateProject does when it is asked alone: it is read once, and
+    // the support of the build is walked once.
+    const data = document('Opened', [counted({ id: 'd', ...at('d22', 0, 0, 0) }), { id: 'q', ...at('b11', 6, 0, 0) }]),
+      alone = took(() => validateProject(data, { gravity }));
+    assert.ok(alone[0] > 0 && alone[1] > 0);
+    for (const options of [undefined, { build: {} }, { build: {} }])
+      assert.deepEqual(
+        took(() => m.replace(data, options)),
+        alone,
+        `opened, gravity ${gravity}`,
+      );
   }
 });
 

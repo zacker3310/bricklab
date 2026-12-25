@@ -1,6 +1,7 @@
 // The two sets of domain modules the identity test holds against each other: the copies frozen in tests/oracle-1/
 // and the ones the studio ships. Each is a side: its eight modules under their names.
 import { raised } from './raised.js';
+import { compile } from '../../dist/src/shape.js';
 import * as liveModel from '../../dist/src/model.js';
 import * as liveParams from '../../dist/src/params.js';
 import * as liveConnect from '../../dist/src/connect.js';
@@ -42,10 +43,17 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
 const wide = (k) => (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
   theirs = (index) => ({ get: (k) => index.get(wide(k)) }),
   asked = (fn) => (b, index) => fn(b, theirs(index));
+//   The bounds of a piece have its exact box in half studs and its shape as well. Every piece of these parts is on whole
+//   studs, and tests/shape.test.js says what the shape of each part is.
+const SHAPES = new Map(copies.model.PARTS.map((row) => [row.id, compile(row)]));
 export const oracle = {
   ...copies,
   model: {
     ...copies.model,
+    bounds(b) {
+      const a = copies.model.bounds(b);
+      return { ...a, X: 2 * a.x, Z: 2 * a.z, X2: 2 * a.x2, Z2: 2 * a.z2, s: SHAPES.get(b.part)[b.r] };
+    },
     columns: (bricks) => new Map([...copies.model.columns(bricks)].map(([k, list]) => [wide(k), list])),
     contacts: asked(copies.model.contacts),
     holders: asked(copies.model.holders),
