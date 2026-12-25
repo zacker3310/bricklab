@@ -55,9 +55,8 @@ test('sizes the studio or the scene cannot hold are refused', () => {
 // it: in the studio's own model with a larger plate.
 test('a full build is the same town gone on past the plate, and stands on a larger one', async () => {
   const file = new URL('../dist/src/model.js', import.meta.url),
-    text = widened(readFileSync(file, 'utf8')).replace(
-      "'./params.js'",
-      JSON.stringify(new URL('./params.js', file).href),
+    text = widened(readFileSync(file, 'utf8')).replace(/'(\.\/[a-z]+\.js)'/g, (all, name) =>
+      JSON.stringify(new URL(name, file).href),
     ),
     wide = await import(`data:text/javascript,${encodeURIComponent(text)}`),
     data = scene(LIMIT),

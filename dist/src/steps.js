@@ -1,4 +1,4 @@
-import { columns, contacts, studded } from './model.js';
+import { columns, contacts } from './model.js';
 // Instruction steps from how the build holds together, not from arbitrary batches. A piece is ready once something placed
 // holds it and everything it sits on is down; each step takes the lowest ready pieces, alike ones first, up to a handful.
 // When nothing qualifies (a piece that hangs from what it also carries, or one that floats) the rule relaxes, then gives up
@@ -72,9 +72,9 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
     down = order.map(() => false),
     steps = [];
   order.forEach((b, i) => {
-    const { below, above, beside } = links.get(b);
+    const { below, gripAbove, beside } = links.get(b);
     for (const o of below) carries[place.get(o)].push(i);
-    for (const o of [...below, ...beside, ...(studded(b) ? above : [])]) holds[place.get(o)].push(i);
+    for (const o of [...below, ...beside, ...gripAbove.keys()]) holds[place.get(o)].push(i);
   });
   // Pieces are alike when their part is the same and their colour is the same, by ===. `kind` is a number for each
   // such pair. The pairs are kept in Maps, which differ from === on one value: NaN is equal to nothing, itself

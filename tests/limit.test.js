@@ -37,9 +37,9 @@ async function roomy() {
   for (const [find, put, times] of [
     [/LIMIT = [\d_]+/g, 'LIMIT = 1e9', 1],
     [/SIZE = 32/g, 'SIZE = 128', 1],
-    [/< -16/g, '< -64', 2],
-    [/> 16/g, '> 64', 2],
-    [/'\.\/params\.js'/g, JSON.stringify(new URL('./params.js', file).href), 1],
+    [/LOW = -SIZE \/ 2/g, 'LOW = -64', 1],
+    [/HIGH = SIZE \/ 2/g, 'HIGH = 64', 1],
+    [/'\.\/(params|parts|shape)\.js'/g, (all, name) => JSON.stringify(new URL(`./${name}.js`, file).href), 3],
     [/export function bounds\(b\) \{/g, 'export const tally = { asked: 0 };\n$&\n  tally.asked++;', 1],
   ]) {
     assert.equal((source.match(find) || []).length, times, `${find} in model.js`);

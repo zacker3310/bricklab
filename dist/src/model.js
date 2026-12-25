@@ -1,125 +1,22 @@
 import { resolve, patternCopies } from './params.js';
+import { PARTS, COLORS, GROUPS } from './parts.js';
+import { compile, facing, fall, grips, ground, overlap, side as between, standing, studClash, touch } from './shape.js';
+export { PARTS, COLORS, GROUPS };
+// What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
+export { facing, ground, overlap };
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
 // world units (one stud) a plate is .4.
 export const UNIT = 0.4,
   LIMIT = 4000,
   SIZE = 32;
+// The space pieces stand in: from LOW up to HIGH studs along x and along z, and CEILING plates high.
+export const LOW = -SIZE / 2,
+  HIGH = SIZE / 2,
+  CEILING = 96;
 // What everyone says who has to refuse a piece because the build is full.
 export const LIMIT_REACHED = `The ${LIMIT.toLocaleString('en-US')}-piece limit is reached`;
 // Gravity is opt-in: a new workshop lets pieces float until gravity is switched on in Workshop settings.
 export const DEFAULT_GRAVITY = false;
-export const COLORS = [
-  ['Sunflower', '#f4c747'],
-  ['Coral', '#ef6454'],
-  ['Ocean', '#2895a6'],
-  ['Azure', '#397bd6'],
-  ['Leaf', '#65a45b'],
-  ['Cream', '#eee7d3'],
-  ['Snow', '#f6f7f8'],
-  ['Ink', '#29333d'],
-  ['Stone', '#8c9ba6'],
-  ['Cocoa', '#85593f'],
-  ['Lilac', '#ac83d0'],
-  ['Rose', '#ed9db5'],
-];
-export const GROUPS = ['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links'];
-// Side faces in the piece's own frame before rotation: x runs along its width, z along its depth.
-const X = ['x-', 'x+'],
-  Z = ['z-', 'z+'],
-  ALL = [...X, ...Z];
-// Rectangular families named "depth × width". Ids keep the original scheme (b24 is a 2 × 4 brick) so saved projects still load.
-const sized = (prefix, group, h, sizes, extra = {}) =>
-  sizes.map(([d, w]) => ({ id: `${prefix}${d}${w}`, name: `${d} × ${w}`, group, w, d, h, ...extra }));
-export const PARTS = [
-  ...sized('b', 'Bricks', 3, [
-    [1, 1],
-    [1, 2],
-    [1, 3],
-    [1, 4],
-    [1, 6],
-    [1, 8],
-    [2, 2],
-    [2, 3],
-    [2, 4],
-    [2, 6],
-  ]),
-  ...sized('p', 'Plates', 1, [
-    [1, 1],
-    [1, 2],
-    [1, 3],
-    [1, 4],
-    [1, 6],
-    [2, 2],
-    [2, 3],
-    [2, 4],
-    [2, 6],
-    [4, 4],
-    [6, 6],
-  ]),
-  ...sized(
-    't',
-    'Tiles',
-    1,
-    [
-      [1, 1],
-      [1, 2],
-      [1, 4],
-      [2, 2],
-      [2, 4],
-    ],
-    { tile: true },
-  ),
-  { id: 'tr22', name: '2 × 2 round', group: 'Tiles', w: 2, d: 2, h: 1, tile: true, round: true },
-  // Slopes fall away along their depth (z), from a full-height back edge to a low front edge.
-  { id: 's12', name: '1 × 2', group: 'Slopes', w: 1, d: 2, h: 3, slope: true },
-  { id: 's13', name: '1 × 3', group: 'Slopes', w: 1, d: 3, h: 3, slope: true },
-  { id: 's22', name: '2 × 2', group: 'Slopes', w: 2, d: 2, h: 3, slope: true },
-  { id: 's23', name: '2 × 3', group: 'Slopes', w: 2, d: 3, h: 3, slope: true },
-  { id: 's24', name: '2 × 4', group: 'Slopes', w: 4, d: 2, h: 3, slope: true },
-  { id: 'r11', name: '1 × 1 brick', group: 'Round', w: 1, d: 1, h: 3, round: true },
-  { id: 'r22', name: '2 × 2 brick', group: 'Round', w: 2, d: 2, h: 3, round: true },
-  { id: 'rp11', name: '1 × 1 plate', group: 'Round', w: 1, d: 1, h: 1, round: true },
-  { id: 'rp22', name: '2 × 2 plate', group: 'Round', w: 2, d: 2, h: 1, round: true },
-  { id: 'c11', name: '1 × 1 cone', group: 'Round', w: 1, d: 1, h: 3, round: true, cone: true },
-  { id: 'd22', name: '2 × 2 dome', group: 'Round', w: 2, d: 2, h: 3, round: true, dome: true },
-  // Side studs slot into side holes. Opposite-side pieces carry them on their long faces (both x faces for a 1 × 1).
-  { id: 'n11o', name: '1 × 1, 2 sides', group: 'Studs', w: 1, d: 1, h: 3, sideStuds: X },
-  { id: 'n11a', name: '1 × 1, 4 sides', group: 'Studs', w: 1, d: 1, h: 3, sideStuds: ALL },
-  { id: 'n12o', name: '1 × 2, 2 sides', group: 'Studs', w: 2, d: 1, h: 3, sideStuds: Z },
-  { id: 'n14o', name: '1 × 4, 2 sides', group: 'Studs', w: 4, d: 1, h: 3, sideStuds: Z },
-  { id: 'n22a', name: '2 × 2, 4 sides', group: 'Studs', w: 2, d: 2, h: 3, sideStuds: ALL },
-  { id: 'h11o', name: '1 × 1, 2 sides', group: 'Holes', w: 1, d: 1, h: 3, sideHoles: X },
-  { id: 'h11a', name: '1 × 1, 4 sides', group: 'Holes', w: 1, d: 1, h: 3, sideHoles: ALL },
-  { id: 'h12o', name: '1 × 2, 2 sides', group: 'Holes', w: 2, d: 1, h: 3, sideHoles: Z },
-  { id: 'h14o', name: '1 × 4, 2 sides', group: 'Holes', w: 4, d: 1, h: 3, sideHoles: Z },
-  { id: 'h22a', name: '2 × 2, 4 sides', group: 'Holes', w: 2, d: 2, h: 3, sideHoles: ALL },
-  // Links carry studs on one side and holes on the opposite side, so identical pieces slot into each other sideways.
-  // Holes face +x/+z and studs face -x/-z; "in a grid" links do both, so they join in rows and columns.
-  { id: 'l11r', name: '1 × 1, in a row', group: 'Links', w: 1, d: 1, h: 3, sideStuds: ['x-'], sideHoles: ['x+'] },
-  {
-    id: 'l11g',
-    name: '1 × 1, in a grid',
-    group: 'Links',
-    w: 1,
-    d: 1,
-    h: 3,
-    sideStuds: ['x-', 'z-'],
-    sideHoles: ['x+', 'z+'],
-  },
-  { id: 'l12e', name: '1 × 2, end to end', group: 'Links', w: 2, d: 1, h: 3, sideStuds: ['x-'], sideHoles: ['x+'] },
-  { id: 'l12s', name: '1 × 2, side by side', group: 'Links', w: 2, d: 1, h: 3, sideStuds: ['z-'], sideHoles: ['z+'] },
-  { id: 'l14s', name: '1 × 4, side by side', group: 'Links', w: 4, d: 1, h: 3, sideStuds: ['z-'], sideHoles: ['z+'] },
-  {
-    id: 'l22g',
-    name: '2 × 2, in a grid',
-    group: 'Links',
-    w: 2,
-    d: 2,
-    h: 3,
-    sideStuds: ['x-', 'z-'],
-    sideHoles: ['x+', 'z+'],
-  },
-];
 // How a piece is named outside its catalog tab, e.g. "Brick 2 × 4" or "Side studs 1 × 1, 2 sides".
 const SINGULAR = {
   Bricks: 'Brick',
@@ -135,29 +32,36 @@ export const fullName = (p) => `${SINGULAR[p.group]} ${p.name}`;
 const COALESCE = 1200;
 const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
+// The four turned shapes of every row, made once, here. A row that no part can be stops the studio.
+const SHAPES = new Map(PARTS.map((p) => [p.id, compile(p, PARTS)]));
+// Of a turn that is none of the four, which only a caller can make up, the box is what dims() says.
+export function shapeOf(b) {
+  const turns = SHAPES.get(b.part);
+  return turns && (turns[b.r] || turns[b.r % 2 ? 1 : 0]);
+}
 export function dims(b) {
   const p = part(b.part);
   return b.r % 2 ? { w: p.d, d: p.w, h: p.h } : { w: p.w, d: p.d, h: p.h };
 }
+// Where a piece is: the box of cells it covers, the same box in half studs, and its shape. No file version says yet that a
+// piece stands half a stud off, so `dx` and `dz` in a file are fields the studio does not know, and are not read here.
 export function bounds(b) {
-  const d = dims(b);
-  return { ...d, x: b.x, z: b.z, y: b.y, x2: b.x + d.w, z2: b.z + d.d, y2: b.y + d.h };
+  // Of a part that is not in the table dims() throws what it always has.
+  return standing(shapeOf(b) || dims(b), b.x, b.y, b.z);
 }
-export function overlap(a, b) {
-  return a.x < b.x2 && a.x2 > b.x && a.z < b.z2 && a.z2 > b.z && a.y < b.y2 && a.y2 > b.y;
-}
-// Physics. Studded tops (bricks, plates, rounds and the baseplate) grip the piece above, so the two hold each other up.
-// Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
+// Physics. Studs (on bricks, plates, rounds and the baseplate) grip the piece whose sockets they are in, so the two hold
+// each other up. Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
 // A piece is held when a chain of grips and resting contacts reaches the baseplate; anything else falls.
 export const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 export const UNHELD = 'Nothing is holding this up. Rest it on the plate or on another piece.';
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
+// No two parts of today can say this to each other: under every cell of each of them is a socket.
+export const STUD_CLASH = 'Studs need a matching socket or open space.';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;
 export const studded = (b) => topStuds(part(b.part));
 // Rotating a piece a quarter turn (as the scene does, about +y) carries each local face to the next world face.
-const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' },
-  OPPOSITE = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };
+const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' };
 export const turn = (f, r) => {
   for (let i = 0; i < r; i++) f = TURN[f];
   return f;
@@ -199,31 +103,15 @@ export function anchor(target, point, p, r) {
         ? { x, y, z: a.z - d.d }
         : { x, y, z: a.z2 };
 }
-// The face of box a that touches box o side to side over some shared height, or null.
-export function facing(a, o) {
-  if (a.y >= o.y2 || o.y >= a.y2) return null;
-  const xs = a.x < o.x2 && o.x < a.x2,
-    zs = a.z < o.z2 && o.z < a.z2;
-  if (zs && a.x2 === o.x) return 'x+';
-  if (zs && o.x2 === a.x) return 'x-';
-  if (xs && a.z2 === o.z) return 'z+';
-  if (xs && o.z2 === a.z) return 'z-';
-  return null;
-}
-// 'grip' when every side stud between b and o slots into a hole on the same course, 'clash' when a side stud presses on anything else, null when no side stud is involved.
+// 'grip' when every side stud between b and o slots into a hole on the same course, 'clash' when a side stud presses on
+// anything else, null when no side stud is involved.
 export function side(b, o, a = bounds(b), ob = bounds(o)) {
-  const f = facing(a, ob);
-  if (!f) return null;
-  const g = OPPOSITE[f],
-    mine = sideFaces(b),
-    theirs = sideFaces(o);
-  if (!mine.studs.has(f) && !theirs.studs.has(g)) return null;
-  const aligned = a.y === ob.y && a.h === ob.h;
-  return aligned && (!mine.studs.has(f) || theirs.holes.has(g)) && (!theirs.studs.has(g) || mine.holes.has(f))
-    ? 'grip'
-    : 'clash';
+  return between(a, ob);
 }
-const cell = (x, z) => (x + SIZE / 2) * SIZE + z + SIZE / 2;
+// The number of a stud cell. It is one of its own for every cell from -128 up to 127, which is room for a space of 128
+// studs and what lies round it, however large the plate is.
+const ROOM = 256;
+export const cell = (x, z) => (x + ROOM / 2) * ROOM + z + ROOM / 2;
 // Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop. `look` is
 // shown the bounds of each piece on the way, for a caller that would otherwise go through them all again.
 export function columns(bricks, look = null) {
@@ -265,34 +153,50 @@ function exchanged(index, gone, come) {
   const own = changedCells(index, gone, come);
   return { get: (k) => own.get(k) || index.get(k) };
 }
-const inside = (v) => v >= -SIZE / 2 && v < SIZE / 2;
+const inside = (v) => v >= LOW && v < HIGH;
 // Whether a piece begins beyond the edge of the plate. No edit and no file puts one there.
 const beyond = ({ x, z }) => !(inside(x) && inside(z));
+// What touches a piece: the pieces it stands on, those that stand on it and those its side studs or side holes hold on to.
+// A piece in a window can do the first two at once. `gripBelow` are the pieces below that hold it by studs or a rail, with how
+// many, and `gripAbove` those above that it holds so.
 export function contacts(b, index) {
   const a = bounds(b),
     below = new Set(),
     above = new Set(),
-    beside = new Set();
+    beside = new Set(),
+    gripBelow = new Map(),
+    gripAbove = new Map();
   for (let x = a.x; x < a.x2; x++)
     for (let z = a.z; z < a.z2; z++)
       for (const o of index.get(cell(x, z)) || []) {
         if (o === b) continue;
-        const ob = bounds(o);
-        if (ob.y2 === a.y) below.add(o);
-        else if (ob.y === a.y2) above.add(o);
+        const ob = bounds(o),
+          met = touch(a, ob);
+        if (met & 1 && !below.has(o)) {
+          below.add(o);
+          const n = grips(ob, a);
+          if (n) gripBelow.set(o, n);
+        }
+        if (met & 2 && !above.has(o)) {
+          above.add(o);
+          const n = grips(a, ob);
+          if (n) gripAbove.set(o, n);
+        }
       }
-  // Side grips live in the ring of cells just outside each face.
-  const ring = [];
-  for (let z = a.z; z < a.z2; z++) {
-    if (inside(a.x - 1)) ring.push(cell(a.x - 1, z));
-    if (inside(a.x2)) ring.push(cell(a.x2, z));
+  // Side grips live in the ring of cells just outside each face, and a piece with no side studs and no side holes has none.
+  if (a.s.sideStuds.length || a.s.sideHoles.length) {
+    const ring = [];
+    for (let z = a.z; z < a.z2; z++) {
+      if (inside(a.x - 1)) ring.push(cell(a.x - 1, z));
+      if (inside(a.x2)) ring.push(cell(a.x2, z));
+    }
+    for (let x = a.x; x < a.x2; x++) {
+      if (inside(a.z - 1)) ring.push(cell(x, a.z - 1));
+      if (inside(a.z2)) ring.push(cell(x, a.z2));
+    }
+    for (const k of ring) for (const o of index.get(k) || []) if (between(a, bounds(o)) === 'grip') beside.add(o);
   }
-  for (let x = a.x; x < a.x2; x++) {
-    if (inside(a.z - 1)) ring.push(cell(x, a.z - 1));
-    if (inside(a.z2)) ring.push(cell(x, a.z2));
-  }
-  for (const k of ring) for (const o of index.get(k) || []) if (side(b, o, a) === 'grip') beside.add(o);
-  return { below, above, beside };
+  return { below, above, beside, gripBelow, gripAbove };
 }
 // Every piece that could touch or overlap b: those in its footprint's columns and in the ring of cells just outside it.
 export function neighbours(b, index) {
@@ -314,26 +218,20 @@ export function neighbours(b, index) {
 }
 // Everything that can hold b up: whatever it sits on, what it hangs from if its own studs grip the piece above, and side grips.
 export function holders(b, index) {
-  return holdersAmong(b, contacts(b, index));
+  return holdersAmong(contacts(b, index));
 }
-const holdersAmong = (b, { below, above, beside }) => [...below, ...(studded(b) ? above : []), ...beside];
+const holdersAmong = ({ below, gripAbove, beside }) => [...below, ...gripAbove.keys(), ...beside];
 // And everything a piece holds, from the same look-up: whatever sits on it, side grips, and what hangs from it by studs of
 // its own.
-const heldBy = ({ below, above, beside }) => [...above, ...beside, ...[...below].filter(studded)];
+const heldBy = ({ above, beside, gripBelow }) => [...above, ...beside, ...gripBelow.keys()];
 export function heldSet(bricks, index) {
   const out = new Set(),
     queue = bricks.filter((b) => b.y === 0);
   queue.forEach((b) => out.add(b));
   while (queue.length) {
     const b = queue.pop();
-    const { below, above, beside } = contacts(b, index);
-    for (const o of [...above, ...beside])
+    for (const o of heldBy(contacts(b, index)))
       if (!out.has(o)) {
-        out.add(o);
-        queue.push(o);
-      }
-    for (const o of below)
-      if (studded(o) && !out.has(o)) {
         out.add(o);
         queue.push(o);
       }
@@ -366,7 +264,7 @@ function seeker(index, sure = () => false) {
       path = [],
       meet = (o) => {
         met.set(o, open.length);
-        path.push({ at: open.length, low: open.length, holders: holdersAmong(o, near(o)), next: 0 });
+        path.push({ at: open.length, low: open.length, holders: holdersAmong(near(o)), next: 0 });
         open.push(o);
       };
     meet(b);
@@ -411,7 +309,7 @@ function carried(b, index, sure = () => false) {
     if (!waiting.get(y).length) waiting.delete(y);
     if (y === 0 || sure(here)) return { held: true, asked };
     asked++;
-    for (const o of holdersAmong(here, contacts(here, index))) {
+    for (const o of holdersAmong(contacts(here, index))) {
       if (met.has(o)) continue;
       met.add(o);
       if (waiting.has(o.y)) waiting.get(o.y).push(o);
@@ -479,9 +377,9 @@ function moves({ gone, come }) {
     });
   return { taken: [...taken.values()], put };
 }
-// Unions loose pieces into rigid groups. `near(b)` is what touches a piece, and `joined(a,o)` decides which contacts bind
-// two pieces together.
-function groups(loose, near, joined) {
+// Unions loose pieces into rigid groups. `near(b)` is what touches a piece. Pieces that grip each other are one group, and
+// with `all` so are pieces that only touch.
+function groups(loose, near, all) {
   const parent = new Map(loose.map((b) => [b, b])),
     root = (b) => {
       while (parent.get(b) !== b) {
@@ -491,9 +389,9 @@ function groups(loose, near, joined) {
       return b;
     };
   for (const b of loose) {
-    const { below, above, beside } = near(b);
-    for (const o of below) if (parent.has(o) && joined(o, b)) parent.set(root(o), root(b));
-    for (const o of above) if (parent.has(o) && joined(b, o)) parent.set(root(o), root(b));
+    const { below, above, beside, gripBelow, gripAbove } = near(b);
+    for (const o of all ? below : gripBelow.keys()) if (parent.has(o)) parent.set(root(o), root(b));
+    for (const o of all ? above : gripAbove.keys()) if (parent.has(o)) parent.set(root(o), root(b));
     for (const o of beside) if (parent.has(o)) parent.set(root(o), root(b));
   }
   const out = new Map();
@@ -515,8 +413,7 @@ function clearance(group, index) {
       for (let z = a.z; z < a.z2; z++)
         for (const o of index.get(cell(x, z)) || []) {
           if (members.has(o)) continue;
-          const ob = bounds(o);
-          if (ob.y2 <= a.y) drop = Math.min(drop, a.y - ob.y2);
+          drop = Math.min(drop, fall(a, bounds(o)));
         }
   }
   return drop;
@@ -536,7 +433,7 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
     to = from.map((b) => ({ ...b })),
     copy = new Map(from.map((b, i) => [b, to[i]])),
     cells = exchanged(index, from, to),
-    fall = (list) => {
+    lower = (list) => {
       let moved = false;
       for (const g of list.sort((a, b) => Math.min(...a.map((m) => m.y)) - Math.min(...b.map((m) => m.y)))) {
         const d = clearance(g, cells);
@@ -550,11 +447,11 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
   let falling = to,
     asked = 0,
     grouped = near
-      ? (joined) => groups(from, near, joined).map((g) => g.map((b) => copy.get(b)))
-      : (joined) => groups(to, (b) => contacts(b, cells), joined);
+      ? (all) => groups(from, near, all).map((g) => g.map((b) => copy.get(b)))
+      : (all) => groups(to, (b) => contacts(b, cells), all);
   while (falling.length) {
-    const rigid = grouped(studded);
-    if (!fall(rigid)) fall(grouped(() => true));
+    const rigid = grouped(false);
+    if (!lower(rigid)) lower(grouped(true));
     const air = new Set(falling),
       search = seeker(cells, (b) => !air.has(b));
     if (lopsided) {
@@ -566,7 +463,7 @@ function dropped(bricks, loose, index, near = null, lopsided = false) {
       falling = falling.filter((b) => air.has(b));
     }
     asked += search.asked;
-    grouped = (joined) => groups(falling, search.near, joined);
+    grouped = (all) => groups(falling, search.near, all);
   }
   let i = 0;
   return {
@@ -976,15 +873,18 @@ export class Model {
     )
       return 'Invalid brick';
     const a = bounds(b);
-    if (a.x < -16 || a.z < -16 || a.x2 > 16 || a.z2 > 16 || a.y < 0 || a.y2 > 96) return 'Outside the build plate';
-    let clash = false;
+    if (a.x < LOW || a.z < LOW || a.x2 > HIGH || a.z2 > HIGH || a.y < 0 || a.y2 > CEILING)
+      return 'Outside the build plate';
+    let clash = false,
+      studs = ground(a) === 'clash';
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
       if (overlap(a, ob)) return 'Space is occupied';
-      clash ||= side(b, o, a, ob) === 'clash';
+      clash ||= between(a, ob) === 'clash';
+      studs ||= studClash(a, ob) || studClash(ob, a);
     }
-    return clash ? SIDE_CLASH : null;
+    return clash ? SIDE_CLASH : studs ? STUD_CLASH : null;
   }
   // Fits, and with gravity on is held once placed. `ignore` is the piece being replaced, so a move can't lean on the spot it leaves.
   valid(b, ignore = null) {

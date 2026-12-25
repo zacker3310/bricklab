@@ -858,9 +858,13 @@ async function roomy() {
   for (const [from, to, times] of [
     ['LIMIT = 4000', 'LIMIT = 1e9', 1],
     ['SIZE = 32', 'SIZE = 256', 1],
-    ['< -16', '< -128', 2],
-    ['> 16', '> 128', 2],
-    ["'./params.js'", JSON.stringify(new URL('./params.js', file).href), 1],
+    ['LOW = -SIZE / 2', 'LOW = -128', 1],
+    ['HIGH = SIZE / 2', 'HIGH = 128', 1],
+    ...['params', 'parts', 'shape'].map((name) => [
+      `'./${name}.js'`,
+      JSON.stringify(new URL(`./${name}.js`, file).href),
+      1,
+    ]),
     [
       'export function contacts(b, index) {',
       'export const tally = { looks: 0, meets: 0, made: 0, sorted: 0, left: Infinity };\n$&\n  tally.looks++;',
@@ -869,7 +873,7 @@ async function roomy() {
     ['export function bounds(b) {', "$&\n  if (!tally.left--) throw Error('cut off');", 1],
     ['  return { gone: [...gone], come };', '  tally.sorted += from.length - end - start;\n$&', 1],
     ['export function columns(bricks, look = null) {', '$&\n  tally.made++;', 1],
-    ['const holdersAmong = (b, { below, above, beside }) =>', '$& (tally.meets++, 0) ||', 1],
+    ['const holdersAmong = ({ below, gripAbove, beside }) =>', '$& (tally.meets++, 0) ||', 1],
   ]) {
     assert.equal(source.split(from).length - 1, times, `"${from}" in model.js`);
     source = source.split(from).join(to.replace('$&', from));
