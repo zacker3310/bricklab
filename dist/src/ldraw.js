@@ -1,0 +1,767 @@
+import { COLORS, LIMIT, Model, bounds, dims, fullName, part, validateProject } from './model.js';
+import { buildSteps } from './steps.js';
+// LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
+// two tables of facts: which file of the LDraw parts library is which Bricklab part, and which official colour code is
+// which colour. Nothing of the library is copied here: a part is named, never drawn. Its file names belong in a written
+// file and in an import report, and nowhere a person browses.
+
+// One row for each part the library holds; twelve of Bricklab's parts have no counterpart there and are left out of a
+// written file. `file` is the library's current name and `old` the earlier names and second numbers that end at that same
+// file. A library part is placed by its own origin: (cx, cz) is where the centre of our footprint sits in the part's own
+// coordinates, in LDraw units, and `q` is the quarter turns the library part is turned from ours.
+// Where the library has two moulds of one shape, one is taken: the grooved tile (t11, t12, t22), the round tile with a
+// round stud underneath (tr22), the round brick with a hollow stud (r11) and without reinforcement (r22), the round plate
+// with the full axle hole (rp22) and the cone without a stop (c11). The other mould is not read as that part.
+export const LDRAW_PARTS = [
+  { part: 'b11', file: '3005.dat', q: 0, cx: 0, cz: 0, old: ['30071.dat', '35382.dat'] },
+  { part: 'b12', file: '3004.dat', q: 0, cx: 0, cz: 0, old: ['93792.dat'] },
+  { part: 'b13', file: '3622.dat', q: 0, cx: 0, cz: 0, old: ['45505.dat'] },
+  { part: 'b14', file: '3010.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'b16', file: '3009.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'b18', file: '3008.dat', q: 0, cx: 0, cz: 0, old: ['63322.dat'] },
+  { part: 'b22', file: '3003.dat', q: 0, cx: 0, cz: 0, old: ['6223.dat', '35275.dat'] },
+  { part: 'b23', file: '3002.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'b24', file: '3001.dat', q: 0, cx: 0, cz: 0, old: ['3556.dat', '72841.dat'] },
+  { part: 'b26', file: '2456.dat', q: 0, cx: 0, cz: 0, old: ['44237.dat'] },
+  { part: 'p11', file: '3024.dat', q: 0, cx: 0, cz: 0, old: ['30008.dat', '63326.dat'] },
+  { part: 'p12', file: '3023b.dat', q: 0, cx: 0, cz: 0, old: ['3023.dat', '6225.dat', '28653.dat'] },
+  { part: 'p13', file: '3623.dat', q: 0, cx: 0, cz: 0, old: ['101.dat'] },
+  { part: 'p14', file: '3710.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p16', file: '3666.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p22', file: '3022.dat', q: 0, cx: 0, cz: 0, old: ['94148.dat'] },
+  { part: 'p23', file: '3021.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p24', file: '3020.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p26', file: '3795.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p44', file: '3031.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'p66', file: '3958.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 't11', file: '3070b.dat', q: 0, cx: 0, cz: 0, old: ['30039.dat', '35403.dat'] },
+  { part: 't12', file: '3069b.dat', q: 0, cx: 0, cz: 0, old: ['3069.dat', '30070.dat', '59489.dat', '63286.dat'] },
+  { part: 't14', file: '2431.dat', q: 0, cx: 0, cz: 0, old: ['2431b.dat', '35371.dat', '91143.dat'] },
+  { part: 't22', file: '3068b.dat', q: 0, cx: 0, cz: 0, old: ['3068.dat', '63327.dat'] },
+  { part: 't24', file: '87079.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'tr22', file: '14769.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 's12', file: '3040b.dat', q: 0, cx: 0, cz: -10, old: ['3040.dat', '6270.dat'] },
+  { part: 's13', file: '4286.dat', q: 0, cx: 0, cz: -20, old: ['234.dat'] },
+  { part: 's22', file: '3039.dat', q: 0, cx: 0, cz: -10, old: ['6227.dat', '35277.dat', '63341.dat'] },
+  { part: 's23', file: '3298.dat', q: 0, cx: 0, cz: -20, old: [] },
+  { part: 's24', file: '3037.dat', q: 0, cx: 0, cz: -10, old: [] },
+  {
+    part: 'r11',
+    file: '3062b.dat',
+    q: 0,
+    cx: 0,
+    cz: 0,
+    old: ['28.dat', '3062.dat', '18860.dat', '30068.dat', '35390.dat'],
+  },
+  { part: 'r22', file: '3941.dat', q: 0, cx: 0, cz: 0, old: [] },
+  {
+    part: 'rp11',
+    file: '6141.dat',
+    q: 0,
+    cx: 0,
+    cz: 0,
+    old: ['179.dat', '4073.dat', '15570.dat', '30057.dat', '51809.dat'],
+  },
+  { part: 'rp22', file: '4032a.dat', q: 0, cx: 0, cz: 0, old: ['4032.dat'] },
+  { part: 'c11', file: '4589.dat', q: 0, cx: 0, cz: 0, old: ['299.dat', '6188.dat', '55525.dat'] },
+  { part: 'n11o', file: '47905.dat', q: 1, cx: 0, cz: 0, old: [] },
+  { part: 'n11a', file: '4733.dat', q: 0, cx: 0, cz: 0, old: ['376.dat'] },
+  { part: 'n12o', file: '52107.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'h11o', file: '6541.dat', q: 1, cx: 0, cz: 0, old: ['404.dat'] },
+  { part: 'h12o', file: '32000.dat', q: 0, cx: 0, cz: 0, old: ['602.dat'] },
+];
+// The official colours by code, each with the screen value the library's colour configuration gives it (the revision of
+// 2026-12-14). The values move from one revision to the next and the codes stay, so a code is what gets written.
+// Solid colours: the only ones a Bricklab colour is ever written as.
+const SOLID = [
+  [0, '#1B2A34'],
+  [1, '#1E5AA8'],
+  [2, '#00852B'],
+  [3, '#069D9F'],
+  [4, '#B40000'],
+  [5, '#D3359D'],
+  [6, '#543324'],
+  [7, '#8A928D'],
+  [8, '#545955'],
+  [9, '#97CBD9'],
+  [10, '#58AB41'],
+  [11, '#00AAA4'],
+  [12, '#F06D61'],
+  [13, '#F6A9BB'],
+  [14, '#FAC80A'],
+  [15, '#F4F4F4'],
+  [17, '#ADD9A8'],
+  [18, '#FFD67F'],
+  [19, '#D7BA8C'],
+  [20, '#AFBED6'],
+  [22, '#671F81'],
+  [23, '#0E3E9A'],
+  [25, '#D67923'],
+  [26, '#901F76'],
+  [27, '#A5CA18'],
+  [28, '#897D62'],
+  [29, '#FF9ECD'],
+  [30, '#A06EB9'],
+  [31, '#CDA4DE'],
+  [68, '#FDC383'],
+  [69, '#8A12A8'],
+  [70, '#5F3109'],
+  [71, '#969696'],
+  [72, '#646464'],
+  [73, '#7396C8'],
+  [74, '#7FC475'],
+  [77, '#FECCCF'],
+  [78, '#FFC995'],
+  [84, '#AA7D55'],
+  [85, '#441A91'],
+  [86, '#7B5D41'],
+  [89, '#1C58A7'],
+  [92, '#BB805A'],
+  [100, '#F9B7A5'],
+  [110, '#26469A'],
+  [112, '#4861AC'],
+  [115, '#B7D425'],
+  [118, '#9CD6CC'],
+  [120, '#DEEA92'],
+  [121, '#F89A39'],
+  [123, '#EE5434'],
+  [125, '#F9A777'],
+  [128, '#AD6140'],
+  [151, '#C8C8C8'],
+  [180, '#DD982E'],
+  [191, '#FCAC00'],
+  [212, '#9DC3F7'],
+  [213, '#476FB6'],
+  [216, '#872B17'],
+  [218, '#8E5597'],
+  [219, '#564E9D'],
+  [220, '#9195CA'],
+  [225, '#FAA964'],
+  [226, '#FFEC6C'],
+  [232, '#77C9D8'],
+  [272, '#19325A'],
+  [288, '#00451A'],
+  [295, '#FF94C2'],
+  [308, '#352100'],
+  [313, '#ABD9FF'],
+  [320, '#720012'],
+  [321, '#469BC3'],
+  [322, '#68C3E2'],
+  [323, '#D3F2EA'],
+  [326, '#E2F99A'],
+  [330, '#77774E'],
+  [335, '#88605E'],
+  [351, '#F785B1'],
+  [353, '#FF6D77'],
+  [366, '#D86D2C'],
+  [368, '#EDFF21'],
+  [370, '#755945'],
+  [371, '#CCA373'],
+  [373, '#75657D'],
+  [378, '#708E7C'],
+  [379, '#70819A'],
+  [402, '#CA4C0B'],
+  [422, '#915C3C'],
+  [423, '#543F33'],
+  [424, '#DD9E47'],
+  [430, '#F79B9B'],
+  [431, '#665EA7'],
+  [450, '#D27744'],
+  [462, '#F58624'],
+  [484, '#91501C'],
+  [503, '#BCB4A5'],
+  [508, '#C65127'],
+  [509, '#CF8A47'],
+  [510, '#ACE35A'],
+  [10015, '#FFF230'],
+  [10017, '#FF9494'],
+  [10022, '#D05098'],
+];
+// Transparent, chrome, pearlescent and metallic paint colours. Bricklab has no such finish, so these are only read.
+const FINISHED = [
+  [32, '#000000'],
+  [33, '#0020A0'],
+  [34, '#237841'],
+  [35, '#56E646'],
+  [36, '#C91A09'],
+  [37, '#DF6695'],
+  [38, '#FF800D'],
+  [39, '#C1DFF0'],
+  [40, '#635F52'],
+  [41, '#559AB7'],
+  [42, '#C0FF00'],
+  [43, '#AEE9EF'],
+  [44, '#96709F'],
+  [45, '#FC97AC'],
+  [46, '#F5CD2F'],
+  [47, '#FCFCFC'],
+  [52, '#A5A5CB'],
+  [54, '#DAB000'],
+  [57, '#F08F1C'],
+  [158, '#F18EBB'],
+  [227, '#B5D96C'],
+  [231, '#FCB76D'],
+  [234, '#FBE890'],
+  [284, '#C281A5'],
+  [285, '#7DC291'],
+  [293, '#6BABE4'],
+  [10375, '#212121'],
+  [11015, '#F4F4F4'],
+  [11019, '#D7BA8C'],
+  [60, '#645A4C'],
+  [61, '#6C96BF'],
+  [62, '#3CB371'],
+  [63, '#AA4D8E'],
+  [64, '#1B2A34'],
+  [334, '#DFC176'],
+  [383, '#CECECE'],
+  [83, '#0A1327'],
+  [134, '#764D3B'],
+  [135, '#A0A0A0'],
+  [137, '#5B7590'],
+  [142, '#DEAC66'],
+  [147, '#83724F'],
+  [148, '#484D48'],
+  [150, '#989B99'],
+  [176, '#945148'],
+  [178, '#AB673A'],
+  [179, '#898788'],
+  [183, '#F6F2DF'],
+  [184, '#D60026'],
+  [185, '#0059A3'],
+  [186, '#008E3C'],
+  [187, '#57392C'],
+  [189, '#AC8247'],
+  [200, '#708224'],
+  [296, '#ADADAD'],
+  [297, '#AA7F2E'],
+  [315, '#8C8C8C'],
+  [316, '#3E3C39'],
+  [342, '#3E3C39'],
+  [346, '#803D07'],
+  [80, '#767676'],
+  [81, '#C2C06F'],
+  [82, '#DBAC34'],
+  [87, '#3E3C39'],
+  [300, '#C27F53'],
+  [10045, '#97CBD9'],
+  [10046, '#AD659A'],
+  [10049, '#FECCCF'],
+];
+export const LDRAW_COLOURS = [
+  ...SOLID.map(([code, value]) => ({ code, value, solid: true })),
+  ...FINISHED.map(([code, value]) => ({ code, value, solid: false })),
+];
+const cos = (d) => Math.cos((d * Math.PI) / 180),
+  sin = (d) => Math.sin((d * Math.PI) / 180);
+// The three channels of an sRGB hex value as amounts of light, 0 to 1.
+export const linear = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255].map((v) =>
+    v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+  );
+};
+// A colour as lightness and two colour axes (CIELAB, under daylight D65), from its sRGB hex value.
+function lab(hex) {
+  const [r, g, b] = linear(hex),
+    f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116),
+    x = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047),
+    y = f(0.2126729 * r + 0.7151522 * g + 0.072175 * b),
+    z = f((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+// CIEDE2000: how far apart two colours look. About 1 is hard to tell apart and 5 is plain to see.
+function difference([L1, a1, b1], [L2, a2, b2]) {
+  const C = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2,
+    G = 0.5 * (1 - Math.sqrt(C ** 7 / (C ** 7 + 25 ** 7))),
+    x1 = (1 + G) * a1,
+    x2 = (1 + G) * a2,
+    C1 = Math.hypot(x1, b1),
+    C2 = Math.hypot(x2, b2),
+    hue = (b, a) => (a === 0 && b === 0 ? 0 : ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360),
+    h1 = hue(b1, x1),
+    h2 = hue(b2, x2),
+    grey = C1 * C2 === 0;
+  let dh = grey ? 0 : h2 - h1;
+  if (dh > 180) dh -= 360;
+  else if (dh < -180) dh += 360;
+  let h = h1 + h2;
+  if (!grey) h = Math.abs(h1 - h2) <= 180 ? h / 2 : (h + (h < 360 ? 360 : -360)) / 2;
+  const dL = L2 - L1,
+    dC = C2 - C1,
+    dH = 2 * Math.sqrt(C1 * C2) * sin(dh / 2),
+    L = (L1 + L2) / 2,
+    Cm = (C1 + C2) / 2,
+    T = 1 - 0.17 * cos(h - 30) + 0.24 * cos(2 * h) + 0.32 * cos(3 * h + 6) - 0.2 * cos(4 * h - 63),
+    SL = 1 + (0.015 * (L - 50) ** 2) / Math.sqrt(20 + (L - 50) ** 2),
+    SC = 1 + 0.045 * Cm,
+    SH = 1 + 0.015 * Cm * T,
+    RT = -2 * Math.sqrt(Cm ** 7 / (Cm ** 7 + 25 ** 7)) * sin(60 * Math.exp(-(((h - 275) / 25) ** 2)));
+  return Math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH));
+}
+export const colourDistance = (a, b) => difference(lab(a), lab(b));
+// What each colour of a palette is written as: its nearest official solid code. Where two colours are nearest the same
+// code only the nearer may have it, and the other goes as itself, a direct colour, so that every colour reads back as the
+// colour it was. The table is worked out from the palette, so a wider palette needs no edits here.
+export function writtenColours(colours = COLORS) {
+  const solid = LDRAW_COLOURS.filter((c) => c.solid).map((c) => ({ code: c.code, lab: lab(c.value) })),
+    holder = new Map(),
+    claims = colours.map(([, hex]) => {
+      const own = lab(hex),
+        claim = { hex, d: Infinity };
+      for (const c of solid) {
+        const d = difference(own, c.lab);
+        if (d < claim.d) Object.assign(claim, { d, code: c.code });
+      }
+      if (!holder.has(claim.code) || claim.d < holder.get(claim.code).d) holder.set(claim.code, claim);
+      return claim;
+    });
+  return new Map(
+    claims.map((c) => [c.hex, holder.get(c.code) === c ? String(c.code) : '0x2' + c.hex.slice(1).toUpperCase()]),
+  );
+}
+
+const WRITTEN = writtenColours(),
+  ROW = new Map(LDRAW_PARTS.map((r) => [r.part, r]));
+// LDraw measures in its own units, 20 to a stud and 8 to a plate, with -y up: its axes are ours after a half turn about
+// x, so nothing is mirrored. These are the cosine and sine of each quarter turn and the matrix LDraw writes for it.
+const TURNS = [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ],
+  MATRIX = ['1 0 0 0 1 0 0 0 1', '0 0 -1 0 1 0 1 0 0', '-1 0 0 0 1 0 0 0 -1', '0 0 1 0 1 0 -1 0 0'];
+// A name kept to one line: no control characters, no line ends and no stray half of a character.
+export const oneLine = (s) =>
+  String(s)
+    .replace(/[\p{Cc}\p{Cs}\s]+/gu, ' ')
+    .trim();
+// Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
+const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
+function title(name) {
+  const t = oneLine(name) || 'Untitled build';
+  return COMMAND.test(t) ? `"${t}"` : t;
+}
+// The file's own name, kept to the characters the studio uses when it names a download.
+const stem = (name) =>
+  oneLine(name)
+    .replace(/\.(ldr|mpd)$/i, '')
+    .replace(/[^a-z0-9_-]/gi, '-')
+    .toLowerCase()
+    .slice(0, 60) || 'untitled-build';
+// Where a library part hangs from, measured from the corner our piece is placed by, in LDraw's axes: the centre of the
+// piece's top, less the table's offset turned with the piece. Writing adds it and reading takes it away, so the position
+// formula stands here and nowhere else.
+function hang(row, r) {
+  const d = dims({ part: row.part, r }),
+    k = (r + row.q) % 4,
+    [c, s] = TURNS[k];
+  return { k, x: 10 * d.w - (c * row.cx - s * row.cz), y: -8 * d.h, z: -10 * d.d - (s * row.cx + c * row.cz) };
+}
+// One piece as a part line. Every number is whole, because the piece sits on whole studs and plates.
+function partLine(b, row) {
+  const h = hang(row, b.r);
+  return `1 ${WRITTEN.get(b.color)} ${20 * b.x + h.x} ${h.y - 8 * b.y} ${h.z - 20 * b.z} ${MATRIX[h.k]} ${row.file}`;
+}
+// A build as LDraw text: a title, the file's name, then the pieces in building order with a step line after each step.
+// A piece whose part the library does not hold is left out and counted in the report; nothing stands in for it. `name`
+// is the file's name; the title is the build's own. The build is checked by the model first and refused in its words.
+export function exportLdraw(doc, { name } = {}) {
+  const { name: build, bricks } = validateProject(doc),
+    byId = new Map(bricks.map((b) => [b.id, b])),
+    lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
+    skipped = new Map();
+  let written = 0;
+  for (const step of buildSteps(bricks)) {
+    const before = written;
+    for (const id of step.ids) {
+      const b = byId.get(id),
+        row = ROW.get(b.part);
+      if (row) (lines.push(partLine(b, row)), written++);
+      else skipped.set(b.part, (skipped.get(b.part) || 0) + 1);
+    }
+    if (written > before) lines.push('0 STEP');
+  }
+  return {
+    text: lines.join('\r\n') + '\r\n',
+    report: {
+      written,
+      skipped: [...skipped]
+        .map(([id, count]) => ({ part: id, name: fullName(part(id)), count }))
+        .sort((a, b) => b.count - a.count || a.part.localeCompare(b.part)),
+    },
+  };
+}
+
+// Reading. An LDraw file comes from anywhere, so its size, its depth and its numbers are all bounded, nothing in it is
+// believed, and nothing is rounded: a placement Bricklab cannot hold exactly is refused with a reason. No number in a file
+// may pass FAR, some fifteen hundred workshops across, so that every sum stays far more exact than NEAR.
+const MAX_TEXT = 8e6,
+  MAX_LINES = 200000,
+  MAX_DEPTH = 16,
+  FAR = 1e6,
+  NEAR = 0.0001 + 1e-9;
+const REFUSED = {
+  unreadable: 'The line cannot be read',
+  number: 'A number is not finite, or too large',
+  mirrored: 'Mirrored',
+  turned: 'Not an upright quarter turn',
+  colour: 'The colour code is not defined',
+  inherited: 'Takes its colour from a sub-model line, and there is none',
+  lattice: 'Off the stud and plate lattice',
+  cycle: 'The sub-model contains itself',
+  deep: `Sub-models go more than ${MAX_DEPTH} deep`,
+};
+const BY_FILE = new Map(LDRAW_PARTS.flatMap((r) => [r.file, ...r.old].map((f) => [f, r]))),
+  BY_TOKEN = new Map([...WRITTEN].map(([hex, token]) => [token, hex])),
+  OFFICIAL = new Map(LDRAW_COLOURS.map((c) => [String(c.code), c.value])),
+  PALETTE = COLORS.map(([, hex]) => ({ hex, lab: lab(hex) }));
+function nearestColour(hex) {
+  const own = lab(hex);
+  let best = null,
+    least = Infinity;
+  for (const c of PALETTE) {
+    const d = difference(own, c.lab);
+    if (d < least) [best, least] = [c.hex, d];
+  }
+  return best;
+}
+// A line ends the way the format says, the way Unix does, or with a lone carriage return, which some editors still write:
+// passed over, that one would hide every line after it.
+const LINE_END = /\r\n?|\n/g;
+// File names are matched without regard to case, with either slash.
+const fileKey = (name) => oneLine(name).toLowerCase().replaceAll('\\', '/');
+const brief = (s) => oneLine(oneLine(s).slice(0, 60));
+const NUMERAL = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i,
+  NOT_FINITE = /^[+-]?(nan|inf|infinity)$/i;
+// `1 <colour> x y z a b c d e f g h i <file>`. The file name is the rest of the line and may hold spaces. One line of a
+// repeated sub-model can stand for a great many placements, so whatever takes longer the longer a name is, is done here,
+// once: `key` is what the name is looked up by and `short` how a report shows it.
+function reference(line, number) {
+  const word = /\S+/g,
+    t = [];
+  while (t.length < 14) {
+    const m = word.exec(line);
+    if (!m) break;
+    t.push(m[0]);
+  }
+  const file = t.length === 14 ? line.slice(word.lastIndex).trim() : '',
+    n = t.slice(2).map((v) => (NUMERAL.test(v) ? Number(v) : NOT_FINITE.test(v) ? Infinity : null)),
+    ref = { number, short: brief(file), key: fileKey(file) };
+  if (!file || n.includes(null)) ref.bad = REFUSED.unreadable;
+  else if (!n.every((v) => Math.abs(v) <= FAR)) ref.bad = REFUSED.number;
+  return Object.assign(ref, {
+    colour: /^\d+$/.test(t[1]) ? String(Number(t[1])) : t[1],
+    at: n.slice(0, 3),
+    m: n.slice(3),
+  });
+}
+// The title of a file is its first line, if that is a remark and no command. Our own writer puts a title that reads like
+// a command in quotes, and those come off again.
+function readTitle(remark) {
+  const t = oneLine(remark),
+    quoted = t.match(/^"(.*)"$/)?.[1];
+  if (quoted !== undefined && COMMAND.test(quoted)) return quoted;
+  return t[0] !== '"' && COMMAND.test(t) ? '' : t;
+}
+// The blocks of a document, by name, and the one that is the model: the first, or whatever stands before the first if
+// that places anything. Blocks of data, and text after an end mark, belong to no block.
+function readBlocks(lines) {
+  const block = () => ({ title: null, kind: '', refs: [], drawn: 0 }),
+    lead = block(),
+    files = new Map(),
+    colours = new Map();
+  let at = lead,
+    first = null;
+  lines.forEach((raw, i) => {
+    const line = raw.trim(),
+      type = line.match(/^\S{1,2}(?!\S)/)?.[0];
+    if (!line) return;
+    if (type === '0') {
+      const rest = line.slice(1).trim(),
+        [, word, tail] = rest.match(/^(file|nofile|!data|!colour|!?ldraw_org)(?!\S)([^]*)$/i) || [],
+        command = word?.toLowerCase();
+      if (command === 'file' && tail.trim()) {
+        at = block();
+        first ??= at;
+        if (!files.has(fileKey(tail))) files.set(fileKey(tail), at);
+        return;
+      }
+      if (command === '!data' || (command === 'nofile' && !tail)) at = null;
+      if (!at) return;
+      at.title ??= readTitle(rest);
+      if (command?.endsWith('ldraw_org')) at.kind = tail.trim().toLowerCase();
+      if (command === '!colour') {
+        const code = tail.match(/\s\S+\s+code\s+(\d+)(?!\S)/i)?.[1],
+          value = tail.match(/\svalue\s+(?:#|0x)([0-9a-f]{6})(?!\S)/i)?.[1];
+        if (code && value) colours.set(String(Number(code)), '#' + value.toLowerCase());
+      }
+      return;
+    }
+    if (!at) return;
+    at.title ??= '';
+    if (type === '1') at.refs.push(reference(line, i + 1));
+    else at.drawn++;
+  });
+  // 24 is an edge colour and no colour of a piece, so no file may make it one. 16 is never looked up.
+  colours.delete('24');
+  return { files, colours, model: lead.refs.length ? lead : first || lead };
+}
+// A block may hold a part somebody drew, or one the library's own packed in with the model. Neither is a sub-model.
+const PART_KIND = /^(unofficial[_\s]+)?(\d+_)?(part|subpart|primitive|shortcut)/;
+const libraryRow = (key) => BY_FILE.get(key.replace(/^parts\//, ''));
+// What a name in a file stands for: a row of the table, another block to follow (`next`), or neither, a part Bricklab does
+// not have. Not every part says in its header that it is one, so a block that draws something and refers to nothing that
+// could be placed is a part as well: followed, it would place nothing and be missed by the report.
+function meaning(key, files) {
+  const next = files.get(key),
+    kind = next?.kind.match(PART_KIND);
+  if (!next || kind) return { row: kind?.[1] ? undefined : libraryRow(key) };
+  return next.drawn && !next.refs.some((r) => files.has(r.key) || libraryRow(r.key)) ? {} : { next };
+}
+// Follows the model down through its sub-models and hands over every placement it makes, with the matrices multiplied and
+// the colour settled. Gives the blocks it went through, or null when they repeat to more lines than a file may have.
+function follow({ files, model }, { place, refuse, unknown }) {
+  const used = new Set(),
+    meanings = new Map();
+  // Looked up once for a line and kept on it: a long name takes its time to look up, and a line can come round again.
+  const target = (ref) => {
+    if (!ref.target) {
+      if (!meanings.has(ref.key)) meanings.set(ref.key, meaning(ref.key, files));
+      ref.target = meanings.get(ref.key);
+    }
+    return ref.target;
+  };
+  let steps = 0;
+  const walk = (block, m, at, colour, path) => {
+    used.add(block);
+    for (const ref of block.refs) {
+      if (++steps > MAX_LINES) return false;
+      if (ref.bad) {
+        refuse(ref.bad, ref);
+        continue;
+      }
+      const { row, next } = target(ref);
+      if (!row && !next) {
+        unknown(ref);
+        continue;
+      }
+      // The line whose colour the placement takes: its own, or for 16 the nearest one above that names a colour.
+      const own = ref.colour === '16' ? colour : ref,
+        here = [0, 1, 2].map((i) => at[i] + m[3 * i] * ref.at[0] + m[3 * i + 1] * ref.at[1] + m[3 * i + 2] * ref.at[2]),
+        turned = [0, 1, 2].flatMap((i) =>
+          [0, 1, 2].map((j) => m[3 * i] * ref.m[j] + m[3 * i + 1] * ref.m[j + 3] + m[3 * i + 2] * ref.m[j + 6]),
+        );
+      if (![...here, ...turned].every((v) => Math.abs(v) <= FAR)) refuse(REFUSED.number, ref);
+      else if (row) place(row, turned, here, own, ref);
+      else if (path.includes(next)) refuse(REFUSED.cycle, ref);
+      else if (path.length > MAX_DEPTH) refuse(REFUSED.deep, ref);
+      else if (!walk(next, turned, here, own, [...path, next])) return false;
+    }
+    return true;
+  };
+  return walk(model, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], null, [model]) ? used : null;
+}
+const determinant = ([a, b, c, d, e, f, g, h, i]) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g),
+  whole = (v) => (Math.abs(v - Math.round(v)) <= NEAR ? Math.round(v) : v),
+  wrap = (v, n) => ((v % n) + n) % n,
+  PITCH = [20, 8, 20];
+const cellOf = (corner, offset, i) => Math.round((corner[i] - offset[i]) / PITCH[i]);
+function onLattice(corner, offset) {
+  for (let i = 0; i < 3; i++)
+    if (!(Math.abs(cellOf(corner, offset, i) * PITCH[i] + offset[i] - corner[i]) <= NEAR)) return false;
+  return true;
+}
+// Every placement stands on some lattice of studs and plates. The one most of them share is the model's own, and this is
+// how far it lies from ours, at most half a stud or plate either way; of two shared by as many the earlier in the file is
+// taken. The offsets tried are whole ten thousandths, those next to some placement. Numbers a hair apart can round to
+// different ones, so each offset counts every placement that stands on it, its own and those of the offsets beside it.
+function latticeOf(placed) {
+  const SIZE = PITCH.map((p) => p * 1e4),
+    near = new Map(),
+    keyOf = (x, y, z) => (x * SIZE[1] + y) * SIZE[2] + z;
+  for (const { corner } of placed) {
+    const at = corner.map((v, i) => wrap(Math.round(v * 1e4), SIZE[i])),
+      key = keyOf(...at);
+    if (!near.has(key)) near.set(key, { at, corners: [] });
+    near.get(key).corners.push(corner);
+  }
+  let best = null,
+    most = 0;
+  for (const { at } of near.values()) {
+    const offset = at.map((v, i) => (v > SIZE[i] / 2 ? v - SIZE[i] : v) / 1e4),
+      [xs, ys, zs] = at.map((v, i) => [v - 1, v, v + 1].map((n) => wrap(n, SIZE[i])));
+    let count = 0;
+    for (const x of xs)
+      for (const y of ys)
+        for (const z of zs)
+          for (const corner of near.get(keyOf(x, y, z))?.corners || []) if (onLattice(corner, offset)) count++;
+    if (count > most) [best, most] = [offset, count];
+  }
+  return best;
+}
+// Which piece fills each cell of the workshop, so that a placement is judged against what it could touch and no more: the
+// model's own rules decide, but asking them about every piece for every placement of a long file would take minutes.
+function workshop() {
+  const model = new Model(),
+    cells = new Map(),
+    at = (x, y, z) => cells.get(((x + 16) * 48 + z + 16) * 128 + y);
+  return {
+    refusal(b) {
+      const a = bounds(b),
+        near = new Set();
+      for (let x = a.x - 1; x <= a.x2; x++)
+        for (let z = a.z - 1; z <= a.z2; z++)
+          for (let y = a.y; y < a.y2; y++) {
+            const o = x >= -16 && z >= -16 && at(x, y, z);
+            if (o) near.add(o);
+          }
+      return model.fits(b, null, [...near]);
+    },
+    add(b) {
+      const a = bounds(b);
+      for (let x = a.x; x < a.x2; x++)
+        for (let z = a.z; z < a.z2; z++)
+          for (let y = a.y; y < a.y2; y++) cells.set(((x + 16) * 48 + z + 16) * 128 + y, b);
+    },
+  };
+}
+// Why a text is not read at all, or null. The lines are counted before the text is cut into them.
+function unfit(text) {
+  if (typeof text !== 'string') return 'This is not LDraw text';
+  if (text.length > MAX_TEXT) return 'The file is larger than 8 MB';
+  let lines = 1;
+  for (const end of text.matchAll(LINE_END))
+    if (end.index + end[0].length < text.length && ++lines > MAX_LINES) return 'The file has more than 200,000 lines';
+  return null;
+}
+// LDraw text as a build, `doc`, that opens as it stands, or null when nothing could be read; and a report that accounts for
+// every placement the file makes: placed, refused with a reason, a part Bricklab does not have, or left out because the
+// build was full (`truncated`). `recoloured` counts the pieces whose colour is only the nearest, `ignoredLines` the lines
+// that draw something or are no kind of line. `name` is the file's name, for a file that has no title. It never throws.
+export function importLdraw(text, { name } = {}) {
+  const reasons = new Map(),
+    strangers = new Map(),
+    placed = [],
+    bricks = [];
+  const count = (map, id, entry) => {
+    if (!map.has(id)) map.set(id, { ...entry, count: 0 });
+    map.get(id).count++;
+    return map.get(id);
+  };
+  const refuse = (reason, ref) => {
+    const { examples } = count(reasons, reason, { reason, examples: [] }),
+      example = `Line ${ref.number}${ref.short && ': ' + ref.short}`;
+    if (examples.length < 3 && !examples.includes(example)) examples.push(example);
+  };
+  const often = (map) => [...map.values()].sort((a, b) => b.count - a.count),
+    nothing = (reason) => ({
+      doc: null,
+      report: {
+        placed: 0,
+        refused: [{ reason, count: 1, examples: [] }],
+        unknownParts: [],
+        recoloured: 0,
+        ignoredLines: 0,
+        truncated: 0,
+      },
+    });
+  const bad = unfit(text);
+  if (bad) return nothing(bad);
+  const blocks = readBlocks(text.split(LINE_END)),
+    seen = new Map();
+  // What the colour code of a line stands for: its value, if it has one, and the Bricklab colour it was written for if it
+  // is one of ours. A file may give one of our codes a value of its own; it is still ours while our colour is the nearest
+  // to that value. Worked out once for a code, and kept on the line as its name is.
+  const colourOf = (ref) => {
+    if (ref.paint) return ref.paint;
+    const code = ref.colour;
+    if (!seen.has(code)) {
+      const made = blocks.colours.get(code),
+        hex =
+          made ||
+          OFFICIAL.get(code) ||
+          code
+            .match(/^0x2([0-9a-f]{6})$/i)?.[1]
+            .toLowerCase()
+            .replace(/^/, '#'),
+        ours = BY_TOKEN.get(code);
+      seen.set(code, { hex, ours: ours && (!made || nearestColour(made) === ours) ? ours : null });
+    }
+    return (ref.paint = seen.get(code));
+  };
+  const used = follow(blocks, {
+    refuse,
+    unknown: (ref) => count(strangers, ref.target, { file: ref.short }),
+    place(row, matrix, [px, py, pz], painter, ref) {
+      const k = MATRIX.indexOf(matrix.map(whole).join(' '));
+      if (k < 0) return refuse(determinant(matrix) < 0 ? REFUSED.mirrored : REFUSED.turned, ref);
+      if (!painter) return refuse(REFUSED.inherited, ref);
+      const colour = colourOf(painter);
+      if (!colour.hex) return refuse(REFUSED.colour, ref);
+      const r = (k - row.q + 4) % 4,
+        h = hang(row, r);
+      // The corner our piece would be placed by, along our own axes and still in LDraw's units.
+      placed.push({ part: row.part, r, corner: [px - h.x, h.y - py, h.z - pz], colour, ref });
+    },
+  });
+  if (!used) return nothing('Its sub-models repeat to more than 200,000 lines');
+  const offset = latticeOf(placed),
+    on = placed.filter((p) => {
+      const fits = onLattice(p.corner, offset);
+      if (fits) p.cell = [0, 1, 2].map((i) => cellOf(p.corner, offset, i));
+      else refuse(REFUSED.lattice, p.ref);
+      return fits;
+    }),
+    lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of on) {
+    const d = dims(p);
+    [d.w, d.h, d.d].forEach((size, i) => {
+      lo[i] = Math.min(lo[i], p.cell[i]);
+      hi[i] = Math.max(hi[i], p.cell[i] + size);
+    });
+  }
+  // A model that already stands inside the workshop stays where it is, so a build written here comes back in place. Any
+  // other is moved as a whole: its lowest piece onto the plate, the middle of its footprint to the middle.
+  const inside =
+      offset?.every((v) => Math.abs(v) <= NEAR) &&
+      lo[1] >= 0 &&
+      hi[1] <= 96 &&
+      [0, 2].every((i) => lo[i] >= -16 && hi[i] <= 16),
+    move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
+    shop = workshop();
+  let recoloured = 0,
+    truncated = 0;
+  for (const p of on) {
+    if (bricks.length === LIMIT) {
+      truncated++;
+      continue;
+    }
+    const [x, y, z] = p.cell.map((n, i) => n + move[i] + 0),
+      color = p.colour.ours || (p.colour.nearest ??= nearestColour(p.colour.hex)),
+      b = { id: `ldraw-${bricks.length + 1}`, part: p.part, x, y, z, r: p.r, color },
+      reason = shop.refusal(b);
+    if (reason) {
+      refuse(reason, p.ref);
+      continue;
+    }
+    shop.add(b);
+    bricks.push(b);
+    if (!p.colour.ours && color !== p.colour.hex) recoloured++;
+  }
+  const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
+    title = brief(blocks.model.title || fileName) || 'Untitled build';
+  return {
+    doc: bricks.length ? { format: 'bricklab', version: 1, name: title, bricks } : null,
+    report: {
+      placed: bricks.length,
+      refused: often(reasons),
+      unknownParts: often(strangers),
+      recoloured,
+      ignoredLines: [...used].reduce((n, block) => n + block.drawn, 0),
+      truncated,
+    },
+  };
+}
