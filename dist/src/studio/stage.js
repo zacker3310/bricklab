@@ -39,6 +39,14 @@ export function welcome() {
 export function makeState() {
   state = {
     sel: [],
+    // Whether `sel` was picked piece by piece in the hierarchy panel, where a group inside a group can be picked by itself,
+    // and the ids of the groups and patterns whose rows were picked. Otherwise it holds whole topmost groups.
+    exact: false,
+    picked: [],
+    // The hierarchy panel: the ids of the open groups, and how many rows it is scrolled down.
+    tree: { open: new Set(), at: 0 },
+    // Whether the edit tools stand in place of the Move bar on a touch screen.
+    tools: false,
     visOff: new Set(),
     measure: [],
     steps: null,
@@ -62,6 +70,7 @@ export function makeState() {
     sticky: null,
     toastAction: null,
     aim: null,
+    // What is open in the catalog's place: true for the catalog as a sheet, 'tree' for the hierarchy panel.
     sheet: false,
     menu: false,
     coach: settings.coach,

@@ -18,13 +18,15 @@ import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions
 import { setAim, placeAim, adjustAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
+import { editAction } from './edit-actions.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 let viewIndex = 0;
-export function action(id, { keep = false } = {}) {
+export function action(id, { keep = false, add = false } = {}) {
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
   } else if (libraryAction(id));
+  else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
     state.page = 0;
@@ -93,6 +95,8 @@ export function action(id, { keep = false } = {}) {
     closeSteps();
     state.tool = id.slice(5);
     state.measure = [];
+    // Build needs the catalog that the hierarchy panel stands in front of.
+    if (state.tool === 'build') state.sheet = false;
     state.snapWhy = '';
     carry(null);
     setAim(null);

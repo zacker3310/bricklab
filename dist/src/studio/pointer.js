@@ -8,6 +8,7 @@ import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview, clickWorld } from './build-tool.js';
+import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
 import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
 
 // Pointer input. Presses on a piece can open the wheel three ways: a click with Select, a right-click with any tool, or a
@@ -73,6 +74,8 @@ export function bindPointer() {
         x: e.clientX,
         y: e.clientY,
         zone: zone?.id,
+        // The rows of the hierarchy panel, when the press is on them.
+        rows: grabTree(e),
         button: e.button,
         brick,
         flickable,
@@ -123,6 +126,7 @@ export function bindPointer() {
     }
     canvas.style.cursor = z ? 'pointer' : state.carry || state.tool === 'build' ? 'crosshair' : 'grab';
     const dist = session.start ? Math.hypot(e.clientX - session.start.x, e.clientY - session.start.y) : 0;
+    if (session.start?.rows && dist > 6) dragTree(session.start.rows, e);
     if (dist > 10) {
       clearTimeout(pressTimer);
       session.start.holdable = false;
@@ -182,7 +186,8 @@ export function bindPointer() {
       session.start = null;
       hud.pressed = null;
       // Releasing a flick (or a long press that opened the wheel) over a slot picks it; anywhere else leaves the wheel open.
-      if (st.zone === 'sheet:handle' && moved && e.clientY - st.y > 20) state.sheet = false;
+      if (st.rows && moved) letGoTree(st.rows, e);
+      else if (st.zone === 'sheet:handle' && moved && e.clientY - st.y > 20) state.sheet = false;
       else if (w?.flick) {
         w.flick = null;
         if (w.hi >= 0) {
@@ -193,7 +198,7 @@ export function bindPointer() {
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
           if (zone.id.startsWith('slot:')) toast(zone.label.replace(', unavailable: ', ': '));
-        } else action(st.zone, { keep: st.shift || st.held });
+        } else action(st.zone, { keep: st.shift || st.held, add: st.add });
       } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
@@ -229,6 +234,7 @@ export function bindPointer() {
   canvas.addEventListener(
     'wheel',
     (e) => {
+      wheelTree(e);
       if (hud.hit(e.clientX, e.clientY) || state.modal) {
         e.stopImmediatePropagation();
         e.preventDefault();

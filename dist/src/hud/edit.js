@@ -1,0 +1,281 @@
+// The tools for editing by structure and shape: the hierarchy panel, which stands in the catalog's place on the desktop
+// and comes up as a sheet on touch screens, and the edit tools of the touch layouts. These are plain functions that are
+// given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
+import { tree } from '../cad.js';
+import { listWindow, sharedGroup } from '../outline.js';
+import { displayName } from '../shelf.js';
+import { C, plural } from './theme.js';
+import { clip, evenLines } from './primitives.js';
+
+const PANEL = '#172330',
+  SHEET = '#16212d';
+
+// Keeps what `work` answers until one of the things it was made from is another.
+function remembered(work) {
+  let from = [],
+    answer;
+  return (s, ...on) => {
+    if (on.length !== from.length || on.some((v, i) => v !== from[i])) {
+      answer = work(s);
+      from = on;
+    }
+    return answer;
+  };
+}
+const rowsFor = remembered((s) => tree(s.model, { hidden: s.visOff, open: s.tree.open }));
+// The rows of the panel. They are worked out again when the build, the open groups or the hidden pieces change.
+export const treeRows = (s) => rowsFor(s, s.model, s.model.revision, s.tree.open, s.visOff, s.visOff.size);
+const selectedFor = remembered((s) => new Set(s.sel));
+const selection = (s) => selectedFor(s, s.sel);
+const sharedFor = remembered((s) =>
+  sharedGroup(s.model, { sel: s.sel, exact: s.exact, picked: s.picked, hidden: s.visOff }),
+);
+// The group that Ungroup would dissolve, or null.
+export const groupInHand = (s) =>
+  sharedFor(s, s.model, s.model.revision, s.sel, s.exact, s.picked, s.visOff, s.visOff.size);
+// Whether a row stands for what is selected, leaving out what is hidden, which cannot be.
+function isPicked(s, row) {
+  if (s.tool !== 'transform' || !s.sel.length || row.hidden === 'all') return false;
+  const on = selection(s);
+  return row.ids.length > 0 && row.ids.every((id) => on.has(id) || s.visOff.has(id));
+}
+// Whether the panel is up. It gives way to instruction playback, which shows the build as it was at a step.
+export const treeShown = (s) => s.sheet === 'tree' && !s.steps;
+export const rowKey = ({ kind, id }) => `${kind}:${id ?? ''}`;
+
+// Where the panel and its parts go, for `count` rows. The list is a whole number of rows high.
+function layout(hud, touch, count) {
+  const { w, h, safe } = hud;
+  if (!touch) {
+    const box = { x: 20, y: 90, w: 236, h: Math.min(640, h - 200) },
+      row = 34,
+      fits = Math.floor((box.h - 44 - 46) / row);
+    return { box, row, size: 30, head: box.h - 46 - fits * row, list: fits * row, foot: 46, button: 30, inset: 6 };
+  }
+  const land = hud.mode === 'landscape',
+    bw = Math.min(600, land ? w - safe.l - 90 - safe.r - 12 : w),
+    row = land ? 46 : 48,
+    foot = 60 + safe.b,
+    most = Math.floor(((land ? h - safe.t : h - safe.t - 62) - 52 - foot) / row),
+    fits = land ? most : Math.min(most, Math.max(4, count)),
+    bh = land ? h : 52 + fits * row + foot;
+  return {
+    box: { x: land ? safe.l + 88 : (w - bw) / 2, y: h - bh, w: bw, h: bh },
+    row,
+    size: 44,
+    head: bh - foot - fits * row,
+    list: fits * row,
+    foot,
+    button: 44,
+    inset: 10,
+  };
+}
+// The panel's rows as they are laid out now: how high one is, and how many fit.
+export function treeMetrics(hud) {
+  const rows = treeRows(hud.s),
+    { row, list } = layout(hud, hud.mode !== 'desktop', rows.length);
+  return {
+    rows,
+    row,
+    list,
+    fits: list / row,
+    ...listWindow({ rows: rows.length, high: list, row, at: hud.s.tree.at }),
+  };
+}
+
+export function outlinePanel(hud, touch) {
+  const { s } = hud,
+    rows = treeRows(s),
+    { box, row, size, head, list, foot, button, inset } = layout(hud, touch, rows.length),
+    top = box.y + head,
+    end = top + list,
+    fill = touch ? SHEET : PANEL,
+    { at, most, first, last } = listWindow({ rows: rows.length, high: list, row, at: s.tree.at });
+  s.tree.at = at;
+  if (touch) {
+    hud.items.push({ kind: 'scrim', color: '#080f1866' });
+    hud.zones.push({ id: 'sheet:close', label: 'Close the list', x: 0, y: 0, w: hud.w, h: hud.h });
+  }
+  // An upright sheet goes on below the edge of the screen, so its lower corners are not seen.
+  const below = touch && hud.mode === 'portrait' ? 30 : 0;
+  hud.rr(box.x, box.y, box.w, box.h + below, touch ? 26 : 16, fill, null);
+  hud.zones.push({ id: 'tree:panel', label: 'Pieces and groups', still: true, ...box });
+  hud.zones.push({ id: 'tree:list', label: 'Rows', still: true, x: box.x, y: top, w: box.w, h: list });
+  for (let i = first; i < last; i++) {
+    const y = top + (i - at) * row,
+      from = Math.max(top, y + 1),
+      to = Math.min(end, y + row - 1);
+    // What is left of a row that is nearly out of sight is too thin to press.
+    if (to - from > 6) treeRow(hud, rows[i], { x: box.x + inset, y, w: box.w - 2 * inset, h: row, from, to, size });
+  }
+  const line = !s.model.bricks.length
+    ? 'Nothing is built yet.'
+    : !s.model.assemblies.length && !most && 'No groups yet. Select pieces and press Group.';
+  if (line)
+    evenLines(hud, line, touch ? 1 : 2, 13, 400, box.w - 32).forEach((words, i) =>
+      hud.text(words, box.x + box.w / 2, top + rows.length * row + 24 + i * 18, 13, C.muted, 400, 'center'),
+    );
+  // Two strips lie over the rows that the edges of the list cut off, and hold the heading and the buttons.
+  if (most) {
+    hud.rr(box.x + 1, box.y + 1, box.w - 2, head - 1, touch ? 25 : 15, fill, null, { role: 'toast' });
+    hud.rr(box.x + 1, end, box.w - 2, foot + below - 1, touch ? 25 : 15, fill, null, { role: 'toast' });
+    const thumb = Math.max(24, (list * list) / (rows.length * row));
+    hud.rr(box.x + box.w - 5, top + (at / most) * (list - thumb), 3, thumb, 1.5, '#4d6172', null, { role: 'card' });
+  }
+  heading(hud, box, head, touch);
+  const armed = s.sticky?.id === 'regroup',
+    groups = groupInHand(s),
+    buttons = armed
+      ? [
+          ['tree:out', 'Out of all groups'],
+          ['sticky:stop', 'Stop'],
+        ]
+      : [
+          ['tree:rename', 'Rename'],
+          groups && s.tool === 'transform' ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
+          ['tree:regroup', 'Move to'],
+          ['xf:focus', 'Frame'],
+        ],
+    edge = touch ? 12 : 8,
+    bw = (box.w - 2 * edge - (buttons.length - 1) * 4) / buttons.length;
+  buttons.forEach(([id, label], i) =>
+    hud.button(id, label, box.x + edge + i * (bw + 4), end + 8, bw, button, {
+      small: true,
+      aria: { 'xf:focus': 'Frame selection', 'tree:regroup': 'Move to another group' }[id],
+    }),
+  );
+}
+function heading(hud, box, head, touch) {
+  const total = plural(hud.s.model.bricks.length, 'piece');
+  if (touch) {
+    hud.rr(box.x + box.w / 2 - 24, box.y + 8, 48, 6, 3, '#4d6172', null, { role: 'card' });
+    hud.zones.push({ id: 'sheet:handle', label: 'Close the list', x: box.x + box.w / 2 - 60, y: box.y, w: 120, h: 44 });
+    hud.text('Groups', box.x + 16, box.y + head - 20, 18, C.text, 800);
+    hud.text(total, box.x + box.w - 16, box.y + head - 20, 13, C.muted, 400, 'right');
+    return;
+  }
+  hud.text('GROUPS', box.x + 16, box.y + 24, 12, C.muted, 700);
+  hud.text(total, box.x + box.w - 46, box.y + 24, 12, C.muted, 400, 'right');
+  hud.button('tree:close', '×', box.x + box.w - 38, box.y + 9, 30, 30, { aria: 'Close, and show the pieces again' });
+}
+// One row: the arrow that opens a group, the name, how many pieces, and what can be done to the row itself at the right.
+// The controls there are a list, and the name has the room they leave, so another one (a lock) only has to join it.
+function treeRow(hud, row, { x, y, w, h, from, to, size }) {
+  const { s } = hud,
+    key = rowKey(row),
+    pickId = `tree:pick:${key}`,
+    middle = y + h / 2,
+    high = to - from,
+    whole = high >= h - 2,
+    // What is written on a row whose middle lies behind a strip would come out on the strip.
+    seen = middle > from && middle < to,
+    picked = isPicked(s, row),
+    indent = Math.min(row.depth, 4) * 12,
+    fold = row.kind === 'group',
+    gone = row.hidden === 'all',
+    called = displayName(row.name),
+    controls = [
+      {
+        id: `tree:eye:${key}`,
+        icon: gone ? 'eyeoff' : 'eye',
+        color: row.hidden === 'none' ? C.muted : gone ? '#677887' : C.yellow,
+        label: `${gone ? 'Show' : 'Hide'} ${called}`,
+      },
+    ];
+  hud.rr(x, y + 1, w, h - 2, 8, picked ? '#374238' : hud.hover === pickId ? '#2b3b49' : '#22313e', null, {
+    role: 'card',
+  });
+  // The whole row picks it, but for the controls that lie over it.
+  hud.zones.push({ id: pickId, label: `${called}, ${plural(row.ids.length, 'piece')}`, x, y: from, w, h: high });
+  let left = x + indent + (fold ? size : 12);
+  if (fold) {
+    const id = `tree:fold:${row.id}`;
+    if (seen)
+      hud.icon(row.open ? 'folded-out' : 'folded', x + indent + size / 2, middle, hud.hover === id ? C.text : C.muted);
+    hud.zones.push({
+      id,
+      label: `${row.open ? 'Close' : 'Open'} ${called}`,
+      x: x + indent,
+      y: from,
+      w: size,
+      h: high,
+    });
+  }
+  let right = x + w;
+  for (const { id, icon, color, label } of controls) {
+    right -= size;
+    if (seen) hud.icon(icon, right + size / 2, middle, hud.hover === id ? C.text : color);
+    hud.zones.push({ id, label, x: right, y: from, w: size, h: high });
+  }
+  if (!seen) return;
+  if (row.kind === 'piece') {
+    // The piece's colour. It stands higher than the strips at the ends of the list, so a row that is cut off has none.
+    if (whole) {
+      const color = s.model.piece(row.id)?.color;
+      hud.rr(left, middle - 6, 12, 12, 4, color, null, { role: 'card' });
+    }
+    left += 20;
+  } else {
+    const count = String(row.ids.length);
+    hud.text(count, right - 2, middle, 12, C.muted, 500, 'right');
+    right -= hud.textWidth(count, 12, 500) + 8;
+  }
+  const fs = size > 40 ? 14 : 13;
+  hud.text(
+    displayName(clip(hud, called, right - left - 4, fs, 600)),
+    left,
+    middle,
+    fs,
+    picked ? C.yellow : gone ? '#677887' : C.text,
+    600,
+  );
+}
+
+// --- The edit tools ---
+
+// The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
+export const editTools = (s) => [['edit:tree', 'Pieces', { aria: 'Pieces and groups (G)', active: treeShown(s) }]];
+export function editRow(hud) {
+  const tools = editTools(hud.s),
+    bw = 60,
+    w = tools.length * (bw + 4) + 20,
+    x = hud.w - 72 - w;
+  hud.rr(x, 142, w, 46, 16, '#172330f2');
+  tools.forEach(([id, label, options], i) =>
+    hud.button(id, label, x + 12 + i * (bw + 4), 150, bw, 30, { small: true, ...options }),
+  );
+}
+
+const MORE = { small: true, aria: 'More edit tools' };
+// Stands where the Move bar would be: a button while nothing is selected, and behind it, or behind More in the bar, the
+// tools that have no place of their own on a small screen.
+export function editPill(hud) {
+  const land = hud.mode === 'landscape',
+    from = land ? hud.safe.l + 90 : 8,
+    free = hud.w - from - (land ? hud.safe.r + 8 : 8);
+  hud.button('edit:more', 'Edit tools', from + (free - 120) / 2, hud.dockY - 46 - (land ? 8 : 6), 120, 46, {
+    aria: 'Edit tools',
+  });
+}
+export function editBar(hud) {
+  const { s } = hud,
+    tools = [
+      ['edit:tree', 'Pieces', { aria: 'Pieces and groups' }],
+      groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
+      ['edit:more', 'Back', { active: true, aria: 'Close the edit tools' }],
+    ],
+    land = hud.mode === 'landscape',
+    from = land ? hud.safe.l + 90 : 8,
+    free = hud.w - from - (land ? hud.safe.r + 8 : 8),
+    width = Math.min(free, 584),
+    left = from + (free - width) / 2,
+    bw = (width - 16 - (tools.length - 1) * 4) / tools.length,
+    y = hud.dockY - 58 - (land ? 4 : 6);
+  hud.rr(left, y, width, 58, 16, '#172330f5', null);
+  tools.forEach(([id, label, options], i) =>
+    hud.button(id, label, left + 8 + i * (bw + 4), y + 6, bw, 46, { small: true, ...options }),
+  );
+}
+// More, over the right end of a Move bar that is too narrow to hold it.
+export const moreOver = (hud, right, y) => hud.button('edit:more', 'More', right - 64, y, 64, 44, MORE);
+export const MORE_BUTTON = MORE;

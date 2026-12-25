@@ -1,5 +1,5 @@
 // The keyboard: shortcuts, the keys that drive the wheel and the Move tool, and focus moving from control to control.
-import { SLOTS } from '../wheel.js';
+import { SLOTS, armed } from '../wheel.js';
 import { typing } from '../commands.js';
 import { session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -10,6 +10,7 @@ import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
+import { treeKey } from './edit-actions.js';
 
 // The focus is a place in the list of controls on screen, and that list changes: a dialog brings one of its own, and a
 // panel or a message takes its controls with it when it goes. So the control that was given the focus is remembered, and
@@ -75,16 +76,23 @@ export function bindKeyboard() {
       // The key before this one may have changed the list and not been drawn yet.
       hud.draw();
       const n = hud.zones.length;
-      if (e.shiftKey) hud.focus = (hud.focus > 0 ? hud.focus : n) - 1;
-      else hud.focus = (hud.focus + 1) % n;
+      // The panels that only keep presses from the build behind them are passed over.
+      do {
+        if (e.shiftKey) hud.focus = (hud.focus > 0 ? hud.focus : n) - 1;
+        else hud.focus = (hud.focus + 1) % n;
+      } while (hud.zones[hud.focus]?.still);
       focused = hud.zones[hud.focus];
       hud.dirty = true;
+      return;
+    }
+    if (hud.focus >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey && treeKey(e.key.toLowerCase())) {
+      e.preventDefault();
       return;
     }
     if ((e.key === 'Enter' || e.key === ' ') && hud.focus >= 0) {
       e.preventDefault();
       const z = hud.zones[hud.focus];
-      if (z && !z.disabled) action(z.id, { keep: e.shiftKey });
+      if (z && !z.disabled) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
       dropStaleFocus();
       return;
     }
@@ -123,7 +131,8 @@ export function bindKeyboard() {
       return;
     }
     if (key === 'escape') {
-      if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
+      if (armed(state.sticky) && !state.modal) stopSticky();
+      else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
       } else if (
@@ -138,7 +147,7 @@ export function bindKeyboard() {
         setSel([]);
       else if (state.modal === 'projects' && state.library.view !== 'grid') action('lib:back');
       else if (state.modal) state.modal = null;
-      else if (state.sheet) state.sheet = false;
+      else if (state.sheet && hud.mode !== 'desktop') state.sheet = false;
       else if (state.menu) state.menu = false;
       else if (state.aim) setAim(null);
       else if (state.carry) {
@@ -147,6 +156,7 @@ export function bindKeyboard() {
         toast(copying ? 'Copy cancelled' : 'Put back');
       } else if (state.wheel) closeWheel();
       else if (state.sticky) stopSticky();
+      else if (state.sheet) state.sheet = false;
       else select(null);
       hud.dirty = true;
       return;
@@ -219,6 +229,7 @@ export function bindKeyboard() {
       r: 'rotate',
       f: 'home',
       h: 'help',
+      g: 'edit:tree',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {

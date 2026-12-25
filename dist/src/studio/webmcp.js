@@ -5,6 +5,7 @@ import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { LibraryError } from '../library.js';
+import { arrange, arranged } from '../outline.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
 import { model, state, hud } from './stage.js';
@@ -23,6 +24,19 @@ function foreign(items, allowed) {
     for (const key of Object.keys(item || {}))
       if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
   return null;
+}
+
+// What an edit of the groups asks for that cannot be read as one, or null. Names and ids are judged in ../outline.js.
+function badGroups({ rename = [], regroup = [], add, update, remove }) {
+  if (!Array.isArray(rename) || !Array.isArray(regroup)) return 'Supply rename and regroup as lists';
+  if ([add, update, remove].some((list) => list?.length))
+    return 'Renaming and regrouping is an edit of its own. Supply add, update and remove in another.';
+  const wrong = foreign(rename, ['id', 'name']) || foreign(regroup, ['pieces', 'groups', 'to']);
+  if (wrong) return wrong;
+  const lists = regroup.flatMap((r) => [r?.pieces ?? [], r?.groups ?? []]);
+  if (!lists.every((l) => Array.isArray(l) && l.every((id) => typeof id === 'string')))
+    return 'Supply pieces and groups as lists of ids';
+  return [...rename, ...regroup].every((o) => o && typeof o === 'object') ? null : 'Supply rename and regroup as lists';
 }
 
 // --- The builds of My builds ---
@@ -277,7 +291,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_build',
       description:
-        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take x, y, z, r and color.',
+        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take x, y, z, r and color. In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -324,10 +338,43 @@ export function registerTools() {
             },
           },
           remove: { type: 'array', maxItems: 4000, items: { type: 'string' } },
+          rename: {
+            type: 'array',
+            maxItems: LIMIT,
+            items: {
+              type: 'object',
+              properties: { id: { type: 'string' }, name: { type: 'string', maxLength: 60 } },
+              required: ['id', 'name'],
+              additionalProperties: false,
+            },
+          },
+          regroup: {
+            type: 'array',
+            maxItems: LIMIT,
+            items: {
+              type: 'object',
+              properties: {
+                pieces: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
+                groups: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
+                to: { type: ['string', 'null'] },
+              },
+              required: ['to'],
+              additionalProperties: false,
+            },
+          },
         },
         additionalProperties: false,
       },
       execute: (input) => {
+        if (input?.rename !== undefined || input?.regroup !== undefined) {
+          const label = String(input.label || 'Assistant edit').slice(0, 80),
+            bad = badGroups(input) || arranged(model, input).error || null;
+          if (input.dry_run) return { ok: !bad, refused: bad };
+          if (bad) throw Error(bad);
+          arrange(model, input, label);
+          hud.dirty = true;
+          return { ok: true, pieces: model.bricks.length, added: [] };
+        }
         const ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
         const wrong =
           foreign(ops.add, PIECE) ||

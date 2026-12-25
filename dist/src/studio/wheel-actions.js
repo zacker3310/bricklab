@@ -1,10 +1,10 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
 import { COLORS, part, fullName } from '../model.js';
-import { SLOTS, tweak, blockedSlots } from '../wheel.js';
+import { SLOTS, armed, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { brickOf, carry, select } from './selection.js';
+import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { withFallen } from './transform.js';
 
@@ -40,7 +40,9 @@ export function followWheel() {
   }
 }
 export function stopSticky() {
+  const waited = armed(state.sticky);
   state.sticky = null;
+  if (waited) showSelection();
   hud.dirty = true;
 }
 // Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.

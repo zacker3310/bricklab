@@ -50,6 +50,7 @@ const COMMANDS = [
   ['Isolate selection', ''],
   ['Show all pieces', ''],
   ['Frame selection', ''],
+  ['Pieces and groups', 'G'],
   ['Parameters and patterns', ''],
   ['Check the build', ''],
   ['Parts list', ''],

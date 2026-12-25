@@ -12,6 +12,7 @@ import { brickOf, carry, showSelection } from './selection.js';
 import { closeSteps } from './steps-view.js';
 import { ignoreId } from './aim.js';
 import { endDrag } from './drag.js';
+import { forgetEdits } from './edit-actions.js';
 
 let saveTimer;
 export function saveOnChange() {
@@ -23,7 +24,8 @@ export function saveOnChange() {
 }
 export function watchModel() {
   // Undo and redo can flip gravity back, so the saved setting follows the model.
-  model.onChange(() => {
+  model.onChange((left) => {
+    if (left) forgetEdits();
     if (state.drag) endDrag(false);
     if (model.gravity !== settings.gravity) saveSettings();
     if (model.fallen)

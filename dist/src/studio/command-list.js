@@ -34,6 +34,7 @@ export function defineCommands() {
     ['xf:isolate', 'Isolate selection', '', 'hide others'],
     ['xf:showall', 'Show all pieces', '', 'unhide'],
     ['xf:focus', 'Frame selection', '', 'zoom fit'],
+    ['edit:tree', 'Pieces and groups', 'G', 'outline tree hierarchy'],
     ['design', 'Parameters and patterns', '', 'design parametric linked feature history timeline'],
     ['check', 'Check the build', '', 'validate diagnostics floating weak'],
     ['parts', 'Parts list', '', 'bom bill of materials count'],

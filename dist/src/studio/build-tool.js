@@ -3,12 +3,14 @@
 import { LIMIT } from '../model.js';
 import { solve } from '../snap.js';
 import { model, session, state, hud, world } from './stage.js';
+import { armed } from '../wheel.js';
 import { toast, clickSound } from './feedback.js';
-import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { addSel, brickOf, carry, select, showSelection, setSel } from './selection.js';
 import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
+import { pressArmed } from './edit-actions.js';
 
 let lastSolve = null;
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
@@ -98,6 +100,10 @@ export function updatePreview() {
 export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
   if (state.steps) return;
+  if (armed(state.sticky)) {
+    pressArmed(x, y);
+    return;
+  }
   if (state.tool === 'measure' && !state.carry) {
     const id = world.hit(x, y)?.id;
     // A piece is measured against another one, so a second click on the first changes nothing.
@@ -115,8 +121,14 @@ export function clickWorld(x, y, touch = false, mods = {}) {
     }
     const group = model.members(id);
     if (mods.add || touch) {
-      const on = state.sel.includes(id);
-      setSel(on ? state.sel.filter((o) => !group.includes(o)) : [...state.sel, ...group]);
+      const { exact, picked } = state;
+      if (state.sel.includes(id)) {
+        const gone = new Set(group);
+        setSel(
+          state.sel.filter((o) => !gone.has(o)),
+          { exact, picked },
+        );
+      } else addSel(group);
     } else setSel(group);
     return;
   }

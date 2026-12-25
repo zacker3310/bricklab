@@ -3,7 +3,7 @@ import { UNIT } from '../model.js';
 import { boxOf, moved, rotated, axisParam } from '../cad.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { showSelection, selBricks, setSel } from './selection.js';
+import { addSel, showSelection, selBricks } from './selection.js';
 import { plural } from './transform.js';
 import { clickWorld } from './build-tool.js';
 
@@ -150,5 +150,5 @@ export function endBox() {
       p = world.project((q.x + q.x2) / 2, ((q.y + q.y2) / 2) * UNIT, (q.z + q.z2) / 2);
     if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) inside.push(b.id);
   }
-  setSel([...state.sel, ...inside]);
+  addSel(inside);
 }
