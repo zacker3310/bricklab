@@ -1724,10 +1724,11 @@ function readable({ ...b }) {
   return b;
 }
 // A piece as a file of version 1 or 2 has it: with what such a file brought along, a 10 that is no offset included.
-function given({ ...b }) {
-  if (b.dx === NOT_HALF) b.dx = HALF;
-  if (b.dz === NOT_HALF) b.dz = HALF;
-  return b;
+function given(b) {
+  const out = { ...b };
+  if (b.dx === NOT_HALF) out.dx = HALF;
+  if (b.dz === NOT_HALF) out.dz = HALF;
+  return out;
 }
 // A piece of a file as the studio holds it, or null when the file may not say that of a piece. Versions 3 and 4 came
 // before offsets and have none, not even 0.
