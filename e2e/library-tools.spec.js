@@ -122,7 +122,7 @@ test('3: every refusal has a reason, dry run or not, and changes nothing', async
     ID = 'Give the id of a build as text, as list_brick_builds has it.',
     NAME = 'Give the build a name, as text.',
     WHICH = 'A name does not say which build is meant. Give its id, and a name only to rename or new.',
-    ACTION = 'Supply an action: open, new, rename, duplicate, delete, restore.';
+    ACTION = 'Supply an action: open, new, rename, duplicate, delete, restore, save_version, restore_version.';
   const refusals = [
     [undefined, ACTION],
     [null, ACTION],
@@ -152,7 +152,10 @@ test('3: every refusal has a reason, dry run or not, and changes nothing', async
     [{ action: 'new', starter: 'castle' }, 'Supply a starter: blank, studio, tower.'],
     [{ action: 'restore' }, 'Give the id of a build in the trash.'],
     [{ action: 'restore', id: castle }, 'This build is no longer in the trash.'],
-    [{ action: 'open', id: castle, force: true }, 'Supply action, id, name, starter, dry_run, not force'],
+    [
+      { action: 'open', id: castle, force: true },
+      'Supply action, id, name, starter, version, label, dry_run, not force',
+    ],
   ];
   for (const [input, refused] of refusals) {
     const what = JSON.stringify(input)?.slice(0, 80);
@@ -260,5 +263,7 @@ test('5: nothing is deleted for good, and the tools say what they take', async (
     'duplicate',
     'delete',
     'restore',
+    'save_version',
+    'restore_version',
   ]);
 });

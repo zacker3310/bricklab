@@ -3,11 +3,12 @@
 //
 // state.library is what the dialog is drawn from (../hud/builds.js):
 //   tab       'builds', 'new' or 'trash'
-//   view      'grid', 'build' for the page of one build, or 'notice' for something to say or to ask
+//   view      'grid', 'build' for the page of one build, 'versions' and 'version' (see versions.js), or 'notice' for
+//             something to say or to ask
 //   id        the build whose page it is. The one on the plate is always 'plate', whether it is a project yet or not.
 //   builds, trash   as they were last read, or null
 //   failed    why they could not be read, or null
-//   notice    { text, buttons: [[action, label]] }
+//   notice    { text, buttons: [[action, label]], to }, `to` being the view it goes back to where that is not the grid
 //   said      { text, undo }: what just happened, in the row at the foot
 //   project   the project on the plate, or null, and whether there is a library: `reachable`, `opening`, `tired`
 import { starter } from '../model.js';
@@ -27,6 +28,7 @@ import { setAim } from './aim.js';
 import { closeSteps } from './steps-view.js';
 import { download, openMarquee } from './files.js';
 import { focusOn } from './keyboard.js';
+import { readVersions, versionVerbs, versionsState } from './versions.js';
 import { plural } from './transform.js';
 import { resetView } from './view-actions.js';
 import { plural as counted } from '../hud/theme.js';
@@ -46,6 +48,7 @@ export const shelfState = () => ({
   failed: null,
   notice: null,
   said: null,
+  ...versionsState(),
   get project() {
     return keeper.project;
   },
@@ -68,7 +71,7 @@ export function libraryAction(id) {
   else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
   else if (id.startsWith('lib:')) {
     const [verb, ...rest] = id.slice(4).split(':');
-    verbs[verb](rest.join(':') || PLATE);
+    (verbs[verb] ?? versionVerbs[verb])(rest.join(':') || PLATE);
   } else return false;
   return true;
 }
@@ -82,7 +85,8 @@ const verbs = {
     follow('lib:back');
   },
   back() {
-    const { view, id } = state.library;
+    const { view, id, notice } = state.library;
+    if (notice?.to || view === 'versions' || view === 'version') return versionVerbs.back();
     Object.assign(state.library, { view: 'grid', notice: null });
     follow(view === 'build' ? `lib:more:${id}` : `lib:tab:${state.library.tab}`);
   },
@@ -103,7 +107,7 @@ const verbs = {
 
 // --- The dialog ---
 
-function show(tab) {
+export function show(tab) {
   state.modal = 'projects';
   closeWheel();
   world.preview(null);
@@ -130,12 +134,13 @@ export async function refresh() {
   if (turn !== reading) return;
   Object.assign(lib, news);
   // Another tab may have deleted the build whose page is open.
-  if (lib.view === 'build' && lib.id !== PLATE && !lib.failed && !lib.builds.some(({ id }) => id === lib.id))
-    lib.view = 'grid';
+  const ofBuild = ['build', 'versions', 'version'].includes(lib.view);
+  if (ofBuild && lib.id !== PLATE && !lib.failed && !lib.builds.some(({ id }) => id === lib.id)) lib.view = 'grid';
+  else readVersions();
   hud.dirty = true;
 }
 // The keyboard's focus goes along when what it was on makes place for something else.
-const follow = (id) => hud.focus >= 0 && focusOn(id);
+export const follow = (id) => hud.focus >= 0 && focusOn(id);
 // Says what came of something: in the row at the foot of My builds, where it covers no control, or else as a message.
 export function tell(text, undo = null) {
   if (state.modal !== 'projects') return toast(text, undo && 'undo');
@@ -168,7 +173,7 @@ export function refuse(err, id, name) {
   refresh();
 }
 // Waits for something, and says so where that takes longer than a moment.
-async function during(text, work) {
+export async function during(text, work) {
   const timer = setTimeout(() => tell(text), A_MOMENT);
   try {
     return await work;
@@ -181,7 +186,7 @@ async function during(text, work) {
 }
 // A second press while something is being changed is the same press, by a hand that did not wait.
 let busy = false;
-async function once(work) {
+export async function once(work) {
   if (busy) return;
   busy = true;
   try {
@@ -194,7 +199,7 @@ async function once(work) {
 // --- What can be done with a build ---
 
 // The project behind a card, or null for a plate that is none yet, and the name it goes by.
-function about(id) {
+export function about(id) {
   if (id === PLATE || id === keeper.project) return { project: keeper.project, name: model.name };
   const { builds, trash } = state.library,
     name = [...(builds ?? []), ...(trash ?? [])].find((build) => build.id === id)?.name;
@@ -218,7 +223,7 @@ export function arrive() {
 }
 // What is on its way to the plate. Closing My builds takes the wish back, and so does choosing something else.
 let coming = null;
-function expect(id) {
+export function expect(id) {
   if (coming?.id === id) return null;
   const mine = (coming = { id }),
     dialog = state.modal;
@@ -388,7 +393,7 @@ function toGrid(tab) {
 }
 // A browser may clear what it thinks nobody will miss. Once somebody has kept a build on purpose it is asked not to.
 let askedToKeep = false;
-function keepForGood() {
+export function keepForGood() {
   if (askedToKeep) return;
   askedToKeep = true;
   navigator.storage?.persist?.().catch(() => {});

@@ -136,7 +136,7 @@ function needDoc(doc) {
   if (doc === null || typeof doc !== 'object') throw new TypeError('A project needs a doc: the build as an object.');
 }
 // "House" gives "House copy", then "House copy 2". A copy of a copy carries the numbering on.
-function copyName(name, taken) {
+export function copyName(name, taken) {
   const base = name.match(/^(.+) copy( \d+)?$/)?.[1] ?? name;
   for (let n = 1; ; n++) {
     const ending = n === 1 ? ' copy' : ` copy ${n}`,
@@ -215,15 +215,20 @@ export class Library {
   }
 
   // The autosave. A doc whose own name is blank keeps the name the project has: a save is never refused over a name.
-  async save(id, doc) {
+  // `keep` is given the doc that is about to be written over, and answers the versions to keep, each { doc, reason }.
+  // They are written with the save or not at all, and count as made before it. It must not wait for anything.
+  async save(id, doc, { keep = null } = {}) {
     needDoc(doc);
     const name = tidyName(doc.name),
       pieces = piecesOf(doc);
     return this.#inTurn(async () => {
       const project = await this.#live(id),
-        { time, clock } = await this.#stamp(),
+        before = keep && (await this.#get('meta', buildKey(id))),
+        entries = before ? keep(before.doc) : [],
+        { time, clock } = await this.#stamp(entries.length),
+        ops = await this.#keeping(id, entries, time - entries.length),
         saved = { ...project, name: name ?? project.name, modified: time, pieces };
-      await this.#write([...putProject(saved, doc), clock]);
+      await this.#write([...putProject(saved, doc), ...ops, clock]);
       return summaryOf(saved);
     });
   }
@@ -355,37 +360,34 @@ export class Library {
     });
   }
 
-  // Keeps the doc as it was last saved. A labelled version is kept until its project is forgotten; of the unlabelled
-  // ones the newest 20 are kept, and this drops the rest. The newest unlabelled one with the reason 'opened' is kept
-  // besides those 20, so that a long session cannot push out how the build was before it.
-  async snapshot(id, { label = null, reason } = {}) {
+  // Keeps the doc as it was last saved, or the `doc` that is given: what the caller has of the build, whoever has saved
+  // since. A labelled version is kept until its project is forgotten; of the unlabelled ones the newest 20 are kept, and
+  // this drops the rest. The newest unlabelled one with the reason 'opened' is kept besides those 20, so that a long
+  // session cannot push out how the build was before it. With `trim` false none is dropped, for a version that may have to
+  // be taken back. With `again` false a doc that a version of the project has already, whatever the build was called then,
+  // is not kept again, and the answer is null.
+  async snapshot(id, { label = null, reason, doc = null, trim = true, again = true } = {}) {
     const called = label === null ? null : needLabel(label);
+    if (doc !== null) needDoc(doc);
     return this.#inTurn(async () => {
-      const project = await this.#whole(id),
-        versionId = await this.#newId(async (candidate) => !(await this.#get('versions', candidate))),
-        { time, clock } = await this.#stamp(),
-        version = {
-          id: versionId,
-          project: id,
-          time,
-          label: called,
-          reason: reason == null ? null : String(reason),
-          pieces: project.pieces,
-        },
-        ops = [
-          { put: 'versions', value: version },
-          { put: 'meta', value: { id: docKey(versionId), doc: project.doc } },
-        ];
-      if (called === null) {
-        const earlier = (await this.#all('versions')).filter((v) => v.project === id && v.label === null),
-          unlabelled = [version, ...earlier.sort(newestFirst('time'))],
-          start = unlabelled.find((v) => v.reason === OPENED);
-        for (const old of unlabelled.filter((v) => v !== start).slice(UNLABELLED_KEPT))
-          ops.push(...dropVersion(old.id));
-      }
+      const kept = doc ? await this.#live(id).then(() => doc) : (await this.#whole(id)).doc;
+      if (!again && (await this.#hasVersion(id, kept))) return null;
+      const { time, clock } = await this.#stamp(),
+        ops = await this.#keeping(id, [{ doc: kept, reason, label: called }], time, trim && called === null);
       await this.#write([...ops, clock]);
-      return briefOf(version);
+      return briefOf(ops[0].value);
     });
+  }
+  // Drops the unlabelled versions beyond the ones that are kept (see snapshot).
+  async trim(id) {
+    return this.#inTurn(async () => {
+      const ops = await this.#beyond(id);
+      if (ops.length) await this.#write(ops);
+    });
+  }
+  // Forgets one version. It only deletes (see forget), and forgetting what is not there changes nothing.
+  async dropVersion(versionId) {
+    return this.#inTurn(() => this.#write(dropVersion(versionId)));
   }
 
   // A project's versions, newest first, without their docs.
@@ -547,6 +549,52 @@ export class Library {
     if (!kept) throw gone();
     return { ...summaryOf(project), doc: kept.doc };
   }
+  // Whether a version of the project has this doc, whatever the build was called then.
+  async #hasVersion(project, doc) {
+    const unnamed = (doc) => JSON.stringify({ ...doc, name: '' }),
+      wanted = unnamed(doc),
+      pieces = piecesOf(doc);
+    for (const version of await this.#all('versions')) {
+      if (version.project !== project || version.pieces !== pieces) continue;
+      const kept = await this.#get('meta', docKey(version.id));
+      if (kept && unnamed(kept.doc) === wanted) return true;
+    }
+    return false;
+  }
+  // The steps that write these versions of a project, the first of them at `time` and each later than the one before, and
+  // that drop what is then beyond the ones that are kept.
+  async #keeping(project, entries, time, trim = true) {
+    if (!entries.length) return [];
+    const versions = [];
+    for (const { doc, reason, label = null } of entries) {
+      const id = await this.#newId(async (candidate) => !(await this.#get('versions', candidate))),
+        about = { label, reason: reason == null ? null : String(reason), pieces: piecesOf(doc) };
+      versions.push([{ id, project, time: time + versions.length, ...about }, doc]);
+    }
+    const ops = versions.flatMap(([value, doc]) => [
+      { put: 'versions', value },
+      { put: 'meta', value: { id: docKey(value.id), doc } },
+    ]);
+    return trim
+      ? [
+          ...ops,
+          ...(await this.#beyond(
+            project,
+            versions.map(([version]) => version),
+          )),
+        ]
+      : ops;
+  }
+  // The steps that drop the unlabelled versions beyond the ones that are kept, once there are these `fresh` ones too.
+  async #beyond(project, fresh = []) {
+    const own = [...fresh, ...(await this.#all('versions'))].filter((v) => v.project === project && v.label === null),
+      unlabelled = own.sort(newestFirst('time')),
+      start = unlabelled.find((v) => v.reason === OPENED);
+    return unlabelled
+      .filter((v) => v !== start)
+      .slice(UNLABELLED_KEPT)
+      .flatMap((v) => dropVersion(v.id));
+  }
   async #currentId() {
     const current = await this.#get('meta', 'current');
     return current && (await this.#get('projects', current.project)) ? current.project : null;
@@ -566,12 +614,14 @@ export class Library {
   }
   // The time of a change: the clock's reading, unless that is not later than the last change (the clock stood still
   // or went back) or is not a time at all. Then it is the last change plus one, so changes always sort in the order
-  // they were made. The last time is kept in the store and written in the same batch as the change.
-  async #stamp() {
+  // they were made. The last time is kept in the store and written in the same batch as the change. With `before` there is
+  // room for as many moments between the last change and this one.
+  async #stamp(before = 0) {
     const last = (await this.#get('meta', 'clock'))?.time ?? null,
       reading = this.#now(),
       usable = typeof reading === 'number' && Math.abs(reading) <= LATEST_TIME,
-      time = usable && (last === null || reading > last) ? reading : last === null ? 0 : last + 1;
+      next = usable && (last === null || reading > last) ? reading : last === null ? 0 : last + 1,
+      time = next + before;
     return { time, clock: { put: 'meta', value: { id: 'clock', time } } };
   }
 }

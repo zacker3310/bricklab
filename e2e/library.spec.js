@@ -333,7 +333,7 @@ test('5: a tab that is come back to shows what another tab built, as a step that
   await other.page.close();
 });
 
-test('5: a tab with work of its own keeps it, and the other tab’s build is kept beside it', async ({
+test('5: a tab with work of its own keeps it, and the other tab’s copy is kept as a version', async ({
   studio,
   page,
 }) => {
@@ -349,10 +349,10 @@ test('5: a tab with work of its own keeps it, and the other tab’s build is kep
   const mine = (await studio.diag()).project;
   await comeBack(studio);
   await release();
-  // The library has its new name, and what is on this device goes by the old one until the next edit.
-  await until(async () => (await everything(page)).projects.length).toBe(3);
+  await until(async () => (await everything(page)).versions.map(({ reason }) => reason)).toContain('elsewhere');
   const held = await everything(page);
-  expect(namesIn(held)).toEqual(['Castle', 'House', 'House (from another tab)']);
+  expect(namesIn(held)).toEqual(['Castle', 'House']);
+  await says(studio, 'This build was also changed in another tab. That copy is in Versions.');
   const docs = held.meta.filter((record) => record.doc).map((record) => JSON.stringify(record.doc.bricks));
   expect(docs).toContain(JSON.stringify(theirs.bricks));
   expect(docs).toContain(JSON.stringify(mine.bricks));

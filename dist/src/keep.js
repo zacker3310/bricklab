@@ -22,7 +22,7 @@
 //   next     the project that was on the plate after this build, where the mirror could not be written with it. The next
 //            visit goes on there. It is left out otherwise.
 // Where this device has no room for the mark, the library keeps it among its `meta`.
-import { Library, LibraryError } from './library.js';
+import { Library, LibraryError, copyName } from './library.js';
 import { Model, starter, validateProject } from './model.js';
 import { buildName, isNewer } from './shelf.js';
 
@@ -44,6 +44,8 @@ const PATIENCE = 2000,
   FLUSH = 5000,
   // After this many failures in a row the library is left alone for the rest of the visit.
   TRIES = 3,
+  // How long somebody works before the next version is kept.
+  BETWEEN_VERSIONS = 10 * 60_000,
   LATE = Symbol('late');
 // What the status line says.
 const SAVED = 'Saved on this device',
@@ -56,7 +58,11 @@ const NOT_OPENED = 'A saved build could not be opened here. It is kept in your l
   HELD = `${NOT_OVER}. Export what you build here.`,
   GONE = 'This build was deleted from your library. It is saved there again, as a new one.',
   ONLY_HERE = 'Your library cannot be saved to. Only the copy on this device is being kept.',
-  FULL = 'Device storage is full. Export your project to keep it.';
+  FULL = 'Device storage is full. Export your project to keep it.',
+  CHANGED_ELSEWHERE = 'This build was also changed in another tab. That copy is in Versions.',
+  BESIDE = 'This build was also changed in another tab, so what is on your plate goes on as a build of its own.',
+  APART = 'Another tab is still changing this build, so what is on your plate goes on as a build of its own.',
+  NO_VERSION = 'This device is out of room, so no version was kept just now. Your build is saved.';
 
 // Waits this long, in ten parts. Only time in which the browser could have answered is to count: a page that is busy for
 // seconds, as while a slow machine starts to draw, is told of nothing, and would find the time over before the answer.
@@ -157,6 +163,18 @@ export function verdict(mark, held) {
   return held.hash === mark.hash ? 'there' : 'fork';
 }
 
+// Why a version is to be kept as a build is saved, or null for none. `start` is how the build read when this sitting with
+// it began, or null where it was an empty plate, and `text` how it reads now. `begun` says whether the sitting has its
+// version of the start, and `last` when a version was kept last, or could not be, or null.
+//   'opened'  this is the first change of the sitting: the build as it was before
+//   'auto'    there were ten minutes of work since the last one: the build as it is before this save
+// A clock that was set back counts by how far it jumped, or it would hold the versions up until it has caught up.
+export function versionDue({ start, begun, last, text, now }) {
+  if (last !== null && Math.abs(now - last) < BETWEEN_VERSIONS) return null;
+  if (begun) return 'auto';
+  return start === null || start === text ? null : 'opened';
+}
+
 // The opening table: which row applies, what is shown and what is written.
 //   mirror   what the mirror holds: 'none', 'build' (one that opens), 'empty' (a build that opens and is empty), or
 //            'refused' (a text the studio cannot open)
@@ -247,6 +265,10 @@ function because(err, name) {
 //   aside                its entry among the kept texts, or null
 //   sent                 the hash of the text the library was given last
 //   binned               whether this tab has moved its project to the trash, so that Undo takes it out again
+//   start, begun, last   how it read when this sitting with it began, whether it has been changed and saved since, and when
+//                        a version of it was kept last: see versionDue
+//   clashed              whether this tab has written over another tab's copy of the project before
+//   over                 the hash of what was sent over that copy, until it is known to have arrived
 //   given                the hashes of what the project may hold without anybody else having built on it: what was there
 //                        when it was last seen, and every text since that this tab gave the library or left for others to
 //                        give it
@@ -269,6 +291,11 @@ const recordOf = (name) => ({
   aside: null,
   sent: null,
   binned: false,
+  start: null,
+  begun: false,
+  last: null,
+  clashed: false,
+  over: null,
   given: new Set(),
 });
 // Fills in the record of a build whose text was found, by the mark that was left with it (null when there was none).
@@ -288,6 +315,7 @@ function enter(record, { text, mark }) {
     held: mark && !mark.owed && doc ? text : null,
   });
   record.given = new Set([hash, record.sent]);
+  record.start = record.empty ? null : text;
   return record;
 }
 // Whether the library still has to be given a build. An empty one is never made a project, and a project that has been
@@ -463,6 +491,9 @@ export class Keeper {
   //   'unsaved'      the build on the plate could not be saved, so it does not go
   //   'refused'      the studio cannot open the build, and the message says why, or 'newer', a later version wrote it
   //   'not-trashed'  it is not in the trash
+  //   'nothing'      there is no project on the plate to keep a version of
+  //   'same'         the version is what the build is already
+  //   'version-refused', 'version-newer'  as for a build, of a version
   // They take turns, and the plate is compared with what was saved after the last wait and before it changes: Undo and an
   // assistant's edit work while a build is on its way.
 
@@ -504,6 +535,7 @@ export class Keeper {
         build = {},
         record = this.#recordFor(build, JSON.parse(text).name);
       Object.assign(record, { first: text, plate: text, text, hash: hashOf(text), empty: isEmpty(JSON.parse(text)) });
+      record.start = record.empty ? null : text;
       try {
         for (;;) {
           let waits = false;
@@ -608,6 +640,130 @@ export class Keeper {
       }),
     );
   }
+
+  // The versions of a build, newest first, without their docs, and one of them with its doc. Looking opens nothing.
+  versions(id) {
+    return this.#turn(() => this.#library.versions(id));
+  }
+  version(versionId) {
+    return this.#turn(() => this.#library.version(versionId));
+  }
+  // Keeps what is on the plate as a version, once the library has the build itself. Without a name it is one of those of
+  // which the newest stay.
+  saveVersion(name) {
+    return this.#wish(async () => {
+      if (!this.reachable) throw new LibraryError('unavailable', 'There is no library in this visit.');
+      const record = await this.#leave();
+      if (!record.made) throw new LibraryError('nothing', 'There is no build on the plate.');
+      const doc = JSON.parse(record.text),
+        version = await this.#turn(() =>
+          this.#library.snapshot(record.project, { label: buildName(name), reason: 'manual', doc }),
+        );
+      if (record.begun) record.last = this.#now();
+      return version;
+    });
+  }
+  // Whether a version could be restored: rejects as restoreVersion would, and only reads.
+  async mayRestore(versionId) {
+    await this.#toRestore(versionId);
+  }
+  // Puts a version back on the plate, as one step, under the name the build has now. What the build was is kept as a
+  // version first, unless one has it already: whoever looks through the versions for the right hour is not to push the
+  // oldest ones out with copies of the others. A build that is not on the plate is opened, which is a step of its own, so that Undo has it as it was.
+  restoreVersion(versionId, { wanted = () => true } = {}) {
+    return this.#wish(async () => {
+      for (;;) {
+        const record = await this.#leave(),
+          { id, project, before, doc } = await this.#toRestore(versionId);
+        if (!wanted()) return null;
+        if (!this.#rests(record)) continue;
+        const done = await this.#turn(async (turn) => {
+          turn.takesBack = true;
+          // The id is chosen here, so that a version whose answer was lost can be taken back as well.
+          const kept = this.#id(),
+            library = new Library(this.#store, { now: this.#now, id: () => kept });
+          let written = false;
+          try {
+            await library.snapshot(id, { reason: 'before-restore', doc: before, trim: false, again: false });
+            written = true;
+            if (!turn.over && wanted() && this.#rests(record)) {
+              if (project) this.#show(project);
+              this.#swap(doc, { label: 'Restore version', build: this.#model.build });
+              const { begun } = this.#plate();
+              if (begun) this.#plate().last = this.#now();
+              this.autosave();
+              return true;
+            }
+          } catch (err) {
+            // Without a cause it was refused before anything was written.
+            if (written || err.cause) await this.#takeBack(kept);
+            throw err;
+          }
+          await this.#takeBack(kept);
+          return false;
+        });
+        if (!done) {
+          if (!wanted()) return null;
+          continue;
+        }
+        // The version that was restored can be the oldest, so none goes before the library has what is on the plate now.
+        const restored = this.#plate();
+        this.#queue = this.#queue
+          .then(() => owes(restored) || this.#reach(() => this.#library.trim(id)))
+          .catch((err) => this.#log('Versions beyond the ones that are kept are still there', err));
+        return this.#about(id);
+      }
+    });
+  }
+  // Opens a version as a build of its own. The build it is a version of stays as it is.
+  async openVersion(versionId, options = {}) {
+    const { project, doc } = await this.version(versionId),
+      { builds } = await this.shelf(),
+      { name } = builds.find(({ id }) => id === project) ?? doc,
+      copy = {
+        ...doc,
+        name: copyName(buildName(name) ?? 'Untitled build', new Set(builds.map((build) => build.name))),
+      };
+    this.#versionReads(copy);
+    return this.openNew(copy, { label: 'Open version', ...options });
+  }
+
+  // What restoring a version takes: the project's id, the project itself where it is not on the plate, how the build is
+  // now, and the document that is to take its place.
+  async #toRestore(versionId) {
+    const version = await this.version(versionId),
+      id = version.project;
+    let project = null,
+      before = this.#model.serialize();
+    if (id !== this.project) {
+      this.#needSaved(id);
+      project = await this.read(id);
+      this.#needOpens(project);
+      before = project.doc;
+    }
+    const { name } = project ?? this.#model,
+      doc = { ...version.doc, name };
+    if (this.#versionReads(doc) === this.#asOpened({ ...before, name }))
+      throw new LibraryError('same', 'The build is like this version already.');
+    return { id, project, before, doc };
+  }
+  // How a version reads once it is on the plate. Throws where it does not open.
+  #versionReads(doc) {
+    if (isNewer(doc)) throw new LibraryError('version-newer', 'A newer version of Bricklab saved this version.');
+    try {
+      return this.#asOpened(doc);
+    } catch (err) {
+      throw new LibraryError('version-refused', err.message, { cause: err });
+    }
+  }
+  // Drops a version that was written for something that is not done after all, however late it is.
+  async #takeBack(versionId) {
+    this.#turning = null;
+    await this.#library
+      .dropVersion(versionId)
+      .catch((err) => this.#log('A version that is not needed is still there', err));
+  }
+
   // Forgets for good what was deleted before this moment, and answers how many builds that were.
   emptyTrash(before) {
     return this.#wish(() => this.#turn(() => this.#library.emptyTrash({ olderThan: before })));
@@ -634,9 +790,12 @@ export class Keeper {
           return this.#model.name === name ? null : 'renamed';
         }
         if (!project.opens) return null;
+        const { begun, last } = record;
         // To this tab it is another build from here on: Undo goes back to what was here, and an edit there must not be
         // written over what the other tab did.
         this.#lay(project, 'Update from another tab', {});
+        // It is the same sitting all the same.
+        Object.assign(this.#plate(), { begun, last });
         return 'updated';
       }),
     );
@@ -649,7 +808,7 @@ export class Keeper {
     return result;
   }
   // Runs something that needs the library, after the rounds that were asked for. After `ms` it is given up: what has not
-  // begun to write by then never does. A library that had been given up and takes this is given the rest as well.
+  // begun to write by then never does, and what `takesBack` is undone by whoever wrote it. A library that had been given up and takes this is given the rest as well.
   #turn(work, ms = FLUSH) {
     const turn = { over: false, writes: false },
       result = this.#queue.then(async () => {
@@ -668,7 +827,7 @@ export class Keeper {
     );
     const enough = this.#wait(ms).then(() => {
       turn.over = true;
-      throw turn.writes ? new LibraryError('pending', 'The library is still writing.') : late();
+      throw turn.writes && !turn.takesBack ? new LibraryError('pending', 'The library is still writing.') : late();
     });
     return Promise.race([result, enough]).catch((err) => {
       throw told(err);
@@ -759,6 +918,15 @@ export class Keeper {
     } catch (err) {
       if (this.#model.revision === revision) throw err;
       this.#log('Something failed over the build that was opened', err);
+    }
+  }
+  // Rejects a project this studio cannot open.
+  #needOpens(project) {
+    if (isNewer(project.doc)) throw new LibraryError('newer', 'A newer version of Bricklab saved this build.');
+    try {
+      this.#asOpened({ ...project.doc, name: project.name });
+    } catch (err) {
+      throw new LibraryError('refused', err.message, { cause: err });
     }
   }
   #show(project) {
@@ -866,6 +1034,7 @@ export class Keeper {
     Object.assign(record, { project: project.id, made: true, seen: project.modified, name: project.name });
     Object.assign(record, { plate: this.#text(), text, hash, empty: isEmpty(project.doc), held: text, sent: null });
     Object.assign(record, { given: new Set([hash]), behind: true, passed: true, binned: false });
+    if (!record.begun) record.start = record.empty ? null : text;
     this.#track(record);
   }
   // The start of a visit that has nothing to show before the library has answered.
@@ -1029,7 +1198,7 @@ export class Keeper {
   }
   // The build has no project. It gets one with the next save, unless it still reads as in `held`.
   #anew(record, held = null) {
-    Object.assign(record, { project: null, made: false, seen: null, held });
+    Object.assign(record, { project: null, made: false, seen: null, over: null, held });
     this.#track(record);
   }
   #track(record) {
@@ -1147,10 +1316,16 @@ export class Keeper {
     if (this.state === 'unavailable' && !this.#unwritten) this.#sayOnce(ONLY_HERE);
     return null;
   }
-  // Gives the library a build as it reads now.
+  // Gives the library a build as it reads now. Where another tab has saved into its project meanwhile, that copy is kept as
+  // a version and written over. Only the build on the plate does so, and only once: two tabs that both go on without
+  // looking part after that, or they would push every other version out. One that was left, one that this tab has another
+  // state of, a copy that does not open here and one there is no room to keep: the build goes beside those.
   async #put(record) {
     const { text, mirror } = record,
       doc = JSON.parse(text);
+    // The project with the other tab's copy that is to be written over.
+    let over = null,
+      beside = false;
     // Said once, at the start: by the time this has to be tried again the mirror can have a later text.
     if (text !== mirror) record.behind = true;
     for (let tries = 1; ; tries++) {
@@ -1159,33 +1334,93 @@ export class Keeper {
       record.project ??= this.#id();
       record.sent = hashOf(JSON.stringify(doc));
       record.given.add(record.sent);
+      if (over) record.over = record.sent;
       this.#remark(record);
       try {
-        return await this.#confirm(record, { text, mirror }, await this.#give(record, doc));
+        const project = await this.#give(record, doc, over);
+        record.over = null;
+        if (over) this.#say(CHANGED_ELSEWHERE);
+        else if (beside) this.#sayOnce(BESIDE);
+        return await this.#confirm(record, { text, mirror }, project);
       } catch (err) {
         if (tries > TRIES) throw err;
         if (err.code === 'gone') {
           if (await this.#unbin(record)) continue;
           this.#anew(record);
+          // The other tab's copy went with the build.
+          over = null;
           if (record === this.#plate()) this.#sayOnce(GONE);
           continue;
         }
+        if (over && because(err, 'QuotaExceededError')) {
+          this.#fork(record);
+          over = null;
+          beside = record === this.#plate();
+          continue;
+        }
         if (record.made && !(err.cause instanceof Moved)) throw err;
+        over = null;
         // Somebody has saved into the project since, or an earlier call did its work and its answer never came.
         const project = await this.#find(record.project);
         if (!project && !record.made) record.project = null;
         if (!project) throw err;
+        // It was written over the other tab's copy, which was kept in the same batch.
+        if (project.hash === record.over) {
+          record.over = null;
+          this.#say(CHANGED_ELSEWHERE);
+        }
         if (project.hash === record.sent) return await this.#confirm(record, { text, mirror }, project);
         if (record.given.has(project.hash)) this.#belongs(record, project, record.held);
-        else this.#fork(record);
+        else if (record === this.#plate() && !record.clashed && project.opens && this.#known(project.id).length === 1) {
+          // Where this does not come to an end, the next try goes beside the copy.
+          record.clashed = true;
+          over = project;
+        } else {
+          this.#fork(record);
+          if (record.clashed && record === this.#plate()) this.#sayOnce(APART);
+        }
       }
     }
   }
-  // Saves into the build's project, or makes the project under the id that was chosen for it.
-  #give(record, doc) {
-    if (!record.made) return new Library(this.#store, { now: this.#now, id: () => record.project }).create({ doc });
-    const store = asSeen(this.#store, record.project, record.seen);
-    return new Library(store, { now: this.#now, id: this.#id }).save(record.project, doc);
+  // Saves into the build's project, or makes the project under the id that was chosen for it. A version that is due is
+  // written with the save, and where that is refused the build is saved without it. `over` is the project with another
+  // tab's copy in it, which is not written over without being kept.
+  async #give(record, doc, over) {
+    const now = this.#now(),
+      begin = () => Object.assign(record, { begun: true, last: now });
+    if (!record.made) {
+      const made = await new Library(this.#store, { now: this.#now, id: () => record.project }).create({ doc });
+      // A build that was built up from an empty plate has no start to keep.
+      if (record.start === null) begin();
+      return made;
+    }
+    const seen = over ? over.modified : record.seen,
+      library = new Library(asSeen(this.#store, record.project, seen), { now: this.#now, id: this.#id }),
+      due = versionDue({ ...record, now }),
+      start = due === 'opened' ? JSON.parse(record.start) : null;
+    if (!due && !over) {
+      const saved = await library.save(record.project, doc);
+      if (record.start === null && !record.begun) begin();
+      return saved;
+    }
+    const keep = (stored) => {
+      const versions = start ? [{ doc: start, reason: 'opened' }] : [];
+      if (over) versions.push({ doc: stored, reason: 'elsewhere' });
+      else if (due === 'auto' && !isEmpty(stored)) versions.push({ doc: stored, reason: 'auto' });
+      return versions;
+    };
+    try {
+      const saved = await library.save(record.project, doc, { keep });
+      if (due) begin();
+      return saved;
+    } catch (err) {
+      if (over || err.code === 'gone' || err.cause instanceof Moved) throw err;
+      const saved = await library.save(record.project, doc);
+      // Not tried again with every save.
+      record.last = now;
+      if (because(err, 'QuotaExceededError')) this.#sayOnce(NO_VERSION);
+      return saved;
+    }
   }
   // The library has this text, which is no older than what the mirror held when it was given.
   async #confirm(record, { text, mirror }, project) {
@@ -1501,7 +1736,11 @@ export class Keeper {
     try {
       const record = this.#recordFor(left.build, left.name);
       if (this.#takeDown(record, left)) this.#mirror(record);
-      if (!this.#records.has(this.#model.build)) this.#plate().first = this.#text();
+      if (!this.#records.has(this.#model.build)) {
+        const record = this.#plate();
+        record.first = this.#text();
+        record.start = isEmpty(this.#model.serialize()) ? null : record.first;
+      }
       this.#unwritten = 'due';
       this.#ask();
     } catch (err) {
