@@ -58,7 +58,7 @@ export function makeCandidate(x, y) {
     },
     found = chosen(asked, solve(model, asked));
   lastSolve = found;
-  return { part: id, color: c ? c.color : state.color, ...found.spot };
+  return { part: id, color: c ? c.color : state.color, ...(c?.finish && { finish: c.finish }), ...found.spot };
 }
 export function updatePreview() {
   if (state.aim) {

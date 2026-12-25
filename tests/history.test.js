@@ -256,3 +256,103 @@ test('a label names what actually changed, not every field in the patch', () => 
   m.update(id, { y: 1 });
   assert.match(m.undoLabel, /^Lower/);
 });
+test('go() walks through history as undo and redo do, and tells the listeners once', () => {
+  const make = () => {
+    const m = new Model({ gravity: true });
+    m.replace({ format: 'bricklab', version: 1, name: 'Walk', bricks: [{ ...at('b24', 0, 0, 0), id: 'a' }] });
+    m.update('a', { x: 1 });
+    m.batch({ update: [{ id: 'a', patch: { color: COLORS[1][1] } }] }, 'Paint');
+    m.setGravity(false);
+    m.update('a', { y: 9 });
+    m.setGravity(true);
+    m.transaction(() => (m.name = 'Other'), 'Rename');
+    return m;
+  };
+  const all = (m) => [doc(m), m.gravity, m.past.map((s) => s.label), m.future.map((s) => s.label), m.fallen];
+  for (const [first, then] of [
+    [-3, 2],
+    [-1, 1],
+    [-7, 7],
+    [-5, -1],
+    [-40, 3],
+    [-2, 40],
+    [-Infinity, Infinity],
+  ]) {
+    const m = make(),
+      slow = make(),
+      told = [];
+    m.onChange(() => told.push(doc(m)));
+    for (const n of [first, then]) {
+      const { revision } = m;
+      let steps = 0;
+      while (steps < Math.abs(n) && slow[n < 0 ? 'undo' : 'redo']()) steps++;
+      told.length = 0;
+      assert.equal(m.go(n), n < 0 ? -steps : steps, `go(${n})`);
+      assert.deepEqual(all(m), all(slow));
+      assert.deepEqual(told, [doc(m)]);
+      assert.equal(m.revision, revision + 1);
+    }
+    // Every step on the way is still there, in both directions.
+    while (m.undo());
+    while (slow.undo());
+    do assert.deepEqual(all(m), all(slow));
+    while ([m.redo(), slow.redo()].some(Boolean));
+  }
+});
+test('go() with no step to make changes nothing and tells nobody, and an edit after a walk drops what lay ahead', () => {
+  const m = new Model();
+  m.add(at('b24', 0, 0, 0));
+  m.undo();
+  let told = 0;
+  m.onChange(() => told++);
+  const { revision } = m;
+  for (const n of [0, -0, 0.9, -0.9, NaN, undefined, -1, -5]) assert.equal(m.go(n), 0, String(n));
+  assert.deepEqual([told, m.revision, m.future.length], [0, revision, 1]);
+  assert.equal(m.go(1.9), 1);
+  assert.equal(m.go(5), 0);
+  m.transaction(() => (m.name = 'A'), 'Rename', 'name');
+  m.transaction(() => (m.name = 'B'), 'Rename', 'name');
+  assert.equal(m.past.length, 2);
+  assert.equal(m.go(-1), -1);
+  assert.equal(m.name, 'Untitled build');
+  // A walk parts two edits that would have been one step.
+  m.go(1);
+  m.transaction(() => (m.name = 'C'), 'Rename', 'name');
+  assert.equal(m.past.length, 3);
+  m.go(-3);
+  assert.equal(m.future.length, 3);
+  m.add(at('b11', 5, 0, 5));
+  assert.equal(m.future.length, 0);
+});
+test('a walk past an opening hands the listeners the build that was left, as undo does', () => {
+  const m = new Model(),
+    file = { format: 'bricklab', version: 1, name: 'Other', bricks: [] },
+    left = [];
+  m.add(at('b24', 0, 0, 0));
+  m.replace(file, { build: {} });
+  m.add(at('b11', 0, 0, 0));
+  m.onChange((before) => left.push(before && m.serialize(before)));
+  const now = m.serialize();
+  assert.equal(m.go(-2), -2);
+  assert.equal(m.go(-1), -1);
+  assert.deepEqual(left, [now, undefined]);
+  assert.equal(m.go(2), 2);
+  assert.equal(left[2].bricks.length, 0);
+  assert.equal(left[2].name, 'Untitled build');
+});
+test('after a walk nothing has just fallen, whatever the last edit let fall', () => {
+  const m = new Model({ gravity: true });
+  m.replace({
+    format: 'bricklab',
+    version: 1,
+    name: 'Fall',
+    bricks: [
+      { ...at('b24', 0, 0, 0), id: 'low' },
+      { ...at('b24', 0, 3, 0), id: 'high' },
+    ],
+  });
+  m.remove('low');
+  assert.equal(m.fallen, 1);
+  assert.equal(m.go(-1), -1);
+  assert.equal(m.fallen, 0);
+});

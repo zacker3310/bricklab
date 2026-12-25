@@ -1,7 +1,7 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
-import { COPY_LOCKED } from '../model.js';
-import { boxOf, moved, rotated, mirrored, arrayed, parseNumber } from '../cad.js';
+import { COPY_LOCKED, lockedIds } from '../model.js';
+import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { connectedTo } from '../connect.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
@@ -63,7 +63,7 @@ function twin(axis) {
   if (!list) return;
   const b = boxOf(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
-    add = list.map((o, i) => ({ part: o.part, x: o.x, y: o.y, z: o.z, r: o.r, color: o.color, ...out[i].patch }));
+    add = list.map((o, i) => ({ ...fresh(o), ...out[i].patch }));
   if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(model.lastAdded);
 }
 // Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.
@@ -186,6 +186,20 @@ export function transformAction(how) {
     const list = need();
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
       toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
+  } else if (verb === 'lock' || verb === 'unlock') {
+    const list = need(),
+      locked = verb === 'lock',
+      ids = lockedIds(model),
+      asked = list?.filter((o) => ids.has(o.id) !== locked);
+    if (!list) return;
+    if (!asked.length) toast(`${locked ? 'Everything' : 'Nothing'} in the selection is locked`);
+    else if (
+      edit(
+        { update: asked.map((o) => ({ id: o.id, patch: { locked } })) },
+        `${locked ? 'Lock' : 'Unlock'} ${plural(asked.length)}`,
+      )
+    )
+      toast(`${plural(asked.length)} ${verb}ed`);
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
     if (!err) setSel(state.sel);

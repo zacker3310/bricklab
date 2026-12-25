@@ -11,7 +11,8 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// Three differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
+// Four differences from the copies are meant. raised.js says the first, which is how many pieces a build holds, and half
+// of the fourth.
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
 const copies = await raised(
   'oracle-1',
@@ -36,6 +37,13 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
     }
   };
 }
+// WHAT CAD-32 CHANGED, the fourth. A build holds saved views and an order of its instruction steps as well, so every
+// step kept for undo says that it has neither, after the patterns and ahead of the pieces. That a new piece brings its unknown fields is said in raised.js.
+const { snapshot } = copied;
+copied.snapshot = function () {
+  const { bricks, ...held } = snapshot.call(this);
+  return { ...held, cameras: [], instructions: null, bricks };
+};
 // WHAT CAD-27 CHANGED, the third, and it is said here and nowhere else. Some answers say more than they did, and each
 // addition is given to the copies' answer below, worked out here and not asked of the live modules. So the live side is
 // held to exactly these additions and to every answer it gave before, in its place and its order.

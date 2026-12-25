@@ -17,6 +17,18 @@ export const VALID = [
   { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
 ];
 
+// Files with the optional fields that came after 0.12.0: a lock and a finish on a piece, saved views, and the builder's
+// order of the steps. They open as written and are saved back byte for byte. The older studios open them too, but do not
+// lock a locked piece or count a finish, so the identity test leaves them out. `odd` marks the one with values that no
+// studio knows under all four names.
+export const FIELDS = [
+  { file: 'locked-v1.bricklab', version: 1, name: 'Locked pieces', pieces: 3 },
+  { file: 'finish-v2.bricklab', version: 2, name: 'Clear and metallic', pieces: 6 },
+  { file: 'cameras-v1.bricklab', version: 1, name: 'Saved views', pieces: 2 },
+  { file: 'instructions-v1.bricklab', version: 1, name: 'Steps in order', pieces: 4 },
+  { file: 'strange-values-v1.bricklab', version: 1, name: 'Strange values', pieces: 3, odd: true },
+];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 

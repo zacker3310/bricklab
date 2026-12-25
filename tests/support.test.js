@@ -860,7 +860,7 @@ async function roomy() {
     ['SIZE = 32', 'SIZE = 256', 1],
     ['LOW = -SIZE / 2', 'LOW = -128', 1],
     ['HIGH = SIZE / 2', 'HIGH = 128', 1],
-    ...['params', 'parts', 'shape'].map((name) => [
+    ...['params', 'parts', 'shape', 'instructions'].map((name) => [
       `'./${name}.js'`,
       JSON.stringify(new URL(`./${name}.js`, file).href),
       1,

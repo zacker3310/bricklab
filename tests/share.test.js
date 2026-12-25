@@ -166,6 +166,9 @@ function patterned() {
 
 // --- The format, written down a second time ---
 
+// A text that starts with "b2." has a body of form 2: as form 1, with a tenth column after the nine. That is 1 for a
+// locked piece, and 2 more for a transparent one or 4 for a metallic one. In its head the ids of the steps and what
+// their notes point at are places in the list of pieces.
 // What the test knows about the text, spelled out here by other means (Node's zlib and Buffer), so that a link built by
 // hand checks the format itself and not the encoder against the decoder:
 //   "b1." base64url( varint(D)  deflate-raw(body), D bytes  ids  crc32 of everything before it, low byte first )
@@ -203,13 +206,13 @@ const longVarint = (n) => {
 const zigzag = (v) => (v < 0 ? -2 * v - 1 : 2 * v);
 const column = (values) => Buffer.concat(values.map(varint));
 // The text for a deflated block and an ids section, with the length in front and a checksum behind.
-function seal(deflated, ids = Buffer.alloc(0), { length = deflated.length, checksum = null } = {}) {
+function seal(deflated, ids = Buffer.alloc(0), { length = deflated.length, checksum = null, version = 1 } = {}) {
   const start = Buffer.concat([varint(length), deflated, ids]),
     crc = Buffer.alloc(4);
   crc.writeUInt32LE(checksum ?? crc32(start));
-  return 'b1.' + Buffer.concat([start, crc]).toString('base64url');
+  return `b${version}.` + Buffer.concat([start, crc]).toString('base64url');
 }
-const link = (body, ids) => seal(deflateRawSync(Buffer.from(body)), ids);
+const link = (body, ids, version) => seal(deflateRawSync(Buffer.from(body)), ids, { version });
 const plain = (json) => link(Buffer.concat([Buffer.from([0]), Buffer.from(json, 'utf8')]));
 const uuidBytes = (ids) => {
   const hex = ids.map((id) => id.replaceAll('-', '')),
@@ -306,6 +309,7 @@ function bodyOf(h) {
     h.columns ??
     Buffer.concat([
       ...COLUMNS.map((name) => column(name === 'x' || name === 'z' ? h[name].map(zigzag) : h[name])),
+      ...(h.look ? [column(h.look)] : []),
       column(h.copies),
     ]);
   return Buffer.concat([
@@ -320,8 +324,45 @@ function bodyOf(h) {
 // The hand-made build as text, with any of its parts replaced.
 function byHand(change = {}) {
   const h = { ...HAND, ...change };
-  return link(bodyOf(h), h.ids ?? uuidBytes(h.uuids));
+  return link(bodyOf(h), h.ids ?? uuidBytes(h.uuids), h.version);
 }
+// The same build with two locked pieces, two finishes and an order of the steps, in the form that has them.
+const STEPS = {
+  steps: [
+    { ids: [3, 'gone'], note: 'First', at: 3 },
+    { ids: [0], at: 'gone' },
+    { pause: 1 },
+    { attach: 'wing', at: 1 },
+    'next',
+  ],
+  style: 7,
+};
+const HAND_2 = {
+  ...HAND,
+  form: 2,
+  version: 2,
+  look: [1, 5, 2, 0],
+  top: { ...HAND.top, instructions: STEPS },
+};
+const dressedDoc = () => {
+  const { later, ...doc } = structuredClone(HAND_DOC),
+    [a, b, , d] = doc.bricks.map((o) => o.id);
+  Object.assign(doc.bricks[0], { locked: true });
+  Object.assign(doc.bricks[1], { finish: 'metallic', locked: true });
+  Object.assign(doc.bricks[2], { finish: 'transparent' });
+  doc.later = later;
+  doc.instructions = {
+    steps: [
+      { ids: [d, 'gone'], note: 'First', at: d },
+      { ids: [a], at: 'gone' },
+      { pause: 1 },
+      { attach: 'wing', at: b },
+      'next',
+    ],
+    style: 7,
+  };
+  return doc;
+};
 // The build a description stands for, worked out the plain way.
 function standsFor(h) {
   let uuids = 0,
@@ -957,7 +998,14 @@ test('every build the studio can make goes in the packed form, and anything else
     at([{ ...piece, y: -1 }]),
     at([{ ...piece, r: -1 }]),
     at([{ ...piece, y: 0.5 }]),
-    at([{ ...piece, locked: true }]),
+    at([{ ...piece, locked: false }]),
+    at([{ ...piece, locked: 'north' }]),
+    at([{ ...piece, finish: 'chrome' }]),
+    at([{ ...piece, finish: 'solid' }]),
+    at([{ ...piece, finish: null }]),
+    // A number where a step names a piece would be read back as a place.
+    at([{ ...piece, locked: true }], { instructions: { steps: [{ ids: [0] }] } }),
+    at([{ ...piece, finish: 'metallic' }], { instructions: { steps: [{ ids: ['a'], note: 'N', at: 0 }] } }),
     at([{ ...piece, assembly: null }]),
     at([piece, null]),
     at([piece], { features: [{ sources: [0] }] }),
@@ -986,6 +1034,138 @@ test('links made when the format was fixed still open', async () => {
     ...HAND_DOC,
     bricks: [...HAND_DOC.bricks, { id: 'odd', glows: true }],
   });
+});
+
+// --- Locks, finishes and the order of the steps ---
+
+test('a link with a lock, a finish and an order of the steps, put together by hand, opens as what it describes', async () => {
+  assert.deepEqual(await decodeShare(byHand(HAND_2)), dressedDoc());
+  const text = await encodeShare(dressedDoc()),
+    sent = opened(text);
+  assert.ok(text.startsWith('b2.'));
+  assert.deepEqual(sent.body, bodyOf(HAND_2));
+  assert.deepEqual(sent.ids, uuidBytes(HAND_2.uuids));
+  assert.equal(JSON.stringify(await decodeShare(text)), JSON.stringify(dressedDoc()));
+});
+test('a build says "b2." only when it has a lock, a finish or a step that names a piece', async () => {
+  const piece = { id: 'a', part: 'b11', x: 0, y: 0, z: 0, r: 0, color: '#f4c747' },
+    at = (more, extra = {}) => ({
+      format: 'bricklab',
+      version: 1,
+      name: 'N',
+      bricks: [{ ...piece, ...more }],
+      ...extra,
+    });
+  for (const [doc, form] of [
+    [at({ locked: true }), 2],
+    [at({ finish: 'transparent' }), 2],
+    [at({ finish: 'metallic', locked: true }), 2],
+    [at({}, { instructions: { steps: [{ ids: ['a'] }] } }), 2],
+    [at({}, { instructions: { steps: [{ attach: 'x', note: 'N', at: 'a' }] } }), 2],
+    [at({ locked: true }, { instructions: 'by hand', cameras: [1] }), 2],
+    [at({}), 1],
+    [at({}, { cameras: [{ id: 'v' }] }), 1],
+    [at({}, { instructions: { steps: [] } }), 1],
+    [at({}, { instructions: { steps: [{ ids: ['gone'] }, null, 'x', { ids: 'a' }] } }), 1],
+    [at({}, { instructions: null }), 1],
+    // A number under the steps stays a number, whichever form has it.
+    [at({}, { instructions: { steps: [{ ids: [0, 'a'] }] } }), 1],
+    [at({ locked: 1 }, { instructions: { steps: [{ ids: ['a'] }] } }), 0],
+  ]) {
+    const text = await encodeShare(doc);
+    assert.equal(opened(text).form, form, JSON.stringify(doc));
+    assert.equal(text.slice(0, 3), form === 2 ? 'b2.' : 'b1.');
+    assert.equal(JSON.stringify(await decodeShare(text)), JSON.stringify(doc));
+  }
+});
+test('random builds with locks, finishes, views and steps come back exactly, and a step costs a few characters', async () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rnd = rng(7000 + seed),
+      doc = randomAssembly(500 + seed);
+    for (const b of doc.bricks) {
+      const finish = [undefined, 'transparent', 'metallic'][rnd(3)];
+      if (finish) b.finish = finish;
+      if (rnd(3) === 0) b.locked = true;
+    }
+    doc.cameras = [{ id: 'v', name: 'V', position: [1.5, 2, 3], target: [0, 0, 0] }];
+    const ids = doc.bricks.map((b) => b.id).sort(() => rnd() - 0.5);
+    doc.instructions = { steps: [] };
+    while (ids.length) doc.instructions.steps.push({ ids: ids.splice(0, 1 + rnd(5)) });
+    assert.deepEqual(validateProject(doc).bricks, doc.bricks);
+    assert.deepEqual(await roundTrip(doc), doc, `seed ${seed}`);
+  }
+  const bare = randomBuild(200, 3),
+    steps = { ...bare, instructions: { steps: bare.bricks.map((b) => ({ ids: [b.id] })) } },
+    [before, after] = await Promise.all([bare, steps].map(async (doc) => (await encodeShare(doc)).length));
+  assert.ok(after - before < 200 * 6, `${after - before} characters for 200 steps`);
+});
+test('a well-formed "b2." link around the wrong shapes is refused', async () => {
+  const top = HAND_2.top,
+    steps = (...list) => ({ top: { ...top, instructions: { steps: list } } });
+  for (const [what, change] of Object.entries({
+    'nine columns': { look: null },
+    'a look too many': { look: [1, 5, 2, 0, 0] },
+    'a finish that does not exist': { look: [1, 6, 2, 0] },
+    'a look far out of range': { look: [1, 4_000_000_000, 2, 0] },
+    'a step of a piece past the end': steps({ ids: [4] }),
+    'a step of a piece below zero': steps({ ids: [-1] }),
+    'a step of half a piece': steps({ ids: [0.5] }),
+    'a pointer past the end': steps({ ids: [0], note: 'N', at: 4 }),
+    'a huge pointer on a record of another kind': steps({ at: 1e300 }),
+    'form 3': { form: 3 },
+    'form 1': { form: 1, look: null },
+    'a source that is no piece': { top: { ...top, features: [{ sources: [4] }] } },
+  }))
+    await refuses(decodeShare(byHand({ ...HAND_2, ...change })), 'malformed', what);
+  // Neither form goes under the other's name, and what is not known there is a later studio's.
+  await refuses(decodeShare(byHand({ ...HAND_2, version: 1 })), 'malformed');
+  for (const version of [2, 3, 12]) {
+    const refusal = await refuses(decodeShare(byHand({ version })), 'malformed');
+    assert.match(refusal.message, /newer version/);
+  }
+  const whole = bodyOf(HAND_2),
+    ids = uuidBytes(HAND_2.uuids);
+  for (let length = 1; length < whole.length; length++)
+    await refuses(decodeShare(link(whole.subarray(0, length), ids, 2)), 'malformed', `body cut to ${length}`);
+  const text = byHand(HAND_2);
+  for (let length = 0; length < text.length; length++) await refuses(decodeShare(text.slice(0, length)), 'malformed');
+});
+test('a "b2." link may unfold into 2,000,000 bytes and not one more, counted to the byte', async () => {
+  // Every way the third form unfolds: a long id that steps name over and over, a finish and a lock on each piece.
+  const long = 'i'.repeat(20_000),
+    make = (pad) => ({
+      ...HAND_2,
+      top: {
+        format: 'bricklab',
+        pad: 'x'.repeat(pad),
+        instructions: { steps: [{ ids: Array(80).fill(0), note: 'N', at: 1 }, { ids: [2, 'gone'] }] },
+      },
+      at: 1,
+      parts: ['b24'],
+      colors: ['#f4c747'],
+      groups: [],
+      patterns: ['p'],
+      texts: [long],
+      n: 3,
+      kind: [1, 0, 2],
+      part: [0, 0, 0],
+      color: [0, 0, 0],
+      r: [0, 1, 0],
+      x: [0, 0, 1],
+      y: [0, 3, 6],
+      z: [0, 0, 0],
+      group: [0, 0, 0],
+      pattern: [0, 0, 1],
+      look: [1, 3, 4],
+      copies: [1, 0],
+      uuids: [HAND.uuids[0]],
+    }),
+    size = (doc) => Buffer.byteLength(JSON.stringify(doc)),
+    bare = size(await decodeShare(byHand(make(0))));
+  assert.ok(bare > 1_600_000);
+  const doc = await decodeShare(byHand(make(1_999_999 - bare)));
+  assert.equal(size(doc), 1_999_999);
+  await refuses(decodeShare(byHand(make(2_000_000 - bare))), 'too-large');
 });
 
 // --- Hostile links ---

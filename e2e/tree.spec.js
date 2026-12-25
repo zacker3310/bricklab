@@ -341,6 +341,8 @@ test('an assistant renames and regroups in one step, tries it first, and is refu
     [{ regroup: [{ pieces: 'loose', to: 'car' }] }, 'as lists of ids'],
     [{ rename: 'car' }, 'as lists'],
     [{ ...edit, remove: ['loose'] }, 'an edit of its own'],
+    // A list of views beside it would be left out without a word.
+    [{ ...edit, cameras: [] }, 'an edit of its own'],
   ]) {
     const dry = await ask({ ...bad, dry_run: true });
     expect(dry.ok, why).toBe(false);
