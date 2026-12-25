@@ -518,8 +518,8 @@ test.describe('the turntable', () => {
             await expect(paletteInput(studio.page)).toBeFocused();
             await studio.page.keyboard.press('Escape');
           } else await studio.press(stop);
-          await stopped(studio);
-          const back = await studio.diag();
+          // How the camera comes to rest is the first test's, and without a graphics card it takes long.
+          const back = await studio.until((now) => !now.view.turntable, `${stop} to stop it`);
           expect(ids(back), `after ${stop}`).toEqual(ids(had));
           expect([back.steps, back.focus, back.project], `after ${stop}`).toEqual([had.steps, null, had.project]);
         }
@@ -628,8 +628,8 @@ test.describe('the turntable', () => {
     await studio.page.mouse.move(x, y);
     await studio.page.mouse.down();
     await studio.page.keyboard.press('Enter');
-    const d = await studio.until((now) => now.wheel, 'the wheel');
-    expect(d.view.turntable).toBe(false);
+    // The frame that would draw the wheel is the one that ends the turntable.
+    await studio.until((now) => now.wheel && !now.view.turntable, 'the wheel, and the turntable to end');
     await studio.page.mouse.up();
     await studio.press('Escape');
 

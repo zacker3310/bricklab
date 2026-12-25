@@ -12,12 +12,16 @@ By the author, 2026-12-25. Apple M4, 16 GB, headless Chromium, WebGL 2 and WebGP
   - Four tests of `e2e/offline.spec.js`, for the three new files. In a copy of `dist` with them in `sw.js` all 6 pass.
   - "Help says that F resets the view ..." in `e2e/phone.spec.js`, which had the old line of Help. Changed.
   - "the piece wheel and its ring of colours ..." in `e2e/phone.spec.js`. A fault of this step, fixed: see below.
-  - "on WebGL 2 the turntable draws no shadow map ..." ran out of time without a graphics card. It asks for 8 frames now, not
-    40, and still fails when the turntable has the map drawn.
+  - "on WebGL 2 the turntable draws no shadow map ..." and the four "started with ..., every way to stop it does" ran out of
+    time without a graphics card. The first asks for 8 frames now, not 40, and still fails when the turntable has the map drawn.
+    The others no longer wait for the camera to come to rest after each of six stops, which the first turntable test does.
   - "8: every command of My builds is in the palette ..." in `e2e/library.spec.js`. **Not of this step**: repeated there it fails
     60 of 60 with this step and 60 of 60 on the build before it, and with software drawing on this Mac on both. With the
     graphics card it passes. The palette does not open for its third command.
-- After the fix of the ring: @@LAST@@
+- After the fix of the ring, on GitHub's machines: `phone`, `phone-tools`, `phone-view`, `view` and `commands-settings`, 340 pass
+  in five of six parts. The sixth held the four slow turntable tests in their old form. In their new form every turntable test
+  passes there: 12, and one skipped for WebGPU.
+- On this Mac after the fix: `visual`, `phone-visual`, `render-growth` and `render-cost`, 41 pass.
 
 Each step's tests were run against the build before that step, and failed there: V1 24, V3 9 and `tests/view.test.js`, V4 13, V5
 13 and `tests/hud.test.js`. One did not and was changed: the X-ray upload test passed on the old build, because it never asked
@@ -40,17 +44,17 @@ whether X-ray was on. It asks now.
 
 Each line was taken out of a copy of `dist` and the test named for it run.
 
-| Taken out                                  | Test                                    |
-| ------------------------------------------ | --------------------------------------- |
-| `recast()` in `light()`                    | fails on both renderers                 |
-| the look-only gate in `clickWorld`         | fails                                   |
-| moving the target to the build             | fails                                   |
-| nothing selected while the turntable runs  | passed, so a test was added; fails now  |
-| nothing: the turntable was made to draw the map | fails on both renderers |
-| `!e.repeat` in the turntable's keys        | fails                                   |
-| ending the turn in `home()`                | fails                                   |
-| the focus reset at start and stop          | passed, so a test was changed; fails now |
-| `material.needsUpdate` in `xray()`         | passes: this renderer sees the change by itself. The line stays, as Three.js asks for it |
+| Taken out                                       | Test                                                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `recast()` in `light()`                         | fails on both renderers                                                                  |
+| the look-only gate in `clickWorld`              | fails                                                                                    |
+| moving the target to the build                  | fails                                                                                    |
+| nothing selected while the turntable runs       | passed, so a test was added; fails now                                                   |
+| nothing: the turntable was made to draw the map | fails on both renderers                                                                  |
+| `!e.repeat` in the turntable's keys             | fails                                                                                    |
+| ending the turn in `home()`                     | fails                                                                                    |
+| the focus reset at start and stop               | passed, so a test was changed; fails now                                                 |
+| `material.needsUpdate` in `xray()`              | passes: this renderer sees the change by itself. The line stays, as Three.js asks for it |
 
 ## Measured
 
