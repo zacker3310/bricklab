@@ -27,6 +27,7 @@ no renderer and run under plain Node, so everything except drawing and input is 
 | What | Where | Runs |
 |---|---|---|
 | Domain tests | `tests/*.test.js`, fixtures of every file version in `tests/fixtures/` | `npm test`, plain Node, nothing installed. Vercel runs it in every deploy |
+| Identity test | `tests/identical.test.js`, its inputs in `tests/identical/`, the frozen copy in `tests/oracle-1/` | A sample with `npm test`, in full in CI's `test` job (`BRICKLAB_FULL=1`). It holds every answer of the eight domain modules for the 54 parts to a copy of them. When a step means to change an answer it lists the differences first; then `node tools/oracle.mjs cut` freezes the modules again |
 | Browser tests | `e2e/*.spec.js`, driver in `e2e/support/studio.js` | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger |
 | Pictures | `e2e/__screenshots__/`, one per platform | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`) |
 | Test times | `e2e/durations.json`, the seconds each browser test took on CI | `tools/shards.mjs` fills CI's browser machines by them. Recorded again from a CI run when the machines stop being even: `node tools/shards.mjs record` |
@@ -124,6 +125,20 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 
 - **The lattice stays.** Integer positions make collision, support, serialization and undo exact and deterministic. Free
   rotation means oriented collision and a new support model, so it waits until a feature needs it.
+- **Half-stud positions: two optional integers on a brick, `dx` and `dz`** (decided before any code, for slice 3; not
+  built yet, and this entry changes as it lands). Jumper plates need positions between studs, and the reason is
+  parity, not taste: measured in half studs, ordinary studs and sockets sit at (odd, odd), the tubes under a brick at
+  (even, even), and the stud of a 1 x 2 jumper at (even, odd), so nothing on the whole lattice can take it. The
+  decision: a brick may carry `dx` and `dz`, its offset toward +x and +z in twentieths of a stud. The only value
+  accepted is 10, and zero is never stored. `x`, `y`, `z` and `r` keep their meaning, units and type, so every
+  existing file, test and agent script reads as before. The engine converts to half studs in one place, all
+  arithmetic stays integer, and a piece with an offset cannot stand on the plate, whose studs are where they always
+  were. A file that holds an offset is written as version 3, so an older studio refuses it instead of drawing it
+  half a stud out. Rejected: doubling the lattice (it reinterprets every saved file); fractions such as `x: 1.5` (a
+  reader that was not converted silently computes another piece's cell); a yes-or-no flag (it has no path to the
+  four-twentieths steps a bracket wall would need, and a stud is twenty LDraw units, so twentieths export without a
+  multiply). Nothing needs half a plate, so there is no `dy`. The design, what its red team proved and the rulings
+  are `.buildloop/design/slice-3-geometry.md`, `slice-3-red-team.md` and `slice-3-rulings.md`.
 - **Plate height is now .4 of a stud pitch** (3.2 mm / 8 mm), up from .32. Bricks drew 20% too flat. Document data is unaffected:
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
 - **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares

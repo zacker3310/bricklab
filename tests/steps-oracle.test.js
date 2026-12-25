@@ -11,6 +11,7 @@ import { COLORS, PARTS, bounds, columns, contacts, overlap, side, starter, studd
 import { buildSteps } from '../dist/src/steps.js';
 import { buildSteps as oracle } from './oracle/steps.js';
 import { scene } from '../tools/perf-scene.mjs';
+import { EXISTING } from './identical/frozen.js';
 
 // Seeds per family are multiplied by this, for a longer run: STEPS_RUNS=20 node --test tests/steps-oracle.test.js
 const RUNS = Number(process.env.STEPS_RUNS || 1);
@@ -148,7 +149,8 @@ const HEX = COLORS.map((c) => c[1]);
 const SPELT = ['\u00e9', 'e\u0301', 'a', 'a\u200b', 'a\u200b\u200b', 'a\u00ad', 'b'];
 // A runtime with no collation data tells every spelling apart, and then no build can reach that.
 const RANKED_EQUAL = 'a'.localeCompare('a\u200b') === 0 && '\u00e9'.localeCompare('e\u0301') === 0;
-const ids = (keep = () => true) => PARTS.filter(keep).map((p) => p.id);
+// The parts as they stood when slice 3 began, which are all that 0.12.0's rules can speak for.
+const ids = (keep = () => true) => PARTS.filter((p) => EXISTING.includes(p.id) && keep(p)).map((p) => p.id);
 const ALL = ids(),
   SMOOTH = ids((p) => p.tile || p.slope || p.dome),
   SIDED = ids((p) => p.sideStuds || p.sideHoles),

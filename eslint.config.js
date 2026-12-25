@@ -22,6 +22,7 @@ export default defineConfig([
     '.claude/',
     '.vercel/',
     'tests/oracle/',
+    'tests/oracle-1/',
   ]),
   {
     files: ['dist/**/*.js'],
