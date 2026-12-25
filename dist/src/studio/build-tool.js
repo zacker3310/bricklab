@@ -1,0 +1,141 @@
+// Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
+// plain click does with each tool.
+import { solve } from '../snap.js';
+import { model, session, state, hud, world } from './stage.js';
+import { toast, clickSound } from './feedback.js';
+import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { openWheel, applySticky } from './wheel-actions.js';
+import { aimOrPlace } from './aim.js';
+import { lastPointerType } from './pointer.js';
+
+let lastSolve = null;
+// Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
+function dropCarried() {
+  const c = state.carry;
+  session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
+  if (!session.candidate) return;
+  const err =
+    c.mode === 'move'
+      ? model.update(c.id, {
+          x: session.candidate.x,
+          y: session.candidate.y,
+          z: session.candidate.z,
+          r: session.candidate.r,
+        })
+      : model.add(session.candidate);
+  if (err) {
+    toast(err);
+    return;
+  }
+  clickSound();
+  if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
+  toast(c.mode === 'move' ? 'Moved' : 'Copy placed', 'undo');
+  updatePreview();
+}
+// Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
+export function makeCandidate(x, y) {
+  const hit = world.hit(x, y);
+  if (!hit) return null;
+  const c = state.carry,
+    ignore = c?.mode === 'move' ? c.id : null,
+    id = c ? c.part : state.part,
+    target = hit.id && hit.id !== ignore ? brickOf(hit.id) : null,
+    found = solve(model, {
+      part: id,
+      r: c ? c.r : state.rotation,
+      color: c ? c.color : state.color,
+      target,
+      point: hit.point,
+      ignore,
+      offset: session.heightOffset,
+      raw: session.noSnap,
+    });
+  lastSolve = found;
+  return { part: id, color: c ? c.color : state.color, ...found.spot };
+}
+export function updatePreview() {
+  if (state.aim) {
+    world.preview(state.modal || state.wheel ? null : state.aim, state.aim.ok);
+    return;
+  }
+  if (
+    state.steps ||
+    lastPointerType !== 'mouse' ||
+    !session.lastPointer ||
+    state.modal ||
+    state.wheel ||
+    hud.hit(session.lastPointer.x, session.lastPointer.y) ||
+    !(state.tool === 'build' || state.carry)
+  ) {
+    session.candidate = null;
+    world.preview(null);
+    world.marks(null);
+    if (state.snapWhy) {
+      state.snapWhy = '';
+      hud.dirty = true;
+    }
+    return;
+  }
+  session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
+  world.preview(session.candidate, !!lastSolve?.ok && !!session.candidate);
+  world.marks(session.candidate && lastSolve.ok ? lastSolve.marks : null);
+  const why = session.candidate ? (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why : '';
+  if (why !== state.snapWhy) {
+    state.snapWhy = why;
+    hud.dirty = true;
+  }
+}
+// A plain click in the world: drop what's carried, place in Build, or with Select open the wheel (or apply a sticky mode).
+export function clickWorld(x, y, touch = false, mods = {}) {
+  session.lastPointer = { x, y };
+  if (state.steps) return;
+  if (state.tool === 'measure' && !state.carry) {
+    const id = world.hit(x, y)?.id;
+    if (id) {
+      state.measure = state.measure.length >= 2 ? [id] : [...state.measure, id];
+      showSelection();
+    }
+    return;
+  }
+  if (state.tool === 'transform' && !state.carry) {
+    const id = world.hit(x, y)?.id;
+    if (!id) {
+      if (!mods.add && !touch) setSel([]);
+      return;
+    }
+    const group = model.members(id);
+    if (mods.add || touch) {
+      const on = state.sel.includes(id);
+      setSel(on ? state.sel.filter((o) => !group.includes(o)) : [...state.sel, ...group]);
+    } else setSel(group);
+    return;
+  }
+  if (touch && (state.carry || state.tool === 'build')) {
+    aimOrPlace(x, y);
+    return;
+  }
+  if (state.carry) {
+    dropCarried();
+    return;
+  }
+  if (state.tool === 'build') {
+    session.candidate = makeCandidate(x, y);
+    if (session.candidate) {
+      const err = model.add(session.candidate);
+      if (err) toast(err);
+      else {
+        clickSound();
+        if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
+        updatePreview();
+      }
+    }
+    return;
+  }
+  const id = world.hit(x, y)?.id;
+  if (!id) {
+    select(null);
+    return;
+  }
+  if (state.sticky) applySticky(id);
+  else openWheel(id);
+}

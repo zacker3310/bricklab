@@ -1,0 +1,129 @@
+// The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
+// that keep one slot going from piece to piece.
+import { COLORS, part, fullName, COPY_LOCKED } from '../model.js';
+import { SLOTS, tweak } from '../wheel.js';
+import { model, session, state, hud, world } from './stage.js';
+import { toast, clickSound } from './feedback.js';
+import { brickOf, carry, select } from './selection.js';
+import { setAim } from './aim.js';
+
+// The piece wheel. It opens on a piece and follows it on screen; `flick` is the press point when it was opened by
+// pressing on the piece, so dragging from there toward a slot and letting go picks that slot.
+export function openWheel(id, flick = null) {
+  const b = brickOf(id);
+  if (!b) return;
+  setAim(null);
+  state.wheel = { id, hi: -1, ring: false, keep: false, flick, ...world.screenOf(b) };
+  session.candidate = null;
+  world.preview(null);
+  select(id);
+}
+export function closeWheel() {
+  if (!state.wheel) return;
+  state.wheel = null;
+  select(null);
+}
+// Keeps the wheel on its piece as the camera moves, and closes it if the piece is gone (deleted, undone).
+export function followWheel() {
+  const w = state.wheel;
+  if (!w) return;
+  const b = brickOf(w.id);
+  if (!b) {
+    closeWheel();
+    return;
+  }
+  const p = world.screenOf(b);
+  if (Math.abs(p.x - w.x) > 0.5 || Math.abs(p.y - w.y) > 0.5) {
+    w.x = p.x;
+    w.y = p.y;
+    hud.dirty = true;
+  }
+}
+export function stopSticky() {
+  state.sticky = null;
+  hud.dirty = true;
+}
+// Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.
+export function useSlot(slotId, id, keep = false) {
+  const b = brickOf(id),
+    slot = SLOTS.find((s) => s.id === slotId);
+  if (!b || !slot) return;
+  if (slot.kind === 'tweak') {
+    const err = model.update(id, tweak(slotId, b));
+    if (err) {
+      toast(`${slot.label}: ${err}`);
+      return;
+    }
+    clickSound();
+  } else if (slot.kind === 'picker') {
+    if (!state.wheel || state.wheel.id !== id) openWheel(id);
+    state.wheel.ring = true;
+    state.wheel.keep = keep;
+    hud.dirty = true;
+    return;
+  } else if (slot.kind === 'remove') {
+    if (b.feature) {
+      toast(COPY_LOCKED);
+      return;
+    }
+    const name = fullName(part(b.part));
+    model.remove(id);
+    clickSound();
+    closeWheel();
+    toast(`${name} deleted`, 'undo');
+  } else if (slot.kind === 'carry') {
+    if (slotId === 'move' && b.feature) {
+      toast(COPY_LOCKED);
+      return;
+    }
+    carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r });
+    session.heightOffset = 0;
+    closeWheel();
+    toast(
+      slotId === 'move'
+        ? 'Click where it should go. Esc puts it back.'
+        : 'Click where the copy should go. Esc cancels.',
+    );
+  } else if (slot.kind === 'switch') {
+    state.part = b.part;
+    state.color = b.color;
+    state.rotation = b.r;
+    state.category = part(b.part).group;
+    state.tool = 'build';
+    closeWheel();
+    toast(`Building with ${COLORS.find((c) => c[1] === b.color)?.[0] || ''} ${fullName(part(b.part)).toLowerCase()}`);
+  }
+  if (keep) {
+    state.sticky = { id: slotId };
+    if (slot.kind !== 'switch') state.tool = 'select';
+    closeWheel();
+  }
+  hud.dirty = true;
+  world.dirty = true;
+}
+export function paintFromWheel(color, keep) {
+  const w = state.wheel;
+  if (!w) return;
+  state.color = color;
+  const err = model.update(w.id, { color });
+  if (err) {
+    toast(err);
+    return;
+  }
+  clickSound();
+  if (keep || w.keep) {
+    state.sticky = { id: 'paint', color };
+    state.tool = 'select';
+  }
+  closeWheel();
+  toast(`Painted ${COLORS.find((c) => c[1] === color)[0]}`, 'undo');
+}
+// A click on a piece while a sticky mode is on applies that mode straight away.
+export function applySticky(id) {
+  const st = state.sticky;
+  if (st.id === 'paint') {
+    const err = model.update(id, { color: st.color });
+    if (err) toast(err);
+    else clickSound();
+  } else useSlot(st.id, id);
+}

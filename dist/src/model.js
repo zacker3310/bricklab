@@ -320,6 +320,35 @@ export function heldSet(bricks, index) {
   }
   return out;
 }
+// heldSet for the pieces an edit adds to a build that is wholly held. Every piece outside `fresh` is held, so the walk
+// starts from the fresh pieces on the plate and those a piece outside holds, and goes no further than the fresh ones.
+function heldAmong(fresh, index) {
+  const out = new Set(),
+    queue = [],
+    take = (b) => {
+      if (fresh.has(b) && !out.has(b)) {
+        out.add(b);
+        queue.push(b);
+      }
+    };
+  for (const b of fresh) if (b.y === 0 || holders(b, index).some((o) => !fresh.has(o))) take(b);
+  while (queue.length) {
+    const { below, above, beside } = contacts(queue.pop(), index);
+    for (const o of [...above, ...beside]) take(o);
+    for (const o of below) if (studded(o)) take(o);
+  }
+  return out;
+}
+// Whether one piece holds another depends on nothing but the part each is, where it stands and how it is turned.
+const sameSpot = (a, b) => a.part === b.part && a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r;
+// Whether every piece of `before` is still in its place in `after`: the same object, or another that stands exactly
+// where it stood and is frozen, so it will go on standing there. `after` may go on past the end of `before`.
+function stays(before, after) {
+  if (after.length < before.length) return false;
+  for (let i = 0; i < before.length; i++)
+    if (before[i] !== after[i] && !(Object.isFrozen(after[i]) && sameSpot(before[i], after[i]))) return false;
+  return true;
+}
 // Unions loose pieces into rigid groups. `joined(a,o)` decides which contacts bind two pieces together.
 function groups(loose, index, joined) {
   const parent = new Map(loose.map((b) => [b, b])),
@@ -363,7 +392,8 @@ function clearance(group, index) {
 }
 // Drops every unheld piece until the whole build is held. Gripped pieces fall as one rigid group, lowest group first.
 // If every group is blocked by another falling group, groups in contact fall together for that step.
-// Returns the input array untouched when nothing needs to fall.
+// Returns the input array untouched when nothing needs to fall. A piece that falls comes back as a new object, and one
+// that does not is the object it was.
 export function settle(bricks) {
   let index = columns(bricks);
   if (heldSet(bricks, index).size === bricks.length) return { bricks, fallen: 0 };
@@ -387,8 +417,66 @@ export function settle(bricks) {
     };
     if (!fall(groups(loose, index, studded))) fall(groups(loose, index, () => true));
   }
-  return { bricks: work, fallen: work.filter((b) => b.y !== start.get(b.id)).length };
+  return {
+    bricks: work.map((b, i) => (b.y === bricks[i].y ? bricks[i] : Object.freeze(b))),
+    fallen: work.filter((b) => b.y !== start.get(b.id)).length,
+  };
 }
+// A piece, a group, a parameter and a pattern are values. Once one is in the document its object never changes: an edit
+// puts a new object in its place, and what the edit did not touch stays the object it was. Everything the model makes
+// is frozen, so that holds whoever is holding it.
+// `b` with `patch` laid over it: `b` itself when that leaves exactly what is already there, a new object otherwise.
+function patched(b, patch) {
+  const same = Object.keys(patch).every((k) => Object.hasOwn(b, k) && Object.is(b[k], patch[k]));
+  return same ? b : Object.freeze({ ...b, ...patch });
+}
+// `o` without one of its fields.
+function without(o, key) {
+  const { [key]: gone, ...rest } = o;
+  return Object.freeze(rest);
+}
+// What can be kept for later as it is: `o` itself when nothing can write to it, a frozen copy when somebody still can.
+const kept = (o) => (Object.isFrozen(o) ? o : Object.freeze({ ...o }));
+const keptPattern = (f) =>
+  Object.isFrozen(f) && Object.isFrozen(f.sources)
+    ? f
+    : Object.freeze({ ...f, sources: Object.freeze([...f.sources]) });
+// Whether two entries of a list would read the same in a file, which is how the model has always told an edit from no
+// edit. The same object is the same entry. Two different objects are compared field by field: with the same keys in the
+// same order and nothing but text, numbers a file can hold and booleans in them, they read the same exactly when every
+// field is equal. Anything else (a key only one has, a nested value, undefined) is left to JSON, which decided before.
+const plainValue = (v) =>
+  typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+const plainObject = (o) =>
+  typeof o === 'object' &&
+  o !== null &&
+  Object.getPrototypeOf(o) === Object.prototype &&
+  typeof o.toJSON !== 'function';
+function same(a, b) {
+  if (a === b) return true;
+  if (plainObject(a) && plainObject(b)) {
+    const keys = Object.keys(a),
+      others = Object.keys(b);
+    if (keys.length === others.length) {
+      let i = 0;
+      while (i < keys.length && keys[i] === others[i] && plainValue(a[keys[i]]) && plainValue(b[keys[i]])) {
+        if (a[keys[i]] !== b[keys[i]]) return false;
+        i++;
+      }
+      if (i === keys.length) return true;
+    }
+  }
+  return JSON.stringify([a]) === JSON.stringify([b]);
+}
+// Two lists read the same when they are as long as each other and every entry reads the same as the one in its place,
+// so the same entries in another order are a change. An edit that touched nothing is found by comparing references.
+function sameAll(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
+  return true;
+}
+// The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
+const RESTED = new WeakSet();
 export class Model {
   constructor({ gravity = DEFAULT_GRAVITY } = {}) {
     this.bricks = [];
@@ -404,22 +492,51 @@ export class Model {
     this.extra = {};
     this.lastAdded = [];
     this.listeners = new Set();
+    this.idIndex = null;
+    // How many functions given to transaction() are running: one inside another when an edit makes an edit.
+    this.editing = 0;
+    // How many times an edit, or the dry run of one, has walked the support of the whole build.
+    this.supportPasses = 0;
+    // A list of frozen pieces known to be wholly held, or null. It is never the live list and never written to, so it
+    // goes on being true of those pieces whatever happens to the document. An empty build is wholly held.
+    this.resting = [];
+    // The list of pieces of the last snapshot. Every piece in it is frozen, and it is never written to.
+    this.seen = [];
   }
   onChange(fn) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
   // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on.
+  // A snapshot copies the four lists and shares what is in them, which nothing can write to: what the model makes is
+  // frozen. So the steps kept for undo hold one object for each piece an edit did not touch, however many steps there
+  // are. A piece, group, parameter or pattern that a caller put in a list itself and can still write to is copied, as
+  // every one of them was before, so writing to it later changes neither a step kept for undo nor what a failed edit
+  // goes back to. A piece that is the one in its place in the last snapshot was frozen then and is not asked again,
+  // so only the pieces that changed since are asked.
   snapshot() {
+    const bricks = [...this.bricks],
+      seen = this.seen;
+    for (let i = 0; i < bricks.length; i++) if (bricks[i] !== seen[i]) bricks[i] = kept(bricks[i]);
+    this.seen = bricks;
+    if (this.rests()) RESTED.add(bricks);
     return {
       name: this.name,
       gravity: this.gravity,
       extra: this.extra,
-      assemblies: this.assemblies.map((a) => ({ ...a })),
-      parameters: this.parameters.map((p) => ({ ...p })),
-      features: this.features.map((f) => ({ ...f, sources: [...f.sources] })),
-      bricks: this.bricks.map((b) => ({ ...b })),
+      assemblies: this.assemblies.map(kept),
+      parameters: this.parameters.map(kept),
+      features: this.features.map(keptPattern),
+      bricks,
     };
+  }
+  // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
+  // and replaces entries of it in place, so it takes a copy and the snapshot's own list stays as it was taken.
+  restore(state) {
+    Object.assign(this, state);
+    this.bricks = [...state.bricks];
+    this.resting = RESTED.has(state.bricks) ? state.bricks : null;
+    this.seen = state.bricks;
   }
   emit() {
     this.revision++;
@@ -434,14 +551,39 @@ export class Model {
   // One edit, atomic: if fn throws the document is restored and nothing is recorded, and an edit that changes nothing leaves
   // history (and any redo) alone. With gravity on, every edit ends by settling, so whatever lost its support falls; `fallen`
   // counts the pieces that moved. Successive edits sharing a `coalesce` key within a moment of each other are one undo step.
+  //
+  // Settling walks the support of the whole build, and an edit that takes no support away does not need it. Whether one
+  // piece holds another depends only on the part each is, where it stands and how it is turned. So if every piece was
+  // held before the edit, and after it each of them is still in its place (the same object, or a new one with those
+  // five fields unchanged), then each is held by the same chain of pieces as before. A piece the edit added is held
+  // exactly when a chain of holders leads from it to the plate or to a piece that was already there, and add() and
+  // plan() check that for each one before the edit happens. When both hold, a whole-build settle would find every
+  // piece held and hand the list back with nothing fallen, which is what the edit then does without it. This is why
+  // adding held pieces, painting and grouping cost nothing here. Every other edit (a piece removed, moved, turned or
+  // reshaped), any edit that switches gravity on, and the first edit after pieces were put in place from outside
+  // settle the whole build as before. supportPasses counts those walks.
   transaction(fn, label = 'Edit', coalesce = null) {
     const old = this.snapshot();
     this.spaceCache = null;
+    this.idIndex = null;
     try {
-      fn();
-      ({ bricks: this.bricks, fallen: this.fallen } = this.gravity
-        ? settle(this.bricks)
-        : { bricks: this.bricks, fallen: 0 });
+      this.editing++;
+      try {
+        fn();
+      } finally {
+        this.editing--;
+      }
+      // The build is known to rest when it is the list last seen to (nothing moved, or whoever added pieces checked
+      // them and said so), or when it rested before and every piece is still in its place.
+      const rested =
+        old.gravity &&
+        this.gravity &&
+        (this.rests() ||
+          (RESTED.has(old.bricks) && this.bricks.length === old.bricks.length && stays(old.bricks, this.bricks)));
+      if (this.gravity && !rested) {
+        this.supportPasses++;
+        ({ bricks: this.bricks, fallen: this.fallen } = settle(this.bricks));
+      } else this.fallen = 0;
       this.dissolved = 0;
       if (this.fallen && this.features.length) {
         const kept = reconcile(this.bricks, this.features, this.parameters);
@@ -450,18 +592,21 @@ export class Model {
         this.features = kept.features;
       }
       this.prune();
+      // After a settle every piece is held. That is worth remembering only if none of them can be moved in place.
+      if (!this.gravity) this.resting = null;
+      else if (!this.rests()) this.resting = rested || this.bricks.every(Object.isFrozen) ? [...this.bricks] : null;
     } catch (err) {
-      Object.assign(this, old);
+      this.restore(old);
       this.spaceCache = null;
       throw err;
     }
     if (
       old.name === this.name &&
       old.gravity === this.gravity &&
-      JSON.stringify(old.bricks) === JSON.stringify(this.bricks) &&
-      JSON.stringify(old.assemblies) === JSON.stringify(this.assemblies) &&
-      JSON.stringify(old.parameters) === JSON.stringify(this.parameters) &&
-      JSON.stringify(old.features) === JSON.stringify(this.features)
+      sameAll(old.bricks, this.bricks) &&
+      sameAll(old.assemblies, this.assemblies) &&
+      sameAll(old.parameters, this.parameters) &&
+      sameAll(old.features, this.features)
     )
       return false;
     const now = performance.now();
@@ -475,6 +620,13 @@ export class Model {
     this.emit();
     return true;
   }
+  // Whether the build as it stands is known to be wholly held: entry for entry, it is the list last seen to be.
+  rests() {
+    const known = this.resting;
+    if (!known || known.length !== this.bricks.length) return false;
+    for (let i = 0; i < known.length; i++) if (known[i] !== this.bricks[i]) return false;
+    return true;
+  }
   // Assemblies with no piece left in them or beneath them go away with their last piece.
   prune() {
     if (!this.assemblies.length) return;
@@ -483,6 +635,39 @@ export class Model {
     for (const b of this.bricks)
       for (let a = byId.get(b.assembly); a && !live.has(a.id); a = byId.get(a.parent)) live.add(a.id);
     if (live.size !== this.assemblies.length) this.assemblies = this.assemblies.filter((a) => live.has(a.id));
+  }
+  // Pieces by id, so that finding one does not walk the list. The index is built the first time it is asked for. add,
+  // update and remove keep it in step with what they do; every other edit drops it, and it is built again when next
+  // asked for. While a function given to transaction() runs it may put any piece in place of another, so an index built
+  // then answers that one question and is not kept. A list put in place from outside, or one that grew or shrank there,
+  // is told by being another list or another length. What cannot be told is an entry overwritten in place outside any
+  // edit, or an id written onto a piece that a caller made and can still write to. Nothing in the studio does either.
+  // Ids are unique in every document the model makes. If a caller has given two pieces one id (`twins`), the first in
+  // the list answers to it here and the last one in plan(), as when both were walks.
+  tracked() {
+    const c = this.idIndex;
+    return c && c.list === this.bricks && c.size === this.bricks.length ? c : null;
+  }
+  byId() {
+    let c = this.tracked();
+    if (!c) {
+      const map = new Map();
+      for (const b of this.bricks) map.set(b.id, b);
+      c = { list: this.bricks, size: this.bricks.length, map, twins: map.size !== this.bricks.length };
+      if (!this.editing) this.idIndex = c;
+    }
+    return c;
+  }
+  // The piece with this id, or undefined.
+  piece(id) {
+    const c = this.byId();
+    return c.twins ? this.bricks.find((b) => b.id === id) : c.map.get(id);
+  }
+  // Called inside an edit once `index` says what the list now holds: it stays the index.
+  follow(index) {
+    index.list = this.bricks;
+    index.size = this.bricks.length;
+    this.idIndex = index;
   }
   // The cell index and held pieces for the build without `ignore`, kept until the next edit so pointer moves can ask cheaply.
   space(ignore = null) {
@@ -529,16 +714,40 @@ export class Model {
   valid(b, ignore = null) {
     const err = this.fits(b, ignore);
     if (err || !this.gravity) return err;
-    const after = this.bricks.filter((o) => o.id !== ignore);
+    // The plate holds whatever stands on it, so there is nothing to look up.
+    if (b.y === 0) return null;
+    const after = [],
+      aside = [];
+    for (const o of this.bricks) (o.id === ignore ? aside : after).push(o);
     after.push(b);
+    // In a build known to rest, a piece that joins it takes no support away, so it is held as soon as any piece holds
+    // it. And a piece standing exactly where the one stepping aside stood is held as that one was.
+    if (this.rests()) {
+      if (!aside.length) return heldAmong(new Set([b]), columns(after)).size ? null : UNHELD;
+      if (aside.length === 1 && sameSpot(aside[0], b)) return null;
+    }
     return held(b, columns(after)) ? null : UNHELD;
   }
   add(b) {
     if (this.bricks.length >= LIMIT) return 'The 2,000-piece limit is reached';
     const err = this.valid(b);
     if (err) return err;
-    const id = crypto.randomUUID();
-    this.transaction(() => this.bricks.push({ ...b, id }), `Place ${fullName(part(b.part))}`);
+    const id = crypto.randomUUID(),
+      piece = Object.freeze({ ...b, id }),
+      index = this.tracked(),
+      // valid() has just found the piece held, so a build that rested still does with the piece in it.
+      rested = this.gravity && this.rests();
+    this.transaction(
+      () => {
+        this.bricks.push(piece);
+        if (index) {
+          index.map.set(id, piece);
+          this.follow(index);
+        }
+        if (rested) this.resting = [...this.bricks];
+      },
+      `Place ${fullName(part(b.part))}`,
+    );
     this.lastAdded = [id];
     return null;
   }
@@ -551,7 +760,7 @@ export class Model {
   plan({ add = [], update = [], remove = [], parameters = this.parameters, features = this.features }) {
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
-      byId = new Map(this.bricks.map((b) => [b.id, b]));
+      byId = this.byId().map;
     for (const id of patches.keys()) if (!byId.has(id)) return { error: 'Choose a brick first' };
     // Copies can't be edited alone, but an edit that also names their source (select all, then move) just leaves them to regenerate.
     const named = (id) => patches.has(id) || gone.has(id);
@@ -571,20 +780,22 @@ export class Model {
       if (gone.has(b.id)) continue;
       const patch = patches.get(b.id);
       if (patch) {
-        const next = { ...b, ...patch };
+        const next = patched(b, patch);
         after.push(next);
         changed.push(next);
       } else after.push(b);
     }
-    const added = add.map((raw) => ({
-      part: raw.part,
-      x: raw.x,
-      y: raw.y,
-      z: raw.z,
-      r: raw.r,
-      color: raw.color,
-      id: crypto.randomUUID(),
-    }));
+    const added = add.map((raw) =>
+      Object.freeze({
+        part: raw.part,
+        x: raw.x,
+        y: raw.y,
+        z: raw.z,
+        r: raw.r,
+        color: raw.color,
+        id: crypto.randomUUID(),
+      }),
+    );
     after.push(...added);
     changed.push(...added);
     // Patterns rebuild from their sources' final state, and every copy is judged like any other changed piece.
@@ -596,8 +807,14 @@ export class Model {
     if (touching && problem) return { error: problem };
     if (features.length || this.features.length) {
       const live = new Map(after.filter((b) => !b.feature).map((b) => [b.id, b]));
+      // A pattern that keeps all its sources and is already the document's own stays the object it is.
       nextFeatures = features
-        .map((f) => ({ ...f, sources: f.sources.filter((id) => live.has(id)) }))
+        .map((f) => {
+          const sources = f.sources.filter((id) => live.has(id));
+          return sources.length === f.sources.length && Object.isFrozen(f) && Object.isFrozen(f.sources)
+            ? f
+            : Object.freeze({ ...f, sources: Object.freeze(sources) });
+        })
         .filter((f) => f.sources.length);
       const old = new Map(this.bricks.filter((b) => b.feature).map((b) => [b.id, b])),
         made = new Map();
@@ -616,7 +833,7 @@ export class Model {
           continue;
         }
         total += copies.length;
-        for (const c of copies) made.set(c.id, old.has(c.id) ? { ...old.get(c.id), ...c } : c);
+        for (const c of copies) made.set(c.id, old.has(c.id) ? patched(old.get(c.id), c) : Object.freeze(c));
       }
       // Copies that still exist keep their place in the list, so regenerating to the same result is byte-identical.
       finished = [];
@@ -632,7 +849,7 @@ export class Model {
       const lastChanged = new Set();
       for (const b of finished) {
         const before = b.feature ? old.get(b.id) : byId.get(b.id);
-        if (!before || JSON.stringify(before) !== JSON.stringify(b)) lastChanged.add(b);
+        if (!before || !same(before, b)) lastChanged.add(b);
       }
       changed.push(...lastChanged);
     }
@@ -645,11 +862,23 @@ export class Model {
       const err = this.fits(b, null, neighbours(b, index));
       if (err) return { error: err };
     }
+    // `rests` says the finished build is known to be wholly held, so the edit need not settle it.
+    let rests = false;
     if (this.gravity && changed.length) {
-      const holding = heldSet(finished, index);
-      if (!changed.every((b) => holding.has(b))) return { error: UNHELD };
+      if (this.rests() && stays(this.bricks, finished)) {
+        // Every piece that was there is held as it was. Only the pieces after them in the list are in question.
+        const fresh = new Set(finished.slice(this.bricks.length)),
+          holding = heldAmong(fresh, index);
+        for (const b of changed) if (fresh.has(b) && !holding.has(b)) return { error: UNHELD };
+        rests = holding.size === fresh.size;
+      } else {
+        this.supportPasses++;
+        const holding = heldSet(finished, index);
+        if (!changed.every((b) => holding.has(b))) return { error: UNHELD };
+        rests = holding.size === finished.length && finished.every(Object.isFrozen);
+      }
     }
-    return { after: finished, added, features: nextFeatures, parameters };
+    return { after: finished, added, features: nextFeatures, parameters, rests };
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
@@ -664,32 +893,57 @@ export class Model {
         this.features = plan.features;
         this.parameters = plan.parameters;
         if (ops.assemblies) this.assemblies = ops.assemblies;
+        if (plan.rests) this.resting = [...this.bricks];
       },
       label,
       coalesce,
     );
+    // Lists a caller hands in are taken as they are, and from here on what is in them belongs to the document.
+    if (ops.parameters) this.parameters.forEach(Object.freeze);
+    if (ops.assemblies) this.assemblies.forEach(Object.freeze);
     this.lastAdded = plan.added.map((b) => b.id);
     return null;
   }
   update(id, patch) {
-    const b = this.bricks.find((b) => b.id === id);
+    const b = this.piece(id);
     if (!b) return 'Choose a brick first';
     if (b.feature) return COPY_LOCKED;
     if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = { ...b, ...patch };
+    const next = patched(b, patch);
     const err = this.valid(next, id);
     if (err) return err;
-    this.transaction(() => Object.assign(b, patch), describe(b, patch));
+    const index = this.tracked();
+    this.transaction(
+      () => {
+        this.bricks[this.bricks.indexOf(b)] = next;
+        // The index follows unless the patch gave the piece another id, or the id was not the only one of its kind.
+        if (index && !index.twins && next.id === id) {
+          index.map.set(id, next);
+          this.follow(index);
+        }
+      },
+      describe(b, patch),
+    );
     return null;
   }
   remove(id) {
-    const b = this.bricks.find((b) => b.id === id);
+    const b = this.piece(id);
     if (!b || b.feature) return;
     if (this.features.length) {
       this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`);
       return;
     }
-    this.transaction(() => (this.bricks = this.bricks.filter((o) => o.id !== id)), `Delete ${fullName(part(b.part))}`);
+    const index = this.tracked();
+    this.transaction(
+      () => {
+        this.bricks = this.bricks.filter((o) => o.id !== id);
+        if (index && !index.twins) {
+          index.map.delete(id);
+          this.follow(index);
+        }
+      },
+      `Delete ${fullName(part(b.part))}`,
+    );
   }
   // Turning gravity on drops floating pieces as one undoable step; undo brings back both the setting and the positions.
   setGravity(on) {
@@ -700,7 +954,7 @@ export class Model {
     if (!this.past.length) return false;
     const { label, state } = this.past.pop();
     this.future.push({ label, state: this.snapshot() });
-    Object.assign(this, state);
+    this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
     this.emit();
@@ -710,7 +964,7 @@ export class Model {
     if (!this.future.length) return false;
     const { label, state } = this.future.pop();
     this.past.push({ label, state: this.snapshot() });
-    Object.assign(this, state);
+    this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
     this.emit();
@@ -718,19 +972,21 @@ export class Model {
   }
   replace(data) {
     const clean = validateProject(data, { gravity: this.gravity });
-    this.transaction(
-      () => Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean),
-      'Open project',
-    );
+    // With gravity on, validateProject has just settled the whole build, so the edit need not do it a second time.
+    if (this.gravity) this.supportPasses++;
+    this.transaction(() => {
+      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean);
+      if (this.gravity) this.resting = [...this.bricks];
+    }, 'Open project');
   }
   // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
   setParameters(list, label = 'Change parameters') {
-    return this.batch({ parameters: list.map((p) => ({ ...p })) }, label);
+    return this.batch({ parameters: list.map((p) => Object.freeze({ ...p })) }, label);
   }
   // A linked linear pattern. Its expressions may name parameters; its copies stay derived from the sources until it's dissolved.
   addPattern({ sources, count, x, y, z, name }) {
     for (const id of sources) {
-      const b = this.bricks.find((o) => o.id === id);
+      const b = this.piece(id);
       if (!b) return 'Choose a brick first';
       if (b.feature) return COPY_LOCKED;
     }
@@ -756,7 +1012,7 @@ export class Model {
     if (!f) return 'That pattern is gone';
     this.transaction(() => {
       this.features = this.features.filter((o) => o !== f);
-      for (const b of this.bricks) if (b.feature === id) delete b.feature;
+      this.bricks = this.bricks.map((b) => (b.feature === id ? without(b, 'feature') : b));
     }, `Dissolve ${f.name}`);
     return null;
   }
@@ -769,7 +1025,7 @@ export class Model {
   }
   // Every piece that moves with this one: its whole top-level assembly, or just itself.
   members(id) {
-    const b = this.bricks.find((x) => x.id === id),
+    const b = this.piece(id),
       root = this.rootOf(b);
     if (!root) return b ? [id] : [];
     return this.bricks.filter((o) => this.rootOf(o)?.id === root.id).map((o) => o.id);
@@ -782,12 +1038,16 @@ export class Model {
     if (roots.size === 1 && !roots.has(null)) return 'These pieces are already one group';
     const id = crypto.randomUUID();
     this.transaction(() => {
+      const assemblies = [...this.assemblies];
       for (const r of roots) {
-        const a = this.assemblies.find((a) => a.id === r);
-        if (a) a.parent = id;
+        const i = assemblies.findIndex((a) => a.id === r);
+        if (i >= 0) assemblies[i] = Object.freeze({ ...assemblies[i], parent: id });
       }
-      for (const b of this.bricks) if (ids.includes(b.id) && !b.assembly) b.assembly = id;
-      this.assemblies.push({ id, name: String(name).slice(0, 60) });
+      assemblies.push(Object.freeze({ id, name: String(name).slice(0, 60) }));
+      this.assemblies = assemblies;
+      this.bricks = this.bricks.map((b) =>
+        ids.includes(b.id) && !b.assembly ? Object.freeze({ ...b, assembly: id }) : b,
+      );
     }, `Group ${list.length} pieces`);
     return null;
   }
@@ -795,18 +1055,13 @@ export class Model {
   ungroup(id) {
     const a = this.assemblies.find((a) => a.id === id);
     if (!a) return 'That group is gone';
+    // What was inside `a` moves up to where `a` was, or comes loose if `a` was at the top.
+    const lifted = (o, key) => (a.parent ? Object.freeze({ ...o, [key]: a.parent }) : without(o, key));
     this.transaction(() => {
-      for (const o of this.assemblies)
-        if (o.parent === id) {
-          if (a.parent) o.parent = a.parent;
-          else delete o.parent;
-        }
-      for (const b of this.bricks)
-        if (b.assembly === id) {
-          if (a.parent) b.assembly = a.parent;
-          else delete b.assembly;
-        }
-      this.assemblies = this.assemblies.filter((o) => o.id !== id);
+      this.assemblies = this.assemblies
+        .map((o) => (o.parent === id ? lifted(o, 'parent') : o))
+        .filter((o) => o.id !== id);
+      this.bricks = this.bricks.map((b) => (b.assembly === id ? lifted(b, 'assembly') : b));
     }, `Ungroup ${a.name}`);
     return null;
   }
@@ -854,11 +1109,7 @@ function reconcile(bricks, features, parameters) {
   if (!gone.size) return { bricks, features };
   return {
     features: kept,
-    bricks: bricks.map((b) => {
-      if (!gone.has(b.feature)) return b;
-      const { feature, ...rest } = b;
-      return rest;
-    }),
+    bricks: bricks.map((b) => (gone.has(b.feature) ? without(b, 'feature') : b)),
   };
 }
 const KNOWN = new Set(['format', 'version', 'name', 'bricks', 'assemblies', 'parameters', 'features']);
@@ -866,7 +1117,7 @@ function validParameters(raw) {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw Error('Invalid parameter list');
   for (const p of raw) if (typeof p?.name !== 'string' || typeof p.expr !== 'string') throw Error('Invalid parameter');
-  return raw.map((p) => ({ ...p }));
+  return raw.map((p) => Object.freeze({ ...p }));
 }
 function validFeatures(raw, bricks) {
   if (raw === undefined) return [];
@@ -889,7 +1140,9 @@ function validFeatures(raw, bricks) {
   }
   for (const b of bricks)
     if (b.feature !== undefined && !ids.has(b.feature)) throw Error('A piece refers to a pattern that is missing');
-  return raw.map((f) => ({ ...f, name: String(f.name || 'Pattern').slice(0, 60), sources: [...f.sources] }));
+  return raw.map((f) =>
+    Object.freeze({ ...f, name: String(f.name || 'Pattern').slice(0, 60), sources: Object.freeze([...f.sources]) }),
+  );
 }
 function validAssemblies(raw) {
   if (raw === undefined) return [];
@@ -899,7 +1152,7 @@ function validAssemblies(raw) {
   for (const a of raw) {
     if (typeof a?.id !== 'string' || ids.has(a.id)) throw Error('Invalid or duplicate assembly ID');
     ids.add(a.id);
-    out.push({ ...a, name: String(a.name || 'Group').slice(0, 60) });
+    out.push(Object.freeze({ ...a, name: String(a.name || 'Group').slice(0, 60) }));
   }
   const byId = new Map(out.map((a) => [a.id, a]));
   for (const a of out) {
@@ -928,7 +1181,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     if (typeof raw.id !== 'string' || ids.has(raw.id)) throw Error('Invalid or duplicate brick ID');
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
-    const b = { ...raw };
+    const b = Object.freeze({ ...raw });
     const err = m.fits(b);
     if (err) throw Error(err);
     m.bricks.push(b);

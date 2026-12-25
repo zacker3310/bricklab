@@ -15,7 +15,8 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
 | Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
-| Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`, `main.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette, input wiring |
+| Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
+| Studio | `dist/src/main.js`, `dist/src/studio/*.js` | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes |
 
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
 no renderer and run under plain Node, so everything except drawing and input is unit tested.
@@ -27,6 +28,7 @@ no renderer and run under plain Node, so everything except drawing and input is 
 | Domain tests | `tests/*.test.js`, fixtures of every file version in `tests/fixtures/` | `npm test`, plain Node, nothing installed. Vercel runs it in every deploy |
 | Browser tests | `e2e/*.spec.js`, driver in `e2e/support/studio.js` | `npm run test:e2e`: headless Chromium on WebGL 2, at 1440 by 900 with a mouse and at 390 by 844 and 844 by 390 with a finger |
 | Pictures | `e2e/__screenshots__/`, one per platform | With the browser tests. macOS ones are made locally, Linux ones come from CI (`tools/baselines.mjs`) |
+| Test times | `e2e/durations.json`, the seconds each browser test took on CI | `tools/shards.mjs` fills CI's browser machines by them. Recorded again from a CI run when the machines stop being even: `node tools/shards.mjs record` |
 | Performance harness | `e2e/perf/`, the builds from `tools/perf-scene.mjs` | `npm run perf`, by hand on a quiet machine. It records, it does not judge |
 | Lint and format | `eslint.config.js`, `.prettierrc.json`, `tools/*.test.mjs` | `npm run check`, with the dev dependencies installed. The `lint` job on CI |
 | Move checker | `tools/moved.mjs` | By hand when a file is split: it compares the old file with the new modules as syntax trees |
@@ -39,10 +41,34 @@ changes studio state from inside the page; a test may leave data in device stora
 visit would have. Any console error or uncaught exception fails the test it happened in.
 
 CI (`.github/workflows/ci.yml`) runs the domain tests and the browser tests on every pull request and on main: the
-browser tests in the Playwright container, in software, one test at a time across sixteen shards (with ten, the slowest
-took seventeen minutes, and every merge waits for the run). A deploy does not run the browser tests, so the merge gate
-does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `lint`, `browser` and the Vercel preview are green on the
-commit it is about to merge.
+browser tests in the Playwright container, in software, one test at a time on twenty machines. A deploy does not run
+the browser tests, so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, `lint`, `browser` and
+the Vercel preview are green on the commit it is about to merge.
+
+The twenty are filled by time, not by count (`tools/shards.mjs`). Playwright's own `--shard` gives every machine the
+same number of tests, and with sixteen of them one took fourteen minutes while five took two; every merge waits for the
+slowest. Each `browser (K/20)` job now runs `plan 20`, which asks Playwright for every test, looks up the seconds each
+took on CI in `e2e/durations.json`, and deals them out longest first, each to the machine that has the least so far:
+about four minutes of tests a machine. It writes one list of tests a machine to `e2e/.shards/`, the job runs its own
+with `--test-list`, and then `check K 20` fails the job unless its report holds exactly the tests of its list, each
+once. Every job makes the same plan because the plan depends on nothing but the tree it checked out.
+`node tools/shards.mjs plan 20` prints the plan here too, and starts no browser.
+
+The times are a record of one run and they go stale without anything failing: a test that is new or renamed has no
+time and counts as the median of the others, and a test that grew slower still counts what it took when it was recorded.
+When the slowest of the twenty takes a minute or two longer than the rest, record again from a green run of main,
+within the seven days its reports are kept, and commit the file:
+`gh run download <run> --dir e2e/.ci/<run> --pattern 'browser-results-*'`, then
+`node tools/shards.mjs record e2e/.ci/<run>/browser-results-*`. The diff is the tests whose time moved.
+
+What this promises is narrow: every test Playwright lists is in exactly one list, and a machine that did not run
+exactly its list is red. It does not promise that the machines finish together, since a test takes what it takes on
+the day. It does not plan every suite: `plan` stops, naming the tests, when a spec file does not load or when a line of
+a list file could not name a test (two tests with the same file, describe blocks and title; a title with `›` or a line
+break in it, or white space at either end; a test named as the describe block beside it; a test declared by a function
+in another file, so a helper may hold a test's body but not its `test()` call), and all twenty jobs are red until that
+is put right. And it keeps nothing together: tests of one file run on several machines, which is how
+`fullyParallel` already ran them, so a `serial` block, of which there are none, would be dealt out test by test.
 
 ## Capability matrix
 
@@ -93,6 +119,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   rotation means oriented collision and a new support model, so it waits until a feature needs it.
 - **Plate height is now .4 of a stud pitch** (3.2 mm / 8 mm), up from .32. Bricks drew 20% too flat. Document data is unaffected:
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
+- **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares
+  every piece an edit left alone, and code that holds a piece across an edit holds the old one. With gravity on, an edit
+  that cannot make anything fall (adding, painting, grouping) does not walk the build; moving and removing still do.
 - **Files stay version 1 unless they use assemblies**, so older copies can still open them. Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -107,8 +136,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **No fabricated data.** Parts lists show no price, mass or availability, and no third-party part numbers are claimed.
 - **Numbers and search are real HTML**, so soft keyboards and screen readers work; the rest of the UI stays drawn in 3D.
 - **Browser tests act through input, never through the page.** A test that reached into the studio to set state would
-  pass on a studio whose controls were broken. The price is speed: about 70 minutes of test time on CI, spread over
-  ten machines.
+  pass on a studio whose controls were broken. The price is speed: about 80 minutes of test time on CI, spread over
+  twenty machines.
 - **CI draws in software and runs one test at a time.** The Linux container has no GPU, a frame there takes about half
   a second, and two studios at once starve each other. Tests wait on state, not on time, so slow is only slow.
 - **A drag is sent as a press and a first movement together.** The studio opens a piece's wheel when a press rests 450
@@ -135,7 +164,8 @@ review asked for.
 | Snap solve | 1 to 2 ms |
 | Connection graph | 18 ms |
 | Diagnostics | 31 ms |
-| Instruction steps | 103 ms |
+| Add a piece, gravity off and on | 0.65 and 6 ms in 0.12.0; 0.13 and 0.06 ms since 0.12.5 (`tools/bench-model.mjs`) |
+| Instruction steps | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`) |
 
 ## Known limitations
 

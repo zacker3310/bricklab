@@ -12,8 +12,9 @@
 //     may become a property of a shared object named with --shared. `session.candidate` then counts as `candidate`, but
 //     only where the old code meant the module-level variable, never a local of the same name.
 //   - Top-level statements may be wrapped in a new function (say `bindKeyboard()`), so the entry module can run them in
-//     the original order. A wrapper takes no parameters and is called exactly once. Variables declared directly in a
-//     wrapper count as module-level, which is what they were.
+//     the original order. A wrapper takes no parameters and is called exactly once. One that waits (`await` in its own
+//     body) is called as `await wrapper();` and no other is. Variables declared directly in a wrapper count as
+//     module-level, which is what they were.
 //   - `const hud = new HUD()` may become `export let hud;` plus `hud = new HUD()` inside a wrapper, so that importers
 //     keep reading `hud` through a live binding.
 //   - A class method may become a plain function of the same name that still uses `this`.
@@ -253,6 +254,15 @@ function wrapperCall(node, wrapperNames) {
   return wrapperNames.has(call.callee.name) ? call.callee.name : null;
 }
 
+// Whether a wrapper's own body waits for anything. A function declared inside it does its waiting when it is called.
+function waits(node) {
+  if (Array.isArray(node)) return node.some(waits);
+  if (!node || typeof node !== 'object') return false;
+  if (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await)) return true;
+  if (FUNCTIONS.has(node.type) || node.type === 'FunctionDeclaration') return false;
+  return Object.entries(node).some(([key, value]) => key !== 'loc' && key !== 'range' && waits(value));
+}
+
 function countCalls(node, counts) {
   if (Array.isArray(node)) return node.forEach((item) => countCalls(item, counts));
   if (!node || typeof node !== 'object') return;
@@ -391,6 +401,24 @@ export function compare({ old, entry, modules, shared = [], pure = [] }) {
         }
     }
   }
+
+  // A wrapper that waits is waited for, so that what follows its call still runs after what it used to run after. One
+  // that waits for nothing is neither async nor waited for: the first would turn a throw into a promise nobody reads,
+  // the second would let other work in before the next statement.
+  const awaited = new Set(
+    (entryModule ? entryModule.topLevel : [])
+      .filter((node) => wrapperCall(node, wrapperNames) && node.expression.type === 'AwaitExpression')
+      .map((node) => wrapperCall(node, wrapperNames)),
+  );
+  for (const module of after)
+    for (const node of module.wrappers) {
+      const name = node.id.name,
+        waiting = waits(node.body);
+      if (node.async && !waiting)
+        problems.push(`${where(module, node)} wrapper ${name}() is async and waits for nothing`);
+      if (waiting && !awaited.has(name)) problems.push(`wrapper ${name}() waits, and the entry does not wait for it`);
+      if (!waiting && awaited.has(name)) problems.push(`the entry waits for ${name}(), which waits for nothing`);
+    }
 
   // The entry's top level, wrappers expanded, runs the old statements in the old order.
   if (entryModule) {

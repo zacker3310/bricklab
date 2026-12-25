@@ -14,14 +14,115 @@ Last updated: 2026-12-24
 - **cad-7, slice 0 part 2: format and lint, 0.12.1.** PR #3, squash `0f6089d`, merged 17:48. Prettier, ESLint with
   four rules, `tools/moved.mjs`, a `lint` job the gate waits for, sixteen browser shards (slowest 13.7 minutes; ten
   took 23.5). Production serves all 31 files of 0.12.1; smoke passed.
+- **cad-9, 0.12.2: `hud.js` split into eight modules under `hud/`** (PR #6, `d5e7a15`). Live, all 39 files served,
+  production smoke test green on desktop. Its reviewer was cut off while cleaning up, after finishing the comparison:
+  no difference caused by the split in over 4,000 comparison points on desktop, both phones, WebGL and WebGPU.
 
 ## In flight
-State at 18:22 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 19:15 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. The main checkout sits on a local branch `integrator` (main plus this file's
 latest text); each landing branch takes this file from it when its pull request is opened.
 
-- **PR #4 is open: cad-8, the `main.js` split, 0.12.2** (branch `cad-8-split-main` on GitHub, local `cad-8-land`).
-  Its CI is green or about to be. It waits for its fresh reviewer (`wf_f5f95730-416`, `break:main`).
+- **19:00: the Fable usage limit (until 31 December) cut off all fourteen lanes. The session is on Opus now.** Nothing
+  was lost: every branch held its work. Lanes are carried on by scripts named `<lane>-resume.js` beside the first ones,
+  whose cut-off agent is told what exists. Run ids below that differ from these are dead. Running since 19:13:
+  `wf_f5f95730-416` (`main.js` split, third reviewer), `wf_84fa1676-54d` (cad-6b), `wf_f8ad2735-5ac` (cad-13),
+  `wf_487df003-f66` (cad-11), `wf_ee587de1-5ac` (cad-10), `wf_86ddf73d-d3c` (cad-14, reviewer), `wf_2334c3e4-6f9`
+  (cad-12, reviewer), `wf_4c66dbea-dcc` (cad-26), `wf_8c4c4624-680` (attack on the library interface design, which is
+  whole; then designs 4 and 9, each attacked), `wf_9d9fa3ee-c2d` (attacks on 6 and 7, both whole; then design 5 and its
+  attack). Waiting for a slot: lane C (`cad-6/fix-files-phone`), cad-25, lane B's second half, lane A.
+- **PR #7: the performance harness and the pictures repaired** (branch `cad-6-land-perf`, tests only, no version). Lane
+  B's work, taken with `<scratchpad>/integ/take.sh <worktree> <lane branch> <lane's first commit>^`. If the stricter
+  pictures differ on Linux: `node tools/baselines.mjs <run>`, look, `--apply`. After it: take the 0.12.0 record.
+- **PR #4: cad-8, the `main.js` split** (branch `cad-8-split-main` on GitHub, local `cad-8-land`). cad-9 merged first,
+  so it took main in and is 0.12.3. Waits for the reviewer above: the first two were cut off, the second after the
+  static half (`<scratchpad>/review-cad-8/NOTES.txt`). It carries the move checker's fix for a dropped `await`.
+- **Slices 2 and 6 are ruled on**: `.claude/design/slice-2-rulings.md`, `slice-6-rulings.md`. Both attacks found
+  the sequence unsafe as drawn; both rulings accept every correction. The largest: a switch on a full device wrote one
+  build over another, and a tab that was only looked at could put an old build over newer work. `cad-17-spec.md` is
+  amended. Order for slice 2: cad-12, 18a, 17, 18b, 18c, 18e, 18d, 19, 20. For slice 6: after cad-21 to cad-24, in
+  series. To tell the owner at the end: opening a starter or a file makes a new build instead of replacing the one on
+  the plate (Undo still goes back to it), and the View button opens a panel instead of cycling.
+- **Slice 7 is ruled on:** `.claude/design/slice-7-rulings.md`; every correction of its attack accepted, order in it. For
+  the owner: printing from a real phone cannot be verified here.
+- **Scratch collision, 19:16 to 19:21:** cad-6b's author copied its tree into `<scratchpad>/mut`, which another agent
+  (most likely cad-13's reviewer) was using. A result of cad-13's review that came from that folder has to be run again.
+- cad-10 is built (`90ad6e7`), reviewer at work: orbiting 2,000 pieces sends 0 bytes of vertices a frame (8.2 MB before),
+  placing one sends 76. Shadows are still redrawn every frame, because `drawCalls` in diagnostics would change; ask the
+  cad-15 profile whether that is worth it.
+- **Slice 4 is ruled on:** `.claude/design/slice-4-rulings.md`. File versions allotted: 3 parts, 4 plate.
+- **PR #8: cad-6b on main** (`cad-6b-land`), its own CI run is the proof; waits for its reviewer (`wf_84fa1676-54d`).
+- **Slice 5 is ruled on:** `.claude/design/slice-5-rulings.md`. K2 (lock, history jump) in a model seat after cad-11; K4a
+  (`cad.js` only) can start at any time; the rest after cad-21 to cad-24. Versions 5 and 6 go to slice 9's joints and
+  slice 5's patterns in the order they land.
+- **PR #7 merged** (`07ab682`, 20:18): tests only, production stays on 0.12.2 and serves all 39 files. The 0.12.0
+  performance record can now be taken with the repaired harness, when the machine is quiet.
+- **PR #8 merged** (`5ff557b`, 20:31): CI's browser tests on twenty machines filled by measured time; CI and tools only,
+  production stays on 0.12.2.
+- cad-13's review: 1.44 million comparisons, no difference; one hole in the growth tests (floating builds), being fixed.
+- **cad-11 is built** (`8a94ef6`), its reviewer at work. Node only: at 2,000 pieces an add costs 0.13 ms (0.65 before),
+  with gravity on 0.06 ms (6.0 before); 80 paints add 1.2 MB of history (13.9 before). A move or remove with gravity on
+  still walks the whole build: 34 to 43 ms at 10,000, which matters for the cap (cad-16).
+- **Old model defects cad-11 found, still open:** (1) with gravity on, a falling piece can land where the saved file is
+  then refused on opening (a b11 above the side stud of an n11o); this can lose a build. It is slice 3's
+  step I (the piece is kept and reported as pressed), not a quick fix before it; cad-17 keeps an unreadable text meanwhile; (2) `update(id, { id })` gives two pieces one id; (3) opening a project that differs
+  only in unknown fields is not autosaved; (4) a null in `bricks` is refused with a raw TypeError message.
+- **cad-25 (LDraw and glTF converters) carries on** since 20:04: `cad-25-resume.js`, run `wf_89d0e0e5-455`, in
+  `cad-25-interchange-core`. The tables and the LDraw writer were done; the reader and glTF were not. Node only.
+- The design workflow for slices 5, 6 and 7 has ended; all three are ruled on.
+- **cad-13 is reviewed and mended** (`3b90297`), and lands from `cad-13-land` as 0.12.4. Whichever of it and PR #4
+  (0.12.3) merges second takes main in and keeps the higher version.
+- **cad-12's review: nine defects, four that lose or misplace work**, all at the edges (a return to 0.12 and back, two
+  tabs, a closing page, a full device); one tab on one studio lost nothing. Its fixer is at work. `cad-17-spec.md` has
+  amendments 8 to 13 for the ones the wiring has to close; the library must not go live without them.
+- **Slice 9 is ruled on:** `.claude/design/slice-9-rulings.md`. J1 can start at any time; J2 and J3 after slice 3's step I,
+  slice 4's P3 and P4, cad-11 and cad-14; reject or go on at gate 1, after J5. All seven designs are now ruled on.
+- **cad-14 is reviewed and its test holes mended** (`8d3419b`); no fault in the code. It edits `studio/changes.js`, so it
+  lands after PR #4.
+- **Landing queue at 20:30, each retested on main as it then stands:** PR #9 (cad-13, 0.12.4, CI running on
+  the new main), `cad-11-land` (0.12.5, on top of cad-13; 295 unit and 202 browser tests
+  here), `cad-12-land` (0.12.6, 374 unit, 29 browser tests here; not wired in), PR #4 when its reviewer returns, then
+  cad-14 and cad-10.
+- cad-12's fixer closed eight of nine findings (`6451cdc`); the lock is inside the store, 0 of 100 lost where 13 to 41
+  were. The rest is the wiring's (amendment 14 of `cad-17-spec.md`).
+- Lane C's end runs as `lane-c-finish.js` (`wf_64b47e09-04b`); cad-25 is built, its reviewer at work.
+- **The owner, 20:30:** "keep going, merge #4 once the review lands". #4 is `break:main` in `wf_f5f95730-416`.
+- **Two lanes started 20:34 with the reusable `lane.js`** (author, two reviewers, fixer, recheck): **cad-18a** (library
+  reads without opening; branch cut from `cad-12-land`) and **cad-29** (slice 5's K4a, functions in `cad.js`; cut from
+  `cad-13-land`). Both land by `git diff <base>..<branch>` onto main: bases `819067e` and `5548a73`.
+- **PR #4's reviewer: a pure move, no defect** (about 7,000 points compared old against new on desktop, both phones,
+  WebMCP, start-up and renderer failure). It lands as 0.12.5 on top of cad-13; then cad-11 0.12.6, cad-12 0.12.7.
+- **Old defects that review found, still open:** with session storage refused, a WebGPU device lost at every load may
+  reload for ever (`boot.js`, reasoned, not run); with storage full when WebGPU fails, the studio reopens on WebGL 2 with
+  the last saved build and says nothing about the edits since (seen). For cad-17 and slice 10.
+- **20:35:** `wf_f5f95730-416` is stopped on purpose: its fixer had nothing proven to fix, and PR #4 must stay the code
+  that was reviewed (`main.js` and `studio/` equal `f2f9b46`). PR #9 (`9ad00cc`) and PR #4 (`328d38a`, 0.12.5) are both in
+  CI. Merge #9 first, then #4; #4 already holds #9's commits, so check its merge state and CI again after #9 is squashed.
+- **cad-25's review** proved four faults, the worst a file of 2 MB that holds the page 13 s and larger ones for hours;
+  its fixer is at work.
+- **PR #9 merged and live** (`c3b5a19`, 0.12.4, 20:49): all 39 files served, production smoke passed twice. A first smoke
+  run failed because it was pointed at the landing page: `BASE_URL` must end in `/studio/`.
+- **PR #4** has main merged in, with the same tree CI had tested; its CI is running again because the gate asks for it.
+- `cad-11-land` is 0.12.6 on top of the split (`fdc0fc7`): 295 unit, 66 tool, 146 browser tests pass. Next after #4.
+- **cad-25 is reviewed and mended** (`452dd9c`): all four faults fixed. For its wiring: read in a worker (worst file about
+  2 s of processor time), SHELL entries, the LDraw credit in README, and a better centring rule when one piece stands far
+  away. Never opened in a real LDraw program or glTF viewer.
+- Lane C's author is done (`d2a443e`), its reviewer at work. Its branch predates both splits and `npm run check`.
+- **cad-26 is built** (`7427419`): 120 of 123 planted mistakes caught, the other three cannot show with today's parts;
+  reviewer at work. ENGINEERING must name `tests/oracle-1/`, `tests/identical/` and `tools/oracle.mjs` when it lands.
+- **cad-18a is built** (`9793b9a`): listing 30 builds of 10,000 pieces 60 ms before, 0.5 ms after. Chromium refuses even
+  the move to the trash on a full device, so `forget` exists. Two reviewers at work. **To settle before cad-18c:**
+  `forget(id)` from a stale trash list would destroy a build another tab has restored; give it a trash-only option.
+- **PR #4 merged and live** (`e7f74c9`, 0.12.5, 21:02): all 61 files served, production smoke passed. Both splits are on
+  main, so slice 0's code work is done but for lane C's and lane B's tests and the 0.12.0 record. Next: cad-11 (0.12.6).
+- **cad-29's behaviour review:** two faults in `symmetric` (an empty patch on the leading piece; a pattern copy whose
+  source goes in the same edit). **Ruled:** an unpartnered piece may move off the plane alone, as the design says; K13
+  must tell the builder when an edit happened on one side only, and when a partner is a pattern's source.
+- cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
+  date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
+  answers has no watchdog (documented, accepted).
+- cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
+  baseline can always be taken from a worktree at `86ab255`.
 - **cad-6b: browser shards filled by measured time** (tests and CI only). Playwright fills shards by the number of
   tests; on main's last run one shard took 820 s and five about 125, while the tests add up to 81 minutes, which is
   four minutes each over twenty machines. Worktree `cad-6b-shards`, spec `9b5033d`, workflow `wf_afb1e2e0-369`
@@ -119,10 +220,37 @@ latest text); each landing branch takes this file from it when its pull request 
   layouts and touch targets, cad-24 Design, wording and diagnostics): the lane script is written and syntax-checked,
   `.claude/cad6/lanes/fixes.js`, four authors with separate files, each then a fresh reviewer and a fixer. NOT
   launched: it is cut from main once both splits have landed (`Workflow({ scriptPath, args: { base: '<commit>' } })`),
-  and it needs four browser slots, so start it when the cad-6 review lanes have finished.
-- Still to write for slice 1: picking that asks the cell index for candidates before testing triangles (hover is
-  linear in pieces today; after cad-10, which owns `scene.js`), one scene sync instead of two on undo and on the
-  release of a gizmo drag, then the measured cap, with the import size limit and the harness sizes that go with it.
+  and it needs four browser slots, so it goes in two halves: `args.only: ['phone', 'keys']` first (the phone layouts
+  are what the View panel and the catalog wait for), then `['pointer', 'words']`.
+- **Slice 6 lane** (`.claude/cad6/lanes/slice-6.js`, written, NOT launched): one step per run, `args: { step, cad,
+  base, port }`, steps V1 to V7, S1, S2, E1 and C2 with their owned files from the design's table. C1 (saved views in
+  `model.js`) is not in it: it is a model step and takes the model seat between slice 3's steps B and D. Waits for
+  the design's attack (`attack:slice-6` started 18:48), the rulings written from it, and cad-23.
+- **cad-15** (slice 1: picking asks a grid first, and the profile from 2,000 to 20,000 pieces that the cap is decided
+  from): spec `.claude/design/cad-15-spec.md`, lane `.claude/cad6/lanes/cad-15.js`, both written, NOT launched. It
+  owns `scene.js` after cad-10: cut its worktree `cad-15-picking` from main once cad-10 has merged (or from the
+  reviewed cad-10 branch rebased on main), commit intent, spec and plan, launch with `args: { base }`. `hit()` is held
+  bit for bit to today's function, rebuilt in the page as the oracle. The second scene sync on undo and
+  `computeBoundingSphere()` over a whole batch are in it only if its profile shows them.
+- **cad-16** (slice 1: the measured cap) is the integrator's own small step after cad-15's profile: `LIMIT` in
+  `model.js:5`, the three messages that spell "2,000", `MAX_COPIES` in `params.js:18`, two `maxItems` in
+  `studio/webmcp.js`, the harness sizes, the README and ENGINEERING lines.
+- **cad-27** (slice 3 step B: the engine reads shapes, M2 to M5, no behaviour change): spec
+  `.claude/design/cad-27-spec.md`, lane `.claude/cad6/lanes/cad-27.js`, both written, NOT launched. It owns
+  `model.js` after cad-11: cut `cad-27-shapes` from the cad-26 branch once that is rebased on a main holding cad-11
+  and cad-13. Four groups of commits, each leaving the identity harness green, to land as four pull requests. The
+  scene handing the solver a ray direction (part of M5 in the design) is left to the step that brings the first
+  part with an opening, because `scene.js` has another owner until then.
+- **Slice 3 lane for the steps after B** (`.claude/cad6/lanes/slice-3.js`, written, NOT launched): one step per run,
+  `args: { step, cad, base, port }`, steps C (the mould module: today's geometry moved unchanged, then the family
+  builders against `tests/rows-pending.js`), D (version 3 is read; corners, wedges, inverted slopes, arches, panels),
+  E (the stud rule with the window frame, pane, door leaf and frame, brackets, jumpers at whole positions) and I (what
+  a fall leaves reopens). F, G and H cross into the scene and the interface and get their entries when they are near.
+  Checked for ruling 11: the vendored Three.js loads in plain Node (635 exports, 42 ms), so `tests/looks.test.js` can
+  import it by relative path. The catalog for ten groups (U1) has to land before the wedge rows (M8) do.
+- **Order on `hud/phone.js` and the catalog sheet:** cad-23 (every phone control reaches 44 px, touch layouts on any
+  touch screen) goes first, then the View panel of slice 6, then U1 of slice 3 (the catalog for any number of
+  groups), then the library interface. Their lanes are not launched together.
 
 ## Next
 1. Land cad-8 and cad-9 (one CI round each, about 14 minutes, and each waits for its reviewer), the cad-6
@@ -131,6 +259,10 @@ latest text); each landing branch takes this file from it when its pull request 
 3. Slice 2: cad-12 with cad-17 (the wiring), then the library interface, versions and share links, one PR each.
 4. A fixes PR series for the defects listed below (tests first), once the splits have landed.
 5. Then: 3 geometry masks beside 6 view; 3 parts; 4 beside 5 and 8; 7; 9 on a branch; 10.
+6. Owed by the integrator, small, after cad-6b: a CI workflow started by hand that runs the WHOLE browser suite
+   against production (`BASE_URL`), in the same timed shards. The session ends with "a final full regression against
+   production"; only the smoke test has ever been pointed at a deployed studio, so try it early and learn which
+   tests need the local server.
 
 ## How this session works
 - Branch per PR, squash-merged into `main` by the integrator only. PRs target `zacker3310/bricklab` explicitly; never the
