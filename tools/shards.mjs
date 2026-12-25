@@ -31,14 +31,15 @@ const key = (project, file, titles) => [`[${project}]`, file, ...titles].join(' 
 // Every test in Playwright's JSON list of a suite, or in the JSON report of a run, which is the same shape with
 // results in it. A file is a suite, a describe block is a suite inside it, and a spec holds one test for each project
 // that runs it. A test's key is the line that names it in a list file: its project, its file as a path from e2e/, the
-// titles of the describe blocks around it, and its own title.
+// titles of the describe blocks around it, and its own title. `declared` is the file that called test(), which is
+// another one when a spec calls a function that declares tests for it.
 export function tests(report) {
   const found = [];
   const visit = (suite, file, blocks) => {
     for (const spec of suite.specs || [])
       for (const { projectName: project, results } of spec.tests) {
         const titles = [...blocks, spec.title];
-        found.push({ key: key(project, file, titles), project, file, titles, results });
+        found.push({ key: key(project, file, titles), project, file, declared: spec.file, titles, results });
       }
     // A describe block with no title is not part of the path Playwright matches a list file against.
     for (const block of suite.suites || []) visit(block, file, block.title ? [...blocks, block.title] : blocks);
@@ -50,7 +51,8 @@ export function tests(report) {
 // Why a list file could not name every test of a suite, one line a reason. Playwright reads a list its own way: a line
 // at a time, each line cut at every › and the pieces trimmed, and a line with fewer titles than a test has means every
 // test under those titles. A name that does not survive that selects nothing, or another test, or too many, and
-// Playwright runs what it found and says nothing.
+// Playwright runs what it found and says nothing. And it loads a file by the name of the spec but picks a test by the
+// name of the file that declared it, so when those are two files no line selects the test.
 function refusals(suite) {
   const problems = [];
   const count = new Map();
@@ -60,6 +62,7 @@ function refusals(suite) {
     count.set(test.key, (count.get(test.key) || 0) + 1);
     for (let depth = 1; depth < test.titles.length; depth++)
       blocks.add(key(test.project, test.file, test.titles.slice(0, depth)));
+    if (test.declared !== test.file) problems.push(`a test is declared in another file, ${test.declared}: ${shown}`);
     if (test.titles.some((title) => title.includes('›'))) problems.push(`a title has › in it: ${shown}`);
     if (test.titles.some((title) => title.trim().includes('\n')))
       problems.push(`a title has a line break in it: ${shown}`);
@@ -145,14 +148,14 @@ export function plan(list, seconds, total) {
 }
 
 // What a shard ran against the list file it was given, as { missing, extra, twice }. `report` is the JSON report of
-// its run. A test ran if the report holds a result for it. One that test.skip or test.fixme switches off counts,
-// because Playwright reports it as skipped; one the run was cut short before does not.
+// its run. A test ran once for every result the report holds for it, so a retry is a second time. One that test.skip or
+// test.fixme switches off counts, because Playwright reports it as skipped; one the run was cut short before, or in the
+// middle of, does not. One that failed counts too: Playwright's own exit says that, and this only says what ran.
 export function compare(text, report) {
-  const ran = tests(report).filter((test) => test.results.length);
-  return difference(
-    named(text),
-    ran.map((test) => test.key),
+  const ran = tests(report).flatMap((test) =>
+    test.results.filter((result) => result.status !== 'interrupted').map(() => test.key),
   );
+  return difference(named(text), ran);
 }
 
 // The text of e2e/durations.json from the JSON reports of one CI run, a report a shard: one line a test, sorted by
