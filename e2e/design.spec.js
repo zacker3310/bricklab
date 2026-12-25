@@ -1,6 +1,6 @@
 // Design: named numbers (parameters) and the patterns built from them. A parameter is a name and an expression; a
 // linked pattern repeats pieces by expressions that may use those names, and regenerates whenever one of them changes.
-import { expect, COLOR } from './support/studio.js';
+import { expect, COLOR, wordsBegin, overView } from './support/studio.js';
 import { piece, build } from './support/phone.js';
 import {
   test,
@@ -748,7 +748,7 @@ test('turning gravity on says when it takes a pattern apart', async ({ studio })
 });
 
 // Held upright, a phone has the least room for a message: it has 16 px beside it at either edge, and what
-// offers Undo has Home to the right of it.
+// offers Undo has View and Home to the right of it.
 test.describe('on a phone held upright', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -794,8 +794,9 @@ test.describe('on a phone held upright', () => {
       const undo = d.zones.filter((zone) => zone.id === 'undo')[1];
       const home = d.zones.find((zone) => zone.id === 'home');
       expect(undo.x + undo.w, 'where Undo ends, and Home begins').toBeLessThanOrEqual(home.x);
-      // The message is centred. It goes on for 10 px after its Undo, and its words begin 18 px in. Mirrors dist/src/hud.js.
-      const begins = studio.viewport().width - (undo.x + undo.w + 10) + 18;
+      expect(overView(d.zones, undo), 'what the Undo lies over').toEqual([]);
+      const begins = await wordsBegin(studio, message);
+      expect(begins, 'where the words begin, on the screen').toBeGreaterThanOrEqual(8);
       expect(begins + (await printedWidth(studio, message)), 'where the words end').toBeLessThanOrEqual(undo.x);
     });
   }

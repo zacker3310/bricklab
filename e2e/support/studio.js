@@ -415,3 +415,19 @@ export { expect };
 
 // A piece as the document stores it, without its id.
 export const shape = ({ part, x, y, z, r, color }) => ({ part, x, y, z, r, color });
+
+// Where the studio has drawn `text` as one line: the left edge of its words, in CSS pixels.
+export const wordsBegin = (studio, text) =>
+  studio.page.evaluate(async (text) => {
+    const { hud } = await import('./src/studio/stage.js');
+    const drawn = hud.items.filter((item) => item.kind === 'text' && item.str === text && item.align === 'left');
+    if (drawn.length !== 1) throw new Error(`"${text}" is drawn on one line ${drawn.length} times`);
+    return drawn[0].x;
+  }, text);
+
+// The buttons at the right edge of an upright phone that this zone lies over, in part or whole.
+export const overView = (zones, { x, y, w, h }) =>
+  zones
+    .filter((zone) => ['view', 'home', 'topview'].includes(zone.id))
+    .filter((zone) => x < zone.x + zone.w && zone.x < x + w && y < zone.y + zone.h && zone.y < y + h)
+    .map((zone) => zone.id);
