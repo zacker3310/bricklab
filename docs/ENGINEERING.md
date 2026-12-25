@@ -134,7 +134,7 @@ review asked for.
 | Snap solve | 1 to 2 ms |
 | Connection graph | 18 ms |
 | Diagnostics | 31 ms |
-| Instruction steps | 103 ms |
+| Instruction steps | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`) |
 
 ## Known limitations
 
