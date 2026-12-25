@@ -5,7 +5,7 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
-import { SIZE } from '../model.js';
+import { reach } from '../model.js';
 import { pivotAt } from '../cad.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
@@ -85,7 +85,8 @@ function togglePivot() {
 async function typePivot() {
   const list = need();
   if (!list) return;
-  const now = state.pivot ?? pivotAt(gizmoPoint(list)),
+  const far = reach(model.plate),
+    now = state.pivot ?? pivotAt(gizmoPoint(list)),
     read = ({ x, z }) => ({ x: Number(x.trim() || NaN), z: Number(z.trim() || NaN) }),
     values = await askFields(
       'Pivot',
@@ -96,7 +97,7 @@ async function typePivot() {
       (typed) => {
         const p = read(typed),
           fit = pivotAt(p);
-        if (![p.x, p.z].every((v) => Math.abs(v) <= SIZE / 2)) return `Numbers from -${SIZE / 2} to ${SIZE / 2}`;
+        if (![p.x, p.z].every((v) => Math.abs(v) <= far)) return `Numbers from -${far} to ${far}`;
         return fit.x === p.x && fit.z === p.z ? null : 'Both whole or both a half: 2 and 3, or 2.5 and 3.5';
       },
     );
