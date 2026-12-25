@@ -651,8 +651,9 @@ test('2: a link at a slow start waits to hear whether there is a library, and do
       return request;
     };
   });
-  await page.goto('./src/model.js');
-  await visit(studio, await fragment(CASTLE));
+  await page.evaluate((hash) => history.replaceState(null, '', hash), await fragment(CASTLE));
+  await page.reload();
+  await studio.ready();
   const d = await studio.until((d) => d.project.name === 'Castle' || d.modal === 'projects', 'an answer to the link');
   expect(d.modal).toBeNull();
 });
