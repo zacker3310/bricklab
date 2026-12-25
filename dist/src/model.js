@@ -574,6 +574,35 @@ function sameAll(a, b) {
   for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
   return true;
 }
+// What a build holds besides its pieces, its name and the gravity it stands in, in the order a file has it. This is the
+// one list of it: a new build, an opened one, a snapshot, what undo puts back, what tells an edit from no edit and what a
+// file says all go by it, so nothing in it can stay behind from one build to the next or change without an undo step.
+//   start   what a build has of it before anybody edits it
+//   keep    what a snapshot holds of a value: something nobody can write to
+//   lend    what the model gets when a snapshot is put back: the lists and the unknown fields are its own to write to
+//   same    whether two values read the same in a file
+//   write   what a file says of it, sharing nothing a caller could write to, or undefined for no mention at all
+//   raises  whether a file that has it is one a version 1 studio cannot read
+const LIST = {
+  start: () => [],
+  keep: (list) => list.map(kept),
+  lend: (list) => [...list],
+  same: sameAll,
+  write: (list) => (list.length ? list.map((o) => ({ ...o })) : undefined),
+};
+const HOLDS = Object.entries({
+  // The fields of the file that this version does not know. serialize() writes them itself, last and each under
+  // its own name.
+  extra: { start: () => ({}), keep: kept, lend: (o) => ({ ...o }), same, write: () => undefined },
+  assemblies: { ...LIST, raises: true },
+  parameters: { ...LIST, raises: true },
+  features: {
+    ...LIST,
+    raises: true,
+    write: (list) => (list.length ? list.map((f) => ({ ...f, sources: [...f.sources] })) : undefined),
+  },
+});
+const ofEach = (make) => Object.fromEntries(HOLDS.map(([key, how]) => [key, make(how, key)]));
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
 const RESTED = new WeakSet();
 export class Model {
@@ -585,10 +614,10 @@ export class Model {
     this.revision = 0;
     this.fallen = 0;
     this.gravity = gravity;
-    this.assemblies = [];
-    this.parameters = [];
-    this.features = [];
-    this.extra = {};
+    Object.assign(
+      this,
+      ofEach((how) => how.start()),
+    );
     // Which build is on the plate: an object that belongs to whoever opened the build. It is carried as it is, never
     // looked into and never written to, and it is no part of the document.
     this.build = {};
@@ -617,7 +646,7 @@ export class Model {
   }
   // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on, and which
   // build is on the plate, so undoing an opening brings back the build and which one it is together.
-  // A snapshot copies the four lists and shares what is in them, which nothing can write to: what the model makes is
+  // A snapshot copies the lists and shares what is in them, which nothing can write to: what the model makes is
   // frozen. So the steps kept for undo hold one object for each piece an edit did not touch, however many steps there
   // are. A piece, group, parameter or pattern that a caller put in a list itself and can still write to is copied, as
   // every one of them was before, so writing to it later changes neither a step kept for undo nor what a failed edit
@@ -634,23 +663,20 @@ export class Model {
       build: this.build,
       name: this.name,
       gravity: this.gravity,
-      extra: kept(this.extra),
-      assemblies: this.assemblies.map(kept),
-      parameters: this.parameters.map(kept),
-      features: this.features.map(kept),
+      ...ofEach((how, key) => how.keep(this[key])),
       bricks,
     };
   }
   // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
-  // and replaces entries of it in place, and so may a function given to transaction() with any of the four lists and the
+  // and replaces entries of it in place, and so may a function given to transaction() with any of the lists and the
   // fields this version does not know, so it takes copies and the snapshot's own stay as they were taken.
   restore(state) {
-    Object.assign(this, state);
-    this.extra = { ...state.extra };
+    Object.assign(
+      this,
+      state,
+      ofEach((how, key) => how.lend(state[key])),
+    );
     this.bricks = [...state.bricks];
-    this.assemblies = [...state.assemblies];
-    this.parameters = [...state.parameters];
-    this.features = [...state.features];
     this.resting = RESTED.has(state.bricks) ? state.bricks : null;
     this.seen = state.bricks;
   }
@@ -660,7 +686,7 @@ export class Model {
   emit(before = this) {
     this.revision++;
     const left = before.build === this.build ? undefined : Object.freeze(before);
-    if (left) for (const list of [left.bricks, left.assemblies, left.parameters, left.features]) Object.freeze(list);
+    if (left) for (const key of ['bricks', ...HOLDS.map(([key]) => key)]) Object.freeze(left[key]);
     for (const fn of this.listeners) fn(left);
   }
   get undoLabel() {
@@ -737,10 +763,7 @@ export class Model {
       old.name === this.name &&
       old.gravity === this.gravity &&
       sameAll(old.bricks, this.bricks) &&
-      sameAll(old.assemblies, this.assemblies) &&
-      sameAll(old.parameters, this.parameters) &&
-      sameAll(old.features, this.features) &&
-      same(old.extra, this.extra)
+      HOLDS.every(([key, how]) => how.same(old[key], this[key]))
     )
       return false;
     const now = performance.now();
@@ -1192,7 +1215,12 @@ export class Model {
       this.supportAsked += clean.bricks.length;
     }
     return this.transaction(() => {
-      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean, { build });
+      Object.assign(
+        this,
+        ofEach((how) => how.start()),
+        clean,
+        { build },
+      );
       if (this.gravity) this.resting = [...this.bricks];
     }, label);
   }
@@ -1288,13 +1316,14 @@ export class Model {
   serialize(state = this) {
     const out = {
       format: 'bricklab',
-      version: state.assemblies.length || state.parameters.length || state.features.length ? 2 : 1,
+      version: HOLDS.some(([key, how]) => how.raises && state[key].length) ? 2 : 1,
       name: state.name,
       bricks: state.bricks.map((b) => ({ ...b })),
     };
-    if (state.assemblies.length) out.assemblies = state.assemblies.map((a) => ({ ...a }));
-    if (state.parameters.length) out.parameters = state.parameters.map((p) => ({ ...p }));
-    if (state.features.length) out.features = state.features.map((f) => ({ ...f, sources: [...f.sources] }));
+    for (const [key, how] of HOLDS) {
+      const value = how.write(state[key]);
+      if (value !== undefined) out[key] = value;
+    }
     return { ...out, ...state.extra };
   }
 }
