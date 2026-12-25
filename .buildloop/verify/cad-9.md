@@ -399,3 +399,17 @@ $ node --test tests/hud.test.js                 # with sheet and menu attached u
 ✖ every HUD method is the function of its own name
 ℹ tests 3  ℹ pass 2  ℹ fail 1
 ```
+
+### How the review ended
+
+The reviewer was cut off by a usage limit after the comparison and before writing a report; this is from their running
+notes. Reviewed code: `882e3b4`, whose `hud.js` and `hud/` are byte for byte what PR #6 merged.
+
+- Old build against new, same input, comparing display lists, zones, state, page, storage and pixels: desktop 1,772
+  points, portrait 631, landscape 600 (its wheel section again, 76), WebMCP 110 and 106, real safe areas 631 and 610,
+  the desktop session again on WebGPU 1,772. No difference in anything but pixels, twice each on the two desktop runs:
+  the corners of an HTML form field, and single colour levels in the 3D scene on WebGPU. Both also happen with the
+  same build on both sides.
+- Twenty-two start-ups (no 2D context, no WebGL, storage that throws, each HUD file missing): the same.
+- A label moved by one pixel, and two methods attached under each other's names, were both seen by the harness.
+- Not reached on either build: a sticky Rotate from Shift+Enter, because pressing Shift alone drops the focus.
