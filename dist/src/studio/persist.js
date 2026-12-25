@@ -29,11 +29,20 @@ export function restore() {
 export function saveSettings() {
   settings.gravity = model.gravity;
   settings.sound = state.sound;
+  settings.coach = state.coach;
+  // The tip is only written down once it has gone.
+  const { coach, ...kept } = settings;
   try {
-    localStorage.setItem(SETTINGS, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS, JSON.stringify(coach ? kept : settings));
   } catch (err) {
     console.warn('[Bricklab] Settings could not be saved', err);
   }
+}
+// The tip for a first-time builder has done its work, on this visit and on the next ones.
+export function dropCoach() {
+  if (!state.coach) return;
+  state.coach = false;
+  saveSettings();
 }
 export function autosave() {
   try {

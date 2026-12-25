@@ -96,7 +96,7 @@ export function phone() {
       cw = Math.min(w - 32, this.textWidth(text, 14, 650) + 36),
       cx = (w - cw) / 2;
     this.rr(cx, this.coachY, cw, 46, 16, C.yellow, null, { role: 'toast', id: 'coach:dismiss' });
-    this.text(text, w / 2, this.coachY + 23, 14, '#17202a', 650, 'center');
+    this.text(text, w / 2, this.coachY + 23, this.fit(text, cw - 24, 14, 650), '#17202a', 650, 'center');
     this.zones.push({ id: 'coach:dismiss', label: 'Dismiss tip', x: cx, y: this.coachY, w: cw, h: 46 });
   }
 }

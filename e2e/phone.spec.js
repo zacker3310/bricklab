@@ -18,6 +18,7 @@ import {
   stopClock,
   VIEW,
 } from './support/visual.js';
+import { listenForWords, printedWidth } from './support/wheel.js';
 import {
   test,
   SCREENS,
@@ -725,6 +726,16 @@ test.describe('coach mark', () => {
     expect(ids(after).sort()).toEqual([...HOME].sort());
   });
 
+  test('the words of the tip end inside it on a narrow phone', async ({ studio }) => {
+    await listenForWords(studio);
+    await studio.page.setViewportSize({ width: 320, height: 568 });
+    await studio.open();
+    const tip = await studio.zone('coach:dismiss');
+    const words = 'Tap the plate to aim a brick, then tap Place.';
+    await expect.poll(() => printedWidth(studio, words)).toBeGreaterThan(0);
+    expect(await printedWidth(studio, words)).toBeLessThanOrEqual(tip.w - 24);
+  });
+
   test('the tip steps aside for the Steps bar, which stands where it does', async ({ studio }) => {
     await studio.open({ project: BUSY });
     await studio.zone('coach:dismiss');
@@ -735,6 +746,23 @@ test.describe('coach mark', () => {
     await studio.tap('steps:close');
     await viewWhen(studio, (d) => !d.steps && ids(d).includes('coach:dismiss'), 'the tip to come back after Steps');
   });
+
+  for (const [how, away] of [
+    ['Aiming a piece', (studio) => studio.tapWorld(2, 0, 1)],
+    ['A tap on it', (studio) => studio.tap('coach:dismiss')],
+  ])
+    test(`${how} puts the tip away for the next visits too`, async ({ studio }) => {
+      await studio.open();
+      await studio.zone('coach:dismiss');
+      await studio.reload();
+      // Nothing has put it away yet.
+      await studio.zone('coach:dismiss');
+      await away(studio);
+      await studio.until((d) => !ids(d).includes('coach:dismiss'), 'the tip to go');
+      await studio.reload();
+      const d = await viewWhen(studio, (now) => ids(now).includes('tool:build'), 'the studio to be back');
+      expect(ids(d)).not.toContain('coach:dismiss');
+    });
 
   test('tapping the tip dismisses it without aiming', async ({ studio }) => {
     await studio.open();

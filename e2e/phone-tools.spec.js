@@ -260,11 +260,16 @@ test.describe('piece wheel', () => {
 
   test('Cancel puts a piece picked up with Move back, and lets go of a copy', async ({ studio }) => {
     await studio.open({ project: TRIO });
-    for (const slot of ['move', 'copy']) {
+    for (const [slot, told] of [
+      ['move', 'Tap where it should go.'],
+      ['copy', 'Tap where the copy should go.'],
+    ]) {
       // The second time round this also shows that the piece is back in its place: a finger can hold it again.
       await holdWorld(studio, 2, 3, 1);
       await studio.tapSlot(slot);
       await studio.until((d) => d.carry?.mode === slot, `${slot} to put the piece in hand`);
+      // In a finger's words: there is nothing to click and no Esc here.
+      await says(studio, told);
       await studio.tapWorld(2, 0, 9);
       await studio.until((d) => d.aim?.z === 8, 'the tap to aim the piece in hand');
       await studio.tap('aim:cancel');
@@ -584,6 +589,48 @@ test.describe('Move tool', () => {
     expect(row.project.bricks.map(shape)).toEqual([0, 3, 6, 9].map((x) => ({ ...base, x })));
     expect(row.undoLabel).toBe('Array of 4');
     expect(row.sel).toEqual(row.project.bricks.map((one) => one.id));
+  });
+});
+
+test.describe('a typed position', () => {
+  test('Set position, from the commands, puts the selection exactly where it says, in one step of Undo', async ({
+    studio,
+  }) => {
+    await studio.open({ project: ONE });
+    await studio.tap('tool:transform');
+    await tapClearOfGizmo(studio, 1, 3, 1);
+    await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+    const form = studio.page.locator('dialog.bl-dialog:not(.bl-palette)'),
+      open = async () => {
+        await studio.tap('menu:toggle');
+        await studio.tap('menu:palette');
+        await studio.page.locator('dialog.bl-palette input').fill('set position');
+        await studio.page.locator('dialog.bl-palette li').first().tap();
+        await expect(form).toBeVisible();
+      },
+      start = shape(ONE.bricks[0]);
+    await open();
+    expect(await smallControls(studio, 'dialog.bl-dialog:not(.bl-palette)')).toEqual([]);
+    for (const axis of ['x', 'y', 'z'])
+      await expect(form.locator(`input[name=${axis}]`)).toHaveValue(String(start[axis]));
+
+    // Off the plate is refused in the form, which stays open and moves nothing.
+    await typeOver(studio, 'dialog.bl-dialog:not(.bl-palette) input[name=x]', '40');
+    await form.locator('button[type=submit]').tap();
+    await expect(form.locator('p.bl-error')).not.toBeEmpty();
+    expect((await studio.diag()).project.bricks.map(shape)).toEqual([start]);
+
+    await typeOver(studio, 'dialog.bl-dialog:not(.bl-palette) input[name=x]', '5');
+    await typeOver(studio, 'dialog.bl-dialog:not(.bl-palette) input[name=y]', '+3');
+    await typeOver(studio, 'dialog.bl-dialog:not(.bl-palette) input[name=z]', '-16mm');
+    await form.locator('button[type=submit]').tap();
+    await expect(form).toHaveCount(0);
+    const there = await viewWhen(studio, (d) => d.project.bricks[0].x === 5, 'the piece to move');
+    expect(there.project.bricks.map(shape)).toEqual([{ ...start, x: 5, y: start.y + 3, z: -2 }]);
+    expect(there.undoLabel).toBe('Move 1 piece');
+    await studio.tap('undo');
+    await studio.until((d) => d.project.bricks[0].x === start.x, 'one Undo to bring it back');
+    expect((await studio.diag()).project.bricks.map(shape)).toEqual([start]);
   });
 });
 

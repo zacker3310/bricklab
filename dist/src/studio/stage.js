@@ -9,7 +9,7 @@ import { action } from './actions.js';
 
 export const model = new Model();
 // Workshop settings are device preferences, kept apart from the project so exported files never carry them.
-export const settings = { gravity: DEFAULT_GRAVITY, sound: true };
+export const settings = { gravity: DEFAULT_GRAVITY, sound: true, coach: true };
 // Variables that more than one module writes. An imported binding can only be read, so these are properties of one
 // object instead: any module may set them.
 export const session = {
@@ -52,7 +52,7 @@ export function makeState() {
     aim: null,
     sheet: false,
     menu: false,
-    coach: true,
+    coach: settings.coach,
     saved: restored ? 'Restored on this device' : 'Autosave on this device',
     backend: '',
     toast: restored ? 'Welcome back. Your build is right here.' : 'Make yourself at home. Add your first brick.',
