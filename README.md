@@ -131,6 +131,17 @@ In Array, turn on **Keep linked** and any field can use a parameter. The copies 
 
 **Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date.
 
+## Locks, finishes, views and steps in the file
+
+A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. **Lock selection** and **Unlock selection** are among the Commands; the other controls come in later versions.
+
+- **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it for as long as the pattern is there. A copy of your own has the finish and not the lock.
+- **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio does not draw it yet.
+- **Saved views** (`cameras`), 24 at most.
+- **Building steps** (`instructions`) in an order of your own. The Steps view does not show it yet.
+
+A value this version does not know is kept as it is. An older version opens such a file, keeps the fields and takes no notice of them. An assistant uses `edit_brick_build` for the first three, `list_brick_steps` and `edit_brick_steps` for the steps, all with `dry_run`.
+
 ## Gravity and support
 
 Gravity is off by default, so pieces stay wherever you put them, even in mid-air. Switch it on in **Workshop settings** (the gear in the top bar) and every piece has to be held up. The model then enforces this for every edit: placing, moving, rotating, raising, deleting, undo, import, autosave restore and the WebMCP tools.

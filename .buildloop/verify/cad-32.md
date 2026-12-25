@@ -33,3 +33,22 @@ Browsers:
   for a message. For three the reason is lost, the log is cut (`driver.spec.js:78`, `render-cost.spec.js` 126 and 180). All
   nine pass here at `a57e6e2`, and `driver:78` and `interchange:250` pass eight times in a row. The base commit was not run
   there, so that those machines are only slow is likely and not shown. The whole suite has not run at `a57e6e2`.
+
+## The joined branch and its review
+
+Joined with the groups panel and versions; `cameras` beside `rename` or `regroup` is refused, as the lane asked.
+
+A fresh reader ran 4,000 random documents against this branch and two older ones, 8,000 links of the old form, 3,600 walks
+through history and about 8,000 damaged links, and found nothing lost, no hole in the codec and no way round a lock. Mended,
+with `tests/fields-kept.test.js` and five tests in `e2e/locked.spec.js`:
+
+- Copy on the wheel, by mouse and by finger, dropped the finish.
+- A person had no way to unlock a piece. Lock selection and Unlock selection are commands now.
+- When the first source of a pattern was deleted, stored steps and their notes went over to other copies.
+- Steps of pieces that are all gone could not be reset, and a build emptied of its pieces did not count as empty.
+- An update without a patch was answered with an error of the language.
+
+Said and not changed: `replace` and `reset` drop what a newer studio kept with the steps (the tool says so now, Undo brings it
+back). The copies of a locked source are unlocked once their pattern is dissolved, as `tests/lock.test.js` has it.
+
+Not tested: the gizmo, box select, the lasso and Array with a locked piece in the browser, and a phone for the commands.

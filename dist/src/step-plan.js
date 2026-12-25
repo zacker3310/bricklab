@@ -256,10 +256,11 @@ function order(list, work, { step, to }) {
 // An edit of the steps: { error } with the words to refuse it with, or what to store, the place of the step to show
 // then and the label of the undo step. Places count from 0. `list` has to be the order as it is stored now, because an
 // edit stores the whole of it as it was shown. Nothing it is given is written to. A list does not tell what it was read
-// from: whoever stores the answer asks foreignSteps about the file first.
+// from: whoever stores the answer asks foreignSteps about the file first. A reset is told with `stored` when there is
+// something to clear although every step is worked out: steps of which all pieces are gone.
 export function editSteps(list, bricks, op) {
   if (op?.op === 'reset')
-    return list.every((s) => s.auto)
+    return list.every((s) => s.auto) && !op.stored
       ? { error: 'The steps are already automatic' }
       : { instructions: null, i: 0, label: 'Automatic steps' };
   if (op?.op === 'replace') {

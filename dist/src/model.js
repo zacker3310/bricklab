@@ -574,6 +574,36 @@ export function lockedIds({ bricks, features }) {
   for (const b of bricks) if (out.has(sources.get(b.feature)?.[b.id.split('/').at(-1)])) out.add(b.id);
   return out;
 }
+// The stored steps as they read once these patterns take the place of those. A copy's id ends in the place of its source
+// in the pattern, so when a source goes, the copies of the ones after it take over the ids before theirs. The steps go
+// with the copies, and forget those that are gone.
+function followed(instructions, features, next) {
+  if (!Array.isArray(instructions?.steps)) return instructions;
+  const places = new Map();
+  for (const f of next) {
+    const was = features.find((o) => o.id === f.id);
+    if (was && was.sources.some((id, k) => f.sources[k] !== id))
+      places.set(
+        f.id,
+        was.sources.map((id) => f.sources.indexOf(id)),
+      );
+  }
+  if (!places.size) return instructions;
+  const renamed = (id) => {
+    const [, feature, i, k] = (typeof id === 'string' && /^(.*)\/(\d+)\/(\d+)$/.exec(id)) || [],
+      place = places.get(feature)?.[k];
+    return place === undefined ? id : place < 0 ? null : `${feature}/${i}/${place}`;
+  };
+  const steps = instructions.steps.map((rec) => {
+    if (!plainObject(rec)) return rec;
+    const out = { ...rec };
+    if (Array.isArray(rec.ids)) out.ids = rec.ids.map(renamed).filter((id) => id !== null);
+    if ('at' in rec) out.at = renamed(rec.at);
+    if (out.at === null && rec.at !== null) delete out.at;
+    return out;
+  });
+  return deepFrozen({ ...instructions, steps });
+}
 // A pattern holds a list, and a field this version does not know can hold anything, lists and objects inside each other
 // included. What is known to be frozen all the way down is in here, so it is looked at once and not at every edit.
 const FROZEN = new WeakSet();
@@ -1080,7 +1110,7 @@ export class Model {
       gone.delete(id);
     }
     for (const [id, patch] of patches) {
-      const error = barred(byId.get(id), patch);
+      const error = barred(byId.get(id), patch ?? {});
       if (error) return { error };
     }
     for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
@@ -1218,12 +1248,14 @@ export class Model {
   batch(ops, label = 'Edit', coalesce = null) {
     const plan = this.plan(ops);
     if (plan.error) return plan.error;
+    const was = this.features;
     this.transaction(
       () => {
         this.bricks = plan.after;
         this.features = plan.features;
         this.parameters = plan.parameters;
         this.cameras = plan.cameras;
+        this.instructions = followed(this.instructions, was, plan.features);
         // An empty list that a file came with makes way for what is saved under its name.
         if (plan.cameras.length) delete this.extra.cameras;
         if (ops.assemblies) this.assemblies = ops.assemblies;
