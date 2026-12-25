@@ -46,12 +46,14 @@ export default defineConfig({
     screenshot: 'off',
     video: 'off',
   },
+  // The harness has a server of its own, which serves dist/ cross-origin isolated: that is what makes the page's clock
+  // fine enough for the shortest things timed here. Nothing may already be listening on the port.
   webServer: deployed
     ? undefined
     : {
-        command: `node ../support/serve.mjs ../../dist ${port}`,
+        command: `node serve.mjs ../../dist ${port}`,
         url: `http://127.0.0.1:${port}/`,
-        reuseExistingServer: !ci,
+        reuseExistingServer: false,
         stdout: 'ignore',
         stderr: 'pipe',
       },
