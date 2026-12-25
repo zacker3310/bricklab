@@ -2,7 +2,7 @@
 // studio, held to its picture, and seen from four sides on both renderers. That each part can be taken from its tab and
 // placed is in build.spec.js, and that it is picked by its own shape in pick.spec.js.
 import { openOn } from './support/pick.js';
-import { test, expect, labels, park, picture, letMessageGo, messageUp, stopClock } from './support/visual.js';
+import { test, expect, labels, picture, letMessageGo, messageUp, stopClock } from './support/visual.js';
 import { LATER, dataOf } from '../tests/fixtures/index.js';
 
 // The middle of the window, clear of the panels, the bars and the toolbar.
@@ -26,7 +26,7 @@ async function lookAt(studio, file, renderer) {
   await still(studio);
 }
 async function still(studio) {
-  await park(studio);
+  await studio.pointerAway();
   await studio.settled();
   await studio.frames(10);
   expect((await labels(studio)).join(' ')).not.toContain(WELCOME);
