@@ -193,8 +193,15 @@ export function openPalette(
     at = 0;
     draw();
   });
+  // The key that opened this may still be down. It repeats into the box, and an Enter would pick from the list.
+  let opening = window.event?.type === 'keydown';
   dialog.addEventListener('keydown', (e) => {
     e.stopPropagation();
+    if (opening && e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    opening = false;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (shown.length) {

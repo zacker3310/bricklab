@@ -134,6 +134,22 @@ test.describe('search', () => {
     expect(await place(studio, 0, 0, 0)).toMatchObject({ part: 'c11' });
   });
 
+  test('a key that is held down opens the search and does nothing in it', async ({ studio, page }) => {
+    await studio.open();
+    for (let i = 0; i < 3; i++) await page.keyboard.down('/');
+    await page.keyboard.up('/');
+    await expect(box(page)).toHaveValue('');
+    await page.keyboard.type('6/');
+    await expect(box(page), 'the same key pressed again is typed').toHaveValue('6/');
+    await page.keyboard.press('Escape');
+    // Enter on the command, held, must not go on to pick the first piece.
+    await studio.press('ControlOrMeta+K');
+    await page.keyboard.type('search pieces');
+    for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(box(page)).toBeFocused();
+  });
+
   test('while a piece is carried the search puts it back and takes the one that was found', async ({
     studio,
     page,
