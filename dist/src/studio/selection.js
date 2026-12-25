@@ -40,7 +40,9 @@ export function showSelection() {
     state.selected
       ? [state.selected]
       : state.steps
-        ? state.steps.list[state.steps.i].ids
+        ? state.steps.pick.length
+          ? state.steps.pick
+          : state.steps.list[state.steps.i].ids
         : onMove
           ? state.sel
           : state.tool === 'measure'

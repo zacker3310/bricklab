@@ -1,7 +1,7 @@
 // Instruction playback: stepping through the build order, and printing it.
 import { part, fullName } from '../model.js';
 import { colourName, partsList } from '../bom.js';
-import { placeOf, resolveSteps, shownAt } from '../step-plan.js';
+import { placeOf, resolveSteps, shownAt, unheld } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -33,7 +33,18 @@ export function openSteps() {
   world.marks(null);
   state.modal = null;
   state.view.panel = false;
-  state.steps = { list: stepsNow(), i: 0, page: 0, pieces: [...model.bricks] };
+  // `edit` is whether the editor is open, `pick` the ids picked in it, and `early` says for each step which of its pieces
+  // nothing holds yet. That is only worked out for the editor.
+  state.steps = {
+    list: stepsNow(),
+    i: 0,
+    page: 0,
+    pieces: [...model.bricks],
+    edit: false,
+    pick: [],
+    early: [],
+    began: false,
+  };
   applyHidden();
   showSelection();
 }
@@ -52,12 +63,13 @@ export function turnCards() {
   else toast('The bar shows every part of this step');
 }
 // Called after every change of the document. While the pieces are what they were, the change was one of the order, or of
-// something the steps do not know of. Then Steps stays open at the pieces it was showing. Otherwise it closes. `left` is
-// there when another build has come on the plate.
+// something the steps do not know of. Then Steps stays open at the pieces it was showing. Otherwise it closes, unless the
+// steps are being edited: whoever does that undoes and redoes as well, also past the edits made here. `left` is there when
+// another build has come on the plate.
 export function followSteps(left) {
   const st = state.steps;
   if (!st) return;
-  if (left || !sameBuild(st.pieces)) {
+  if (left || !model.bricks.length || !(st.edit || sameBuild(st.pieces))) {
     closeSteps();
     return;
   }
@@ -65,6 +77,9 @@ export function followSteps(left) {
   st.list = stepsNow();
   st.i = placeOf(st.list, step, st.i);
   st.page = 0;
+  st.pieces = [...model.bricks];
+  st.pick = st.pick.filter((id) => model.piece(id));
+  st.early = st.edit ? unheld(st.list, model.bricks) : [];
   applyHidden();
 }
 // An untouched piece is the same object after any edit and after undo. One that was put back may be another that says the
@@ -75,9 +90,10 @@ const sameBuild = (pieces) =>
 // What diagnostics says of the step that is showing.
 export function stepsReport() {
   if (!state.steps) return null;
-  const { list, i } = state.steps,
-    { ids, sub, attach, name, auto } = list[i];
-  return { kind: attach ? 'join' : sub ? 'sub' : 'step', name, auto, ids, shown: shownAt(list, i).size };
+  const { list, i, edit, pick, early } = state.steps,
+    { ids, sub, attach, name, auto } = list[i],
+    kind = attach ? 'join' : sub ? 'sub' : 'step';
+  return { edit, pick, kind, name, auto, ids, shown: shownAt(list, i).size, early: early[i]?.length ?? 0 };
 }
 export function closeSteps() {
   if (!state.steps) return;

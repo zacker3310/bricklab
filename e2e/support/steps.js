@@ -40,3 +40,27 @@ export async function expectFits(studio, where) {
   expect.soft(smallTargets(zones), `${at}: too small`).toEqual([]);
   expect.soft(over, `${at}: over one another`).toEqual([]);
 }
+
+// Two bricks side by side, one on the left of them and a plate on that. In automatic order it is three steps.
+const STAIR = [
+  piece('base-left', 'b22', -2, 0, -1, COLOR.coral),
+  piece('base-right', 'b22', 0, 0, -1, COLOR.coral),
+  piece('middle', 'b22', -2, 3, -1, COLOR.sunflower),
+  piece('cap', 'p22', -2, 6, -1, COLOR.leaf),
+];
+export const stair = (steps) => build('Stair', STAIR, steps ? { instructions: { steps } } : {});
+// Where each of its pieces can be pressed.
+export const ON = {
+  'base-left': [-1, 1.5, 1],
+  'base-right': [1, 3, 0],
+  middle: [-1, 4.5, 1],
+  cap: [-1, 7, 0],
+};
+// The steps as they are stored, each as its pieces, or null when nothing is.
+export const stored = async (studio) =>
+  (await studio.diag()).project.instructions?.steps.map((s) => s.ids ?? `+${s.attach}`) ?? null;
+// What is picked, and the step that is showing out of how many.
+export const at = async (studio) => {
+  const { steps, stepsView } = await studio.diag();
+  return [stepsView?.pick, steps?.i, steps?.n];
+};

@@ -1,6 +1,7 @@
 // Where the bar of Steps stands, which of a step's parts it has room for, and the strip of controls over it. Plain
 // functions that are given the HUD, not methods of it. The bar itself is stepsBar() in panels.js.
-import { C } from './theme.js';
+import { ofKind } from '../steps.js';
+import { C, plural } from './theme.js';
 
 const BUTTON = 46,
   LEAST = 44;
@@ -74,13 +75,42 @@ export function stripLayout(box, n, taken = [], width = null) {
 // The controls that are already laid out at the right of the bar, which the strip has to leave alone.
 const beside = (hud, box) => hud.zones.filter((zone) => zone.x > box.x + box.w / 2);
 
+// How many of the pieces that a card stands for the step has, and how many of them are picked.
+export function pickedOf({ steps, model }, entry) {
+  const ids = ofKind(steps.list[steps.i].ids.map(model.piece, model), entry).map((b) => b.id),
+    pick = new Set(steps.pick);
+  return { n: ids.length, on: ids.filter((id) => pick.has(id)).length };
+}
+
+// Edit, and More where the bar has no room for all parts. While the steps are edited it is everything that can be done to
+// them, always in the same places.
 export function stepsStrip(hud, box, { pages }) {
-  const buttons = pages > 1 ? [['steps:cards', 'More', { aria: 'More parts of this step' }]] : [];
-  if (!buttons.length) return;
-  const { x, y, w, h, cells } = stripLayout(box, buttons.length, beside(hud, box), 64);
+  const { steps, model } = hud.s,
+    { edit, pick, i, list, early } = steps,
+    none = !pick.length,
+    more = ['steps:cards', 'More', { aria: 'More parts of this step', disabled: pages < 2 }],
+    what = none ? 'this step' : 'the picked pieces',
+    buttons = edit
+      ? [
+          ['steps:edit', 'Edit', { active: true, aria: 'Stop editing the steps' }],
+          ['steps:shift:-1', 'Earlier', { disabled: none && !i, aria: `Move ${what} earlier` }],
+          ['steps:shift:1', 'Later', { disabled: none && i === list.length - 1, aria: `Move ${what} later` }],
+          ['steps:split', 'Split', { disabled: none, aria: 'Put the picked pieces in a new step' }],
+          ['steps:join', 'Join', { disabled: !i, aria: 'Join this step with the one before' }],
+          ['steps:auto', 'Auto', { disabled: !model.instructions, aria: 'Reset steps to the automatic order' }],
+          more,
+        ]
+      : [...(pages > 1 ? [more] : []), ['steps:edit', 'Edit', { aria: 'Edit the steps' }]],
+    { x, y, w, h, cells } = stripLayout(box, buttons.length, beside(hud, box), edit ? null : 64);
   hud.rr(x, y, w, h, 16, '#172330f5', hud.mode === 'desktop' ? C.line : null);
   buttons.forEach(([id, label, options], k) => {
     const cell = cells[k];
     hud.button(id, label, cell.x, cell.y, cell.w, cell.h, { small: true, ...options });
   });
+  const loose = early[i]?.length;
+  if (!edit || !loose) return;
+  const words = `Nothing holds ${plural(loose, 'piece')} here yet`,
+    wide = hud.textWidth(words, 12, 600) + 24;
+  hud.rr(x, y - 34, wide, 28, 14, '#172330f5', C.yellow);
+  hud.text(words, x + 12, y - 20, 12, C.text, 600);
 }

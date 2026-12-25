@@ -10,7 +10,8 @@ import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
-import { closeViewPanel, lookOnly } from './view-actions.js';
+import { closeViewPanel, lookOnly, picking } from './view-actions.js';
+import { pickStep } from './step-edit.js';
 import { pressArmed } from './edit-actions.js';
 import { chosen } from './spots.js';
 import { used } from './catalog-actions.js';
@@ -109,6 +110,7 @@ export function updatePreview() {
 // A plain click in the world: drop what's carried, place in Build, or with Select open the wheel (or apply a sticky mode).
 export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
+  if (picking()) pickStep(world.hit(x, y)?.id, { add: mods.add || touch });
   if (lookOnly()) return;
   if (armed(state.sticky)) {
     pressArmed(x, y, mods.add);

@@ -12,7 +12,8 @@ import { download, safeName, photo } from './files.js';
 import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
-import { openSteps, goStep, closeSteps, printSteps, turnCards } from './steps-view.js';
+import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
+import { stepAction } from './step-edit.js';
 import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
@@ -87,7 +88,7 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'steps:next') goStep(state.steps.i + 1);
   else if (id === 'steps:close') closeSteps();
   else if (id === 'steps:print') printSteps();
-  else if (id === 'steps:cards') turnCards();
+  else if (stepAction(id));
   else if (viewAction(id));
   else if (id.startsWith('view:')) {
     world.home(id.slice(5));

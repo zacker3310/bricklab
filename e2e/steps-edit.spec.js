@@ -1,0 +1,290 @@
+// Editing the instruction steps on the desktop: pick pieces, move them, split and join steps, move a step, go back to
+// the automatic order. Every edit is one undo step, and Steps stays open and in place.
+import { expect } from './support/studio.js';
+import { test, palette, textShown, zoneIds } from './support/panels.js';
+import { call, listenForTools } from './support/tools.js';
+import { ON, at, run, stair, stored } from './support/steps.js';
+
+const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'auto', 'cards'].map((id) => `steps:${id}`);
+const [LEFT, RIGHT, MIDDLE, CAP] = ['base-left', 'base-right', 'middle', 'cap'];
+const pick = (studio, id, options) => studio.clickWorld(...ON[id], options);
+const adding = async (studio, act) => {
+  await studio.page.keyboard.down('Shift');
+  await act();
+  await studio.page.keyboard.up('Shift');
+};
+async function edit(studio, steps, i = 0) {
+  await studio.open({ project: stair(steps) });
+  await studio.click('steps:open');
+  await studio.until((d) => d.steps, 'Steps to open');
+  for (let k = 0; k < i; k++) await studio.press('ArrowRight');
+  await studio.click('steps:edit');
+  expect((await studio.diag()).stepsView.edit).toBe(true);
+}
+
+test('Edit opens the strip and closes it again, and playing goes on as before', async ({ studio }) => {
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  expect(zoneIds(await studio.diag())).toEqual(expect.arrayContaining(['steps:edit']));
+  expect(zoneIds(await studio.diag())).not.toContain('steps:split');
+  await studio.press('e');
+  const d = await studio.diag();
+  expect(d.stepsView.edit).toBe(true);
+  expect(zoneIds(d)).toEqual(
+    expect.arrayContaining([...STRIP, 'steps:prev', 'steps:next', 'steps:close', 'steps:print']),
+  );
+  const off = d.zones.filter((zone) => STRIP.includes(zone.id) && zone.disabled).map((zone) => zone.id);
+  expect(off).toEqual(['steps:shift:-1', 'steps:split', 'steps:join', 'steps:auto', 'steps:cards']);
+  await studio.press('ArrowRight');
+  expect(await at(studio)).toEqual([[], 1, 3]);
+  await studio.click('steps:edit');
+  expect((await studio.diag()).stepsView.edit).toBe(false);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+  expect((await studio.diag()).project).toEqual(stair());
+});
+
+test('a picked piece goes to the next step with ], and Undo takes it back with Steps open', async ({ studio }) => {
+  await edit(studio);
+  await pick(studio, RIGHT);
+  expect(await at(studio)).toEqual([[RIGHT], 0, 3]);
+  expect(await textShown(studio)).toContain('1 picked');
+  await studio.press(']');
+  expect(await stored(studio)).toEqual([[LEFT], [MIDDLE, RIGHT], [CAP]]);
+  expect(await at(studio)).toEqual([[RIGHT], 1, 3]);
+  let d = await studio.diag();
+  expect([d.undoLabel, d.history.undo]).toEqual(['Move 1 piece later', 1]);
+  expect(d.project.bricks).toEqual(stair().bricks);
+
+  await studio.press('ControlOrMeta+Z');
+  d = await studio.diag();
+  expect(d.project).toEqual(stair());
+  expect(d.stepsView.edit).toBe(true);
+  expect(await at(studio)).toEqual([[RIGHT], 1, 3]);
+  await studio.press('ControlOrMeta+Shift+Z');
+  expect(await stored(studio)).toEqual([[LEFT], [MIDDLE, RIGHT], [CAP]]);
+});
+
+test('Shift adds pieces, a plain click picks one alone, and a click on the plate lets go', async ({ studio }) => {
+  await edit(studio);
+  await pick(studio, RIGHT);
+  await adding(studio, () => pick(studio, LEFT));
+  expect(await at(studio)).toEqual([[RIGHT, LEFT], 0, 3]);
+  await adding(studio, () => pick(studio, RIGHT));
+  expect(await at(studio)).toEqual([[LEFT], 0, 3]);
+  await pick(studio, RIGHT);
+  expect(await at(studio)).toEqual([[RIGHT], 0, 3]);
+  await studio.clickWorld(8, 0, -8);
+  expect(await at(studio)).toEqual([[], 0, 3]);
+  // Nothing was placed on the plate.
+  expect((await studio.diag()).pieces).toBe(4);
+});
+
+test('a click on a piece of an earlier step goes there, and Shift picks it from where you are', async ({ studio }) => {
+  await edit(studio, null, 2);
+  await adding(studio, () => pick(studio, RIGHT));
+  await adding(studio, () => pick(studio, CAP));
+  expect(await at(studio)).toEqual([[RIGHT, CAP], 2, 3]);
+  await pick(studio, MIDDLE);
+  expect(await at(studio)).toEqual([[MIDDLE], 1, 3]);
+});
+
+test('a press on a piece that Steps has not come to picks nothing', async ({ studio }) => {
+  await edit(studio);
+  await pick(studio, CAP);
+  expect((await studio.diag()).stepsView.pick).not.toContain(CAP);
+});
+
+test('New step, Join and moving a step are one undo step each', async ({ studio }) => {
+  await edit(studio);
+  await pick(studio, RIGHT);
+  await studio.click('steps:split');
+  expect(await stored(studio)).toEqual([[LEFT], [RIGHT], [MIDDLE], [CAP]]);
+  expect(await at(studio)).toEqual([[RIGHT], 1, 4]);
+  expect((await studio.diag()).undoLabel).toBe('New step 2');
+
+  await studio.press('Escape');
+  await studio.click('steps:shift:-1');
+  expect(await stored(studio)).toEqual([[RIGHT], [LEFT], [MIDDLE], [CAP]]);
+  expect(await at(studio)).toEqual([[], 0, 4]);
+  expect((await studio.diag()).undoLabel).toBe('Move step 2 earlier');
+
+  await studio.press('ArrowRight');
+  await studio.click('steps:join');
+  expect(await stored(studio)).toEqual([[RIGHT, LEFT], [MIDDLE], [CAP]]);
+  expect(await at(studio)).toEqual([[], 0, 3]);
+  expect((await studio.diag()).history.undo).toBe(3);
+  for (let k = 0; k < 3; k++) await studio.press('ControlOrMeta+Z');
+  const d = await studio.diag();
+  expect(d.project).toEqual(stair());
+  expect(d.stepsView.edit).toBe(true);
+});
+
+test('Enter twice on Earlier does it twice, though the cards on the bar change', async ({ studio }) => {
+  await edit(studio, [{ ids: [LEFT] }, { ids: [RIGHT] }, { ids: [MIDDLE, CAP] }], 2);
+  for (let i = 0; i < 90 && (await studio.diag()).focus !== 'steps:shift:-1'; i++) await studio.press('Tab');
+  await studio.press('Enter');
+  await studio.press('Enter');
+  expect(await stored(studio)).toEqual([[MIDDLE, CAP], [LEFT], [RIGHT]]);
+  expect((await studio.diag()).focus).toBe('steps:shift:-1');
+});
+
+test('the cards pick pieces from the keyboard, one of a kind with each press', async ({ studio }) => {
+  await edit(studio);
+  for (let i = 0; i < 90 && (await studio.diag()).focus !== 'steps:card:0'; i++) await studio.press('Tab');
+  for (const [picked, words] of [
+    [[LEFT], '1 of 2'],
+    [[LEFT, RIGHT], '2 of 2'],
+    [[], '× 2'],
+  ]) {
+    await studio.press('Enter');
+    expect((await at(studio))[0]).toEqual(picked);
+    expect(await textShown(studio)).toContain(words);
+  }
+});
+
+test('Esc lets go of the pieces, then of the editor, then of Steps', async ({ studio }) => {
+  await edit(studio);
+  await pick(studio, RIGHT);
+  await studio.press('Escape');
+  expect((await studio.diag()).stepsView).toMatchObject({ edit: true, pick: [] });
+  await studio.press('Escape');
+  expect((await studio.diag()).stepsView).toMatchObject({ edit: false });
+  await studio.press('Escape');
+  expect((await studio.diag()).stepsView).toBeNull();
+});
+
+test('the editor starts with what the Move tool had selected, at the step that places it', async ({ studio }) => {
+  await studio.open({ project: stair() });
+  await studio.click('tool:transform');
+  await pick(studio, CAP);
+  expect((await studio.diag()).sel).toEqual([CAP]);
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  expect(await at(studio)).toEqual([[CAP], 2, 3]);
+  // Only the first time: whoever let go of it means to pick something else.
+  await studio.press('Escape');
+  await studio.press('e');
+  await studio.press('e');
+  expect(await at(studio)).toEqual([[], 2, 3]);
+});
+
+test('the editor stays open when an edit of the pieces is undone under it', async ({ studio }) => {
+  await studio.open({ project: stair() });
+  await studio.clickWorld(8, 0, 8);
+  await studio.until((d) => d.pieces === 5, 'a brick to be placed');
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  await studio.press('ArrowRight');
+  const { steps } = await studio.diag();
+  await studio.press('ControlOrMeta+Z');
+  const d = await studio.diag();
+  expect(d.pieces).toBe(4);
+  expect(d.stepsView.edit).toBe(true);
+  expect(d.steps.i).toBeLessThanOrEqual(steps.i);
+  await studio.press('ArrowRight');
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).steps).toEqual({ i: 2, n: 3 });
+});
+
+test('Auto goes back to the automatic order at once when there is only an order to lose', async ({ studio }) => {
+  await edit(studio, [{ ids: [RIGHT] }, { ids: [LEFT] }, { ids: [MIDDLE, CAP] }], 1);
+  await studio.click('steps:auto');
+  let d = await studio.diag();
+  expect(d.project).toEqual(stair());
+  expect(d.stepsView.edit).toBe(true);
+  expect(d.undoLabel).toBe('Automatic steps');
+  await studio.click('undo');
+  expect(await stored(studio)).toEqual([[RIGHT], [LEFT], [MIDDLE, CAP]]);
+});
+
+test('Auto says what goes with the order and waits for a yes', async ({ studio, page }) => {
+  const own = [
+    { ids: [RIGHT], note: 'First' },
+    { ids: [LEFT], sub: 'w', note: 'Second' },
+    { attach: 'w', name: 'Wing' },
+    { ids: [MIDDLE, CAP] },
+  ];
+  await edit(studio, own);
+  await studio.click('steps:auto');
+  const dialog = page.locator('dialog.bl-dialog');
+  await expect(dialog).toContainText('2 notes and 1 sub-build');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect((await studio.diag()).project).toEqual(stair(own));
+  expect((await studio.diag()).history.undo).toBe(0);
+
+  await studio.click('steps:auto');
+  await dialog.locator('button.bl-primary').click();
+  await expect(dialog).toHaveCount(0);
+  expect((await studio.diag()).project).toEqual(stair());
+  await studio.press('ControlOrMeta+Z');
+  expect((await studio.diag()).project).toEqual(stair(own));
+});
+
+test('a piece that nothing holds yet is said, and not refused', async ({ studio }) => {
+  await edit(studio, [{ ids: [LEFT, RIGHT] }, { ids: [CAP] }, { ids: [MIDDLE] }]);
+  const words = 'Nothing holds 1 piece here yet';
+  expect(await textShown(studio)).not.toContain(words);
+  await studio.press('ArrowRight');
+  expect(await textShown(studio)).toContain(words);
+  await studio.press(']');
+  expect(await textShown(studio)).not.toContain(words);
+});
+
+test('the palette edits the steps too, and opens the editor first', async ({ studio, page }) => {
+  await studio.open({ project: stair() });
+  await run(studio, 'Edit instruction steps');
+  expect((await studio.diag()).stepsView.edit).toBe(true);
+  await run(studio, 'Move this step or what is picked later');
+  expect(await stored(studio)).toEqual([[MIDDLE], [LEFT, RIGHT], [CAP]]);
+  await run(studio, 'Join this step with the one before');
+  expect(await stored(studio)).toEqual([[MIDDLE, LEFT, RIGHT], [CAP]]);
+  await pick(studio, RIGHT);
+  await run(studio, 'Put picked pieces in a new step');
+  expect(await stored(studio)).toEqual([[MIDDLE, LEFT], [RIGHT], [CAP]]);
+
+  await run(studio, 'Move picked pieces to a step');
+  const dialog = page.locator('dialog.bl-dialog');
+  await dialog.locator('input').fill('9');
+  await page.keyboard.press('Enter');
+  await expect(dialog.locator('[role=alert]')).toHaveText('There is no step 9');
+  await dialog.locator('input').fill('3');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  expect(await stored(studio)).toEqual([
+    [MIDDLE, LEFT],
+    [CAP, RIGHT],
+  ]);
+  await run(studio, 'Reset steps to the automatic order');
+  expect((await studio.diag()).project).toEqual(stair());
+  await expect(palette(page)).toHaveCount(0);
+});
+
+test('from outside Steps a command about a step only opens the editor', async ({ studio }) => {
+  await studio.open({ project: stair() });
+  await run(studio, 'Move this step or what is picked later');
+  const d = await studio.diag();
+  expect(d.stepsView.edit).toBe(true);
+  expect(d.history.undo).toBe(0);
+  expect(d.toast).toMatch(/Go to a step/);
+});
+
+test('an edit of the assistant while the editor is open is not taken back by the next one', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await edit(studio);
+  await call(studio, 'edit_brick_steps', { op: 'split', ids: [CAP], before: 1 });
+  expect(await at(studio)).toEqual([[], 1, 3]);
+  await pick(studio, RIGHT);
+  await studio.press(']');
+  expect(await stored(studio)).toEqual([[CAP], [LEFT], [MIDDLE, RIGHT]]);
+});
+
+test('steps from a newer studio cannot be edited, and the words say so', async ({ studio }) => {
+  await studio.open({ project: { ...stair(), instructions: 'by hand' } });
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  const d = await studio.diag();
+  expect(d.stepsView.edit).toBe(false);
+  expect(d.toast).toBeTruthy();
+  expect(d.project.instructions).toBe('by hand');
+});

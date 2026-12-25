@@ -9,7 +9,8 @@ import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { clip, solid, room, clearSpot } from './primitives.js';
-import { cardPages, stepsBox, stepsStrip } from './steps.js';
+import { colourName } from '../bom.js';
+import { cardPages, pickedOf, stepsBox, stepsStrip } from './steps.js';
 import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, selectionTools } from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
@@ -17,6 +18,7 @@ export function hint() {
     slot = this.hover?.startsWith('slot:') ? SLOTS.find((x) => 'slot:' + x.id === this.hover) : null,
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id);
   if (s.drag?.note) return s.drag.note;
+  if (s.steps?.edit) return 'Click pieces to pick them  ·  [ and ] move them a step  ·  Esc stops editing';
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
   if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
@@ -229,7 +231,7 @@ export function measurePanel(touch) {
 }
 // Instruction playback: where you are, what this step needs, and forward and back.
 export function stepsBar(touch) {
-  const { list, i, page } = this.s.steps,
+  const { list, i, page, pick, edit } = this.s.steps,
     step = list[i],
     box = stepsBox(this),
     { x, y, w: pw } = box;
@@ -248,7 +250,11 @@ export function stepsBar(touch) {
     });
   const count = `Step ${i + 1} of ${list.length}`,
     // The step in which a sub-build joins the build adds no pieces to pick, only the sub-build.
-    size = step.attach ? clip(this, `Add ${step.name}`, touch ? 120 : 104, 12) : plural(step.ids.length, 'piece');
+    size = pick.length
+      ? `${pick.length} picked`
+      : step.attach
+        ? clip(this, `Add ${step.name}`, touch ? 120 : 104, 12)
+        : plural(step.ids.length, 'piece');
   // The parts that fit, and how many more there are. On a touch screen they start right after the words.
   const words = Math.ceil(Math.max(this.textWidth(count, 14, 700), this.textWidth(size, 12))),
     start = touch ? x + 66 + words + 8 : x + 174,
@@ -265,9 +271,14 @@ export function stepsBar(touch) {
   step.parts.slice(cards.from, cards.to).forEach((p, k) => {
     const px = from + k * 62,
       def = part(p.part);
-    this.rr(px, y + 12, 56, 60, 10, '#22313e', null, { role: 'card' });
+    const { n, on } = pickedOf(this.s, p);
+    this.rr(px, y + 12, 56, 60, 10, '#22313e', on ? C.yellow : null, { role: 'card' });
     this.piece(def, px + 28, y + 22, Math.min(9, 22 / (def.w + def.d)), p.color);
-    this.text(`× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
+    this.text(on ? `${on} of ${n}` : `× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
+    if (edit) {
+      const label = `Pick ${fullName(def)}, ${colourName(p.color, p.finish)}: ${on} of ${n} picked`;
+      this.zones.push({ id: `steps:card:${cards.from + k}`, label, x: px, y: y + 12, w: 56, h: 60 });
+    }
   });
   const more = step.parts.length - cards.to;
   if (more) this.text(`+${more}`, from + (cards.to - cards.from) * 62, y + 42, 14, C.muted, 650);

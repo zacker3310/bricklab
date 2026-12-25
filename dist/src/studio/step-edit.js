@@ -1,9 +1,13 @@
 // Edits of the instruction steps. The strip over the Steps bar, the keys, the command palette and the assistant's tool all
 // come through here, so they do the same things and are refused in the same words.
 import { FOREIGN_STEPS } from '../instructions.js';
-import { besideOrder, editSteps, resolveSteps } from '../step-plan.js';
-import { model } from './stage.js';
-import { stepsNow } from './steps-view.js';
+import { besideOrder, editSteps, resolveSteps, shift, unheld } from '../step-plan.js';
+import { ofKind } from '../steps.js';
+import { askFields } from '../commands.js';
+import { model, state, hud } from './stage.js';
+import { toast } from './feedback.js';
+import { showSelection } from './selection.js';
+import { goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
 // of the step to show then, the label of the undo step, the list as it then is, and for a reset what goes with the order.
@@ -27,4 +31,156 @@ export function stepEdit(op, { dryRun = false, label = null, coalesce = null } =
   if (done.instructions) model.setInstructions(done.instructions, answer.label, coalesce);
   else model.transaction(() => (model.instructions = null), answer.label);
   return answer;
+}
+
+// Does what a control, a key or a command asked for, and then shows the step it ended in. The pieces stay picked, so that
+// the same key takes them on. Presses in a row that go the same way are one undo step, as nudges are.
+function change(op, coalesce = null) {
+  const done = stepEdit(op, { coalesce });
+  if (done.error) toast(done.error);
+  else if (op.op !== 'reset' && state.steps) goStep(done.i);
+  return done;
+}
+
+// Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected, at the step in which
+// the last of that is placed.
+function startEditing() {
+  if (!state.steps) openSteps();
+  const st = state.steps;
+  if (!st) return;
+  if ('instructions' in model.extra) {
+    toast(FOREIGN_STEPS);
+    return;
+  }
+  st.edit = true;
+  st.early = unheld(st.list, model.bricks);
+  if (!st.began && state.tool === 'transform' && state.sel.length) {
+    const sel = new Set(state.sel);
+    st.pick = [...sel];
+    goStep(
+      Math.max(
+        st.i,
+        st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))),
+      ),
+    );
+  }
+  st.began = true;
+}
+function stopEditing() {
+  Object.assign(state.steps, { edit: false, pick: [], early: [] });
+  showSelection();
+}
+function setPick(ids) {
+  state.steps.pick = ids;
+  showSelection();
+  hud.dirty = true;
+}
+// A press on a piece, or on nothing, while the steps are edited. With `add`, as with Shift or a finger, it adds the piece or
+// lets it go, wherever it was placed. A plain click picks that piece alone and goes to the step that places it.
+export function pickStep(id, { add }) {
+  const { pick, list, i } = state.steps;
+  if (!id) {
+    if (!add) setPick([]);
+    return;
+  }
+  if (add) {
+    setPick(pick.includes(id) ? pick.filter((o) => o !== id) : [...pick, id]);
+    return;
+  }
+  const at = list.findIndex((s) => !s.attach && s.ids.includes(id));
+  if (at !== i && !list[i].attach) goStep(at);
+  setPick([id]);
+}
+// A press on a card picks one more piece of that kind, and lets them all go once all of them are picked.
+function pickCard(k) {
+  const { pick, list, i } = state.steps,
+    ids = ofKind(
+      list[i].ids.map((id) => model.piece(id)),
+      list[i].parts[k],
+    ).map((b) => b.id),
+    next = ids.find((id) => !pick.includes(id));
+  setPick(next ? [...pick, next] : pick.filter((id) => !ids.includes(id)));
+}
+
+async function moveTo() {
+  const { pick, list } = state.steps,
+    opOf = (typed) => ({ op: 'move', ids: pick, to: Number(typed) - 1 });
+  if (!pick.length) {
+    toast('Pick pieces first');
+    return;
+  }
+  const typed = await askFields(
+    'Move picked pieces to a step',
+    [{ name: 'step', label: `Step, 1 to ${list.length}`, value: state.steps.i + 1, inputMode: 'numeric' }],
+    ({ step }) =>
+      /^\s*\d+\s*$/.test(step) ? (stepEdit(opOf(step), { dryRun: true }).error ?? null) : 'Type the number of a step',
+    'Move',
+  );
+  if (typed) change(opOf(typed.step));
+}
+// What goes with the order when it is reset, in words.
+function losses({ notes, views, sub_builds: subs, other }) {
+  const some = [
+    [notes, 'note'],
+    [views, 'view'],
+    [subs, 'sub-build'],
+    [other, 'thing this studio cannot read', 'things this studio cannot read'],
+  ].flatMap(([n, one, more = `${one}s`]) => (n ? [`${n} ${n === 1 ? one : more}`] : []));
+  return some.length > 1 ? `${some.slice(0, -1).join(', ')} and ${some.at(-1)}` : (some[0] ?? '');
+}
+async function reset() {
+  const { error, removed } = stepEdit({ op: 'reset' }, { dryRun: true });
+  if (error) {
+    toast(error);
+    return;
+  }
+  const lost = losses(removed);
+  if (lost) {
+    const about = `This removes ${lost} from the steps. Undo brings all of it back.`;
+    if (!(await askFields('Back to automatic steps?', [], undefined, 'Reset', about))) return;
+  }
+  if (!change({ op: 'reset' }).error) toast(lost ? `Automatic steps. Removed ${lost}` : 'Automatic steps', 'undo');
+}
+// What can be done to the step that is showing or to the picked pieces.
+const EDITS = {
+  'shift:-1': () => shiftBy(-1),
+  'shift:1': () => shiftBy(1),
+  split: ({ pick, i }) => change({ op: 'split', ids: pick, before: i + 1 }),
+  join: ({ i }) => change({ op: 'join', step: i }),
+  to: moveTo,
+};
+function shiftBy(way) {
+  const { pick, list, i } = state.steps,
+    op = shift(list, pick, i, way);
+  if (op.error) toast(op.error);
+  else change(op, ['steps', op.op, way, ...(op.ids ?? list[op.step].ids)].join(':'));
+}
+
+// The controls of the editor, its keys and its commands. True when `id` is one of them.
+export function stepAction(id) {
+  if (!id.startsWith('steps:')) return false;
+  const what = id.slice(6),
+    { steps } = state;
+  if (what === 'cards') turnCards();
+  else if (what === 'edit') steps?.edit ? stopEditing() : startEditing();
+  else if (what === 'auto') reset();
+  else if (what.startsWith('card:')) pickCard(+what.slice(5));
+  else if (what in EDITS) {
+    if (!steps?.edit) startEditing();
+    if (!state.steps?.edit) return true;
+    // From outside Steps nobody has seen yet which step it is about.
+    if (!steps && !state.steps.pick.length) toast('Go to a step or pick pieces, then do that again');
+    else EDITS[what](state.steps);
+  } else return false;
+  return true;
+}
+const KEYS = { '[': 'shift:-1', pageup: 'shift:-1', ']': 'shift:1', pagedown: 'shift:1' };
+// The keys of the editor, while Steps is open. True when the key is one of them.
+export function stepKey(key) {
+  const { edit, pick } = state.steps;
+  if (key === 'e') stepAction('steps:edit');
+  else if (edit && KEYS[key]) stepAction(`steps:${KEYS[key]}`);
+  else if (edit && key === 'escape') pick.length ? setPick([]) : stopEditing();
+  else return false;
+  return true;
 }
