@@ -82,3 +82,19 @@ The full phone run found that the wider bubble no longer stood over its ghost on
 
 A real phone or tablet, Safari and Firefox, a pen, a screen reader, a real trackpad. The lasso on a tablet was looked at
 but has no test at that size. Two assistants or tabs editing while a tool waits.
+
+## The review
+
+A fresh reader made 4,800 random edits of the groups and found no build damaged. Mended, with `e2e/edit-press.spec.js`:
+
+- After Tab and then Undo, or an edit by an assistant, the ghost stood at one spot and a click placed the piece at another. The
+  first Tab after an undo did nothing.
+- The lasso and the pivot could be asked for in Steps, where they did nothing. They leave Steps now.
+- Move to counted the copies of a pattern, which stay out of groups, and not the hidden pieces of a group, which go along.
+- The hint says how to reach the controls while Tab goes round the spots.
+- A dialog opened in the middle of a loop did not end it.
+- The agent tool answered a list that is none with an error of the language, and took no notice of a field it does not offer.
+- Where a file gives a group and a pattern one id and one name, the one could be written over the other.
+
+Left as it is: a part that a loop goes round twice is outside, as a test of cad-29 has it.
+Known: a name of nothing but invisible characters is taken. 4,000 groups each inside the next take 2 to 4 s to look through.

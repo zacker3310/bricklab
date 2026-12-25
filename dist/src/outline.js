@@ -102,6 +102,13 @@ export function sharedGroup(doc, about) {
   return shared ? byId.get(shared[0]) : null;
 }
 
+// The ids of every piece in some groups, however deep.
+export function piecesIn({ bricks, assemblies }, groups) {
+  const byId = new Map(assemblies.map((a) => [a.id, a])),
+    whole = new Set(groups);
+  return bricks.filter((b) => lineage(byId, b.assembly).some((id) => whole.has(id))).map((b) => b.id);
+}
+
 const INSIDE_ITSELF = 'A group cannot go inside itself',
   GROUP_GONE = 'That group is gone';
 // Works out new names and places in the tree without touching the build: { assemblies, features, place } with `place` the
@@ -142,15 +149,17 @@ export function arranged({ bricks, assemblies, features = [] }, { rename = [], r
 export function arrange(model, asked, label) {
   const { error, assemblies, features, place } = arranged(model, asked);
   if (error) return error;
-  const old = new Map([...model.assemblies, ...model.features].map((o) => [o.id, o])),
-    // What reads as it did stays the object it was, and the rest is the document's from here on.
-    kept = (o) => {
+  // What reads as it did stays the object it was, and the rest is the document's from here on.
+  const kept = (list, before) => {
+    const old = new Map(before.map((o) => [o.id, o]));
+    return list.map((o) => {
       const was = old.get(o.id);
       return was.name === o.name && was.parent === o.parent ? was : Object.freeze(o);
-    };
+    });
+  };
   model.transaction(() => {
-    model.assemblies = assemblies.map(kept);
-    model.features = features.map(kept);
+    model.assemblies = kept(assemblies, model.assemblies);
+    model.features = kept(features, model.features);
     model.bricks = model.bricks.map((b) => {
       const to = place.get(b.id);
       if (to === undefined || to === (b.assembly ?? null)) return b;

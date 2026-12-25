@@ -33,8 +33,8 @@ function badGroups({ rename = [], regroup = [], add, update, remove }) {
     return 'Renaming and regrouping is an edit of its own. Supply add, update and remove in another.';
   const wrong = foreign(rename, ['id', 'name']) || foreign(regroup, ['pieces', 'groups', 'to']);
   if (wrong) return wrong;
-  const lists = regroup.flatMap((r) => [r?.pieces ?? [], r?.groups ?? []]);
-  if (!lists.every((l) => Array.isArray(l) && l.every((id) => typeof id === 'string')))
+  const lists = regroup.flatMap((r) => [r?.pieces, r?.groups]);
+  if (!lists.every((l) => l === undefined || (Array.isArray(l) && l.every((id) => typeof id === 'string'))))
     return 'Supply pieces and groups as lists of ids';
   return [...rename, ...regroup].every((o) => o && typeof o === 'object') ? null : 'Supply rename and regroup as lists';
 }
@@ -369,6 +369,9 @@ export function registerTools() {
         additionalProperties: false,
       },
       execute: (input) => {
+        const unknown = foreign([input], ['label', 'dry_run', 'add', 'update', 'remove', 'rename', 'regroup']);
+        if (unknown && !input.dry_run) throw Error(unknown);
+        if (unknown) return { ok: false, refused: unknown };
         if (input?.rename !== undefined || input?.regroup !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
             bad = badGroups(input) || arranged(model, input).error || null;

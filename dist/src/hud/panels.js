@@ -41,7 +41,7 @@ export function hint() {
   if (s.sticky) return `${stickyLabel(s.sticky)} each piece you click  ·  Esc stops`;
   return s.tool === 'build'
     ? s.snapWhy
-      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next' : 'Alt places without snapping'}`
+      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}`
       : 'Click to place  ·  Right-click a piece for actions  ·  R to rotate'
     : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
 }

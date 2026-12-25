@@ -68,6 +68,8 @@ export function endLasso(e) {
   const { path, add } = state.lasso;
   path.push({ x: e.clientX, y: e.clientY });
   dropLasso();
+  // A dialog has come in front of what was being drawn round.
+  if (state.modal) return;
   if (path.every((p) => Math.hypot(p.x - path[0].x, p.y - path[0].y) < TAP)) return;
   const inside = lassoPick(middlesOnScreen(), thin(path));
   // What can be done with them is shown where the View panel stands.

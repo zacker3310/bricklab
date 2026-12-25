@@ -280,3 +280,23 @@ test('only the rows in sight are drawn, however long the list is', () => {
   // A list that is not a whole number of rows high still scrolls to the foot of its last row.
   assert.deepEqual(listWindow({ rows: 10, high: 100, row: 48, at: 99 }).at, 10 - 100 / 48);
 });
+
+test('a pattern with the id of a group stays a pattern, and the group a group, when a piece moves', () => {
+  const m = new Model();
+  m.replace({
+    format: 'bricklab',
+    version: 2,
+    name: 'Twins',
+    bricks: ['post', 'other'].map((id, i) => ({
+      ...{ id, part: 'b11', x: 0, y: 0, z: 4 * i, r: 0 },
+      ...{ color: '#f4c747', assembly: 'same' },
+    })),
+    assemblies: [{ id: 'same', name: 'Same' }],
+    features: [{ id: 'same', name: 'Same', sources: ['post'], count: '1', x: '2', y: '0', z: '0' }],
+  });
+  const [group] = m.assemblies,
+    [pattern] = m.features;
+  assert.equal(arrange(m, { regroup: [{ pieces: ['post'], to: null }] }, 'Out'), null);
+  assert.equal(m.assemblies[0], group);
+  assert.equal(m.features[0], pattern);
+});

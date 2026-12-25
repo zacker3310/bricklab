@@ -69,6 +69,12 @@ test('the list of groups and the View panel take each other’s place', async ({
   await studio.tap('edit:tree');
   d = await viewWhen(studio, (now) => now.tree, 'the list of groups to open again');
   expect(has(d, 'viewpanel:close')).toBe(false);
+  // Asked for from the keyboard of a tablet, while the View panel is open.
+  await studio.tap('sheet:handle');
+  await studio.tap('view');
+  await studio.press('g');
+  d = await viewWhen(studio, (now) => now.tree, 'the list of groups over the View panel');
+  expect(has(d, 'viewpanel:close')).toBe(false);
 });
 
 test('Edit tools open the groups, and a tapped group is selected, moved and ungrouped', async ({ studio }) => {
