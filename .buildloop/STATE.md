@@ -32,6 +32,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #23             | `e2d3f90`                               | cad-40, cad-54, cad-55, cad-56: steps, moulds, shapes and the catalog as functions, not wired in              | 0.12.18 |
 | #24             | `53e8255`                               | cad-23: the touch layouts, 44 px, messages off the controls, Show all, typed position                         | 0.12.19 |
 | #25             | `6d209de`                               | cad-15: the pointer asks a grid; the agent tools refuse fields they do not offer                              | 0.12.20 |
+| #26             | `b1cbc44`                               | cad-31: with gravity on, an edit asks only what stood on it                                                   | 0.12.21 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -41,7 +42,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (06:30 on 2026-12-25)
+## In flight (06:35 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -49,8 +50,7 @@ git and exist only on this disk.
 
 **Landing, in this order** (each stacked on the one before, built, reviewed and tested here)
 
-1. **cad-31** (0.12.21), branch `cad-31-land`: with gravity on, an edit asks only what stood on it.
-2. **cad-17** (0.12.22), branch `cad-17-land`: the studio keeps its builds in the library.
+1. **cad-17** (0.12.22), branch `cad-17-land`: the studio keeps its builds in the library.
 
 **Lanes running** (agents of this session, on top of `cad-17-land`)
 
