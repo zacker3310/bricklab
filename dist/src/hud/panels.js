@@ -1,0 +1,303 @@
+// The panels that go with a tool or a selection: the hint line, the inspector and the transform bar that stands in for
+// it on touch screens, the Measure panel, instruction playback, and the Design panel that the Design dialog shows.
+// `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
+// HUD.prototype, so `this` is the HUD.
+import { part, fullName } from '../model.js';
+import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
+import { boxOf, measure, STUD_MM, PLATE_MM } from '../cad.js';
+import { resolve, patternCopies } from '../params.js';
+import { mm, C } from './theme.js';
+// The line above the toolbar says what a click will do right now.
+export function hint() {
+  const s = this.s,
+    slot = this.hover?.startsWith('slot:') ? SLOTS.find((x) => 'slot:' + x.id === this.hover) : null,
+    b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id);
+  if (s.drag?.note) return s.drag.note;
+  if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
+  if (s.tool === 'measure')
+    return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
+  if (s.tool === 'transform' && !s.wheel)
+    return s.sel.length
+      ? 'Drag a handle  ·  Arrows nudge  ·  Click a value to type  ·  Shift-drag a box  ·  ⌘K commands'
+      : 'Click pieces to select  ·  Shift or ⌘ adds  ·  Shift-drag a box';
+  if (s.carry)
+    return s.snapWhy
+      ? `${s.snapWhy}  ·  R to turn  ·  Esc puts it back`
+      : 'Click where it should go  ·  R to turn  ·  Esc puts it back';
+  if (slot && b) {
+    const why = blockedSlots(s.model, b)[slot.id];
+    if (why) return `${slot.label}: ${why}`;
+  }
+  if (s.wheel)
+    return s.wheel.ring
+      ? 'Pick a colour  ·  Shift paints every piece you click next'
+      : 'Pick an action  ·  Shift keeps it going  ·  Esc closes';
+  if (s.sticky) return `${stickyLabel(s.sticky)} each piece you click  ·  Esc stops`;
+  return s.tool === 'build'
+    ? s.snapWhy
+      ? `${s.snapWhy}  ·  Alt places without snapping`
+      : 'Click to place  ·  Right-click a piece for actions  ·  R to rotate'
+    : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
+}
+export function selected() {
+  const s = this.s;
+  return s.sel.map((id) => s.model.bricks.find((b) => b.id === id)).filter(Boolean);
+}
+// The precision panel for a selection on the desktop: what's selected, its exact position, and what you can do to it.
+export function inspector() {
+  const s = this.s,
+    list = this.selected();
+  if (!list.length) return;
+  const box = boxOf(list),
+    w = this.w,
+    pw = 212,
+    x = w - pw - 72,
+    top = 90,
+    one = list.length === 1,
+    title = one ? fullName(part(list[0].part)) : `${list.length} pieces`,
+    sx = box.x2 - box.x,
+    sz = box.z2 - box.z,
+    sy = box.y2 - box.y,
+    rh = 34,
+    bw = (pw - 24 - 8) / 3,
+    root = s.model.rootOf(list[0]),
+    grouped = !!root && list.every((b) => s.model.rootOf(b)?.id === root.id);
+  const rows = 5,
+    ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
+  this.rr(x, top, pw, ph, 16, '#172330f2');
+  this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
+  const size = `${sx} × ${sz} studs, ${sy} plates`;
+  this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
+  let y = top + 56;
+  [
+    ['x', 'X', box.x, 'studs'],
+    ['y', 'Y', box.y, 'plates'],
+    ['z', 'Z', box.z, 'studs'],
+  ].forEach(([a, label, v, unit]) => {
+    this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
+    this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down one` });
+    this.field(
+      'field:' + a,
+      v,
+      x + 30 + rh + 4,
+      y,
+      pw - 30 - 14 - 2 * rh - 8,
+      rh,
+      `${label} position in ${unit}. Click to type.`,
+    );
+    this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up one` });
+    y += rh + 4;
+  });
+  const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
+  this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
+  y += 22;
+  const grid = [
+    [
+      ['xf:rotate', 'Turn'],
+      ['xf:mirror:x', 'Flip X'],
+      ['xf:mirror:z', 'Flip Z'],
+    ],
+    [
+      ['xf:dup', 'Copy'],
+      ['xf:mirrorcopy:x', 'Twin X'],
+      ['xf:mirrorcopy:z', 'Twin Z'],
+    ],
+    [
+      ['xf:array', 'Array…'],
+      [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
+      ['xf:delete', 'Delete'],
+    ],
+    [
+      ['xf:all', 'All'],
+      ['xf:invert', 'Invert'],
+      ['xf:connected', 'Linked'],
+    ],
+    [
+      ['xf:samepart', 'Same part'],
+      ['xf:samecolor', 'Same colour'],
+      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
+    ],
+  ];
+  for (const row of grid) {
+    row.forEach(([id, label], i) => this.button(id, label, x + 12 + i * (bw + 4), y, bw, 30, { small: true }));
+    y += 34;
+  }
+}
+// The same actions at finger size, sitting above the dock (or beside the rail).
+export function transformBar() {
+  const s = this.s,
+    w = this.w,
+    land = this.mode === 'landscape',
+    left = land ? this.safe.l + 90 : 8,
+    right = land ? this.safe.r + 8 : 8,
+    room = w - left - right - 16,
+    nudges = [
+      ['x', -1, 'X−'],
+      ['x', 1, 'X+'],
+      ['y', -1, 'Y−'],
+      ['y', 1, 'Y+'],
+      ['z', -1, 'Z−'],
+      ['z', 1, 'Z+'],
+    ],
+    acts = [
+      ['xf:dup', 'Copy'],
+      ['xf:mirrorcopy:x', 'Twin'],
+      ['xf:array', 'Array'],
+      ['xf:all', 'All'],
+      ['xf:delete', 'Delete'],
+      ['xf:clear', `Done ${s.sel.length}`],
+    ],
+    one = room >= 660,
+    per = one ? 12 : 6,
+    bw = (room - (per - 1) * 4) / per,
+    height = one ? 58 : 112,
+    y0 = this.dockY - height - (land ? 4 : 6) + 6;
+  this.rr(left, y0 - 6, w - left - right, height, 16, '#172330f5', null);
+  nudges.forEach(([a, d, label], i) =>
+    this.button(`xf:nudge:${a}:${d}`, label, left + 8 + i * (bw + 4), y0, bw, 46, {
+      aria: `Move ${a.toUpperCase()} by ${d}`,
+    }),
+  );
+  acts.forEach(([id, label], i) =>
+    this.button(id, label, left + 8 + (one ? i + 6 : i) * (bw + 4), one ? y0 : y0 + 52, bw, 46, {
+      small: true,
+      active: id === 'xf:clear',
+    }),
+  );
+}
+// What two picked pieces measure, in lattice units and nominal millimetres.
+export function measurePanel(touch) {
+  const s = this.s,
+    [a, b] = s.measure.map((id) => s.model.bricks.find((o) => o.id === id));
+  if (!a || !b) return;
+  const m = measure(a, b),
+    pw = touch ? Math.min(this.w - 16, 300) : 250,
+    x = touch ? (this.w - pw) / 2 : this.w - pw - 72,
+    y = touch ? this.toastY : 90;
+  this.rr(x, y, pw, 136, 16, '#172330f2');
+  this.text('MEASURE', x + 14, y + 20, 11, C.muted, 700);
+  this.text(`Clear gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
+  const axes = `X ${m.gap.x} studs · Y ${m.gap.y} plates · Z ${m.gap.z} studs`;
+  this.text(axes, x + 14, y + 68, this.fit(axes, pw - 28, 12, 400), C.muted);
+  this.text(
+    m.touching ? 'Touching or overlapping in every axis' : `Centres ${mm(m.mm.centre)} apart`,
+    x + 14,
+    y + 90,
+    12,
+    C.muted,
+  );
+  this.text(
+    'Nominal: 8 mm a stud, 3.2 mm a plate',
+    x + 14,
+    y + 112,
+    this.fit('Nominal: 8 mm a stud, 3.2 mm a plate', pw - 28, 11, 400),
+    C.muted,
+  );
+}
+// Instruction playback: where you are, what this step needs, and forward and back.
+export function stepsBar(touch) {
+  const s = this.s,
+    { list, i } = s.steps,
+    step = list[i],
+    w = this.w,
+    h = this.h,
+    land = this.mode === 'landscape',
+    left = land ? this.safe.l + 90 : 8,
+    room0 = w - left - (land ? this.safe.r + 8 : 8),
+    pw = Math.min(room0, 560),
+    x = left + (room0 - pw) / 2,
+    y = touch ? (land ? h - this.safe.b - 92 : this.dockY - 96) : h - 236;
+  this.rr(x, y, pw, 84, 18, '#172330f7', null);
+  const bw = 46;
+  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous step' });
+  this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
+    disabled: i === list.length - 1,
+    aria: 'Next step',
+  });
+  this.button('steps:close', 'Done', x + pw - 10 - 54, y + 19, 54, 46, { small: true, aria: 'Leave instructions' });
+  if (!touch)
+    this.button('steps:print', 'Print', x + pw - 10 - 54 - bw - 58, y + 19, 50, 46, {
+      small: true,
+      aria: 'Print these instructions',
+    });
+  this.text(`Step ${i + 1} of ${list.length}`, x + 66, y + 26, 14, C.text, 700);
+  this.text(`${step.ids.length} piece${step.ids.length === 1 ? '' : 's'}`, x + 66, y + 46, 12, C.muted);
+  const room = touch ? x + pw - 10 - bw - 58 - 8 : x + pw - 10 - 54 - bw - 58 - 8;
+  let px = x + 174;
+  for (const p of step.parts) {
+    if (px + 64 > room) break;
+    const def = part(p.part);
+    this.rr(px, y + 12, 56, 60, 10, '#22313e', null, { role: 'card' });
+    this.piece(def, px + 28, y + 22, Math.min(9, 22 / (def.w + def.d)), p.color);
+    this.text(`× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
+    px += 62;
+  }
+}
+// Parameters with their worked-out values, then the patterns built from them in the order they were made.
+export function designPanel(x, y, mw, mh) {
+  const s = this.s,
+    m = s.model,
+    { values, errors } = resolve(m.parameters),
+    small = this.w < 500,
+    rows = m.parameters,
+    rh = 44,
+    top = y + 74,
+    room = mh - 84 - 40 - 30 - 38,
+    perP = Math.max(2, Math.min(rows.length || 1, Math.floor((room * 0.5) / rh))),
+    perF = Math.max(1, Math.floor((room - perP * rh) / rh)),
+    pages = Math.max(1, Math.ceil(Math.max(rows.length / perP, m.features.length / perF))),
+    page = Math.min(s.page, pages - 1);
+  this.text('PARAMETERS', x + 24, top, 11, C.muted, 700);
+  let yy = top + 14;
+  if (!rows.length)
+    this.text(
+      'Name a number, like gap = 2, and patterns can use it.',
+      x + 24,
+      yy + 18,
+      this.fit('Name a number, like gap = 2, and patterns can use it.', mw - 48, 13, 400),
+      C.muted,
+    );
+  rows.slice(page * perP, page * perP + perP).forEach((p, k) => {
+    const i = page * perP + k,
+      err = errors[p.name],
+      name = p.name + (p.unit ? ` (${p.unit})` : ''),
+      ex = x + 24 + (small ? 96 : 170),
+      ew = small ? 92 : 150;
+    this.text(name, x + 24, yy + 18, this.fit(name, small ? 90 : 160, 14, 650), C.text, 650);
+    this.field('param:edit:' + i, p.expr, ex, yy, ew, 36, `Expression for ${p.name}. Click to type.`);
+    const shown = err ? err : `= ${+values[p.name].toFixed(4)}`,
+      vw = x + mw - 24 - 44 - 8 - (ex + ew + 10);
+    this.text(shown, ex + ew + 10, yy + 18, this.fit(shown, vw, err ? 12 : 14, 500), err ? '#ff9a8f' : C.text, 500);
+    this.button('param:remove:' + i, '×', x + mw - 24 - 44, yy, 44, 36, { aria: `Remove ${p.name}` });
+    yy += rh;
+  });
+  this.button('param:add', 'Add parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
+  yy += rows.length ? 46 : 82;
+  this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
+  yy += 14;
+  if (!m.features.length)
+    this.text(
+      'Array with Keep linked makes one. Copies follow their source.',
+      x + 24,
+      yy + 18,
+      this.fit('Array with Keep linked makes one. Copies follow their source.', mw - 48, 13, 400),
+      C.muted,
+    );
+  m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {
+    const i = page * perF + k,
+      sources = f.sources.map((id) => m.bricks.find((b) => b.id === id)).filter(Boolean),
+      { copies, error } = patternCopies(f, sources, values),
+      head = `${i + 1}. ${f.name}`,
+      sub = error || `${copies.length + sources.length} pieces · ${f.count} × (${f.x}, ${f.y}, ${f.z})`;
+    this.rr(x + 20, yy, mw - 40, rh - 4, 10, '#253644', null, { role: 'card' });
+    this.text(head, x + 32, yy + 13, this.fit(head, mw - 240, 13, 650), C.text, 650);
+    this.text(sub, x + 32, yy + 29, this.fit(sub, mw - 240, 11, 400), error ? '#ff9a8f' : C.muted);
+    this.button('pattern:edit:' + i, 'Edit', x + mw - 186, yy + 3, 70, 34, { small: true, aria: `Edit ${f.name}` });
+    this.button('pattern:dissolve:' + i, 'Dissolve', x + mw - 112, yy + 3, 84, 34, {
+      small: true,
+      aria: `Dissolve ${f.name}, keeping its pieces`,
+    });
+    yy += rh;
+  });
+  if (pages > 1) this.pager(x, y, mw, mh, page, pages);
+}

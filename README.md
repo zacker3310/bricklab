@@ -55,7 +55,8 @@ npm run test:e2e
 - `dist/src/check.js`, `dist/src/bom.js`, `dist/src/steps.js`: build diagnostics, the parts list and support-ordered instruction steps.
 - `dist/src/commands.js`: the command palette and the HTML number inputs.
 - `dist/src/scene.js`: WebGPU renderer with Three.js automatic WebGL 2 fallback (and a report to `main.js` when WebGPU fails mid-session), geometry caches, instanced part batches, lighting, camera, raycasting and placement feedback.
-- `dist/src/hud.js`: responsive layout for the tools, piece catalog, colour palette and dialogs, plus hit zones, hover, press and keyboard focus. It produces a display list and draws nothing itself.
+- `dist/src/hud.js`: the HUD: which layout a window gets, hit zones, hover, press and keyboard focus. It produces a display list and draws nothing itself.
+- `dist/src/hud/`: what the HUD lays out, as methods it attaches to itself (8 modules): `desktop.js` and `phone.js` are the layouts; `panels.js` holds the hint line, the inspector, Measure, instruction playback and Design; `dialogs.js` the dialogs and Settings; `piece-wheel.js` the wheel; `primitives.js` the tiles, text, buttons and fields everything is made of; `theme.js` the colours and sizes; `safe-area.js` the notch and home-bar insets.
 - `dist/src/studio-ui.js`: builds that display list out of the same plastic as the bricks, in a second 3D scene drawn over the build. Panels and buttons are moulded tiles, labels and icons are printed decals, catalog pieces use the real part geometry and colour swatches are round plates, all under one light.
 - `dist/src/wheel.js`: the piece wheel's eight slots and their order, which slot a pointer or flick points at, the change each quick action makes, why an action is blocked right now (asked of the model), and where the wheel sits on screen.
 - `dist/src/main.js`: the entry. It starts the studio one step per line, and the order of the lines is the behaviour.

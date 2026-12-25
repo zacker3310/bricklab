@@ -14,13 +14,63 @@ Last updated: 2026-12-24
 - **cad-7, slice 0 part 2: format and lint, 0.12.1.** PR #3, squash `0f6089d`, merged 17:48. Prettier, ESLint with
   four rules, `tools/moved.mjs`, a `lint` job the gate waits for, sixteen browser shards (slowest 13.7 minutes; ten
   took 23.5). Production serves all 31 files of 0.12.1; smoke passed.
+- **cad-9, 0.12.2: `hud.js` split into eight modules under `hud/`** (PR #6, `d5e7a15`, 19:14). Live, all 39 files served,
+  production smoke test green on desktop. Its reviewer was cut off while cleaning up, after finishing the comparison:
+  no difference caused by the split in over 4,000 comparison points on desktop, both phones, WebGL and WebGPU.
 
 ## In flight
-State at 18:10 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
+State at 19:35 on 2026-12-24. Workflow scripts are kept in `.claude/cad6/lanes/` (untracked, survives a reboot); each
 workflow resumes with its run id. The main checkout sits on a local branch `integrator` (main plus this file's
 latest text); each landing branch takes this file from it when its pull request is opened.
 
-- **cad-6 follow-ups** (tests and docs only, numbered cad-6b onward). Each branch was cut before the format, so run
+- **19:00: the Fable usage limit (until 31 December) cut off all fourteen lanes. The session is on Opus now.** Nothing
+  was lost: every branch held its work. Lanes are carried on by scripts named `<lane>-resume.js` beside the first ones,
+  whose cut-off agent is told what exists. Run ids below that differ from these are dead. Running since 19:20:
+  `wf_f5f95730-416` (`main.js` split, third reviewer), `wf_84fa1676-54d` (cad-6b), `wf_f8ad2735-5ac` (cad-13),
+  `wf_487df003-f66` (cad-11), `wf_ee587de1-5ac` (cad-10), `wf_86ddf73d-d3c` (cad-14, reviewer), `wf_2334c3e4-6f9`
+  (cad-12, reviewer). Waiting for a slot, in this order: lane B (perf harness: its branch looks finished at `335d228`,
+  integrator to check), cad-26, lane C, cad-25, designs 2-interface (nearly whole), 7 (written, no attack), 6 (attack
+  only), 4, 9 and 5 (nothing written).
+- **PR #4: cad-8, the `main.js` split** (branch `cad-8-split-main` on GitHub, local `cad-8-land`). cad-9 merged first,
+  so it took main in and is 0.12.3. Waits for the reviewer above: the first two were cut off, the second after the
+  static half (`<scratchpad>/review-cad-8/NOTES.txt`). It carries the move checker's fix for a dropped `await`.
+- The first two resolved questions of slice 6 stand as provisional rulings until its attack: all fifteen
+  recommendations of `.claude/design/slice-6.md` accepted; the View button opens the panel, and the old test's three
+  camera positions are asserted through the panel's named views.
+- cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
+  date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
+  answers has no watchdog (documented, accepted).
+- cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
+  baseline can always be taken from a worktree at `86ab255`.
+- **cad-6b: browser shards filled by measured time** (tests and CI only). Playwright fills shards by the number of
+  tests; on main's last run one shard took 820 s and five about 125, while the tests add up to 81 minutes, which is
+  four minutes each over twenty machines. Worktree `cad-6b-shards`, spec `9b5033d`, workflow `wf_afb1e2e0-369`
+  (author, fresh reviewer who tries to lose a test silently, fixer): `tools/shards.mjs` plans twenty lists from
+  `e2e/durations.json`, each job runs its list with `--test-list` and then checks that exactly the planned tests
+  ran. Lands as soon as it returns: every later merge waits five minutes instead of fourteen.
+- **PR #5 is a throwaway** (`trial/slice-1`, worktree `rehearse`): both splits with cad-10, cad-11, cad-13 and
+  cad-14 as they stood at 18:17, before their reviews, cherry-picked in that order without one conflict. On it: 318
+  of 318 unit tests, lint clean. Its CI run says early what the four performance branches break together in a
+  browser. Close it unmerged when they have landed one by one. RESULT at 18:32 (run 51685031217): every browser
+  test passed except one of cad-10's own, `e2e/render-cost.spec.js:84` "turning the camera around 2,000 pieces sends
+  none of them again", which ran into the 180 s limit: sixty orbit frames of 2,000 pieces drawn in software are too
+  many for a CI machine. To put right on the cad-10 branch before its pull request (fewer frames on CI; the
+  assertion, no piece's bytes sent in any frame, stays as it is). The new pictures of cad-10 matched on Linux, and
+  cad-14's worker tests passed.
+- **cad-26: slice 3 step A, the identity harness** (tests and docs only). Worktree `cad-26-identity`, cut from
+  `trial/slice-1`, spec `26cced5`, workflow `wf_c8a25464-523` (author, a fresh reviewer who tries to change an
+  existing part's behaviour without the harness noticing, fixer). Its first commit holds the half-stud decision in
+  `docs/ENGINEERING.md` and the slice 3 design, red team report and rulings under `.buildloop/design/`. When slice
+  1 has merged: `git rebase --onto origin/main <trial tip> cad-26-identity`, then `node tools/oracle.mjs cut` so
+  the oracle is main's own modules, then PR. Step B (the engine reads shapes) starts on top of it when cad-11 is
+  through its review, because step B owns `model.js` next.
+- **Designs for the library interface with versions and share links, for slice 4 and for slice 9** (no code):
+  workflow `wf_dbc078ba-9f5`, launched 18:14; output `.claude/design/slice-2-interface.md`, `slice-4.md`,
+  `slice-9.md`, each with an `-attack.md`. The library core's author reported (18:18) that the store cannot
+  delete without the trash, and that a full device refuses a move to the trash: the interface needs a "delete for
+  good" that confirms. Also that two tabs can adopt the same old-key text at the same first start: cad-17 wraps
+  library calls in a Web Lock where the browser has one.
+- **cad-6 follow-ups** (tests and docs only, after cad-6b). Each branch was cut before the format, so run
   `npm run format` when taking it:
   1. `cad-6/fix-perf-visual`: lane B `wf_ce22d2e3-40e`, the fixer of the perf harness and the pictures is running
      (the review is `.claude/cad6/review-perf-visual.json`: 18 of 47 planted mistakes survived). When it returns:
@@ -40,7 +90,10 @@ latest text); each landing branch takes this file from it when its pull request 
   rebase --onto origin/main fd61cd2`. On the copy: main's move checker run against main's own file,
   `<scratchpad>/integ/split-docs.py <worktree> main|hud` (the module map in the README and ENGINEERING),
   `<scratchpad>/integ/shell.py <worktree> <version>` (the `sw.js` list and the three version fields), this file,
-  unit tests and `npm run check`, then PR, gate, live, smoke. cad-8 goes first; cad-9 is rebased onto it.
+  unit tests and `npm run check`, then PR, gate, live, smoke. Both are open as pull requests on main at 0.12.2 (#4
+  for cad-8; cad-9 from `cad-9-alt`), so that CI has run for whichever reviewer returns first. The first to merge
+  keeps 0.12.2; the other is then rebased onto the new main, given 0.12.3 with `shell.py` and run through CI again
+  (`cad-9-land` is the hud split already stacked on #4 at 0.12.3, for the case that cad-8 goes first).
   Fresh-reviewer lanes: `wf_f5f95730-416` (`main.js`: the author finished at 17:55, the reviewer is driving old and
   new side by side) and `wf_3e456f09-ca4` (`hud.js`, reviewer running since 17:06). A pull request is opened while
   its reviewer is still at work so CI runs meanwhile; it is NOT merged until the reviewer has returned and what it
@@ -86,10 +139,37 @@ latest text); each landing branch takes this file from it when its pull request 
   layouts and touch targets, cad-24 Design, wording and diagnostics): the lane script is written and syntax-checked,
   `.claude/cad6/lanes/fixes.js`, four authors with separate files, each then a fresh reviewer and a fixer. NOT
   launched: it is cut from main once both splits have landed (`Workflow({ scriptPath, args: { base: '<commit>' } })`),
-  and it needs four browser slots, so start it when the cad-6 review lanes have finished.
-- Still to write for slice 1: picking that asks the cell index for candidates before testing triangles (hover is
-  linear in pieces today; after cad-10, which owns `scene.js`), one scene sync instead of two on undo and on the
-  release of a gizmo drag, then the measured cap, with the import size limit and the harness sizes that go with it.
+  and it needs four browser slots, so it goes in two halves: `args.only: ['phone', 'keys']` first (the phone layouts
+  are what the View panel and the catalog wait for), then `['pointer', 'words']`.
+- **Slice 6 lane** (`.claude/cad6/lanes/slice-6.js`, written, NOT launched): one step per run, `args: { step, cad,
+  base, port }`, steps V1 to V7, S1, S2, E1 and C2 with their owned files from the design's table. C1 (saved views in
+  `model.js`) is not in it: it is a model step and takes the model seat between slice 3's steps B and D. Waits for
+  the design's attack (`attack:slice-6` started 18:48), the rulings written from it, and cad-23.
+- **cad-15** (slice 1: picking asks a grid first, and the profile from 2,000 to 20,000 pieces that the cap is decided
+  from): spec `.claude/design/cad-15-spec.md`, lane `.claude/cad6/lanes/cad-15.js`, both written, NOT launched. It
+  owns `scene.js` after cad-10: cut its worktree `cad-15-picking` from main once cad-10 has merged (or from the
+  reviewed cad-10 branch rebased on main), commit intent, spec and plan, launch with `args: { base }`. `hit()` is held
+  bit for bit to today's function, rebuilt in the page as the oracle. The second scene sync on undo and
+  `computeBoundingSphere()` over a whole batch are in it only if its profile shows them.
+- **cad-16** (slice 1: the measured cap) is the integrator's own small step after cad-15's profile: `LIMIT` in
+  `model.js:5`, the three messages that spell "2,000", `MAX_COPIES` in `params.js:18`, two `maxItems` in
+  `studio/webmcp.js`, the harness sizes, the README and ENGINEERING lines.
+- **cad-27** (slice 3 step B: the engine reads shapes, M2 to M5, no behaviour change): spec
+  `.claude/design/cad-27-spec.md`, lane `.claude/cad6/lanes/cad-27.js`, both written, NOT launched. It owns
+  `model.js` after cad-11: cut `cad-27-shapes` from the cad-26 branch once that is rebased on a main holding cad-11
+  and cad-13. Four groups of commits, each leaving the identity harness green, to land as four pull requests. The
+  scene handing the solver a ray direction (part of M5 in the design) is left to the step that brings the first
+  part with an opening, because `scene.js` has another owner until then.
+- **Slice 3 lane for the steps after B** (`.claude/cad6/lanes/slice-3.js`, written, NOT launched): one step per run,
+  `args: { step, cad, base, port }`, steps C (the mould module: today's geometry moved unchanged, then the family
+  builders against `tests/rows-pending.js`), D (version 3 is read; corners, wedges, inverted slopes, arches, panels),
+  E (the stud rule with the window frame, pane, door leaf and frame, brackets, jumpers at whole positions) and I (what
+  a fall leaves reopens). F, G and H cross into the scene and the interface and get their entries when they are near.
+  Checked for ruling 11: the vendored Three.js loads in plain Node (635 exports, 42 ms), so `tests/looks.test.js` can
+  import it by relative path. The catalog for ten groups (U1) has to land before the wedge rows (M8) do.
+- **Order on `hud/phone.js` and the catalog sheet:** cad-23 (every phone control reaches 44 px, touch layouts on any
+  touch screen) goes first, then the View panel of slice 6, then U1 of slice 3 (the catalog for any number of
+  groups), then the library interface. Their lanes are not launched together.
 
 ## Next
 1. Land cad-8 and cad-9 (one CI round each, about 14 minutes, and each waits for its reviewer), the cad-6
@@ -98,6 +178,10 @@ latest text); each landing branch takes this file from it when its pull request 
 3. Slice 2: cad-12 with cad-17 (the wiring), then the library interface, versions and share links, one PR each.
 4. A fixes PR series for the defects listed below (tests first), once the splits have landed.
 5. Then: 3 geometry masks beside 6 view; 3 parts; 4 beside 5 and 8; 7; 9 on a branch; 10.
+6. Owed by the integrator, small, after cad-6b: a CI workflow started by hand that runs the WHOLE browser suite
+   against production (`BASE_URL`), in the same timed shards. The session ends with "a final full regression against
+   production"; only the smoke test has ever been pointed at a deployed studio, so try it early and learn which
+   tests need the local server.
 
 ## How this session works
 - Branch per PR, squash-merged into `main` by the integrator only. PRs target `zacker3310/bricklab` explicitly; never the
