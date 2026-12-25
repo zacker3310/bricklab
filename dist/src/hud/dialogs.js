@@ -102,16 +102,16 @@ export function modal(type) {
   exchangeDialog(this, type, x, y, mw, mh);
   if (type === 'help') {
     const rows = [
-      ['Place a brick', 'Build tool, then click the plate or a brick'],
+      ['Place a brick', 'Click the plate or a brick · Tab for the next spot'],
       ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-      ['Change tools', 'B build · V select'],
+      ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
       ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick'],
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
       ['Quick views', 'F reset view · T top view · X X-ray · Esc cancel'],
-      ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
+      ['Precise moves', 'W for Move: handles, arrows or typed values · N sets the turning point'],
       ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
       ['Keep your work', 'Autosave is local to this browser and device'],
     ];

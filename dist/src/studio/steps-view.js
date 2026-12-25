@@ -2,11 +2,12 @@
 import { COLORS, part, fullName } from '../model.js';
 import { partsList } from '../bom.js';
 import { buildSteps } from '../steps.js';
+import { armed } from '../wheel.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
-import { closeWheel } from './wheel-actions.js';
+import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 
 // Instruction playback hides what isn't built yet and outlines what this step adds. Editing ends it, since the steps went stale.
@@ -16,6 +17,7 @@ export function openSteps() {
     return;
   }
   closeWheel();
+  if (armed(state.sticky)) stopSticky();
   carry(null);
   setAim(null);
   world.preview(null);

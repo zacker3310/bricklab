@@ -15,17 +15,19 @@ import { addParameter, editParameter, removeParameter, editPattern } from './des
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
 import { COMMANDS } from './command-list.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
-import { setAim, placeAim, adjustAim } from './aim.js';
+import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
+import { editAction } from './edit-actions.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
-export function action(id, { keep = false } = {}) {
+export function action(id, { keep = false, add = false } = {}) {
   if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
   } else if (libraryAction(id));
+  else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
     state.page = 0;
@@ -86,7 +88,14 @@ export function action(id, { keep = false } = {}) {
     session.heightOffset = 0;
     closeWheel();
     stopSticky();
-    if (state.aim) setAim({ ...state.aim, part: state.part, color: state.color, r: state.rotation });
+    if (state.aim)
+      setAim({
+        ...state.aim,
+        part: state.part,
+        color: state.color,
+        r: state.rotation,
+        asked: state.aim.asked && { ...state.aim.asked, r: state.rotation },
+      });
   } else if (id.startsWith('color:')) {
     state.color = id.slice(6);
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
@@ -96,6 +105,8 @@ export function action(id, { keep = false } = {}) {
     closeViewPanel();
     state.tool = id.slice(5);
     state.measure = [];
+    // Build needs the catalog that the hierarchy panel stands in front of.
+    if (state.tool === 'build') state.sheet = false;
     state.snapWhy = '';
     carry(null);
     setAim(null);
@@ -111,6 +122,7 @@ export function action(id, { keep = false } = {}) {
   else if (id.startsWith('aim:')) {
     const how = id.slice(4);
     if (how === 'place') placeAim();
+    else if (how === 'next') nextSpot();
     else if (how === 'cancel') {
       setAim(null);
       if (state.carry) carry(null);

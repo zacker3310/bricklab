@@ -50,6 +50,11 @@ const COMMANDS = [
   ['Isolate selection', ''],
   ['Show all pieces', ''],
   ['Frame selection', ''],
+  ['Pieces and groups', 'G'],
+  ['Select by drawing a loop', 'J'],
+  ['Set or clear the pivot', 'N'],
+  ['Type the pivot…', ''],
+  ['Next spot for the piece in hand', 'Tab'],
   ['Parameters and patterns', ''],
   ['Check the build', ''],
   ['Parts list', ''],
@@ -221,16 +226,16 @@ const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
 // back. The last two are reported rather than held in place here.
 // What Help says, with the shortcuts by the keys of Apple's keyboards or of any other.
 const helpOn = (apple) => [
-  ['Place a brick', 'Build tool, then click the plate or a brick'],
+  ['Place a brick', 'Click the plate or a brick · Tab for the next spot'],
   ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
   ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-  ['Change tools', 'B build · V select'],
+  ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
   ['Act on a piece', expect.stringMatching(/^Click it with Select, or right-click it, for the wheel · 1.8 pick$/)],
   ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
   ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick views', expect.stringMatching(/^F .+ · T top view · X X-ray · Esc cancel$/)],
-  ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
+  ['Precise moves', 'W for Move: handles, arrows or typed values · N sets the turning point'],
   ['Measure and commands', `M measures two pieces · ${apple ? '⌘K' : 'Ctrl+K'} searches every command`],
   ['Keep your work', 'Autosave is local to this browser and device'],
 ];

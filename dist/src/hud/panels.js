@@ -9,6 +9,7 @@ import { resolve, patternCopies } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
+import { editTools, groupInHand, moreOver, MORE_BUTTON } from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const s = this.s,
@@ -16,6 +17,9 @@ export function hint() {
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id);
   if (s.drag?.note) return s.drag.note;
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
+  if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
+  if (s.sticky?.id === 'pivot') return 'Click the point to turn about  ·  Esc stops';
+  if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
   if (s.tool === 'transform' && !s.wheel)
@@ -24,7 +28,7 @@ export function hint() {
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
-    return `${s.snapWhy || 'Click where it should go'}  ·  R to turn  ·  ${esc}`;
+    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}`;
   }
   if (slot && b) {
     const why = blockedSlots(s.model, b)[slot.id];
@@ -37,13 +41,13 @@ export function hint() {
   if (s.sticky) return `${stickyLabel(s.sticky)} each piece you click  ·  Esc stops`;
   return s.tool === 'build'
     ? s.snapWhy
-      ? `${s.snapWhy}  ·  Alt places without snapping`
+      ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}`
       : 'Click to place  ·  Right-click a piece for actions  ·  R to rotate'
     : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
 }
 export function selected() {
   const s = this.s;
-  return s.sel.map((id) => s.model.bricks.find((b) => b.id === id)).filter(Boolean);
+  return s.sel.map((id) => s.model.piece(id)).filter(Boolean);
 }
 // The precision panel for a selection on the desktop: what's selected, its exact position, and what you can do to it.
 export function inspector() {
@@ -62,9 +66,10 @@ export function inspector() {
     sy = box.y2 - box.y,
     rh = 34,
     bw = (pw - 24 - 8) / 3,
-    root = s.model.rootOf(list[0]),
-    grouped = !!root && list.every((b) => s.model.rootOf(b)?.id === root.id);
-  const rows = 5,
+    grouped = !!groupInHand(s),
+    // A low window has no room for the row of the edit tools. Their keys and the command palette are always there.
+    more = this.h >= 680;
+  const rows = more ? 6 : 5,
     ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
@@ -119,9 +124,12 @@ export function inspector() {
       ['xf:samecolor', 'Same colour'],
       [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
     ],
+    ...(more ? [editTools(s)] : []),
   ];
   for (const row of grid) {
-    row.forEach(([id, label], i) => this.button(id, label, x + 12 + i * (bw + 4), y, bw, 30, { small: true }));
+    row.forEach(([id, label, options], i) =>
+      this.button(id, label, x + 12 + i * (bw + 4), y, bw, 30, { small: true, ...options }),
+    );
     y += 34;
   }
 }
@@ -158,22 +166,29 @@ export function transformBar() {
       ['xf:clear', `Done ${s.sel.length}`],
     ],
     one = room >= 660,
-    per = one ? 12 : 6,
-    bw = (room - (per - 1) * 4) / per,
+    // Seven in a row are as wide as a fingertip on all but the narrowest phones. There More stands over the bar.
+    more = one || room >= 7 * 44 + 6 * 3,
+    gap = one || room >= 7 * 44 + 6 * 4 ? 4 : 3,
+    row = (n) => ({ n, bw: (room - (n - 1) * gap) / n }),
+    top = row(one ? 13 : 6),
+    under = one ? top : row(more ? 7 : 6),
     height = one ? 58 : 112,
     y0 = this.dockY - height - (land ? 4 : 6) + 6;
+  if (more) acts.push(['edit:more', 'More', MORE_BUTTON]);
   this.rr(left, y0 - 6, width, height, 16, '#172330f5', null);
   nudges.forEach(([a, d, label], i) =>
-    this.button(`xf:nudge:${a}:${d}`, label, left + 8 + i * (bw + 4), y0, bw, 46, {
+    this.button(`xf:nudge:${a}:${d}`, label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
       aria: `Move ${a.toUpperCase()} by ${d}`,
     }),
   );
-  acts.forEach(([id, label], i) =>
-    this.button(id, label, left + 8 + (one ? i + 6 : i) * (bw + 4), one ? y0 : y0 + 52, bw, 46, {
+  acts.forEach(([id, label, options], i) =>
+    this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,
       active: id === 'xf:clear',
+      ...options,
     }),
   );
+  if (!more) moreOver(this, left + width, y0 - 58);
 }
 // What two picked pieces measure, in lattice units and nominal millimetres. On a touch screen it stands where messages
 // do, beside the controls that are up there and no wider than they leave room for.

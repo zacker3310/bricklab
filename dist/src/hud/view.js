@@ -23,8 +23,15 @@ export const VIEW_BUTTONS = [
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];
 // Whether the panel is on screen: it was opened, and nothing that takes its place is.
-export const viewPanelShown = (s) =>
-  s.view.panel && !s.view.turntable && !s.steps && !s.modal && !s.wheel && !s.sheet && !s.menu;
+// On the desktop the hierarchy panel stands on the other side, and both can be open.
+export const viewPanelShown = (s, touch) =>
+  s.view.panel &&
+  !s.view.turntable &&
+  !s.steps &&
+  !s.modal &&
+  !s.wheel &&
+  (!s.sheet || (s.sheet === 'tree' && !touch)) &&
+  !s.menu;
 
 // Where the panel and `n` buttons go, as { x, y, w, h, cells }. On the desktop it stands where the inspector does. On a
 // touch screen it stands where the Move bar does, above `dockY`, and like that bar no wider than a thumb reaches.

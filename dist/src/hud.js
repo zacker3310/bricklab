@@ -7,6 +7,7 @@ import { desktop } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
+import { editBar, editPill, lassoLine, outlinePanel, treeShown } from './hud/edit.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
@@ -57,8 +58,13 @@ export class HUD {
     if (s.view.turntable) this.turntableBar();
     else if (touch) this.phone();
     else this.desktop();
-    const over = touch && (s.sheet || s.menu);
-    if (s.sticky && !s.modal && !over && !s.view.turntable) stopChip(this, touch);
+    // The hierarchy panel stands in the catalog's place on the desktop and covers nothing there. The move to a group
+    // that is asked for in it has its Stop in the panel.
+    const sheet = s.sheet === 'tree' ? touch && treeShown(s) : s.sheet,
+      over = touch && (sheet || s.menu),
+      chip = s.sticky && !s.view.turntable && !(s.sticky.id === 'regroup' && treeShown(s));
+    if (chip && !s.modal && !over) stopChip(this, touch);
+    if (s.lasso) lassoLine(this);
     if (s.box)
       this.rr(
         Math.min(s.box.x0, s.box.x1),
@@ -70,22 +76,24 @@ export class HUD {
         '#ffffff',
       );
     // Before the bubble of an aimed ghost, which keeps off what is already there.
-    const panel = viewPanelShown(s);
+    const panel = viewPanelShown(s, touch);
     if (panel) this.viewPanel(touch);
-    if (s.aim && !s.wheel && !s.modal && !s.sheet && !s.menu) this.aimBubble();
-    if (!panel && !s.view.turntable && !s.modal && !s.wheel && !s.sheet && !s.menu) {
+    if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
+    if (!panel && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
-      else if (s.tool === 'transform' && s.sel.length) touch ? this.transformBar() : this.inspector();
+      else if (s.tool === 'transform' && touch)
+        s.tools ? editBar(this) : s.sel.length ? this.transformBar() : editPill(this);
+      else if (s.tool === 'transform' && s.sel.length) this.inspector();
       else if (s.tool === 'measure' && s.measure.length === 2) this.measurePanel(touch);
     }
     if (s.wheel && !s.modal) {
-      const b = s.model.bricks.find((b) => b.id === s.wheel.id);
+      const b = s.model.piece(s.wheel.id);
       if (b) this.wheel(b, touch);
     }
     if (touch && !s.modal) {
-      if (s.sheet) this.sheet();
+      if (sheet) s.sheet === 'tree' ? outlinePanel(this, true) : this.sheet();
       else if (s.menu) this.menu();
-      if (s.sticky && over) stopChip(this, touch);
+      if (chip && over) stopChip(this, touch);
     }
     if (s.modal) this.modal(s.modal);
     if (s.toast && performance.now() < s.toastUntil) message(this, touch);
@@ -134,7 +142,7 @@ function stopChip(hud, touch) {
   hud.button('sticky:stop', 'Stop', x + w - 74, y + (h - bh) / 2, 64, bh, { small: true, fill: '#24323f' });
 }
 // Zones that are not controls: what a press lands on beside the catalog or the menu, and the catalog's own panel.
-const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel'];
+const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel', 'tree:panel', 'tree:list'];
 const controls = (zones) => zones.filter((z) => !BACKDROP.includes(z.id));
 // The controls that a press can reach: with the catalog or the menu open, the ones it has laid out.
 const inFront = ({ zones }) =>
