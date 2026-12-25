@@ -1477,7 +1477,7 @@ test('saving: a save that was under way before the mirror was written does not c
   const shared = browser();
   left(shared, build('House', 2));
   const studio = await gated(shared);
-  // Somebody else goes on with the project, so the next save here has to make one of its own.
+  // Somebody else goes on with the project, so the next save here keeps that as a version.
   await shared.library.save(studio.keeper.project, build('House', 5));
   studio.doors.shut();
   edit(studio);
@@ -1490,7 +1490,7 @@ test('saving: a save that was under way before the mirror was written does not c
   // The first edit arrives, and the tab is gone before it hears of that.
   studio.doors.silent = true;
   studio.doors.unlock();
-  await until(async () => (await shared.store.all('projects')).length === 2);
+  await until(async () => (await shared.store.all('versions')).some(({ reason }) => reason === 'elsewhere'));
   studio.doors.close();
   shared.storage.room = 5_000_000;
   const next = await visit(shared);
@@ -2956,6 +2956,11 @@ test('0.12 by turns: with no room beside the mirror its text goes straight to th
 
 // --- Two tabs of this studio ---
 
+// The copies of other tabs that were kept as versions of a project before they were written over, newest first.
+async function elsewhere(shared, id) {
+  const versions = (await shared.library.versions(id)).filter(({ reason }) => reason === 'elsewhere');
+  return Promise.all(versions.map((version) => shared.library.version(version.id)));
+}
 test('two tabs: both save into one project, and the second to do so goes on in a project of its own', async () => {
   const shared = browser();
   left(shared, build('House', 2));
@@ -3016,9 +3021,9 @@ test('two tabs: saving at the same moment, neither writes over the other', async
   edit(one);
   edit(two);
   await Promise.all([one.keeper.flush(), two.keeper.flush()]);
-  const docs = (await projects(shared)).map((project) => text(project.doc)).sort();
-  // The one that came second has the name of a copy by now, on its plate and in its project.
-  assert.deepEqual(docs, [text(one.doc()), text({ ...two.doc(), name: `House${OTHER_TAB}` })].sort());
+  // The one that came second has the project, and the one before it is a version of it.
+  const docs = [...(await projects(shared)), ...(await elsewhere(shared, one.keeper.project))];
+  for (const studio of [one, two]) assert.ok(docs.some(({ doc }) => text(doc) === text(studio.doc())));
 });
 
 test('two tabs: one opens a build that the other is just making a project of, and there is one project', async () => {
@@ -3065,8 +3070,8 @@ test('two tabs: both come to the same text, and the one whose project does not h
   edit(one);
   await one.keeper.flush();
   // The second tab adds a piece and has it saved. Then it takes the piece away again, which nobody saves.
-  const two = await gated(shared);
-  edit(two);
+  const two = await gated(shared),
+    theirs = edit(two);
   await two.keeper.flush();
   two.doors.shut();
   two.model.undo();
@@ -3077,13 +3082,17 @@ test('two tabs: both come to the same text, and the one whose project does not h
     taken = one.doc();
   edit(one);
   await one.keeper.flush();
-  assert.deepEqual((await shared.library.read(project)).doc, taken);
+  // What the project had is kept as a version and written over. The second tab's last word goes beside it.
   assert.deepEqual(
     new Map(await named(shared)),
     new Map([
-      ['House', taken],
-      [`House${OTHER_TAB}`, one.doc()],
+      ['House', one.doc()],
+      [`House${OTHER_TAB}`, { ...taken, name: `House${OTHER_TAB}` }],
     ]),
+  );
+  assert.deepEqual(
+    (await elsewhere(shared, project)).map(({ doc }) => doc),
+    [theirs],
   );
 });
 
@@ -3137,12 +3146,10 @@ test('two tabs: a piece that one takes away does not come back with the next sav
   assert.deepEqual(two.doc(), house);
   edit(one);
   await one.keeper.flush();
+  assert.deepEqual(await named(shared), [['House', one.doc()]]);
   assert.deepEqual(
-    new Map(await named(shared)),
-    new Map([
-      ['House', house],
-      [`House${OTHER_TAB}`, one.doc()],
-    ]),
+    (await elsewhere(shared, one.keeper.project)).map(({ doc }) => doc),
+    [house],
   );
 });
 
@@ -3511,6 +3518,11 @@ test('names: the ending stays whole and is not repeated, and no name is longer t
     await one.keeper.flush();
     edit(two);
     await two.keeper.flush();
+    // They part where both go on without looking.
+    edit(one);
+    await one.keeper.flush();
+    edit(two);
+    await two.keeper.flush();
     edit(two);
     await two.keeper.flush();
     assert.deepEqual(
@@ -3530,6 +3542,10 @@ test('names: Undo does not take back the name a build got when it became a proje
   left(shared, build('House', 2));
   const one = await visit(shared),
     two = await visit(shared);
+  edit(one);
+  await one.keeper.flush();
+  edit(two);
+  await two.keeper.flush();
   edit(one);
   await one.keeper.flush();
   edit(two);
@@ -4276,12 +4292,10 @@ test('coming back to a tab that has work of its own: nothing is replaced, and bo
   const mine = one.doc();
   assert.equal(await one.keeper.lookAgain(), null);
   await one.keeper.flush();
+  assert.deepEqual(await named(shared), [['House', mine]]);
   assert.deepEqual(
-    new Map(await named(shared)),
-    new Map([
-      ['House', other],
-      ['House' + OTHER_TAB, { ...mine, name: 'House' + OTHER_TAB }],
-    ]),
+    (await elsewhere(shared, one.keeper.project)).map(({ doc }) => doc),
+    [other],
   );
 });
 
