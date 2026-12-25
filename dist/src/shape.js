@@ -515,6 +515,14 @@ export function joins(a, o, dir) {
     held = { stud: [], tube: [], pin: [], rail: [] },
     place = ([X, Z, y]) => [(low.X + X) / 2, low.y + y, (low.Z + Z) / 2];
   if (!reach(low, up)) return [];
+  if (boxes(low, up)) {
+    // Every cell the two share, at the height where they meet.
+    if (low.y2 !== up.y) return [];
+    const at = [];
+    for (let X = Math.max(low.X, up.X) + 1; X < Math.min(low.X2, up.X2); X += 2)
+      for (let Z = Math.max(low.Z, up.Z) + 1; Z < Math.min(low.Z2, up.Z2); Z += 2) at.push([X / 2, up.y, Z / 2]);
+    return [edge(low.s.solid ? 'stud' : 'rest', at)];
+  }
   low.s.studs.forEach((p, n) => held[studIn(up, low, n)]?.push(place(p)));
   for (const p of low.s.rails) if (reaches(up.s.grooved, up, low, p)) held.rail.push(place(p));
   const out = Object.entries(held)

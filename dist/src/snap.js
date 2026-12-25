@@ -1,4 +1,4 @@
-import { part, fullName, anchor, neighbours, cell, UNHELD, LOW, HIGH } from './model.js';
+import { part, fullName, anchor, bounds, neighbours, cell, UNHELD, LOW, HIGH, UNIT } from './model.js';
 import { edgesOf } from './connect.js';
 // The snap solver: given where the pointer lands, find where the piece should go and say why. A spot that already works is
 // kept exactly, so snapping never argues with a clear placement. Only a refused spot (or a side-feature piece that could be
@@ -9,15 +9,14 @@ const SLIDE = 2,
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const grips = (edges) => edges.reduce((t, e) => t + (e.type === 'rest' ? 0 : e.count), 0);
 function explain(c, edges, bricks) {
-  const studs = edges.filter((e) => e.type === 'stud'),
+  const studs = edges.filter((e) => e.type !== 'rest' && e.type !== 'side'),
+    onto = new Set(studs.map((e) => e.id)).size,
     sides = edges.filter((e) => e.type === 'side'),
     out = [];
   if (studs.length) {
     const n = studs.reduce((t, e) => t + e.count, 0),
       first = bricks.find((b) => b.id === studs[0].id);
-    out.push(
-      `Locks ${plural(n, 'stud')} onto ${studs.length > 1 ? plural(studs.length, 'piece') : fullName(part(first.part))}`,
-    );
+    out.push(`Locks ${plural(n, 'stud')} onto ${onto > 1 ? plural(onto, 'piece') : fullName(part(first.part))}`);
   }
   if (sides.length)
     out.push(
@@ -30,10 +29,38 @@ function explain(c, edges, bricks) {
   if (edges.some((e) => e.type === 'rest')) return 'Rests on a smooth top, with nothing gripping it';
   return c.y === 0 ? 'On the plate' : 'Floating: nothing holds it';
 }
-export function solve(model, { part: id, r, color, target = null, point, ignore = null, offset = 0, raw = false }) {
+// Where the ray that hit a part at `point`, going along `dir`, says the piece should go. On a part that fills its box that is
+// what anchor() says. In another the ray may have gone into the box and hit what is inside it, a sill or the underside of an
+// arch. So it is followed back a little way, to the first place with no plastic: outside the box it is anchor() again, and
+// inside it the piece goes there, at the foot of the opening.
+const BACK = 0.04,
+  STEPS = 64;
+export function anchorIn(target, point, dir, p, r) {
+  const a = target && bounds(target);
+  if (!a || a.s.full) return anchor(target, point, p, r);
+  for (let n = 1; n <= STEPS; n++) {
+    const x = point.x - n * BACK * dir.x,
+      z = point.z - n * BACK * dir.z,
+      X = Math.floor(2 * x) - a.X,
+      Z = Math.floor(2 * z) - a.Z;
+    let y = Math.floor(point.y / UNIT - (n * BACK * dir.y) / UNIT) - a.y;
+    if (X < 0 || Z < 0 || y < 0 || X >= 2 * a.w || Z >= 2 * a.d || y >= a.h) break;
+    const column = a.s.vol[Z * 2 * a.w + X];
+    if ((column >> y) & 1) continue;
+    while (y > 0 && !((column >> (y - 1)) & 1)) y--;
+    const [w, d] = r % 2 ? [p.d, p.w] : [p.w, p.d];
+    return { x: Math.floor(x - w / 2 + 0.5), y: a.y + y, z: Math.floor(z - d / 2 + 0.5) };
+  }
+  return anchor(target, point, p, r);
+}
+// `dir` is the direction of the ray that hit the target, for whoever knows it.
+export function solve(
+  model,
+  { part: id, r, color, target = null, point, dir = null, ignore = null, offset = 0, raw = false },
+) {
   const p = part(id),
     space = model.space(ignore),
-    spotAt = anchor(target, point, p, r),
+    spotAt = dir ? anchorIn(target, point, dir, p, r) : anchor(target, point, p, r),
     base = { ...spotAt, y: Math.max(0, spotAt.y + offset), r };
   const judge = (spot) => {
     const c = { part: id, color, ...spot };
@@ -42,7 +69,7 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
     err = model.fits(c, ignore, nearby(c));
     if (err) return { c, err };
     const edges = edgesOf(c, space.index);
-    if (model.gravity && c.y !== 0 && !edges.some((e) => holds(c, e) && space.holding.has(brick(e.id))))
+    if (model.gravity && c.y !== 0 && !edges.some((e) => holds(e) && space.holding.has(brick(e.id))))
       return { c, err: UNHELD, edges };
     return { c, err: null, edges };
   };
@@ -51,7 +78,7 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
   const byId = () => (map ??= new Map(model.bricks.map((b) => [b.id, b])));
   const nearby = (c) => neighbours(c, space.index);
   // A resting contact holds from below, and a grip from any side; only a studded piece can hang from what's above it.
-  const holds = (c, e) => e.type !== 'rest' || byId().get(e.id).y < c.y;
+  const holds = (e) => e.type !== 'rest' || e.dir === 'below';
   const done = (found, why, snapped, turned) => ({
     spot: { x: found.c.x, y: found.c.y, z: found.c.z, r: found.c.r },
     ok: !found.err,
@@ -108,8 +135,15 @@ export function solve(model, { part: id, r, color, target = null, point, ignore 
   for (let x = x0; x < x0 + w; x++)
     for (let z = z0; z < z0 + d; z++)
       for (const o of space.index.get(cell(x, z)) || []) {
-        const t = o.y + part(o.part).h;
-        if (t >= base.y && !tops.includes(t)) tops.push(t);
+        // The top of each stretch of plastic in this cell of the piece: of a box its top, of a window the sill as well.
+        const a = bounds(o),
+          X = 2 * (x - a.x),
+          Z = 2 * (z - a.z);
+        for (const i of a.s.full ? [0] : [0, 1, 2 * a.w, 2 * a.w + 1])
+          for (const [, end] of a.s.runs[Z * 2 * a.w + X + i]) {
+            const t = o.y + end;
+            if (t >= base.y && !tops.includes(t)) tops.push(t);
+          }
       }
   tops
     .sort((a, b) => a - b)

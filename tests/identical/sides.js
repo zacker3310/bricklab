@@ -62,6 +62,21 @@ function contacts(b, index) {
 //   The bounds of a piece have its exact box in half studs and its shape as well. Every piece of these parts is on whole
 //   studs, and tests/shape.test.js says what the shape of each part is.
 const SHAPES = new Map(copies.model.PARTS.map((row) => [row.id, compile(row)]));
+//   An edge says where the other piece is. The places of an edge below are at the foot of the piece, and those above at its top.
+const directed = (b, edges) =>
+  edges.map((e) => ({
+    ...e,
+    dir: e.type === 'side' ? 'side' : e.at[0][1] === copies.model.bounds(b).y ? 'below' : 'above',
+  }));
+//   The connectors of a piece have, after all the others, a tube wherever four of its sockets meet, and a stud goes with it.
+function worldConnectors(b) {
+  const a = copies.model.bounds(b),
+    out = copies.connect.worldConnectors(b);
+  for (let x = a.x + 1; x < a.x2; x++)
+    for (let z = a.z + 1; z < a.z2; z++)
+      out.push({ type: 'tube', pos: [x, a.y, z], dir: 'y-', dof: 0, confidence: 'nominal' });
+  return out;
+}
 export const oracle = {
   ...copies,
   model: {
@@ -76,7 +91,24 @@ export const oracle = {
     neighbours: asked(copies.model.neighbours),
     heldSet: asked(copies.model.heldSet),
   },
-  connect: { ...copies.connect, edgesOf: asked(copies.connect.edgesOf) },
+  connect: {
+    ...copies.connect,
+    COMPATIBLE: {
+      stud: ['antistud', 'tube'],
+      antistud: ['stud'],
+      tube: ['stud'],
+      sideStud: ['sideHole'],
+      sideHole: ['sideStud'],
+    },
+    worldConnectors,
+    connectors: (p) => worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 }),
+    edgesOf: (b, index) => directed(b, copies.connect.edgesOf(b, theirs(index))),
+    graph: (bricks) => {
+      const said = copies.connect.graph(bricks),
+        last = new Map(bricks.map((b) => [b.id, b]));
+      return new Map([...said].map(([id, edges]) => [id, directed(last.get(id), edges)]));
+    },
+  },
 };
 export const live = {
   model: liveModel,

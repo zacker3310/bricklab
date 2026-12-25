@@ -15,7 +15,7 @@ const row = (id, w, d, h, more) => ({ id, name: id, group: 'Bricks', w, d, h, ..
     // As high as the opening of the window, and smooth.
     row('strut', 1, 1, 7, { tile: true }),
   ]),
-  { model } = studio,
+  { model, connect, snap, check, steps } = studio,
   { COLORS, Model, PARTS, SIDE_CLASH, STUD_CLASH, bounds, columns, contacts, heldSet, holders, overlap, settle } =
     model;
 const at = (part, x, y, z = 0, r = 0, id = `${part} ${x} ${y} ${z}`) => {
@@ -199,4 +199,160 @@ test('random edits of every part with gravity on leave what settling the whole b
     }
   }
   assert.ok(fell > 60 && edits > 300, `${edits} edits, ${fell} fell`);
+});
+
+// ---- The graph, the steps and the checks
+
+const edges = (b, ...others) => connect.edgesOf(b, columns([b, ...others]));
+test('an edge says which way it goes and how it holds: studs, a tube, a rail, side studs or only weight', () => {
+  const jumper = at('j22', 0, 0, 0, 0, 'j'),
+    brick = at('b22', 0, 1, 0, 0, 'b');
+  assert.deepEqual(edges(brick, jumper), [{ id: 'j', type: 'tube', count: 1, at: [[1, 1, 1]], dir: 'below' }]);
+  assert.deepEqual(edges(jumper, brick), [{ id: 'b', type: 'tube', count: 1, at: [[1, 1, 1]], dir: 'above' }]);
+  const frame = at('wf43', 0, 0, 0, 0, 'f'),
+    kinds = (list) => list.map((e) => `${e.dir} ${e.type} ${e.count}`);
+  assert.deepEqual(kinds(edges(at('wp43', 0, 1), frame)), ['below rail 2', 'above rest 4']);
+  assert.deepEqual(kinds(edges(at('strut', 2, 1), frame)), ['below rest 1', 'above rest 1']);
+  assert.deepEqual(kinds(edges(at('b22', 0, 0), at('b22', 1, 3))), ['above stud 2']);
+  assert.deepEqual(kinds(edges(at('n11a', 0, 0), at('h11a', 1, 0))), ['side side 1']);
+});
+test('a part has a tube among its connectors wherever its shape has one, after the rest of them', () => {
+  const tubes = (id) => connect.connectors(model.part(id)).filter((c) => c.type === 'tube');
+  assert.deepEqual(
+    tubes('b24').map((c) => c.pos),
+    [
+      [1, 0, 1],
+      [2, 0, 1],
+      [3, 0, 1],
+    ],
+  );
+  assert.deepEqual([tubes('b14').length, tubes('p66').length, tubes('j12').length], [0, 25, 1]);
+  assert.deepEqual(connect.COMPATIBLE.stud, ['antistud', 'tube']);
+  const list = connect.connectors(model.part('kd12'));
+  assert.deepEqual(
+    list.filter((c) => c.type === 'antistud').map((c) => c.pos),
+    [
+      [0.5, 2, 1.5],
+      [1.5, 2, 1.5],
+    ],
+    'sockets at their own plate',
+  );
+});
+test('random builds of every part: the studs and sockets that meet are the edges of the graph', () => {
+  const rng = dice(2700),
+    jumper = [at('j22', 0, 0, 0, 0, 'jumper'), at('b22', 0, 1, 0, 0, 'on it')],
+    count = { stud: 0, tube: 0, pin: 0, side: 0, rest: 0 };
+  for (let build = 0; build < 150; build++) {
+    const bricks = settle(scatter(rng, 24, build % 5 ? [] : jumper)).bricks,
+      g = connect.graph(bricks),
+      world = bricks.map((b) => connect.worldConnectors(b));
+    bricks.forEach((a, i) =>
+      bricks.forEach((b, j) => {
+        if (i === j) return;
+        const between = g.get(a.id).filter((e) => e.id === b.id),
+          back = g.get(b.id).filter((e) => e.id === a.id);
+        for (const type of ['antistud', 'tube']) {
+          const there = new Set(world[j].filter((c) => c.type === type).map((c) => c.pos.join())),
+            met = world[i].filter((c) => c.type === 'stud' && there.has(c.pos.join())).length,
+            edge = between.find((e) => e.dir === 'above' && e.type === (type === 'tube' ? 'tube' : 'stud'));
+          assert.equal(edge?.count || 0, met, `build ${build}: ${a.id} ${a.part} under ${b.id} ${b.part}, ${type}`);
+        }
+        for (const e of between) {
+          count[e.type]++;
+          const dir = { below: 'above', above: 'below', side: 'side' }[e.dir],
+            other = back.find((o) => o.type === e.type && o.dir === dir);
+          assert.deepEqual(other?.at, e.at, 'the same from the other end');
+          assert.equal(e.at.length, e.count);
+        }
+      }),
+    );
+  }
+  for (const [type, n] of Object.entries(count)) assert.ok(n > 0, `${type}: ${JSON.stringify(count)}`);
+});
+test('steps take every piece once, and a piece under a hollow is not held by it', () => {
+  const frame = at('wf43', 0, 0, 0, 0, 'frame'),
+    pane = at('wp43', 0, 1, 0, 0, 'pane'),
+    ids = (bricks) => steps.buildSteps(bricks).map((s) => s.ids);
+  assert.deepEqual(ids([frame, pane]), [['frame'], ['pane']]);
+  // The post holds the slope by its root. The brick under its tip has a stud, but that is in a hollow, so nothing holds the
+  // brick and it comes last.
+  const wall = [0, 3, 6].map((y) => at('b11', 0, y, 0, 0, `w${y}`)),
+    loose = [...wall, at('i12', 0, 9, 0, 0, 'slope'), at('b11', 0, 6, 1, 0, 'tip'), at('t11', 0, 12, 0, 0, 'cap')];
+  assert.deepEqual(ids(loose), [['w0'], ['w3'], ['w6'], ['slope'], ['cap'], ['tip']]);
+  const rng = dice(9);
+  for (let build = 0; build < 60; build++) {
+    const bricks = scatter(rng, 20),
+      all = ids(bricks).flat();
+    assert.deepEqual([...all].sort(), bricks.map((b) => b.id).sort());
+  }
+});
+test('the check knows what is beneath a piece by its joins and not by how low it begins', () => {
+  // The plate that carries the bracket begins a plate higher than the bracket does.
+  const post = [0, 1, 2].map((y) => at('p11', 0, y, 1, 0, `post ${y}`)),
+    bracket = at('kd12', 0, 1, 0, 0, 'bracket'),
+    load = at('b11', 0, 4, 1, 0, 'load'),
+    weak = (bricks) => check.diagnose(bricks).find((f) => f.code === 'weak')?.ids;
+  assert.deepEqual(
+    edges(bracket, ...post).map((e) => [e.id, e.dir, e.type]),
+    [['post 2', 'below', 'stud']],
+  );
+  assert.ok(weak([...post, bracket, load]).includes('bracket'));
+  // One stud in a tube is one stud as well.
+  const on = [at('j22', 0, 0, 0, 0, 'j'), at('b22', 0, 1, 0, 0, 'b'), at('b22', 0, 4, 0, 0, 'top')];
+  assert.deepEqual(weak(on), ['b']);
+});
+
+// ---- Where the solver puts a piece
+
+function solve(bricks, request, gravity = false) {
+  const m = new Model({ gravity });
+  m.bricks = bricks;
+  return snap.solve(m, { r: 0, color: COLORS[0][1], ...request });
+}
+test('the solver counts a stud in a tube as a grip and says so', () => {
+  const jumper = at('j22', 0, 0),
+    got = solve([jumper], { part: 'b22', target: jumper, point: { x: 1, y: 0.4, z: 1 } });
+  assert.deepEqual(got.spot, { x: 0, y: 1, z: 0, r: 0 });
+  assert.equal(got.why, 'Locks 1 stud onto Tile 2 × 2, jumper');
+  assert.deepEqual(got.marks, [[1, 1, 1]]);
+});
+test('a piece that is in the way is lifted onto the sill as well as onto the top', () => {
+  const got = solve([at('wf43', 0, 0)], { part: 'b11', point: { x: 1.5, y: 0, z: 0.5 } });
+  assert.deepEqual([got.ok, got.snapped, got.spot], [true, true, { x: 1, y: 1, z: 0, r: 0 }]);
+});
+test('a smooth piece under a lintel is not held by it, however low the frame begins', () => {
+  const frame = at('wf43', 0, 0),
+    got = solve([frame], { part: 't11', raw: true, offset: 7, point: { x: 1.5, y: 0, z: 0.5 } }, true);
+  assert.deepEqual([got.ok, got.why, got.spot.y], [false, model.UNHELD, 7]);
+});
+test('a pointer that lands inside the box of a part puts the piece in the opening it is in', () => {
+  const { UNIT, part } = model,
+    frame = at('wf43', 0, 3),
+    aim = (target, [x, y, z], [i, j, k], id = 'b11') => {
+      const far = Math.hypot(i, j, k),
+        dir = { x: i / far, y: j / far, z: k / far };
+      return snap.anchorIn(target, { x, y: y * UNIT, z }, dir, part(id), 0);
+    };
+  assert.deepEqual(aim(frame, [2.5, 4, 0.5], [0, -1, -1]), { x: 2, y: 4, z: 0 }, 'on the sill');
+  assert.deepEqual(aim(frame, [1.5, 11, 0.5], [0, 1, -1]), { x: 1, y: 4, z: 0 }, 'on the soffit of the lintel');
+  assert.deepEqual(aim(frame, [0.5, 8, 0.5], [-1, 0, -0.2]), { x: 0, y: 4, z: 0 }, 'on a post, from inside');
+  const arch = at('a162', 0, 3);
+  assert.deepEqual(aim(arch, [3, 7, 0.5], [0, 1, -0.5]), { x: 3, y: 3, z: 0 }, 'on the soffit of an arch');
+  // From outside, and on every box, it is what it was.
+  for (const [target, point, dir] of [
+    [frame, [2.5, 12, 0.5], [0, -1, -1]],
+    [frame, [2.5, 3.5, 1], [0, 0, -1]],
+    [frame, [0, 6, 0.5], [1, 0, 0]],
+    [frame, [2.5, 12.4, 0.5], [0, -1, 0]],
+    [at('b24', 0, 0), [2, 3, 1], [0, -1, 0]],
+    [at('b24', 0, 0), [2, 1, 2], [0, 0, -1]],
+  ]) {
+    const [x, y, z] = point;
+    assert.deepEqual(aim(target, point, dir), model.anchor(target, { x, y: y * UNIT, z }, part('b11'), 0));
+  }
+  // The solver takes the direction when it is given one, and without it goes by the box.
+  const point = { x: 2.5, y: 4 * UNIT, z: 0.5 },
+    dir = { x: 0, y: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+  assert.equal(solve([frame], { part: 'b11', target: frame, point, dir }).spot.y, 4);
+  assert.equal(solve([frame], { part: 'b11', target: frame, point }).spot.y, 12);
 });

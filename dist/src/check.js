@@ -43,14 +43,14 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
     if (b.y === 0 || float.has(b.id)) continue;
     const a = bounds(b),
       edges = g.get(b.id),
-      under = edges.filter((e) => byId.get(e.id).y < b.y && e.type === 'stud'),
-      top = edges.filter((e) => byId.get(e.id).y >= a.y2),
+      under = edges.filter((e) => e.dir === 'below' && e.type !== 'rest'),
+      top = edges.filter((e) => e.dir === 'above'),
       side = edges.filter((e) => e.type === 'side'),
       grip =
-        (under.length ? under : top.filter((e) => e.type === 'stud')).reduce((t, e) => t + e.count, 0) +
+        (under.length ? under : top.filter((e) => e.type !== 'rest')).reduce((t, e) => t + e.count, 0) +
         side.reduce((t, e) => t + e.count, 0);
     if (grip === 1 && top.length) weak.push(b.id);
-    const cells = edges.filter((e) => byId.get(e.id).y < b.y).flatMap((e) => e.at);
+    const cells = edges.filter((e) => e.dir === 'below').flatMap((e) => e.at);
     if (cells.length && !side.length) {
       const xs = cells.map((c) => c[0] - 0.5),
         zs = cells.map((c) => c[2] - 0.5),
@@ -60,7 +60,7 @@ export function diagnose(bricks, { parameters = [], features = [] } = {}) {
           Math.min(...zs) - a.z,
           a.z2 - 1 - Math.max(...zs),
         );
-      if (reach >= OVERHANG && !top.some((e) => e.type === 'stud')) over.push(b.id);
+      if (reach >= OVERHANG && !top.some((e) => e.type !== 'rest')) over.push(b.id);
     }
   }
   if (weak.length)
