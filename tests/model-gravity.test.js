@@ -3,8 +3,9 @@
 // Whichever way an edit goes, it must leave what 0.12.0 leaves, and 0.12.0 settles the whole build after every edit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as oracle from './oracle/model.js';
 import { Model, COLORS, validateProject } from '../dist/src/model.js';
+import { raised } from './identical/raised.js';
+const { model: oracle } = await raised('oracle', ['params.js', 'model.js']);
 
 const HEX = COLORS.map((c) => c[1]);
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: HEX[0], ...more });
