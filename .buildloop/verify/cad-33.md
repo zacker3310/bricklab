@@ -26,21 +26,21 @@
 
 4,000 pieces of the new parts against 4,000 bricks and plates, in ms, median and 95th of a hundred. Model, load 7.6:
 
-| | bricks | new parts |
-|---|---|---|
-| paint one | 0.19, 0.58 | 0.16, 0.25 |
+|                            | bricks     | new parts  |
+| -------------------------- | ---------- | ---------- |
+| paint one                  | 0.19, 0.58 | 0.16, 0.25 |
 | remove one, and what falls | 0.62, 3.02 | 0.36, 0.69 |
-| move one | 0.17, 1.81 | 0.15, 0.54 |
-| open the file | 75 | 49 |
-| Check, in its worker | 62 | 95 |
+| move one                   | 0.17, 1.81 | 0.15, 0.54 |
+| open the file              | 75         | 49         |
+| Check, in its worker       | 62         | 95         |
 
 In the browser, 3,990 pieces, script time only, load 3 to 5. A piece put down is 16 clicks, handler and frame together:
 
-| | WebGL bricks | WebGL new | WebGPU bricks | WebGPU new |
-|---|---|---|---|---|
-| pointer over the build, pick and solve | 0.9, 1.6 | 0.9, 1.8 | 1.1, 1.9 | 0.9, 1.7 |
-| frame while orbiting | 1.7, 2.9 | 2.6, 3.1 | 2.5, 3.7 | 1.0, 2.7 |
-| a piece put down | 3.0, 5.0 | 4.4, 7.5 | 2.8, 4.9 | 3.2, 5.3 |
+|                                        | WebGL bricks | WebGL new | WebGPU bricks | WebGPU new |
+| -------------------------------------- | ------------ | --------- | ------------- | ---------- |
+| pointer over the build, pick and solve | 0.9, 1.6     | 0.9, 1.8  | 1.1, 1.9      | 0.9, 1.7   |
+| frame while orbiting                   | 1.7, 2.9     | 2.6, 3.1  | 2.5, 3.7      | 1.0, 2.7   |
+| a piece put down                       | 3.0, 5.0     | 4.4, 7.5  | 2.8, 4.9      | 3.2, 5.3   |
 
 The two builds differ in the size of their pieces and so in how many stand on the plate; this says the new parts are not
 slow, not that they are faster. GPU time was not measured.
@@ -65,6 +65,26 @@ slow, not that they are faster. GPU time was not measured.
   1,885, and `catalog`, `phone-catalog` and `build` 82 of 82.
 - On this branch without cad-37 the Wedges and Walls tabs lie under the first tiles of the desktop panel and cannot be
   pressed there, so "every piece on the Wedges tab" and "... Walls tab" of `build.spec` fail until the two are joined.
+
+## Review
+
+A fresh reviewer, on the joined branch: "ship". No way to lose a build was found, and no wrong geometry: 228,226 placements
+against a reference made from the drawn meshes, 170,568 against tables written by hand, and about 8,800 random builds that
+fell. 22 old files behave as before. What was found, and what became of it:
+
+- A part this studio does not know, in a file of version 3, was called damage. It is a newer studio's build now, for links
+  and for the library: `tests/shelf.test.js`, `tests/links.test.js`. A project file still says "Invalid brick".
+- The search did not know "upside down", "overhang", the plurals, nor a size such as 1x4x2. It does now:
+  `tests/catalog.test.js`. "window" and "door" find nothing, since there is none yet.
+- No test noticed the view's direction missing or turned round when a piece goes into an opening: `e2e/parts.spec.js`, "a click
+  into a panel or an arch", fails with either mistake. Nor a version 3 build with a group written as version 2:
+  `tests/new-parts.test.js`.
+- LDraw files that name an inverted slope or low panel by its plain number (3665, 3660, 4287, 3747, 4865) leave it out, and the
+  report names it. Left so: those numbers end at the other mould, which this table does not read for any part.
+- Older, and left: a click on the wall of a tall part often offers the top; Measure goes by boxes, so a piece under an arch
+  measures 0 mm away.
+- Three planted mistakes in rare branches survive the tests: the LDraw reader not asking the plates above and below, or
+  forgetting the second piece in a shared cell, and `anchorIn` keeping the last place instead of the first.
 
 ## Not tested
 

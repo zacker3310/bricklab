@@ -79,6 +79,7 @@ test('a link is refused in words: a newer studio’s, one that holds no build, a
     text: 'This link was made by a newer version of Bricklab. Update to open it.',
     newer: true,
   });
+  assert.equal(why(build([brick(0, { part: 'zz99' })], { version: 3 })).newer, true);
   assert.deepEqual(why(build([brick(0), brick(0)])), {
     text: 'This link does not hold a build this studio can open: Invalid or duplicate brick ID.',
   });

@@ -43,6 +43,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #34             | `0d82407`                               | cad-39: a panel of groups and pieces, a lasso, a turning point, Tab for the next spot                         | 0.12.29 |
 | #35             | `4360541`                               | cad-19: versions of a build, restored as one undo step                                                        | 0.12.30 |
 | #36             | `2b4ce2f`                               | cad-32: locks, finishes, saved views and building steps in the document                                       | 0.12.31 |
+| #37             | `563fad0`                               | cad-20: a build shared as a link, with a file where the link would be too long                                | 0.12.32 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -52,7 +53,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (14:00 on 2026-12-25)
+## In flight (16:40 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -61,16 +62,16 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-20** (0.12.32), branch `cad-20-land`: a build as a link. Joined, reviewed, mended. The Linux
-   pictures of the phone's menu are drawn again and looked at.
-2. **cad-37** (0.12.33), branch `cad-37-land`: catalog with search, Recent and Starred. Joined, reviewed, mended.
+1. **cad-37** (0.12.33), branch `cad-37-land`: catalog with search, Recent and Starred. Joined, reviewed, mended.
+2. **cad-33** (0.12.34), branch `cad-33-land`: 20 new parts, version 3. Joined, reviewed, mended.
+3. **cad-38** (0.12.35), branch `cad-38-land`: lock buttons, eyedropper, replace, history bar. Joined; Linux pictures and review
+   to come.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree            | Step                                                                   | Owns                  |
-| ------------------- | ---------------------------------------------------------------------- | --------------------- |
-| `cad-33-new-parts`  | corner parts, wedge plates, inverted slopes, arches, panels; version 3 | document model, scene |
-| `cad-38-edit-tools` | lock buttons, eyedropper, replace, history bar                         | neither queue         |
+| Worktree        | Step                                               | Owns                  |
+| --------------- | -------------------------------------------------- | --------------------- |
+| `cad-34-plates` | plate sizes and a table without a plate; version 4 | document model, scene |
 
 ## Next
 

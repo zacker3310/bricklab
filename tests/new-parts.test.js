@@ -44,6 +44,8 @@ test('a build is written as version 3 while it has a part of version 3 in it, an
     const again = new Model();
     again.replace(JSON.parse(JSON.stringify(saved)));
     assert.equal(JSON.stringify(again.serialize()), JSON.stringify(saved), p.id);
+    // What asks for version 2 by itself, such as a group, does not bring it back down.
+    assert.equal(model.versionFor(again.bricks, true), 3, p.id);
     m.undo();
     assert.equal(JSON.stringify(m.serialize()), JSON.stringify(before), `${p.id}, undone`);
     m.redo();

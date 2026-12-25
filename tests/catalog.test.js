@@ -970,6 +970,26 @@ test('a piece is found by its size, both ways round and however it is typed', ()
   }
 });
 
+test('a piece is found by the whole of a size with a height in it, typed as one word', () => {
+  for (const size of ['1x4x2', '1×4×2', '1X4X2']) assert.deepEqual(found(size), ['a142'], size);
+  assert.deepEqual(found('arch 1x6x2'), ['a162']);
+  assert.deepEqual(found('1x2x2'), ['pn122']);
+});
+
+test('a slope that hangs over is found by what people call it, and more than one of a kind by their plural', () => {
+  const hanging = ['i12', 'i13', 'i22', 'i23'];
+  for (const words of ['upside down', 'upside-down slope', 'overhang', 'inverted'])
+    assert.deepEqual(found(words), hanging, words);
+  for (const [one, many] of [
+    ['arch', 'arches'],
+    ['panel', 'panels'],
+    ['wing', 'wings'],
+  ]) {
+    assert.ok(found(one).length > 0, one);
+    assert.deepEqual(found(many), found(one), many);
+  }
+});
+
 test('a piece is found by its full name, and by its group', () => {
   for (const p of PARTS) {
     assert.ok(partWords(p).startsWith(fullName(p)), partWords(p));
