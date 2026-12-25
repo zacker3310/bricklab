@@ -187,6 +187,23 @@ latest text); each landing branch takes this file from it when its pull request 
   fields at once), 33, 34, 35, 36. Specs for the lanes are in `.claude/design/cad-*-spec.md` and `s3-*-spec.md`;
   `.claude/cad6/tools/launch.py` makes a lane's worktree and records from one of them; slice 2's interface steps run
   with `.claude/cad6/lanes/slice-2.js`, most others with `lane-ui.js` or `lane2.js`.
+- **23:30, lanes running** (run id, step): `wf_24084696-1ed` cad-15; `wf_f062b133-9a0` cad-18a (last check);
+  `wf_f5b0d2ba-b63` cad-18b (two reviewers); `wf_a145e8f8-b4f` cad-21 (mending seven findings); `wf_a27fba99-c5b` cad-22
+  (reviewer); `wf_756a3161-dd1` cad-24 (words, Design); `wf_75fe382b-38f` cad-23 (phones and the HUD, cut from cad-53);
+  `wf_9c60e936-826` cad-54 (slice 3's moulds, new files only); `wf_90c33272-045` cad-40 (stored steps as pure functions,
+  new files only).
+- **PR #16** (cad-18a, 0.12.11): all 25 checks green; merges when the last independent check is clean.
+- **cad-53** (0.12.12, branch `cad-53-turned-phone`, stacked on cad-18a): a phone turned back upright is drawn at full
+  size; the offline tests run at any address; lane C's file, starter and phone tests are in. Text `pr-53.md` in the
+  scratchpad. A fresh reviewer is on it.
+- **The whole browser suite against production** (`51721021001`, 0.12.10): everything passed but five offline tests that
+  took the studio to be at the root of its address. Fixed in cad-53, and seen to pass against the live studio.
+- **Long runs go to GitHub's machines now:** `.claude/cad6/tools/remote.mjs` (see its head). It pushes the worktree as it
+  stands to a throwaway branch `lane/...`, runs the command there on up to 8 machines and deletes the branch. Lanes
+  spent 50 to 90% of their time waiting for tests on this Mac. The new lane script is `lane3.js`; `lane2.js` belongs to
+  cad-18b until that has finished.
+- **cad-18b's 13 red tests** (`tests/model-gravity.test.js`, `tests/model-oracle.test.js`) compare what `replace` returns
+  with 0.12.0, which returned nothing. Accepted: apply the change from its verify record at landing.
 - cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.

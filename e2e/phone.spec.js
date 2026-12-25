@@ -1,7 +1,9 @@
 // The phone layouts: what a finger finds on a phone held upright and on its side. Every test here runs in both phone
 // projects. Where the two layouts really differ the test branches on the orientation and says why.
 import fs from 'node:fs';
-import { test, expect, shape, COLOR } from './support/studio.js';
+import { shape, project, UNIT, COLOR } from './support/studio.js';
+// The `studio` of the files tests also records the words the studio writes, which diagnostics does not report.
+import { test, expect, says, written, decodePng } from './support/files.js';
 import {
   TARGET,
   build,
@@ -9,6 +11,7 @@ import {
   isLandscape,
   view,
   viewWhen,
+  cameraAt,
   menu,
   tapAt,
   tapZone,
@@ -16,6 +19,7 @@ import {
   holdWorld,
   longPress,
   swipe,
+  interruptedTouch,
   offScreen,
   smallTargets,
   slotTarget,
@@ -26,6 +30,9 @@ import {
   tapUndo,
   setSafeAreas,
   outsideSafeArea,
+  pixelAt,
+  colourOf,
+  colourAt,
 } from './support/phone.js';
 
 // The controls that are always there, and the bubble that sits over an aimed ghost.
@@ -113,6 +120,10 @@ const partsShown = (d) =>
     .filter((id) => id.startsWith('part:'))
     .map((id) => id.slice(5));
 const apart = (a, b) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y;
+// The studio's yellow, on the button of the tool in hand and on Place. It is looked for just inside a button's left
+// edge, clear of the icon and the label.
+const yellow = ([red, green, blue]) => red > 180 && green > 140 && red - blue > 90;
+const insideEdge = (zone) => ({ x: Math.round(zone.x + 4), y: Math.round(zone.y + zone.h / 2) });
 const inside = (zone, frame) =>
   zone.x >= frame.x && zone.y >= frame.y && right(zone) <= right(frame) + 0.01 && bottom(zone) <= bottom(frame) + 0.01;
 
@@ -192,38 +203,109 @@ test.describe('layout', () => {
     }
   });
 
-  test('turning the phone onto its side swaps the dock for the rail and keeps the ghost aimed', async ({ studio }) => {
+  test('turning the phone onto its side swaps the dock for the rail, keeps the ghost and refits the view', async ({
+    studio,
+  }) => {
     // The turn needs both orientations whichever project this runs in, so it starts upright and ends on its side.
     const { width, height } = studio.viewport();
     const upright = { width: Math.min(width, height), height: Math.max(width, height) };
+    const side = { width: upright.height, height: upright.width };
     await studio.page.setViewportSize(upright);
     await studio.open();
     await studio.tapWorld(2, 0, 1);
     const before = await viewWhen(studio, (d) => !!d.aim, 'the tap to aim');
     expect(zoneOf(before, 'tool:select').y, 'upright the tools share a row').toBe(zoneOf(before, 'tool:build').y);
 
-    await studio.page.setViewportSize({ width: upright.height, height: upright.width });
+    await studio.page.setViewportSize(side);
     const railed = (d) => zoneOf(d, 'tool:select').x === zoneOf(d, 'tool:build').x;
     const turned = await viewWhen(studio, railed, 'the tools to move into the rail');
     expect(ids(turned).sort()).toEqual([...HOME, ...AIM].sort());
     expect(turned.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    // The picture has turned with them: it fills the screen, a pixel for a pixel, and the buttons are drawn where a
+    // finger finds them. Build, at one end of the rail, and Place, over the ghost, are both yellow.
+    const canvas = studio.page.locator('#world');
+    expect(await canvas.boundingBox()).toEqual({ x: 0, y: 0, ...side });
+    await expect(canvas).toHaveAttribute('width', String(side.width));
+    await expect(canvas).toHaveAttribute('height', String(side.height));
+    for (const id of ['tool:build', 'aim:place']) {
+      const edge = insideEdge(zoneOf(turned, id));
+      const drawn = async () => yellow(await pixelAt(studio, edge.x, edge.y));
+      await expect.poll(drawn, `${id} is drawn where its button is`).toBe(true);
+    }
     await studio.tap('aim:place');
     const placed = await studio.until((d) => d.pieces === 1, 'Place to put the piece down after the turn');
     expect(placed.project.bricks.map(shape)).toEqual([brick24]);
+
+    // The 3D view has taken the screen's new shape: a tap still aims at the stud under the finger. The spot is well
+    // to one side, because a view left in its old shape is only right down the middle of the screen.
+    await studio.tapWorld(10, 0, -4);
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'a tap after the turn to aim');
+    expect(aimed.aim).toMatchObject({ x: 8, y: 0, z: -5, r: 0, ok: true });
+  });
+
+  test('turning the phone back upright fills the screen again, and the controls are full size', async ({ studio }) => {
+    // The canvas of the 3D view once kept the width it had on its side. The page was then wider than the screen, so the
+    // phone zoomed out to show all of it and drew everything at half size.
+    const { width, height } = studio.viewport();
+    const upright = { width: Math.min(width, height), height: Math.max(width, height) };
+    const side = { width: upright.height, height: upright.width };
+    const docked = (d) => zoneOf(d, 'tool:select').y === zoneOf(d, 'tool:build').y;
+    const railed = (d) => zoneOf(d, 'tool:select').x === zoneOf(d, 'tool:build').x;
+    const screen = () =>
+      studio.page.evaluate(() => ({
+        width: innerWidth,
+        height: innerHeight,
+        scale: visualViewport.scale,
+        page: document.documentElement.scrollWidth,
+      }));
+    // The page stretches the drawing over the screen, so one of another shape or size would show squashed or blurred.
+    // These screens have one pixel to a page pixel, so the two sizes are the same numbers.
+    const drawing = () => studio.page.locator('#world').evaluate(({ width, height }) => ({ width, height }));
+    await studio.page.setViewportSize(upright);
+    await studio.open();
+    const dock = zoneOf(await view(studio), 'tool:build');
+    expect(await drawing()).toEqual(upright);
+    await studio.page.setViewportSize(side);
+    await viewWhen(studio, railed, 'the tools to move into the rail');
+    expect(await screen()).toEqual({ ...side, scale: 1, page: side.width });
+    expect(await drawing()).toEqual(side);
+
+    await studio.page.setViewportSize(upright);
+    const back = await viewWhen(studio, docked, 'the tools to move back into the dock');
+    expect(await screen()).toEqual({ ...upright, scale: 1, page: upright.width });
+    expect(await studio.page.locator('#world').boundingBox()).toEqual({ x: 0, y: 0, ...upright });
+    expect(await drawing()).toEqual(upright);
+    expect(zoneOf(back, 'tool:build')).toMatchObject({ x: dock.x, y: dock.y, w: dock.w, h: dock.h });
+
+    // What is under the finger is what is drawn there: a tap aims at the stud it touches.
+    await studio.tapWorld(2, 0, 1);
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'a tap after both turns to aim');
+    expect(aimed.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
   });
 });
 
 test.describe('placing by touch', () => {
+  // Reads the colour drawn at the middle of the top of a 2 x 4 brick aimed at stud (0, 0), by name. Where no brick or
+  // ghost stands there the plate shows, which is none of these colours. The bubble keeps clear of that spot.
+  const ghostShown = async (studio) => {
+    const top = await studio.worldPoint(2, 3, 1);
+    return () => colourAt(studio, top, { sunflower: COLOR.sunflower, coral: COLOR.coral });
+  };
+
   test('the first tap on the plate aims a ghost and places nothing, then Place puts the piece down', async ({
     studio,
   }) => {
     await studio.open();
+    const shown = await ghostShown(studio);
+    expect(await shown()).toBe('none');
     await studio.tapWorld(2, 0, 1);
     const aimed = await viewWhen(studio, (d) => !!d.aim, 'the tap to aim');
     expect(aimed.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
     expect(aimed.pieces).toBe(0);
     expect(aimed.history).toEqual({ undo: 0, redo: 0 });
     expect(ids(aimed).filter((id) => id.startsWith('aim:'))).toEqual(AIM);
+    // The ghost can be seen, standing where the piece will go and in the colour in hand.
+    await expect.poll(shown, 'the ghost is drawn').toBe('sunflower');
 
     await studio.tap('aim:place');
     const placed = await viewWhen(studio, (d) => d.pieces === 1, 'Place to put the piece down');
@@ -242,6 +324,78 @@ test.describe('placing by touch', () => {
     const placed = await viewWhen(studio, (d) => d.pieces === 1, 'the second tap to place');
     expect(placed.project.bricks.map(shape)).toEqual([brick24]);
     expect(placed.aim).toBeNull();
+  });
+
+  test('a turned ghost is put down by a tap anywhere on it, as it lies', async ({ studio }) => {
+    await studio.open();
+    await studio.tap('rotate');
+    await studio.tapWorld(2, 0, 1);
+    const aimed = await studio.until((d) => d.aim?.ok === true, 'the first tap to aim');
+    expect(aimed.aim).toMatchObject({ x: 1, y: 0, z: -1, r: 1 });
+    // Turned, the ghost covers studs 1 to 3 across and -1 to 3 deep. This spot is on it, and off the four by two it
+    // would cover unturned.
+    await studio.tapWorld(2, 0, 2.5);
+    const placed = await viewWhen(studio, (d) => d.pieces === 1, 'the tap on the turned ghost to place it');
+    expect(placed.project.bricks.map(shape)).toEqual([{ ...brick24, x: 1, z: -1, r: 1 }]);
+    expect(placed.aim).toBeNull();
+  });
+
+  test('a piece just put down is there to touch: a tap aims the next one on it, and a hold opens its wheel', async ({
+    studio,
+  }) => {
+    await studio.open();
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => d.aim?.ok === true, 'the tap to aim');
+    await studio.tap('aim:place');
+    const placed = await studio.until((d) => d.pieces === 1 && !d.aim, 'Place to put the piece down');
+
+    // The top of the brick that has just gone down, three plates up. Nothing is there to tap unless the brick is.
+    await studio.tapWorld(2, 3, 1);
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'the tap on the new brick to aim');
+    expect(aimed.aim).toMatchObject({ x: 0, y: 3, z: 0, r: 0, ok: true });
+    await studio.tap('aim:cancel');
+    await studio.until((d) => !d.aim, 'Cancel to put the ghost away');
+
+    const open = await holdWorld(studio, 2, 3, 1);
+    expect(open.wheel).toMatchObject({ id: placed.project.bricks[0].id, ring: false });
+    expect(open.pieces).toBe(1);
+  });
+
+  test('the bubble stays over the ghost while a finger turns the view', async ({ studio }) => {
+    await studio.open();
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => d.aim?.ok === true && ids(d).includes('aim:place'), 'the tap to aim');
+    // Where the bubble is against the top of the ghost, the middle of a 2 x 4 brick three plates up: how far to the
+    // side of it the middle of the row of buttons is, and how far above it the buttons end. Both are taken from one
+    // look at the studio, so that a view still easing to a stop cannot come between them.
+    const overGhost = async () => {
+      const d = await view(studio);
+      const top = project(d.camera, studio.viewport(), [2, 3 * UNIT, 1]);
+      const [first, last] = [zoneOf(d, AIM[0]), zoneOf(d, AIM.at(-1))];
+      return { x: top.x, aside: (first.x + right(last)) / 2 - top.x, above: top.y - bottom(first) };
+    };
+    const before = await overGhost();
+    expect(Math.abs(before.aside), 'the bubble starts centred over the ghost').toBeLessThanOrEqual(1);
+    expect(before.above, 'and above it').toBeGreaterThan(0);
+
+    // About an eighth of a turn: a drag as long as the screen is high is one full turn, and dragging to the left
+    // brings the right side round. Fingers land on whole pixels, so the drag is a whole number of them. This ghost is
+    // near the middle of the plate, so the turn carries it across the screen without sending the bubble against the
+    // edge of the screen, where it stops following.
+    const { height } = studio.viewport();
+    const across = Math.round(height / 8);
+    const from = await studio.worldPoint(8, 0, 13);
+    await swipe(studio, from, { x: from.x - across, y: from.y });
+    const angle = Math.atan2(34, 42) + (2 * Math.PI * across) / height;
+    const radius = Math.hypot(34, 42);
+    await cameraAt(studio, [radius * Math.sin(angle), 30, radius * Math.cos(angle)], 'where the drag turns it');
+    const after = await overGhost();
+    expect(Math.abs(after.x - before.x), 'the turn moved the ghost across the screen').toBeGreaterThan(10);
+    expect(Math.abs(after.aside), 'the bubble is centred over the ghost again').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.above - before.above), 'and as far above it as before').toBeLessThanOrEqual(1);
+    const d = await studio.diag();
+    expect(d.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    expect(d.pieces).toBe(0);
   });
 
   test('tapping somewhere else moves the ghost there instead of placing', async ({ studio }) => {
@@ -333,15 +487,68 @@ test.describe('placing by touch', () => {
     expect(next.aim).toMatchObject({ x: 6, y: 0, z: 8, r: 2, ok: true });
   });
 
-  test('Cancel puts the ghost away without placing anything', async ({ studio }) => {
+  test('a colour picked while a ghost is aimed goes onto the ghost', async ({ studio }) => {
+    await studio.open();
+    const shown = await ghostShown(studio);
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => !!d.aim, 'the tap to aim');
+    await studio.tap('sheet:toggle');
+    await studio.tap(`color:${COLOR.coral}`);
+    await studio.tap('sheet:handle');
+    const back = await viewWhen(studio, (d) => !d.sheet && ids(d).includes('aim:place'), 'the sheet to go');
+    expect(back.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    await expect.poll(shown, 'the ghost has taken the colour').toBe('coral');
+    await studio.tap('aim:place');
+    const placed = await studio.until((d) => d.pieces === 1, 'Place to put the piece down');
+    expect(placed.project.bricks.map(shape)).toEqual([{ ...brick24, color: COLOR.coral }]);
+  });
+
+  test('a piece picked while a ghost is aimed becomes the ghost, on the same spot', async ({ studio }) => {
     await studio.open();
     await studio.tapWorld(2, 0, 1);
     await studio.until((d) => !!d.aim, 'the tap to aim');
+    await studio.tap('sheet:toggle');
+    await studio.tap('part:b22');
+    const back = await viewWhen(studio, (d) => !d.sheet && ids(d).includes('aim:place'), 'the sheet to go');
+    expect(back.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    await studio.tap('aim:place');
+    const placed = await studio.until((d) => d.pieces === 1, 'Place to put the piece down');
+    expect(placed.project.bricks.map(shape)).toEqual([{ ...brick24, part: 'b22' }]);
+  });
+
+  test('a finger that slips a few pixels between touching and lifting still taps', async ({ studio }) => {
+    await studio.open();
+    const finger = await studio.worldPoint(2, 0, 1);
+    await swipe(studio, finger, { x: finger.x + 4, y: finger.y }, { steps: 2 });
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'the tap of an unsteady finger to aim');
+    expect(aimed.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    expect(aimed.pieces).toBe(0);
+  });
+
+  test('a touch the phone takes away aims nothing, and the next tap aims as usual', async ({ studio }) => {
+    await studio.open();
+    await interruptedTouch(studio, await studio.worldPoint(2, 0, 1));
+    const after = await view(studio);
+    expect(after.aim).toBeNull();
+    expect(after.pieces).toBe(0);
+
+    await studio.tapWorld(2, 0, 1);
+    const aimed = await viewWhen(studio, (d) => !!d.aim, 'a tap after the interrupted touch to aim');
+    expect(aimed.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+  });
+
+  test('Cancel puts the ghost away without placing anything', async ({ studio }) => {
+    await studio.open();
+    const shown = await ghostShown(studio);
+    await studio.tapWorld(2, 0, 1);
+    await studio.until((d) => !!d.aim, 'the tap to aim');
+    await expect.poll(shown, 'the ghost is drawn').toBe('sunflower');
     await studio.tap('aim:cancel');
     const d = await viewWhen(studio, (now) => !now.aim, 'Cancel to put the ghost away');
     expect(d.pieces).toBe(0);
     expect(d.history).toEqual({ undo: 0, redo: 0 });
     expect(ids(d).filter((id) => id.startsWith('aim:'))).toEqual([]);
+    await expect.poll(shown, 'the ghost is gone from the picture').toBe('none');
   });
 
   test('with gravity on, a ghost raised off the plate turns Place off and cannot be put down', async ({ studio }) => {
@@ -413,6 +620,7 @@ test.describe('coach mark', () => {
     expect(tip, 'the tip is showing').toBeTruthy();
     expect(Math.abs(tip.x + tip.w / 2 - width / 2), 'the tip is centred').toBeLessThanOrEqual(1);
     expect(tip.y, 'the tip sits low, near the thumbs').toBeGreaterThan(height / 2);
+    await says(studio, 'Tap the plate to aim a brick, then tap Place.');
 
     // The tip is about building, so it steps aside for the other tools.
     await studio.tap('tool:select');
@@ -526,7 +734,9 @@ test.describe('catalog sheet', () => {
     await studio.tap('category:Tiles');
     await studio.until((d) => partsShown(d).includes('t11'), 'the Tiles tab to show its pieces');
     if (isLandscape(studio)) {
-      // On its side the panel covers the whole plate, so outside it means the strip of screen to its right.
+      // On its side the panel covers the plate, so the tap goes to the first spot from the top left that the scrim has
+      // to itself: the corner of the screen, on the rail's backing and off its buttons. With no sheet in the way a
+      // tap there aims a piece at the far corner of the plate, so one that leaked through the scrim would show.
       await tapUncovered(studio, 'sheet:close');
     } else {
       // Tiles is a short tab, so upright the far end of the plate shows above the sheet: a tap that leaked through
@@ -662,6 +872,11 @@ test.describe('menu and dialogs', () => {
     expect(d.measure).toEqual(['c', 'e']);
     expect(d.aim).toBeNull();
     expect(d.pieces).toBe(10);
+    // The readout. The ocean brick ends 6 studs before the leaf one begins and starts 2 plates above its top. At 8 mm
+    // a stud and 3.2 mm a plate that is a gap of 48 mm across and 6.4 mm up, with the centres 64 mm and 16 mm apart.
+    await says(studio, 'Clear gap 48.4 mm');
+    await says(studio, 'X 6 studs · Y 2 plates · Z 0 studs');
+    await says(studio, 'Centres 66 mm apart');
   });
 
   test('My builds opens a starter build with one tap and keeps the old build in Undo', async ({ studio }) => {
@@ -707,16 +922,34 @@ test.describe('menu and dialogs', () => {
     expect((await view(studio)).modal).toBe('export');
   });
 
-  test('Snapshot in the menu saves a picture of the build', async ({ studio }) => {
+  test('Snapshot in the menu saves a picture of the build, without the controls', async ({ studio }) => {
     await studio.open({ project: BUSY });
     const [download] = await Promise.all([studio.page.waitForEvent('download'), menu(studio, 'photo')]);
     expect(download.suggestedFilename()).toBe('busy-build.png');
-    const picture = fs.readFileSync(await download.path());
-    expect(picture.subarray(1, 4).toString('latin1')).toBe('PNG');
+    const picture = decodePng(fs.readFileSync(await download.path()));
     const d = await view(studio);
     expect(d.menu).toBe(false);
     expect(d.modal).toBeNull();
     expect(d.pieces).toBe(10);
+
+    // The picture is the size of the screen and shows the build where the screen has it: the ocean brick on top of
+    // the stack, and the leaf brick beside it.
+    const { width, height } = studio.viewport();
+    expect([picture.width, picture.height]).toEqual([width, height]);
+    const paint = { ocean: COLOR.ocean, leaf: COLOR.leaf, sunflower: COLOR.sunflower };
+    for (const [name, x, y, z] of [
+      ['ocean', 1, 9, 1],
+      ['leaf', 9, 4, 1],
+    ]) {
+      const top = await studio.screen(x, y, z);
+      const pixel = picture.at(Math.round(top.x), Math.round(top.y));
+      expect(colourOf(pixel, paint), `the top of the ${name} brick in the picture`).toBe(name);
+    }
+    // It leaves the controls out. Build is the tool in hand, so its button is drawn yellow: just inside the button's
+    // left edge the screen is yellow, and the picture shows what is behind it.
+    const edge = insideEdge(zoneOf(d, 'tool:build'));
+    expect(yellow(await pixelAt(studio, edge.x, edge.y)), 'on screen the Build button is yellow').toBe(true);
+    expect(yellow(picture.at(edge.x, edge.y)), 'the picture shows the Build button').toBe(false);
   });
 
   test('Workshop settings switches gravity and sound with a tap and remembers both', async ({ studio }) => {
@@ -736,6 +969,15 @@ test.describe('menu and dialogs', () => {
     await studio.tap('aim:raise');
     const lifted = await studio.until((d) => d.aim?.y === 1, 'Raise to lift the ghost');
     expect(lifted.aim.ok).toBe(false);
+
+    // The next visit starts from both. A tap flips a switch from where it was left: sound comes back on while gravity
+    // stays on, then gravity goes off.
+    await studio.reload();
+    await menu(studio, 'settings');
+    await studio.tap('sound');
+    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: true });
+    await studio.tap('gravity');
+    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true });
   });
 
   test('Check the build pages through its findings, and Show selects the pieces behind one', async ({ studio }) => {
@@ -769,7 +1011,7 @@ test.describe('menu and dialogs', () => {
     expect(ids(picked)).toContain('xf:clear');
   });
 
-  test('the Parts list pages through its rows and downloads them as a spreadsheet', async ({ studio }) => {
+  test('the Parts list shows every row, a page at a time, and downloads them as a spreadsheet', async ({ studio }) => {
     await studio.open({ project: BUSY });
     await menu(studio, 'parts');
     const first = await viewWhen(studio, (d) => d.modal === 'parts', 'Parts to open');
@@ -782,16 +1024,36 @@ test.describe('menu and dialogs', () => {
       .readFileSync(await download.path(), 'utf8')
       .trim()
       .split('\r\n');
-    expect(rows[0]).toBe('part,name,colour,hex,quantity');
-    expect(rows).toHaveLength(11);
-    expect(rows).toContain('b24,Brick 2 × 4,Sunflower,#f4c747,1');
+    // There is one of each, so the rows come by part and then by colour code.
+    expect(rows).toEqual([
+      'part,name,colour,hex,quantity',
+      'b11,Brick 1 × 1,Cream,#eee7d3,1',
+      'b11,Brick 1 × 1,Coral,#ef6454,1',
+      'b18,Brick 1 × 8,Snow,#f6f7f8,1',
+      'b22,Brick 2 × 2,Ocean,#2895a6,1',
+      'b22,Brick 2 × 2,Leaf,#65a45b,1',
+      'b24,Brick 2 × 4,Sunflower,#f4c747,1',
+      'p22,Plate 2 × 2,Ink,#29333d,1',
+      'r11,Round 1 × 1 brick,Stone,#8c9ba6,1',
+      's22,Slope 2 × 2,Cocoa,#85593f,1',
+      't22,Tile 2 × 2,Azure,#397bd6,1',
+    ]);
 
+    // The dialog lists the same rows in the same order: eight to a page upright, three on a phone's side, where it
+    // is shorter. A row is written with the name of its colour and the ten rows have ten colours, so the names
+    // written so far say which rows have been on screen.
+    const colours = rows.slice(1).map((row) => row.split(',')[2]);
+    const shown = async () => {
+      const lines = await written(studio);
+      return colours.filter((name) => lines.includes(name));
+    };
+    const perPage = isLandscape(studio) ? 3 : 8;
     let pages = 1;
-    while (pages < 10 && !zoneOf(await view(studio), 'page:next').disabled) {
+    for (; pages < 10; pages++) {
+      await expect.poll(shown, `the rows shown up to page ${pages}`).toEqual(colours.slice(0, pages * perPage));
+      if (zoneOf(await view(studio), 'page:next').disabled) break;
       await studio.tap('page:next');
-      pages++;
     }
-    // Ten rows: eight fit a page upright, three on a phone's side, where the dialog is shorter.
     expect(pages).toBe(isLandscape(studio) ? 4 : 2);
     expect(zoneOf(await studio.diag(), 'page:prev').disabled).toBe(false);
   });
@@ -829,8 +1091,8 @@ test.describe('menu and dialogs', () => {
     await expect(form).toBeVisible();
     expect(offScreen([await domBox(studio, 'dialog.bl-dialog')], studio.viewport())).toEqual([]);
     // Known small, like the controls in KNOWN_SMALL below: the boxes to type in are under 44 px high. Cancel and Apply
-    // are not, and this fails if that changes either way.
-    expect(await smallControls(studio, 'dialog.bl-dialog')).toEqual(['name', 'expr', 'unit']);
+    // are not, and this fails if either of them comes out smaller than that.
+    expect(await smallControls(studio, 'dialog.bl-dialog', ['name', 'expr', 'unit'])).toEqual([]);
 
     await typeOver(studio, 'dialog.bl-dialog input[name=name]', 'span');
     await typeOver(studio, 'dialog.bl-dialog input[name=expr]', 'gap*2');
@@ -854,17 +1116,22 @@ const NOTCH = {
 const EDGE_TO_EDGE = ['sheet:close', 'menu:close', 'sheet:panel'];
 
 test.describe('safe areas', () => {
-  // Opens the studio on a phone with a camera island and a home indicator. Returns a check that every control laid
-  // out at that moment keeps clear of both.
+  const notchOf = (studio) => (isLandscape(studio) ? NOTCH.sideways : NOTCH.upright);
+  // The controls of `d` that reach into the strips, as readable strings.
+  const strayed = (d, viewport, insets) => {
+    const controls = d.zones.filter((zone) => !EDGE_TO_EDGE.includes(zone.id));
+    return outsideSafeArea(controls, viewport, insets);
+  };
+
+  // Opens the studio on a phone with a camera island and a home indicator. Returns a check that every control keeps
+  // clear of both: in `shown`, the diagnostics a wait has just returned, or else as laid out at that moment.
   async function openWithNotch(studio, options) {
-    const insets = isLandscape(studio) ? NOTCH.sideways : NOTCH.upright;
+    const insets = notchOf(studio);
     await setSafeAreas(studio, insets);
     await studio.open(options);
-    return async (where) => {
-      const d = await view(studio);
-      const controls = d.zones.filter((zone) => !EDGE_TO_EDGE.includes(zone.id));
-      const strayed = outsideSafeArea(controls, studio.viewport(), insets);
-      expect.soft(strayed, `${where}: controls outside the safe area`).toEqual([]);
+    return async (where, shown = null) => {
+      const d = await view(studio, shown);
+      expect.soft(strayed(d, studio.viewport(), insets), `${where}: controls outside the safe area`).toEqual([]);
       return d;
     };
   }
@@ -879,27 +1146,72 @@ test.describe('safe areas', () => {
     // Mid-plate only. The bubble is kept on the screen, not inside the safe area, so zoomed in and aimed beside the
     // edge of the screen it does reach into the strips.
     await studio.tapWorld(2, 0, 1);
-    await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim');
-    await safe('aiming');
+    await safe('aiming', await studio.until((d) => !!d.aim && ids(d).includes('aim:place'), 'the tap to aim'));
     await studio.tap('aim:place');
-    await studio.until((d) => d.pieces === 1 && ids(d).filter((id) => id === 'undo').length === 2, 'the toast');
-    await safe('just placed');
+    // The toast is gone again within seconds, so the check is made on the very look that found it.
+    const toasted = (d) => d.pieces === 1 && ids(d).filter((id) => id === 'undo').length === 2;
+    const placed = await safe('just placed', await studio.until(toasted, 'the toast with its Undo'));
+    expectApart(placed.zones);
+    if (!isLandscape(studio)) {
+      // Upright the island pushes the top bar down, and the toast has to go down with it to stay below the bar.
+      const [bar, toast] = [zoneOf(placed, 'menu:toggle'), zoneOf(placed, 'undo')];
+      expect(toast.y, 'the toast starts below the top bar').toBeGreaterThanOrEqual(bottom(bar));
+    }
   });
 
-  test('the catalog and the menu keep clear of the island and the indicator', async ({ studio }) => {
+  test('the catalog and the menu keep clear of the island, the indicator and the bar or rail beside them', async ({
+    studio,
+  }) => {
     const safe = await openWithNotch(studio);
     await studio.tap('sheet:toggle');
     for (const group of GROUPS) {
       await studio.tap(`category:${group}`);
-      await studio.until((d) => partsShown(d)[0] === CATALOG[group][0], `the ${group} tab to show its pieces`);
-      await safe(`catalog, ${group}`);
+      const shows = (d) => partsShown(d)[0] === CATALOG[group][0];
+      const d = await safe(`catalog, ${group}`, await studio.until(shows, `the ${group} tab to show its pieces`));
+      // The panel itself runs to the edge of the glass, but not over the controls it opens beside: on a phone's side
+      // it starts past the rail, which the island has pushed inwards, and upright it starts below the top bar.
+      const panel = zoneOf(d, 'sheet:panel');
+      if (isLandscape(studio)) {
+        expect(panel.x, `catalog, ${group}: the panel starts past the rail`).toBeGreaterThanOrEqual(
+          right(zoneOf(d, 'tool:build')),
+        );
+      } else {
+        expect(panel.y, `catalog, ${group}: the panel starts below the top bar`).toBeGreaterThanOrEqual(
+          bottom(zoneOf(d, 'menu:toggle')),
+        );
+      }
     }
     await studio.tap('sheet:handle');
     await studio.until((d) => !d.sheet, 'the handle to put the sheet away');
     await studio.tap('menu:toggle');
-    const open = await studio.until((d) => ids(d).includes('menu:palette'), 'the menu to open');
+    const open = await safe('menu', await studio.until((d) => ids(d).includes('menu:palette'), 'the menu to open'));
     expect(ids(open).filter((id) => id.startsWith('menu:'))).toHaveLength(MENU.length + 2);
-    await safe('menu');
+    // The island pushes the top bar down, and the menu has to go down with it: no entry lies over the menu's own
+    // button, or over Undo and Redo.
+    expectApart(['menu:toggle', 'undo', 'redo', ...MENU.map((entry) => `menu:${entry}`)].map((id) => zoneOf(open, id)));
+  });
+
+  test('turned onto its side, the controls keep clear of where the island and the indicator are now', async ({
+    studio,
+  }) => {
+    // The turn needs both orientations whichever project this runs in, so it starts upright and ends on its side.
+    const { width, height } = studio.viewport();
+    const upright = { width: Math.min(width, height), height: Math.max(width, height) };
+    const side = { width: upright.height, height: upright.width };
+    await studio.page.setViewportSize(upright);
+    await setSafeAreas(studio, NOTCH.upright);
+    await studio.open();
+    const before = await view(studio);
+    expect(ids(before).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
+    expect(strayed(before, upright, NOTCH.upright), 'upright: controls outside the safe area').toEqual([]);
+
+    // With the turn the island goes from the top of the screen to one end of it, and the indicator to the long edge.
+    await setSafeAreas(studio, NOTCH.sideways);
+    await studio.page.setViewportSize(side);
+    const railed = (d) => zoneOf(d, 'tool:select').x === zoneOf(d, 'tool:build').x;
+    const turned = await viewWhen(studio, railed, 'the tools to move into the rail');
+    expect(ids(turned).sort()).toEqual([...HOME, 'coach:dismiss'].sort());
+    expect(strayed(turned, side, NOTCH.sideways), 'on its side: controls outside the safe area').toEqual([]);
   });
 
   test('every dialog from the menu keeps clear of the island and the indicator', async ({ studio }) => {
@@ -919,8 +1231,14 @@ test.describe('safe areas', () => {
     const safe = await openWithNotch(studio, { project: BUSY });
     await studio.tap('tool:transform');
     await studio.tapWorld(9, 4, 1);
-    await studio.until((d) => d.sel.length === 1 && ids(d).includes('xf:clear'), 'the transform bar');
-    await safe('transform bar');
+    const picked = (d) => d.sel.length === 1 && ids(d).includes('xf:clear');
+    const bar = await safe('transform bar', await studio.until(picked, 'the transform bar'));
+    expectApart(bar.zones);
+    if (isLandscape(studio)) {
+      // On its side the island pushes the rail inwards, and the bar has to make room for it.
+      const [rail, first] = [zoneOf(bar, 'tool:build'), zoneOf(bar, 'xf:nudge:x:-1')];
+      expect(first.x, 'the transform bar starts past the rail').toBeGreaterThanOrEqual(right(rail));
+    }
     await studio.tap('xf:clear');
 
     await menu(studio, 'steps:open');
@@ -936,12 +1254,32 @@ test.describe('safe areas', () => {
     await studio.until((d) => d.sticky?.id === 'rotate' && ids(d).includes('sticky:stop'), 'Rotate to keep going');
     await safe('sticky');
   });
+
+  test('the Steps bar sits as far above the home indicator as it does above the edge of a plain screen', async ({
+    studio,
+  }) => {
+    // The bar is a panel with three buttons on it, and only the buttons are controls the studio reports. A bar left
+    // at the bottom edge can have its buttons end just short of the indicator's strip while the panel lies in it, so
+    // the buttons being inside the safe area does not show that the bar has moved up. Their distance from the edge
+    // does: it has to grow by exactly what the indicator takes.
+    const gaps = async () => {
+      await menu(studio, 'steps:open');
+      const d = await viewWhen(studio, (now) => !!now.steps && ids(now).includes('steps:close'), 'Steps to open');
+      return ['steps:prev', 'steps:next', 'steps:close'].map((id) => studio.viewport().height - bottom(zoneOf(d, id)));
+    };
+    await studio.open({ project: BUSY });
+    const plain = await gaps();
+    const insets = notchOf(studio);
+    await setSafeAreas(studio, insets);
+    await studio.reload();
+    expect(await gaps()).toEqual(plain.map((gap) => gap + insets.bottom));
+  });
 });
 
 // The README promises that on phones "every target is at least 44 px". These are the controls the studio draws smaller
-// than that, each with the sides that fall short as measured. Every one is a finding, not a goal: the checks below
-// fail when a listed control grows to 44 px, so that it has to come off this list, and when a control that is not
-// listed turns up small. The list can only shrink.
+// than that, each with the size its short sides were measured at. Every one is a finding, not a goal, so the checks
+// below look one way only. They fail when a control that is not listed is under 44 px, and when a listed control comes
+// out smaller still than it was measured. A listed control that grows fails nothing, whether it reaches 44 px or not.
 const KNOWN_SMALL = [
   [/^close$/, '32 wide, 32 high'], // the corner button of every dialog
   [/^category:/, '40 high'], // the catalog's tabs
@@ -957,22 +1295,30 @@ const KNOWN_SMALL = [
   [/^wheelcolor:/, '32 wide, 32 high'], // the ring of colours around the piece wheel
   [/^sticky:stop$/, '34 high'], // Stop on the chip of an action that keeps going
 ];
-// Two more share an id with controls that are big enough, so the checks name them where they appear: the Undo on a
-// toast (the Undo button in the bar is 44 px), and the catalog's colours on a phone's side (upright they are 44 px).
-// The HTML forms have small controls of their own, listed in the tests that open them.
-const TOAST_UNDO = 'undo: 30 high';
-const SIDE_SWATCHES = COLORS.map((color) => `color:${color}: 36 wide, 36 high`);
+// Two more share an id with controls that are big enough: the Undo on a toast (the Undo button in the bar, drawn
+// before it, is 44 px), and the catalog's colours on a phone's side, where one row has to hold all twelve (upright
+// they are 44 px). The HTML forms have small controls of their own, listed in the tests that open them.
+const TOAST_UNDO = '30 high';
+const SIDE_SWATCH = '36 wide, 36 high';
 
-// Checks the state the studio is in now: nothing past the edge of the screen, and nothing under 44 px except the known
-// small controls and any `extra` ones this state is known to add.
-async function audit(studio, where, extra = []) {
-  const d = await studio.diag();
-  const known = d.zones.flatMap((zone) => {
-    const found = KNOWN_SMALL.find(([pattern]) => pattern.test(zone.id));
-    return found ? [`${zone.id}: ${found[1]}`] : [];
+// Checks one state of the studio: nothing past the edge of the screen, and nothing under 44 px except the known small
+// controls, each of exactly the size it is known to have. One that is made big enough has to leave the list, or it
+// could shrink back unnoticed. The state is `shown`, the diagnostics a wait has just returned, or else the one the
+// studio is in now.
+async function audit(studio, where, shown = null) {
+  const d = shown ?? (await studio.diag());
+  const side = isLandscape(studio);
+  const listed = (zone, index) => {
+    if (zone.id === 'undo') return d.zones.findIndex((other) => other.id === 'undo') < index ? TOAST_UNDO : null;
+    if (side && zone.id.startsWith('color:')) return SIDE_SWATCH;
+    return KNOWN_SMALL.find(([pattern]) => pattern.test(zone.id))?.[1];
+  };
+  const known = d.zones.flatMap((zone, index) => {
+    const size = listed(zone, index);
+    return size ? [`${zone.id}: ${size}`] : [];
   });
   expect.soft(offScreen(d.zones, studio.viewport()), `${where}: controls past the edge of the screen`).toEqual([]);
-  expect.soft(smallTargets(d.zones), `${where}: controls under ${TARGET} px`).toEqual([...known, ...extra].sort());
+  expect.soft(smallTargets(d.zones), `${where}: controls under ${TARGET} px, against the list`).toEqual(known);
   return d;
 }
 
@@ -1002,24 +1348,23 @@ test.describe('target sizes and fit', () => {
     expectApart((await audit(studio, 'aiming in the far corner')).zones);
   });
 
-  test('just after placing: only the Undo on the toast is under 44 px', async ({ studio }) => {
+  test('just after placing: the toast is on screen, and no control but its Undo is under 44 px', async ({ studio }) => {
     await studio.open();
     await studio.tapWorld(2, 0, 1);
     await studio.tap('aim:place');
-    await studio.until((d) => d.zones.filter((zone) => zone.id === 'undo').length === 2, 'the toast with Undo');
-    await audit(studio, 'placed', [TOAST_UNDO]);
+    // The toast is gone again within seconds, so the check is made on the very look that found it.
+    const toasted = (d) => d.pieces === 1 && d.zones.filter((zone) => zone.id === 'undo').length === 2;
+    await audit(studio, 'placed', await studio.until(toasted, 'the toast with its Undo'));
   });
 
-  test('the catalog on every tab: on screen, with tabs and grip under 44 px, and the colours too on its side', async ({
-    studio,
-  }) => {
+  test('the catalog on every tab: on screen, and under 44 px only where the list says so', async ({ studio }) => {
     await studio.open();
     await studio.tap('sheet:toggle');
     for (const group of GROUPS) {
       await studio.tap(`category:${group}`);
-      await studio.until((d) => partsShown(d)[0] === CATALOG[group][0], `the ${group} tab to show its pieces`);
-      // On its side the catalog has one row for twelve colours, and draws them at 36 px to fit.
-      await audit(studio, `catalog, ${group}`, isLandscape(studio) ? SIDE_SWATCHES : []);
+      const shows = (d) => partsShown(d)[0] === CATALOG[group][0];
+      const d = await audit(studio, `catalog, ${group}`, await studio.until(shows, `the ${group} tab's pieces`));
+      expect(ids(d).filter((id) => id.startsWith('color:'))).toHaveLength(COLORS.length);
     }
   });
 
@@ -1083,7 +1428,7 @@ test.describe('target sizes and fit', () => {
     await audit(studio, 'paint ring');
   });
 
-  test('an action that keeps going: the Stop chip is on screen, and under 44 px', async ({ studio }) => {
+  test('an action that keeps going: the Stop chip is on screen and nothing else is under 44 px', async ({ studio }) => {
     await studio.open({ project: build('One brick', [piece('a', 'b24', 0, 0, 0, COLOR.sunflower)]) });
     await holdWorld(studio, 2, 3, 1);
     await longPress(studio, await studio.slotPoint('rotate'));

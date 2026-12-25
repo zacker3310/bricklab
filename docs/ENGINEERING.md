@@ -200,3 +200,6 @@ review asked for.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Instruction edits don't exist yet, so steps are always regenerated.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
+- A phone turned in the moment between the interface being laid out and WebGPU being ready (it took a delay of 0.6 s to
+  show) has its tools off the screen until it is turned again. A number field that is open during a turn stays where it
+  was, and pinching an HTML dialog zooms the page, which stays zoomed when the dialog closes.

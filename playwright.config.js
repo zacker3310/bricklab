@@ -83,7 +83,9 @@ export default defineConfig({
     : {
         command: `node e2e/support/serve.mjs dist ${port}`,
         url: `http://127.0.0.1:${port}/`,
-        reuseExistingServer: !ci,
+        // A server already on the port may be serving another checkout, and the tests would then pass or fail for that
+        // one. Playwright stops instead and says the port is taken: set E2E_PORT to a free one.
+        reuseExistingServer: false,
         stdout: 'ignore',
         stderr: 'pipe',
       },

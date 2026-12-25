@@ -64,6 +64,12 @@ const newerConcorde = { ...concorde, name: 'Concorde, second issue', bricks: con
 const CONCORDE = '/builds/concorde.bricklab';
 const REFUSED = 'net::ERR_INTERNET_DISCONNECTED';
 const RENDERER = 'bricklab.renderer.v1';
+// A file of the studio that any server hands over as something a browser shows. A deployed one gives a build file as a
+// download, which never becomes a page.
+const SCRIPT = '/src/model.js';
+
+// The path of a file of the studio. The studio is at the root of the test server, and at /studio/ where it is deployed.
+const pathOf = (studio, file) => new URL(`.${file}`, studio.page.url()).pathname;
 
 // Waits until the studio's service worker is in charge of the page. The worker takes charge only after it has
 // installed, and installing is what copies every file of the studio onto the device.
@@ -101,7 +107,7 @@ async function reopenOffline(studio, context, address = null) {
   expect(response.status(), 'the status the page opened with').toBe(200);
   expect(response.fromServiceWorker(), 'the page was answered by the service worker').toBe(true);
   await studio.ready();
-  for (const path of [new URL(studio.page.url()).pathname, '/src/main.js']) {
+  for (const path of [new URL(studio.page.url()).pathname, pathOf(studio, '/src/main.js')]) {
     expect(refused, 'what the service worker was refused').toContain(`${path} ${REFUSED}`);
   }
   return refused;
@@ -163,7 +169,8 @@ test('opens the Concorde from My builds with no network', async ({ studio, conte
   expect(d.pieces).toBe(concorde.bricks.length);
   expect(d.modal).toBe(null);
   expect(d.undoLabel).toBe('Open project');
-  await expect.poll(() => refused, 'what the service worker was refused').toContain(`${CONCORDE} ${REFUSED}`);
+  const asked = `${pathOf(studio, CONCORDE)} ${REFUSED}`;
+  await expect.poll(() => refused, 'what the service worker was refused').toContain(asked);
 });
 
 test('answers for a file from its copy when the address carries a query string and there is no network', async ({
@@ -172,6 +179,7 @@ test('answers for a file from its copy when the address carries a query string a
   page,
 }) => {
   await firstVisit(studio);
+  const asked = `${pathOf(studio, SCRIPT)} ${REFUSED}`;
   const refused = refusals(context);
   await context.setOffline(true);
   // A file opened as a page names no icon of its own, so the browser asks for the usual one, which the studio does not
@@ -182,14 +190,14 @@ test('answers for a file from its copy when the address carries a query string a
   });
   studio.allowErrors(/^console\.error: Failed to load resource: net::ERR_FAILED$/);
 
-  // The copy holds the Concorde under its plain address. Opened as a page, a miss would be answered with the studio
-  // instead (see the next test), so what comes back has to be the build file itself.
-  const response = await page.goto(`.${CONCORDE}?from=a-shared-link`);
+  // The copy holds the file under its plain address. Opened as a page, a miss would be answered with the studio instead
+  // (see the next test), so what comes back has to be the file itself.
+  const response = await page.goto(`.${SCRIPT}?from=a-shared-link`);
   expect(response.status(), 'the status the file opened with').toBe(200);
   expect(response.fromServiceWorker(), 'the file was answered by the service worker').toBe(true);
-  expect(response.headers()['content-type'], 'the type of what answered').toBe('application/json');
-  expect(await response.json()).toEqual(concorde);
-  expect(refused, 'what the service worker was refused').toContain(`${CONCORDE} ${REFUSED}`);
+  expect(response.headers()['content-type'], 'the type of what answered').toContain('javascript');
+  expect(await response.text()).toBe(readFileSync(join(DIST, SCRIPT), 'utf8'));
+  expect(refused, 'what the service worker was refused').toContain(asked);
   expect(
     unanswered.filter((path) => path !== '/favicon.ico'),
     'what went unanswered, the icon aside',
@@ -243,5 +251,6 @@ test('keeps the newer file for offline use when one has changed on the server si
   const offline = await openConcorde(studio);
   expect(offline.project).toEqual(newerConcorde);
   expect(offline.history).toEqual({ undo: 1, redo: 0 });
-  await expect.poll(() => refused, 'what the service worker was refused').toContain(`${CONCORDE} ${REFUSED}`);
+  const asked = `${pathOf(studio, CONCORDE)} ${REFUSED}`;
+  await expect.poll(() => refused, 'what the service worker was refused').toContain(asked);
 });

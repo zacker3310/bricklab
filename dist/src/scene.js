@@ -565,7 +565,9 @@ export class Workshop {
   resize() {
     const w = innerWidth,
       h = innerHeight;
-    this.renderer.setSize(w, h);
+    // Only the drawing's size: the page's own rule makes the canvas fill the screen. A width in pixels left here from a
+    // phone on its side makes the page wider than the upright screen, and the phone then shows all of it at half size.
+    this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.dirty = true;

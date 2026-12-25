@@ -7,13 +7,16 @@ import { test as base, expect, COLOR, STORAGE } from './studio.js';
 
 // The studio prints its words into textures, and diagnostics does not report them: not the toast, not the status line
 // under the build's name. So the page keeps a list of every string a 2D canvas is asked to write, which is all the text
-// the studio has put on screen since it loaded. The canvas still draws it, and nothing in the studio changes.
+// the studio has put on screen since it loaded, and of the canvas each was written on: the studio gives every label one
+// of its own. The canvas still draws it, and nothing in the studio changes.
 async function recordText(page) {
   await page.addInitScript(() => {
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     const written = (window.e2eWritten = []);
+    const printedOn = (window.e2ePrintedOn = new Map());
     CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
       written.push(String(text));
+      printedOn.set(String(text), this.canvas);
       return fillText.call(this, text, ...rest);
     };
   });
@@ -37,6 +40,39 @@ export const written = (studio) => studio.page.evaluate(() => [...window.e2eWrit
 export async function says(studio, text) {
   const line = typeof text === 'string' ? text : expect.stringMatching(text);
   await expect.poll(() => written(studio), { message: `the studio to say ${text}` }).toContainEqual(line);
+}
+
+// Which of `labels` is printed on a control, or 'none'. The list above says what the studio has written but not where,
+// so this looks: it compares the middle of the control, as it is on screen, with each label as the studio printed it.
+export async function labelOn(studio, zone, labels) {
+  const [width, height] = [32, 20];
+  const middle = { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 };
+  const clip = { x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2), width, height };
+  const shot = decodePng(await studio.page.screenshot({ clip, scale: 'css' }));
+  // Whatever differs from the bare corner of the clip is lettering.
+  const bare = shot.at(0, 0);
+  const seen = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      seen.push(Math.hypot(...shot.at(x, y).map((value, channel) => value - bare[channel])));
+    }
+  }
+  // How much ink each label would put on each pixel of the clip, set in the middle of the control as every label is.
+  const inks = await studio.page.evaluate(
+    ({ labels, width, height, x, y }) =>
+      labels.map((label) => {
+        const print = window.e2ePrintedOn.get(label);
+        const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+        if (print) context.drawImage(print, x - print.width / 2, y - print.height / 2);
+        return [...context.getImageData(0, 0, width, height).data].filter((_, i) => i % 4 === 3);
+      }),
+    { labels, width, height, x: middle.x - clip.x, y: middle.y - clip.y },
+  );
+  // 1 is a perfect match. The right label comes out at 0.98 or more, and X+ held against X− at 0.92.
+  const size = (values) => Math.hypot(...values) || 1;
+  const match = inks.map((ink) => ink.reduce((sum, value, i) => sum + value * seen[i], 0) / size(ink) / size(seen));
+  const best = Math.max(...match);
+  return best > 0.95 ? labels[match.indexOf(best)] : 'none';
 }
 
 // Does `act`, which makes the studio hand over a file, and returns the name the studio gave it and what is in it.
@@ -69,6 +105,16 @@ export async function placeBrick(studio, x, z) {
   const { pieces } = await studio.diag();
   await studio.clickWorld(x + 2, 0, z + 1);
   await studio.until((d) => d.pieces === pieces + 1, 'the brick to be placed');
+}
+
+// Places a brick with its corner at stud (0, 0) and picks up a copy of it with Copy on its wheel. The copy stays in
+// hand until it is set down or let go. A brick picked up with Move would not do for a test that then opens another
+// build: that one is let go as soon as it leaves the build.
+export async function copyInHand(studio) {
+  await placeBrick(studio, 0, 0);
+  await studio.clickWorld(2, 3, 1, { button: 'right' });
+  await studio.clickSlot('copy');
+  await studio.until((d) => d.carry?.mode === 'copy', 'a copy of the brick to be in hand');
 }
 
 // Leaves a build with something to undo and something to redo, saved on this device: two bricks placed, then the
@@ -107,21 +153,25 @@ export async function seedSavedText(page, text) {
   );
 }
 
-// Makes saving the project fail the way it does on a device with no room left, which stands in for a full disk.
-// `holding` is the project an earlier visit managed to save before the room ran out. Reading still works, and so does
-// every other key.
+// Fills this device's storage before the studio first loads, so that a save which needs more room than the last one
+// took is turned down by the browser itself. `holding` is the project an earlier visit managed to save before the
+// room ran out. Nothing in the page is replaced: the storage is simply full, as it would be on a crowded device.
 export async function fillDeviceStorage(page, { holding = null } = {}) {
   await page.addInitScript(
     ({ key, holding }) => {
-      const setItem = Storage.prototype.setItem;
-      if (holding && !sessionStorage.getItem('e2e.full')) setItem.call(localStorage, key, JSON.stringify(holding));
+      if (sessionStorage.getItem('e2e.full')) return;
       sessionStorage.setItem('e2e.full', '1');
-      Storage.prototype.setItem = function (name, value) {
-        if (this === localStorage && name === key) {
-          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      if (holding) localStorage.setItem(key, JSON.stringify(holding));
+      // Ballast in pieces, each half the size of the one before and kept only if it fits, down to a single character.
+      // What is left over is less room than the name of one more piece takes.
+      for (let size = 2 ** 24, kept = 0; size >= 1; size /= 2) {
+        try {
+          localStorage.setItem(`e2e.ballast.${kept}`, 'x'.repeat(size));
+          kept++;
+        } catch {
+          // This much no longer fits. Half of it may.
         }
-        return setItem.call(this, name, value);
-      };
+      }
     },
     { key: STORAGE, holding },
   );

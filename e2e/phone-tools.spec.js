@@ -1,11 +1,14 @@
 // What a finger does with the tools on a phone: the piece wheel, the Move tool, Steps, Undo and Redo, and the camera.
 // Like phone.spec.js, every test here runs in both phone projects, upright and on its side.
-import { test, expect, shape, project, COLOR, SLOTS } from './support/studio.js';
+import { shape, project, UNIT, COLOR, SLOTS, GLIDE } from './support/studio.js';
+// The `studio` of the files tests also records the words the studio writes, which diagnostics does not report.
+import { test, expect, says, labelOn } from './support/files.js';
 import {
   build,
   piece,
   view,
   viewWhen,
+  cameraAt,
   menu,
   tapAt,
   tapZone,
@@ -15,7 +18,10 @@ import {
   holdWorld,
   longPress,
   swipe,
+  slideAndRest,
   twoFingers,
+  tapWhileResting,
+  gizmoDistance,
   tapClearOfGizmo,
   typeOver,
   colourAt,
@@ -112,6 +118,22 @@ test.describe('piece wheel', () => {
     expect(turned.camera).toEqual(HOME_VIEW);
   });
 
+  test('a finger that slides off a piece turns the view, and no wheel opens however long it then rests', async ({
+    studio,
+  }) => {
+    await studio.open({ project: TRIO });
+    const finger = await studio.worldPoint(2, 3, 1);
+    const d = await slideAndRest(studio, finger, { x: finger.x + 40, y: finger.y });
+    expect(d.wheel).toBeNull();
+    expect(d.selected).toBeNull();
+    expect(d.camera.position).not.toEqual(HOME_VIEW.position);
+    // Nor does letting go do anything to the piece or aim another.
+    const after = await view(studio);
+    expect(after.wheel).toBeNull();
+    expect(after.aim).toBeNull();
+    expect(after.project.bricks).toEqual(TRIO.bricks);
+  });
+
   test('Rotate on the wheel turns the piece a quarter and keeps the wheel open for the next turn', async ({
     studio,
   }) => {
@@ -172,7 +194,7 @@ test.describe('piece wheel', () => {
     expect(gone.wheel).toBeNull();
     expect(withPrefix(gone, 'slot:')).toEqual([]);
 
-    await tapToastUndo(studio);
+    await tapToastUndo(studio, gone);
     const back = await viewWhen(studio, (d) => d.pieces === 3, 'Undo to bring the piece back');
     expect(back.project.bricks).toEqual(TRIO.bricks);
     expect(back.history).toEqual({ undo: 0, redo: 1 });
@@ -234,6 +256,23 @@ test.describe('piece wheel', () => {
     expect(copied.project.bricks.slice(0, 3)).toEqual(TRIO.bricks);
     expect(shape(copied.project.bricks[3])).toEqual({ part: 'p22', x: 1, y: 0, z: 8, r: 1, color: COLOR.coral });
     expect(copied.undoLabel).toBe('Place Plate 2 × 2');
+  });
+
+  test('Cancel puts a piece picked up with Move back, and lets go of a copy', async ({ studio }) => {
+    await studio.open({ project: TRIO });
+    for (const slot of ['move', 'copy']) {
+      // The second time round this also shows that the piece is back in its place: a finger can hold it again.
+      await holdWorld(studio, 2, 3, 1);
+      await studio.tapSlot(slot);
+      await studio.until((d) => d.carry?.mode === slot, `${slot} to put the piece in hand`);
+      await studio.tapWorld(2, 0, 9);
+      await studio.until((d) => d.aim?.z === 8, 'the tap to aim the piece in hand');
+      await studio.tap('aim:cancel');
+      const d = await viewWhen(studio, (now) => !now.aim, 'Cancel to put the ghost away');
+      expect(d.carry, `nothing is in hand after ${slot}`).toBeNull();
+      expect(d.project.bricks).toEqual(TRIO.bricks);
+      expect(d.history).toEqual({ undo: 0, redo: 0 });
+    }
   });
 
   test('with the Select tool one tap opens the wheel, and Use this takes the piece in hand', async ({ studio }) => {
@@ -325,6 +364,7 @@ test.describe('Move tool', () => {
     await tapClearOfGizmo(studio, 13, 3, 9);
     const one = await viewWhen(studio, (d) => d.sel.length === 1 && ids(d).includes('xf:clear'), 'the first piece');
     expect(one.sel).toEqual(['a']);
+    await says(studio, 'Done 1');
     expect(withPrefix(one, 'xf:')).toEqual(BAR);
     expect(one.gizmo.map((handle) => handle.id).sort()).toEqual(['ring', 'x', 'xz', 'y', 'z']);
 
@@ -336,6 +376,8 @@ test.describe('Move tool', () => {
     await tapClearOfGizmo(studio, -13, 3, -12);
     const two = await viewWhen(studio, (d) => d.sel.length === 2, 'the second piece to join the selection');
     expect(two.sel).toEqual(['a', 'b']);
+    // Done says how many pieces it is about to let go of.
+    await says(studio, 'Done 2');
 
     await studio.tap('xf:clear');
     const cleared = await viewWhen(studio, (d) => d.sel.length === 0, 'Done to clear the selection');
@@ -346,7 +388,25 @@ test.describe('Move tool', () => {
     expect(cleared.history).toEqual({ undo: 0, redo: 0 });
   });
 
-  test('the transform bar nudges the selection one stud or one plate at a time', async ({ studio }) => {
+  test('each nudge button says which way it goes', async ({ studio }) => {
+    await studio.open({ project: ONE });
+    await studio.tap('tool:transform');
+    await tapClearOfGizmo(studio, 1, 3, 1);
+    const d = await viewWhen(studio, (now) => ids(now).includes('xf:clear'), 'the transform bar');
+    const nudges = BAR.filter((id) => id.startsWith('xf:nudge:'));
+    const labels = ['X−', 'X+', 'Y−', 'Y+', 'Z−', 'Z+'];
+    // Where the drawing is a frame behind the layout the labels are not there yet, so this looks until they are.
+    const drawn = async () => {
+      const found = [];
+      for (const id of nudges) found.push(await labelOn(studio, zoneOf(d, id), labels));
+      return found;
+    };
+    await expect.poll(drawn, `the labels on ${nudges.join(', ')}`).toEqual(labels);
+  });
+
+  test('the transform bar nudges the selection a stud or a plate at a time, and refuses a nudge off the plate', async ({
+    studio,
+  }) => {
     await studio.open({ project: ONE });
     await studio.tap('tool:transform');
     await tapClearOfGizmo(studio, 1, 3, 1);
@@ -366,11 +426,88 @@ test.describe('Move tool', () => {
       expect(d.undoLabel).toBe('Move 1 piece');
       expect(d.sel).toEqual(['a']);
     }
-    // Back on the plate there is nowhere lower to go.
+    // Back on the plate there is nowhere lower to go. The studio says so, and the refused nudge leaves nothing
+    // behind: the piece, the selection and the history are what they were. Nudges made in quick succession share one
+    // step of the history, so how many steps there are by now depends on how fast the taps came, and the history is
+    // compared with what it was just before the refused tap.
+    const before = await studio.diag();
+    expect(before.project.bricks).toEqual(ONE.bricks);
+    expect(before.history.redo).toBe(0);
     await studio.tap('xf:nudge:y:-1');
-    const d = await studio.diag();
-    expect(d.project.bricks).toEqual(ONE.bricks);
-    expect(d.history.undo).toBeGreaterThanOrEqual(1);
+    await says(studio, 'Outside the build plate');
+    const after = await studio.diag();
+    expect(after.project.bricks).toEqual(ONE.bricks);
+    expect(after.history).toEqual(before.history);
+    expect(after.undoLabel).toBe('Move 1 piece');
+    expect(after.redoLabel).toBeNull();
+    expect(after.sel).toEqual(['a']);
+  });
+
+  test('a finger on an arrow of the gizmo drags the selection along it, and the view stays put', async ({ studio }) => {
+    await studio.open({ project: ONE });
+    await studio.tap('tool:transform');
+    await tapClearOfGizmo(studio, 1, 3, 1);
+    const picked = await viewWhen(studio, (d) => d.sel.length === 1 && d.gizmo.length === 5, 'the gizmo to come up');
+    // The arrow that points along x, from end to end on screen. The finger goes down in the middle of it and moves by
+    // what three studs along x measure on screen at the height of the gizmo, the middle of the brick.
+    const [tail, tip] = picked.gizmo.find((handle) => handle.id === 'x').points;
+    const from = { x: (tail.x + tip.x) / 2, y: (tail.y + tip.y) / 2 };
+    const [here, there] = [await studio.screen(1, 1.5, 1), await studio.screen(4, 1.5, 1)];
+    const shift = { x: there.x - here.x, y: there.y - here.y };
+    await swipe(studio, from, { x: from.x + shift.x, y: from.y + shift.y }, { steps: 12 });
+
+    const moved = await viewWhen(studio, (d) => brick(d, 'a').x !== 0, 'the drag to move the piece');
+    expect(moved.project.bricks).toEqual([{ ...ONE.bricks[0], x: 3 }]);
+    expect(moved.undoLabel).toBe('Move 1 piece');
+    expect(moved.history).toEqual({ undo: 1, redo: 0 });
+    expect(moved.sel).toEqual(['a']);
+    // The finger took the arrow, so the same drag did not turn the view as it would anywhere else.
+    expect(moved.camera).toEqual(HOME_VIEW);
+    // The gizmo went along with the piece: its arrow now starts those three studs further on.
+    const [now] = moved.gizmo.find((handle) => handle.id === 'x').points;
+    const off = Math.hypot(now.x - tail.x - shift.x, now.y - tail.y - shift.y);
+    expect(off, 'how far the arrow is from three studs further on').toBeLessThan(3);
+  });
+
+  test('a finger that comes down a little off an arrow still takes hold of it', async ({ studio }) => {
+    await studio.open({ project: ONE });
+    await studio.tap('tool:transform');
+    await tapClearOfGizmo(studio, 1, 3, 1);
+    const picked = await viewWhen(studio, (d) => d.sel.length === 1 && d.gizmo.length === 5, 'the gizmo to come up');
+    // The finger comes down past the tip of the arrow that points up, at the first whole plate that is at least 14 px
+    // away from it on screen. A mouse has to come within 12 px of an arrow. A fingertip is less precise and gets more.
+    const tip = picked.gizmo.find((handle) => handle.id === 'y').points[1];
+    const at = (plates) => project(picked.camera, studio.viewport(), [1, plates * UNIT, 1]);
+    let start = 4;
+    while (tip.y - at(start).y < 14) start++;
+    const gap = gizmoDistance(picked.gizmo, at(start));
+    expect(gap, 'how far the finger is from the arrow').toBeLessThan(24);
+
+    await swipe(studio, at(start), at(start + 6), { steps: 12 });
+    const raised = await viewWhen(studio, (d) => brick(d, 'a').y !== 0, 'the drag to lift the piece');
+    expect(raised.project.bricks).toEqual([{ ...ONE.bricks[0], y: 6 }]);
+    expect(raised.history).toEqual({ undo: 1, redo: 0 });
+    expect(raised.camera).toEqual(HOME_VIEW);
+  });
+
+  test('a second finger that lands on an arrow moves the view, not the selection', async ({ studio }) => {
+    await studio.open({ project: FAR });
+    await studio.tap('tool:transform');
+    await tapClearOfGizmo(studio, 13, 3, 9);
+    const picked = await viewWhen(studio, (d) => d.sel.length === 1 && d.gizmo.length === 5, 'the gizmo to come up');
+    // One finger rests on bare plate, far from the selection. The other comes down in the middle of the arrow that
+    // points up and moves along it, by six plates' worth.
+    const rest = await studio.worldPoint(-11.5, 0, -3.5);
+    expect(gizmoDistance(picked.gizmo, rest), 'the resting finger is clear of the gizmo').toBeGreaterThan(50);
+    const [tail, tip] = picked.gizmo.find((handle) => handle.id === 'y').points;
+    const arrow = { x: (tail.x + tip.x) / 2, y: (tail.y + tip.y) / 2 };
+    const at = (plates) => project(picked.camera, studio.viewport(), [13, plates * UNIT, 9]);
+    await twoFingers(studio, [rest, arrow], [rest, { x: arrow.x, y: arrow.y + at(7.5).y - at(1.5).y }]);
+
+    const d = await viewWhen(studio, (now) => now.camera.position[0] !== HOME_VIEW.position[0], 'the view to move');
+    expect(d.project.bricks).toEqual(FAR.bricks);
+    expect(d.history).toEqual({ undo: 0, redo: 0 });
+    expect(d.sel).toEqual(['a']);
   });
 
   test('All selects every piece, Delete removes them, and Undo on the toast brings them back', async ({ studio }) => {
@@ -388,7 +525,7 @@ test.describe('Move tool', () => {
     expect(gone.sel).toEqual([]);
     expect(withPrefix(gone, 'xf:')).toEqual([]);
 
-    await tapToastUndo(studio);
+    await tapToastUndo(studio, gone);
     const back = await viewWhen(studio, (d) => d.pieces === 2, 'Undo to bring the pieces back');
     expect(back.project.bricks).toEqual(FAR.bricks);
     expect(back.redoLabel).toBe('Delete 2 pieces');
@@ -426,8 +563,8 @@ test.describe('Move tool', () => {
     await expect(form).toBeVisible();
     expect(offScreen([await domBox(studio, 'dialog.bl-dialog')], studio.viewport())).toEqual([]);
     // Known small, like the controls listed in phone.spec.js: the boxes to type in and the tick box are under 44 px.
-    // Cancel and Apply are not, and this fails if that changes either way.
-    expect(await smallControls(studio, 'dialog.bl-dialog')).toEqual(['count', 'x', 'y', 'z', 'link']);
+    // Cancel and Apply are not, and this fails if either of them comes out smaller than that.
+    expect(await smallControls(studio, 'dialog.bl-dialog', ['count', 'x', 'y', 'z', 'link'])).toEqual([]);
     // It offers three in a row, each a piece's width from the last.
     await expect(form.locator('input[name=count]')).toHaveValue('3');
     await expect(form.locator('input[name=x]')).toHaveValue('2');
@@ -570,6 +707,27 @@ test.describe('undo and redo', () => {
     expect(zoneOf(both, 'redo').disabled).toBe(true);
   });
 
+  test('a ghost whose spot Redo fills cannot be placed, until Undo empties the spot again', async ({ studio }) => {
+    await studio.open();
+    await placeAt(studio, 2, 1, 1);
+    await tapUndo(studio);
+    await studio.until((d) => d.pieces === 0, 'Undo to take the piece away');
+    await studio.tapWorld(2, 0, 1);
+    const free = await studio.until((d) => !!d.aim && !!zoneOf(d, 'aim:place'), 'the tap to aim at the empty spot');
+    expect(free.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    expect(zoneOf(free, 'aim:place').disabled).toBe(false);
+
+    await studio.tap('redo');
+    const filled = await viewWhen(studio, (d) => d.pieces === 1, 'Redo to bring the piece back');
+    expect(filled.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: false });
+    expect(zoneOf(filled, 'aim:place').disabled).toBe(true);
+
+    await tapUndo(studio);
+    const emptied = await viewWhen(studio, (d) => d.pieces === 0, 'Undo to take the piece away again');
+    expect(emptied.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
+    expect(zoneOf(emptied, 'aim:place').disabled).toBe(false);
+  });
+
   test('building something new after Undo leaves nothing to redo', async ({ studio }) => {
     await studio.open();
     await placeAt(studio, 2, 1, 1);
@@ -589,16 +747,6 @@ test.describe('undo and redo', () => {
 });
 
 test.describe('camera', () => {
-  // Waits for the camera to arrive at a position and returns diagnostics. Turning and panning ease out over a long
-  // tail of frames, so this waits for the camera to get there instead of for it to stop altogether.
-  async function cameraAt(studio, position, what) {
-    const adrift = async () => {
-      const { camera } = await studio.diag();
-      return Math.max(...camera.position.map((value, i) => Math.abs(value - position[i])));
-    };
-    await expect.poll(adrift, `how far the camera is from ${what}`).toBeLessThan(0.02);
-    return studio.diag();
-  }
   const pair = (mid, gap, down = 0) => [
     { x: mid.x - gap / 2, y: mid.y + down },
     { x: mid.x + gap / 2, y: mid.y + down },
@@ -626,7 +774,7 @@ test.describe('camera', () => {
     await twoFingers(studio, pair(mid, 80), pair(mid, 160));
     // Twice as far apart is twice as close.
     const zoom = async () => reach((await studio.diag()).camera) / reach(HOME_VIEW);
-    await expect.poll(zoom, 'how close the camera has come').toBeCloseTo(0.5, 2);
+    await expect.poll(zoom, { message: 'how close the camera has come', timeout: GLIDE }).toBeCloseTo(0.5, 2);
     const d = await studio.diag();
     // Still looking at the same spot, from the same side. Fingers land on whole pixels, so the spot may shift by the
     // width of one.
@@ -651,7 +799,8 @@ test.describe('camera', () => {
 
     await twoFingers(studio, pair(mid, 80), pair(mid, 80, 60));
     const followed = async () => (await looksAt()).y - before.y;
-    await expect.poll(followed, 'how far down the screen the build has followed').toBeCloseTo(60, 0);
+    const message = 'how far down the screen the build has followed';
+    await expect.poll(followed, { message, timeout: GLIDE }).toBeCloseTo(60, 0);
     const d = await studio.diag();
     expect((await looksAt()).x).toBeCloseTo(before.x, 0);
     // Carried, not zoomed or turned: the camera is as far from the build as it was, on the same side.
@@ -659,6 +808,27 @@ test.describe('camera', () => {
     expect(d.camera.position[1] - d.camera.target[1]).toBeCloseTo(HOME_VIEW.position[1] - HOME_VIEW.target[1], 1);
     expect(d.aim).toBeNull();
     expect(d.pieces).toBe(0);
+  });
+
+  test('a second finger tapped while the first rests on the plate aims nothing and moves nothing', async ({
+    studio,
+  }) => {
+    await studio.open();
+    const rest = await studio.worldPoint(-4, 0, -6);
+    const tap = await studio.worldPoint(4, 0, 6);
+    // Neither finger moves, so nothing but the first finger still being down tells this from a plain tap.
+    await tapWhileResting(studio, rest, tap);
+    const d = await view(studio);
+    expect(d.aim).toBeNull();
+    expect(d.pieces).toBe(0);
+    expect(d.wheel).toBeNull();
+    expect(d.camera).toEqual(HOME_VIEW);
+
+    // The same spot under one finger alone does aim a piece: it was the resting finger that held the tap back.
+    await studio.tapWorld(4, 0, 6);
+    const aimed = await viewWhen(studio, (now) => !!now.aim, 'a tap with one finger to aim');
+    expect(aimed.aim).toMatchObject({ x: 2, y: 0, z: 5, r: 0, ok: true });
+    expect(aimed.pieces).toBe(0);
   });
 
   test('Top view looks straight down at the plate, and Reset view goes back to the corner view', async ({ studio }) => {

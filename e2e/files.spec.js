@@ -1,6 +1,8 @@
 // Keeping and exchanging work: the copy saved on this device and coming back to it, the files the studio hands over
 // (project, picture, parts list) and the project files it is given. The project files come from tests/fixtures/, the
 // same ones `npm test` puts through the model.
+import { writeFile } from 'node:fs/promises';
+import { inflateSync } from 'node:zlib';
 import { COLOR, shape } from './support/studio.js';
 import {
   test,
@@ -13,6 +15,7 @@ import {
   view,
   brickAt,
   placeBrick,
+  copyInHand,
   buildWithHistory,
   seedSavedText,
   fillDeviceStorage,
@@ -30,6 +33,22 @@ const WELCOME_BACK = 'Welcome back. Your build is right here.';
 const EMPTY = { format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] };
 
 const json = (file) => JSON.parse(file.bytes.toString('utf8'));
+
+// How wide the one picture on a printed sheet is for its height. In the PDF the sheet is a packed list of drawing
+// commands, and the matrix set last before the picture is drawn holds the size it is drawn at.
+const printedShape = (pdf) => {
+  for (let at = pdf.indexOf('stream\n'); at >= 0; at = pdf.indexOf('stream\n', at + 1)) {
+    let commands;
+    try {
+      commands = inflateSync(pdf.subarray(at + 'stream\n'.length)).toString('latin1');
+    } catch {
+      continue; // Something else than a packed stream starts here.
+    }
+    const [, width, height] = /([\d.]+) 0 0 -([\d.]+) \S+ \S+ cm\n(?:[^c]*\n)?\/X\d+ Do/.exec(commands) ?? [];
+    if (width) return width / height;
+  }
+  throw new Error('No picture on the printed sheet.');
+};
 const withId = (piece) => ({ id: expect.any(String), ...piece });
 
 // floating-v1 as a workshop with gravity on holds it: the pieces in mid-air have landed.
@@ -231,6 +250,11 @@ test.describe('files the studio hands over', () => {
     expect(byDialog.bytes.equals(byKey.bytes)).toBe(true);
   });
 
+  const colourAt = (image, point) => image.at(Math.round(point.x), Math.round(point.y));
+  const coral = ([red, green, blue]) => red > green + 60 && red > blue + 60;
+  const ocean = ([red, green, blue]) => green > red + 60 && blue > red + 60;
+  const apart = (a, b) => Math.max(...a.map((value, channel) => Math.abs(value - b[channel])));
+
   const SNAPSHOT_FROM = [
     ['Snapshot in the top bar', async () => {}],
     [
@@ -246,9 +270,12 @@ test.describe('files the studio hands over', () => {
       studio,
       page,
     }) => {
+      // Two bricks of the same part in two colours: a picture that gave every 2 x 4 brick one colour would show it.
       await studio.open();
       await studio.click(`color:${COLOR.coral}`);
       await placeBrick(studio, 0, 0);
+      await studio.click(`color:${COLOR.ocean}`);
+      await placeBrick(studio, 0, 4);
       await reach(studio);
       const file = await download(studio, () => studio.click('photo'));
       expect(file.name).toBe('untitled-build.png');
@@ -264,24 +291,54 @@ test.describe('files the studio hands over', () => {
       const screen = decodePng(await page.screenshot());
       expect([screen.width, screen.height]).toEqual([width, height]);
 
-      const colourAt = (image, point) => image.at(Math.round(point.x), Math.round(point.y));
-      const coral = ([red, green, blue]) => red > green + 60 && red > blue + 60;
-      const apart = (a, b) => Math.max(...a.map((value, channel) => Math.abs(value - b[channel])));
-      const brickTop = await studio.screen(2, 3, 1);
+      const coralTop = await studio.screen(2, 3, 1);
+      const oceanTop = await studio.screen(2, 3, 5);
       const barePlate = await studio.worldPoint(-8, 0, -8);
       const swatch = await studio.zone(`color:${COLOR.coral}`);
       const control = { x: swatch.cx, y: swatch.cy };
 
-      // The build is in the picture as it is on screen: the coral brick where the brick is, the plate where it is bare.
-      expect(coral(colourAt(picture, brickTop))).toBe(true);
-      expect(apart(colourAt(picture, brickTop), colourAt(screen, brickTop))).toBeLessThan(16);
-      expect(coral(colourAt(picture, barePlate))).toBe(false);
+      // The build is in the picture as it is on screen: each brick in its own colour where it stands, and the plate
+      // where it is bare.
+      expect(coral(colourAt(picture, coralTop))).toBe(true);
+      expect(apart(colourAt(picture, coralTop), colourAt(screen, coralTop))).toBeLessThan(16);
+      expect(ocean(colourAt(picture, oceanTop))).toBe(true);
+      expect(apart(colourAt(picture, oceanTop), colourAt(screen, oceanTop))).toBeLessThan(16);
+      expect(coral(colourAt(picture, barePlate)) || ocean(colourAt(picture, barePlate))).toBe(false);
       expect(apart(colourAt(picture, barePlate), colourAt(screen, barePlate))).toBeLessThan(16);
       // The controls are not: where the screen shows the coral swatch of the catalog, the picture shows what is behind.
       expect(coral(colourAt(screen, control))).toBe(true);
       expect(coral(colourAt(picture, control))).toBe(false);
     });
   }
+
+  test('a Snapshot taken with a brick selected shows no arrows and no outline, and the brick stays selected', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open();
+    await studio.click(`color:${COLOR.ocean}`);
+    await placeBrick(studio, 0, 0);
+    const unselected = await download(studio, () => studio.click('photo'));
+
+    await studio.click('tool:transform');
+    await studio.clickWorld(2, 3, 1);
+    const { sel, gizmo } = await studio.until((d) => d.gizmo.length === 5, 'the arrows to stand on the brick');
+    expect(sel).toHaveLength(1);
+    // The X arrow is drawn in coral. This far along its handle is the thick end of its head.
+    const [tail, tip] = gizmo.find((handle) => handle.id === 'x').points;
+    const head = { x: tail.x + (tip.x - tail.x) * 0.76, y: tail.y + (tip.y - tail.y) * 0.76 };
+    await expect
+      .poll(async () => coral(colourAt(decodePng(await page.screenshot()), head)), { message: 'the X arrow to show' })
+      .toBe(true);
+
+    const file = await download(studio, () => studio.click('photo'));
+    expect(coral(colourAt(decodePng(file.bytes), head))).toBe(false);
+    // Nothing else of the selection shows either: this is the picture taken before the brick was selected.
+    expect(file.bytes.equals(unselected.bytes)).toBe(true);
+    // On screen the arrows come back, on the same brick.
+    const after = await studio.until((d) => d.gizmo.length === 5, 'the arrows to come back');
+    expect(after.sel).toEqual(sel);
+  });
 
   test('the parts list CSV download counts exactly what is in the build', async ({ studio }) => {
     const piece = (id, part, x, y, z, color) => ({ id, part, x, y, z, r: 0, color });
@@ -328,6 +385,18 @@ test.describe('files the studio hands over', () => {
       ].join('\r\n'),
     );
     await says(studio, 'Parts list downloaded');
+  });
+
+  test('the browser\u2019s own Print keeps the studio in shape, on an upright sheet and on a wide one', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open();
+    const { width, height } = studio.viewport();
+    for (const landscape of [false, true]) {
+      const sheet = await page.pdf({ format: 'Letter', landscape });
+      expect(printedShape(sheet), landscape ? 'a wide sheet' : 'an upright sheet').toBeCloseTo(width / height, 2);
+    }
   });
 });
 
@@ -382,6 +451,43 @@ test.describe('project files the studio is given', () => {
       expect(redone.project).toEqual(data);
     });
   }
+
+  test('opening a project file puts down a copy that was in hand', async ({ studio }) => {
+    await studio.open();
+    await copyInHand(studio);
+    await chooseFile(studio, pathOf('plain-v1.bricklab'));
+    const loaded = await studio.until((d) => d.modal === null && d.pieces === 13, 'the file to open');
+    expect(loaded.carry).toBeNull();
+    expect(loaded.project).toEqual(dataOf('plain-v1.bricklab'));
+  });
+
+  // A browser tells the page about a chosen file only when it is not the one chosen last, so the studio has to let go
+  // of each file once it has dealt with it. The files here lie on disk, because only those go through the browser's own
+  // chooser: for a file that exists in the test alone, Playwright announces every choice itself.
+  test('a project file that Undo took back can be opened again', async ({ studio }) => {
+    await studio.open();
+    await chooseFile(studio, pathOf('plain-v1.bricklab'));
+    await studio.until((d) => d.modal === null && d.pieces === 13, 'the file to open');
+    await studio.click('undo');
+    await studio.until((d) => d.pieces === 0, 'undo to take the file back');
+
+    await chooseFile(studio, pathOf('plain-v1.bricklab'));
+    const loaded = await studio.until((d) => d.modal === null && d.pieces === 13, 'the same file to open again');
+    expect(loaded.project).toEqual(dataOf('plain-v1.bricklab'));
+  });
+
+  test('a project file that was refused can be repaired and chosen again', async ({ studio }, testInfo) => {
+    const file = testInfo.outputPath('mine.bricklab');
+    await writeFile(file, textOf('refused-not-json.bricklab'));
+    await studio.open();
+    await chooseFile(studio, file);
+    await says(studio, /^Could not open project: \S/);
+
+    await writeFile(file, textOf('plain-v1.bricklab'));
+    await chooseFile(studio, file);
+    const loaded = await studio.until((d) => d.modal === null && d.pieces === 13, 'the repaired file to open');
+    expect(loaded.project).toEqual(dataOf('plain-v1.bricklab'));
+  });
 
   test('a file leaves nothing of the build before it, and Undo walks back through every build', async ({ studio }) => {
     // Each build has something the next file lacks: parameters and patterns, then groups, then an unknown field.
@@ -448,13 +554,21 @@ test.describe('project files the studio is given', () => {
       studio,
     }) => {
       await studio.open();
+      const home = await view(studio);
       await buildWithHistory(studio);
+      // Away from the view a visit starts with, which is where a file that opens puts the camera.
+      await studio.click('plus');
+      const where = await view(studio);
+      expect(where).not.toEqual(home);
       const before = await kept(studio);
 
       await chooseFile(studio, file());
       await says(studio, reason);
       expect(await kept(studio)).toEqual(before);
       expect(await written(studio)).not.toContainEqual(expect.stringMatching(/^Project opened/));
+      // The view has not moved, and My builds is still open for another try.
+      expect(await view(studio)).toEqual(where);
+      expect((await studio.diag()).modal).toBe('projects');
 
       // The history is not just the same length, it still works: Redo brings the second brick back.
       await studio.click('close');

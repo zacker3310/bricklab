@@ -1,7 +1,7 @@
 // Helpers for the phone tests: touch gestures the shared driver does not have yet, and the measurements the layout
 // checks are built on. Like the driver, nothing here changes the studio except through a finger.
 import zlib from 'node:zlib';
-import { expect, SETTINGS, SLOTS } from './studio.js';
+import { expect, GLIDE, SETTINGS, SLOTS } from './studio.js';
 
 // The smallest touch target the README promises on phones, in CSS pixels.
 export const TARGET = 44;
@@ -72,16 +72,14 @@ export async function setSafeAreas(studio, { top = 0, right = 0, bottom = 0, lef
   await client.send('Emulation.setSafeAreaInsetsOverride', { insets });
 }
 
-// Zones narrower or shorter than a 44 px target, as "id: 32 wide, 32 high" naming only the sides that fall short, and
-// sorted so two lists compare cleanly.
+// Zones narrower or shorter than a 44 px target, in the order they are drawn, as "id: 32 wide, 32 high" naming only the
+// sides that fall short.
 export function smallTargets(zones) {
-  return zones
-    .filter((zone) => zone.w < TARGET || zone.h < TARGET)
-    .map((zone) => {
-      const short = [zone.w < TARGET && `${round(zone.w)} wide`, zone.h < TARGET && `${round(zone.h)} high`];
-      return `${zone.id}: ${short.filter(Boolean).join(', ')}`;
-    })
-    .sort();
+  return zones.flatMap((zone) => {
+    const short = [zone.w < TARGET && `${round(zone.w)} wide`, zone.h < TARGET && `${round(zone.h)} high`];
+    const sides = short.filter(Boolean);
+    return sides.length ? [`${zone.id}: ${sides.join(', ')}`] : [];
+  });
 }
 
 // The widest circle that fits inside one slot of the piece wheel, in pixels. A slot is one wedge of a ring, so its
@@ -97,17 +95,30 @@ export function slotTarget(slotZone, centreZone) {
 }
 
 // Diagnostics, after checking that no control reaches past the edge of the screen. The phone tests read the studio
-// through this, so every state they look at is also checked for fit.
-export async function view(studio) {
-  const d = await studio.diag();
+// through this, so every state they look at is also checked for fit. Given the diagnostics a wait has just returned,
+// it checks those instead of reading again: a toast is gone within seconds, and a second look can come too late.
+export async function view(studio, d = null) {
+  d ??= await studio.diag();
   expect(offScreen(d.zones, studio.viewport()), 'controls reaching past the edge of the screen').toEqual([]);
   return d;
 }
 
-// Waits until diagnostics satisfies `check`, then reads the studio with the same on-screen check as `view`.
+// Waits until diagnostics satisfies `check`, and returns the diagnostics that did, after the same on-screen check as
+// `view`.
 export async function viewWhen(studio, check, what) {
-  await studio.until(check, what);
-  return view(studio);
+  return view(studio, await studio.until(check, what));
+}
+
+// Waits for the camera to arrive at a position and returns diagnostics. Turning and panning ease out over a long
+// tail of frames, so this waits for the camera to get there instead of for it to stop altogether. The easing is a
+// number of drawn frames, however slowly the machine draws them, so the wait is as long as the driver allows a glide.
+export async function cameraAt(studio, position, what) {
+  const adrift = async () => {
+    const { camera } = await studio.diag();
+    return Math.max(...camera.position.map((value, i) => Math.abs(value - position[i])));
+  };
+  await expect.poll(adrift, { message: `how far the camera is from ${what}`, timeout: GLIDE }).toBeLessThan(0.02);
+  return studio.diag();
 }
 
 // Every zone with this id, in drawing order. A toast's Undo shares its id with the Undo button, so there can be two.
@@ -137,11 +148,16 @@ export async function tapUndo(studio) {
   await tapZone(studio, (await zonesWithId(studio, 'undo'))[0]);
 }
 
-// Taps the Undo on the toast that follows an edit, and fails if no toast is offering one.
-export async function tapToastUndo(studio) {
-  const zones = await zonesWithId(studio, 'undo');
+// Taps the Undo on the toast that follows an edit. `d` is the diagnostics that showed the toast. The toast only stays
+// a few seconds, so the tap goes straight to where it was just seen, without another look that could come too late.
+export async function tapToastUndo(studio, d) {
+  const zones = d.zones.filter((zone) => zone.id === 'undo');
   if (zones.length < 2) throw new Error('No toast is offering Undo');
-  await tapZone(studio, zones.at(-1));
+  const undo = zones.at(-1);
+  const point = { x: undo.x + undo.w / 2, y: undo.y + undo.h / 2 };
+  if (topZone(d.zones, point.x, point.y) !== undo) throw new Error('The Undo on the toast is covered at its centre');
+  await studio.page.touchscreen.tap(point.x, point.y);
+  await studio.frames();
 }
 
 // Taps a zone where nothing is drawn over it. A scrim lies under the sheet or menu it belongs to, so its middle is
@@ -210,18 +226,66 @@ export async function holdWorld(studio, x, y, z) {
   return studio.until(laidOut, 'the open wheel to be laid out');
 }
 
+// Waits until a press that has already reached the studio has lasted longer than a long press. The wait is a timer in
+// the page itself: it starts after the studio's own and is longer, so it cannot end first however busy the machine is.
+const outlastHold = (studio) =>
+  studio.page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), LONG_PRESS + 100);
+
 // Rests a finger on a screen point for longer than a long press, then lifts it. Nothing the studio reports changes
-// while a control is held, so there is no state to wait for. Instead the wait is a timer in the page itself, started
-// once the press has arrived: it is longer than the studio's own, so it cannot end first however busy the machine is.
+// while a control is held, so there is no state to wait for.
 export async function longPress(studio, point) {
   await touch(studio, async (send) => {
     await send('touchStart', fingers(point));
     try {
       await studio.frames();
-      await studio.page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), LONG_PRESS + 100);
+      await outlastHold(studio);
     } finally {
       await send('touchEnd', []);
     }
+  });
+  await studio.frames();
+}
+
+// Puts a finger down on one point, slides it to another and rests it there for longer than a long press. Returns what
+// the studio reports with the finger still down, and then lifts it.
+//
+// The slide has to reach the studio before the press has lasted long enough to be a hold. Movement waits in the browser
+// for the next frame, unless something that cannot wait comes in behind it, so the release of a key nobody pressed goes
+// out along with the press and the slide (see pressAndMove in the driver). Should the studio have read a hold all the
+// same, the touch is called off, the wheel is closed and the finger goes down again.
+export async function slideAndRest(studio, from, to) {
+  const rested = await touch(studio, async (send) => {
+    for (let tries = 1; ; tries++) {
+      await studio.frames();
+      await Promise.all([
+        send('touchStart', fingers(from)),
+        send('touchMove', fingers(to)),
+        studio.page.keyboard.up('ScrollLock'),
+      ]);
+      await studio.frames();
+      if (!(await studio.diag()).wheel) break;
+      await send('touchCancel', []);
+      if (tries === 5) throw new Error('Five times over, a finger that slid was read as a hold and opened a wheel');
+      await studio.press('Escape');
+      await studio.until((d) => !d.wheel, 'the wheel that a slowly delivered slide opened to close');
+    }
+    try {
+      await outlastHold(studio);
+      return await studio.diag();
+    } finally {
+      await send('touchEnd', []);
+    }
+  });
+  await studio.frames();
+  return rested;
+}
+
+// Puts a finger down and has the phone take the touch away again, as it does when a finger on the build turns out to
+// be the start of a swipe to another app.
+export async function interruptedTouch(studio, point) {
+  await touch(studio, async (send) => {
+    await send('touchStart', fingers(point));
+    await send('touchCancel', []);
   });
   await studio.frames();
 }
@@ -233,6 +297,19 @@ export async function swipe(studio, from, to, { steps = 10 } = {}) {
     for (let i = 1; i <= steps; i++) {
       await send('touchMove', fingers(between(from, to, i / steps)));
     }
+    await send('touchEnd', []);
+  });
+  await studio.frames();
+}
+
+// Rests one finger on the screen, taps a second one somewhere else, and lifts both. Neither finger moves. The browser
+// lifts fingers in the order of their ids, so the resting finger takes the higher id: the tapping finger, last down,
+// is then the first to come up, as it is in a real tap.
+export async function tapWhileResting(studio, rest, tap) {
+  await touch(studio, async (send) => {
+    const [tapping, resting] = fingers(tap, rest);
+    await send('touchStart', [resting]);
+    await send('touchStart', [tapping, resting]);
     await send('touchEnd', []);
   });
   await studio.frames();
@@ -294,11 +371,13 @@ export function domControls(studio, selector) {
   );
 }
 
-// The controls of an HTML dialog that are narrower or shorter than a 44 px target, by name. Text boxes take their
-// height from the font, which differs between machines, so this names them without their size.
-export async function smallControls(studio, selector) {
+// The controls of an HTML dialog that are narrower or shorter than a 44 px target, by name, leaving out the ones in
+// `known`. Text boxes take their height from the font, which differs between machines, so this names them without
+// their size.
+export async function smallControls(studio, selector, known = []) {
   const controls = await domControls(studio, selector);
-  return controls.filter((control) => control.w < TARGET || control.h < TARGET).map((control) => control.id);
+  const small = controls.filter((control) => control.w < TARGET || control.h < TARGET).map((control) => control.id);
+  return small.filter((id) => !known.includes(id));
 }
 
 // Types into a box of an HTML form the way a finger and a keyboard do: tap it, select what is there, type over it.
@@ -348,10 +427,10 @@ export function hueOf([red, green, blue]) {
 
 const rgbOf = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
-// Which of a few named colours is drawn at a screen point, or 'none'. `palette` maps names to hex colours, like COLOR.
-// Light and shade change how bright a piece is drawn but hardly its hue, so the match is by hue, within 30 degrees.
-export async function colourAt(studio, point, palette) {
-  const hue = hueOf(await pixelAt(studio, point.x, point.y));
+// Which of a few named colours a pixel is, or 'none'. `palette` maps names to hex colours, like COLOR. Light and shade
+// change how bright a piece is drawn but hardly its hue, so the match is by hue, within 30 degrees.
+export function colourOf(pixel, palette) {
+  const hue = hueOf(pixel);
   if (hue === null) return 'none';
   let best = 'none';
   let nearest = 30;
@@ -361,4 +440,9 @@ export async function colourAt(studio, point, palette) {
     if (gap <= nearest) [best, nearest] = [name, gap];
   }
   return best;
+}
+
+// Which of a few named colours is drawn at a screen point, or 'none'.
+export async function colourAt(studio, point, palette) {
+  return colourOf(await pixelAt(studio, point.x, point.y), palette);
 }
