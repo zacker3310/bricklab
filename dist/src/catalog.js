@@ -25,40 +25,70 @@ const grid = (count, across, { x, y, w, h, dx, dy }, fit = 0, first = 0) =>
 // of tabs and two of colours; a further row makes it higher where the window allows, and else takes its height from the
 // tiles, as a window that much lower would. More than twelve pieces go onto pages of nine: three rows, and in the place
 // of the fourth the buttons that turn the page.
-export function panelLayout({ h, tabs, pieces, colours }) {
+//
+// Tiles stop shrinking where the picture of a piece would lie over its name, which is sooner with a name on two lines:
+// `lines` says how many the names of the tab have. In a window too low for four rows of such tiles the panel reaches down
+// to the count of pieces under it. When that is used up a tab has as many rows as it needs, or pages of as many as fit.
+// Where not even a row and the buttons fit, the colours have pages of their own after the pieces, and no heading. All but
+// the pieces stays where it is from tab to tab.
+export function panelLayout({ h, tabs, pieces, colours, lines = 1 }) {
   const left = 20,
     top = 90,
     pw = 236,
     tabRows = Math.ceil(tabs / 4),
     colourRows = Math.ceil(colours / 6),
     further = 34 * (tabRows - 2) + 38 * (colourRows - 2),
-    ph = Math.min(640 + further, h - 200),
+    // The lowest pitch of the rows, with a name on one line and on two, and the height of the buttons that turn a page.
+    [one, two] = [46, 56],
+    turnHigh = 26,
+    least = lines > 1 ? two : one,
+    today = Math.min(640 + further, h - 200),
+    low = today - 319 - further < 4 * one,
+    ph = low ? Math.min(303 + further + 4 * one, h - 134) : today,
+    // The middle of the last line, from the lower edge.
+    foot = low ? 27 : 43,
+    beside = ph - (low ? 303 : 319) - further,
+    away = colours > 0 && beside < two + turnHigh + 6,
+    space = away ? beside + 45 + 38 * colourRows : beside,
+    rows = Math.max(1, Math.ceil(pieces / 3)),
+    four = space / 4 >= least,
+    whole = !away && pieces <= 12 && (four || rows * least <= space),
+    bh = four ? 38 : turnHigh,
+    // What the buttons leave: three rows of four, or as many as fit.
+    onPage = four ? 3 : Math.max(1, Math.floor((space - bh - 6) / least)),
+    step = four ? space / 4 : whole ? Math.min(two, space / rows) : Math.min(80, (space - bh - 6) / onPage),
     gw = (pw - 24) / 4,
     cw = (pw - 24) / 3,
-    step = (ph - 319 - further) / 4,
     gridTop = top + 54 + 34 * tabRows,
-    cy = top + ph - (105 + 38 * colourRows),
+    selected = top + ph - foot,
+    cy = selected - 62 - 38 * colourRows,
     line = (y, high) => ({ x: left + 16, y: y - high / 2, w: pw - 32, h: high }),
-    paged = pieces > 12,
-    bh = Math.min(38, step - 6),
-    turn = (column) => ({
-      x: left + 12 + column * cw,
-      y: gridTop + 3 * step + (step - 6 - bh) / 2,
-      w: cw - 5,
-      h: bh,
-    });
+    turnTop = gridTop + onPage * step + (four ? (step - 6 - bh) / 2 : 0),
+    turn = (column) => (whole ? null : { x: left + 12 + column * cw, y: turnTop, w: cw - 5, h: bh }),
+    piecePages = whole ? 1 : Math.max(1, Math.ceil(pieces / (3 * onPage))),
+    colourFit = away ? 6 * Math.max(1, Math.floor((turnTop - gridTop + 3) / 38)) : 0,
+    swatch = { x: left + (away ? 14 : 16), y: away ? gridTop : cy + 20, w: 29, h: 29, dx: 35, dy: 38 };
   return {
     panel: { x: left, y: top, w: pw, h: ph },
-    headings: { pieces: line(top + 24, 30), colours: line(cy, 30), selected: line(cy + 38 + 38 * colourRows, 18) },
+    headings: {
+      pieces: line(top + 24, 30),
+      colours: away ? null : line(cy, 30),
+      selected: line(selected - 24, 18),
+    },
     tabs: grid(tabs, 4, { x: left + 12, y: top + 44, w: gw - 3, h: 30, dx: gw, dy: 34 }),
-    area: { x: left + 12, y: gridTop, w: pw - 29, h: 4 * step - 6 },
-    pieces: grid(pieces, 3, { x: left + 12, y: gridTop, w: cw - 5, h: step - 6, dx: cw, dy: step }, paged ? 9 : 0),
+    area: { x: left + 12, y: gridTop, w: pw - 29, h: space - 6 },
+    pieces: grid(
+      pieces,
+      3,
+      { x: left + 12, y: gridTop, w: cw - 5, h: step - 6, dx: cw, dy: step },
+      whole ? 0 : 3 * onPage,
+    ),
     scale: (step - 6) / 78,
-    colours: grid(colours, 6, { x: left + 16, y: cy + 20, w: 29, h: 29, dx: 35, dy: 38 }),
-    selected: line(cy + 62 + 38 * colourRows, 30),
-    pages: paged ? Math.ceil(pieces / 9) : 1,
-    prev: paged ? turn(0) : null,
-    next: paged ? turn(2) : null,
+    colours: grid(colours, 6, swatch, colourFit, piecePages),
+    selected: line(selected, 30),
+    pages: piecePages + (away ? Math.ceil(colours / colourFit) : 0),
+    prev: turn(0),
+    next: turn(2),
   };
 }
 

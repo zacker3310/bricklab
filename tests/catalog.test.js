@@ -144,20 +144,32 @@ const newPanel = ({ panel, tabs, pieces, scale, colours, headings, selected }) =
   },
 });
 
-test('with eight tabs and twelve colours the panel is laid out as it always was, at every height', () => {
-  for (const h of range(480, 1600))
+// The pitch of the pieces under which the picture of one lies over its name: a name on one line, and one on two.
+const LEAST = { 1: 46, 2: 56 };
+const from = (tabs) => 703 + 34 * Math.max(0, Math.ceil(tabs / 4) - 2);
+
+test('with eight tabs and twelve colours the panel is laid out as it always was, from 703 px of height on', () => {
+  assert.equal(oldPanel(703, 1).pieces[0].h, 40);
+  for (const h of range(703, 1600))
     for (const count of [0, 1, 5, 6, 10, 11, 12]) {
       const layout = panelLayout({ h, tabs: 8, pieces: count, colours: 12 });
       assert.deepEqual(newPanel(layout), oldPanel(h, count), `${h} px high, ${count} pieces`);
       assert.equal(layout.pages, 1);
     }
+  // Tiles with names on two lines are as they were from 743 px on, and under that only they differ.
+  for (const h of range(703, 1600)) {
+    const layout = newPanel(panelLayout({ h, tabs: 8, pieces: 6, colours: 12, lines: 2 })),
+      old = oldPanel(h, 6);
+    if (h < 743) for (const one of [layout, old]) (delete one.pieces, delete one.scale);
+    assert.deepEqual(layout, old, `${h} px high, names on two lines`);
+  }
 });
 
 const pitch = (layout) => layout.pieces[3].y - layout.pieces[0].y;
 const oldPitch = (h) => oldPanel(h, 4).pieces[3].y - oldPanel(h, 4).pieces[0].y;
 
 test('from nine tabs on there is a third row of four, and the pieces are as high as in a window one row lower', () => {
-  for (const h of range(480, 1600))
+  for (const h of range(from(9), 1600))
     for (const tabs of [9, 10, 11, 12]) {
       const layout = panelLayout({ h, tabs, pieces: 12, colours: 12 }),
         at = `${h} px high, ${tabs} tabs`;
@@ -170,9 +182,60 @@ test('from nine tabs on there is a third row of four, and the pieces are as high
     }
 });
 
+test('in a window too low for that the panel reaches further down, and the pieces keep a height that shows them', () => {
+  for (const tabs of [8, 9, 12, 13, 16])
+    for (const colours of [6, 12, 26])
+      for (const lines of [1, 2])
+        for (const h of range(560, 900)) {
+          const at = `${h} px high, ${tabs} tabs, ${colours} colours, names on ${lines} lines`,
+            of = (pieces) => panelLayout({ h, tabs, pieces, colours, lines });
+          for (const pieces of [1, 6, 10, 12, 13, 30]) {
+            const { panel, pieces: tiles } = of(pieces);
+            assert.ok(tiles[0].h >= LEAST[lines] - 6 - 1e-9, `${at}: a tile of ${pieces} is ${tiles[0].h} px high`);
+            // The count of pieces of the build is written in the window's last 40 px, under the panel.
+            assert.ok(bottom(panel) <= h - 44 + 1e-9, `${at}: the panel ends at ${bottom(panel)}`);
+          }
+          // Nothing moves but the pieces while a hand goes from tab to tab.
+          const still = ({ panel, headings, tabs, selected }) => ({ panel, headings, tabs, selected });
+          assert.deepEqual(still(of(1)), still(of(30)), at);
+          assert.deepEqual(
+            still(of(1)),
+            still(panelLayout({ h, tabs, pieces: 1, colours, lines: 3 - lines })),
+            `${at}: what stays depends on how names are written`,
+          );
+        }
+});
+
+test('the pieces of a low window go onto pages only where they do not all fit', () => {
+  const pages = (h, tabs, pieces, lines = 1) => panelLayout({ h, tabs, pieces, colours: 12, lines }).pages;
+  assert.equal(pages(621, 8, 12), 1);
+  assert.equal(pages(620, 8, 12), 2);
+  assert.equal(pages(655, 12, 12), 1);
+  assert.equal(pages(654, 12, 12), 2);
+  assert.equal(pages(654, 12, 9), 1, 'three rows fit where four do not');
+  assert.equal(pages(560, 12, 11), 4, 'a row to a page, in the lowest window there is');
+  assert.equal(pages(560, 12, 6, 2), 2);
+});
+
+test('where a window is too low for the colours as well, they have pages of their own after the pieces', () => {
+  const stay = panelLayout({ h: 640, tabs: 12, pieces: 10, colours: 12 });
+  assert.ok(stay.colours.every((r) => !('page' in r)) && stay.headings.colours);
+  const away = panelLayout({ h: 640, tabs: 12, pieces: 10, colours: 26 }),
+    last = Math.max(...away.pieces.map((r) => r.page));
+  assert.equal(away.headings.colours, null);
+  assert.equal(away.colours[0].page, last + 1);
+  assert.equal(away.colours.at(-1).page, away.pages - 1);
+  assert.ok(away.prev && away.next);
+  // Also when the pieces alone would fit on one page.
+  const few = panelLayout({ h: 640, tabs: 12, pieces: 1, colours: 26 });
+  assert.deepEqual([few.pieces[0].page, few.colours[0].page], [0, 1]);
+});
+
 test('the panel is as high as the window leaves it, and never higher than what is on it needs', () => {
   const high = (h, tabs, colours) => panelLayout({ h, tabs, pieces: 6, colours }).panel.h;
-  assert.equal(high(700, 12, 12), 500);
+  assert.equal(high(740, 12, 12), 540);
+  assert.equal(high(700, 12, 12), 303 + 34 + 4 * 46, 'four rows of the lowest tiles');
+  assert.equal(high(600, 12, 12), 600 - 134, 'down to the count of pieces');
   assert.equal(high(1600, 8, 12), 640);
   assert.equal(high(1600, 12, 12), 674, 'a row of tabs more');
   assert.equal(high(1600, 24, 12), 640 + 4 * 34);
@@ -189,10 +252,9 @@ test('the panel is as high as the window leaves it, and never higher than what i
     assert.equal(pitch(panelLayout({ h: 1600, tabs, pieces: 12, colours })), 80.25, `${tabs} tabs, ${colours} colours`);
 });
 
-// The lowest window in which every tile is as high as the two lines of a name on it: 661 px today, and more for every row
-// of tabs or colours beyond today's two of each.
-const lowest = (tabs, colours) =>
-  661 + 34 * Math.max(0, Math.ceil(tabs / 4) - 2) + 38 * Math.max(0, Math.ceil(colours / 6) - 2);
+// The lowest window in which the panel is promised to hold: 560 px, where the desktop layout begins, and more from
+// seventeen tabs on.
+const lowest = (tabs) => 560 + 34 * Math.max(0, Math.ceil(tabs / 4) - 4);
 const PANEL_PARTS = ['prev', 'next', 'selected', 'headPieces', 'headColours', 'headSelected'];
 const onPanel = (layout) =>
   named(
@@ -208,26 +270,32 @@ const onPanel = (layout) =>
 
 test('nothing on the panel lies over anything else or past its edge, for any number of tabs, pieces and colours', () => {
   for (const tabs of [1, 8, 9, 10, 12, 13, 24])
-    for (const colours of [0, 1, 12, 24])
+    for (const colours of [0, 1, 12, 24, 26])
       for (const pieces of [0, 1, 12, 13, 30, 80])
-        for (const h of [lowest(tabs, colours), lowest(tabs, colours) + 33.3, 900.5, 1080, 1600]) {
-          const layout = panelLayout({ h, tabs, pieces, colours }),
-            boxes = onPanel(layout),
-            at = `${h} px high, ${tabs} tabs, ${pieces} pieces, ${colours} colours`;
-          assert.equal(layout.tabs.length, tabs, at);
-          assert.equal(layout.pieces.length, pieces, at);
-          assert.equal(layout.colours.length, colours, at);
-          assert.deepEqual(clashes(boxes), [], at);
-          assert.deepEqual(
-            boxes.flatMap(([name, r]) => (within(r, layout.panel) && r.w > 0 && r.h > 0 ? [] : [name])),
-            [],
-            `${at}: past the edge`,
-          );
-          assert.ok(
-            layout.pieces.every((r) => within(r, layout.area, 1e-9)),
-            `${at}: a piece outside the place for pieces`,
-          );
-        }
+        for (const lines of [1, 2])
+          for (const h of [0, 33.3, 60, 100, 140, 200, 340.5, 520, 1040].map((more) => lowest(tabs) + more)) {
+            const layout = panelLayout({ h, tabs, pieces, colours, lines }),
+              boxes = onPanel(layout),
+              at = `${h} px high, ${tabs} tabs, ${pieces} pieces, ${colours} colours, ${lines} lines`;
+            assert.equal(layout.tabs.length, tabs, at);
+            assert.equal(layout.pieces.length, pieces, at);
+            assert.equal(layout.colours.length, colours, at);
+            assert.deepEqual(clashes(boxes), [], at);
+            assert.deepEqual(
+              boxes.flatMap(([name, r]) => (within(r, layout.panel) && r.w > 0 && r.h > 0 ? [] : [name])),
+              [],
+              `${at}: past the edge`,
+            );
+            assert.ok(
+              [...layout.pieces, ...layout.colours.filter((r) => r.page !== undefined)].every((r) =>
+                within(r, layout.area, 1e-9),
+              ),
+              `${at}: something outside the place for pieces`,
+            );
+            for (const r of [...layout.pieces, ...layout.colours])
+              assert.ok(r.page === undefined || (r.page >= 0 && r.page < layout.pages), `${at}: page ${r.page}`);
+            assert.equal(layout.pages > 1, !!(layout.prev && layout.next), at);
+          }
 });
 
 test('more than twelve pieces go onto pages of nine on the panel, with the way back and on in the fourth row', () => {
@@ -257,10 +325,14 @@ test('more than twelve pieces go onto pages of nine on the panel, with the way b
     assert.equal(layout.prev.x, whole.pieces[9].x);
     assert.equal(right(layout.next), right(whole.pieces[11]));
   }
-  // In a low window they are no higher than the tiles, or they would lie over them.
-  const low = panelLayout({ h: 640, tabs: 8, pieces: 13, colours: 12 });
-  assert.equal(low.pieces[0].h, 24.25);
-  assert.deepEqual([low.prev.y, low.prev.h], [low.pieces[0].y + 3 * 30.25, 24.25]);
+  // In a low window they are lower, and right under the pieces.
+  const low = panelLayout({ h: 600, tabs: 8, pieces: 13, colours: 12 });
+  assert.equal(low.prev.h, 26);
+  assert.deepEqual(
+    low.pieces.slice(0, 7).map((r) => r.page),
+    [0, 0, 0, 0, 0, 0, 1],
+  );
+  assert.ok(Math.abs(low.prev.y - bottom(low.pieces[5]) - 6) < 1e-9);
 });
 
 test('the headings, the line of the piece and the place for the pieces are boxes with room for what goes there', () => {
