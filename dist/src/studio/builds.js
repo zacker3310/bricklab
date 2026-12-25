@@ -3,12 +3,14 @@
 //
 // state.library is what the dialog is drawn from (../hud/builds.js):
 //   tab       'builds', 'new' or 'trash'
-//   view      'grid', 'build' for the page of one build, 'versions' and 'version' (see versions.js), or 'notice' for
-//             something to say or to ask
+//   view      'grid', 'build' for the page of one build, 'versions' and 'version' (see versions.js), 'share' (see
+//             sharing.js), or 'notice' for something to say or to ask
 //   id        the build whose page it is. The one on the plate is always 'plate', whether it is a project yet or not.
 //   builds, trash   as they were last read, or null
 //   failed    why they could not be read, or null
-//   notice    { text, buttons: [[action, label]], to }, `to` being the view it goes back to where that is not the grid
+//   notice    { text, buttons: [[action, label]], to }, `to` being the view it goes back to where that is not the grid.
+//             One that did not come from My builds has `alone` and a title of its own, and nothing is behind it but the
+//             plate. `seen` is called once when it goes.
 //   said      { text, undo }: what just happened, in the row at the foot
 //   project   the project on the plate, or null, and whether there is a library: `reachable`, `opening`, `tired`
 import { starter } from '../model.js';
@@ -29,6 +31,7 @@ import { closeSteps } from './steps-view.js';
 import { download, openMarquee } from './files.js';
 import { focusOn } from './keyboard.js';
 import { readVersions, versionVerbs, versionsState } from './versions.js';
+import { shareVerbs, sharingState } from './sharing.js';
 import { plural } from './transform.js';
 import { resetView } from './view-actions.js';
 import { plural as counted } from '../hud/theme.js';
@@ -49,6 +52,7 @@ export const shelfState = () => ({
   notice: null,
   said: null,
   ...versionsState(),
+  ...sharingState(),
   get project() {
     return keeper.project;
   },
@@ -66,12 +70,18 @@ export const shelfState = () => ({
 
 // Does what a control or a command of My builds asks for, and answers whether the id was one of those.
 export function libraryAction(id) {
+  // Whatever is done next, by its button or past it, the notice has been read.
+  const { notice } = state.library;
+  if (notice?.seen && state.modal === 'projects') {
+    notice.seen();
+    notice.seen = null;
+  }
   if (id === 'projects') show('builds');
   else if (id.startsWith('starter:')) openStarter(id.slice(8));
   else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
   else if (id.startsWith('lib:')) {
     const [verb, ...rest] = id.slice(4).split(':');
-    (verbs[verb] ?? versionVerbs[verb])(rest.join(':') || PLATE);
+    (verbs[verb] ?? versionVerbs[verb] ?? shareVerbs[verb])(rest.join(':') || PLATE);
   } else return false;
   return true;
 }
@@ -87,7 +97,12 @@ const verbs = {
   back() {
     const { view, id, notice } = state.library;
     if (notice?.to || view === 'versions' || view === 'version') return versionVerbs.back();
+    if (view === 'share') {
+      Object.assign(state.library, { view: 'build', share: null, said: null });
+      return follow(`lib:share:${id}`);
+    }
     Object.assign(state.library, { view: 'grid', notice: null });
+    if (notice?.alone) return (state.modal = null);
     follow(view === 'build' ? `lib:more:${id}` : `lib:tab:${state.library.tab}`);
   },
   page(way) {
@@ -134,7 +149,7 @@ export async function refresh() {
   if (turn !== reading) return;
   Object.assign(lib, news);
   // Another tab may have deleted the build whose page is open.
-  const ofBuild = ['build', 'versions', 'version'].includes(lib.view);
+  const ofBuild = ['build', 'versions', 'version', 'share'].includes(lib.view);
   if (ofBuild && lib.id !== PLATE && !lib.failed && !lib.builds.some(({ id }) => id === lib.id)) lib.view = 'grid';
   else readVersions();
   hud.dirty = true;

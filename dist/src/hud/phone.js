@@ -241,6 +241,7 @@ export function menu() {
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
   const items = [
     ['projects', 'My builds', 'Your builds, starters and files'],
+    ['lib:share', 'Share', 'A link that holds this build'],
     ['export', 'Export', 'Download the project or a picture'],
     ['photo', 'Snapshot', 'Save a picture of the build'],
     ['settings', 'Workshop settings', 'Gravity and sounds'],

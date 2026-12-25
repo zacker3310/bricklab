@@ -86,6 +86,8 @@ Every build is saved on this device half a second after an edit, and when the pa
 
 **Versions** on a build's page lists what was kept of it: the build as you found it when you started, one about every ten minutes while it changes, one before a restore unless that state is in the list already, and any you save yourself under a name. Named versions stay; of the others the last 20 do. Restore one as a single Undo step, or open it as a copy.
 
+**Share** on a build's page, among the Commands and in the phone's menu copies a link that holds the whole build, up to roughly 300 pieces. Nothing is uploaded: the build is in the part of the address that a browser does not send. Whoever opens the link gets a copy in My builds, and the build they had stays. A build too big for a link is offered as a project file instead.
+
 An assistant can do the same through WebMCP:
 
 | Tool                  | What it does                                                                                                                                                                                                                                                                                                  |

@@ -7,6 +7,7 @@ import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
 import { editSteps, resolveSteps, unheld } from '../step-plan.js';
 import { LibraryError } from '../library.js';
+import { isEmpty } from '../keep.js';
 import { arrange, arranged } from '../outline.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
@@ -15,6 +16,8 @@ import { asGlb, asLdraw, openRead, readText } from './interchange.js';
 import { safeName } from './files.js';
 import { keeper } from './persist.js';
 import { toast } from './feedback.js';
+import { SHARE_LIMIT } from '../share.js';
+import { NOTHING, docOf, linkOf } from './sharing.js';
 import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
 
@@ -374,6 +377,23 @@ async function edit(input) {
     console.warn('[Bricklab] The library was not changed', err);
     return { ok: false, refused: reasonFor(err, err.code === 'unsaved' ? model.name : undefined) };
   }
+}
+
+// The link to a build, or that it is too large for one. It opens and changes nothing.
+async function shareBuild(input) {
+  const { id } = input ?? {},
+    wrong = foreign([input], ['id']) || (id !== undefined && !isId(id) ? WRONG_ID : null);
+  if (wrong) throw Error(wrong);
+  if ((id === undefined || id === keeper.project) && isEmpty(model.serialize())) throw Error(NOTHING);
+  let made;
+  try {
+    made = await linkOf(await docOf(id ?? keeper.project));
+  } catch (err) {
+    throw Error(reasonFor(err), { cause: err });
+  }
+  const { url, length } = made,
+    size = { ...(length !== undefined && { length }), limit: SHARE_LIMIT };
+  return url ? { url, ...size } : { too_large: true, ...size };
 }
 
 export function registerTools() {
@@ -750,6 +770,14 @@ export function registerTools() {
         additionalProperties: false,
       },
       execute: editLibrary,
+    });
+    register({
+      name: 'share_brick_build',
+      description:
+        'Make a link that holds a whole build, for a person to send. Whoever opens it gets a copy, and nothing is uploaded. Without an id it is the build on the plate. A build that needs more characters than limit is too_large, and its project file is the way to send it. This opens and changes nothing.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
+      annotations: { readOnlyHint: true },
+      execute: shareBuild,
     });
     window.addEventListener('pagehide', () => lifecycle.abort());
   }
