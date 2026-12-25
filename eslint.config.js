@@ -23,6 +23,7 @@ export default defineConfig([
     '.vercel/',
     'tests/oracle/',
     'tests/oracle-1/',
+    'e2e/fixtures/studio-0.12.0/',
   ]),
   {
     files: ['dist/**/*.js'],

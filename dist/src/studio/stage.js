@@ -26,6 +26,15 @@ export const session = {
 };
 // These have no value until the entry calls makeState() and openStage(). Importers read them through live bindings.
 export let state, canvas, hud, world;
+const greeting = () =>
+  restored
+    ? { saved: 'Restored on this device', toast: 'Welcome back. Your build is right here.' }
+    : { saved: 'Autosave on this device', toast: 'Make yourself at home. Add your first brick.' };
+// The build of the last visit came from the library, after the state had been made.
+export function welcome() {
+  Object.assign(state, greeting());
+  hud.dirty = true;
+}
 export function makeState() {
   state = {
     sel: [],
@@ -53,9 +62,8 @@ export function makeState() {
     sheet: false,
     menu: false,
     coach: settings.coach,
-    saved: restored ? 'Restored on this device' : 'Autosave on this device',
     backend: '',
-    toast: restored ? 'Welcome back. Your build is right here.' : 'Make yourself at home. Add your first brick.',
+    ...greeting(),
     toastUntil: performance.now() + 5000,
     sound: settings.sound,
   };

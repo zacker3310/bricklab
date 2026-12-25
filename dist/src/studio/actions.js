@@ -5,7 +5,7 @@ import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
-import { saveSettings, dropCoach } from './persist.js';
+import { saveSettings, dropCoach, keptText } from './persist.js';
 import { runCheck } from './changes.js';
 import { toast } from './feedback.js';
 import { carry, select, showSelection, selBricks, setSel } from './selection.js';
@@ -184,7 +184,7 @@ export function action(id, { keep = false } = {}) {
             : 'Gravity on',
     );
   } else if (id.startsWith('starter:')) {
-    model.replace(starter(id.slice(8)));
+    model.replace(starter(id.slice(8)), { build: {} });
     state.modal = null;
     carry(null);
     session.heightOffset = 0;
@@ -192,7 +192,8 @@ export function action(id, { keep = false } = {}) {
     select(null);
     world.home();
     toast(id === 'starter:blank' ? 'A fresh plate. What will you build?' : 'Ready for your own twist.');
-  } else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
+  } else if (id === 'kept:download') download(new Blob([keptText()], { type: 'text/plain' }), 'bricklab-kept.txt');
+  else if (id.startsWith('marquee:')) openMarquee(MARQUEE.find((m) => m.id === id.slice(8)));
   else if (id === 'download') {
     download(
       new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),

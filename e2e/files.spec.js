@@ -22,6 +22,7 @@ import {
   isPng,
   decodePng,
 } from './support/files.js';
+import { library, keptTexts } from './support/library.js';
 import { LANDS_AT, REFUSED, VALID, dataOf, pathOf, textOf } from '../tests/fixtures/index.js';
 
 // Two of the studio's lines.
@@ -169,6 +170,16 @@ test.describe('the copy saved on this device', () => {
       // And it is a working studio: a brick goes down.
       await placeBrick(studio, 0, 0);
       expect((await studio.bricks()).map(shape)).toEqual([brickAt(0, 0)]);
+
+      // The brick is saved, and what could not be opened is still there: in the library if it is a build at all, and
+      // else among the texts kept on this device.
+      await says(studio, 'Saved on this device');
+      await studio.reload();
+      const builds = (await library(page)).projects.map(({ doc }) => JSON.stringify(doc));
+      const damaged = textOf(file);
+      const parses = file !== 'refused-not-json.bricklab';
+      if (parses) expect(builds).toContain(JSON.stringify(JSON.parse(damaged)));
+      else expect(await keptTexts(page)).toEqual([damaged]);
     });
   }
 
