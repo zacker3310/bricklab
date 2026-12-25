@@ -130,7 +130,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares
   every piece an edit left alone, and code that holds a piece across an edit holds the old one. With gravity on, an edit
   that cannot make anything fall (adding, painting, grouping) does not walk the build; moving and removing still do.
-- **Files stay version 1 unless they use assemblies**, so older copies can still open them. Unknown fields pass through.
+- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them.
+  Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
   layout only: the syntax tree and the comments of every file are the same before and after.
@@ -206,3 +207,6 @@ review asked for.
   takes can hold a page for a second or two.
 - No LDraw program and no glTF viewer has opened a file Bricklab wrote. The glTF was read by the Khronos validator, which
   found no errors.
+- A phone turned in the moment between the interface being laid out and WebGPU being ready (it took a delay of 0.6 s to
+  show) has its tools off the screen until it is turned again. A number field that is open during a turn stays where it
+  was, and pinching an HTML dialog zooms the page, which stays zoomed when the dialog closes.

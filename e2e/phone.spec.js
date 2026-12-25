@@ -258,17 +258,23 @@ test.describe('layout', () => {
         scale: visualViewport.scale,
         page: document.documentElement.scrollWidth,
       }));
+    // The page stretches the drawing over the screen, so one of another shape or size would show squashed or blurred.
+    // These screens have one pixel to a page pixel, so the two sizes are the same numbers.
+    const drawing = () => studio.page.locator('#world').evaluate(({ width, height }) => ({ width, height }));
     await studio.page.setViewportSize(upright);
     await studio.open();
     const dock = zoneOf(await view(studio), 'tool:build');
+    expect(await drawing()).toEqual(upright);
     await studio.page.setViewportSize(side);
     await viewWhen(studio, railed, 'the tools to move into the rail');
     expect(await screen()).toEqual({ ...side, scale: 1, page: side.width });
+    expect(await drawing()).toEqual(side);
 
     await studio.page.setViewportSize(upright);
     const back = await viewWhen(studio, docked, 'the tools to move back into the dock');
     expect(await screen()).toEqual({ ...upright, scale: 1, page: upright.width });
     expect(await studio.page.locator('#world').boundingBox()).toEqual({ x: 0, y: 0, ...upright });
+    expect(await drawing()).toEqual(upright);
     expect(zoneOf(back, 'tool:build')).toMatchObject({ x: dock.x, y: dock.y, w: dock.w, h: dock.h });
 
     // What is under the finger is what is drawn there: a tap aims at the stud it touches.

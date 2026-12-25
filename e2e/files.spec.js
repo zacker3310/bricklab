@@ -2,6 +2,7 @@
 // (project, picture, parts list) and the project files it is given. The project files come from tests/fixtures/, the
 // same ones `npm test` puts through the model.
 import { writeFile } from 'node:fs/promises';
+import { inflateSync } from 'node:zlib';
 import { COLOR, shape } from './support/studio.js';
 import {
   test,
@@ -32,6 +33,22 @@ const WELCOME_BACK = 'Welcome back. Your build is right here.';
 const EMPTY = { format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] };
 
 const json = (file) => JSON.parse(file.bytes.toString('utf8'));
+
+// How wide the one picture on a printed sheet is for its height. In the PDF the sheet is a packed list of drawing
+// commands, and the matrix set last before the picture is drawn holds the size it is drawn at.
+const printedShape = (pdf) => {
+  for (let at = pdf.indexOf('stream\n'); at >= 0; at = pdf.indexOf('stream\n', at + 1)) {
+    let commands;
+    try {
+      commands = inflateSync(pdf.subarray(at + 'stream\n'.length)).toString('latin1');
+    } catch {
+      continue; // Something else than a packed stream starts here.
+    }
+    const [, width, height] = /([\d.]+) 0 0 -([\d.]+) \S+ \S+ cm\n(?:[^c]*\n)?\/X\d+ Do/.exec(commands) ?? [];
+    if (width) return width / height;
+  }
+  throw new Error('No picture on the printed sheet.');
+};
 const withId = (piece) => ({ id: expect.any(String), ...piece });
 
 // floating-v1 as a workshop with gravity on holds it: the pieces in mid-air have landed.
@@ -368,6 +385,18 @@ test.describe('files the studio hands over', () => {
       ].join('\r\n'),
     );
     await says(studio, 'Parts list downloaded');
+  });
+
+  test('the browser\u2019s own Print keeps the studio in shape, on an upright sheet and on a wide one', async ({
+    studio,
+    page,
+  }) => {
+    await studio.open();
+    const { width, height } = studio.viewport();
+    for (const landscape of [false, true]) {
+      const sheet = await page.pdf({ format: 'Letter', landscape });
+      expect(printedShape(sheet), landscape ? 'a wide sheet' : 'an upright sheet').toBeCloseTo(width / height, 2);
+    }
   });
 });
 
