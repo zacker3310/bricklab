@@ -148,7 +148,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
 - **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares
   every piece an edit left alone, and code that holds a piece across an edit holds the old one. With gravity on, an edit
-  that cannot make anything fall (adding, painting, grouping) does not walk the build; moving and removing still do.
+  asks only the pieces it can have left without support (`loosened()` in `model.js`), through an index of the plate's
+  cells that is kept from edit to edit. Opening a build walks it once. `tests/support.test.js` holds every answer against
+  a walk of the whole build.
 - **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand

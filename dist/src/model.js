@@ -222,11 +222,13 @@ export function side(b, o, a = bounds(b), ob = bounds(o)) {
     : 'clash';
 }
 const cell = (x, z) => (x + SIZE / 2) * SIZE + z + SIZE / 2;
-// Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop.
-export function columns(bricks) {
+// Pieces indexed by the stud cells they cover. Falling is vertical, so the index stays valid as pieces drop. `look` is
+// shown the bounds of each piece on the way, for a caller that would otherwise go through them all again.
+export function columns(bricks, look = null) {
   const index = new Map();
   for (const b of bricks) {
     const a = bounds(b);
+    look?.(a);
     for (let x = a.x; x < a.x2; x++)
       for (let z = a.z; z < a.z2; z++) {
         const k = cell(x, z);
@@ -236,7 +238,31 @@ export function columns(bricks) {
   }
   return index;
 }
+// The cells of an index that change when the pieces in `gone` are taken out of it and those in `come` put in, each with
+// the pieces it then has. `index` itself is not written to, nor is any list in it.
+function changedCells(index, gone, come) {
+  const own = new Map(),
+    each = (b, change) => {
+      const a = bounds(b);
+      for (let x = a.x; x < a.x2; x++)
+        for (let z = a.z; z < a.z2; z++) {
+          const k = cell(x, z);
+          if (!own.has(k)) own.set(k, [...(index.get(k) || [])]);
+          change(own.get(k));
+        }
+    };
+  for (const b of gone) each(b, (list) => list.splice(list.indexOf(b), 1));
+  for (const b of come) each(b, (list) => list.push(b));
+  return own;
+}
+// That index with those changes in it, for as long as `index` stays as it is.
+function exchanged(index, gone, come) {
+  const own = changedCells(index, gone, come);
+  return { get: (k) => own.get(k) || index.get(k) };
+}
 const inside = (v) => v >= -SIZE / 2 && v < SIZE / 2;
+// Whether a piece begins beyond the edge of the plate. No edit and no file puts one there.
+const beyond = ({ x, z }) => !(inside(x) && inside(z));
 export function contacts(b, index) {
   const a = bounds(b),
     below = new Set(),
@@ -283,23 +309,12 @@ export function neighbours(b, index) {
 }
 // Everything that can hold b up: whatever it sits on, what it hangs from if its own studs grip the piece above, and side grips.
 export function holders(b, index) {
-  const { below, above, beside } = contacts(b, index);
-  return [...below, ...(studded(b) ? above : []), ...beside];
+  return holdersAmong(b, contacts(b, index));
 }
-function held(target, index) {
-  const seen = new Set([target]),
-    stack = [target];
-  while (stack.length) {
-    const b = stack.pop();
-    if (b.y === 0) return true;
-    for (const o of holders(b, index))
-      if (!seen.has(o)) {
-        seen.add(o);
-        stack.push(o);
-      }
-  }
-  return false;
-}
+const holdersAmong = (b, { below, above, beside }) => [...below, ...(studded(b) ? above : []), ...beside];
+// And everything a piece holds, from the same look-up: whatever sits on it, side grips, and what hangs from it by studs of
+// its own.
+const heldBy = ({ below, above, beside }) => [...above, ...beside, ...[...below].filter(studded)];
 export function heldSet(bricks, index) {
   const out = new Set(),
     queue = bricks.filter((b) => b.y === 0);
@@ -320,24 +335,112 @@ export function heldSet(bricks, index) {
   }
   return out;
 }
-// heldSet for the pieces an edit adds to a build that is wholly held. Every piece outside `fresh` is held, so the walk
-// starts from the fresh pieces on the plate and those a piece outside holds, and goes no further than the fresh ones.
-function heldAmong(fresh, index) {
-  const out = new Set(),
-    queue = [],
-    take = (b) => {
-      if (fresh.has(b) && !out.has(b)) {
-        out.add(b);
-        queue.push(b);
+// Finds out which pieces are held, one by one, in the build that `index` is of. A piece is held when a chain of holders
+// leads from it to the plate, or to a piece `sure` knows to be held.
+//
+// held(b) follows the holders of b, what it sits on first, then what it hangs from, then side grips, and goes on from
+// each in the same way. In a tower that is straight down. No piece is looked up twice, whatever number of searches come
+// by it, because each search settles every piece it meets. `open` are the ones it has met and not settled. From each of
+// them a chain of holders leads to the piece the search has got to, so once that one is held, all of them are. A piece
+// whose holders have all been followed in vain is loose, unless they led back to one met before it: `low` is how far back
+// in `open` they led. Then the two hold each other, and it is settled when the earlier one is.
+function seeker(index, sure = () => false) {
+  const links = new Map(),
+    standing = new Set(),
+    loose = new Set(),
+    near = (b) => {
+      if (!links.has(b)) links.set(b, contacts(b, index));
+      return links.get(b);
+    },
+    known = (b) => b.y === 0 || standing.has(b) || sure(b);
+  function held(b) {
+    if (known(b)) return true;
+    if (loose.has(b)) return false;
+    const open = [],
+      met = new Map(),
+      path = [],
+      meet = (o) => {
+        met.set(o, open.length);
+        path.push({ at: open.length, low: open.length, holders: holdersAmong(o, near(o)), next: 0 });
+        open.push(o);
+      };
+    meet(b);
+    while (path.length) {
+      const here = path.at(-1);
+      if (here.next === here.holders.length) {
+        path.pop();
+        if (here.low === here.at) for (const o of open.splice(here.at)) loose.add(o);
+        else path.at(-1).low = Math.min(path.at(-1).low, here.low);
+        continue;
       }
-    };
-  for (const b of fresh) if (b.y === 0 || holders(b, index).some((o) => !fresh.has(o))) take(b);
-  while (queue.length) {
-    const { below, above, beside } = contacts(queue.pop(), index);
-    for (const o of [...above, ...beside]) take(o);
-    for (const o of below) if (studded(o)) take(o);
+      const o = here.holders[here.next++];
+      if (known(o)) {
+        for (const p of open) standing.add(p);
+        return true;
+      }
+      if (loose.has(o)) continue;
+      if (met.has(o)) here.low = Math.min(here.low, met.get(o));
+      else meet(o);
+    }
+    return false;
   }
-  return out;
+  return {
+    held,
+    loose,
+    near,
+    get asked() {
+      return links.size;
+    },
+  };
+}
+// The same question about one piece only, as it is asked with every move of the pointer. With nothing to remember for other
+// pieces, it can go on from the lowest piece met so far each time. So it goes down before it goes sideways, and goes
+// sideways low down, where the plate is near, before it goes up again.
+function carried(b, index, sure = () => false) {
+  const met = new Set([b]),
+    waiting = new Map([[b.y, [b]]]);
+  let asked = 0;
+  while (waiting.size) {
+    const y = Math.min(...waiting.keys()),
+      here = waiting.get(y).pop();
+    if (!waiting.get(y).length) waiting.delete(y);
+    if (y === 0 || sure(here)) return { held: true, asked };
+    asked++;
+    for (const o of holdersAmong(here, contacts(here, index))) {
+      if (met.has(o)) continue;
+      met.add(o);
+      if (waiting.has(o.y)) waiting.get(o.y).push(o);
+      else waiting.set(o.y, [o]);
+    }
+  }
+  return { held: false, asked };
+}
+// The pieces an edit leaves without support in a build that was wholly held before it. `taken` are the pieces that no
+// longer stand where they stood, because they were removed, moved, turned or made another part. `put` are the pieces
+// that stand somewhere new. `bricks` is the build after the edit and `index` its cell index.
+//
+// Whether one piece holds another depends only on the part each is, where it stands and how it is turned. So a piece
+// that was there before and still is can only have come loose if a taken piece held it, or if one that holds it has come
+// loose. The put pieces and what the taken ones held are asked first, and whatever is found loose puts in question what
+// it holds in its turn. A piece that is never asked is held by the chain of pieces that held it before. This is the set
+// heldSet() leaves out, found without walking what the edit did not touch.
+//
+// `only` is for a dry run: the pieces the edit is refused for if they are loose. Then just those are asked, and what else
+// comes loose is left open.
+export function loosened({ taken, put }, bricks, index, only = null) {
+  const fresh = new Set(put),
+    // When nothing was taken, everything that was there is held, so a put piece need only find one of those.
+    search = seeker(index, taken.length ? undefined : (b) => !fresh.has(b)),
+    // It takes a look at the place of every taken piece to tell what it held. When that comes to more than a quarter of
+    // the pieces that stayed, all of those are asked instead, so that no edit costs much more than a walk of the build.
+    many = 4 * taken.length > bricks.length - put.length + 4;
+  for (const b of only || put) search.held(b);
+  if (only) return { loose: search.loose, asked: search.asked };
+  if (many) for (const b of bricks) search.held(b);
+  else for (const b of taken) for (const o of heldBy(contacts(b, index))) search.held(o);
+  // The set grows while it is gone through, and the ones that join it have their turn.
+  for (const b of search.loose) for (const o of heldBy(search.near(b))) search.held(o);
+  return { loose: search.loose, near: search.near, index, asked: search.asked + (many ? 0 : taken.length) };
 }
 // Whether one piece holds another depends on nothing but the part each is, where it stands and how it is turned.
 const sameSpot = (a, b) => a.part === b.part && a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r;
@@ -349,8 +452,31 @@ function stays(before, after) {
     if (before[i] !== after[i] && !(Object.isFrozen(after[i]) && sameSpot(before[i], after[i]))) return false;
   return true;
 }
-// Unions loose pieces into rigid groups. `joined(a,o)` decides which contacts bind two pieces together.
-function groups(loose, index, joined) {
+// The pieces to take out of one list and to put in it to have those of the other. The two are mostly alike at both ends,
+// and what is the same there is passed over.
+function difference(from, to) {
+  const short = Math.min(from.length, to.length);
+  let start = 0,
+    end = 0;
+  while (start < short && from[start] === to[start]) start++;
+  while (end < short - start && from.at(-1 - end) === to.at(-1 - end)) end++;
+  const gone = new Set(from.slice(start, from.length - end)),
+    come = to.slice(start, to.length - end).filter((b) => !gone.delete(b));
+  return { gone: [...gone], come };
+}
+// Which of those an edit takes from their places, and which it puts in new ones. A piece that was painted or put in a
+// group is another object in the same place, so it is neither. No two pieces of the list before have the same id.
+function moves({ gone, come }) {
+  const taken = new Map(gone.map((b) => [b.id, b])),
+    put = come.filter((b) => {
+      const was = taken.get(b.id);
+      return !(was && sameSpot(was, b) && taken.delete(b.id));
+    });
+  return { taken: [...taken.values()], put };
+}
+// Unions loose pieces into rigid groups. `near(b)` is what touches a piece, and `joined(a,o)` decides which contacts bind
+// two pieces together.
+function groups(loose, near, joined) {
   const parent = new Map(loose.map((b) => [b, b])),
     root = (b) => {
       while (parent.get(b) !== b) {
@@ -360,7 +486,7 @@ function groups(loose, index, joined) {
       return b;
     };
   for (const b of loose) {
-    const { below, above, beside } = contacts(b, index);
+    const { below, above, beside } = near(b);
     for (const o of below) if (parent.has(o) && joined(o, b)) parent.set(root(o), root(b));
     for (const o of above) if (parent.has(o) && joined(b, o)) parent.set(root(o), root(b));
     for (const o of beside) if (parent.has(o)) parent.set(root(o), root(b));
@@ -390,24 +516,25 @@ function clearance(group, index) {
   }
   return drop;
 }
-// Drops every unheld piece until the whole build is held. Gripped pieces fall as one rigid group, lowest group first.
-// If every group is blocked by another falling group, groups in contact fall together for that step.
-// Returns the input array untouched when nothing needs to fall. A piece that falls comes back as a new object, and one
-// that does not is the object it was.
-export function settle(bricks) {
-  let index = columns(bricks);
-  if (heldSet(bricks, index).size === bricks.length) return { bricks, fallen: 0 };
-  const start = new Map(bricks.map((b) => [b.id, b.y])),
-    work = bricks.map((b) => ({ ...b }));
-  index = columns(work);
-  for (;;) {
-    const holding = heldSet(work, index);
-    if (holding.size === work.length) break;
-    const loose = work.filter((b) => !holding.has(b));
-    const fall = (list) => {
+// Drops the pieces in `loose` until every one of them is held, in a build where every other piece is held already.
+// Gripped pieces fall as one rigid group, lowest group first. If every group is blocked by another falling group, groups
+// in contact fall together for that step. The other pieces do not move, and a landing takes no support away, so they
+// stay held: only the loose ones are copied, and after each step only those still falling are asked again. Pieces that
+// grip each other hold each other, so all of a rigid group is held as soon as one of it is, and only its lowest piece is
+// asked. A piece that falls comes back as a new object, and one that does not is the object it was. `near`, if the
+// pieces were looked up before, is what touches each of them where it stands.
+//
+// `lopsided` is for a list with a piece beyond the plate's edge in it. Such a piece holds the one it grips on the edge and
+// is not held by it, so it matters which of the two is asked, and the whole list is walked after each step instead.
+function dropped(bricks, loose, index, near = null, lopsided = false) {
+  const from = bricks.filter((b) => loose.has(b)),
+    to = from.map((b) => ({ ...b })),
+    copy = new Map(from.map((b, i) => [b, to[i]])),
+    cells = exchanged(index, from, to),
+    fall = (list) => {
       let moved = false;
       for (const g of list.sort((a, b) => Math.min(...a.map((m) => m.y)) - Math.min(...b.map((m) => m.y)))) {
-        const d = clearance(g, index);
+        const d = clearance(g, cells);
         if (d > 0) {
           g.forEach((m) => (m.y -= d));
           moved = true;
@@ -415,12 +542,51 @@ export function settle(bricks) {
       }
       return moved;
     };
-    if (!fall(groups(loose, index, studded))) fall(groups(loose, index, () => true));
+  let falling = to,
+    asked = 0,
+    grouped = near
+      ? (joined) => groups(from, near, joined).map((g) => g.map((b) => copy.get(b)))
+      : (joined) => groups(to, (b) => contacts(b, cells), joined);
+  while (falling.length) {
+    const rigid = grouped(studded);
+    if (!fall(rigid)) fall(grouped(() => true));
+    const air = new Set(falling),
+      search = seeker(cells, (b) => !air.has(b));
+    if (lopsided) {
+      const holding = heldSet([...bricks.filter((b) => !loose.has(b)), ...to], cells);
+      falling = falling.filter((b) => !holding.has(b));
+    } else {
+      for (const g of rigid)
+        if (search.held(g.reduce((low, b) => (b.y < low.y ? b : low)))) for (const b of g) air.delete(b);
+      falling = falling.filter((b) => air.has(b));
+    }
+    asked += search.asked;
+    grouped = (joined) => groups(falling, search.near, joined);
   }
+  let i = 0;
   return {
-    bricks: work.map((b, i) => (b.y === bricks[i].y ? bricks[i] : Object.freeze(b))),
-    fallen: work.filter((b) => b.y !== start.get(b.id)).length,
+    asked,
+    bricks: bricks.map((b) => {
+      if (!loose.has(b)) return b;
+      const now = to[i++];
+      return now.y === b.y ? b : Object.freeze(now);
+    }),
   };
+}
+// How many pieces of a list fell. They go by their ids, so of two that share one the later in the list speaks for both.
+function fell(before, after) {
+  const start = new Map(before.map((b) => [b.id, b.y]));
+  return after.filter((b) => b.y !== start.get(b.id)).length;
+}
+// Lets everything that nothing holds fall until the whole build is held, and says how many pieces that moved. Returns the
+// input array untouched when nothing needs to fall.
+export function settle(bricks) {
+  const index = columns(bricks),
+    holding = heldSet(bricks, index);
+  if (holding.size === bricks.length) return { bricks, fallen: 0 };
+  const loose = new Set(bricks.filter((b) => !holding.has(b))),
+    down = dropped(bricks, loose, index, null, bricks.some(beyond)).bricks;
+  return { bricks: down, fallen: fell(bricks, down) };
 }
 // A piece, a group, a parameter and a pattern are values. Once one is in the document its object never changes: an edit
 // puts a new object in its place, and what the edit did not touch stays the object it was. Everything the model makes
@@ -531,11 +697,17 @@ export class Model {
     this.editing = 0;
     // How many times an edit, or the dry run of one, has walked the support of the whole build.
     this.supportPasses = 0;
+    // How many pieces edits and dry runs have looked up, each to see what holds it or what it holds. A walk of the whole
+    // build counts every piece of it once.
+    this.supportAsked = 0;
     // A list of frozen pieces known to be wholly held, or null. It is never the live list and never written to, so it
     // goes on being true of those pieces whatever happens to the document. An empty build is wholly held.
     this.resting = [];
     // The list of pieces of the last snapshot. Every piece in it is frozen, and it is never written to.
     this.seen = [];
+    // The cell index of a build that was at rest, the list it is of and how many pieces of that lie beyond the plate, or
+    // null. restingCells() looks after it.
+    this.cellIndex = null;
   }
   onChange(fn) {
     this.listeners.add(fn);
@@ -599,17 +771,16 @@ export class Model {
   // history (and any redo) alone. With gravity on, every edit ends by settling, so whatever lost its support falls; `fallen`
   // counts the pieces that moved. Successive edits sharing a `coalesce` key within a moment of each other are one undo step.
   //
-  // Settling walks the support of the whole build, and an edit that takes no support away does not need it. Whether one
-  // piece holds another depends only on the part each is, where it stands and how it is turned. So if every piece was
-  // held before the edit, and after it each of them is still in its place (the same object, or a new one with those
-  // five fields unchanged), then each is held by the same chain of pieces as before. A piece the edit added is held
-  // exactly when a chain of holders leads from it to the plate or to a piece that was already there, and add() and
-  // plan() check that for each one before the edit happens. When both hold, a whole-build settle would find every
-  // piece held and hand the list back with nothing fallen, which is what the edit then does without it. This is why
-  // adding held pieces, painting and grouping cost nothing here. Every other edit (a piece removed, moved, turned or
-  // reshaped), any edit that switches gravity on, and the first edit after pieces were put in place from outside
-  // settle the whole build as before. supportPasses counts those walks.
-  transaction(fn, label = 'Edit', coalesce = null) {
+  // Settling walks the support of the whole build, and an edit of a build known to rest does without it. If every piece
+  // was held before the edit, and after it each of them is still in its place (the same object, or a new one that is the
+  // same part, stands in the same spot and is turned the same way), then each is held by the same chain of pieces as
+  // before. So painting and grouping cost nothing here. An edit that takes pieces from their places, or puts some in new
+  // ones, finds out beforehand what that leaves without support and hands it over as `found`, which is what loosened()
+  // said of that edit. Only those pieces fall, and nothing is worked out a second time.
+  //
+  // What a caller's own function does is not known beforehand. After one, after gravity is switched on, and at the first
+  // edit after pieces were put in place from outside, the whole build is settled. supportPasses counts those walks.
+  transaction(fn, label = 'Edit', coalesce = null, found = null) {
     const old = this.snapshot();
     this.spaceCache = null;
     this.idIndex = null;
@@ -627,10 +798,21 @@ export class Model {
         this.gravity &&
         (this.rests() ||
           (RESTED.has(old.bricks) && this.bricks.length === old.bricks.length && stays(old.bricks, this.bricks)));
+      let fallen = 0;
       if (this.gravity && !rested) {
-        this.supportPasses++;
-        ({ bricks: this.bricks, fallen: this.fallen } = settle(this.bricks));
-      } else this.fallen = 0;
+        if (!found) {
+          this.supportPasses++;
+          this.supportAsked += this.bricks.length;
+          ({ bricks: this.bricks, fallen } = settle(this.bricks));
+        } else if (found.loose.size) {
+          const { bricks, asked } = dropped(this.bricks, found.loose, found.index, found.near);
+          this.supportAsked += asked;
+          // Whatever fell is another object. Only a patch that gave a piece the id of another one needs the ids looked at.
+          fallen = this.byId().twins ? fell(this.bricks, bricks) : bricks.filter((b, i) => b !== this.bricks[i]).length;
+          this.bricks = bricks;
+        }
+      }
+      this.fallen = fallen;
       this.dissolved = 0;
       if (this.fallen && this.features.length) {
         const kept = reconcile(this.bricks, this.features, this.parameters);
@@ -640,8 +822,9 @@ export class Model {
       }
       this.prune();
       // After a settle every piece is held. That is worth remembering only if none of them can be moved in place.
-      if (!this.gravity) this.resting = null;
-      else if (!this.rests()) this.resting = rested || this.bricks.every(Object.isFrozen) ? [...this.bricks] : null;
+      if (!this.gravity) this.resting = this.cellIndex = null;
+      else if (!this.rests())
+        this.resting = rested || found || this.bricks.every(Object.isFrozen) ? [...this.bricks] : null;
     } catch (err) {
       this.restore(old);
       this.spaceCache = null;
@@ -676,6 +859,43 @@ export class Model {
     for (let i = 0; i < known.length; i++) if (known[i] !== this.bricks[i]) return false;
     return true;
   }
+  // The cell index of a build in which what an edit leaves without support can be found near the edit, by loosened(): one
+  // with gravity on that is known to rest. It is null for any other, and then the whole build has to be walked. So it is
+  // for two builds only a caller can make. Two pieces of one id (`twins`) cannot be told apart by it, and a piece beyond
+  // the plate can hold one that does not know of it, because contacts() looks no further than the edge.
+  //
+  // To make the index again takes longer than all the rest of a removal. So it is kept, and what has changed in the list
+  // since it was last asked for is changed in it, whether that was one edit, an undo or several of either.
+  restingCells() {
+    if (!this.gravity || !this.rests() || this.byId().twins) return null;
+    const list = this.resting,
+      kept = this.cellIndex || { list: [], map: new Map(), beyond: 0 };
+    if (kept.list !== list) {
+      const { gone, come } = difference(kept.list, list);
+      if (gone.length + come.length >= list.length) {
+        let over = 0;
+        const map = columns(list, (a) => (over += beyond(a)));
+        this.cellIndex = { list, map, beyond: over };
+      } else {
+        // Everything is worked out before anything is written, so that an error cannot leave the index half changed.
+        const cells = changedCells(kept.map, gone, come),
+          more = come.filter(beyond).length - gone.filter(beyond).length;
+        for (const [k, own] of cells)
+          if (own.length) kept.map.set(k, own);
+          else kept.map.delete(k);
+        kept.beyond += more;
+        kept.list = list;
+      }
+    }
+    return this.cellIndex.beyond ? null : this.cellIndex.map;
+  }
+  // What an edit of a build at rest leaves without support, found before the edit is made. A dry run says in `only` which
+  // pieces it needs to know that of.
+  judge(edit, bricks, index, only = null) {
+    const found = loosened(edit, bricks, index, only);
+    this.supportAsked += found.asked;
+    return found;
+  }
   // Assemblies with no piece left in them or beneath them go away with their last piece.
   prune() {
     if (!this.assemblies.length) return;
@@ -692,7 +912,8 @@ export class Model {
   // is told by being another list or another length. What cannot be told is an entry overwritten in place outside any
   // edit, or an id written onto a piece that a caller made and can still write to. Nothing in the studio does either.
   // Ids are unique in every document the model makes. If a caller has given two pieces one id (`twins`), the first in
-  // the list answers to it here and the last one in plan(), as when both were walks.
+  // the list answers to it here and the last one in plan(), as when both were walks. A piece left without an id counts as
+  // such a pair, because it cannot be told by it either.
   tracked() {
     const c = this.idIndex;
     return c && c.list === this.bricks && c.size === this.bricks.length ? c : null;
@@ -702,7 +923,8 @@ export class Model {
     if (!c) {
       const map = new Map();
       for (const b of this.bricks) map.set(b.id, b);
-      c = { list: this.bricks, size: this.bricks.length, map, twins: map.size !== this.bricks.length };
+      const twins = map.size !== this.bricks.length || map.has(undefined);
+      c = { list: this.bricks, size: this.bricks.length, map, twins };
       if (!this.editing) this.idIndex = c;
     }
     return c;
@@ -765,17 +987,16 @@ export class Model {
     if (err || !this.gravity) return err;
     // The plate holds whatever stands on it, so there is nothing to look up.
     if (b.y === 0) return null;
-    const after = [],
-      aside = [];
-    for (const o of this.bricks) (o.id === ignore ? aside : after).push(o);
-    after.push(b);
-    // In a build known to rest, a piece that joins it takes no support away, so it is held as soon as any piece holds
-    // it. And a piece standing exactly where the one stepping aside stood is held as that one was.
-    if (this.rests()) {
-      if (!aside.length) return heldAmong(new Set([b]), columns(after)).size ? null : UNHELD;
-      if (aside.length === 1 && sameSpot(aside[0], b)) return null;
-    }
-    return held(b, columns(after)) ? null : UNHELD;
+    const aside = this.bricks.filter((o) => o.id === ignore),
+      rests = this.rests();
+    // In a build known to rest, a piece standing exactly where the one stepping aside stood is held as that one was. And
+    // a piece that joins it takes no support away, so it is held as soon as any piece holds it.
+    if (rests && aside.length === 1 && sameSpot(aside[0], b)) return null;
+    const cells = this.restingCells(),
+      index = cells ? exchanged(cells, aside, []) : columns(this.bricks.filter((o) => o.id !== ignore)),
+      { held, asked } = carried(b, index, rests && !aside.length ? (o) => o !== b : undefined);
+    this.supportAsked += asked;
+    return held ? null : UNHELD;
   }
   add(b) {
     if (this.bricks.length >= LIMIT) return 'The 2,000-piece limit is reached';
@@ -805,8 +1026,9 @@ export class Model {
     return this.batch({ add: list }, `Place ${list.length} pieces`);
   }
   // Works out what a batch would leave behind, or why it can't happen. The batch is judged as a whole against the finished
-  // result, so a group can move into the space it is leaving.
-  plan({ add = [], update = [], remove = [], parameters = this.parameters, features = this.features }) {
+  // result, so a group can move into the space it is leaving. A dry run (`dry`) only needs to know whether it can happen, so
+  // it does not find out what would fall.
+  plan({ add = [], update = [], remove = [], parameters = this.parameters, features = this.features }, dry = false) {
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
       byId = this.byId().map;
@@ -906,32 +1128,37 @@ export class Model {
       const err = this.fits(b, null, []);
       if (err) return { error: err };
     }
-    const index = columns(finished);
+    const cells = this.restingCells(),
+      edit = cells && difference(this.bricks, finished),
+      index =
+        edit && edit.gone.length + edit.come.length < finished.length
+          ? exchanged(cells, edit.gone, edit.come)
+          : columns(finished);
     for (const b of changed) {
       const err = this.fits(b, null, neighbours(b, index));
       if (err) return { error: err };
     }
-    // `rests` says the finished build is known to be wholly held, so the edit need not settle it.
-    let rests = false;
-    if (this.gravity && changed.length) {
-      if (this.rests() && stays(this.bricks, finished)) {
-        // Every piece that was there is held as it was. Only the pieces after them in the list are in question.
-        const fresh = new Set(finished.slice(this.bricks.length)),
-          holding = heldAmong(fresh, index);
-        for (const b of changed) if (fresh.has(b) && !holding.has(b)) return { error: UNHELD };
-        rests = holding.size === fresh.size;
-      } else {
-        this.supportPasses++;
-        const holding = heldSet(finished, index);
-        if (!changed.every((b) => holding.has(b))) return { error: UNHELD };
-        rests = holding.size === finished.length && finished.every(Object.isFrozen);
-      }
+    // `found` is what the edit will leave without support, where that can be told without walking the build. Where it
+    // cannot, `rests` says whether the walk found the finished build wholly held, so that the edit need not settle it.
+    let found = null,
+      rests = false;
+    if (cells) found = this.judge(moves(edit), finished, index, dry ? changed : null);
+    else if (this.gravity && this.rests() && stays(this.bricks, finished))
+      // Every piece that was there is held as it was. Only the pieces after them in the list are in question.
+      found = this.judge({ taken: [], put: finished.slice(this.bricks.length) }, finished, index);
+    else if (this.gravity && changed.length) {
+      this.supportPasses++;
+      this.supportAsked += finished.length;
+      const holding = heldSet(finished, index);
+      if (!changed.every((b) => holding.has(b))) return { error: UNHELD };
+      rests = holding.size === finished.length && finished.every(Object.isFrozen);
     }
-    return { after: finished, added, features: nextFeatures, parameters, rests };
+    if (found && changed.some((b) => found.loose.has(b))) return { error: UNHELD };
+    return { after: finished, added, features: nextFeatures, parameters, rests, found };
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
-    return this.plan(ops).error || null;
+    return this.plan(ops, true).error || null;
   }
   batch(ops, label = 'Edit', coalesce = null) {
     const plan = this.plan(ops);
@@ -946,6 +1173,7 @@ export class Model {
       },
       label,
       coalesce,
+      plan.found,
     );
     // Lists a caller hands in are taken as they are, and from here on what is in them belongs to the document.
     if (ops.parameters) this.parameters.forEach(Object.freeze);
@@ -958,8 +1186,15 @@ export class Model {
     if (!b) return 'Choose a brick first';
     if (b.feature) return COPY_LOCKED;
     if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = patched(b, patch);
-    const err = this.valid(next, id);
+    const next = patched(b, patch),
+      cells = sameSpot(b, next) ? null : this.restingCells();
+    let err = cells ? this.fits(next, id) : this.valid(next, id),
+      found = null;
+    if (cells && !err) {
+      const after = this.bricks.map((o) => (o === b ? next : o));
+      found = this.judge({ taken: [b], put: [next] }, after, exchanged(cells, [b], [next]));
+      if (found.loose.has(next)) err = UNHELD;
+    }
     if (err) return err;
     const index = this.tracked();
     this.transaction(
@@ -972,6 +1207,8 @@ export class Model {
         }
       },
       describe(b, patch),
+      null,
+      found,
     );
     return null;
   }
@@ -982,16 +1219,21 @@ export class Model {
       this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`);
       return;
     }
-    const index = this.tracked();
+    const index = this.tracked(),
+      left = this.bricks.filter((o) => o.id !== id),
+      cells = this.restingCells(),
+      found = cells && this.judge({ taken: [b], put: [] }, left, exchanged(cells, [b], []));
     this.transaction(
       () => {
-        this.bricks = this.bricks.filter((o) => o.id !== id);
+        this.bricks = left;
         if (index && !index.twins) {
           index.map.delete(id);
           this.follow(index);
         }
       },
       `Delete ${fullName(part(b.part))}`,
+      null,
+      found,
     );
   }
   // Turning gravity on drops floating pieces as one undoable step; undo brings back both the setting and the positions.
@@ -1027,7 +1269,10 @@ export class Model {
   replace(data, { label = 'Open project', build = this.build } = {}) {
     const clean = validateProject(data, { gravity: this.gravity });
     // With gravity on, validateProject has just settled the whole build, so the edit need not do it a second time.
-    if (this.gravity) this.supportPasses++;
+    if (this.gravity) {
+      this.supportPasses++;
+      this.supportAsked += clean.bricks.length;
+    }
     return this.transaction(() => {
       Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean, { build });
       if (this.gravity) this.resting = [...this.bricks];

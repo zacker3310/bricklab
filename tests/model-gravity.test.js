@@ -218,16 +218,31 @@ test('painting makes no whole-build pass, nor does anything else that leaves eve
   );
 });
 
-test('removing, moving, turning or reshaping a piece settles the whole build, as it always did', () => {
+test('removing, moving, turning or reshaping a piece leaves what a whole-build settle does, and makes no such pass', () => {
   const { m, step } = pair();
   step('open', (x) => x.replace(yard()));
-  assert.ok(step('moving the post from under the socket', (x) => x.update(x.bricks[POST].id, { x: 10 })) > 0);
+  assert.equal(
+    step('moving the post from under the socket', (x) => x.update(x.bricks[POST].id, { x: 10 })),
+    0,
+  );
   assert.equal(m.fallen, 1);
-  assert.ok(step('turning the beam', (x) => x.update(x.bricks[BEAM].id, { r: 2 })) > 0);
-  assert.ok(step('making the tile a plate', (x) => x.update(x.bricks[CAP].id, { part: 'p22' })) > 0);
+  assert.equal(
+    step('turning the beam', (x) => x.update(x.bricks[BEAM].id, { r: 2 })),
+    0,
+  );
+  assert.equal(
+    step('making the tile a plate', (x) => x.update(x.bricks[CAP].id, { part: 'p22' })),
+    0,
+  );
   const aside = (x) => [POST, SOCKET].map((i) => ({ id: x.bricks[i].id, patch: { z: 2 } }));
-  assert.ok(step('moving two at once', (x) => x.batch({ update: aside(x) }, 'Move 2 pieces')) > 0);
-  assert.ok(step('removing the foot of the tower', (x) => x.remove(x.bricks[FOOT].id)) > 0);
+  assert.equal(
+    step('moving two at once', (x) => x.batch({ update: aside(x) }, 'Move 2 pieces')),
+    0,
+  );
+  assert.equal(
+    step('removing the foot of the tower', (x) => x.remove(x.bricks[FOOT].id)),
+    0,
+  );
   assert.equal(m.fallen, 3);
   assert.equal(
     step('then a piece on what fell', (x) => x.add(at('b11', 0, 4, 0))),

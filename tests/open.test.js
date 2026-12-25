@@ -1520,10 +1520,11 @@ test('opening a build and the edits after it walk the support of the build no mo
     ['a pattern', (m) => m.addPattern({ sources: ['a'], count: '2', x: '-4', y: '0', z: '0' })],
   ];
   // How many walks there have been after the opening, after each edit and after a dry run, as counted on af194e8, the
-  // last commit before the model knew which build it has.
+  // last commit before the model knew which build it has. With gravity on there were [1, 1, 1, 1, 2, 3, 3, 3, 3, 4, 4, 5]
+  // then. Since cad-31 only the opening walks the build, and an edit asks the few pieces it can have to do with.
   const counts = [
     [false, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
-    [true, [1, 1, 1, 1, 2, 3, 3, 3, 3, 4, 4, 5]],
+    [true, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
   ];
   for (const [gravity, want] of counts)
     for (const options of [[], [{ build: {}, label: 'Open' }]]) {

@@ -524,6 +524,8 @@ test.describe('with a finger', () => {
     // Hanging between the camera and one end of a long brick's ghost, clear of the spot the first tap goes to.
     const front = { id: 'front', ...brick('b22', 6, 8, 5, 0, COLOR.coral) };
     await studio.open({ project: { format: 'bricklab', version: 1, name: 'In front', bricks: [front] } });
+    // A screen used by finger has the touch layout, with the parts in the catalog sheet.
+    await studio.tap('sheet:toggle');
     await studio.tap('part:b18');
     await studio.tapWorld(0, 0, 0.5);
     await studio.until((d) => d.aim?.y === 0, 'the tap to aim behind the piece');
