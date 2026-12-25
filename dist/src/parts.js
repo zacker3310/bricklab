@@ -30,6 +30,7 @@ const sized = (prefix, group, h, sizes, extra = {}) =>
 //   bot     what is under the lowest claimed plate of a cell: 1 a socket, 2 a hollow that a stud stands free in, 0 neither.
 //           Without it, sockets under every cell that starts at plate 0.
 //   tubes   round sockets under the corners of cells, in half studs, where four sockets round one corner don't make one.
+//   jump    studs off the middle of the cells, in half studs from the corner at x- and z-. They are open studs.
 //   mirror  the part that is this one's mirror image.
 //   full    the name of the part outside its tab, where the group and the name do not make it.
 //   words   more words the search finds it by.
@@ -397,5 +398,36 @@ export const PARTS = [
     words: 'thin panels',
     front: true,
     vol: [63, 63, 63, 63, 33, 33, 33, 33],
+  },
+  // Jumpers: a smooth plate with one open stud in the middle, half a stud from where the others stand. The tube of the
+  // 1 × 2 lets one stand on another.
+  {
+    id: 'j12',
+    name: '1 × 2, jumper',
+    full: 'Jumper plate 1 × 2',
+    group: 'Tiles',
+    w: 2,
+    d: 1,
+    h: 1,
+    since: 3,
+    jumper: true,
+    words: 'smooth flat half stud offset',
+    top: [0, 0],
+    jump: [[2, 1]],
+    tubes: [[2, 1]],
+  },
+  {
+    id: 'j22',
+    name: '2 × 2, jumper',
+    full: 'Jumper plate 2 × 2',
+    group: 'Tiles',
+    w: 2,
+    d: 2,
+    h: 1,
+    since: 3,
+    jumper: true,
+    words: 'smooth flat half stud offset',
+    top: [0, 0, 0, 0],
+    jump: [[2, 2]],
   },
 ];

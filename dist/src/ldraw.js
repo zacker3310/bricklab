@@ -28,7 +28,7 @@ import { buildSteps } from './steps.js';
 // coordinates, in LDraw units, and `q` is the quarter turns the library part is turned from ours.
 // Where the library has two moulds of one shape, one is taken: the grooved tile (t11, t12, t22), the round tile with a
 // round stud underneath (tr22), the round brick with a hollow stud (r11) and without reinforcement (r22), the round plate
-// with the full axle hole (rp22) and the cone without a stop (c11). The other mould is not read as that part.
+// with the full axle hole (rp22), the cone without a stop (c11) and the jumper with a stud underneath (j12). The other mould is not read as that part.
 export const LDRAW_PARTS = [
   { part: 'b11', file: '3005.dat', q: 0, cx: 0, cz: 0, old: ['30071.dat', '35382.dat'] },
   { part: 'b12', file: '3004.dat', q: 0, cx: 0, cz: 0, old: ['93792.dat'] },
@@ -106,6 +106,8 @@ export const LDRAW_PARTS = [
   { part: 'pn12', file: '4865b.dat', q: 0, cx: 0, cz: 0, old: [] },
   { part: 'pn14', file: '15207.dat', q: 0, cx: 0, cz: 0, old: [] },
   { part: 'pn122', file: '4864b.dat', q: 0, cx: 0, cz: 0, old: ['4864.dat'] },
+  { part: 'j12', file: '3794b.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'j22', file: '87580.dat', q: 0, cx: 0, cz: 0, old: ['23893.dat'] },
 ];
 // The official colours by code, each with the screen value the library's colour configuration gives it (the revision of
 // 2026-12-14). The values move from one revision to the next and the codes stay, so a code is what gets written.

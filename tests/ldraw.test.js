@@ -93,6 +93,8 @@ const FILES = [
   ['pn12', '4865b.dat'],
   ['pn14', '15207.dat'],
   ['pn122', '4864b.dat', '4864.dat'],
+  ['j12', '3794b.dat'],
+  ['j22', '87580.dat', '23893.dat'],
 ];
 // The official colours as code and screen value, the solid ones and then all others.
 const SOLIDS = `

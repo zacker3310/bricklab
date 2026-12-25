@@ -11,9 +11,11 @@ import { exportGlb } from '../dist/src/gltf.js';
 import { exportLdraw, importLdraw } from '../dist/src/ldraw.js';
 import { decodeShare, encodeShare } from '../dist/src/share.js';
 import { isNewer } from '../dist/src/shelf.js';
+import { solve } from '../dist/src/snap.js';
+import { alternatives } from '../dist/src/alternatives.js';
 import { dice } from './support/slow-shape.js';
 
-const { COLORS, Model, PARTS, STUD_CLASH, bounds, columns, contacts, neighbours, settle, validateProject } = lib;
+const { COLORS, Model, PARTS, STUD_CLASH, UNIT, bounds, columns, contacts, neighbours, settle, validateProject } = lib;
 const HEX = COLORS[0][1],
   OFF_STUDS = 'Half a stud off, it cannot stand on the plate',
   X = { dx: 10 },
@@ -621,6 +623,87 @@ test('glTF: a piece stands half a stud on', () => {
     };
   const [[whole], [half]] = [nodes(at('b12', 2, 3, 1)), nodes(at('b12', 2, 3, 1, XZ))];
   assert.deepEqual([half[0] - whole[0], half[1] - whole[1], half[2] - whole[2]], [0.5, 0, 0.5]);
+});
+
+// ---- Where the solver puts a piece
+
+const ask = (m, part, x, z, more = {}) =>
+    solve(m, { part, r: 0, color: HEX, target: null, point: { x, y: 0, z }, ...more }),
+  onto = (m, id, part, x, z, more) => {
+    const target = m.piece(id);
+    return ask(m, part, x, z, { target, point: { x, y: bounds(target).y2 * UNIT, z }, ...more });
+  };
+test('a 1 x 1 dragged onto a jumper snaps to its stud, off by half a stud where that is', () => {
+  for (const [jumper, r, want] of [
+    ['j12', 0, { x: 4, y: 1, z: 4, r: 0, dx: 10 }],
+    ['j12', 1, { x: 4, y: 1, z: 4, r: 0, dz: 10 }],
+    ['j22', 0, { x: 4, y: 1, z: 4, r: 0, dx: 10, dz: 10 }],
+  ])
+    for (const gravity of [true, false]) {
+      const m = opened([at(jumper, 4, 0, 4, {}, r, 'j')]);
+      m.gravity = gravity;
+      const mid = bounds(m.bricks[0]);
+      // Anywhere on the top of the jumper, not only on its stud.
+      for (const [x, z] of [
+        [0, 0],
+        [0.3, 0.2],
+        [-0.4, -0.3],
+      ]) {
+        const found = onto(m, 'j', 'b11', mid.X2 / 4 + mid.X / 4 + x, mid.Z2 / 4 + mid.Z / 4 + z);
+        assert.deepEqual([found.spot, found.ok, found.snapped], [want, true, true], `${jumper} ${r} ${x} ${z}`);
+        assert.equal(found.why, `Locks 1 stud onto Jumper plate ${jumper === 'j12' ? '1 × 2' : '2 × 2'}`);
+      }
+      const { spot } = onto(m, 'j', 'b11', mid.X2 / 4 + mid.X / 4, mid.Z2 / 4 + mid.Z / 4);
+      assert.equal(m.add({ part: 'b11', color: HEX, ...spot }), null);
+      assert.equal(m.serialize().version, 5);
+      // And the next one goes on top of that, off as it is.
+      const top = onto(m, m.bricks[1].id, 'b11', spot.x + (spot.dx ? 1 : 0.5), spot.z + (spot.dz ? 1 : 0.5));
+      assert.deepEqual([top.spot, top.ok], [{ ...want, y: 4 }, true]);
+    }
+});
+test('a place on whole studs that is free is taken, though a jumper or a piece half a stud off is beside it', () => {
+  const m = opened([at('j22', 0, 0, 0, {}, 0, 'j'), { ...at('b11', 0, 1, 0, XZ, 0, 'b') }]);
+  assert.deepEqual(onto(m, 'j', 'b22', 1, 1).ok, true);
+  const free = ask(m, 'b22', 5, 5);
+  assert.deepEqual([free.spot, free.snapped], [{ x: 4, y: 0, z: 4, r: 0 }, false]);
+  const on = opened([at('j22', 0, 0, 0, {}, 0, 'j')]),
+    whole = onto(on, 'j', 'b22', 1, 1);
+  assert.deepEqual([whole.spot, whole.snapped], [{ x: 0, y: 1, z: 0, r: 0 }, false]);
+});
+test('no half is tried where nothing is off the cells: a refused spot is slid by whole studs', () => {
+  const m = opened([at('b24', 0, 0, 0, {}, 0, 'b'), at('b24', 0, 3, 0, {}, 0, 'top')]);
+  for (let x = -1; x <= 5; x += 0.35)
+    for (let z = -1; z <= 3; z += 0.35)
+      for (const target of [null, m.bricks[0]]) {
+        const { spot } = ask(m, 'b12', x, z, { target, point: { x, y: 3 * UNIT, z } });
+        assert.ok(!('dx' in spot) && !('dz' in spot));
+      }
+});
+test('with half steps the place nearest to the pointer that fits is taken, half a stud off or not', () => {
+  const m = opened([at('t24', 0, 0, 0, {}, 0, 't')], { plate: 0 }),
+    spotOf = (x, more) => onto(m, 't', 'b11', x, 0.5, more).spot;
+  assert.deepEqual(spotOf(1.02), { x: 1, y: 1, z: 0, r: 0 });
+  assert.deepEqual(spotOf(1.02, { half: true }), { x: 0, y: 1, z: 0, r: 0, dx: 10 });
+  assert.deepEqual(spotOf(1.45, { half: true }), { x: 1, y: 1, z: 0, r: 0 });
+  assert.deepEqual(spotOf(1.02, { half: true, raw: true }), { x: 0, y: 1, z: 0, r: 0, dx: 10 });
+  assert.deepEqual(spotOf(1.02, { half: true, offset: 2 }).y, 3);
+  // The table takes one too, and the plate with studs does not.
+  assert.deepEqual(ask(m, 'b11', 8, 8, { half: true }).spot, { x: 7, y: 0, z: 7, r: 0, dx: 10, dz: 10 });
+  const plate = ask(opened([]), 'b11', 8, 8, { half: true });
+  assert.deepEqual([plate.spot, plate.ok], [{ x: 8, y: 0, z: 8, r: 0 }, true]);
+  // Studs in the way of a half leave the whole.
+  const b = opened([at('b24', 0, 0, 0, {}, 0, 'b')]);
+  assert.deepEqual(onto(b, 'b', 'b11', 1.02, 0.5, { half: true }).spot, { x: 1, y: 3, z: 0, r: 0 });
+});
+test('Tab goes round the places half a stud off as well, and each of them can be built', () => {
+  const m = opened([at('j22', 0, 0, 0, {}, 0, 'j')]),
+    asked = { part: 'b12', r: 0, color: HEX, target: m.bricks[0], point: { x: 1, y: UNIT, z: 1 } },
+    list = alternatives(m, asked, Infinity),
+    keys = list.map(({ spot }) => JSON.stringify(spot));
+  assert.ok(list.some(({ spot }) => spot.dz && spot.y === 1));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const { spot, ok } of list)
+    assert.ok(ok && !m.valid({ part: 'b12', color: HEX, ...spot }), JSON.stringify(spot));
 });
 
 // ---- Falling

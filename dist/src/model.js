@@ -68,6 +68,12 @@ export const HALF = 10;
 export const isHalf = (b) => b.dx === HALF || b.dz === HALF;
 // The offsets of a piece, to be spread over another one: only those it has.
 export const offsetsOf = (b) => ({ ...(b.dx === HALF && { dx: HALF }), ...(b.dz === HALF && { dz: HALF }) });
+// The corner of a piece moved by X and Z half studs, with the offsets it then has.
+export const halfOn = (b, X, Z) => {
+  const x = 2 * b.x + (b.dx === HALF ? 1 : 0) + X,
+    z = 2 * b.z + (b.dz === HALF ? 1 : 0) + Z;
+  return { x: x >> 1, z: z >> 1, ...(x & 1 && { dx: HALF }), ...(z & 1 && { dz: HALF }) };
+};
 // Physics. Studs (on bricks, plates, rounds and the baseplate) grip the piece whose sockets they are in, so the two hold
 // each other up. Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
@@ -85,7 +91,7 @@ export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so
 export const unheld = (plate) => `Nothing is holding this up. Rest it on the ${groundName(plate)} or on another piece.`;
 export const UNHELD = unheld(DEFAULT_PLATE);
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
-// No two parts of today can say this to each other: under every cell of each of them is a socket or a hollow.
+// Said over the stud of a jumper, which stands where the sides of most parts are, and by pieces half a stud apart.
 export const STUD_CLASH = 'Studs need a matching socket or open space.';
 export const OFF_STUDS = 'Half a stud off, it cannot stand on the plate';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;

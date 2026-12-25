@@ -180,10 +180,11 @@ test('random builds of the parts to come: what a fall leaves is held, apart, ope
   assert.ok(pressed > 50 && fell > 200, `${pressed} pressed, ${fell} fell`);
 });
 
-test('no two parts that ship can come to be pressed onto studs, and each of them can stand on the plate', () => {
+test('on whole studs only the stud of a jumper can press on a part that ships, and each part can stand on the plate', () => {
   assert.equal(LIVE, STUD_CLASH);
   const place = (part, r, x = 0, y = 0, z = 0) => liveBounds({ part, r, x, y, z });
-  let asked = 0;
+  let asked = 0,
+    pressed = 0;
   for (const p of SHIPPED) {
     for (let r = 0; r < 4; r++) assert.equal(onPlate(place(p.id, r)), 'grip', p.id);
     // Two of the first parts are two boxes, of which studClash() asks nothing.
@@ -196,11 +197,13 @@ test('no two parts that ship can come to be pressed onto studs, and each of them
             for (let x = 1 - w; x < low.w; x++)
               for (let z = 1 - d; z < low.d; z++) {
                 asked++;
-                assert.ok(!clash(low, place(q.id, r, x, low.h - y, z)), `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
+                const on = clash(low, place(q.id, r, x, low.h - y, z));
+                if (p.jump) pressed += on;
+                else assert.ok(!on, `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
               }
         }
   }
-  assert.ok(asked > 50000, String(asked));
+  assert.ok(asked > 50000 && pressed > 1000, `${asked}, ${pressed} pressed`);
 });
 
 // ---- Connectors
