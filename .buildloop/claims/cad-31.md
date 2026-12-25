@@ -100,5 +100,5 @@ does it, which `tests/oracle-1/model.js` is a copy of, byte for byte.
 
 - A time. Times are in the verify record with the load they were taken at.
 - That no question takes longer than before. Where a piece may stand, asked of a piece moved in a build whose strings of bricks hang
-  from an overhang, took 1.3 times as long in one built case (2.9 ms for 2.2 at 1,282 pieces). A slab held by side grips took 1.5.
+  from an overhang, took 1.3 times as long in one built case (2.9 ms for 2.2 at 1,282 pieces).
 - Anything about `space()`, `diagnose()` or any other question asked between edits. They are as they were.
