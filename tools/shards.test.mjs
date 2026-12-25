@@ -514,9 +514,13 @@ test('check catches a planned test that did not run', () => {
   // A test the report names but holds no result for did not run either: the run was cut short before it.
   const cut = list(file('a.spec.js', [reported('a', ran('desktop', 8335)), spec('b', 'desktop')]));
   assert.deepEqual(compare(listFile(k('a'), k('b')), cut), { missing: [k('b')], extra: [], twice: [] });
-  // So did one the run was cut short in the middle of. A test that failed did run: the red is Playwright's to give.
-  const stopped = (status) => list(file('a.spec.js', [reported('a', ran('desktop', 8335, status))]));
+  // Nor did one the run was cut short in the middle of, nor one that was meant to pass and came out skipped, which is
+  // how 1.66.1 reports the tests after a failure in a serial block and the test a global time limit stops. A test that
+  // failed did run: the red is Playwright's to give.
+  const stopped = (status) =>
+    list(file('a.spec.js', [reported('a', { ...ran('desktop', 8335, status), expectedStatus: 'passed' })]));
   assert.deepEqual(compare(listFile(k('a')), stopped('interrupted')), { missing: [k('a')], extra: [], twice: [] });
+  assert.deepEqual(compare(listFile(k('a')), stopped('skipped')), { missing: [k('a')], extra: [], twice: [] });
   assert.deepEqual(compare(listFile(k('a')), stopped('failed')), { missing: [], extra: [], twice: [] });
   assert.deepEqual(compare(listFile(k('a'), k('b')), list()), { missing: [k('a'), k('b')], extra: [], twice: [] });
 });
