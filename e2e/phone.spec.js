@@ -1150,14 +1150,14 @@ test.describe('menu and dialogs', () => {
     const lifted = await studio.until((d) => d.aim?.y === 1, 'Raise to lift the ghost');
     expect(lifted.aim.ok).toBe(false);
 
-    // The next visit starts from both. A tap flips a switch from where it was left: sound comes back on while gravity
+    // The next visit starts from both. Since a piece has been aimed, it is also saved that the first-use tip is done with. A tap flips a switch from where it was left: sound comes back on while gravity
     // stays on, then gravity goes off.
     await studio.reload();
     await menu(studio, 'settings');
     await studio.tap('sound');
-    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: true });
+    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: true, sound: true, coach: false });
     await studio.tap('gravity');
-    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true });
+    await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true, coach: false });
   });
 
   test('Check the build pages through its findings, and Show selects the pieces behind one', async ({ studio }) => {
