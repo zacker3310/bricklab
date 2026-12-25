@@ -43,8 +43,8 @@ test('a larger plate has every view, limit and light as much further out, and a 
   assert.deepEqual(spaceRig(16), spaceRig(32));
   const { K, furthest, near, far, fog, sun, ground } = spaceRig(64);
   assert.deepEqual(
-    [K, furthest, near, far, fog, sun.across, sun.near, sun.far, ground],
-    [2, 180, 0.2, 400, [140, 270], 48, 2, 200, 1000],
+    [K, furthest, near, far, fog, sun.across, sun.near, sun.far, sun.bias, ground],
+    [2, 180, 0.2, 400, [140, 270], 48, 2, 200, 0.08, 1000],
   );
   assert.deepEqual(namedView('iso', K), { position: [68, 60, 84], target: [0, 4.4, 0] });
   assert.equal(spaceRig(64).nearest, 13);

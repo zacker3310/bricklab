@@ -15,7 +15,8 @@ test('every card is a fingertip wide and high, apart from the others and inside 
         assert.equal(cards.length, PLATES.length);
         const boxes = [...cards, ...(show ? [button] : [])];
         for (const [i, a] of boxes.entries()) {
-          assert.ok(a.w >= 44 && a.h >= 44, `${mw}: ${JSON.stringify(a)}`);
+          // And wide enough for "4,000 pieces off" or "64 × 64" to be read.
+          assert.ok(a.w >= 89 && a.h >= 44, `${mw}: ${JSON.stringify(a)}`);
           assert.ok(a.x >= 20 && a.x + a.w <= mw - 20 + 1e-9 && a.y >= 60 && a.y + a.h <= height - 12);
           for (const b of boxes.slice(i + 1))
             assert.ok(a.x + a.w + 8 <= b.x + 1e-9 || b.x + b.w + 8 <= a.x + 1e-9 || a.y + a.h + 8 <= b.y);

@@ -1,7 +1,7 @@
 // Choosing the plate with a finger, upright and on its side: from the menu, on every screen a control of which has to be
 // a fingertip wide.
 import { COLOR } from './support/studio.js';
-import { test, expect } from './support/files.js';
+import { test, expect, written } from './support/files.js';
 import { SCREENS, build, menu, offScreen, piece, smallTargets, tapUndo, turnTo, viewWhen } from './support/phone.js';
 
 const SPREAD = build('Spread', [piece('a', 'b22', 0, 0, 0, COLOR.coral), piece('b', 'b22', 14, 0, 14, COLOR.azure)]);
@@ -15,6 +15,7 @@ test('a tap in the menu and one on a card change the plate, and Undo brings it b
   expect((await studio.diag()).project).toEqual(SPREAD);
   await studio.tap('plate:0');
   await studio.until((d) => d.plate === 0 && !d.modal, 'the plate to go');
+  expect((await written(studio)).join(' ')).toContain('Tap the table to aim a brick');
   await tapUndo(studio);
   await studio.until((d) => d.plate === 32, 'the plate to come back');
   expect((await studio.diag()).project).toEqual(SPREAD);

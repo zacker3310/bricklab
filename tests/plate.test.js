@@ -56,6 +56,21 @@ test('another plate is one undo step, and choosing the one there is changes noth
   assert.equal(text(m), was);
 });
 
+test('pieces and the plate they need go in one step, and are judged by the plate that is to be', () => {
+  const m = on(32, [at('b22', 14, 0, 0)]),
+    was = text(m),
+    [far] = m.bricks;
+  assert.equal(m.batch({ plate: 64, add: [at('b22', 30, 0, 30)] }, 'Both'), null);
+  assert.deepEqual([m.plate, m.bricks.length, m.undoLabel], [64, 2, 'Both']);
+  m.undo();
+  assert.equal(text(m), was);
+  assert.match(m.batch({ plate: 16, add: [at('b22', 0, 0, 0)] }, 'Both'), /^1 piece would be off a 16 × 16 plate/);
+  assert.equal(m.batch({ plate: 16, update: [{ id: far.id, patch: { x: 6 } }] }, 'Both'), null);
+  assert.deepEqual([m.plate, m.bricks[0].x], [16, 6]);
+  m.undo();
+  assert.equal(text(m), was);
+});
+
 test('a plate that is not one of the five is refused, and nothing changes', () => {
   const m = on(48),
     was = text(m);
@@ -218,7 +233,12 @@ test('the ground of the table grows with the build in squares of 16 studs, from 
   // And back when the piece that is furthest out goes, or an undo takes it.
   m.go(-2);
   assert.equal(m.width, 80);
-  for (const plate of [64]) assert.equal(on(plate, [at('b11', 0, 0, 0)]).width, plate);
+  assert.equal(on(64, [at('b11', 0, 0, 0)]).width, 64);
+  // A piece that is moved further out does it as well, though there are as many as before.
+  const one = on(0, [at('b11', 0, 0, 0)]);
+  assert.equal(one.width, 32);
+  assert.equal(one.update(one.bricks[0].id, { x: 40 }), null);
+  assert.equal(one.width, 96);
 });
 
 test('a piece can be put further and further out on the table until its rim', () => {
