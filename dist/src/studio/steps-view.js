@@ -21,6 +21,7 @@ export function openSteps() {
   world.preview(null);
   world.marks(null);
   state.modal = null;
+  state.view.panel = false;
   state.steps = { list: buildSteps(model.bricks), i: 0 };
   applyHidden();
   showSelection();
@@ -45,6 +46,7 @@ export function printSteps() {
     at = st.i,
     pages = [];
   world.gizmo(null);
+  world.xray(false);
   st.list.forEach((step, n) => {
     st.i = n;
     applyHidden();
@@ -61,6 +63,7 @@ export function printSteps() {
     );
   });
   st.i = at;
+  world.xray(state.view.xray);
   applyHidden();
   showSelection();
   const l = partsList(model.bricks),

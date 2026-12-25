@@ -246,10 +246,17 @@ test('the plus and minus buttons stop at the same limits as the wheel', async ({
   await expectCamera(studio, zoomed(90 / REACH));
 });
 
-test('the View button steps through the top, front and perspective views', async ({ studio }) => {
+// The View button used to step through these three itself. It opens the View panel now, and they are buttons in it.
+test('the View panel reaches the top, front and default views', async ({ studio }) => {
   await studio.open();
-  for (const view of [TOP, FRONT, HOME, TOP]) {
-    await studio.click('view');
+  await studio.click('view');
+  for (const [button, view] of [
+    ['topview', TOP],
+    ['view:front', FRONT],
+    ['home', HOME],
+    ['topview', TOP],
+  ]) {
+    await studio.click(button);
     await expectCamera(studio, view);
   }
   await studio.click('home');

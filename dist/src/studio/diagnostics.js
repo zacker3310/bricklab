@@ -6,7 +6,7 @@ import { notBuiltYet } from './visibility.js';
 import { interchangeReport } from './interchange.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.27';
+const VERSION = '0.12.28';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -50,6 +50,7 @@ export function exposeDiagnostics() {
     hiddenByHand: state.visOff.size,
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
+    view: { ...state.view },
     measure: state.measure,
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),

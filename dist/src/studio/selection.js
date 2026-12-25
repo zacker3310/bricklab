@@ -3,6 +3,7 @@
 import { UNIT } from '../model.js';
 import { boxOf } from '../cad.js';
 import { model, state, hud, world } from './stage.js';
+import { lookOnly } from './view-actions.js';
 
 export const brickOf = (id) => model.bricks.find((b) => b.id === id);
 // Sets or clears the piece in hand; a piece being moved is hidden from the scene until it's dropped or put back.
@@ -21,7 +22,14 @@ export function select(id) {
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
-  const onMove = state.tool === 'transform' && !state.wheel && !state.steps,
+  // The turntable shows the build and nothing about it.
+  if (state.view.turntable) {
+    world.select([]);
+    world.gizmo(null);
+    world.line(null);
+    return;
+  }
+  const onMove = state.tool === 'transform' && !state.wheel && !lookOnly(),
     list = onMove ? selBricks() : [];
   world.select(
     state.selected

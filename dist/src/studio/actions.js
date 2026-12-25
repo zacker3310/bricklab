@@ -18,10 +18,11 @@ import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions
 import { setAim, placeAim, adjustAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
+import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
-let viewIndex = 0;
 export function action(id, { keep = false } = {}) {
+  if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
   } else if (libraryAction(id));
@@ -73,6 +74,7 @@ export function action(id, { keep = false } = {}) {
   else if (id === 'steps:next') goStep(state.steps.i + 1);
   else if (id === 'steps:close') closeSteps();
   else if (id === 'steps:print') printSteps();
+  else if (viewAction(id));
   else if (id.startsWith('view:')) {
     world.home(id.slice(5));
     toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');
@@ -91,6 +93,7 @@ export function action(id, { keep = false } = {}) {
   } else if (id.startsWith('category:')) state.category = id.slice(9);
   else if (id.startsWith('tool:')) {
     closeSteps();
+    closeViewPanel();
     state.tool = id.slice(5);
     state.measure = [];
     state.snapWhy = '';
@@ -158,10 +161,6 @@ export function action(id, { keep = false } = {}) {
   else if (id === 'grid') {
     world.grid.visible = !world.grid.visible;
     world.dirty = true;
-  } else if (id === 'view') {
-    viewIndex = (viewIndex + 1) % 3;
-    world.home(['iso', 'top', 'front'][viewIndex]);
-    toast(['Perspective view', 'Top view', 'Front view'][viewIndex]);
   } else if (['export', 'help', 'settings'].includes(id)) {
     state.modal = id;
     closeWheel();

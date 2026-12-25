@@ -110,7 +110,7 @@ export function modal(type) {
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick views', 'F reset view · T top view · Esc cancel'],
+      ['Quick views', 'F reset view · T top view · X X-ray · Esc cancel'],
       ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
       ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
       ['Keep your work', 'Autosave is local to this browser and device'],

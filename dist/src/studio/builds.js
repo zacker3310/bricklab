@@ -28,6 +28,7 @@ import { closeSteps } from './steps-view.js';
 import { download, openMarquee } from './files.js';
 import { focusOn } from './keyboard.js';
 import { plural } from './transform.js';
+import { resetView } from './view-actions.js';
 import { plural as counted } from '../hud/theme.js';
 
 const PLATE = 'plate',
@@ -206,6 +207,7 @@ export function putDown() {
   session.heightOffset = 0;
   closeWheel();
   closeSteps();
+  resetView();
   state.measure = [];
   select(null);
 }

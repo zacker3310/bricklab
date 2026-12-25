@@ -5,6 +5,12 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { PARTS, dims, UNIT, topStuds } from './model.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { namedView, LIGHTS } from './view.js';
+// How much of a piece X-ray leaves.
+const XRAY = 0.35,
+  XRAY_GLOW = '#33465a';
+// How long the turntable takes to go round once.
+const TURN_SECONDS = 24;
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -109,12 +115,12 @@ export class Workshop {
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
     this.controls.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
-    this.scene.add(new T.HemisphereLight('#dcefff', '#354255', 3));
-    const sun = new T.DirectionalLight('#fff0d4', 4);
-    sun.position.set(-20, 40, 20);
+    this.sky = new T.HemisphereLight();
+    this.scene.add(this.sky);
+    const sun = new T.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 100 });
+    Object.assign(sun.shadow.camera, { left: -24, right: 24, near: 1, far: 100 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.04;
     // The sun's map is a drawing of the whole build, so it is kept until something that casts a shadow changes: see
@@ -123,9 +129,10 @@ export class Workshop {
     sun.shadow.needsUpdate = true;
     this.scene.add(sun);
     this.sun = sun;
-    const fill = new T.DirectionalLight('#92d8ff', 1.3);
-    fill.position.set(20, 15, -20);
-    this.scene.add(fill);
+    this.fill = new T.DirectionalLight();
+    this.fill.position.set(20, 15, -20);
+    this.scene.add(this.fill);
+    this.light(LIGHTS.workshop);
     const ground = new T.Mesh(
       new T.PlaneGeometry(500, 500),
       new T.MeshStandardMaterial({ color: '#1d2a36', roughness: 1 }),
@@ -180,7 +187,14 @@ export class Workshop {
     this.standIns = new Map();
     // The meshes that have not been drawn yet.
     this.fresh = new Set();
+    // Whether X-ray is on.
+    this.seeThrough = false;
     this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
+    // Every material that pieces are drawn in, with what X-ray changes about it as it is at rest.
+    this.brickMaterials = [this.material].map((material) => {
+      const { transparent, opacity, depthWrite } = material;
+      return { material, rest: { transparent, opacity, depthWrite } };
+    });
     for (const p of PARTS) {
       this.geometries.set(p.id, this.geometry(p));
       this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
@@ -535,7 +549,7 @@ export class Workshop {
     mesh.instanceMatrix.count = Infinity;
     mesh.instanceColor = new T.InstancedBufferAttribute(colors, 3).setUsage(usage);
     mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !this.seeThrough;
     mesh.userData.part = part;
     this.scene.add(mesh);
     return mesh;
@@ -575,10 +589,46 @@ export class Workshop {
     mesh.visible = !on;
   }
   // Has the sun's shadow map drawn again in the next drawing. Whatever adds, removes, moves, shows or hides something that
-  // casts a shadow calls this: sync() does for the pieces, and the base plate, the only other thing that casts one, never
-  // changes.
+  // casts a shadow calls this, and whatever moves the sun: sync() does for the pieces, light() for the sun, and the base
+  // plate, the only other thing that casts one, never changes.
   recast() {
     this.sun.shadow.needsUpdate = true;
+  }
+  // Sets the lights to one of LIGHTS. Another sun casts other shadows.
+  light(preset) {
+    this.sky.color.set(preset.sky);
+    this.sky.groundColor.set(preset.ground);
+    this.sky.intensity = preset.hemi;
+    this.sun.color.set(preset.sun);
+    this.sun.intensity = preset.sunPower;
+    this.sun.position.set(...preset.sunAt);
+    const { camera } = this.sun.shadow;
+    [camera.top, camera.bottom] = preset.shade;
+    camera.updateProjectionMatrix();
+    this.fill.color.set(preset.fill);
+    this.fill.intensity = preset.fillPower;
+    this.recast();
+    this.dirty = true;
+  }
+  // Draws the pieces see-through, or as they are. They cast the shadows they always did, so the sun's map stands.
+  xray(on) {
+    // A part that changed since the last drawing would be drawn as it was, once it is made ready anew for another way of
+    // taking shadows.
+    if (this.changed.size) this.render(false);
+    this.seeThrough = on;
+    // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
+    for (const mesh of [...this.batches.values(), ...this.standIns.values()]) mesh.receiveShadow = !on;
+    for (const { material, rest } of this.brickMaterials) {
+      Object.assign(
+        material,
+        rest,
+        on && { transparent: true, opacity: Math.min(rest.opacity, XRAY), depthWrite: false },
+      );
+      // Black pieces before the dark background would be lost without it.
+      material.emissive.set(on ? XRAY_GLOW : '#000000');
+      material.needsUpdate = true;
+    }
+    this.dirty = true;
   }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
   // drag has it. Every edit and every step of a drag comes through here, some of them twice, so it looks only at the
@@ -810,13 +860,34 @@ export class Workshop {
     const v = new T.Vector3(b.x + d.w / 2, (b.y + d.h) * UNIT, b.z + d.d / 2).project(this.camera);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
-  home(view = 'iso') {
-    this.controls.target.set(0, 2.2, 0);
-    const p = { top: [0, 52, 0.01], front: [0, 16, 51], back: [0, 16, -51], left: [-51, 16, 0], right: [51, 16, 0] }[
-      view
-    ] || [34, 30, 42];
-    this.camera.position.set(...p);
+  // Ends what is left of a turn or a pan of the camera, or of the turntable, so that it does not carry the view past the
+  // place it is given next.
+  settle() {
+    this.controls.enableDamping = false;
     this.controls.update();
+    this.controls.enableDamping = true;
+  }
+  home(view = 'iso') {
+    this.settle();
+    const { position, target } = namedView(view);
+    this.controls.target.set(...target);
+    this.camera.position.set(...position);
+    this.controls.update();
+    this.dirty = true;
+  }
+  // Circles the camera round the middle of a lattice box, from where it is, until it is called without one. The view then
+  // stays where it is. No shadow changes, so the sun's map stands.
+  turntable(box) {
+    this.controls.autoRotate = false;
+    if (!box) return;
+    this.settle();
+    this.controls.autoRotate = true;
+    this.controls.autoRotateSpeed = 60 / TURN_SECONDS;
+    const by = new T.Vector3((box.x + box.x2) / 2, ((box.y + box.y2) / 2) * UNIT, (box.z + box.z2) / 2).sub(
+      this.controls.target,
+    );
+    this.controls.target.add(by);
+    this.camera.position.add(by);
     this.dirty = true;
   }
   zoom(factor) {
@@ -863,8 +934,11 @@ export class Workshop {
       r.autoClearColor = true;
     }
   }
+  // A page that was not drawing for a while goes on from where it was, so a step is never long.
   tick(time) {
-    this.controls.update();
+    const step = Math.min(0.1, (time - this.lastTime) / 1000);
+    this.lastTime = time;
+    this.controls.update(step);
     if (this.dirty) {
       const start = performance.now();
       this.render();

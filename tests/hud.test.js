@@ -46,6 +46,8 @@ const METHODS = [
   'designPanel',
   'pager',
   'modal',
+  'viewPanel',
+  'turntableBar',
 ];
 
 test('every this.name(...) call in the HUD sources names a function on HUD.prototype', () => {

@@ -9,6 +9,7 @@ import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
+import { closeViewPanel, lookOnly } from './view-actions.js';
 
 let lastSolve = null;
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
@@ -61,7 +62,7 @@ export function updatePreview() {
     return;
   }
   if (
-    state.steps ||
+    lookOnly() ||
     lastPointerType !== 'mouse' ||
     !session.lastPointer ||
     state.modal ||
@@ -93,12 +94,14 @@ export function updatePreview() {
 // A plain click in the world: drop what's carried, place in Build, or with Select open the wheel (or apply a sticky mode).
 export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
-  if (state.steps) return;
+  if (lookOnly()) return;
   if (state.tool === 'measure' && !state.carry) {
     const id = world.hit(x, y)?.id;
     // A piece is measured against another one, so a second click on the first changes nothing.
     if (id && !(state.measure.length === 1 && state.measure[0] === id)) {
       state.measure = state.measure.length >= 2 ? [id] : [...state.measure, id];
+      // The distance is shown where the View panel stands, and so is what the Move tool can do with a selection.
+      if (state.measure.length === 2) closeViewPanel();
       showSelection();
     }
     return;
@@ -114,6 +117,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
       const on = state.sel.includes(id);
       setSel(on ? state.sel.filter((o) => !group.includes(o)) : [...state.sel, ...group]);
     } else setSel(group);
+    if (state.sel.length) closeViewPanel();
     return;
   }
   if (touch && (state.carry || state.tool === 'build')) {

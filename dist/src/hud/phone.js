@@ -5,6 +5,7 @@ import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
+import { viewPanelShown } from './view.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
 // left edge. Everything stays inside the safe areas (notch, camera island, home indicator) and every target is at least
 // 44 px.
@@ -91,7 +92,17 @@ export function phone() {
     this.viewButtons(rx, 64);
   }
   // The first time you build on a touch screen, a coach mark explains tap to aim, tap to place.
-  if (s.coach && s.tool === 'build' && !s.aim && !s.sheet && !s.menu && !s.modal && !s.wheel && !s.steps) {
+  if (
+    s.coach &&
+    !viewPanelShown(s) &&
+    s.tool === 'build' &&
+    !s.aim &&
+    !s.sheet &&
+    !s.menu &&
+    !s.modal &&
+    !s.wheel &&
+    !s.steps
+  ) {
     const text = 'Tap the plate to aim a brick, then tap Place.',
       cw = Math.min(w - 32, this.textWidth(text, 14, 650) + 36),
       cx = (w - cw) / 2;
@@ -119,8 +130,15 @@ export function pieceChip(x, y, w, h, square) {
 export function viewButtons(x, y) {
   this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset view' });
   this.button('topview', '', x, y + 52, 44, 44, { icon: 'grid', aria: 'Top view' });
-  // On a phone's side the space under these two belongs to the bars along the bottom, so it stands beside them.
-  if (this.mode === 'landscape') showAll(this, x - 92, y, 84, 44);
+  // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
+  this.button('view', '', x - 52, y, 44, 44, {
+    icon: 'camera',
+    active: viewPanelShown(this.s),
+    disabled: !!this.s.steps,
+    aria: 'View panel',
+  });
+  // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.
+  if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
   else showAll(this, x - 40, y + 104, 84, 44);
 }
 // The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. It sizes itself to the tab's

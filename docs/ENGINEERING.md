@@ -25,6 +25,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Catalog                 | `dist/src/catalog.js`                                                                                        | Works out where the catalog's tabs, pieces and colours go on the panel and the sheet, searches the parts, and keeps the starred and recent ones on this device. The interface does not use it yet                                                                                         |
 | Editable steps          | `dist/src/instructions.js`, `dist/src/step-plan.js`                                                          | Reads the steps a build has stored, lays them over the build as it is, and moves, splits and joins them. The studio does not store any yet                                                                                                                                                |
 | Interface               | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`                            | Layout, 3D-drawn UI, wheel, HTML inputs and palette                                                                                                                                                                                                                                       |
+| View                    | `dist/src/view.js`, `hud/view.js`, `studio/view-actions.js`                                                  | The lights and the kept choice, the View panel, and what its buttons, X-ray and the turntable do                                                                                                                                                                                          |
 | Studio                  | `dist/src/main.js`, `dist/src/studio/*.js`                                                                   | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes                                          |
 
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
@@ -223,6 +224,13 @@ review asked for.
 - Where two surfaces tie in depth, a few pixels depend on the order pieces were placed and deleted in.
 - The sun's shadow map is kept between frames and drawn again after `sync()` changed something or `world.recast()` was
   called. Whatever shows, hides, moves or resizes a thing that casts a shadow by another way must call it.
+- The View panel's light is kept on the device under `bricklab.view.v1`. X-ray and the turntable last for the visit, and no
+  view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
+  one question for the modes in which a press does nothing.
+- In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
+  Apple M4 at 1440 x 900 a full build turns at 59 to 60 frames a second in it. On a screen of double density that is 37 on
+  WebGPU and 30 on WebGL 2, where the solid build has 60 and 34.
+- A press that began while the build was only there to be looked at (`look` in `pointer.js`) does nothing when it ends.
 - Printed steps draw shadows wrongly: pieces added after the first step cast none.
 - With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
   the build rest. Printing a full build holds the page for about 20 s.

@@ -10,6 +10,8 @@ import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
+import { closeViewPanel } from './view-actions.js';
+import { viewPanelShown } from '../hud/view.js';
 
 // The focus is a place in the list of controls on screen, and that list changes: a dialog brings one of its own, and a
 // panel or a message takes its controls with it when it goes. So the control that was given the focus is remembered, and
@@ -97,6 +99,14 @@ export function bindKeyboard() {
       action('palette');
       return;
     }
+    // The turntable takes every other key. A key still held from starting it does not stop it.
+    if (state.view.turntable) {
+      if (!e.repeat && ['escape', 'enter', ' '].includes(key)) {
+        e.preventDefault();
+        action('turntable');
+      }
+      return;
+    }
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
     if ((e.ctrlKey || e.metaKey) && key === 'z') {
@@ -123,7 +133,8 @@ export function bindKeyboard() {
       return;
     }
     if (key === 'escape') {
-      if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
+      if (viewPanelShown(state) && !state.carry) closeViewPanel();
+      else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
       } else if (
@@ -219,11 +230,13 @@ export function bindKeyboard() {
       r: 'rotate',
       f: 'home',
       h: 'help',
+      x: 'xray',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      action(keys[key]);
+      // Held down, X would have the whole build flash.
+      if (key !== 'x' || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');
