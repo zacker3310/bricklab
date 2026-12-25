@@ -285,12 +285,14 @@ export async function areaOf(studio, box, margin = 4) {
   return { x: low('x'), y: low('y'), w: high('x') - low('x'), h: high('y') - low('y') };
 }
 
-// Every piece of the catalog in each of its four turns, a layer to a turn, set apart so that nothing touches. Only a
-// workshop with gravity off leaves the upper layers where they are. A piece's id is its part and its turn, and `w` and
-// `d` are how wide and deep it lies, for the test's own use.
+// Every piece of the catalog in each of its four turns, one layer over another, set apart so that nothing touches. A
+// turn takes as many layers as it needs. Only a workshop with gravity off leaves the upper layers where they are. A
+// piece's id is its part and its turn, and `w` and `d` are how wide and deep it lies, for the test's own use.
 export function everyPart() {
   const bricks = [];
+  let y = -9;
   for (let r = 0; r < 4; r++) {
+    y += 9;
     let x = -16,
       z = -16,
       deepest = 0;
@@ -302,7 +304,12 @@ export function everyPart() {
         z += deepest + 1;
         deepest = 0;
       }
-      bricks.push({ id: `${part}-${r}`, part, x, y: r * 9, z, r, color: '#ef6454', w: across, d: deep });
+      if (z + deep > 16) {
+        x = z = -16;
+        deepest = 0;
+        y += 9;
+      }
+      bricks.push({ id: `${part}-${r}`, part, x, y, z, r, color: '#ef6454', w: across, d: deep });
       x += across + 1;
       deepest = Math.max(deepest, deep);
     }
