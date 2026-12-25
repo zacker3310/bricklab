@@ -2,6 +2,7 @@ import {
   CEILING,
   COLORS,
   DEFAULT_PLATE,
+  HALF,
   LIMIT,
   Model,
   PLATES,
@@ -9,6 +10,7 @@ import {
   cell,
   dims,
   fullName,
+  isHalf,
   part,
   reach,
   validateProject,
@@ -397,10 +399,11 @@ function hang(row, r) {
     [c, s] = TURNS[k];
   return { k, x: 10 * d.w - (c * row.cx - s * row.cz), y: -8 * d.h, z: -10 * d.d - (s * row.cx + c * row.cz) };
 }
-// One piece as a part line. Every number is whole, because the piece sits on whole studs and plates.
+// One piece as a part line. Every number is whole: a piece sits on plates and on studs, or half a stud on, which is ten.
 function partLine(b, row) {
-  const h = hang(row, b.r);
-  return `1 ${WRITTEN.get(b.color)} ${20 * b.x + h.x} ${h.y - 8 * b.y} ${h.z - 20 * b.z} ${MATRIX[h.k]} ${row.file}`;
+  const h = hang(row, b.r),
+    { X, Z } = bounds(b);
+  return `1 ${WRITTEN.get(b.color)} ${10 * X + h.x} ${h.y - 8 * b.y} ${h.z - 10 * Z} ${MATRIX[h.k]} ${row.file}`;
 }
 // A build as LDraw text: a title, the file's name, then the pieces in building order with a step line after each step.
 // A piece whose part the library does not hold is left out and counted in the report; nothing stands in for it. `name`
@@ -410,8 +413,9 @@ export function exportLdraw(doc, { name } = {}) {
     byId = new Map(bricks.map((b) => [b.id, b])),
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
     skipped = new Map();
-  // Other programs pass over a command they do not know. This studio puts the build back on its own plate.
-  if (plate !== undefined) lines.push(`0 ${PLATE_LINE} ${plate}`);
+  // Other programs pass over a command they do not know. This studio puts the build back on its own plate, and by it knows
+  // which of the pieces are half a stud off, so a build with one always has the line.
+  if (plate !== undefined || bricks.some(isHalf)) lines.push(`0 ${PLATE_LINE} ${plate ?? DEFAULT_PLATE}`);
   let written = 0;
   for (const step of buildSteps(bricks)) {
     const before = written;
@@ -611,11 +615,13 @@ function follow({ files, model }, { place, refuse, unknown }) {
 const determinant = ([a, b, c, d, e, f, g, h, i]) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g),
   whole = (v) => (Math.abs(v - Math.round(v)) <= NEAR ? Math.round(v) : v),
   wrap = (v, n) => ((v % n) + n) % n,
-  PITCH = [20, 8, 20];
-const cellOf = (corner, offset, i) => Math.round((corner[i] - offset[i]) / PITCH[i]);
-function onLattice(corner, offset) {
+  PITCH = [20, 8, 20],
+  // The same with the places half a stud on.
+  HALVES = [10, 8, 10];
+const cellOf = (corner, offset, i, pitch) => Math.round((corner[i] - offset[i]) / pitch[i]);
+function onLattice(corner, offset, pitch = PITCH) {
   for (let i = 0; i < 3; i++)
-    if (!(Math.abs(cellOf(corner, offset, i) * PITCH[i] + offset[i] - corner[i]) <= NEAR)) return false;
+    if (!(Math.abs(cellOf(corner, offset, i, pitch) * pitch[i] + offset[i] - corner[i]) <= NEAR)) return false;
   return true;
 }
 // Every placement stands on some lattice of studs and plates. The one most of them share is the model's own, and this is
@@ -644,6 +650,28 @@ function latticeOf(placed) {
           for (const corner of near.get(keyOf(x, y, z))?.corners || []) if (onLattice(corner, offset)) count++;
     if (count > most) [best, most] = [offset, count];
   }
+  return best;
+}
+// That lattice may be the one of the pieces half a stud off, where they are many. On a plate the lowest ones cannot be, so
+// of the four lattices half a stud apart this is the one that has the most of those on whole studs; the first one, where
+// no other has more. A build that this studio wrote says so by its plate line, and its whole studs are ours, unless it
+// then had nothing but halves standing on that plate: somebody moved it.
+function wholeStuds(placed, offset, plate) {
+  const on = placed.filter((p) => onLattice(p.corner, offset, HALVES)),
+    foot = on.reduce((low, p) => Math.min(low, p.corner[1]), Infinity),
+    lowest = on.filter((p) => p.corner[1] - foot <= NEAR),
+    ours = [0, 0, 0];
+  if (plate !== undefined && onLattice(offset, ours, HALVES))
+    if (!plate || Math.abs(foot) > NEAR || lowest.some((p) => onLattice(p.corner, ours))) return ours;
+  const wrapped = (v, by) => (v + by > 10 ? v + by - 20 : v + by);
+  let best = offset,
+    most = -1;
+  for (const x of [0, 10])
+    for (const z of [0, 10]) {
+      const at = [wrapped(offset[0], x), offset[1], wrapped(offset[2], z)],
+        count = lowest.filter((p) => onLattice(p.corner, at)).length;
+      if (count > most) [best, most] = [at, count];
+    }
   return best;
 }
 // The box round some placements, in cells: its lowest corner and its highest.
@@ -734,8 +762,12 @@ export function workshop(plate = DEFAULT_PLATE) {
         W = 2 * a.w;
       for (let x = a.x; x < a.x2; x++)
         for (let z = a.z; z < a.z2; z++) {
-          const i = 2 * (z - a.z) * W + 2 * (x - a.x);
-          for (const list of new Set([runs[i], runs[i + 1], runs[i + W], runs[i + W + 1]]))
+          // The half cells of the piece in this cell: four, or fewer at the side of one that stands half a stud on.
+          const here = new Set();
+          for (let Z = Math.max(2 * z, a.Z); Z < Math.min(2 * z + 2, a.Z2); Z++)
+            for (let X = Math.max(2 * x, a.X); X < Math.min(2 * x + 2, a.X2); X++)
+              here.add(runs[(Z - a.Z) * W + X - a.X]);
+          for (const list of here)
             for (const [from, to] of list)
               for (let y = a.y + from; y < a.y + to; y++) {
                 const k = cellAt(x, y, z),
@@ -827,16 +859,21 @@ export function importLdraw(text, { name } = {}) {
     },
   });
   if (!used) return nothing('Its sub-models repeat to more than 200,000 lines');
-  const offset = latticeOf(placed),
+  const offset = placed.length ? wholeStuds(placed, latticeOf(placed), blocks.model.plate) : null,
     on = placed.filter((p) => {
-      const fits = onLattice(p.corner, offset);
-      if (fits) p.cell = [0, 1, 2].map((i) => cellOf(p.corner, offset, i));
-      else refuse(REFUSED.lattice, p.ref);
-      return fits;
+      const fits = onLattice(p.corner, offset, HALVES);
+      if (!fits) {
+        refuse(REFUSED.lattice, p.ref);
+        return false;
+      }
+      const at = [0, 1, 2].map((i) => cellOf(p.corner, offset, i, HALVES));
+      p.half = [at[0] & 1, 0, at[2] & 1];
+      p.cell = at.map((n, i) => (i === 1 ? n : (n - p.half[i]) / 2));
+      return true;
     });
   for (const p of on) {
     const d = dims(p);
-    p.end = [d.w, d.h, d.d].map((size, i) => p.cell[i] + size);
+    p.end = [d.w, d.h, d.d].map((size, i) => p.cell[i] + size + p.half[i]);
   }
   // A model that already stands inside the workshop stays where it is, so a build written here comes back in place. Any
   // other is moved as a whole: its lowest piece onto the plate, the middle of its footprint to the middle. Where it is
@@ -870,7 +907,8 @@ export function importLdraw(text, { name } = {}) {
     }
     const [x, y, z] = p.cell.map((n, i) => n + move[i] + 0),
       color = p.colour.ours || (p.colour.nearest ??= nearestColour(p.colour.hex)),
-      b = { id: `ldraw-${bricks.length + 1}`, part: p.part, x, y, z, r: p.r, color },
+      off = { ...(p.half[0] && { dx: HALF }), ...(p.half[2] && { dz: HALF }) },
+      b = { id: `ldraw-${bricks.length + 1}`, part: p.part, x, y, z, r: p.r, color, ...off },
       reason = shop.refusal(b);
     if (reason) {
       refuse(reason, p.ref);

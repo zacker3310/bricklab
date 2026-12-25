@@ -1,4 +1,4 @@
-import { LIMIT, LIMIT_REACHED, finishOf } from './model.js';
+import { LIMIT, LIMIT_REACHED, finishOf, offsetsOf } from './model.js';
 // Named numbers and patterns built from them. Expressions go through this small parser, never eval, so a project file can only
 // do arithmetic. Parameters carry an optional unit as a label; there is no unit arithmetic.
 const FUNCTIONS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
@@ -191,6 +191,7 @@ export function patternCopies(f, sources, values, errors = {}) {
           color: b.color,
           feature: f.id,
           ...(finishOf(b) && { finish: b.finish }),
+          ...offsetsOf(b),
         }),
       );
     return { copies, error: null };

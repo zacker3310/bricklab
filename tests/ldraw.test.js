@@ -2,7 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
-import { COLORS, LIMIT, PARTS, Model, bounds, dims, fullName, part, turn, validateProject } from '../dist/src/model.js';
+import {
+  COLORS,
+  LIMIT,
+  PARTS,
+  STUD_CLASH,
+  Model,
+  bounds,
+  dims,
+  fullName,
+  part,
+  turn,
+  validateProject,
+} from '../dist/src/model.js';
 import { buildSteps } from '../dist/src/steps.js';
 import {
   LDRAW_PARTS,
@@ -552,6 +564,8 @@ const colourName = (hex) => COLORS.find((c) => c[1] === hex)[0];
 const pieces = (doc) => doc.bricks.map((b) => `${b.part} ${b.x} ${b.y} ${b.z} r${b.r} ${colourName(b.color)}`);
 const refusal = (reason, count, ...examples) => ({ reason, count, examples });
 const OFF = 'Off the stud and plate lattice',
+  // Half a stud from the others is a place, and on the plate there is none for a piece.
+  HALF_OFF = 'Half a stud off, it cannot stand on the plate',
   TURNED = 'Not an upright quarter turn',
   MIRRORED = 'Mirrored',
   UNREADABLE = 'The line cannot be read',
@@ -659,7 +673,11 @@ test('a placement off the lattice is refused, never moved to the nearest spot', 
   assert.deepEqual(report, {
     ...REPORT,
     placed: 3,
-    refused: [refusal(OFF, 4, 'Line 5: 3001.dat', 'Line 6: 3001.dat', 'Line 7: 3001.dat')],
+    // Lines 5 and 8 are half a stud off, where the studs of the brick below are in the way.
+    refused: [
+      refusal(OFF, 2, 'Line 6: 3001.dat', 'Line 7: 3001.dat'),
+      refusal(STUD_CLASH, 2, 'Line 5: 3001.dat', 'Line 8: 3622.dat'),
+    ],
   });
 });
 
@@ -689,10 +707,11 @@ test('the lattice most placements share is found wherever it comes in the file, 
       const { doc, report } = read(lines.join('\n'));
       return [pieces(doc).length, ...report.refused.flatMap((r) => [r.reason, r.count, ...r.examples])];
     };
-  assert.deepEqual(placedAt(brick(50), brick(140), brick(240)), [2, OFF, 1, 'Line 1: 3001.dat']);
+  assert.deepEqual(placedAt(brick(50), brick(140), brick(240)), [2, HALF_OFF, 1, 'Line 1: 3001.dat']);
+  assert.deepEqual(placedAt(brick(45), brick(140), brick(240)), [2, OFF, 1, 'Line 1: 3001.dat']);
   assert.deepEqual(placedAt(brick(50), brick(150), brick(240), brick(340)), [
     2,
-    OFF,
+    HALF_OFF,
     2,
     'Line 3: 3001.dat',
     'Line 4: 3001.dat',

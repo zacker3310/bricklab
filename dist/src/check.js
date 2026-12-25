@@ -7,6 +7,7 @@ import {
   ground,
   groundName,
   heldSet,
+  isHalf,
   neighbours,
   side,
   sideFaces,
@@ -50,8 +51,9 @@ export function diagnose(bricks, { parameters = [], features = [], plate = DEFAU
       why: 'Their side studs have nowhere to go, so they cannot sit where they are drawn.',
       fix: 'Move them, or put a side hole or open space in front of the studs.',
     });
-  // And by the piece on top, which has the underside with no room for a stud. Between two plain boxes there is none.
-  const boxes = bricks.every((b) => bounds(b).s.plain);
+  // And by the piece on top, which has the underside with no room for a stud. Between two plain boxes on whole studs
+  // there is none.
+  const boxes = bricks.every((b) => bounds(b).s.plain && !isHalf(b));
   const jammed = (boxes ? [] : bricks)
     .filter((b) => {
       const a = bounds(b);
@@ -99,10 +101,10 @@ export function diagnose(bricks, { parameters = [], features = [], plate = DEFAU
       const xs = cells.map((c) => c[0] - 0.5),
         zs = cells.map((c) => c[2] - 0.5),
         reach = Math.max(
-          Math.min(...xs) - a.x,
-          a.x2 - 1 - Math.max(...xs),
-          Math.min(...zs) - a.z,
-          a.z2 - 1 - Math.max(...zs),
+          Math.min(...xs) - a.X / 2,
+          a.X2 / 2 - 1 - Math.max(...xs),
+          Math.min(...zs) - a.Z / 2,
+          a.Z2 / 2 - 1 - Math.max(...zs),
         );
       if (reach >= OVERHANG && !top.some((e) => e.type !== 'rest')) over.push(b.id);
     }

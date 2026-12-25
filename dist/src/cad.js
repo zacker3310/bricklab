@@ -1,8 +1,11 @@
-import { bounds, dims, finishOf, fullName, overlap, shapeOf, turn, part } from './model.js';
+import { HALF, bounds, dims, finishOf, fullName, offsetsOf, overlap, shapeOf, turn, part } from './model.js';
 // Lattice geometry with no renderer in it: nominal units, group transforms, measuring, gizmo maths and number entry.
-// Positions are whole studs and plates, turns are quarter turns about +y. Group transforms return patches for Model.batch.
+// Positions are whole studs, or half a stud on from one, and whole plates; turns are quarter turns about +y. Group
+// transforms return patches for Model.batch.
 export const STUD_MM = 8,
   PLATE_MM = 3.2;
+// The box of whole cells that pieces reach into, and with it the exact one: half a stud less where a piece at the side
+// stands off.
 export function boxOf(list) {
   const box = { x: Infinity, z: Infinity, y: Infinity, x2: -Infinity, z2: -Infinity, y2: -Infinity };
   for (const b of list) {
@@ -16,10 +19,41 @@ export function boxOf(list) {
   }
   return box;
 }
-export const moved = (list, { x = 0, y = 0, z = 0 }) =>
-  list.map((b) => ({ id: b.id, patch: { x: b.x + x, y: b.y + y, z: b.z + z } }));
-// One quarter turn about the lattice point (px,pz). A piece's new corner comes from its old far edge, as the scene turns it.
-const quarter = (b, px = 0, pz = 0) => ({ x: px + b.z - pz, z: pz + px - b.x - dims(b).w, r: (b.r + 1) % 4 });
+export function exactBox(list) {
+  const box = { x: Infinity, z: Infinity, y: Infinity, x2: -Infinity, z2: -Infinity, y2: -Infinity };
+  for (const b of list) {
+    const a = bounds(b);
+    box.x = Math.min(box.x, a.X / 2);
+    box.z = Math.min(box.z, a.Z / 2);
+    box.y = Math.min(box.y, a.y);
+    box.x2 = Math.max(box.x2, a.X2 / 2);
+    box.z2 = Math.max(box.z2, a.Z2 / 2);
+    box.y2 = Math.max(box.y2, a.y2);
+  }
+  return box;
+}
+const half = (v) => (v === HALF ? 1 : 0);
+// `patch` with what it makes of the offsets of piece b: `hx` and `hz` say whether it is to stand half a stud on. They are
+// named only where b has one or gets one, so a patch for pieces on whole studs says nothing of them.
+function offset(patch, b, hx, hz) {
+  if (hx || half(b.dx)) patch.dx = hx * HALF;
+  if (hz || half(b.dz)) patch.dz = hz * HALF;
+  return patch;
+}
+// Moves pieces by `x` and `z` studs, `y` plates, and `X` and `Z` half studs.
+export const moved = (list, { x = 0, y = 0, z = 0, X = 0, Z = 0 }) =>
+  list.map((b) => {
+    const toX = 2 * (b.x + x) + half(b.dx) + X,
+      toZ = 2 * (b.z + z) + half(b.dz) + Z;
+    return {
+      id: b.id,
+      patch: offset({ x: Math.floor(toX / 2), y: b.y + y, z: Math.floor(toZ / 2) }, b, toX & 1, toZ & 1),
+    };
+  });
+// One quarter turn about the lattice point (px,pz). A piece's new corner comes from its old far edge, as the scene turns it,
+// and its two offsets change places.
+const quarter = (b, px = 0, pz = 0) =>
+  offset({ x: px + b.z - pz, z: pz + px - bounds(b).x2, r: (b.r + 1) % 4 }, b, half(b.dz), half(b.dx));
 // Turns a group a quarter turn in place. The box keeps its corner when its sides are the same parity, and otherwise moves by
 // the truncated half-difference, so the offsets of two turns cancel and four turns always come home with no drift.
 // With a pivot, as pivotAt gives them, the group swings about that point instead.
@@ -30,9 +64,9 @@ export function rotated(list, pivot = null) {
     d = box.z2 - box.z,
     turned = list.map((b) => ({ id: b.id, ...quarter(b) })),
     after = boxOf(turned.map((t, i) => ({ ...list[i], ...t }))),
-    dx = box.x + Math.trunc((w - d) / 2) - after.x,
-    dz = box.z + Math.trunc((d - w) / 2) - after.z;
-  return turned.map(({ id, x, z, r }) => ({ id, patch: { x: x + dx, z: z + dz, r } }));
+    byX = box.x + Math.trunc((w - d) / 2) - after.x,
+    byZ = box.z + Math.trunc((d - w) / 2) - after.z;
+  return turned.map(({ id, ...patch }) => ({ id, patch: { ...patch, x: patch.x + byX, z: patch.z + byZ } }));
 }
 // The nearest point a quarter turn can use and land every piece on whole studs: a corner between studs or the middle of one.
 export function pivotAt({ x, z }) {
@@ -109,7 +143,7 @@ const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at 
 // whatever turn each is written with.
 const standing = (b) => {
   const a = bounds(b);
-  return [b.part, a.x, a.y, a.z, a.x2, a.z2, look(part(b.part), b.r)].join('|');
+  return [b.part, a.X, a.y, a.Z, a.X2, a.Z2, look(part(b.part), b.r)].join('|');
 };
 // Pieces by where they stand, for finding many partners in one build. Pattern copies are left out: a copy goes where its
 // source sends it, so it can't answer for another piece.
@@ -137,13 +171,13 @@ const OWN = ['id', 'assembly', 'feature'];
 // The patch that makes partner `p` the image of `next`, which is what `patch` makes of p's piece. It holds the kinds of
 // key `patch` has, and a corner that has to move because the footprint changed. A turn that already looks right stays.
 function imagePatch(patch, next, p, sym) {
-  const { id, assembly, feature, part: to, x, y, z, r, ...out } = patch;
-  if (![to, x, y, z, r].some((v) => v !== undefined)) return out;
+  const { id, assembly, feature, part: to, x, y, z, r, dx, dz, ...out } = patch;
+  if (![to, x, y, z, r, dx, dz].some((v) => v !== undefined)) return out;
   const t = imageOf(next, sym);
   if (to !== undefined) out.part = t.part;
   if (to !== undefined || r !== undefined) out.r = standing({ ...t, r: p.r }) === standing(t) ? p.r : t.r;
   for (const k of ['x', 'y', 'z']) if (patch[k] !== undefined || t[k] !== p[k]) out[k] = t[k];
-  return out;
+  return offset(out, p, half(t.dx), half(t.dz));
 }
 // The edit `ops` (as for Model.batch) made on both sides of the plane: { ops, mirrored } with `mirrored` the number of
 // pieces it reached on the other side, or { error }. What was asked for comes first in each list, and the images after it.
@@ -159,7 +193,7 @@ export function symmetric(bricks, ops, sym) {
       .filter((b) => b && b.feature === undefined),
     sideOf = (b) => {
       const a = bounds(b);
-      return Math.sign(a[sym.axis] + a[sym.axis + '2'] - 2 * sym.at);
+      return Math.sign((sym.axis === 'x' ? a.X + a.X2 : a.Z + a.Z2) - 4 * sym.at);
     },
     lead = named.map(sideOf).find((s) => s !== 0),
     images = new Map();
@@ -170,7 +204,7 @@ export function symmetric(bricks, ops, sym) {
     if (!remove.has(b.id)) {
       const next = { ...b, ...update.get(b.id) };
       if (!placeable(next)) continue;
-      if (['part', 'x', 'y', 'z', 'r'].some((k) => next[k] !== b[k])) {
+      if (['part', 'x', 'y', 'z', 'r', 'dx', 'dz'].some((k) => next[k] !== b[k])) {
         const t = imageOf(next, sym);
         // Centred on the plane and its own image, a piece may stand there, but not together with its partner.
         if (overlap(bounds(next), bounds(t)) && (p || standing(next) !== standing(t))) return { error: IMAGE_OVERLAPS };
@@ -263,6 +297,7 @@ export const fresh = (b) => ({
   r: b.r,
   color: b.color,
   ...(finishOf(b) && { finish: b.finish }),
+  ...offsetsOf(b),
 });
 export function arrayed(list, count, { x = 0, y = 0, z = 0 }) {
   const out = [];
@@ -290,9 +325,9 @@ export function measure(a, b) {
   const A = bounds(a),
     B = bounds(b),
     gap = {
-      x: gapBetween(A.x, A.x2, B.x, B.x2),
+      x: gapBetween(A.X, A.X2, B.X, B.X2) / 2,
       y: gapBetween(A.y, A.y2, B.y, B.y2),
-      z: gapBetween(A.z, A.z2, B.z, B.z2),
+      z: gapBetween(A.Z, A.Z2, B.Z, B.Z2) / 2,
     },
     mm = (x, y, z) => Math.hypot(x * STUD_MM, y * PLATE_MM, z * STUD_MM);
   return {
@@ -300,7 +335,7 @@ export function measure(a, b) {
     touching: !gap.x && !gap.y && !gap.z,
     mm: {
       gap: mm(gap.x, gap.y, gap.z),
-      centre: mm((B.x + B.x2 - A.x - A.x2) / 2, (B.y + B.y2 - A.y - A.y2) / 2, (B.z + B.z2 - A.z - A.z2) / 2),
+      centre: mm((B.X + B.X2 - A.X - A.X2) / 4, (B.y + B.y2 - A.y - A.y2) / 2, (B.Z + B.Z2 - A.Z - A.Z2) / 4),
     },
   };
 }
@@ -443,15 +478,16 @@ export function tree({ bricks, assemblies, features }, { hidden = new Set(), loc
   }));
 }
 // A typed position: "7" or "-2" is absolute, "+3" or "~-1" is relative, and a unit converts (24mm, 2 studs, 5 plates).
-// The result has to land on the lattice.
-export function parseNumber(text, current, unit) {
+// The result has to land on the lattice, which has a place every `step`: 1, or 0.5 where a half will do.
+export function parseNumber(text, current, unit, step = 1) {
   const m = /^\s*([+~])?\s*(-?\d*\.?\d+)\s*(mm|studs?|plates?)?\s*$/i.exec(text);
   if (!m) throw Error('Enter a number, like 4, +2, 24mm or 3 plates');
   const mmPer = unit === 'plate' ? PLATE_MM : STUD_MM,
     given = (m[3] || unit).toLowerCase(),
     inMm = +m[2] * (given === 'mm' ? 1 : given.startsWith('stud') ? STUD_MM : PLATE_MM),
     value = inMm / mmPer + (m[1] ? current : 0),
-    whole = Math.round(value);
-  if (Math.abs(value - whole) > 1e-6) throw Error(`Positions are whole ${unit}s; ${text.trim()} lands between them`);
-  return whole;
+    place = Math.round(value / step) * step;
+  if (Math.abs(value - place) > 1e-6)
+    throw Error(`Positions are whole ${step < 1 ? 'or half ' : ''}${unit}s; ${text.trim()} lands between them`);
+  return place;
 }
