@@ -3,7 +3,7 @@
 The running state of the best-in-class programme (slices 0 to 10). After a context reset, resume from this file and from
 git, not from memory. Updated by the integrator only.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Done
 Merged to main and live, each with every check green, `ship.mjs live` clean and the production smoke test passed. The
@@ -27,6 +27,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #19 | `22151df` | cad-21: the keyboard, the command palette and dialogs | 0.12.14 |
 | #20 | `15d5348` | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy | 0.12.15 |
 | #21 | `7d4071c` | cad-22: the pointer, the wheel and the gizmo | 0.12.16 |
+| #22 | `984e09b` | cad-24: what the studio says, and broken parameters in Design | 0.12.17 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -36,17 +37,16 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (03:40 on 2026-12-25)
+## In flight (04:55 on 2026-12-25)
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
 **Landing, in this order**
-1. **cad-24** (0.12.17), branch `cad-24-land`: what the studio says, and broken parameters in Design. In its pull request.
-2. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-56 and cad-40 are in it, cad-55 joins when it
-   is finished.
-3. **cad-23** (`fix-phone`): built, in review. It lands before or with cad-17, whose messages do not fit an upright phone
-   without it.
+1. **New files only, together** (0.12.18), branch `new-files-land`: cad-54, cad-55, cad-56 and cad-40. In its pull request.
+2. **cad-23** (`fix-phone`): built and reviewed, being mended. It lands before or with cad-17, whose messages do not fit an
+   upright phone without it. Its landing list is in `.claude/design/regroup.md`.
+3. **cad-31**, then **cad-15**, when their reviews and mendings are done.
 
 `model.js` of 0.12.15 goes into cad-31 and cad-17 before their last test runs.
 
@@ -54,15 +54,14 @@ git and exist only on this disk.
 
 | Run | Step | Stage |
 |---|---|---|
-| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | author |
-| `wf_19f44ac4-01b` | cad-31 the support search, cut from `cad-26-land`; owns `model.js` | author |
-| `wf_b6896058-543` | cad-17 the studio keeps its builds in the library, cut from `cad-18b-land` | author |
-| `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | author |
-| `wf_2e990874-559` | cad-55 slice 3's shapes, new files only | author |
+| `wf_24084696-1ed` | cad-15 picking and the profile to 20,000 pieces; owns `scene.js` | built, in review |
+| `wf_19f44ac4-01b` | cad-31 the support search; owns `model.js` | built, behaviour holds, second review running |
+| `wf_b6896058-543` | cad-17 the studio keeps its builds in the library | review found four ways to lose a build; being mended (rulings 29 to 34 of its spec) |
+| `wf_75fe382b-38f` | cad-23 phone layouts and target sizes | being mended |
 
 ## Next
 The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
-- **The document model has one owner at a time, and its queue is the critical path:** cad-18b, (cad-26), cad-31 (support
+- **The document model has one owner at a time, and its queue is the critical path:** cad-31 (support
   search, running), cad-16 (the cap, by the integrator, after 15 and 31), cad-27 (tables
   and plate), cad-32 (all optional fields at once), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
   (half studs), cad-36.
