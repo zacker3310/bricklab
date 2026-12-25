@@ -394,9 +394,22 @@ const deleteAt = async ([id, ago]) => {
 const DAY = 86_400_000;
 
 test('4: the trash keeps a build for thirty days, and no longer', async ({ studio, page }) => {
-  const [old, young] = await earlierBuilds(page, [build('Old', 1), build('Young', 1), HOUSE]);
-  await elsewhere(page, deleteAt, [old, 30 * DAY + 60_000]);
-  await elsewhere(page, deleteAt, [young, 30 * DAY - 600_000]);
+  // In the order it would have happened: the library's clock never goes back.
+  await elsewhere(
+    page,
+    async ([docs, day]) => {
+      const { Library } = await import('./library.js'),
+        { openStore } = await import('./library-idb.js');
+      let ago = 40 * day;
+      const library = new Library(await openStore(), { now: () => Date.now() - ago }),
+        [old, young] = [await library.create({ doc: docs[0] }), await library.create({ doc: docs[1] })];
+      ago = 30 * day + 60_000;
+      await library.remove(old.id);
+      ago = 30 * day - 600_000;
+      await library.remove(young.id);
+    },
+    [[build('Old', 1), build('Young', 1)], DAY],
+  );
   await studio.open();
   await until(async () => trashedIn(await everything(page))).toEqual(['Young']);
   await time(studio);
