@@ -59,7 +59,8 @@ Every spec was run on this Mac, two at a time, in parts between the last steps o
 - `offline` (5): the three files that `sw.js` does not have yet. In the joined copy, which has them, all pass.
 
 The whole suite was sent to GitHub's machines twice and both runs were cancelled before they ended, the first because the
-work had moved on, the second because it waited in the queue for most of an hour and the parts had been run here by then. So
+work had moved on, the second because most of it was still
+waiting for machines when the parts had been run here. So
 nothing has been seen on Linux.
 
 ## Not tested
