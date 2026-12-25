@@ -1,5 +1,6 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
+import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
 import { compile, facing, fall, grips, ground, overlap, side as between, standing, studClash, touch } from './shape.js';
 export { PARTS, COLORS, GROUPS };
 // What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
@@ -671,6 +672,15 @@ const HOLDS = Object.entries({
     write: (list) => (list.length ? list.map((f) => ({ ...f, sources: [...f.sources] })) : undefined),
   },
   cameras: LIST,
+  // The builder's own order of the steps, or null for the automatic one. It is written as it is held. Tidying what it
+  // names is for an edit of the steps, or opening a file and saving it could cut something out of it.
+  instructions: {
+    start: () => null,
+    keep: (o) => o && kept(o),
+    lend: (o) => o,
+    same,
+    write: (o) => (o ? copied(o) : undefined),
+  },
 });
 const ofEach = (make) => Object.fromEntries(HOLDS.map(([key, how]) => [key, make(how, key)]));
 // The lists of pieces, as snapshots hold them, of builds that were known to be wholly held when the snapshot was taken.
@@ -1333,6 +1343,16 @@ export class Model {
       if (this.gravity) this.resting = [...this.bricks];
     }, label);
   }
+  // Stores the builder's own order of the steps, as editSteps() in step-plan.js gives it, or goes back to the automatic
+  // one with null. What else the file says beside the steps stays. Holding a text to its limits is for whoever made it.
+  setInstructions(next, label = 'Edit steps', coalesce = null) {
+    if ('instructions' in this.extra) return FOREIGN_STEPS;
+    if (next && foreignSteps(next)) return 'That is not a list of steps';
+    const raw = { ...this.instructions, steps: [], ...next },
+      steps = raw.steps.length || Object.keys(raw).length > 1 ? validInstructions(raw, this.bricks) : null;
+    this.transaction(() => (this.instructions = steps && deepFrozen(steps)), label, coalesce);
+    return null;
+  }
   // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
   setParameters(list, label = 'Change parameters') {
     return this.batch({ parameters: list.map((p) => Object.freeze({ ...p })) }, label);
@@ -1592,6 +1612,10 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (extra.cameras?.length && !camerasProblem(extra.cameras)) {
     out.cameras = extra.cameras.map((c) => deepFrozen({ ...c }));
     delete extra.cameras;
+  }
+  if (extra.instructions && !foreignSteps(extra.instructions)) {
+    out.instructions = deepFrozen({ ...extra.instructions });
+    delete extra.instructions;
   }
   if (Object.keys(extra).length) out.extra = { ...deepFrozen(extra) };
   return out;

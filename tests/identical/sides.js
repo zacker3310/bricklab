@@ -37,12 +37,12 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
     }
   };
 }
-// WHAT CAD-32 CHANGED, the fourth. A build holds saved views as well, so every step kept for undo says that it has none,
-// after the patterns and ahead of the pieces. That a new piece brings its unknown fields is said in raised.js.
+// WHAT CAD-32 CHANGED, the fourth. A build holds saved views and an order of its instruction steps as well, so every
+// step kept for undo says that it has neither, after the patterns and ahead of the pieces. That a new piece brings its unknown fields is said in raised.js.
 const { snapshot } = copied;
 copied.snapshot = function () {
   const { bricks, ...held } = snapshot.call(this);
-  return { ...held, cameras: [], bricks };
+  return { ...held, cameras: [], instructions: null, bricks };
 };
 // WHAT CAD-27 CHANGED, the third, and it is said here and nowhere else. Some answers say more than they did, and each
 // addition is given to the copies' answer below, worked out here and not asked of the live modules. So the live side is
