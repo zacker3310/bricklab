@@ -5,7 +5,7 @@ Read `.buildloop/design/slice-2-interface.md` (the design), then `slice-2-interf
 design says how it looks and behaves.
 
 1. The rules of 2.9: a version when the first change of a sitting is made, every ten minutes of work, by hand with an
-   optional name, before every restore, and before another tab's copy would be overwritten. The newest 20 without a name
+   optional name, before a restore (unless a version has that state already: see the review), and before another tab's copy would be overwritten. The newest 20 without a name
    are kept, and the one from the start of the sitting stays outside the 20 (finding 17). Named ones stay.
 2. `Save a version` writes the plate first and is refused, with a reason, if that is refused (finding 16).
 3. Looking at the versions of a build does not open it (finding 18). A version shows its name, its time, its pieces and

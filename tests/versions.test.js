@@ -25,6 +25,7 @@ const text = JSON.stringify;
 const OTHER_TAB = ' (from another tab)',
   CHANGED = 'This build was also changed in another tab. That copy is in Versions.',
   APART = 'Another tab is still changing this build, so what is on your plate goes on as a build of its own.',
+  BESIDE = 'This build was also changed in another tab, so what is on your plate goes on as a build of its own.',
   NO_ROOM = 'This device is out of room, so no version was kept just now. Your build is saved.';
 const writesVersion = (ops) => ops.some((op) => op.put === 'versions');
 const fullForVersions = (ops) => (writesVersion(ops) ? FULL_DISK : null);
@@ -324,7 +325,63 @@ test('two tabs with no room for the other’s copy: nothing is written over, and
   assert.deepEqual((await shared.library.read(id)).doc, theirs);
   const other = (await shared.library.list()).find((project) => project.id !== id);
   assert.deepEqual((await shared.library.read(other.id)).doc, { ...mine, name: 'House' + OTHER_TAB });
-  assert.ok(!two.said.includes(CHANGED));
+  assert.deepEqual(two.said, [BESIDE]);
+});
+
+test('two tabs: where the other’s copy is, is said also when the answer of the save is lost', async () => {
+  const { shared, id, studio: one } = await house(),
+    two = await tab(shared);
+  const theirs = await edit(one);
+  add(two);
+  two.doors.refuse = (ops) => {
+    if (writesVersion(ops)) two.doors.lose = BROKEN;
+    return null;
+  };
+  await two.keeper.flush();
+  two.doors.refuse = () => null;
+  await two.keeper.flush();
+  const kept = (await versionsOf(shared, id)).filter(({ reason }) => reason === 'elsewhere');
+  assert.deepEqual(
+    kept.map(({ doc }) => doc),
+    [theirs],
+  );
+  assert.deepEqual(two.said, [CHANGED]);
+});
+
+test('two tabs: a build that is deleted while the other’s copy is written over is told of as it is, at any moment', async () => {
+  const told = new Set();
+  for (let moment = 1; moment <= 12; moment++) {
+    const { shared, id, studio: one } = await house(),
+      two = await tab(shared),
+      { exclusive } = shared.store;
+    await edit(one);
+    const mine = add(two);
+    let turn = 0;
+    shared.store.exclusive = (work) =>
+      exclusive.call(shared.store, async () => {
+        if (++turn === moment) {
+          const own = await shared.store.get('projects', id);
+          await shared.store.batch([
+            { delete: 'projects', key: id },
+            { put: 'trash', value: { ...own, deleted: shared.now() } },
+          ]);
+        }
+        return work();
+      });
+    await two.keeper.flush();
+    await two.keeper.flush();
+    shared.store.exclusive = exclusive;
+    const now = two.keeper.project,
+      kept = (await shared.store.all('versions')).filter((version) => version.project === now);
+    assert.deepEqual((await shared.store.get('meta', `project:${now}`)).doc.bricks, mine.bricks);
+    if (two.said.includes(CHANGED))
+      assert.ok(
+        kept.some(({ reason }) => reason === 'elsewhere'),
+        `moment ${moment}: ${two.said}`,
+      );
+    told.add(two.said.join(' '));
+  }
+  assert.ok(told.size > 1, [...told].join('\n'));
 });
 
 test('two tabs with no room for anything: the first one’s work stays, and the second’s is saved once there is', async () => {
@@ -488,7 +545,7 @@ test('a refused restore changes nothing: not the plate, not its history, not the
       await studio.keeper.flush();
       // The oldest of a full twenty, which one more would push out.
       for (let i = 0; i < 20 && name !== 'gone with its build'; i++)
-        await shared.library.snapshot(states.id, { reason: 'auto' });
+        await shared.library.snapshot(states.id, { reason: 'auto', doc: build('House', 4 + i) });
       await spoil(states);
       const before = [await stored(shared), plate(studio)];
       await assert.rejects(studio.keeper.restoreVersion(version.id), refusedAs(name.split(/,| /)[0]), name);
@@ -580,12 +637,83 @@ test('restoring over what another tab saved meanwhile keeps that as a version to
 test('restoring again and again keeps no more than the twenty and the start of the sitting', async () => {
   const { shared, id, studio, version } = await twoStates();
   for (let i = 0; i < 26; i++) {
-    const [newest] = await studio.keeper.versions(id);
-    await studio.keeper.restoreVersion(i % 2 ? newest.id : version.id);
+    await edit(studio);
+    await studio.keeper.restoreVersion(version.id);
     await studio.keeper.flush();
     await turns();
   }
   assert.equal((await versionsOf(shared, id)).length, 21);
+});
+
+test('looking for the right hour, one version after another, pushes out no more than the plate takes', async () => {
+  const { shared, id, studio, doc } = await twoStates();
+  for (let i = 0; i < 20; i++) await shared.library.snapshot(id, { reason: 'auto', doc: build('House', 5 + i) });
+  const all = await versionsOf(shared, id);
+  for (const { id: one } of all.slice(0, -2)) {
+    await studio.keeper.restoreVersion(one);
+    await studio.keeper.flush();
+    await turns();
+  }
+  const left = await versionsOf(shared, id),
+    has = (wanted) => left.some((version) => text(version.doc) === text(wanted));
+  // The oldest of the twenty made place for the plate, once.
+  assert.deepEqual(
+    all.filter((version) => !has(version.doc)).map(({ pieces }) => pieces),
+    [5],
+  );
+  assert.ok(has(doc), 'what was on the plate at the start');
+  assert.equal(left.length, 21);
+});
+
+test('a state that has a version under an older name of the build is not kept again', async () => {
+  const { shared, id, studio, version } = await twoStates();
+  const mine = await studio.keeper.saveVersion('Mine');
+  await studio.keeper.rename(id, 'Villa');
+  await studio.keeper.restoreVersion(version.id);
+  await studio.keeper.flush();
+  assert.deepEqual(
+    (await versionsOf(shared, id)).map((kept) => kept.id),
+    [mine.id, version.id],
+  );
+});
+
+test('the oldest version stays stored until the library has the build that was restored from it', async () => {
+  const { shared, id, studio } = await twoStates();
+  for (let i = 0; i < 20; i++) await shared.library.snapshot(id, { reason: 'auto', doc: build('House', 5 + i) });
+  const oldest = (await versionsOf(shared, id)).at(-2);
+  assert.equal(oldest.pieces, 5);
+  // The device takes the copy of the plate, and then nothing more.
+  studio.doors.refuse = (ops) => (ops.some((op) => op.put === 'projects') ? FULL_DISK : null);
+  await studio.keeper.restoreVersion(oldest.id);
+  assert.equal(await studio.keeper.flush(), false);
+  await turns(5);
+  assert.deepEqual(studio.doc().bricks, oldest.doc.bricks);
+  assert.ok((await versionsOf(shared, id)).some((version) => version.id === oldest.id));
+});
+
+test('a version of another build is not restored while the library still has to be given its last edits', async () => {
+  const shared = browser(),
+    { id } = await shared.library.create({ doc: build('House', 2) });
+  const studio = await tab(shared);
+  await studio.keeper.openNew(build('Boat', 4));
+  await studio.keeper.openProject(id);
+  await edit(studio);
+  await edit(studio);
+  const [version] = await versionsOf(shared, id);
+  assert.deepEqual(version.doc, build('House', 2));
+  // Undo goes back through the build to the one before it, and the library hears nothing of that.
+  studio.doors.refuse = () => FULL_DISK;
+  studio.model.undo();
+  const mine = studio.doc();
+  studio.keeper.autosave();
+  studio.model.undo();
+  studio.model.undo();
+  await turns(5);
+  assert.equal(studio.doc().name, 'Boat');
+  const before = plate(studio);
+  await assert.rejects(studio.keeper.mayRestore(version.id), refusedAs('storage'));
+  assert.deepEqual(plate(studio), before);
+  assert.notDeepEqual((await shared.library.read(id)).doc, mine);
 });
 
 test('a version opens as a build of its own, and the one it is of stays as it is', async () => {

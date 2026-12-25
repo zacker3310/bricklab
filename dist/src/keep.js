@@ -60,6 +60,7 @@ const NOT_OPENED = 'A saved build could not be opened here. It is kept in your l
   ONLY_HERE = 'Your library cannot be saved to. Only the copy on this device is being kept.',
   FULL = 'Device storage is full. Export your project to keep it.',
   CHANGED_ELSEWHERE = 'This build was also changed in another tab. That copy is in Versions.',
+  BESIDE = 'This build was also changed in another tab, so what is on your plate goes on as a build of its own.',
   APART = 'Another tab is still changing this build, so what is on your plate goes on as a build of its own.',
   NO_VERSION = 'This device is out of room, so no version was kept just now. Your build is saved.';
 
@@ -267,6 +268,7 @@ function because(err, name) {
 //   start, begun, last   how it read when this sitting with it began, whether it has been changed and saved since, and when
 //                        a version of it was kept last: see versionDue
 //   clashed              whether this tab has written over another tab's copy of the project before
+//   over                 the hash of what was sent over that copy, until it is known to have arrived
 //   given                the hashes of what the project may hold without anybody else having built on it: what was there
 //                        when it was last seen, and every text since that this tab gave the library or left for others to
 //                        give it
@@ -293,6 +295,7 @@ const recordOf = (name) => ({
   begun: false,
   last: null,
   clashed: false,
+  over: null,
   given: new Set(),
 });
 // Fills in the record of a build whose text was found, by the mark that was left with it (null when there was none).
@@ -665,7 +668,8 @@ export class Keeper {
     await this.#toRestore(versionId);
   }
   // Puts a version back on the plate, as one step, under the name the build has now. What the build was is kept as a
-  // version first. A build that is not on the plate is opened, which is a step of its own, so that Undo has it as it was.
+  // version first, unless one has it already: whoever looks through the versions for the right hour is not to push the
+  // oldest ones out with copies of the others. A build that is not on the plate is opened, which is a step of its own, so that Undo has it as it was.
   restoreVersion(versionId, { wanted = () => true } = {}) {
     return this.#wish(async () => {
       for (;;) {
@@ -680,7 +684,7 @@ export class Keeper {
             library = new Library(this.#store, { now: this.#now, id: () => kept });
           let written = false;
           try {
-            await library.snapshot(id, { reason: 'before-restore', doc: before, trim: false });
+            await library.snapshot(id, { reason: 'before-restore', doc: before, trim: false, again: false });
             written = true;
             if (!turn.over && wanted() && this.#rests(record)) {
               if (project) this.#show(project);
@@ -702,8 +706,10 @@ export class Keeper {
           if (!wanted()) return null;
           continue;
         }
+        // The version that was restored can be the oldest, so none goes before the library has what is on the plate now.
+        const restored = this.#plate();
         this.#queue = this.#queue
-          .then(() => this.#reach(() => this.#library.trim(id)))
+          .then(() => owes(restored) || this.#reach(() => this.#library.trim(id)))
           .catch((err) => this.#log('Versions beyond the ones that are kept are still there', err));
         return this.#about(id);
       }
@@ -1192,7 +1198,7 @@ export class Keeper {
   }
   // The build has no project. It gets one with the next save, unless it still reads as in `held`.
   #anew(record, held = null) {
-    Object.assign(record, { project: null, made: false, seen: null, held });
+    Object.assign(record, { project: null, made: false, seen: null, over: null, held });
     this.#track(record);
   }
   #track(record) {
@@ -1318,7 +1324,8 @@ export class Keeper {
     const { text, mirror } = record,
       doc = JSON.parse(text);
     // The project with the other tab's copy that is to be written over.
-    let over = null;
+    let over = null,
+      beside = false;
     // Said once, at the start: by the time this has to be tried again the mirror can have a later text.
     if (text !== mirror) record.behind = true;
     for (let tries = 1; ; tries++) {
@@ -1327,22 +1334,28 @@ export class Keeper {
       record.project ??= this.#id();
       record.sent = hashOf(JSON.stringify(doc));
       record.given.add(record.sent);
+      if (over) record.over = record.sent;
       this.#remark(record);
       try {
         const project = await this.#give(record, doc, over);
+        record.over = null;
         if (over) this.#say(CHANGED_ELSEWHERE);
+        else if (beside) this.#sayOnce(BESIDE);
         return await this.#confirm(record, { text, mirror }, project);
       } catch (err) {
         if (tries > TRIES) throw err;
         if (err.code === 'gone') {
           if (await this.#unbin(record)) continue;
           this.#anew(record);
+          // The other tab's copy went with the build.
+          over = null;
           if (record === this.#plate()) this.#sayOnce(GONE);
           continue;
         }
         if (over && because(err, 'QuotaExceededError')) {
           this.#fork(record);
           over = null;
+          beside = record === this.#plate();
           continue;
         }
         if (record.made && !(err.cause instanceof Moved)) throw err;
@@ -1351,6 +1364,11 @@ export class Keeper {
         const project = await this.#find(record.project);
         if (!project && !record.made) record.project = null;
         if (!project) throw err;
+        // It was written over the other tab's copy, which was kept in the same batch.
+        if (project.hash === record.over) {
+          record.over = null;
+          this.#say(CHANGED_ELSEWHERE);
+        }
         if (project.hash === record.sent) return await this.#confirm(record, { text, mirror }, project);
         if (record.given.has(project.hash)) this.#belongs(record, project, record.held);
         else if (record === this.#plate() && !record.clashed && project.opens && this.#known(project.id).length === 1) {

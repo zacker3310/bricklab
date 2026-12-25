@@ -56,7 +56,27 @@ touch, some of them at each size. That found a note cut short and a reason cut s
 - Another tab's copy counts among the 20, so enough later versions push it out.
 - A page that closes while it writes over another tab's copy cannot say so. The copy is in Versions.
 - A sitting is a tab that is open. One left open for days has one start.
-- "Before you started" and "Before a restore" can hold the same build.
 - Two tabs that save in the same moment can leave a further build in My builds with one tab's text: clutter, not loss.
 - A dry run cannot foresee a full device.
-- The code was not read by a second person.
+- A restore during which the plate has to part from another tab's copy can take two Undo steps.
+- A version cannot be deleted by itself. Named ones go with their build only.
+
+## The review
+
+A fresh reader tried to lose work, above all with two and three tabs, and with tabs of 0.12.27 among them: 3,600 random
+sessions of their own and runs in Chromium. No tab wiped out another's work. Five findings, three mended:
+
+- Going through the versions one by one to find the right hour pushed the oldest ones out: of twenty, ten were lost. A state
+  that has a version already is not kept again now, and the most that goes is one, for what was on the plate at the start.
+  This changes the rule that every restore keeps a copy, and three tests that held it to that were given states of their own.
+- A restore of the oldest version, on a device that filled up in the middle, dropped the only stored copy of it. The oldest
+  ones go only once the library has the restored build.
+- Three times the studio did not say, or said wrongly, where the other tab's copy was: when the save's answer was lost, when
+  there was no room for the copy, and when the build was deleted in the same moment.
+- Two are under Known weaknesses: two Undo steps, and versions that cannot be deleted by themselves.
+
+The reader planted 35 mistakes and the unit tests missed 4. The one that guards work (a build with unsaved edits is not
+restored over) has a test now. Two about when a sitting begins, and one that is harmless, have none.
+
+Six new tests in `tests/versions.test.js`. Five were seen to fail before the change; the sixth holds the guard that was there.
+3,500 random sessions passed after it.

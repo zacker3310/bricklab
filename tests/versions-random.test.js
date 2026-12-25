@@ -4,7 +4,7 @@
 // VERSIONS_SEEDS says how many sessions to play and VERSIONS_FROM which one is the first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINUTE, build, browser, tab, add, stored, turns, FULL_DISK, BROKEN } from './support/tabs.js';
+import { MINUTE, build, browser, tab, add, stored, versionsOf, turns, FULL_DISK, BROKEN } from './support/tabs.js';
 
 const SEEDS = Number(process.env.VERSIONS_SEEDS ?? 150),
   FROM = Number(process.env.VERSIONS_FROM ?? 1),
@@ -276,11 +276,14 @@ export async function session(seed, { steps = STEPS, counts = {} } = {}) {
       // on its plate any more.
       if (!quiet) return;
       assert.equal(studio.model.past.length, was[1] + (here ? 1 : 2));
-      const [now] = (await shared.library.versions(version.project)).filter(
-          ({ reason }) => reason === 'before-restore',
-        ),
-        state = here ? was[0] : read(before.meta.find(({ id }) => id === `project:${version.project}`).doc);
-      assert.equal(read((await shared.library.version(now.id)).doc), state);
+      const state = here ? was[0] : read(before.meta.find(({ id }) => id === `project:${version.project}`).doc),
+        kept = await versionsOf(shared, version.project);
+      assert.ok(
+        kept.some(({ doc }) => read(doc) === state),
+        `seed ${seed}: no version has what the restore took off the plate`,
+      );
+      if (kept.length > before.versions.filter(({ project }) => project === version.project).length) count('kept anew');
+      else count('had it already');
       promise(state, 'a restore');
     },
     async copy(studio) {
@@ -354,7 +357,7 @@ test(`${SEEDS} random sessions with versions, restores, failures and late answer
   const counts = {};
   for (let seed = FROM; seed < FROM + SEEDS; seed++) await session(seed, { counts });
   // The sessions did what they are for.
-  for (const what of ['mark', 'mark refused', 'restore', 'restore elsewhere', 'restore refused'])
+  for (const what of ['mark', 'mark refused', 'restore', 'restore elsewhere', 'restore refused', 'kept anew'])
     assert.ok(counts[what] > SEEDS / 10, `${what}: ${counts[what]}`);
   if (process.env.VERSIONS_SEEDS) console.log(counts);
 });

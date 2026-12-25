@@ -364,13 +364,15 @@ export class Library {
   // since. A labelled version is kept until its project is forgotten; of the unlabelled ones the newest 20 are kept, and
   // this drops the rest. The newest unlabelled one with the reason 'opened' is kept besides those 20, so that a long
   // session cannot push out how the build was before it. With `trim` false none is dropped, for a version that may have to
-  // be taken back.
-  async snapshot(id, { label = null, reason, doc = null, trim = true } = {}) {
+  // be taken back. With `again` false a doc that a version of the project has already, whatever the build was called then,
+  // is not kept again, and the answer is null.
+  async snapshot(id, { label = null, reason, doc = null, trim = true, again = true } = {}) {
     const called = label === null ? null : needLabel(label);
     if (doc !== null) needDoc(doc);
     return this.#inTurn(async () => {
-      const kept = doc ? await this.#live(id).then(() => doc) : (await this.#whole(id)).doc,
-        { time, clock } = await this.#stamp(),
+      const kept = doc ? await this.#live(id).then(() => doc) : (await this.#whole(id)).doc;
+      if (!again && (await this.#hasVersion(id, kept))) return null;
+      const { time, clock } = await this.#stamp(),
         ops = await this.#keeping(id, [{ doc: kept, reason, label: called }], time, trim && called === null);
       await this.#write([...ops, clock]);
       return briefOf(ops[0].value);
@@ -546,6 +548,18 @@ export class Library {
       kept = await this.#get('meta', buildKey(id));
     if (!kept) throw gone();
     return { ...summaryOf(project), doc: kept.doc };
+  }
+  // Whether a version of the project has this doc, whatever the build was called then.
+  async #hasVersion(project, doc) {
+    const unnamed = (doc) => JSON.stringify({ ...doc, name: '' }),
+      wanted = unnamed(doc),
+      pieces = piecesOf(doc);
+    for (const version of await this.#all('versions')) {
+      if (version.project !== project || version.pieces !== pieces) continue;
+      const kept = await this.#get('meta', docKey(version.id));
+      if (kept && unnamed(kept.doc) === wanted) return true;
+    }
+    return false;
   }
   // The steps that write these versions of a project, the first of them at `time` and each later than the one before, and
   // that drop what is then beyond the ones that are kept.
