@@ -6,14 +6,48 @@ import { toast } from './feedback.js';
 import { carry, select, showSelection, setSel } from './selection.js';
 import { nudge, transformAction } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
-import { openWheel, closeWheel, stopSticky, useSlot } from './wheel-actions.js';
+import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 
+// The focus is a place in the list of controls on screen, and that list changes: a dialog brings one of its own, and a
+// panel or a message takes its controls with it when it goes. So the control that was given the focus is remembered, and
+// once its place holds another, however that came about, nothing is focused until the next Tab. A button that changes its
+// name where it stands, as Group does to Ungroup, is still the same control.
+let focused = null;
+function dropStaleFocus() {
+  if (hud.focus < 0) return;
+  // Lays out any pending change first, as a click does.
+  hud.draw();
+  const { id, x, y } = focused,
+    zone = hud.zones[hud.focus],
+    renamed = zone?.x === x && zone.y === y && !hud.zones.some((z) => z.id === id);
+  if (zone?.id === id || renamed) return;
+  hud.focus = -1;
+  hud.dirty = true;
+}
+// The key that was pressed, with what Shift did to it undone. Where a bracket turns into a brace with Shift, as on a US
+// keyboard, the brace stands for the bracket. What Shift makes of a digit differs from layout to layout, so a digit is
+// known by its place, unless what was typed there is a letter or a digit itself: some layouts, such as Dvorak for one
+// hand, have letters in that row.
+function plainKey(e) {
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === '{') return '[';
+    if (e.key === '}') return ']';
+    if (/^Digit[1-8]$/.test(e.code) && !/^[a-z\d]$/i.test(e.key)) return e.code.slice(-1);
+  }
+  return e.key.toLowerCase();
+}
 export function bindKeyboard() {
-  // Keys act on the piece the wheel is open on: 1–8 pick slots, arrows and Enter pick by direction, and each action also
-  // has a letter (R rotate, [ ] lower/raise, P paint, D copy, M move, X or Delete delete, U use). Shift keeps it going.
+  // Besides every key: a press, for what changed by itself before it, such as a dialog that closed once its build had
+  // loaded; a click on a control, once it has acted; and a command from the palette, which runs as the palette closes.
+  window.addEventListener('pointerdown', dropStaleFocus, true);
+  window.addEventListener('pointerup', dropStaleFocus);
+  window.addEventListener('close', dropStaleFocus, true);
+  // Keys act on the piece the wheel is open on: 1–8 pick slots, the arrows step a highlight round the wheel (right and
+  // down clockwise, left and up back) and Enter picks it, and each action also has a letter (R rotate, [ ] lower/raise,
+  // P paint, D copy, M move, X or Delete delete, U use). Shift keeps it going.
   window.addEventListener('keyup', (e) => {
     if (e.key === 'Alt' && session.noSnap) {
       session.noSnap = false;
@@ -22,13 +56,21 @@ export function bindKeyboard() {
   });
   window.addEventListener('keydown', (e) => {
     if (typing()) return;
+    dropStaleFocus();
     if (e.key === 'Alt' && !session.noSnap) {
       session.noSnap = true;
       updatePreview();
     }
+    // A modifier on its own says nothing yet: Shift is on its way to being Shift+Tab or Shift+Enter.
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     if (e.key === 'Tab') {
       e.preventDefault();
-      hud.focus = (hud.focus + (e.shiftKey ? -1 : 1) + hud.zones.length) % hud.zones.length;
+      // The key before this one may have changed the list and not been drawn yet.
+      hud.draw();
+      const n = hud.zones.length;
+      if (e.shiftKey) hud.focus = (hud.focus > 0 ? hud.focus : n) - 1;
+      else hud.focus = (hud.focus + 1) % n;
+      focused = hud.zones[hud.focus];
       hud.dirty = true;
       return;
     }
@@ -36,16 +78,27 @@ export function bindKeyboard() {
       e.preventDefault();
       const z = hud.zones[hud.focus];
       if (z && !z.disabled) action(z.id, { keep: e.shiftKey });
+      dropStaleFocus();
       return;
     }
     hud.focus = -1;
-    const key = e.key.toLowerCase();
+    const key = plainKey(e);
     if ((e.ctrlKey || e.metaKey) && key === 'k') {
       e.preventDefault();
+      // The palette's commands act on the build, so a dialog that covers it closes first.
+      if (state.modal) action('close');
       action('palette');
       return;
     }
-    if (state.steps) {
+    // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
+    if (state.steps && state.modal && key !== 'escape') return;
+    if ((e.ctrlKey || e.metaKey) && key === 'z') {
+      e.preventDefault();
+      action(e.shiftKey ? 'redo' : 'undo');
+      return;
+    }
+    // Steps takes every other key, unless a dialog is open over it.
+    if (state.steps && !state.modal) {
       if (key === 'arrowright' || key === 'arrowdown') {
         e.preventDefault();
         goStep(state.steps.i + 1);
@@ -55,11 +108,6 @@ export function bindKeyboard() {
       } else if (key === 'escape') closeSteps();
       else if (key === 'f') world.home();
       hud.dirty = true;
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && key === 'z') {
-      e.preventDefault();
-      action(e.shiftKey ? 'redo' : 'undo');
       return;
     }
     if ((e.ctrlKey || e.metaKey) && key === 's') {
@@ -107,7 +155,10 @@ export function bindKeyboard() {
         nudge(a.axis, a.sign * out * sized);
         return;
       }
-      if ((key === '[' || key === ']' || key === 'pageup' || key === 'pagedown') && state.sel.length) {
+      const bracket = key === '[' || key === ']',
+        page = key === 'pageup' || key === 'pagedown';
+      // With nothing selected a bracket says what is missing, but leaves the browser its own Cmd+[ and Cmd+].
+      if (state.sel.length ? bracket || page : bracket && !cmd) {
         e.preventDefault();
         nudge('y', (key === ']' || key === 'pageup' ? 1 : -1) * (e.shiftKey ? 3 : 1));
         return;
@@ -123,9 +174,9 @@ export function bindKeyboard() {
       }
     }
     if (w && !w.ring) {
-      if (/^[1-8]$/.test(e.key)) {
+      if (/^[1-8]$/.test(key)) {
         e.preventDefault();
-        useSlot(SLOTS[+e.key - 1].id, w.id, e.shiftKey);
+        useSlot(SLOTS[+key - 1].id, w.id, e.shiftKey);
         return;
       }
       if (['arrowright', 'arrowdown', 'arrowleft', 'arrowup'].includes(key)) {
@@ -169,13 +220,10 @@ export function bindKeyboard() {
       world.home('top');
       toast('Top view');
     }
-    if (key === 'enter' && state.selected && !w) {
-      openWheel(state.selected);
-      return;
-    }
-    if (key === '[' || key === ']') {
+    // One plate for each bracket typed. Some keyboards need Shift to type one, so Shift is no bigger step here.
+    if (e.key === '[' || e.key === ']') {
       e.preventDefault();
-      session.heightOffset += key === ']' ? 1 : -1;
+      session.heightOffset += e.key === ']' ? 1 : -1;
       updatePreview();
       toast('Placement offset: ' + session.heightOffset + ' plates');
     }

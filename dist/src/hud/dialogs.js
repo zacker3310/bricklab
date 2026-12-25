@@ -3,6 +3,7 @@
 // is the HUD.
 import { COLORS, part } from '../model.js';
 import { partsList } from '../bom.js';
+import { shortcut } from '../commands.js';
 import { MARQUEE } from '../marquee.js';
 import { SEVERITY, C } from './theme.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
@@ -140,10 +141,10 @@ export function modal(type) {
       ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1–8 pick'],
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-      ['Undo / redo', 'Ctrl / ⌘ Z · Ctrl / ⌘ Shift Z'],
+      ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
       ['Quick views', 'F fit view · T top view · Esc cancel'],
       ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
-      ['Measure and commands', 'M measures two pieces · ⌘K searches every command'],
+      ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
       ['Keep your work', 'Autosave is local to this browser and device'],
     ];
     const twoCols = h < 620,

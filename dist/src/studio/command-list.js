@@ -1,4 +1,6 @@
 // The command palette's list: every command with its label, its shortcut and extra words to find it by.
+import { shortcut } from '../commands.js';
+
 // The list is computed, and a studio module only declares, so the entry builds it by calling defineCommands(). It has
 // no value until then.
 export let COMMANDS;
@@ -8,8 +10,8 @@ export function defineCommands() {
     ['tool:select', 'Select tool', 'V'],
     ['tool:transform', 'Move tool', 'W'],
     ['tool:measure', 'Measure two pieces', 'M'],
-    ['xf:all', 'Select all', '⌘A', 'everything'],
-    ['xf:invert', 'Invert selection', '⌘I'],
+    ['xf:all', 'Select all', shortcut('A'), 'everything'],
+    ['xf:invert', 'Invert selection', shortcut('I')],
     ['xf:clear', 'Clear selection', 'Esc', 'deselect none'],
     ['xf:connected', 'Select linked pieces', '', 'connected assembly'],
     ['xf:samepart', 'Select same part'],
@@ -19,10 +21,10 @@ export function defineCommands() {
     ['xf:mirror:z', 'Mirror selection in Z', '', 'flip'],
     ['xf:mirrorcopy:x', 'Mirror copy in X', '', 'twin symmetric'],
     ['xf:mirrorcopy:z', 'Mirror copy in Z', '', 'twin symmetric'],
-    ['xf:dup', 'Copy selection', '⌘D', 'duplicate'],
+    ['xf:dup', 'Copy selection', shortcut('D'), 'duplicate'],
     ['xf:array', 'Array selection…', '', 'pattern repeat linear'],
-    ['xf:group', 'Group selection', '⌘G', 'assembly'],
-    ['xf:ungroup', 'Ungroup', '⇧⌘G', 'assembly'],
+    ['xf:group', 'Group selection', shortcut('G'), 'assembly'],
+    ['xf:ungroup', 'Ungroup', shortcut('G', { shift: true }), 'assembly'],
     ['xf:delete', 'Delete selection', 'Del', 'remove'],
     ['xf:hide', 'Hide selection'],
     ['xf:isolate', 'Isolate selection', '', 'hide others'],
@@ -33,8 +35,8 @@ export function defineCommands() {
     ['parts', 'Parts list', '', 'bom bill of materials count'],
     ['parts:csv', 'Download parts list as CSV', '', 'bom export'],
     ['steps:open', 'Step through instructions', '', 'build order assembly playback'],
-    ['undo', 'Undo', '⌘Z'],
-    ['redo', 'Redo', '⇧⌘Z'],
+    ['undo', 'Undo', shortcut('Z')],
+    ['redo', 'Redo', shortcut('Z', { shift: true })],
     ['home', 'Reset view', 'F'],
     ['topview', 'Top view', 'T'],
     ['view:front', 'Front view'],
@@ -43,7 +45,7 @@ export function defineCommands() {
     ['view:right', 'Right view'],
     ['grid', 'Toggle grid'],
     ['projects', 'My builds', '', 'open starter'],
-    ['download', 'Download project', '⌘S', 'save export'],
+    ['download', 'Download project', shortcut('S'), 'save export'],
     ['photo', 'Save a snapshot', '', 'image png'],
     ['settings', 'Workshop settings', '', 'gravity sound'],
     ['help', 'Help', 'H'],

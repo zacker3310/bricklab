@@ -254,12 +254,11 @@ test('while Steps is open, clicks on the build and the editing keys change nothi
   expect(built.history).toEqual({ undo: 1, redo: 0 });
 
   await openSteps(studio);
-  // A click that would place a brick, a right-click that would open a wheel on the base, the key for the Select
-  // tool, and undo.
+  // A click that would place a brick, a right-click that would open a wheel on the base, and the key for the Select
+  // tool.
   await studio.clickWorld(-8, 0, 8);
   await studio.clickWorld(1, 3, 0, { button: 'right' });
   await studio.press('v');
-  await studio.press('ControlOrMeta+Z');
   const during = await studio.diag();
   expect(during.steps).toEqual({ i: 0, n: 3 });
   expect(during.project).toEqual(built.project);
@@ -280,6 +279,51 @@ test('while Steps is open, clicks on the build and the editing keys change nothi
   await studio.until((d) => d.pieces === 5, 'undo to work after leaving Steps');
   await studio.press('v');
   expect((await studio.diag()).tool).toBe('select');
+});
+
+test('a dialog open over Steps has the keyboard: the arrows wait, and Esc closes it first', async ({ studio }) => {
+  await studio.open({ project: STAIR });
+  await openSteps(studio);
+  await studio.press('ArrowRight');
+  await studio.click('help');
+  await studio.until((d) => d.modal === 'help', 'Help to open');
+  const before = await studio.settled();
+
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'f']) {
+    await studio.press(key);
+    expect((await studio.diag()).steps, `after ${key}`).toEqual({ i: 1, n: 3 });
+  }
+  const during = await studio.settled();
+  expect(during.modal).toBe('help');
+  expect(during.camera).toEqual(before.camera);
+
+  await studio.press('Escape');
+  const closed = await studio.diag();
+  expect(closed.modal).toBeNull();
+  expect(closed.steps).toEqual({ i: 1, n: 3 });
+  // The arrows step again, and a second Esc leaves Steps.
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).steps).toEqual({ i: 2, n: 3 });
+  await studio.press('Escape');
+  expect((await studio.diag()).steps).toBeNull();
+});
+
+test('a dialog open over Steps holds back the shortcuts that undo, redo and save', async ({ studio }) => {
+  await studio.open({ project: STAIR });
+  await studio.clickWorld(8, 0, 8);
+  await studio.clickWorld(-8, 0, 8);
+  await studio.until((d) => d.pieces === 6, 'two bricks to be placed');
+  await studio.press('ControlOrMeta+Z');
+  await openSteps(studio);
+  await studio.click('help');
+  const { steps, project, history } = await studio.until((d) => d.modal === 'help', 'Help to open');
+  expect(history).toEqual({ undo: 1, redo: 1 });
+
+  for (const key of ['ControlOrMeta+Z', 'ControlOrMeta+Shift+Z', 'ControlOrMeta+S']) {
+    await studio.press(key);
+    expect(await studio.diag(), `after ${key}`).toMatchObject({ modal: 'help', steps, project, history });
+  }
+  expect(await textSeen(studio)).not.toContain('Project downloaded');
 });
 
 test('Steps puts the Move tool away: its panel and handles go, and its keys move and remove nothing', async ({
@@ -313,6 +357,32 @@ test('Steps puts the Move tool away: its panel and handles go, and its keys move
   const removed = await studio.until((d) => d.pieces === 3, 'Delete to remove the cap once Steps is closed');
   expect(removed.project.bricks).toEqual(STAIR.bricks.slice(0, 3));
   expect(removed.undoLabel).toBe('Delete 1 piece');
+});
+
+test('the undo and redo shortcuts do what their buttons do in Steps: change the build and leave', async ({
+  studio,
+}) => {
+  await studio.open({ project: STAIR });
+  await studio.clickWorld(8, 0, 8);
+  const built = await studio.until((d) => d.pieces === 5, 'a brick to be placed');
+
+  await openSteps(studio);
+  await studio.press('ControlOrMeta+Z');
+  const undone = await studio.until((d) => d.pieces === 4, 'undo to take the brick back');
+  expect(undone.steps).toBeNull();
+  expect(undone.project).toEqual(STAIR);
+  expect(undone.history).toEqual({ undo: 0, redo: 1 });
+
+  // With nothing to undo the shortcut leaves Steps alone, as the dimmed button does.
+  await openSteps(studio);
+  await studio.press('ControlOrMeta+Z');
+  expect((await studio.diag()).steps).toEqual({ i: 0, n: 3 });
+
+  await studio.press('ControlOrMeta+Shift+Z');
+  const redone = await studio.until((d) => d.pieces === 5, 'redo to put the brick back');
+  expect(redone.steps).toBeNull();
+  expect(redone.project).toEqual(built.project);
+  expect(redone.history).toEqual({ undo: 1, redo: 0 });
 });
 
 test('an edit made from the toolbar leaves Steps, and so does picking a tool', async ({ studio }) => {
