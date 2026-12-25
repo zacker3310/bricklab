@@ -643,7 +643,8 @@ export function registerTools() {
         if (input?.plate !== undefined) ops.plate = input.plate;
         if (input?.dry_run) {
           const { error, ids: off } = wrong ? { error: wrong } : model.plan(ops, true);
-          return { ok: !error, refused: error || null, ...(off && { off }) };
+          // A piece that is only planned has no id yet that anyone could use.
+          return { ok: !error, refused: error || null, ...(off && { off: off.filter((id) => model.piece(id)) }) };
         }
         const from = model.plate;
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));

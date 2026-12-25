@@ -68,3 +68,22 @@ nothing has been seen on Linux.
 Safari and Firefox; a real phone or tablet; two tabs on one build of which one is an older studio; a snapshot, a GLB and an
 LDraw file downloaded through the screen from another plate (LDraw is held in Node, printed steps in the browser); a browser
 with a real `document.modelContext`; Linux pictures.
+
+## The review of the joined branch, 25 December
+
+A fresh reviewer found no way to lose, damage or overwrite a build, and three small faults. All three are mended, each with
+a test that failed first:
+
+- Top cut off a tall tower on three of the four sides of the plate. Top now goes back until it is seen, on a picture three
+  units wide for two high. The Concorde and every other starter are seen as before, to the bit.
+- A dry run listed made-up ids of pieces that were only planned.
+- Choosing the table twice, once as minus nought, made an empty undo step.
+
+Tests were added for a plate given beside a regrouping, for a second plate line in an LDraw file, and for the view after an
+assistant changes the ground.
+
+Known and left: on an upright phone a tower at the side of a large plate can stand outside the picture in Home and Top.
+Undoing a change of plate leaves the camera where it is. On WebGPU the 32 plate differs from 0.12.35 in at most 763 of 1.3
+million dots, by at most 5 of 255. No test notices when the studs' bounding sphere is not worked out, when the far view is
+not kept as the ground shrinks, when the library's build is not framed after a start, or when the table's limit is used
+for a spot on a piece.

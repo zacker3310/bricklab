@@ -52,6 +52,9 @@ test('another plate is one undo step, and choosing the one there is changes noth
   assert.equal(m.plate, 64);
   assert.equal(m.setPlate(0), null);
   assert.deepEqual([m.plate, m.undoLabel], [0, 'Take the plate away']);
+  const taken = m.past.length;
+  assert.equal(m.setPlate(-0), null);
+  assert.equal(m.past.length, taken, 'nought is nought');
   assert.equal(m.go(-2), -2);
   assert.equal(text(m), was);
 });
@@ -343,6 +346,9 @@ test('LDraw brings a build back on its plate, and a file that does not say stand
     assert.equal(again.plate, plate);
   }
   const { text: ldr } = exportLdraw(on(64, [at('b22', 30, 0, 30), at('b22', 0, 0, 0)]).serialize());
+  // Of two such lines the first counts.
+  const twice = ldr.replace('0 !BRICKLAB PLATE 64', '0 !BRICKLAB PLATE 64\n0 !BRICKLAB PLATE 48');
+  assert.equal(importLdraw(twice).doc.plate, 64);
   for (const spoilt of [
     '0 !BRICKLAB PLATE 9999',
     '0 !BRICKLAB PLATE',

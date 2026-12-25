@@ -100,7 +100,9 @@ test('a build too tall for a view is framed whole from the same side, on every p
       for (const name of NAMES) {
         const own = namedView(name, spaceRig(side).K),
           seen = framed(own, b),
-          tall = corners(b).some((p) => p[1] && height(own, p) > 1);
+          // From above, x is across the picture.
+          aside = ([x, y]) => Math.abs(x) / ((own.position[1] - y) * Math.tan((19 * Math.PI) / 180)),
+          tall = corners(b).some((p) => p[1] && (Math.abs(height(own, p)) > 1 || (name === 'top' && aside(p) > 1.5)));
         if (!tall) {
           assert.equal(seen, own);
           continue;
@@ -109,6 +111,25 @@ test('a build too tall for a view is framed whole from the same side, on every p
         const way = ({ position, target }) => unit(sub(position, target));
         for (const [i, v] of way(seen).entries()) assert.ok(Math.abs(v - way(own)[i]) < 1e-9, `${side} ${name}`);
       }
+    }
+  // From above a tower is cut off at whichever side of the picture it leans to.
+  for (const side of SIDES)
+    for (const [x, z] of [
+      [0, side / 2 - 4],
+      [0, -side / 2],
+      [side / 2 - 4, 0],
+      [-side / 2, 0],
+    ]) {
+      const own = namedView('top', spaceRig(side).K),
+        b = { x, z, x2: x + 4, z2: z + 4, y: 0, y2: 96 },
+        { position, target } = framed(own, b);
+      for (const p of corners(b)) {
+        const [dx, dy, dz] = sub(p, position);
+        const half = -dy * Math.tan((19 * Math.PI) / 180);
+        assert.ok(Math.abs(dz) < half && Math.abs(dx) < half * 1.5, `${side} from above at ${x}, ${z}`);
+      }
+      assert.ok(position[1] > target[1]);
+      assert.equal(framed(own, { ...b, y2: 3 }), own, 'a low build is seen as before');
     }
   // The one that started this: 96 plates in the middle of the 32 plate are cut off in the view the studio opens with.
   assert.notEqual(framed(namedView('iso'), { x: -1, x2: 1, z: -1, z2: 1, y: 0, y2: 96 }), namedView('iso'));

@@ -697,7 +697,7 @@ const HOLDS = Object.entries({
     start: () => DEFAULT_PLATE,
     keep: (plate) => plate,
     lend: (plate) => plate,
-    same: Object.is,
+    same: (a, b) => a === b,
     write: () => undefined,
   },
   assemblies: { ...LIST, raises: true },

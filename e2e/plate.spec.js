@@ -282,6 +282,9 @@ test('an assistant reads the plate, tries another and changes it in one step', a
     off: ['far'],
   });
   expect(await edit({ plate: 48, dry_run: true })).toEqual({ ok: true, refused: null });
+  // Only pieces that are there have an id worth telling.
+  const beyond = { part: 'b22', color: COLOR.coral, x: 14, y: 0, z: 0, r: 0 };
+  expect((await edit({ plate: 16, add: [beyond], dry_run: true })).off).toEqual(['far']);
   expect((await studio.diag()).project).toEqual(SPREAD);
   // The piece that is in the way goes in the same step.
   expect(await edit({ plate: 16, remove: ['far'], dry_run: true })).toEqual({ ok: true, refused: null });
@@ -293,6 +296,9 @@ test('an assistant reads the plate, tries another and changes it in one step', a
   const out = { part: 'b22', color: COLOR.coral, x: 40, y: 0, z: 40, r: 0 };
   expect(await edit({ plate: 0, add: [out] })).toMatchObject({ ok: true, pieces: 3, plate: 0 });
   expect(await call(studio, 'inspect_brick_build', {})).toMatchObject({ plate: 0, bounds: { x: [-64, 64] } });
+  // The view goes back far enough for the larger ground.
+  const wide = await studio.settled();
+  expect(away(wide.camera) / HOME).toBeGreaterThan(1.5);
   await studio.press('ControlOrMeta+z');
   for (const plate of [24, '48', null, 1e9]) {
     const said = await edit({ plate, dry_run: true });
@@ -300,6 +306,8 @@ test('an assistant reads the plate, tries another and changes it in one step', a
     expect(said.refused).toBeTruthy();
   }
   expect(await edit({ plate: 48, rename: [{ id: 'x', name: 'y' }], dry_run: true })).toMatchObject({ ok: false });
+  const both = await edit({ plate: 48, regroup: [{ pieces: ['far'], to: null }], dry_run: true });
+  expect(both.refused, 'a plate beside a regrouping is not passed over').toContain('is an edit of its own');
   expect((await studio.diag()).project).toEqual(SPREAD);
 });
 
