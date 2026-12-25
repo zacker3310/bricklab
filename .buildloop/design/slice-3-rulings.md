@@ -38,7 +38,10 @@ Model and rows:
   sized to the doorway, both plain studless boxes that take the transparent finish. So that a pane in its frame is
   held and not merely resting, the per-cell kinds gain one pair: a sill or threshold cell may be a `rail` (top kind
   2) and a pane or leaf cell a `groove` (underside kind 3); a groove on a rail grips, a groove on anything else
-  rests. Swinging the leaf is slice 9.
+  rests. Swinging the leaf is slice 9. **Changed on 25 December after the first pictures:** the posts of both
+  wide frames are half a stud thick, given per half cell, so the opening is three studs wide, and the pane and the leaf have
+  the frame's own box of four studs with the first and the last half cell empty. They fill the opening. The rows are in
+  `tests/rows-pending.js` (cad-54).
 - **A shape with no socket at plate 0** (the down bracket) is refused at `y = 0` and reported as pressed if it falls
   there, as a blocked base is.
 - **The ground is one exported function** of the bounds (a field of studs today), beside the exported `cell()`, so
@@ -78,3 +81,35 @@ interface steps run beside it under other owners.
 | beside | U2 search, U3 starred and recent | `catalog.js`, `commands.js`, `hud/` |
 
 Cut lines if time runs out: after E (every family in the owner's list is delivered), after G.
+- cad-54 landing: check that the door lintel is a plate thick (second ruling in its spec); its fixer had started before the ruling.
+
+## From cad-56's report, for cad-37 (the catalog wired in)
+
+- With 9 to 12 tabs a desktop tile has no height in windows 520 to 577 px high: raise the height at which the desktop layout
+  begins, or let the tab rows give. Today's panel already fails from 520 to about 543 px (an old defect, not yet mended).
+- Give `Shelf` two functions round localStorage, never localStorage itself. Take a tab's order once, when it opens.
+- Handles are 44 to 54 px wide on narrow sheets: cut the title to fit. A search for `2 x 4` with spaces finds eight pieces.
+- Two tabs that write within about 10 ms can lose one of two changes to the shelf. Accepted: a star, not a build.
+- At its landing: add `src/catalog.js` to `dist/sw.js`.
+- cad-56 landing: check the four points of "Ruling after the reviews" in its spec; the fixer had just started when it was written.
+
+## From cad-55 (shapes), decided
+
+- Red team 7 and 17 cannot both hold at floor level. The strict rule stays: a side stud is free beside an opening from one
+  plate up. Loosening it later spoils no file. cad-27 says so in its records.
+- Accepted: a stud is free wherever every half cell it reaches into is hollow; the list `rail` beside `top`; a stud under a
+  groove clashes; `rest` only where nothing grips.
+- When cad-54 and cad-55 land together: one copy of the 29 pending rows, not two. Add both files to `dist/sw.js`.
+- cad-27 calls `compile(row, rows)` once per row at start and `placed(b, shapes[b.r])` per piece.
+- cad-55 landing: check the ruling on pins (corner parts have one in each arm, wings none) in shape.js; same rule in cad-27. Its fixer was starting when it was written.
+
+## The pin rule, corrected (25 December, for the landing of cad-55)
+
+The ruling of the same day was too wide. LDraw 99780, 99781 (brackets), 3660a and 3747a (inverted slopes, two wide) have a
+solid underside stud between their two sockets; only the wings (43722a, 41769a) have tubes there instead. So:
+
+- What makes a row wider than one is a **socket** in both cells beside the pair, not any plastic.
+- A part whose row lists tubes has no pins of its own.
+- Expected: i22, i23, ku12, kd12 one pin each; cp22, cb22 two; the four wings and wc22, wc33 none; the 54 parts as they are.
+
+To build in `shape.js` and `tests/support/slow-shape.js` by the integrator, tests first, after the recheck of cad-55.
