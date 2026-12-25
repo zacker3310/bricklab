@@ -6,6 +6,7 @@ import { C } from './theme.js';
 import { solid, room, clearSpot } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
+import { nextButton } from './edit.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
 // left edge. Everything stays inside the safe areas (notch, camera island, home indicator) and every target is at least
 // 44 px.
@@ -94,7 +95,7 @@ export function phone() {
   // The first time you build on a touch screen, a coach mark explains tap to aim, tap to place.
   if (
     s.coach &&
-    !viewPanelShown(s) &&
+    !viewPanelShown(s, true) &&
     s.tool === 'build' &&
     !s.aim &&
     !s.sheet &&
@@ -133,7 +134,7 @@ export function viewButtons(x, y) {
   // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
   this.button('view', '', x - 52, y, 44, 44, {
     icon: 'camera',
-    active: viewPanelShown(this.s),
+    active: viewPanelShown(this.s, true),
     disabled: !!this.s.steps,
     aria: 'View panel',
   });
@@ -286,24 +287,32 @@ export function aimBubble() {
   const s = this.s,
     a = s.aim;
   if (!a.screen) return;
-  const bw = 304,
+  // On a phone held upright the six buttons stand closer and Place is narrower, so that the bubble has room to stay over
+  // the ghost.
+  const wide = this.w - this.safe.l - this.safe.r >= 480,
+    bw = wide ? 354 : 304,
+    step = wide ? 50 : 48,
+    edge = wide ? 8 : 6,
+    placeW = wide ? 88 : 52,
     bh = 56,
     above = { x: a.screen.x - bw / 2, y: a.screen.y - bh - 28, w: bw, h: bh },
     ghost = { x: a.screen.x - 24, y: a.screen.y - 20, w: 48, h: 48 },
     taken = solid(this),
     { x, y } = clearSpot(above, room(this), [...taken, ghost]) || clearSpot(above, room(this), taken) || above;
   this.rr(x, y, bw, bh, 18, '#172330f5', null, { role: 'toast' });
-  this.button('aim:rotate', '', x + 8, y + 6, 44, 44, { icon: 'rotate', aria: 'Turn' });
-  this.button('aim:raise', '', x + 58, y + 6, 44, 44, { icon: 'raise', aria: 'Raise one plate' });
-  this.button('aim:lower', '', x + 108, y + 6, 44, 44, {
+  this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Turn' });
+  this.button('aim:raise', '', x + edge + step, y + 6, 44, 44, { icon: 'raise', aria: 'Raise one plate' });
+  this.button('aim:lower', '', x + edge + 2 * step, y + 6, 44, 44, {
     icon: 'lower',
     disabled: a.y === 0,
     aria: 'Lower one plate',
   });
-  this.button('aim:place', 'Place', x + 158, y + 6, 88, 44, {
+  this.button('aim:place', 'Place', x + edge + 3 * step, y + 6, placeW, 44, {
+    small: !wide,
     active: a.ok,
     disabled: !a.ok,
     aria: a.ok ? 'Place it here' : "It can't go here",
   });
-  this.button('aim:cancel', '', x + bw - 52, y + 6, 44, 44, { icon: 'close', aria: 'Cancel' });
+  nextButton(this, x + bw - edge - 44 - step, y + 6);
+  this.button('aim:cancel', '', x + bw - edge - 44, y + 6, 44, 44, { icon: 'close', aria: 'Cancel' });
 }

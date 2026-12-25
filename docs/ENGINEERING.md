@@ -26,6 +26,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Editable steps          | `dist/src/instructions.js`, `dist/src/step-plan.js`                                                          | Reads the steps a build has stored, lays them over the build as it is, and moves, splits and joins them. The studio does not store any yet                                                                                                                                                |
 | Interface               | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`                            | Layout, 3D-drawn UI, wheel, HTML inputs and palette                                                                                                                                                                                                                                       |
 | View                    | `dist/src/view.js`, `hud/view.js`, `studio/view-actions.js`                                                  | The lights and the kept choice, the View panel, and what its buttons, X-ray and the turntable do                                                                                                                                                                                          |
+| Editing tools           | `dist/src/outline.js`, `alternatives.js`, `hud/edit.js`, `studio/edit-actions.js`, `lasso.js`, `spots.js`    | The panel of groups and pieces, the lasso, the turning point, and the spots Tab goes round                                                                                                                                                                                                |
 | Studio                  | `dist/src/main.js`, `dist/src/studio/*.js`                                                                   | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes                                          |
 
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
@@ -227,6 +228,8 @@ review asked for.
 - The View panel's light is kept on the device under `bricklab.view.v1`. X-ray and the turntable last for the visit, and no
   view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
   one question for the modes in which a press does nothing.
+- A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
+  what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
 - X-ray of a full build runs at about 48 frames a second on WebGL 2 and 60 on WebGPU.
 - Printed steps draw shadows wrongly: pieces added after the first step cast none.
 - With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen

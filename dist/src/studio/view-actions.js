@@ -4,7 +4,8 @@ import { LIGHTS, nextLight, viewPrefs } from '../view.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { setAim } from './aim.js';
-import { closeWheel } from './wheel-actions.js';
+import { closeWheel, stopSticky } from './wheel-actions.js';
+import { armed } from '../wheel.js';
 import { carry, showSelection } from './selection.js';
 import { notBuiltYet } from './visibility.js';
 import { focusOn } from './keyboard.js';
@@ -20,7 +21,7 @@ export function viewAction(id) {
 }
 const verbs = {
   __proto__: null,
-  view: () => (viewPanelShown(state) ? closeViewPanel() : openViewPanel()),
+  view: () => (viewPanelShown(state, hud.mode !== 'desktop') ? closeViewPanel() : openViewPanel()),
   'viewpanel:close': closeViewPanel,
   // The command for the lights opens the panel they are in. With a keyboard, Enter then goes through them.
   light() {
@@ -46,7 +47,8 @@ function openViewPanel() {
   }
   closeWheel();
   setAim(null);
-  state.sheet = state.menu = false;
+  if (hud.mode !== 'desktop' || state.sheet !== 'tree') state.sheet = false;
+  state.menu = false;
   state.view.panel = true;
   hud.dirty = true;
   return true;
@@ -68,11 +70,14 @@ export const lookOnly = () => !!(state.steps || state.view.turntable);
 // Circles whatever is drawn, or the middle of an empty plate, with every control but Stop put away.
 function startTurntable() {
   closeWheel();
+  // A press does nothing now, so nothing waits for one.
+  if (armed(state.sticky)) stopSticky();
   carry(null);
   setAim(null);
   world.marks(null);
   state.modal = null;
-  state.sheet = state.menu = false;
+  if (state.sheet !== 'tree') state.sheet = false;
+  state.menu = false;
   state.view.turntable = true;
   showSelection();
   const gone = new Set([...state.visOff, ...notBuiltYet()]),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Model, COLORS, UNHELD } from '../dist/src/model.js';
-import { SLOTS, slotAt, slotAngle, tweak, blockedSlots, wheelCentre, stickyLabel } from '../dist/src/wheel.js';
+import { SLOTS, slotAt, slotAngle, tweak, blockedSlots, wheelCentre, stickyLabel, armed } from '../dist/src/wheel.js';
 const color = COLORS[0][1],
   at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color });
 
@@ -68,6 +68,15 @@ test('sticky modes describe themselves in plain words', () => {
   assert.equal(stickyLabel({ id: 'paint', color: '#ef6454' }), 'Painting Coral');
   assert.equal(stickyLabel({ id: 'delete' }), 'Deleting');
   assert.equal(stickyLabel({ id: 'copy' }), 'Copying');
+});
+test('the tools that wait for a press have a name in the chip too, and are told from the actions of the wheel', () => {
+  for (const id of ['lasso', 'pivot', 'regroup']) {
+    assert.ok(armed({ id }), id);
+    assert.ok(stickyLabel({ id }), id);
+  }
+  assert.equal(stickyLabel({ id: 'lasso' }), 'Drawing a loop');
+  for (const { id } of SLOTS) assert.ok(!armed({ id }), id);
+  assert.ok(!armed(null));
 });
 
 test('the wheel offers a pattern copy only what the model accepts', async () => {

@@ -5,11 +5,11 @@ import { shortcut } from '../commands.js';
 import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
+import { editRow, outlinePanel, treeShown } from './edit.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
   const s = this.s,
-    w = this.w,
-    h = this.h;
+    w = this.w;
   this.toastY = 86;
   this.rr(12, 12, w - 24, 58, 14, '#131e2bea', '#344553');
   this.rr(24, 24, 34, 34, 9, C.yellow, null, { role: 'button' });
@@ -42,6 +42,14 @@ export function desktop() {
   this.button('projects', 'My builds', w - 336, 24, 104, 34, { small: true });
   this.button('export', 'Export', w - 224, 24, 90, 34, { small: true });
   this.button('photo', 'Snapshot', w - 126, 24, 102, 34, { small: true });
+  if (treeShown(s)) outlinePanel(this, false);
+  else catalog.call(this);
+  controls.call(this);
+}
+// The pieces and the colours, down the left.
+function catalog() {
+  const s = this.s,
+    h = this.h;
   const left = 20,
     top = 90,
     pw = 236,
@@ -112,7 +120,13 @@ export function desktop() {
   const name = fullName(part(s.part));
   this.text(name, left + 16, cy + 138, this.fit(name, pw - 80, 16, 600), C.text, 600);
   this.text(`${s.rotation * 90}°`, left + pw - 16, cy + 138, 13, C.yellow, 600, 'right');
-  const panel = viewPanelShown(s);
+}
+// The view controls on the right, and the tools and the status along the bottom.
+function controls() {
+  const s = this.s,
+    w = this.w,
+    h = this.h,
+    panel = viewPanelShown(s, false);
   if (!panel && !(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
     this.rr(w - 160, 90, 140, 42, 12, '#172330e8');
     this.text('32 × 32', w - 142, 111, 13, C.text, 650);
@@ -133,6 +147,7 @@ export function desktop() {
   // With a selection the inspector stands here and has a button of its own for it. The wheel, Steps and the View panel
   // take its place.
   if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || panel) showAll(this, w - 142, 343, 72, 34);
+  if (s.tool === 'transform' && !s.sel.length && !s.wheel && !s.steps && !panel) editRow(this);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
   const tools = [
       ['build', 'Build', 'B'],

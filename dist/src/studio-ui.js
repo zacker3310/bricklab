@@ -206,6 +206,17 @@ const ICONS = {
     [-4, 2],
     [6, -8],
   ],
+  // The arrow of a group in the hierarchy panel, closed and open.
+  folded: [
+    [-2, -5],
+    [3, 0],
+    [-2, 5],
+  ],
+  'folded-out': [
+    [-5, -2],
+    [0, 3],
+    [5, -2],
+  ],
   transform: [
     [-8, 8],
     [-8, -8],
@@ -253,6 +264,22 @@ function drawIcon(c, type, color) {
     c.lineTo(7, -3);
     c.lineTo(1, -3);
     c.stroke();
+  }
+  if (type === 'eye' || type === 'eyeoff') {
+    c.beginPath();
+    c.moveTo(-9, 0);
+    c.quadraticCurveTo(0, -10, 9, 0);
+    c.quadraticCurveTo(0, 10, -9, 0);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 2.4, 0, 7);
+    c.stroke();
+    if (type === 'eyeoff') {
+      c.beginPath();
+      c.moveTo(-7, 7);
+      c.lineTo(7, -7);
+      c.stroke();
+    }
   }
   if (type === 'menu')
     for (const x of [-7, 0, 7]) {

@@ -7,8 +7,9 @@ import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { brickOf, selBricks, setSel } from './selection.js';
+import { addSel, selBricks, setSel } from './selection.js';
 import { hideOthers, applyHidden } from './visibility.js';
+import { groupInHand } from '../hud/edit.js';
 
 // The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
 export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
@@ -29,7 +30,7 @@ function edit(ops, label, coalesce = null) {
   clickSound();
   return true;
 }
-function need() {
+export function need() {
   const list = selBricks();
   if (!list.length) {
     toast('Select some pieces with the Move tool first');
@@ -63,7 +64,7 @@ function twin(axis) {
   const b = boxOf(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
     add = list.map((o, i) => ({ part: o.part, x: o.x, y: o.y, z: o.z, r: o.r, color: o.color, ...out[i].patch }));
-  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) setSel([...state.sel, ...model.lastAdded]);
+  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(model.lastAdded);
 }
 // Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.
 async function arrayDialog() {
@@ -113,7 +114,7 @@ async function arrayDialog() {
       clickSound();
       toast('Linked. Change it any time in Design.');
     }
-  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) setSel([...state.sel, ...model.lastAdded]);
+  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(model.lastAdded);
 }
 // Typed positions move the whole selection so its corner lands on the value.
 export function typeField(axis) {
@@ -175,7 +176,7 @@ export function transformAction(how) {
   if (verb === 'nudge') nudge(a, +b);
   else if (verb === 'rotate') {
     const list = need();
-    if (list) edit({ update: rotated(list) }, `Turn ${plural(list.length)}`);
+    if (list) edit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();
@@ -187,9 +188,10 @@ export function transformAction(how) {
       toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
+    if (!err) setSel(state.sel);
     toast(err || 'Grouped. They now select and move as one.');
   } else if (verb === 'ungroup') {
-    const r = model.rootOf(brickOf(state.sel[0]));
+    const r = groupInHand(state);
     if (r) {
       model.ungroup(r.id);
       toast(`${r.name} ungrouped`);

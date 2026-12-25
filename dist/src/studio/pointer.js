@@ -1,6 +1,6 @@
 // Mouse, pen and touch on the canvas: presses, moves and releases, sorted into clicks on controls, clicks in the world,
 // drags, long presses and flicks on the wheel.
-import { SLOTS, slotAt } from '../wheel.js';
+import { SLOTS, armed, slotAt } from '../wheel.js';
 import { pickHandle } from '../cad.js';
 import { session, state, canvas, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -8,6 +8,8 @@ import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview, clickWorld } from './build-tool.js';
+import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
+import { dropLasso, endLasso, moveLasso, startLasso } from './lasso.js';
 import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
 import { lookOnly } from './view-actions.js';
 
@@ -32,12 +34,20 @@ export function bindPointer() {
       if (activePointers.size > 1) {
         multiGesture = true;
         clearTimeout(pressTimer);
+        // Two fingers move the camera, whatever the first was drawing.
+        dropLasso();
       }
       session.noSnap = e.altKey;
-      const zone = hud.hit(e.clientX, e.clientY);
+      const zone = hud.hit(e.clientX, e.clientY),
+        waiting = !zone && !state.modal && !lookOnly() && armed(state.sticky);
+      if (waiting && state.sticky.id === 'lasso' && e.button === 0 && activePointers.size === 1) {
+        if (startLasso(e)) e.stopImmediatePropagation();
+        return;
+      }
       // The Move tool's own presses: a gizmo handle starts a drag, and Shift on open ground draws a selection box.
       if (
         !zone &&
+        !waiting &&
         !state.modal &&
         !lookOnly() &&
         state.tool === 'transform' &&
@@ -63,7 +73,7 @@ export function bindPointer() {
         }
       }
       const brick =
-        !zone && !state.modal && !state.carry && !state.wheel && !lookOnly()
+        !zone && !waiting && !state.modal && !state.carry && !state.wheel && !lookOnly()
           ? (world.hit(e.clientX, e.clientY)?.id ?? null)
           : null;
       // A Select press on a piece may become a flick, so it doesn't start moving the camera.
@@ -74,6 +84,8 @@ export function bindPointer() {
         x: e.clientX,
         y: e.clientY,
         zone: zone?.id,
+        // The rows of the hierarchy panel, when the press is on them.
+        rows: grabTree(e),
         button: e.button,
         brick,
         flickable,
@@ -105,10 +117,16 @@ export function bindPointer() {
   );
   canvas.addEventListener('pointermove', (e) => {
     session.lastPointer = { x: e.clientX, y: e.clientY };
+    if (session.clicked && Math.hypot(e.clientX - session.clicked.x, e.clientY - session.clicked.y) >= 4)
+      session.clicked = null;
     lastPointerType = e.pointerType;
     session.noSnap = e.altKey;
     if (state.drag) {
       moveDrag(e);
+      return;
+    }
+    if (state.lasso) {
+      moveLasso(e);
       return;
     }
     if (state.box) {
@@ -122,8 +140,13 @@ export function bindPointer() {
       hud.hover = z?.id;
       hud.dirty = true;
     }
-    canvas.style.cursor = z ? 'pointer' : state.carry || state.tool === 'build' ? 'crosshair' : 'grab';
+    canvas.style.cursor = z
+      ? 'pointer'
+      : state.carry || armed(state.sticky) || state.tool === 'build'
+        ? 'crosshair'
+        : 'grab';
     const dist = session.start ? Math.hypot(e.clientX - session.start.x, e.clientY - session.start.y) : 0;
+    if (session.start?.rows && dist > 6) dragTree(session.start.rows, e);
     if (dist > 10) {
       clearTimeout(pressTimer);
       session.start.holdable = false;
@@ -149,11 +172,16 @@ export function bindPointer() {
     (e) => {
       activePointers.delete(e.pointerId);
       clearTimeout(pressTimer);
+      session.clicked = { x: e.clientX, y: e.clientY };
       if (state.drag) {
         const { tap } = state.drag;
         endDrag(true);
         // A finger's reach round a handle covers the pieces near it, so a tap there goes to them.
         if (tap && !multiGesture && e.timeStamp - tap.at < LONG_PRESS) clickWorld(tap.x, tap.y, true);
+        return;
+      }
+      if (state.lasso) {
+        endLasso(e);
         return;
       }
       if (state.box) {
@@ -183,7 +211,8 @@ export function bindPointer() {
       session.start = null;
       hud.pressed = null;
       // Releasing a flick (or a long press that opened the wheel) over a slot picks it; anywhere else leaves the wheel open.
-      if (st.zone === 'sheet:handle' && moved && e.clientY - st.y > 20) state.sheet = false;
+      if (st.rows && moved) letGoTree(st.rows, e);
+      else if (st.zone === 'sheet:handle' && moved && e.clientY - st.y > 20) state.sheet = false;
       else if (w?.flick) {
         w.flick = null;
         if (w.hi >= 0) {
@@ -194,7 +223,7 @@ export function bindPointer() {
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
           if (zone.id.startsWith('slot:')) toast(zone.label.replace(', unavailable: ', ': '));
-        } else action(st.zone, { keep: st.shift || st.held });
+        } else action(st.zone, { keep: st.shift || st.held, add: st.add });
       } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
@@ -211,6 +240,7 @@ export function bindPointer() {
   canvas.addEventListener('pointercancel', () => {
     if (state.drag) endDrag(false);
     state.box = null;
+    dropLasso();
     activePointers.clear();
     multiGesture = false;
     session.start = null;
@@ -230,6 +260,7 @@ export function bindPointer() {
   canvas.addEventListener(
     'wheel',
     (e) => {
+      wheelTree(e);
       if (hud.hit(e.clientX, e.clientY) || state.modal) {
         e.stopImmediatePropagation();
         e.preventDefault();

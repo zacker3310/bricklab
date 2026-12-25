@@ -20,6 +20,10 @@ export const session = {
   candidate: null,
   // Plates added to where a piece lands, set with [ and ].
   heightOffset: 0,
+  // The spot that Tab went on to, with the others it goes round, or null: see spots.js.
+  pick: null,
+  // Where the last click was, until the pointer moves away from it. Tab is for the focus while the hand is at rest.
+  clicked: null,
   // Where the pointer last was on the canvas, or null once it has left.
   lastPointer: null,
   // The press in progress, from pointer down to release, or null.
@@ -39,6 +43,18 @@ export function welcome() {
 export function makeState() {
   state = {
     sel: [],
+    // Whether `sel` was picked piece by piece in the hierarchy panel, where a group inside a group can be picked by itself,
+    // and the ids of the groups and patterns whose rows were picked. Otherwise it holds whole topmost groups.
+    exact: false,
+    picked: [],
+    // The hierarchy panel: the ids of the open groups, and how many rows it is scrolled down.
+    tree: { open: new Set(), at: 0 },
+    // The point that turns go about, as { x, z } in studs, or null for the middle of what is selected.
+    pivot: null,
+    // The loop being drawn with the lasso: see lasso.js.
+    lasso: null,
+    // Whether the edit tools stand in place of the Move bar on a touch screen.
+    tools: false,
     visOff: new Set(),
     measure: [],
     steps: null,
@@ -50,7 +66,9 @@ export function makeState() {
     page: 0,
     box: null,
     drag: null,
+    // What the piece in hand would do under the pointer, and whether Tab chose the spot.
     snapWhy: '',
+    spots: false,
     model,
     part: 'b24',
     color: COLORS[0][1],
@@ -64,6 +82,7 @@ export function makeState() {
     sticky: null,
     toastAction: null,
     aim: null,
+    // What is open in the catalog's place: true for the catalog as a sheet, 'tree' for the hierarchy panel.
     sheet: false,
     menu: false,
     coach: settings.coach,

@@ -1,0 +1,360 @@
+// What the tools of ../hud/edit.js do: the rows of the hierarchy panel, and the edit tools of the touch layouts. The
+// lists they are worked out from are in ../outline.js and tree() of ../cad.js.
+//
+// Some tools wait for a press before they do anything. The one that waits is state.sticky, like an action of the wheel
+// that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
+// lists them.
+import { armed } from '../wheel.js';
+import { SIZE } from '../model.js';
+import { pivotAt } from '../cad.js';
+import { askFields } from '../commands.js';
+import { arrange, listWindow, unitsOf } from '../outline.js';
+import { buildName, displayName } from '../shelf.js';
+import { rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
+import { model, state, hud, world } from './stage.js';
+import { toast } from './feedback.js';
+import { carry, gizmoPoint, setSel, showSelection } from './selection.js';
+import { applyHidden } from './visibility.js';
+import { closeWheel, stopSticky } from './wheel-actions.js';
+import { closeSteps } from './steps-view.js';
+import { setAim } from './aim.js';
+import { need, plural } from './transform.js';
+import { action } from './actions.js';
+import { focusOn } from './keyboard.js';
+
+const units = () => unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden: state.visOff });
+
+// Does what a control or a command of these tools asks for, and answers whether the id was one of those.
+export function editAction(id, { add = false } = {}) {
+  if (id === 'edit:tree' || id === 'tree:close') toggleTree();
+  else if (id === 'edit:lasso') startLoops();
+  else if (id === 'edit:pivot') togglePivot();
+  else if (id === 'edit:pivot:at') typePivot();
+  else if (id === 'edit:more') state.tools = !state.tools;
+  else if (id.startsWith('tree:pick:')) pick(id.slice(10), add);
+  else if (id.startsWith('tree:fold:')) fold(id.slice(10));
+  else if (id.startsWith('tree:eye:')) hide(id.slice(9));
+  else if (id === 'tree:rename') rename();
+  else if (id === 'tree:regroup') startRegroup();
+  else if (id === 'tree:out') regroup(null);
+  else return false;
+  return true;
+}
+// Puts a tool in wait for a press. The tools work on the Move tool's selection, so it is taken up first.
+function arm(id) {
+  if (state.tool !== 'transform') action('tool:transform');
+  closeWheel();
+  carry(null);
+  setAim(null);
+  // On a touch screen the list of groups lies over the build.
+  if (id !== 'regroup' && hud.mode !== 'desktop') state.sheet = false;
+  state.menu = false;
+  state.sticky = { id };
+  showSelection();
+}
+// The desktop says what to do in its hint line. The touch layouts have none.
+function say(words) {
+  if (hud.mode !== 'desktop') toast(words);
+}
+function startLoops() {
+  if (state.sticky?.id === 'lasso') {
+    stopSticky();
+    return;
+  }
+  arm('lasso');
+  say('Draw around the pieces');
+}
+// --- The pivot ---
+
+function setPivot(pivot) {
+  state.pivot = pivot;
+  showSelection();
+}
+function togglePivot() {
+  if (state.sticky?.id === 'pivot') stopSticky();
+  else if (state.pivot) {
+    setPivot(null);
+    toast('Pivot cleared. Pieces turn in place again.');
+  } else if (need()) {
+    arm('pivot');
+    say('Tap the point to turn about');
+  }
+}
+async function typePivot() {
+  const list = need();
+  if (!list) return;
+  const now = state.pivot ?? pivotAt(gizmoPoint(list)),
+    read = ({ x, z }) => ({ x: Number(x.trim() || NaN), z: Number(z.trim() || NaN) }),
+    values = await askFields(
+      'Pivot',
+      [
+        { name: 'x', label: 'X (studs)', value: now.x },
+        { name: 'z', label: 'Z (studs)', value: now.z },
+      ],
+      (typed) => {
+        const p = read(typed),
+          fit = pivotAt(p);
+        if (![p.x, p.z].every((v) => Math.abs(v) <= SIZE / 2)) return `Numbers from -${SIZE / 2} to ${SIZE / 2}`;
+        return fit.x === p.x && fit.z === p.z ? null : 'Both whole or both a half: 2 and 3, or 2.5 and 3.5';
+      },
+    );
+  if (!values) return;
+  if (state.tool !== 'transform') action('tool:transform');
+  setPivot(read(values));
+}
+// A press on the build while a tool waits for one.
+export function pressArmed(x, y) {
+  const hit = world.hit(x, y),
+    id = hit?.id;
+  if (state.sticky.id === 'pivot' && hit) {
+    state.pivot = pivotAt(hit.point);
+    stopSticky();
+    toast('Pieces now turn about this point');
+    return;
+  }
+  if (state.sticky.id === 'regroup' && id) {
+    const group = model.rootOf(model.piece(id));
+    if (group) regroup(group.id);
+    else toast('That piece is in no group');
+  }
+}
+// Another build is on the plate: nothing that was open or waiting is about it.
+export function forgetEdits() {
+  state.tree = { open: new Set(), at: 0 };
+  state.picked = [];
+  state.pivot = null;
+  if (armed(state.sticky)) stopSticky();
+}
+
+// --- The hierarchy panel ---
+
+function toggleTree() {
+  const open = !treeShown(state);
+  closeSteps();
+  state.sheet = open ? 'tree' : false;
+  state.menu = false;
+  state.modal = null;
+  coast = null;
+  closeWheel();
+  if (!open && state.sticky?.id === 'regroup') stopSticky();
+}
+const rowOf = (key) => treeRows(state).find((row) => rowKey(row) === key);
+// Selects exactly the pieces of a row. With `add`, and on a touch screen always, a row joins the selection or leaves it.
+function pick(key, add) {
+  const row = rowOf(key);
+  if (!row) return;
+  if (state.sticky?.id === 'regroup') {
+    if (row.kind === 'group') regroup(row.id);
+    else if (row.kind === 'loose') regroup(null);
+    else toast('Pick a group for them to go to');
+    return;
+  }
+  if (row.hidden === 'all') {
+    toast('These pieces are hidden. Show them to select them.');
+    return;
+  }
+  if (state.tool !== 'transform') action('tool:transform');
+  const named = row.kind === 'group' || row.kind === 'pattern' ? [row.id] : [];
+  if (!add && hud.mode === 'desktop') {
+    setSel(row.ids, { exact: true, picked: named });
+    return;
+  }
+  const on = new Set(state.sel),
+    before = state.exact ? state.picked : units().groups;
+  if (row.ids.every((id) => on.has(id) || state.visOff.has(id))) {
+    const gone = new Set(row.ids);
+    setSel(
+      state.sel.filter((id) => !gone.has(id)),
+      { exact: true, picked: before.filter((id) => id !== row.id) },
+    );
+  } else setSel([...state.sel, ...row.ids], { exact: true, picked: [...before, ...named] });
+}
+function fold(id) {
+  const open = new Set(state.tree.open);
+  if (!open.delete(id)) open.add(id);
+  state.tree.open = open;
+}
+// The eye of a row. A row with something in sight hides all of it, and one that is wholly hidden comes back.
+function hide(key) {
+  const row = rowOf(key);
+  if (!row) return;
+  const off = new Set(state.visOff);
+  for (const id of row.ids) row.hidden === 'all' ? off.delete(id) : off.add(id);
+  state.visOff = off;
+  state.sel = state.sel.filter((id) => !off.has(id));
+  if (state.sticky?.id === 'regroup' && !state.sel.length) stopSticky();
+  applyHidden();
+  showSelection();
+}
+// What Rename is about: the pattern whose row was picked last, or the one group that is selected.
+function toRename() {
+  const pattern = state.sel.length ? model.features.find((f) => f.id === state.picked.at(-1)) : null;
+  if (pattern) return { kind: 'pattern', ...pattern };
+  const { groups, pieces, copies } = units();
+  if (groups.length !== 1 || pieces.length || copies.length) return null;
+  return { kind: 'group', ...model.assemblies.find((a) => a.id === groups[0]) };
+}
+async function rename() {
+  const about = toRename();
+  if (!about) {
+    toast('Pick one group or pattern to rename');
+    return;
+  }
+  const { kind, id, name } = about,
+    typed = await askFields(
+      `Rename ${kind}`,
+      [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
+      (values) => (buildName(values.name) ? null : `A ${kind} needs a name`),
+    );
+  if (!typed) return;
+  const err = arrange(model, { rename: [{ id, name: typed.name }] }, `Rename to ${buildName(typed.name)}`);
+  if (err) toast(err);
+}
+function startRegroup() {
+  if (!state.sel.length) toast('Pick what should move first');
+  else if (!model.assemblies.length) toast('There are no groups yet. Select pieces and press Group.');
+  else {
+    arm('regroup');
+    if (!treeShown(state)) state.sheet = 'tree';
+  }
+}
+// Moves what is selected into a group, or out of all of them. A refusal leaves the tool waiting for another row.
+function regroup(to) {
+  const { groups, pieces, copies } = units();
+  if (!groups.length && !pieces.length) {
+    if (copies.length) toast('Copies of a pattern go where their source goes');
+    return;
+  }
+  const n = state.sel.length,
+    name = model.assemblies.find((a) => a.id === to)?.name,
+    label = name === undefined ? `Move ${plural(n)} out of groups` : `Move ${plural(n)} to ${name}`,
+    { revision } = model,
+    err = arrange(model, { regroup: [{ pieces, groups, to }] }, label);
+  if (err) {
+    toast(err);
+    return;
+  }
+  // The selection stays what was moved, and not the whole group it is in now.
+  state.exact = true;
+  state.picked = groups;
+  stopSticky();
+  if (model.revision === revision) toast('They are there already');
+  else toast(`${plural(n)} moved ${name === undefined ? 'out of groups' : `to ${displayName(name)}`}`, 'undo');
+}
+
+// How the list glides on after a finger has let go of it, or null.
+let coast = null;
+function scrollTo(at) {
+  const { rows, list, row } = treeMetrics(hud),
+    now = listWindow({ rows: rows.length, high: list, row, at }).at,
+    moved = now !== state.tree.at;
+  state.tree.at = now;
+  // The focus is on a place in the list of controls, and the rows are about to change places.
+  if (moved) hud.focus = -1;
+  hud.dirty = true;
+  return moved;
+}
+const overTree = (x, y) => {
+  const list = treeShown(state) && !state.modal && hud.zones.find((z) => z.id === 'tree:list');
+  return !!list && x >= list.x && x <= list.x + list.w && y >= list.y && y <= list.y + list.h;
+};
+// The mouse wheel over the rows. `deltaMode` 1 counts lines and 2 pages.
+export function wheelTree(e) {
+  if (!overTree(e.clientX, e.clientY)) return;
+  coast = null;
+  const { row, fits } = treeMetrics(hud);
+  scrollTo(state.tree.at + (e.deltaMode === 1 ? e.deltaY / 3 : e.deltaMode ? e.deltaY * fits : e.deltaY / row));
+}
+// A press on the rows holds them: from here a drag moves the list, and a list that glides stops where it is.
+export function grabTree(e) {
+  coast = null;
+  return overTree(e.clientX, e.clientY) ? { y: e.clientY, at: state.tree.at, last: [] } : null;
+}
+export function dragTree(held, e) {
+  const { row } = treeMetrics(hud);
+  held.last = [...held.last.filter((p) => e.timeStamp - p.t < 100), { y: e.clientY, t: e.timeStamp }];
+  scrollTo(held.at - (e.clientY - held.y) / row);
+}
+// Lets the list glide on at the speed the finger left it, and come to rest with a whole row at the top, so that every row
+// in sight is as high as a fingertip.
+export function letGoTree(held, e) {
+  const { row } = treeMetrics(hud),
+    from = held.last[0],
+    ms = from ? e.timeStamp - from.t : 0;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    scrollTo(Math.round(state.tree.at));
+    return;
+  }
+  const mine = (coast = { speed: ms > 0 ? (from.y - e.clientY) / ms / row : 0, time: performance.now() }),
+    step = (time) => {
+      if (coast !== mine || !treeShown(state)) return;
+      const passed = Math.min(64, Math.max(0, time - mine.time)),
+        { at } = state.tree,
+        rest = Math.round(at);
+      mine.time = time;
+      mine.speed *= Math.exp(-passed / 325);
+      if (Math.abs(mine.speed) > 0.002) scrollTo(at + mine.speed * passed);
+      else if (Math.abs(rest - at) > 0.02) scrollTo(at + (rest - at) * Math.min(1, passed / 60));
+      else {
+        scrollTo(rest);
+        coast = null;
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+  requestAnimationFrame(step);
+}
+// The keys of a list, once one of its rows has the focus. Answers whether the key was one of them.
+export function treeKey(key) {
+  const id = hud.zones[hud.focus]?.id;
+  if (!treeShown(state) || !id?.startsWith('tree:pick:')) return false;
+  const { rows, fits } = treeMetrics(hud),
+    i = rows.findIndex((row) => rowKey(row) === id.slice(10)),
+    row = rows[i],
+    page = Math.max(1, Math.floor(fits) - 1),
+    to = {
+      arrowdown: i + 1,
+      arrowup: i - 1,
+      home: 0,
+      end: rows.length - 1,
+      pagedown: i + page,
+      pageup: i - page,
+    }[key];
+  if (i < 0) return false;
+  if (to !== undefined) {
+    const next = Math.max(0, Math.min(rows.length - 1, to));
+    if (next < state.tree.at) scrollTo(next);
+    else if (next + 1 > state.tree.at + fits) scrollTo(next + 1 - fits);
+    focusOn(`tree:pick:${rowKey(rows[next])}`);
+    return true;
+  }
+  if (key !== 'arrowleft' && key !== 'arrowright') return false;
+  if (row.kind === 'group' && row.open !== (key === 'arrowright')) fold(row.id);
+  else if (key === 'arrowleft' && row.depth) {
+    // Closed already, or a piece: up to the group it is in.
+    const up = rows.findLastIndex((r, j) => j < i && r.depth < row.depth);
+    if (up < state.tree.at) scrollTo(up);
+    focusOn(`tree:pick:${rowKey(rows[up])}`);
+    return true;
+  }
+  focusOn(id);
+  return true;
+}
+// What diagnostics says of the panel: how many rows there are, how far down it is, and the rows in sight.
+export function treeReport() {
+  if (!treeShown(state)) return null;
+  const { rows, first, last, at } = treeMetrics(hud);
+  return {
+    total: rows.length,
+    at,
+    rows: rows.slice(first, last).map(({ id, kind, name, depth, ids, open, hidden }) => ({
+      id,
+      kind,
+      name,
+      depth,
+      count: ids.length,
+      open,
+      hidden,
+    })),
+  };
+}

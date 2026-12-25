@@ -2,10 +2,12 @@
 // being measured, with the outline, gizmo and line that show them in the scene.
 import { UNIT } from '../model.js';
 import { boxOf } from '../cad.js';
+import { unitsOf, withGroups } from '../outline.js';
+import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
 import { lookOnly } from './view-actions.js';
 
-export const brickOf = (id) => model.bricks.find((b) => b.id === id);
+export const brickOf = (id) => model.piece(id);
 // Sets or clears the piece in hand; a piece being moved is hidden from the scene until it's dropped or put back.
 export function carry(c) {
   state.carry = c;
@@ -42,10 +44,10 @@ export function showSelection() {
             ? state.measure
             : [],
   );
-  if (list.length) {
-    const b = boxOf(list);
-    world.gizmo({ x: (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: (b.z + b.z2) / 2 });
-  } else world.gizmo(null);
+  // While a tool waits for a press there are no handles for it to land on.
+  if (list.length && !armed(state.sticky)) world.gizmo(gizmoPoint(list));
+  else world.gizmo(null);
+  standing = state.pivot ? list : [];
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
@@ -55,11 +57,45 @@ export function showSelection() {
     world.line(mid(a), mid(c));
   } else world.line(null);
 }
+// Where the Move tool's handles stand: on the pivot, or in the middle of the pieces, and always half way up them.
+export function gizmoPoint(list, pivot = state.pivot) {
+  const b = boxOf(list);
+  return { x: pivot?.x ?? (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: pivot?.z ?? (b.z + b.z2) / 2 };
+}
+// The selected pieces as they stood when they were last looked at, while there is a pivot.
+let standing = [];
+// The pivot after the pieces `before` have become `after`. It goes along when all of them were moved together, and not
+// when they were turned.
+export function pivotMoved(before, after) {
+  const { pivot } = state,
+    [dx, dz] = after[0] && before[0] ? [after[0].x - before[0].x, after[0].z - before[0].z] : [0, 0],
+    together = before.every(
+      (b, i) => after[i] && after[i].r === b.r && after[i].x - b.x === dx && after[i].z - b.z === dz,
+    );
+  return pivot && together ? { x: pivot.x + dx, z: pivot.z + dz } : pivot;
+}
+// Called after every edit, so undo and redo take the pivot back and forth as well.
+export function followPivot() {
+  if (state.pivot && standing.length)
+    state.pivot = pivotMoved(
+      standing,
+      standing.map((b) => brickOf(b.id)),
+    );
+}
 export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
-export function setSel(ids) {
-  const out = new Set();
-  for (const id of ids) for (const m of model.members(id)) if (!state.visOff.has(m)) out.add(m);
-  state.sel = [...out];
+// Selects these pieces, each with the whole of its topmost group. `exact` takes just these, as the hierarchy panel picks
+// them, and `picked` are the ids of the rows that were picked there.
+export function setSel(ids, { exact = false, picked = [] } = {}) {
+  const list = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids);
+  state.sel = [...list].filter((id) => !state.visOff.has(id));
+  state.exact = exact && state.sel.length > 0;
+  state.picked = state.exact ? picked : [];
   showSelection();
   hud.dirty = true;
+}
+// Adds pieces that were picked on the build, with their groups. What was picked in the panel before stays as it is.
+export function addSel(ids) {
+  const more = withGroups(model.bricks, model.assemblies, ids),
+    { groups } = state.exact ? unitsOf(model, { sel: more }) : { groups: [] };
+  setSel([...state.sel, ...more], { exact: state.exact, picked: [...state.picked, ...groups] });
 }

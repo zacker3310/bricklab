@@ -6,13 +6,25 @@ import { carry } from './selection.js';
 import { makeCandidate, updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { dropCoach } from './persist.js';
+import { lastAsked, nextUnderPointer, spotReport, spotsFor } from './spots.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
 // adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
 export const ignoreId = () => (state.carry?.mode === 'move' ? state.carry.id : null);
 export function setAim(a) {
   state.aim = a
-    ? { part: a.part, color: a.color, r: a.r, x: a.x, y: a.y, z: a.z, ok: !model.valid(a, ignoreId()) }
+    ? {
+        part: a.part,
+        color: a.color,
+        r: a.r,
+        x: a.x,
+        y: a.y,
+        z: a.z,
+        ok: !model.valid(a, ignoreId()),
+        // What the solver was asked for this ghost, and the spots round it that the bubble's button goes through.
+        asked: a.asked,
+        ...(a.asked && spotsFor(a.asked, a)),
+      }
     : null;
   if (a) dropCoach();
   followAim(true);
@@ -55,7 +67,18 @@ export function aimOrPlace(x, y) {
     return;
   }
   const c = makeCandidate(x, y);
-  if (c) setAim(c);
+  if (c) setAim({ ...c, asked: lastAsked() });
+}
+// Puts the ghost on the next of the spots round it, or takes the mouse's piece on to its next one.
+export function nextSpot() {
+  const { aim } = state;
+  if (!aim) {
+    if (nextUnderPointer()) updatePreview();
+    else toast('Point at a place where a piece in hand could go in more than one way');
+    return;
+  }
+  const { i, n } = spotReport() ?? { n: 0 };
+  if (n && !(n === 1 && i === 1)) setAim({ ...aim, ...aim.spots[i % n] });
 }
 export function placeAim() {
   const a = state.aim,
@@ -87,6 +110,7 @@ export function adjustAim(how) {
   if (!a) return;
   if (how === 'rotate') {
     a.r = (a.r + 1) % 4;
+    if (a.asked) a.asked = { ...a.asked, r: a.r };
     if (state.carry) state.carry.r = a.r;
     else state.rotation = a.r;
   } else if (how === 'raise') a.y++;
