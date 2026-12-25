@@ -14,7 +14,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
 | Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
-| Interface | `dist/src/hud.js`, `studio-ui.js`, `wheel.js`, `commands.js`, `main.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette, input wiring |
+| Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`, `main.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette, input wiring |
 
 Direction of dependency: `model` <- `cad`, `connect` <- `snap`, `check`, `steps`, `bom` <- `hud`, `main`. The domain modules import
 no renderer and run under plain Node, so everything except drawing and input is unit tested.
