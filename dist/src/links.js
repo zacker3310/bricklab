@@ -59,6 +59,7 @@ export async function linkTo(doc, base) {
   if (tooMuch(doc)) return { tooLarge: true };
   try {
     const page = new URL(base);
+    // The options in the sender's own address are not for others.
     page.search = '';
     const { url, length } = await shareLink(doc, page);
     return url ? { url, length: url.length - url.indexOf('#b=') - 3 } : { tooLarge: true, length };

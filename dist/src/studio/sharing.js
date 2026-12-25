@@ -40,8 +40,7 @@ export async function docOf(id) {
   const { doc, name } = await keeper.read(project);
   return { ...doc, name };
 }
-// The link to a build, to the studio as anybody opens it: the options in this address are not for others.
-export const linkOf = (doc) => linkTo(doc, location.origin + location.pathname);
+export const linkOf = (doc) => linkTo(doc, location.href);
 
 async function share(id) {
   if (id === PLATE && isEmpty(model.serialize())) return tell(NOTHING);
