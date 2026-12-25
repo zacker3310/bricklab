@@ -45,8 +45,21 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
     ...frame(studio),
     'Pieces',
     'Search pieces',
-    ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links', 'Recent', 'Starred'],
-    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6'],
+    ...[
+      'Bricks',
+      'Plates',
+      'Tiles',
+      'Slopes',
+      'Round',
+      'Studs',
+      'Holes',
+      'Links',
+      'Wedges',
+      'Walls',
+      'Recent',
+      'Starred',
+    ],
+    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'corner'],
   ]);
   expect(d.sheet).toBe(true);
   expect(d.menu).toBe(false);
