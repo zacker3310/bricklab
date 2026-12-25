@@ -72,6 +72,17 @@ test('a save can keep what it writes over as a version, in one batch and as made
   assert.ok((await library.save(id, build('House', 4))).modified > saved.modified);
 });
 
+test('with a clock that stands still, versions of a save still come after the change before them and before the save', async () => {
+  let ids = 0;
+  const library = new Library(memoryStore(), { now: () => 5000, id: () => `v${++ids}` }),
+    { id } = await library.create({ doc: build('House', 2) }),
+    { modified: before } = await library.read(id),
+    entries = (doc) => ['opened', 'elsewhere'].map((reason) => ({ doc, reason })),
+    { modified: after } = await library.save(id, build('House', 3), { keep: entries }),
+    times = (await library.versions(id)).map(({ time }) => time).reverse();
+  assert.deepEqual([before, ...times, after], [before, before + 1, before + 2, before + 3]);
+});
+
 test('a save that keeps nothing, or whose build is missing, is a save like any other', async () => {
   const { library, store } = shelf(),
     { id } = await library.create({ doc: build('House', 2) });

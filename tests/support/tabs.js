@@ -26,7 +26,8 @@ export const refusedAs = (code) => (err) => {
   if (err.code !== code) throw err;
   return true;
 };
-export const turns = (n = 1) => new Promise((resolve) => setTimeout(resolve, n));
+// Time for whatever is under way: so many milliseconds, or with 0 one turn of the event loop.
+export const turns = (n = 1) => new Promise((resolve) => (n ? setTimeout(resolve, n) : setImmediate(resolve)));
 
 export function browser() {
   const held = new Map(),
@@ -146,7 +147,7 @@ export async function tab(shared, { openStore } = {}) {
 // One more piece on the plate, in a place of its own.
 let pieces = 0;
 export function add(studio) {
-  const at = pieces++;
+  const at = pieces++ % 5000;
   const wrong = studio.model.add({
     part: 'b11',
     x: (at % 30) - 15,
