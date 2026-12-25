@@ -63,6 +63,10 @@ const COMMANDS = [
   ['Back view', ''],
   ['Left view', ''],
   ['Right view', ''],
+  ['View panel', ''],
+  ['Toggle X-ray', 'X'],
+  ['Lighting', ''],
+  ['Turntable', ''],
   ['Toggle grid', ''],
   ['My builds', ''],
   ['New build', ''],
@@ -225,7 +229,7 @@ const helpOn = (apple) => [
   ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
   ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
-  ['Quick views', expect.stringMatching(/^F .+ · T top view · Esc cancel$/)],
+  ['Quick views', expect.stringMatching(/^F .+ · T top view · X X-ray · Esc cancel$/)],
   ['Precise moves', 'W for Move: drag handles, arrows nudge, click a value to type (24mm, +2)'],
   ['Measure and commands', `M measures two pieces · ${apple ? '⌘K' : 'Ctrl+K'} searches every command`],
   ['Keep your work', 'Autosave is local to this browser and device'],
@@ -324,7 +328,7 @@ test('typing in the palette filters the commands by their names and by what they
   };
 
   await search(studio, 'view');
-  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view'];
+  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'];
   await expect(commands(page)).toHaveText(views);
   await expect(highlighted(page)).toHaveText(['Reset view']);
 

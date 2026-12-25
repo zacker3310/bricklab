@@ -4,9 +4,12 @@ import { state, hud, world } from './stage.js';
 import { splashGone, hideSplash } from './boot.js';
 import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
+import { stopTurntable } from './view-actions.js';
 
 let lastHud = 0;
 export function loop(t) {
+  // What comes up by itself ends the turntable: a dialog once a file has been read, the wheel of a piece held since before.
+  if (state.modal || state.wheel) stopTurntable();
   followWheel();
   followAim();
   hud.draw();

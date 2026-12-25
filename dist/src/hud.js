@@ -8,6 +8,7 @@ import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/pho
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
+import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
 // display list out of bricks in 3D; this class only decides what goes where, what is hovered, pressed or focused.
 export class HUD {
@@ -53,10 +54,11 @@ export class HUD {
     this.items = [];
     this.mode = this.layoutMode();
     const touch = this.mode !== 'desktop';
-    if (touch) this.phone();
+    if (s.view.turntable) this.turntableBar();
+    else if (touch) this.phone();
     else this.desktop();
     const over = touch && (s.sheet || s.menu);
-    if (s.sticky && !s.modal && !over) stopChip(this, touch);
+    if (s.sticky && !s.modal && !over && !s.view.turntable) stopChip(this, touch);
     if (s.box)
       this.rr(
         Math.min(s.box.x0, s.box.x1),
@@ -67,8 +69,11 @@ export class HUD {
         null,
         '#ffffff',
       );
+    // Before the bubble of an aimed ghost, which keeps off what is already there.
+    const panel = viewPanelShown(s);
+    if (panel) this.viewPanel(touch);
     if (s.aim && !s.wheel && !s.modal && !s.sheet && !s.menu) this.aimBubble();
-    if (!s.modal && !s.wheel && !s.sheet && !s.menu) {
+    if (!panel && !s.view.turntable && !s.modal && !s.wheel && !s.sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
       else if (s.tool === 'transform' && s.sel.length) touch ? this.transformBar() : this.inspector();
       else if (s.tool === 'measure' && s.measure.length === 2) this.measurePanel(touch);
@@ -224,4 +229,6 @@ Object.assign(HUD.prototype, {
   designPanel,
   settingsLayout,
   modal,
+  viewPanel,
+  turntableBar,
 });

@@ -42,6 +42,8 @@ export function makeState() {
     visOff: new Set(),
     measure: [],
     steps: null,
+    // Ways of looking, set in the View panel: see view-actions.js.
+    view: { panel: false, light: 'workshop', xray: false, turntable: false },
     findings: [],
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
