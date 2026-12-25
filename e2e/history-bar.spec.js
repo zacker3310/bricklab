@@ -2,6 +2,7 @@
 import { expect, COLOR } from './support/studio.js';
 import { test, textShown } from './support/panels.js';
 import { build, clickGround, clickPiece, hold, piece, release, arrowDrag } from './support/move.js';
+import { openWheel, pickSlot } from './support/wheel.js';
 import { smallTargets } from './support/phone.js';
 import { call, listenForTools } from './support/tools.js';
 
@@ -184,6 +185,56 @@ test('a step gone to in the middle of a drag puts the pieces back first', async 
   expect(xs(d)).toEqual(xs({ project: ROW }));
   expect(d.timeline.at).toBe(0);
   expect(d.history.redo).toBe(d.timeline.n);
+});
+
+test('Esc is for the waiting tool, the wheel and a piece in hand before it is for the bar', async ({ studio }) => {
+  await open(studio, 2);
+  await studio.press('k');
+  await opened(studio);
+  await studio.press('i');
+  await studio.press('Escape');
+  let d = await studio.diag();
+  expect([d.sticky, d.timeline?.at]).toEqual([null, 2]);
+  await openWheel(studio, 'b', { button: 'right' });
+  await studio.press('Escape');
+  d = await studio.diag();
+  expect([d.wheel, d.timeline?.at]).toEqual([null, 2]);
+  await openWheel(studio, 'b', { button: 'right' });
+  await pickSlot(studio, 'move');
+  await studio.until((d) => d.carry, 'the piece to be in hand');
+  await studio.press('Escape');
+  d = await studio.diag();
+  expect([d.carry, d.timeline?.at]).toEqual([null, 2]);
+});
+
+test('a piece in hand goes back when the bar opens, and when a step is gone to', async ({ studio }) => {
+  await open(studio, 2);
+  const take = async () => {
+    await openWheel(studio, 'b', { button: 'right' });
+    await pickSlot(studio, 'move');
+    await studio.until((d) => d.carry, 'the piece to be in hand');
+  };
+  await studio.press('v');
+  await take();
+  await studio.press('k');
+  await opened(studio);
+  expect((await studio.diag()).carry).toBeNull();
+  await take();
+  await studio.click('history:go:1');
+  const d = await studio.diag();
+  expect([d.carry, d.timeline.at]).toEqual([null, 1]);
+});
+
+test('once the oldest steps are dropped, the first mark is not called the start', async ({ studio }) => {
+  await open(studio, 3);
+  await studio.press('k');
+  await studio.press('Home');
+  expect(await textShown(studio)).toContain('0 of 3 · The start');
+  await studio.press('End');
+  for (let i = 0; i < 80; i++)
+    await call(studio, 'edit_brick_build', { label: `Go ${i}`, update: [{ id: 'a', patch: { z: (i % 9) + 1 } }] });
+  await studio.press('Home');
+  expect(await textShown(studio)).toContain('0 of 80 · The oldest step kept');
 });
 
 test('keys pressed faster than frames each go one step', async ({ studio }) => {

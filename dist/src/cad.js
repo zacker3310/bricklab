@@ -248,8 +248,11 @@ export function replacedPart(list, to) {
       return { id: b.id, patch: !fits(b.r) && fits(turned) ? { part: to, r: turned } : { part: to } };
     });
 }
-export const recoloured = (list, to) =>
-  list.filter((b) => b.color !== to).map((b) => ({ id: b.id, patch: { color: to } }));
+// A finish goes with its colour. Without one the pieces keep theirs, as they do when they are painted from the wheel.
+export const recoloured = (list, to, finish) =>
+  list
+    .filter((b) => b.color !== to || (finish && finishOf(b) !== finish))
+    .map((b) => ({ id: b.id, patch: { color: to, ...(finish && { finish }) } }));
 // Copies stepped from the originals; the originals themselves aren't included, so one copy means count 2.
 // A copy has the shape, place, colour and finish of its piece. It is not locked, and in no group or pattern.
 export const fresh = (b) => ({

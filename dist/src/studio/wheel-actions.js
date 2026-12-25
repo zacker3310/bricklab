@@ -47,9 +47,9 @@ export function stopSticky() {
   const waited = armed(state.sticky);
   dropLasso();
   state.sticky = null;
-  // What the tool asked for is no longer wanted.
   if (waited) {
-    state.toast = null;
+    // What the tool asked for is no longer wanted. Any other message stays.
+    if (state.toast === state.asked) state.toast = null;
     showSelection();
     // The ghost under the pointer stood aside for it.
     updatePreview();

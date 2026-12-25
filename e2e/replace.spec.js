@@ -308,6 +308,126 @@ test('an assistant replaces parts in one step, and a dry run says the same and c
   expect((await studio.diag()).project).toEqual(d.project);
 });
 
+test('Esc is for the wheel and for a piece in hand before it is for Replace', async ({ studio }) => {
+  await move(studio);
+  await clickPiece(studio, C);
+  await studio.click('edit:replace');
+  await openWheel(studio, 'b', { button: 'right' });
+  await studio.press('Escape');
+  let d = await studio.diag();
+  expect([d.wheel, d.replacing]).toEqual([null, true]);
+  await openWheel(studio, 'b', { button: 'right' });
+  await pickSlot(studio, 'move');
+  await studio.until((d) => d.carry, 'the piece to be in hand');
+  await studio.press('Escape');
+  d = await studio.diag();
+  expect([d.carry, d.project]).toEqual([null, ROW]);
+});
+
+test('what Replace gives is among the recent pieces and colours', async ({ studio, page }) => {
+  const shelf = () => page.evaluate(() => JSON.parse(localStorage.getItem('bricklab.catalog.v1') ?? '{}'));
+  await move(studio);
+  await clickPiece(studio, D);
+  await clickPiece(studio, C, { modifiers: ['Shift'] });
+  await studio.click('edit:replace');
+  await studio.click('part:b23');
+  await studio.click(`color:${COLOR.coral}`);
+  expect(await shelf()).toEqual({});
+  await studio.click('edit:replace:part');
+  await studio.until((d) => parts(d).d === 'b23', 'the part to be replaced');
+  expect((await shelf()).recent).toEqual(['b23']);
+  await studio.click('edit:replace:color');
+  await studio.until((d) => colors(d).d === COLOR.coral, 'the colour to be given');
+  expect((await shelf()).recentColours).toEqual([COLOR.coral]);
+});
+
+test('the finish in hand goes with its colour, and a solid colour leaves the finish of a piece alone', async ({
+  studio,
+}) => {
+  const project = changed({ a: { finish: 'transparent' }, c: { finish: 'metallic' } }),
+    looks = (d) => Object.fromEntries(d.project.bricks.map((b) => [b.id, [b.color, b.finish]]));
+  await move(studio, project);
+  await studio.press('i');
+  await clickPiece(studio, A);
+  await clickPiece(studio, C);
+  await clickPiece(studio, D, { modifiers: ['Shift'] });
+  await command(studio, 'recolour');
+  let d = await studio.until((d) => d.history.undo === 1, 'the pieces to be painted');
+  expect([looks(d).c, looks(d).d]).toEqual([
+    [COLOR.coral, 'transparent'],
+    [COLOR.coral, 'transparent'],
+  ]);
+  await studio.click('edit:replace');
+  await studio.click(`color:${COLOR.azure}`);
+  await studio.click('edit:replace:color');
+  d = await studio.until((d) => d.history.undo === 2, 'the pieces to be painted again');
+  expect(looks(d).c).toEqual([COLOR.azure, 'transparent']);
+});
+
+test('with gravity on, a stack that would come apart is refused with what to do about it', async ({ studio }) => {
+  const project = build([piece('low', 'b22', 0, 0, 0, COLOR.coral), piece('high', 'b22', 0, 3, 0, COLOR.azure)]);
+  await studio.open({ project, settings: { gravity: true } });
+  await studio.click('category:Plates');
+  await studio.click('part:p22');
+  await studio.press('w');
+  await studio.press('ControlOrMeta+a');
+  await command(studio, 'swap');
+  const d = await studio.until((d) => d.toast?.includes('gravity'), 'the reason');
+  expect(d.toast).toBe('They would not reach each other. Turn gravity off first.');
+  expect(d.project).toEqual(project);
+  expect(d.history).toEqual(NONE);
+});
+
+test('a copy in hand goes back when I takes the piece that is selected', async ({ studio }) => {
+  await move(studio);
+  await clickPiece(studio, D);
+  await openWheel(studio, 'b', { button: 'right' });
+  await pickSlot(studio, 'copy');
+  await studio.until((d) => d.carry, 'the copy to be in hand');
+  await studio.press('i');
+  const d = await studio.diag();
+  expect(d.carry).toBeNull();
+  expect(d.project).toEqual(ROW);
+});
+
+test('a key held down does not take a tool up and put it away by turns', async ({ studio, page }) => {
+  await studio.open({ project: ROW });
+  const held = (key) =>
+    page.evaluate((key) => {
+      for (const repeat of [false, true, true, true])
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }));
+    }, key);
+  await held('i');
+  expect((await studio.diag()).sticky).toEqual({ id: 'pick' });
+  await studio.press('Escape');
+  await studio.press('w');
+  await clickPiece(studio, A);
+  await held('l');
+  const d = await studio.diag();
+  expect(d.history.undo).toBe(1);
+  expect(d.project.bricks[0].locked).toBe(true);
+});
+
+test('a notice stays when a tool that waited is put away', async ({ studio, page }) => {
+  await studio.open({ project: ROW });
+  await page.evaluate(async () => (await import('./src/studio/feedback.js')).toast('A notice about your work'));
+  await studio.press('i');
+  await studio.press('Escape');
+  const d = await studio.diag();
+  expect([d.sticky, d.toast]).toEqual([null, 'A notice about your work']);
+});
+
+test('the catalog shows the piece that was picked up, whatever page it was on', async ({ studio, page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await studio.open({ project: build([piece('a', 'b11', 0, 0, 0, COLOR.coral)]) });
+  await studio.click('catalog:more');
+  expect((await studio.diag()).zones.some((zone) => zone.id === 'part:b11')).toBe(false);
+  await studio.press('i');
+  await studio.clickWorld(0.5, 1.2, 0.5);
+  const d = await studio.until((d) => d.hand.part === 'b11', 'the piece to be picked up');
+  expect(d.zones.some((zone) => zone.id === 'part:b11')).toBe(true);
+});
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   const tapPiece = async (studio, b) => {

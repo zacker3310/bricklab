@@ -53,7 +53,8 @@ function goTo(step) {
 }
 // The keys while the bar is up. Answers whether the key was one of them.
 export function historyKey(key) {
-  if (!shown()) return false;
+  // An open wheel has the keys, and Esc puts back what is in hand.
+  if (!shown() || state.wheel || (key === 'escape' && state.carry)) return false;
   const { at, n } = timeline(model),
     to = { arrowleft: at - 1, arrowup: at - 1, arrowright: at + 1, arrowdown: at + 1, home: 0, end: n }[key];
   if (key === 'escape') closeHistory();

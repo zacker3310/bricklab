@@ -186,7 +186,8 @@ export function bindKeyboard() {
     if (key === 'escape') {
       if (armed(state.sticky) && !state.modal) stopSticky();
       else if (viewPanelShown(state, hud.mode !== 'desktop') && !state.carry) closeViewPanel();
-      else if (state.replacing && !state.modal && !state.sheet && !state.menu) state.replacing = false;
+      else if (state.replacing && !state.modal && !state.sheet && !state.menu && !state.wheel && !state.carry)
+        state.replacing = false;
       else if (state.tool === 'measure' && state.measure.length && !state.modal && !state.carry && !state.wheel) {
         state.measure = [];
         showSelection();
