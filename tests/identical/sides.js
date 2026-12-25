@@ -1,6 +1,7 @@
 // The two sets of domain modules the identity test holds against each other: the copies frozen in tests/oracle-1/
 // and the ones the studio ships. Each is a side: its eight modules under their names.
 import { raised } from './raised.js';
+import { compile } from '../../dist/src/shape.js';
 import * as liveModel from '../../dist/src/model.js';
 import * as liveParams from '../../dist/src/params.js';
 import * as liveConnect from '../../dist/src/connect.js';
@@ -10,9 +11,9 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// Two differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
+// Three differences from the copies are meant. raised.js says the first, which is how many pieces a build holds.
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
-export const oracle = await raised(
+const copies = await raised(
   'oracle-1',
   ['params', 'model', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'].map((name) => `${name}.js`),
 );
@@ -22,7 +23,7 @@ export const oracle = await raised(
 // edit, and supportPasses goes on being compared after every step: opening a project, switching gravity on and editing a
 // build not known to rest walk it as often as they did, and no other edit walks it at all. What an edit answers, and
 // everything it leaves behind, is compared as it was.
-const copied = oracle.model.Model.prototype;
+const copied = copies.model.Model.prototype;
 for (const name of ['update', 'remove', 'batch', 'check']) {
   const edit = copied[name];
   copied[name] = function (...args) {
@@ -35,6 +36,80 @@ for (const name of ['update', 'remove', 'batch', 'check']) {
     }
   };
 }
+// WHAT CAD-27 CHANGED, the third, and it is said here and nowhere else. Some answers say more than they did, and each
+// addition is given to the copies' answer below, worked out here and not asked of the live modules. So the live side is
+// held to exactly these additions and to every answer it gave before, in its place and its order.
+//   The number of a cell in the index has room for a larger space. The copies' own functions go on asking by theirs.
+const wide = (k) => (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
+  theirs = (index) => ({ get: (k) => index.get(wide(k)) }),
+  asked = (fn) => (b, index) => fn(b, theirs(index));
+//   What touches a piece says beside that which pieces below grip it, and which above it grips, each with how many studs
+//   do. The copies went by one rule: a piece with studs grips whatever stands on it, by every cell they share.
+const grip = (low, up) => {
+    const [a, o] = [low, up].map(copies.model.bounds),
+      wide = (from, to) => Math.min(a[to], o[to]) - Math.max(a[from], o[from]);
+    return wide('x', 'x2') * wide('z', 'z2');
+  },
+  { studded } = copies.model;
+function contacts(b, index) {
+  const said = copies.model.contacts(b, theirs(index));
+  return {
+    ...said,
+    gripBelow: new Map([...said.below].filter(studded).map((o) => [o, grip(o, b)])),
+    gripAbove: new Map(studded(b) ? [...said.above].map((o) => [o, grip(b, o)]) : []),
+  };
+}
+//   The bounds of a piece have its exact box in half studs and its shape as well. Every piece of these parts is on whole
+//   studs, and tests/shape.test.js says what the shape of each part is.
+const SHAPES = new Map(copies.model.PARTS.map((row) => [row.id, compile(row)]));
+//   An edge says where the other piece is. The places of an edge below are at the foot of the piece, and those above at its top.
+const directed = (b, edges) =>
+  edges.map((e) => ({
+    ...e,
+    dir: e.type === 'side' ? 'side' : e.at[0][1] === copies.model.bounds(b).y ? 'below' : 'above',
+  }));
+//   The connectors of a piece have, after all the others, a tube wherever four of its sockets meet, and a stud goes with it.
+function worldConnectors(b) {
+  const a = copies.model.bounds(b),
+    out = copies.connect.worldConnectors(b);
+  for (let x = a.x + 1; x < a.x2; x++)
+    for (let z = a.z + 1; z < a.z2; z++)
+      out.push({ type: 'tube', pos: [x, a.y, z], dir: 'y-', dof: 0, confidence: 'nominal' });
+  return out;
+}
+export const oracle = {
+  ...copies,
+  model: {
+    ...copies.model,
+    bounds(b) {
+      const a = copies.model.bounds(b);
+      return { ...a, X: 2 * a.x, Z: 2 * a.z, X2: 2 * a.x2, Z2: 2 * a.z2, s: SHAPES.get(b.part)[b.r] };
+    },
+    columns: (bricks) => new Map([...copies.model.columns(bricks)].map(([k, list]) => [wide(k), list])),
+    contacts,
+    holders: asked(copies.model.holders),
+    neighbours: asked(copies.model.neighbours),
+    heldSet: asked(copies.model.heldSet),
+  },
+  connect: {
+    ...copies.connect,
+    COMPATIBLE: {
+      stud: ['antistud', 'tube'],
+      antistud: ['stud'],
+      tube: ['stud'],
+      sideStud: ['sideHole'],
+      sideHole: ['sideStud'],
+    },
+    worldConnectors,
+    connectors: (p) => worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 }),
+    edgesOf: (b, index) => directed(b, copies.connect.edgesOf(b, theirs(index))),
+    graph: (bricks) => {
+      const said = copies.connect.graph(bricks),
+        last = new Map(bricks.map((b) => [b.id, b]));
+      return new Map([...said].map(([id, edges]) => [id, directed(last.get(id), edges)]));
+    },
+  },
+};
 export const live = {
   model: liveModel,
   params: liveParams,

@@ -302,28 +302,29 @@ export function compile(row, rows) {
   return Object.freeze([0, 1, 2, 3].map((r) => shape(p, r)));
 }
 
-// A shape in the world: the box of whole cells the piece touches, and its exact box in half studs. Only 10, half a stud
-// in twentieths, moves a piece off the whole studs; anything else in dx or dz is left in the file and means nothing.
-export function placed(b, s) {
-  const hx = b.dx === 10 ? 1 : 0,
-    hz = b.dz === 10 ? 1 : 0;
+// A shape in the world, with its corner at a stud or `hx` and `hz` half studs on from it: the box of whole cells the piece
+// touches, and its exact box in half studs.
+export function standing(s, x, y, z, hx = 0, hz = 0) {
   return {
     w: s.w,
     d: s.d,
     h: s.h,
-    x: b.x,
-    z: b.z,
-    y: b.y,
-    x2: b.x + s.w + hx,
-    z2: b.z + s.d + hz,
-    y2: b.y + s.h,
-    X: 2 * b.x + hx,
-    Z: 2 * b.z + hz,
-    X2: 2 * (b.x + s.w) + hx,
-    Z2: 2 * (b.z + s.d) + hz,
+    x,
+    z,
+    y,
+    x2: x + s.w + hx,
+    z2: z + s.d + hz,
+    y2: y + s.h,
+    X: 2 * x + hx,
+    Z: 2 * z + hz,
+    X2: 2 * (x + s.w) + hx,
+    Z2: 2 * (z + s.d) + hz,
     s,
   };
 }
+// The same for a brick that may say it stands half a stud off. Only 10, half a stud in twentieths, moves a piece off the
+// whole studs; anything else in dx or dz is left in the file and means nothing.
+export const placed = (b, s) => standing(s, b.x, b.y, b.z, b.dx === 10 ? 1 : 0, b.dz === 10 ? 1 : 0);
 
 // ---- Two pieces
 
@@ -514,6 +515,14 @@ export function joins(a, o, dir) {
     held = { stud: [], tube: [], pin: [], rail: [] },
     place = ([X, Z, y]) => [(low.X + X) / 2, low.y + y, (low.Z + Z) / 2];
   if (!reach(low, up)) return [];
+  if (boxes(low, up)) {
+    // Every cell the two share, at the height where they meet.
+    if (low.y2 !== up.y) return [];
+    const at = [];
+    for (let X = Math.max(low.X, up.X) + 1; X < Math.min(low.X2, up.X2); X += 2)
+      for (let Z = Math.max(low.Z, up.Z) + 1; Z < Math.min(low.Z2, up.Z2); Z += 2) at.push([X / 2, up.y, Z / 2]);
+    return [edge(low.s.solid ? 'stud' : 'rest', at)];
+  }
   low.s.studs.forEach((p, n) => held[studIn(up, low, n)]?.push(place(p)));
   for (const p of low.s.rails) if (reaches(up.s.grooved, up, low, p)) held.rail.push(place(p));
   const out = Object.entries(held)

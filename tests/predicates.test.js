@@ -1,7 +1,8 @@
 // What two parts do to each other when each is a shape and not a box: overlap, touch, grip, clash and fall.
 //
-// Three models answer. dist/src/shape.js is the one on trial. For the 54 parts of the studio it has to say what
-// dist/src/model.js and dist/src/connect.js say today, at every place where the two pieces meet or touch. For every
+// Three models answer. dist/src/shape.js is the one on trial. For the 54 parts of the studio it has to say what the
+// model and the graph said before they asked it, which is what the copies in tests/oracle-1/ say ("today" below), at
+// every place where the two pieces meet or touch. For every
 // other shape it is held to tests/support/slow-shape.js, a second model that moves cubes and points about and was
 // written first; that one is itself tried on cases worked out by hand. Both answer the situations of the design and
 // of its red team, by name.
@@ -12,13 +13,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import * as model from '../dist/src/model.js';
-import { edgesOf } from '../dist/src/connect.js';
+import { PARTS } from '../dist/src/model.js';
+import * as model from './oracle-1/model.js';
+import { edgesOf } from './oracle-1/connect.js';
 import * as shape from '../dist/src/shape.js';
 import * as slow from './support/slow-shape.js';
 
-const { PARTS } = model,
-  FULL = process.env.BRICKLAB_FULL === '1',
+const FULL = process.env.BRICKLAB_FULL === '1',
   SEED = Number(process.env.BRICKLAB_SEED) || 20261225,
   [SHARE, SHARES] = (process.env.BRICKLAB_SHARD || '1/1').split('/').map(Number);
 const ROWS = new Map([...PARTS, ...slow.PENDING].map((row) => [row.id, row]));
