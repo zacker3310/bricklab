@@ -9,6 +9,7 @@ import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview, clickWorld } from './build-tool.js';
 import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
+import { lookOnly } from './view-actions.js';
 
 // Pointer input. Presses on a piece can open the wheel three ways: a click with Select, a right-click with any tool, or a
 // long press with any tool. With Select, pressing on a piece and flicking toward a slot picks it in one motion.
@@ -38,7 +39,7 @@ export function bindPointer() {
       if (
         !zone &&
         !state.modal &&
-        !state.steps &&
+        !lookOnly() &&
         state.tool === 'transform' &&
         !state.wheel &&
         !state.carry &&
@@ -62,7 +63,7 @@ export function bindPointer() {
         }
       }
       const brick =
-        !zone && !state.modal && !state.carry && !state.wheel && !state.steps
+        !zone && !state.modal && !state.carry && !state.wheel && !lookOnly()
           ? (world.hit(e.clientX, e.clientY)?.id ?? null)
           : null;
       // A Select press on a piece may become a flick, so it doesn't start moving the camera.

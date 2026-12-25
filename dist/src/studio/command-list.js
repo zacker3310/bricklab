@@ -50,6 +50,7 @@ export function defineCommands() {
     ['view', 'View panel', '', 'camera look'],
     ['xray', 'Toggle X-ray', 'X', 'see through'],
     ['light', 'Lighting', '', 'lights sun daylight evening'],
+    ['turntable', 'Turntable', '', 'spin present'],
     ['grid', 'Toggle grid'],
     ['projects', 'My builds', '', 'open starter'],
     ['lib:new', 'New build', '', 'empty plate'],

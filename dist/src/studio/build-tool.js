@@ -9,6 +9,7 @@ import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
+import { lookOnly } from './view-actions.js';
 
 let lastSolve = null;
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
@@ -61,7 +62,7 @@ export function updatePreview() {
     return;
   }
   if (
-    state.steps ||
+    lookOnly() ||
     lastPointerType !== 'mouse' ||
     !session.lastPointer ||
     state.modal ||
@@ -97,7 +98,7 @@ export function updatePreview() {
 // A plain click in the world: drop what's carried, place in Build, or with Select open the wheel (or apply a sticky mode).
 export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
-  if (state.steps) return;
+  if (lookOnly()) return;
   if (state.tool === 'measure' && !state.carry) {
     const id = world.hit(x, y)?.id;
     // A piece is measured against another one, so a second click on the first changes nothing.

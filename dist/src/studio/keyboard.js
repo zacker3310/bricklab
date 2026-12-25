@@ -99,6 +99,14 @@ export function bindKeyboard() {
       action('palette');
       return;
     }
+    // The turntable takes every other key. A key still held from starting it does not stop it.
+    if (state.view.turntable) {
+      if (!e.repeat && ['escape', 'enter', ' '].includes(key)) {
+        e.preventDefault();
+        action('turntable');
+      }
+      return;
+    }
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
     if ((e.ctrlKey || e.metaKey) && key === 'z') {

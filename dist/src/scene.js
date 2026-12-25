@@ -8,6 +8,8 @@ import { PickGrid } from './pick-grid.js';
 import { namedView, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35;
+// How long the turntable takes to go round once.
+const TURN_SECONDS = 24;
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -845,10 +847,27 @@ export class Workshop {
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   home(view = 'iso') {
+    // What is left of a turn of the camera, or of the turntable, ends here and does not carry the view past its place.
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = true;
     const { position, target } = namedView(view);
     this.controls.target.set(...target);
     this.camera.position.set(...position);
     this.controls.update();
+    this.dirty = true;
+  }
+  // Circles the camera round the middle of a lattice box, from where it is, until it is called without one. The view then
+  // stays where it is. No shadow changes, so the sun's map stands.
+  turntable(box) {
+    this.controls.autoRotate = !!box;
+    this.controls.autoRotateSpeed = 60 / TURN_SECONDS;
+    if (!box) return;
+    const by = new T.Vector3((box.x + box.x2) / 2, ((box.y + box.y2) / 2) * UNIT, (box.z + box.z2) / 2).sub(
+      this.controls.target,
+    );
+    this.controls.target.add(by);
+    this.camera.position.add(by);
     this.dirty = true;
   }
   zoom(factor) {
@@ -895,8 +914,11 @@ export class Workshop {
       r.autoClearColor = true;
     }
   }
+  // A page that was not drawing for a while goes on from where it was, so a step is never long.
   tick(time) {
-    this.controls.update();
+    const step = Math.min(0.1, (time - this.lastTime) / 1000);
+    this.lastTime = time;
+    this.controls.update(step);
     if (this.dirty) {
       const start = performance.now();
       this.render();

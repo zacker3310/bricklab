@@ -66,6 +66,7 @@ const COMMANDS = [
   ['View panel', ''],
   ['Toggle X-ray', 'X'],
   ['Lighting', ''],
+  ['Turntable', ''],
   ['Toggle grid', ''],
   ['My builds', ''],
   ['New build', ''],

@@ -18,10 +18,11 @@ import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions
 import { setAim, placeAim, adjustAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
-import { viewAction, closeViewPanel } from './view-actions.js';
+import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 export function action(id, { keep = false } = {}) {
+  if (id !== 'turntable') stopTurntable();
   if (id === 'palette') {
     openPalette(COMMANDS, (run) => action(run));
   } else if (libraryAction(id));

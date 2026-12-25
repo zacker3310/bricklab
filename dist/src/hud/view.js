@@ -19,10 +19,12 @@ export const VIEW_BUTTONS = [
     { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next` },
   ],
   ['xray', 'X-ray', { lit: (s) => s.view.xray }],
+  ['turntable', 'Turntable'],
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];
 // Whether the panel is on screen: it was opened, and nothing that takes its place is.
-export const viewPanelShown = (s) => s.view.panel && !s.steps && !s.modal && !s.wheel && !s.sheet && !s.menu;
+export const viewPanelShown = (s) =>
+  s.view.panel && !s.view.turntable && !s.steps && !s.modal && !s.wheel && !s.sheet && !s.menu;
 
 // Where the panel and `n` buttons go, as { x, y, w, h, cells }. On the desktop it stands where the inspector does. On a
 // touch screen it stands where the Move bar does, above `dockY`, and like that bar no wider than a thumb reaches.
@@ -57,4 +59,9 @@ export function viewPanel(touch) {
       aria: typeof aria === 'function' ? aria(this.s) : aria,
     });
   });
+}
+// All there is on screen while the turntable goes round, but for a message.
+export function turntableBar() {
+  this.toastY = this.safe.t + 12;
+  this.button('turntable', 'Stop turntable', (this.w - 168) / 2, this.h - this.safe.b - 76, 168, 48);
 }

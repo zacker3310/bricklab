@@ -2,7 +2,18 @@
 import { shape, COLOR } from './support/studio.js';
 import { expect } from './support/files.js';
 import { controls } from './support/visual.js';
-import { test, piece, build, view, viewWhen, cameraAt, menu, isLandscape, topZone } from './support/phone.js';
+import {
+  test,
+  piece,
+  build,
+  view,
+  viewWhen,
+  cameraAt,
+  menu,
+  isLandscape,
+  topZone,
+  offScreen,
+} from './support/phone.js';
 
 const ids = (d) => d.zones.map((zone) => zone.id);
 const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
@@ -83,4 +94,39 @@ test('Show all stands beside the View button, off everything', async ({ studio }
   expect(all.y).toBe(button.y);
   expect(all.x + all.w).toBeLessThanOrEqual(button.x - 8);
   expect(button.y + button.h).toBeLessThan(isLandscape(studio) ? 120 : 280);
+});
+
+test('Turn puts everything away but Stop, a tap places nothing, and a tap on Stop ends it', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.tap('view');
+  await studio.tap('turntable');
+  await studio.until((d) => d.view.turntable, 'the turntable');
+  for (const size of [
+    studio.viewport(),
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 820, height: 1180 },
+  ]) {
+    await studio.page.setViewportSize(size);
+    const d = await studio.until(
+        (now) =>
+          ids(now).length === 1 &&
+          Math.abs(now.zones[0].x * 2 + 168 - size.width) < 1 &&
+          !offScreen(now.zones, size).length,
+        'the one control, in its place',
+      ),
+      [zone] = d.zones;
+    expect(zone.id).toBe('turntable');
+    expect(zone.h).toBeGreaterThanOrEqual(44);
+  }
+  const { width, height } = studio.viewport();
+  await studio.page.touchscreen.tap(width / 2, height / 2);
+  await studio.page.touchscreen.tap(width / 2, height / 3);
+  const during = await studio.diag();
+  expect([during.aim, during.wheel, during.view.turntable]).toEqual([null, null, true]);
+  await studio.tap('turntable');
+  await studio.until((d) => !d.view.turntable, 'the turntable to stop');
+  const d = await view(studio);
+  expect(ids(d)).toContain('viewpanel:close');
+  expect(d.project).toEqual(PAIR);
 });

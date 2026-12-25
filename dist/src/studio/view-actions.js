@@ -1,9 +1,12 @@
 // Ways of looking at the build: what the View panel's own controls and commands do. None of them touches the document.
+import { boxOf } from '../cad.js';
 import { LIGHTS, nextLight, viewPrefs } from '../view.js';
-import { state, hud, world } from './stage.js';
+import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { setAim } from './aim.js';
 import { closeWheel } from './wheel-actions.js';
+import { carry, showSelection } from './selection.js';
+import { notBuiltYet } from './visibility.js';
 import { focusOn } from './keyboard.js';
 import { viewPanelShown } from '../hud/view.js';
 
@@ -33,6 +36,7 @@ const verbs = {
     world.xray(state.view.xray);
     toast(state.view.xray ? 'X-ray on' : 'X-ray off');
   },
+  turntable: () => (state.view.turntable ? stopTurntable() : startTurntable()),
 };
 // Opens the panel in front of whatever has its place, and answers whether it is open. Steps keeps its own.
 function openViewPanel() {
@@ -52,8 +56,40 @@ export function closeViewPanel() {
   hud.dirty = true;
 }
 // Another build has come on the plate. What was set for looking at the old one goes, and what belongs to the workshop
-// stays. So far there is only the latter.
-export function resetView() {}
+// stays: the panel, the light and X-ray.
+export function resetView() {
+  stopTurntable();
+}
+
+// --- The turntable ---
+
+// Whether the build is only there to be looked at: the camera works, and a press on a piece or on the plate does nothing.
+export const lookOnly = () => !!(state.steps || state.view.turntable);
+// Circles whatever is drawn, or the middle of an empty plate, with every control but Stop put away.
+function startTurntable() {
+  closeWheel();
+  carry(null);
+  setAim(null);
+  world.marks(null);
+  state.modal = null;
+  state.sheet = state.menu = false;
+  state.view.turntable = true;
+  showSelection();
+  const gone = new Set([...state.visOff, ...notBuiltYet()]),
+    seen = model.bricks.filter((b) => !gone.has(b.id));
+  world.turntable(seen.length ? boxOf(seen) : { x: 0, x2: 0, y: 0, y2: 0, z: 0, z2: 0 });
+  // The controls that had the focus are gone, and come back as others.
+  hud.focus = -1;
+  hud.dirty = true;
+}
+export function stopTurntable() {
+  if (!state.view.turntable) return;
+  state.view.turntable = false;
+  world.turntable(null);
+  showSelection();
+  hud.focus = -1;
+  hud.dirty = true;
+}
 
 // --- What the device keeps ---
 

@@ -414,3 +414,250 @@ test('X-ray stays through opening another build and is gone after a reload', asy
   await studio.reload();
   expect((await studio.diag()).view.xray).toBe(false);
 });
+
+// Where the camera stands round what it looks at, as an angle, a distance and a height.
+const stand = ({ camera: { position: p, target: t } }) => ({
+  angle: Math.atan2(p[0] - t[0], p[2] - t[2]),
+  distance: Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]),
+  height: p[1] - t[1],
+  target: t,
+});
+// Watches the camera for a few looks, and gives how far it turned between them. It has to keep looking at one point from
+// one distance and height.
+async function turns(studio, looks = 4) {
+  const steps = [];
+  let last = stand(await studio.diag());
+  for (let i = 0; i < looks; i++) {
+    await studio.frames(12);
+    const now = stand(await studio.diag());
+    expect(now.distance).toBeCloseTo(last.distance, 1);
+    expect(now.height).toBeCloseTo(last.height, 1);
+    now.target.forEach((value, axis) => expect(value).toBeCloseTo(last.target[axis], 3));
+    const by = now.angle - last.angle;
+    steps.push(Math.atan2(Math.sin(by), Math.cos(by)));
+    last = now;
+  }
+  return steps;
+}
+const turning = (studio) => studio.until((d) => d.view.turntable, 'the turntable');
+async function stopped(studio) {
+  await studio.until((d) => !d.view.turntable, 'the turntable to stop');
+  await studio.settled();
+}
+
+test.describe('the turntable', () => {
+  test('it circles the build one way with only its own button on screen, and a click places nothing', async ({
+    studio,
+  }) => {
+    // The build stands in a corner of the plate: the camera goes round it, not round the plate.
+    const corner = build('Corner', [piece('a', 'b24', -14, 0, -12, COLOR.coral)]);
+    await studio.open({ project: corner });
+    const before = await studio.diag(),
+      { angle, distance, height } = stand(before);
+    await studio.click('view');
+    await studio.click('turntable');
+    const d = await turning(studio);
+    expect(ids(d)).toEqual(['turntable']);
+    const zone = d.zones[0];
+    expect([zone.w, zone.h]).toEqual([168, 48]);
+    const now = stand(d);
+    expect(now.target).toEqual([-12, expect.closeTo(0.6, 3), -11]);
+    expect(now.distance).toBeCloseTo(distance, 1);
+    expect(now.height).toBeCloseTo(height, 1);
+    expect(Math.abs(now.angle - angle), 'it starts from where the camera was').toBeLessThan(0.6);
+
+    const steps = await turns(studio);
+    const way = Math.sign(steps[0]);
+    for (const step of steps) expect(step * way).toBeGreaterThan(0);
+
+    const { width, height: tall } = studio.viewport();
+    await studio.page.mouse.click(width / 2 + 90, tall / 2 + 60);
+    await studio.page.mouse.click(width / 2 + 90, tall / 2 + 60, { button: 'right' });
+    await studio.page.keyboard.press('r');
+    await studio.page.keyboard.press('ControlOrMeta+Z');
+    const after = await studio.diag();
+    expect(after.project).toEqual(corner);
+    expect([after.wheel, after.view.turntable, after.history]).toEqual([null, true, { undo: 0, redo: 0 }]);
+
+    await studio.press('Escape');
+    await stopped(studio);
+    const rest = await studio.diag();
+    expect(rest.view.panel, 'the panel comes back').toBe(true);
+    expect(ids(rest)).toContain('viewpanel:close');
+    expect(stand(rest).target, 'the view stays where it stopped').toEqual(now.target);
+  });
+
+  // Each way to start it with each way to stop it, on its own and over Steps.
+  for (const over of [false, true])
+    for (const start of ['a click', 'Tab and Enter', 'the command']) {
+      // Steps has the panel's place, so only the command starts it there.
+      if (over && start !== 'the command') continue;
+      test(`started with ${start}${over ? ' over Steps' : ''}, every way to stop it does`, async ({ studio }) => {
+        await studio.open({ project: PAIR });
+        if (over) await studio.click('steps:open');
+        else await studio.click('view');
+        const had = await studio.diag();
+        for (const stop of ['Escape', 'Space', 'Enter', 'Tab and Enter', 'the button', 'Ctrl+K']) {
+          if (start === 'a click') await studio.click('turntable');
+          else if (start === 'the command') await command(studio, 'Turntable');
+          else {
+            // The focus goes with what had it, so every round starts from the first control.
+            await tab(studio, 'turntable');
+            await studio.press('Enter');
+          }
+          const d = await turning(studio);
+          expect(ids(d)).toEqual(['turntable']);
+          expect(d.focus).toBeNull();
+          if (stop === 'the button') await studio.click('turntable');
+          else if (stop === 'Tab and Enter') {
+            await studio.press('Tab');
+            expect((await studio.diag()).focus).toBe('turntable');
+            await studio.press('Enter');
+          } else if (stop === 'Ctrl+K') {
+            await studio.press('ControlOrMeta+K');
+            await expect(paletteInput(studio.page)).toBeFocused();
+            await studio.page.keyboard.press('Escape');
+          } else await studio.press(stop);
+          await stopped(studio);
+          const back = await studio.diag();
+          expect(ids(back), `after ${stop}`).toEqual(ids(had));
+          expect([back.steps, back.focus, back.project], `after ${stop}`).toEqual([had.steps, null, had.project]);
+        }
+      });
+    }
+
+  test('the outline, the handles and the piece in hand go while it runs, and the selection comes back', async ({
+    studio,
+  }) => {
+    const drawn = () =>
+      studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return { outline: world.outline.visible, ghost: world.ghost.visible };
+      });
+    await studio.open({ project: PAIR });
+    await studio.click('tool:transform');
+    await clickPiece(studio, 'a');
+    await studio.until((d) => d.gizmo.length, 'the handles');
+    expect((await drawn()).outline).toBe(true);
+    await command(studio, 'Turntable');
+    let d = await turning(studio);
+    expect([d.gizmo, d.sel]).toEqual([[], ['a']]);
+    expect(await drawn()).toEqual({ outline: false, ghost: false });
+    await studio.press('Escape');
+    await stopped(studio);
+    d = await studio.diag();
+    expect(d.gizmo).not.toEqual([]);
+    expect((await drawn()).outline).toBe(true);
+    expect(d.project).toEqual(PAIR);
+
+    await studio.press('v');
+    await clickPiece(studio, 'a');
+    await studio.until((now) => now.wheel, 'the wheel');
+    await studio.press('m');
+    await studio.until((now) => now.carry?.mode === 'move', 'the piece in hand');
+    await command(studio, 'Turntable');
+    d = await turning(studio);
+    expect([d.carry, d.wheel, d.project.bricks.length]).toEqual([null, null, 2]);
+    expect(await drawn()).toEqual({ outline: false, ghost: false });
+  });
+
+  test('another command stops it first and then does what it does', async ({ studio }) => {
+    await studio.open({ project: PAIR });
+    await command(studio, 'Turntable');
+    await turning(studio);
+    await command(studio, 'Front view');
+    await expectCamera(studio, FRONT);
+    expect((await studio.diag()).view.turntable).toBe(false);
+  });
+
+  test('a drag turns the view by hand, and the circling goes on after it', async ({ studio }) => {
+    await studio.open({ project: PAIR });
+    await command(studio, 'Turntable');
+    await turning(studio);
+    const { height: before } = stand(await studio.diag()),
+      { mouse } = studio.page;
+    await mouse.move(700, 400);
+    await mouse.down({ button: 'right' });
+    await mouse.move(700, 340, { steps: 5 });
+    await mouse.up({ button: 'right' });
+    await studio.until((d) => Math.abs(stand(d).height - before) > 1, 'the view to tilt');
+    // Damping lets the tilt run out.
+    await studio.frames(90);
+    const steps = await turns(studio, 3);
+    for (const step of steps) expect(step * Math.sign(steps[0])).toBeGreaterThan(0);
+    expect((await studio.diag()).wheel).toBeNull();
+  });
+
+  test('a wheel or a dialog that comes up by itself ends it', async ({ studio }) => {
+    await studio.open({ project: PAIR });
+    await studio.press('v');
+    await studio.click('view');
+    await tab(studio, 'turntable');
+    // A press held on a piece opens its wheel after a moment, and the turntable starts within that moment.
+    const { x, y } = await studio.screen(-3, 3, 1);
+    await studio.page.mouse.move(x, y);
+    await studio.page.mouse.down();
+    await studio.page.keyboard.press('Enter');
+    const d = await studio.until((now) => now.wheel, 'the wheel');
+    expect(d.view.turntable).toBe(false);
+    await studio.page.mouse.up();
+    await studio.press('Escape');
+
+    // The file is chosen before the turntable starts, and what was in it is said once it has been read.
+    const chooser = studio.page.waitForEvent('filechooser');
+    await command(studio, 'Open a file…');
+    const file = await chooser;
+    await command(studio, 'Turntable');
+    await turning(studio);
+    await file.setFiles({ name: 'broken.ldr', mimeType: 'text/plain', buffer: Buffer.from('1 nothing') });
+    const after = await studio.until((now) => now.modal === 'report' || !now.view.turntable, 'the report');
+    expect(after.view.turntable).toBe(false);
+    expect(ids(after)).not.toContain('turntable');
+  });
+
+  test('a key held down starts it once', async ({ studio }) => {
+    await studio.open({ project: PAIR });
+    await studio.click('view');
+    await tab(studio, 'turntable');
+    await studio.page.keyboard.down('Enter');
+    await studio.frames(2);
+    for (let i = 0; i < 3; i++) await studio.page.keyboard.down('Enter');
+    await studio.page.keyboard.up('Enter');
+    await studio.frames(4);
+    expect((await studio.diag()).view.turntable).toBe(true);
+  });
+});
+
+for (const [renderer, name] of [
+  ['webgl', 'WebGL 2'],
+  ['webgpu', 'WebGPU'],
+])
+  test(`on ${name} the turntable draws no shadow map and sends no piece, with X-ray on as well`, async ({
+    studio,
+    page,
+  }) => {
+    await watchUploads(page);
+    await openOn(studio, renderer, { project: wall(65) });
+    await studio.press('t');
+    await studio.press('f');
+    await quiet(studio);
+    for (const xray of [false, true]) {
+      if (xray) {
+        await studio.press('x');
+        await quiet(studio);
+      }
+      await command(studio, 'Turntable');
+      await turning(studio);
+      await studio.frames(5);
+      if (!xray) await countMaps(studio);
+      await takeMaps(studio);
+      await takeUploads(page);
+      await studio.frames(40);
+      const { maps, frames } = await takeMaps(studio);
+      expect(frames, 'frames drawn').toBeGreaterThan(5);
+      expect(maps, 'maps drawn').toBe(0);
+      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes').toBe(0);
+      await studio.press('Escape');
+      await stopped(studio);
+    }
+  });
