@@ -193,7 +193,28 @@ test('unknown fields survive a round trip and unknown versions are refused', () 
   assert.equal(out.bricks[0].decal, 'x');
   m.update('a', { x: 2 });
   assert.equal(m.serialize().bricks[0].decal, 'x');
-  assert.throws(() => validateProject({ ...raw, version: 3 }));
+  assert.throws(() => validateProject({ ...raw, version: 99 }));
+});
+test('a file of version 3 opens, and 0, 4 and 99 are refused', () => {
+  const raw = { format: 'bricklab', name: 'Three', bricks: [{ id: 'a', ...at('b11', 0, 0, 0) }] };
+  for (const version of [1, 2, 3]) assert.equal(validateProject({ ...raw, version }).bricks.length, 1);
+  for (const version of [0, 4, 99, '3', undefined])
+    assert.throws(() => validateProject({ ...raw, version }), /^Error: This is not a supported Bricklab project$/);
+});
+test('version 3 refuses a half stud and a finish that cannot be read, and versions 1 and 2 carry them', () => {
+  const raw = (version, more) => ({
+    ...{ format: 'bricklab', version, name: 'Later' },
+    bricks: [{ id: 'a', ...at('b11', 0, 0, 0), ...more }],
+  });
+  for (const more of [{ dx: 10 }, { dz: 10 }, { dx: 0 }, { dz: 'x' }, { finish: 'glitter' }, { finish: null }]) {
+    assert.throws(() => validateProject(raw(3, more)), /^Error: Invalid brick$/, JSON.stringify(more));
+    for (const version of [1, 2]) {
+      const m = new Model();
+      m.replace(raw(version, more));
+      assert.deepEqual(m.serialize().bricks, raw(version, more).bricks);
+    }
+  }
+  assert.equal(validateProject(raw(3, { finish: 'metallic', decal: 'x' })).bricks[0].decal, 'x');
 });
 test('broken assembly references are refused on import', () => {
   const base = { format: 'bricklab', version: 2, name: 'x' };

@@ -507,7 +507,7 @@ function invent(r, view, mode, own = null) {
         if (doc.bricks.length > 1) doc.bricks[0].id = doc.bricks[1].id;
         return doc;
       },
-      () => ({ ...doc, version: 3 }),
+      () => ({ ...doc, version: 99 }),
       () => ({ ...doc, format: 'lego' }),
       () => ({ ...doc, bricks: 'none' }),
       () => ({ ...doc, assemblies: 'none' }),

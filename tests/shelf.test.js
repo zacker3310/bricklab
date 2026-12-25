@@ -183,7 +183,7 @@ test('a file is named after its build, and has a name where nothing of the build
 });
 
 test('a build of a later version is known for one', () => {
-  assert.equal(isNewer({ version: 3 }), true);
+  assert.equal(isNewer({ version: 99 }), true);
   assert.equal(isNewer({ version: 2 }), false);
   for (const doc of [null, {}, { version: 'x' }]) assert.equal(isNewer(doc), false);
 });

@@ -11,7 +11,7 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// Four differences from the copies are meant. raised.js says the first, which is how many pieces a build holds, and half
+// Five differences from the copies are meant. raised.js says the first, which is how many pieces a build holds, and half
 // of the fourth.
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
 const copies = await raised(
@@ -85,10 +85,12 @@ function worldConnectors(b) {
       out.push({ type: 'tube', pos: [x, a.y, z], dir: 'y-', dof: 0, confidence: 'nominal' });
   return out;
 }
+// WHAT CAD-33 CHANGED, the fifth. The studio opens files of version 3 as well, which hold parts that came later.
 export const oracle = {
   ...copies,
   model: {
     ...copies.model,
+    FILE_VERSIONS: [1, 2, 3],
     bounds(b) {
       const a = copies.model.bounds(b);
       return { ...a, X: 2 * a.x, Z: 2 * a.z, X2: 2 * a.x2, Z2: 2 * a.z2, s: SHAPES.get(b.part)[b.r] };

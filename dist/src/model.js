@@ -1571,7 +1571,10 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2];
+export const FILE_VERSIONS = [1, 2, 3];
+// Whether a file of version 3 may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
+// not be honoured, and neither would a finish nobody knows. In versions 1 and 2 they are fields that nobody reads.
+const legible = (b) => !('dx' in b) && !('dz' in b) && (!('finish' in b) || finishOf(b));
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||
@@ -1592,6 +1595,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
     const b = deepFrozen({ ...raw });
+    if (data.version >= 3 && !legible(b)) throw Error('Invalid brick');
     // Where the piece may lie at all comes first: only then are there cells to look its neighbours up in.
     const err = rules.fits(b, null, []) || rules.fits(b, null, neighbours(b, index));
     // What a fall left pressed was saved so, and has to open. Check says where it is.
