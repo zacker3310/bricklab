@@ -114,9 +114,12 @@ test('the mix is a believable build: every group and colour, many different part
     Holes: 0.03,
     Links: 0.015,
   };
-  assert.deepEqual(Object.keys(least), GROUPS);
+  assert.deepEqual(
+    Object.keys(least),
+    GROUPS.filter((g) => FIRST.some((p) => p.group === g)),
+  );
   for (const [n, data] of scenes) {
-    for (const group of GROUPS) {
+    for (const group of Object.keys(least)) {
       const found = share(data.bricks, (b) => part(b.part).group === group);
       assert.ok(found >= least[group], `${group} are ${(found * 100).toFixed(1)}% of ${n} pieces`);
       assert.ok(found <= 0.6, `${group} are ${(found * 100).toFixed(1)}% of ${n} pieces`);

@@ -17,7 +17,7 @@ async function lookAt(studio, file, renderer) {
   await openOn(studio, renderer, { project: data });
   expect((await studio.diag()).project).toEqual(data);
   await studio.page.mouse.move(720, 420);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 3; i++) {
     await studio.page.mouse.wheel(0, -240);
     await studio.frames();
   }

@@ -74,7 +74,7 @@ test('every name the catalog looks up outside itself is one of the language, or 
     for (const [w, h] of [...SIZES, [280, 480], [480, 280]])
       catalog.sheetLayout({ ...held(w, h), tabs: 13, pieces, colours: 24 });
   }
-  assert.equal(catalog.searchParts('2x4').length, 4);
+  assert.equal(catalog.searchParts('2x4').length, 6);
   for (const store of [storeWith(), storeWith('{'), storeWith(null, () => true), undefined])
     session(new catalog.Shelf(store, PIECES, HEXES));
   const allowed = 'PARTS fullName undefined Array Boolean JSON Map Math Number Object Set'.split(' ');
@@ -885,8 +885,8 @@ test('a piece is found by its size, both ways round and however it is typed', ()
         if (!size.includes('X')) assert.ok(partWords(p).includes(size), `the words of ${fullName(p)} have "${size}"`);
       }
   // A size written as one word finds the pieces of that size and no others.
-  assert.deepEqual(found('2x4'), ['b24', 'p24', 't24', 's24']);
-  assert.deepEqual(found('4x2'), ['b24', 'p24', 't24', 's24']);
+  assert.deepEqual(found('2x4'), ['b24', 'p24', 't24', 's24', 'wr24', 'wl24']);
+  assert.deepEqual(found('4x2'), ['b24', 'p24', 't24', 's24', 'wr24', 'wl24']);
   assert.deepEqual(found('3×1'), ['b13', 'p13', 's13']);
   for (const size of ['1x1', '1x2', '6x2', '4x4', '8x1']) {
     const [a, b] = size.split('x').map(Number);

@@ -322,6 +322,24 @@ function corners() {
   return saved(m);
 }
 
+// A plane with a wing of each size on either side of its body, and the three cut corners with a post beyond one cut.
+function wedges() {
+  const m = workshop('Small wing');
+  put(m, 'body-01', 'b24', 0, 0, 0, 0, colour.stone);
+  put(m, 'body-02', 'b24', -4, 0, 0, 0, colour.stone);
+  put(m, 'body-03', 'b23', 4, 0, 0, 0, colour.stone);
+  put(m, 'body-04', 'b23', -7, 0, 0, 0, colour.stone);
+  put(m, 'wing-01', 'wr24', 0, 3, 0, 0, colour.coral);
+  put(m, 'wing-02', 'wl24', -4, 3, 0, 0, colour.azure);
+  put(m, 'wing-03', 'wr23', 4, 3, 0, 0, colour.azure);
+  put(m, 'wing-04', 'wl23', -7, 3, 0, 0, colour.coral);
+  put(m, 'cut-01', 'wc22', 0, 0, 4, 0, colour.leaf);
+  put(m, 'cut-02', 'wc33', -5, 0, 4, 0, colour.lilac);
+  put(m, 'cut-03', 'wc44', 4, 0, 3, 0, colour.sunflower);
+  put(m, 'post-01', 'b11', 7, 0, 6, 0, colour.ink);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -337,6 +355,7 @@ const files = {
   'instructions-v1.bricklab': opens(ordered()),
   'strange-values-v1.bricklab': opens(strange()),
   'corners-v3.bricklab': opens(corners()),
+  'wedges-v3.bricklab': opens(wedges()),
   ...refused(),
   'starters.json': starters,
 };

@@ -71,6 +71,13 @@ export const LDRAW_PARTS = [
   { part: 'h12o', file: '32000.dat', q: 0, cx: 0, cz: 0, old: ['602.dat'] },
   { part: 'cb22', file: '2357.dat', q: 3, cx: 10, cz: 10, old: [] },
   { part: 'cp22', file: '2420.dat', q: 3, cx: 10, cz: 10, old: [] },
+  { part: 'wr23', file: '43722a.dat', q: 3, cx: 0, cz: 0, old: ['43722.dat'] },
+  { part: 'wl23', file: '43723a.dat', q: 1, cx: 0, cz: 0, old: ['43723.dat'] },
+  { part: 'wr24', file: '41769a.dat', q: 3, cx: 0, cz: 0, old: ['41769.dat'] },
+  { part: 'wl24', file: '41770a.dat', q: 1, cx: 0, cz: 0, old: ['41770.dat'] },
+  { part: 'wc22', file: '26601.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'wc33', file: '2450.dat', q: 0, cx: 0, cz: 0, old: [] },
+  { part: 'wc44', file: '30503.dat', q: 0, cx: 0, cz: 0, old: [] },
 ];
 // The official colours by code, each with the screen value the library's colour configuration gives it (the revision of
 // 2026-12-14). The values move from one revision to the next and the codes stay, so a code is what gets written.

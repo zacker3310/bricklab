@@ -33,6 +33,13 @@ export const FIELDS = [
 // by their version. `parts` is the family.
 export const LATER = [
   { file: 'corners-v3.bricklab', version: 3, name: 'Round the corner', pieces: 9, parts: ['cb22', 'cp22'] },
+  {
+    file: 'wedges-v3.bricklab',
+    version: 3,
+    name: 'Small wing',
+    pieces: 12,
+    parts: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
+  },
 ];
 
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.

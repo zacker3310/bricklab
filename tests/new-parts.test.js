@@ -169,3 +169,63 @@ test('a click in the notch of a corner offers the notch, and one on its top the 
   assert.deepEqual(aim({ x: 1, y: 1.5 * UNIT, z: 1.5 }, slant), { x: 1, y: 0, z: 1, r: 0 }, 'on the wall inside');
   assert.deepEqual(aim({ x: 0.5, y: 3 * UNIT, z: 0.5 }, slant), { x: 0, y: 3, z: 0, r: 0 });
 });
+
+// ---- Wedge plates
+
+test('a wing is held by its full row, and what stands on its cut cells only rests', () => {
+  assert.equal(fullName(part('wr23')), 'Wedge plate 2 × 3, right');
+  for (const id of ['wr23', 'wl23', 'wr24', 'wl24']) {
+    const { w } = part(id),
+      wing = at(id, 0, 3, 0, 0, 'wing'),
+      under = at(w === 4 ? 'b24' : 'b23', 0, 0, 0, 0, 'under');
+    assert.equal(fits(wing, under), null);
+    assert.deepEqual(held(wing, under), { under: w }, id);
+    for (let x = 0; x < w; x++) {
+      const cut = at('b11', x, 4, 0),
+        full = at('b11', x, 4, 1);
+      assert.equal(fits(cut, wing, under), null);
+      assert.deepEqual([held(cut, wing), held(full, wing)], [{}, { wing: 1 }], `${id}, ${x}`);
+      assert.equal([...contacts(cut, columns([cut, wing])).below][0].id, 'wing', 'it rests');
+    }
+    // The known limit: two of them do not go together along the cut, though their plastic would.
+    for (const other of [id, part(id).mirror])
+      for (let x = -w; x <= w; x++) assert.equal(fits(at(other, x, 3, -1, 2), wing), Math.abs(x) < w ? OCCUPIED : null);
+  }
+});
+test('a cut corner is free beyond its cut, and taken along it', () => {
+  const plan = { wc22: ['..', '.#'], wc33: ['...', '..#', '.# '], wc44: ['....', '...#', '..# ', '.#  '] };
+  for (const [id, rows] of Object.entries(plan)) {
+    const plate = at(id, 0, 1, 0, 0, 'plate'),
+      { w } = part(id);
+    for (let n = 0; n < w * w; n++) {
+      const [x, z] = [n % w, Math.floor(n / w)],
+        kind = rows[z][x] ?? ' ';
+      assert.equal(fits(at('b11', x, 1, z), plate), kind === ' ' ? null : OCCUPIED, `${id}: a brick at ${x}, ${z}`);
+      assert.deepEqual(held(at('b11', x, 2, z), plate), kind === '.' ? { plate: 1 } : {}, `${id}: on ${x}, ${z}`);
+      assert.equal(down(plate, at('b11', x, 9, z, 0, 'b')).b, kind === ' ' ? 0 : 1, `${id}: down at ${x}, ${z}`);
+    }
+  }
+});
+test('a whole wing mirrored is the other wing, piece for piece, and hangs together the same way', () => {
+  const wing = [
+    at('p24', 0, 0, 0),
+    at('wr24', 4, 0, 0),
+    at('wr23', 0, 1, 0, 1),
+    at('b22', 4, 1, 1, 0, 'pod'),
+    at('wc33', 0, 1, 3, 3),
+  ];
+  const grips = (list) => {
+    const index = columns(list);
+    return list.map((b) => [...contacts(b, index).gripBelow].map(([o, n]) => [o.id, n]).sort());
+  };
+  for (const axis of ['x', 'z']) {
+    const m = opened(wing);
+    assert.equal(m.batch({ update: mirrored(m.bricks, axis, { plane: 0 }) }, 'Mirror'), null);
+    assert.deepEqual(grips(m.bricks), grips(wing), axis);
+    assert.deepEqual(
+      m.bricks.map((b) => b.part),
+      wing.map((b) => part(b.part).mirror ?? b.part),
+    );
+    assert.equal(validateProject(m.serialize()).bricks.length, wing.length);
+  }
+});

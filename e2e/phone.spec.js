@@ -97,6 +97,7 @@ const CATALOG = {
   Studs: ['n11o', 'n11a', 'n12o', 'n14o', 'n22a'],
   Holes: ['h11o', 'h11a', 'h12o', 'h14o', 'h22a'],
   Links: ['l11r', 'l11g', 'l12e', 'l12s', 'l14s', 'l22g'],
+  Wedges: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
 };
 const GROUPS = Object.keys(CATALOG);
 const COLORS = Object.values(COLOR);

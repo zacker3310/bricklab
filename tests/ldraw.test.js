@@ -63,6 +63,13 @@ const FILES = [
   ['h12o', '32000.dat', '602.dat'],
   ['cb22', '2357.dat'],
   ['cp22', '2420.dat'],
+  ['wr23', '43722a.dat', '43722.dat'],
+  ['wl23', '43723a.dat', '43723.dat'],
+  ['wr24', '41769a.dat', '41769.dat'],
+  ['wl24', '41770a.dat', '41770.dat'],
+  ['wc22', '26601.dat'],
+  ['wc33', '2450.dat'],
+  ['wc44', '30503.dat'],
 ];
 // The official colours as code and screen value, the solid ones and then all others.
 const SOLIDS = `

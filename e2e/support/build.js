@@ -85,6 +85,15 @@ export const CATALOG = {
     ['l14s', 'Link 1 × 4, side by side', 4, 1],
     ['l22g', 'Link 2 × 2, in a grid', 2, 2],
   ],
+  Wedges: [
+    ['wr23', 'Wedge plate 2 × 3, right', 3, 2],
+    ['wl23', 'Wedge plate 2 × 3, left', 3, 2],
+    ['wr24', 'Wedge plate 2 × 4, right', 4, 2],
+    ['wl24', 'Wedge plate 2 × 4, left', 4, 2],
+    ['wc22', 'Wedge plate 2 × 2, cut corner', 2, 2],
+    ['wc33', 'Wedge plate 3 × 3, cut corner', 3, 3],
+    ['wc44', 'Wedge plate 4 × 4, cut corner', 4, 4],
+  ],
 };
 
 // Twelve corners on the plate, far enough apart for the largest pieces (8 studs long, 6 deep) not to touch. They run
