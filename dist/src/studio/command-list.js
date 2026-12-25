@@ -29,6 +29,8 @@ export function defineCommands() {
     ['xf:position', 'Set position…', '', 'move type exact coordinates x y z'],
     ['xf:group', 'Group selection', shortcut('G'), 'assembly'],
     ['xf:ungroup', 'Ungroup', shortcut('G', { shift: true }), 'assembly'],
+    ['xf:lock', 'Lock selection', '', 'protect finished'],
+    ['xf:unlock', 'Unlock selection', '', 'locked free'],
     ['xf:delete', 'Delete selection', 'Del', 'remove'],
     ['xf:hide', 'Hide selection'],
     ['xf:isolate', 'Isolate selection', '', 'hide others'],

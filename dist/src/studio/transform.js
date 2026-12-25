@@ -1,6 +1,6 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
-import { COPY_LOCKED } from '../model.js';
+import { COPY_LOCKED, lockedIds } from '../model.js';
 import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { connectedTo } from '../connect.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
@@ -186,6 +186,20 @@ export function transformAction(how) {
     const list = need();
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
       toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
+  } else if (verb === 'lock' || verb === 'unlock') {
+    const list = need(),
+      locked = verb === 'lock',
+      ids = lockedIds(model),
+      asked = list?.filter((o) => ids.has(o.id) !== locked);
+    if (!list) return;
+    if (!asked.length) toast(`${locked ? 'Everything' : 'Nothing'} in the selection is locked`);
+    else if (
+      edit(
+        { update: asked.map((o) => ({ id: o.id, patch: { locked } })) },
+        `${locked ? 'Lock' : 'Unlock'} ${plural(asked.length)}`,
+      )
+    )
+      toast(`${plural(asked.length)} ${verb}ed`);
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
     if (!err) setSel(state.sel);

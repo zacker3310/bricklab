@@ -91,7 +91,15 @@ export function placeAim() {
   const err =
     c?.mode === 'move'
       ? model.update(c.id, { x: a.x, y: a.y, z: a.z, r: a.r })
-      : model.add({ part: a.part, color: a.color, r: a.r, x: a.x, y: a.y, z: a.z });
+      : model.add({
+          part: a.part,
+          color: a.color,
+          ...(c?.finish && { finish: c.finish }),
+          r: a.r,
+          x: a.x,
+          y: a.y,
+          z: a.z,
+        });
   if (err) {
     toast(err);
     return;
