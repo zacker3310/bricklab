@@ -222,6 +222,7 @@ export function bindKeyboard() {
       r: 'rotate',
       f: 'home',
       h: 'help',
+      x: 'xray',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {

@@ -28,6 +28,11 @@ const verbs = {
     saveViewPrefs();
     toast(`Lighting: ${LIGHTS[state.view.light].name}`);
   },
+  xray() {
+    state.view.xray = !state.view.xray;
+    world.xray(state.view.xray);
+    toast(state.view.xray ? 'X-ray on' : 'X-ray off');
+  },
 };
 // Opens the panel in front of whatever has its place, and answers whether it is open. Steps keeps its own.
 function openViewPanel() {

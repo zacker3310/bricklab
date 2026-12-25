@@ -18,6 +18,7 @@ export const VIEW_BUTTONS = [
     (s) => LIGHTS[s.view.light].name,
     { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next` },
   ],
+  ['xray', 'X-ray', { lit: (s) => s.view.xray }],
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];
 // Whether the panel is on screen: it was opened, and nothing that takes its place is.

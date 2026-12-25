@@ -48,6 +48,7 @@ export function defineCommands() {
     ['view:left', 'Left view'],
     ['view:right', 'Right view'],
     ['view', 'View panel', '', 'camera look'],
+    ['xray', 'Toggle X-ray', 'X', 'see through'],
     ['light', 'Lighting', '', 'lights sun daylight evening'],
     ['grid', 'Toggle grid'],
     ['projects', 'My builds', '', 'open starter'],

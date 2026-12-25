@@ -6,6 +6,8 @@ import { PARTS, dims, UNIT, topStuds } from './model.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { namedView, LIGHTS } from './view.js';
+// How much of a piece X-ray leaves.
+const XRAY = 0.35;
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -183,6 +185,11 @@ export class Workshop {
     // The meshes that have not been drawn yet.
     this.fresh = new Set();
     this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
+    // Every material that pieces are drawn in, with what X-ray changes about it as it is at rest.
+    this.brickMaterials = [this.material].map((material) => {
+      const { transparent, opacity, depthWrite } = material;
+      return { material, rest: { transparent, opacity, depthWrite } };
+    });
     for (const p of PARTS) {
       this.geometries.set(p.id, this.geometry(p));
       this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
@@ -593,6 +600,18 @@ export class Workshop {
     this.fill.color.set(preset.fill);
     this.fill.intensity = preset.fillPower;
     this.recast();
+    this.dirty = true;
+  }
+  // Draws the pieces see-through, or as they are. They cast the shadows they always did, so the sun's map stands.
+  xray(on) {
+    for (const { material, rest } of this.brickMaterials) {
+      Object.assign(
+        material,
+        rest,
+        on && { transparent: true, opacity: Math.min(rest.opacity, XRAY), depthWrite: false },
+      );
+      material.needsUpdate = true;
+    }
     this.dirty = true;
   }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the

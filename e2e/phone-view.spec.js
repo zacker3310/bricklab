@@ -20,6 +20,10 @@ test('a tap on View opens the panel, its views land, and Done closes it', async 
   await cameraAt(studio, [-51, 16, 0], 'the left view');
   await studio.tap('light:next');
   expect((await studio.diag()).view.light).toBe('daylight');
+  await studio.tap('xray');
+  expect((await studio.diag()).view.xray).toBe(true);
+  await studio.tap('xray');
+  expect((await studio.diag()).view.xray).toBe(false);
   await studio.tap('viewpanel:close');
   const closed = await view(studio);
   expect(ids(closed)).toEqual(ids(before));

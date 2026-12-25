@@ -10,6 +10,11 @@ import { openOn } from './support/pick.js';
 
 const PAIR = build('Pair', [piece('a', 'b22', -4, 0, 0, COLOR.coral), piece('b', 'b22', 4, 0, 0, COLOR.azure)]);
 const NAMED = ['home', 'topview', 'view:front', 'view:back', 'view:left', 'view:right'];
+// A snow brick with a coral one behind it, seen from the front.
+const SCREENED = build('Screened', [
+  piece('snow', 'b22', 0, 0, 4, COLOR.snow),
+  piece('coral', 'b22', 0, 0, 2, COLOR.coral),
+]);
 const ids = (d) => d.zones.map((zone) => zone.id);
 
 // Runs a command by its whole name.
@@ -278,5 +283,134 @@ for (const [renderer, name] of [
         await expectAsForced(studio, light);
       }
     });
+
+    test('X-ray shows what is behind a piece, a click still picks the piece in front, and off is as before', async ({
+      studio,
+    }) => {
+      await openOn(studio, renderer, { project: SCREENED });
+      await studio.press('v');
+      await studio.press('f');
+      await studio.click('view');
+      await studio.click('view:front');
+      await quiet(studio);
+      const at = await studio.screen(1, 2.4, 6),
+        colour = async () => {
+          await studio.pointerAway();
+          await quiet(studio);
+          return (await screenColours(studio.page, [at]))[0];
+        };
+      const solid = await colour();
+      expect(solid[0] - solid[1], 'the snow face is not red').toBeLessThan(20);
+      await studio.click('xray');
+      expect((await studio.diag()).view.xray).toBe(true);
+      expect((await studio.diag()).toast).toBe('X-ray on');
+      const through = await colour();
+      // The coral moves this face 10 levels toward red. The plate, if that was all behind it, moves it 17 toward green.
+      expect(through[0] - through[1], 'the coral shows through').toBeGreaterThan(solid[0] - solid[1] + 5);
+      await studio.page.mouse.click(at.x, at.y);
+      const { wheel } = await studio.until((d) => d.wheel, 'the wheel');
+      expect(wheel.id).toBe('snow');
+      await studio.press('Escape');
+      await studio.press('x');
+      const d = await studio.diag();
+      expect([d.view.xray, d.toast]).toEqual([false, 'X-ray off']);
+      expect(apart(await colour(), solid), 'levels from the solid picture').toBeLessThanOrEqual(1);
+      expect(d.project).toEqual(SCREENED);
+      expect(d.history).toEqual({ undo: 0, redo: 0 });
+    });
+
+    test('X-ray sends no piece, turning in it sends none, and an edit in it sends the piece it made', async ({
+      studio,
+      page,
+    }) => {
+      await watchUploads(page);
+      await openOn(studio, renderer, { project: wall(65) });
+      // The first map a studio draws is drawn once more, in the next frame that moves the camera. That is not X-ray's.
+      await studio.press('t');
+      await quiet(studio);
+      await countMaps(studio);
+      await takeMaps(studio);
+      await takeUploads(page);
+      await studio.press('x');
+      await quiet(studio);
+      expect((await studio.diag()).view.xray).toBe(true);
+      const on = await takeUploads(page);
+      expect(total(on, 'vertex'), 'vertex bytes for X-ray on').toBe(0);
+      // No new buffer for a part either: 65 pieces have a matrix and a colour each, and what is made is for the toast.
+      expect(total(on, 'made'), 'bytes of new vertex buffers for X-ray on').toBeLessThan(65 * 76);
+      expect((await takeMaps(studio)).maps, 'X-ray casts the shadows it cast').toBe(0);
+      await studio.press('f');
+      await quiet(studio);
+      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes for a turn of the view').toBe(0);
+      await place(studio, 2, 0, 9);
+      await studio.pointerAway();
+      await quiet(studio);
+      const edit = total(await takeUploads(page), 'vertex');
+      expect(edit).toBeGreaterThan(0);
+      expect(edit, 'vertex bytes for one piece').toBeLessThan(4096);
+      await studio.press('x');
+      await quiet(studio);
+      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes for X-ray off').toBe(0);
+    });
+
+    test('an edit and X in one breath both arrive, and every frame has the shadows it should', async ({ studio }) => {
+      await openOn(studio, renderer, { project: SCREENED });
+      await studio.press('t');
+      await quiet(studio);
+      await holdToForced(studio);
+      await studio.press('w');
+      await studio.press('ControlOrMeta+A');
+      expect((await studio.diag()).sel).toHaveLength(2);
+      const press = (keys) =>
+        studio.page.evaluate((list) => {
+          for (const init of list) window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+        }, keys);
+      await press([{ key: 'ArrowRight' }, { key: 'x' }]);
+      await studio.until((d) => d.view.xray, 'X-ray');
+      await expectAsForced(studio, 'a move and X-ray on');
+      await press([{ key: 'ArrowRight' }, { key: 'x' }]);
+      await studio.until((d) => !d.view.xray, 'X-ray off');
+      await expectAsForced(studio, 'a move and X-ray off');
+      const { project } = await studio.diag();
+      expect(project.bricks.map((b) => b.x)).toEqual([2, 2]);
+      // What is on screen is what a studio opened with that build shows.
+      await studio.press('Escape');
+      await studio.press('b');
+      await studio.pointerAway();
+      await quiet(studio);
+      const spots = [await studio.screen(3, 3, 5), await studio.screen(3, 3, 3), await studio.screen(0.6, 0, 5)],
+        here = await screenColours(studio.page, spots);
+      await openOn(studio, renderer, { project });
+      await studio.press('t');
+      await studio.pointerAway();
+      await quiet(studio);
+      const fresh = await screenColours(studio.page, spots);
+      here.forEach((colour, i) => expect(apart(colour, fresh[i]), `spot ${i}`).toBeLessThanOrEqual(1));
+    });
   });
 }
+
+test('X with the wheel open still deletes, and the command turns X-ray on over Steps', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('v');
+  await clickPiece(studio, 'a');
+  await studio.until((d) => d.wheel, 'the wheel');
+  await studio.press('x');
+  let d = await studio.diag();
+  expect([d.pieces, d.view.xray]).toEqual([1, false]);
+  await studio.click('steps:open');
+  await command(studio, 'Toggle X-ray');
+  d = await studio.diag();
+  expect(d.view.xray).toBe(true);
+  expect(d.steps).not.toBeNull();
+});
+
+test('X-ray stays through opening another build and is gone after a reload', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('x');
+  await command(studio, 'New build');
+  await studio.until((d) => d.pieces === 0, 'the empty plate');
+  expect((await studio.diag()).view.xray).toBe(true);
+  await studio.reload();
+  expect((await studio.diag()).view.xray).toBe(false);
+});
