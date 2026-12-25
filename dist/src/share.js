@@ -10,6 +10,13 @@
 //   ids      15 bytes for each uuid id (its hex digits without the fixed "4" and the variant digit), then two bits each
 //            for the variant digits, four to a byte, low bits first
 //
+// A build with a locked piece, a piece with a finish or an order of the steps that names its pieces has a text that
+// starts with "b2.", and its body is of a third kind. A studio that knows only "b1." says that such a link needs a
+// newer one. Every other build has the text it always had.
+//
+//            2  as 1, with a tenth column: 1 for a locked piece, and 2 more for a transparent one or 4 for a metallic one.
+//               In the head, the "ids" of a step and what its note points "at" name pieces by their place in the list.
+//
 // Why this shape. A piece is about 110 characters of project file, and a third of that is its id: 122 random bits,
 // which no compressor can make smaller. So the ids stay outside the compressed block at their true size, 15 bytes and
 // two bits each, where as hex inside it they would cost more than twice that. That is the floor for a link: 20.3
@@ -41,8 +48,12 @@ export class ShareError extends Error {
 }
 
 const PREFIX = 'b1.',
+  PREFIX_2 = 'b2.',
   PLAIN = 0,
-  PACKED = 1;
+  PACKED = 1,
+  EXTENDED = 2,
+  // What the tenth column says of a finish, doubled. The order is the format's.
+  FINISHES = [undefined, 'transparent', 'metallic'];
 // The most a link may hold, counted as a project file: far more than fits in an address, and little enough that a link
 // made to do harm does none. A body may not decompress into more, and a packed build may not unfold into more than the
 // plain form could have carried.
@@ -63,6 +74,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 const damaged = (what, cause) =>
   new ShareError('malformed', `This link is damaged and cannot be opened: ${what}.`, { cause });
+const tooNew = () =>
+  new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.');
 const tooLarge = () =>
   new ShareError('too-large', 'The build in this link is larger than a link may hold, so it was not opened.');
 const notALink = () => new ShareError('malformed', 'This is not a Bricklab share link.');
@@ -94,7 +107,7 @@ const LETTERS = Uint8Array.from(ALPHABET, (letter) => letter.charCodeAt(0)),
   SIXES = new Int8Array(128).fill(-1);
 LETTERS.forEach((code, six) => (SIXES[code] = six));
 
-function toText(bytes) {
+function toText(bytes, prefix) {
   const out = new Uint8Array(Math.ceil((bytes.length * 4) / 3));
   let o = 0;
   for (let i = 0; i < bytes.length; i += 3) {
@@ -106,7 +119,7 @@ function toText(bytes) {
     if (i + 1 < bytes.length) out[o++] = LETTERS[((b & 15) << 2) | (c >> 6)];
     if (i + 2 < bytes.length) out[o++] = LETTERS[c & 63];
   }
-  return PREFIX + new TextDecoder().decode(out);
+  return prefix + new TextDecoder().decode(out);
 }
 function fromText(text) {
   const length = text.length - PREFIX.length;
@@ -269,7 +282,7 @@ function parsed(bytes, depthLimit) {
 
 // --- Writing a link ---
 
-// The text for a build: "b1." and what stands for the build. The same doc gives the same text every time. Rejects
+// The text for a build: "b1." or "b2." and what stands for the build. The same doc gives the same text every time. Rejects
 // with ShareError: 'malformed' for something that is not a build, 'too-large' for a build that no link of any length
 // could bring back, 'unsupported' where the browser cannot compress.
 export async function encodeShare(doc) {
@@ -298,7 +311,7 @@ export async function encodeShare(doc) {
   const frame = joined([length, deflated, ids, [0, 0, 0, 0]]),
     end = frame.length - 4;
   new DataView(frame.buffer).setUint32(end, crc32(frame, end), true);
-  return toText(frame);
+  return toText(frame, body[0] === EXTENDED ? PREFIX_2 : PREFIX);
 }
 
 // A list of the distinct values seen so far, and the place of each in it. A new value goes on the end.
@@ -316,7 +329,7 @@ function distinct() {
     },
   };
 }
-// Whether the packed form has a place for everything this piece holds: exactly the fields the studio writes, whole
+// Whether a packed form has a place for everything this piece holds: exactly the fields the studio writes, whole
 // numbers in range, and nothing else.
 function packs(brick) {
   if (!isObject(brick)) return false;
@@ -325,6 +338,14 @@ function packs(brick) {
   for (const key of ['assembly', 'feature']) {
     if (!Object.hasOwn(brick, key)) continue;
     if (typeof brick[key] !== 'string') return false;
+    fields++;
+  }
+  if (Object.hasOwn(brick, 'locked')) {
+    if (brick.locked !== true) return false;
+    fields++;
+  }
+  if (Object.hasOwn(brick, 'finish')) {
+    if (!FINISHES.includes(brick.finish)) return false;
     fields++;
   }
   return (
@@ -348,14 +369,32 @@ function uuidBytes(uuids) {
   });
   return out;
 }
-// The packed body and the ids section for a build, or null when the packed form has no place for something in it.
-// `doc` is the encoder's own copy, and its pattern sources are rewritten in place.
+const looks = (brick) => (brick.locked ? 1 : 0) + 2 * FINISHES.indexOf(brick.finish);
+// Every place in a doc where its order of the steps names a piece: a list or a record, and the key in it.
+function* namesIn(top) {
+  const steps = top.instructions?.steps;
+  if (!Array.isArray(steps)) return;
+  for (const step of steps) {
+    if (!isObject(step)) continue;
+    if (Array.isArray(step.ids)) for (const key of step.ids.keys()) yield [step.ids, key];
+    if (Object.hasOwn(step, 'at')) yield [step, 'at'];
+  }
+}
+// The packed body and the ids section for a build, or null when neither packed form has a place for something in it.
+// `doc` is the encoder's own copy, and its pattern sources and the pieces its steps name are rewritten in place.
 function pack(doc) {
   const { bricks, ...top } = doc,
     features = Array.isArray(top.features) ? top.features : [],
     // A source that is a number already would be read back as a place.
     numbered = (feature) => Array.isArray(feature?.sources) && feature.sources.some((s) => typeof s === 'number');
   if (!bricks.every(packs) || features.some(numbered)) return null;
+  const names = [...namesIn(top)],
+    known = new Set(bricks.map((b) => b.id)),
+    // As with a source, a number here would be read back as a place.
+    numbers = names.some(([list, key]) => typeof list[key] === 'number'),
+    dressed = bricks.some(looks);
+  if (dressed && numbers) return null;
+  const extended = dressed || (!numbers && names.some(([list, key]) => known.has(list[key])));
   const parts = distinct(),
     colors = distinct(),
     groups = distinct(),
@@ -363,7 +402,7 @@ function pack(doc) {
     texts = [],
     uuids = [],
     copies = [],
-    columns = Array.from({ length: 9 }, () => []),
+    columns = Array.from({ length: extended ? 10 : 9 }, () => []),
     firstWithId = new Map();
   bricks.forEach((brick, i) => {
     const { id, feature } = brick,
@@ -388,13 +427,15 @@ function pack(doc) {
       brick.assembly === undefined ? 0 : groups.place(brick.assembly) + 1,
       feature === undefined ? 0 : patterns.place(feature) + 1,
     ];
+    if (extended) row.push(looks(brick));
     row.forEach((value, k) => pushVarint(columns[k], value));
   });
   for (const feature of features)
     if (Array.isArray(feature?.sources)) feature.sources = feature.sources.map((s) => firstWithId.get(s) ?? s);
+  if (extended) for (const [list, key] of names) list[key] = firstWithId.get(list[key]) ?? list[key];
   const at = Object.keys(doc).indexOf('bricks'),
     head = utf8.encode(JSON.stringify([top, at, parts.list, colors.list, groups.list, patterns.list, texts])),
-    start = [PACKED],
+    start = [extended ? EXTENDED : PACKED],
     count = [];
   pushVarint(start, head.length);
   pushVarint(count, bricks.length);
@@ -416,11 +457,10 @@ export async function decodeShare(text) {
 }
 async function decode(text) {
   if (typeof text !== 'string') throw notALink();
-  if (!text.startsWith(PREFIX)) {
+  const second = text.startsWith(PREFIX_2);
+  if (!second && !text.startsWith(PREFIX)) {
     const version = /^b(\d{1,9})\./.exec(text);
-    if (version && Number(version[1]) > 1)
-      throw new ShareError('malformed', 'This link was made by a newer version of Bricklab. Update to open it.');
-    throw notALink();
+    throw version && Number(version[1]) > 2 ? tooNew() : notALink();
   }
   if (text.length > TEXT_LIMIT) throw tooLarge();
   const frame = fromText(text),
@@ -433,7 +473,9 @@ async function decode(text) {
   if (length > end - cursor.at) throw damaged('it is shorter than it says');
   const ids = frame.subarray(cursor.at + length, end),
     body = await inflate(frame.subarray(cursor.at, cursor.at + length));
-  if (body[0] === PACKED) return unpack(body, ids);
+  // Under "b2." this version writes one form. Another one there is a later version's.
+  if (second && body[0] !== EXTENDED) throw tooNew();
+  if (body[0] === PACKED || second) return unpack(body, ids);
   if (body[0] !== PLAIN) throw damaged('it is in a form this version does not know');
   if (ids.length) throw damaged('it has ids it has no use for');
   const doc = parsed(body.subarray(1), DEPTH_LIMIT);
@@ -442,7 +484,8 @@ async function decode(text) {
 }
 
 function unpack(body, ids) {
-  const cursor = { bytes: body, at: 1, end: body.length },
+  const extended = body[0] === EXTENDED,
+    cursor = { bytes: body, at: 1, end: body.length },
     headLength = varint(cursor);
   if (headLength > cursor.end - cursor.at) throw damaged('it is shorter than it says');
   // The head is a list around the doc, so it may go one level deeper than a doc.
@@ -457,8 +500,8 @@ function unpack(body, ids) {
   if (![parts, colors, groups, patterns, texts].every(isTextList)) throw damaged('one of its lists is not a list');
 
   const n = varint(cursor);
-  // Each piece takes nine bytes at least, one in every column.
-  if (n * 9 > cursor.end - cursor.at) throw damaged('it has fewer pieces than it says');
+  // Each piece takes a byte at least in every column.
+  if (n * (extended ? 10 : 9) > cursor.end - cursor.at) throw damaged('it has fewer pieces than it says');
   const kind = column(cursor, n, 2),
     part = column(cursor, n, parts.length - 1),
     color = column(cursor, n, colors.length - 1),
@@ -467,7 +510,8 @@ function unpack(body, ids) {
     y = column(cursor, n, NUMBER_LIMIT),
     z = column(cursor, n, NUMBER_LIMIT, true),
     group = column(cursor, n, groups.length),
-    pattern = column(cursor, n, patterns.length);
+    pattern = column(cursor, n, patterns.length),
+    look = extended ? column(cursor, n, 2 * FINISHES.length - 1) : new Int32Array(n);
   // Which uuid, text id or copy each piece takes: they are stored in the order the pieces come.
   const slot = new Int32Array(n),
     used = [0, 0, 0];
@@ -487,6 +531,10 @@ function unpack(body, ids) {
     for (const s of sources)
       if (typeof s === 'number' && !(Number.isInteger(s) && s >= 0 && s < n))
         throw damaged('a pattern names a source that is no piece');
+  const names = extended ? [...namesIn(top)].filter(([list, key]) => typeof list[key] === 'number') : [];
+  for (const [list, key] of names)
+    if (!(Number.isInteger(list[key]) && list[key] >= 0 && list[key] < n))
+      throw damaged('a step names a piece that is not there');
 
   // How large the build would be as a project file, worked out before any of it is built: a short link can name one
   // long part three thousand times.
@@ -509,7 +557,11 @@ function unpack(body, ids) {
     bytes += digits(x[i]) + digits(y[i]) + digits(z[i]) + digits(r[i]);
     if (group[i]) bytes += 12 + groupBytes[group[i] - 1];
     if (pattern[i]) bytes += 11 + patternBytes[pattern[i] - 1];
+    // ,"finish": and its value, and ,"locked":true
+    if (look[i] > 1) bytes += 12 + FINISHES[look[i] >> 1].length;
+    if (look[i] & 1) bytes += 14;
   }
+  for (const [list, key] of names) bytes += idBytes(list[key]) - digits(list[key]);
   for (const sources of sourceLists)
     for (const s of sources) if (typeof s === 'number') bytes += idBytes(s) - digits(s);
   if (bytes + 1 > BYTE_LIMIT) throw tooLarge();
@@ -532,11 +584,14 @@ function unpack(body, ids) {
     const brick = { id: idOf(i), part: parts[part[i]], x: x[i], y: y[i], z: z[i], r: r[i], color: colors[color[i]] };
     if (group[i]) brick.assembly = groups[group[i] - 1];
     if (pattern[i]) brick.feature = patterns[pattern[i] - 1];
+    if (look[i] > 1) brick.finish = FINISHES[look[i] >> 1];
+    if (look[i] & 1) brick.locked = true;
     return brick;
   });
   for (const feature of features)
     if (Array.isArray(feature?.sources))
       feature.sources = feature.sources.map((s) => (typeof s === 'number' ? bricks[s].id : s));
+  for (const [list, key] of names) list[key] = bricks[list[key]].id;
   fields.splice(at, 0, ['bricks', bricks]);
   // Object.fromEntries makes a field called __proto__ a field like any other.
   return Object.fromEntries(fields);
