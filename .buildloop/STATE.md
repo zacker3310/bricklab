@@ -125,6 +125,8 @@ latest text); each landing branch takes this file from it when its pull request 
 - **cad-18a's behaviour review:** sound with Web Locks. `cad-17-spec.md` gains amendments 15 to 18 (forget limited to the
   trash, no promise of room on a full device, reopen a closed database, no throwing away without Web Locks). Its other
   reviewer is still at work; amendment 15 is a change to `library.js` to make when that lane ends.
+- **PR #10 merged and live** (`e3c053b`, 0.12.6, 21:15), production smoke passed. **PR #11: cad-12, 0.12.7**, CI running.
+  After it: cad-14 (`8d3419b`), then cad-10 when its fixer is done, then lane C.
 - cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
   date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
   answers has no watchdog (documented, accepted).

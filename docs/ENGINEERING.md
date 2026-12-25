@@ -14,6 +14,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
 | Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
+| Background check | `dist/src/checker.js`, `check-worker.js` | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used |
 | Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
 | Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
 | Studio | `dist/src/main.js`, `dist/src/studio/*.js` | The entry, which starts the studio one step per line, and what it starts: input, the dispatcher, the tools, saving, files, panels, WebMCP, diagnostics. One module per concern, and only `stage.js` holds state that more than one module writes |
@@ -164,7 +165,7 @@ review asked for.
 | Snap solve | 1 to 2 ms |
 | Connection graph | 18 ms |
 | Diagnostics | 31 ms |
-| Add a piece, gravity off and on | 0.65 and 6 ms in 0.12.0; 0.13 and 0.06 ms since 0.12.5 (`tools/bench-model.mjs`) |
+| Add a piece, gravity off and on | 0.65 and 6 ms in 0.12.0; 0.13 and 0.06 ms since 0.12.6 (`tools/bench-model.mjs`) |
 | Instruction steps | 103 ms in 0.12.0; 4 to 8 times less since 0.12.4 (`node tools/bench-steps.mjs`) |
 
 ## Known limitations
@@ -178,7 +179,9 @@ review asked for.
 - `scene.sync()` rewrites every instance on every edit and drag step. Fine at 2,000; it is the first thing to fix before raising the cap.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.
-- Diagnostics rerun in full half a second after an edit, not incrementally.
+- Diagnostics rerun in full half a second after an edit, not incrementally. They run in a worker, except at start and
+  when Check or Parts is opened. A worker that never answers is not noticed: the count on Check then stays as it was
+  until Check or Parts is opened.
 - Group turn or mirror of a selection that includes pattern copies changes the source only; copies regenerate by their step.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Instruction edits don't exist yet, so steps are always regenerated.

@@ -2,6 +2,7 @@
 // pointed at a piece that is gone (the selection, the piece in hand, an aimed ghost, instruction playback) is dropped.
 // Leaving the page saves at once.
 import { diagnose } from '../check.js';
+import { createChecker } from '../checker.js';
 import { model, settings, state, hud } from './stage.js';
 import { saveSettings, autosave } from './persist.js';
 import { toast } from './feedback.js';
@@ -34,14 +35,35 @@ export function watchModel() {
     state.measure = state.measure.filter(live);
     showSelection();
     clearTimeout(checkTimer);
-    checkTimer = setTimeout(runCheck, 500);
+    checkTimer = setTimeout(checkSoon, 500);
     hud.dirty = true;
   });
 }
 let checkTimer;
+// How the findings in state were worked out, 'worker' or 'inline', and the revision of the build they describe. It has
+// no value until the entry's first runCheck(). Diagnostics reports it.
+export let lastCheck;
+// After an edit the build is checked in a worker, so that checking a large build does not hold up a frame. The worker
+// is made when the first edit asks for it. Where it cannot be used the checker runs the check here instead.
+const checker = createChecker({
+  spawn: () => new Worker(new URL('../check-worker.js', import.meta.url), { type: 'module' }),
+  check: (doc) => diagnose(doc.bricks, doc),
+  deliver(findings, revision, mode) {
+    state.findings = findings;
+    lastCheck = { mode, revision };
+    hud.dirty = true;
+  },
+  gaveUp: (reason) => console.warn('[Bricklab] Builds are checked on the page from now on', reason),
+});
+// Asks for the build to be checked in the background. The findings reach state when the worker answers, unless the
+// build has been asked about again by then.
+function checkSoon() {
+  checker.request(model, model.revision);
+}
+// Checks the build here and now, so the findings are in state when it returns. The first frame and the Check and Parts
+// buttons count on that.
 export function runCheck() {
-  state.findings = diagnose(model.bricks, model);
-  hud.dirty = true;
+  checker.now(model, model.revision);
 }
 export function saveOnLeave() {
   window.addEventListener('pagehide', () => {
