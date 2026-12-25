@@ -12,6 +12,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Connections | `dist/src/connect.js` | Typed connectors, connection graph, grip components |
 | Placement | `dist/src/snap.js` | Ranked, explained placement search |
 | Parametrics | `dist/src/params.js` | Expression parser, parameter resolution, pattern copies |
+| Library | `dist/src/library.js`, `library-idb.js`, `share.js` | Named projects, versions and trash over IndexedDB, and builds as text for a link. Nothing in the studio uses them yet |
 | Engineering | `dist/src/check.js`, `bom.js`, `steps.js` | Diagnostics, parts list, instruction order |
 | Rendering | `dist/src/scene.js` | Instanced drawing, picking, gizmo and overlays. Holds no document state |
 | Interface | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js` | Layout, 3D-drawn UI, wheel, HTML inputs and palette |
