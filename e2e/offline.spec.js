@@ -15,6 +15,7 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, shape, COLOR } from './support/studio.js';
+import { fragment } from './support/links.js';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES = {
@@ -172,6 +173,20 @@ test('opens the Concorde from My builds with no network', async ({ studio, conte
   expect(d.undoLabel).toBe('Open project');
   const asked = `${pathOf(studio, CONCORDE)} ${REFUSED}`;
   await expect.poll(() => refused, 'what the service worker was refused').toContain(asked);
+});
+
+test('opens a link somebody sent with no network, and takes it out of the address', async ({
+  studio,
+  context,
+  page,
+}) => {
+  await firstVisit(studio);
+  const fort = { ...concorde, name: 'Fort', bricks: concorde.bricks.slice(0, 40) };
+  await page.goto(`.${SCRIPT}`);
+  await reopenOffline(studio, context, `./?renderer=webgl${await fragment(fort)}`);
+  const { project } = await studio.until((d) => d.project.name === 'Fort', 'the link to open');
+  expect(project).toEqual(fort);
+  expect(new URL(page.url()).hash).toBe('');
 });
 
 test('answers for a file from its copy when the address carries a query string and there is no network', async ({

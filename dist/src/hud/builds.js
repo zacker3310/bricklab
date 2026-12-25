@@ -7,6 +7,7 @@ import { displayName, libraryLayout, reasonText, whenText, dayText } from '../sh
 import { C, plural } from './theme.js';
 import { clip, evenLines } from './primitives.js';
 import { oneVersion, versionsList } from './versions.js';
+import { shareView } from './sharing.js';
 
 const PLATE = 'plate',
   // A brick as dark as a card would not be seen on it.
@@ -76,6 +77,7 @@ export function buildsDialog(hud) {
   if (view === 'build') return onePage(hud);
   if (view === 'versions') return versionsList(hud);
   if (view === 'version') return oneVersion(hud);
+  if (view === 'share') return shareView(hud);
   if (view === 'notice') return notice(hud);
   if (tab === 'new') return starts(hud);
   grid(hud, tab === 'trash');
@@ -225,6 +227,7 @@ function onePage(hud) {
       ['rename', 'Rename'],
       reachable && (!onPlate || project) && ['versions', 'Versions'],
       reachable && (!onPlate || project) && ['duplicate', 'Duplicate'],
+      ['share', 'Share'],
       ['file', 'Download file'],
       reachable && (!onPlate || project) && ['delete', 'Delete'],
     ].filter(Boolean),
@@ -261,9 +264,9 @@ function onePage(hud) {
   );
 }
 function notice(hud) {
-  const { text, buttons } = hud.s.library.notice,
+  const { text, buttons, title } = hud.s.library.notice,
     at = libraryLayout(hud, { kind: 'notice', buttons: buttons.length });
-  frame(hud, at);
+  frame(hud, at, title);
   put(hud, text, at.info, { size: 16, color: C.text, top: true });
   buttons.forEach(([id, label], i) => press(hud, id, label, at.buttons[i], { active: i === buttons.length - 1 }));
 }

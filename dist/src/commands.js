@@ -73,8 +73,9 @@ export function inlineInput(rect, value, commit) {
   input.focus();
   input.select();
 }
-// A small form. Resolves with {name:string} or null if cancelled; `check` returns an error to show and keep it open.
-export function askFields(title, fields, check = () => null) {
+// A small form. Resolves with {name:string} or null if cancelled; `check` returns an error to show and keep it open. `done`
+// is what its yellow button says.
+export function askFields(title, fields, check = () => null, done = 'Apply') {
   return new Promise((resolve) => {
     const inputs = fields.map((f) => {
         const input =
@@ -102,7 +103,7 @@ export function askFields(title, fields, check = () => null) {
           'div',
           { className: 'bl-actions' },
           el('button', { type: 'button', value: 'cancel', textContent: 'Cancel' }),
-          el('button', { type: 'submit', className: 'bl-primary', textContent: 'Apply' }),
+          el('button', { type: 'submit', className: 'bl-primary', textContent: done }),
         ),
       ),
       dialog = el('dialog', { className: 'bl-dialog' }, form);
