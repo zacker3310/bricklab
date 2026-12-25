@@ -85,3 +85,23 @@ So X-ray costs a fifth of the frames on WebGL 2 at the limit. Nothing can be hid
 - The studio offline: the new files are not in `dist/sw.js` yet.
 - A device scale of 2 in the frame rates above.
 - Printed steps with X-ray on. By the code they come out see-through, as on screen.
+
+## The review
+
+A fresh reader found eight things. All are mended, with `e2e/view-press.spec.js`: ten of its eleven tests failed before.
+
+- A press begun during the turntable or Steps placed a brick when it was let go after them. (In Steps older than this change.)
+- Holding X made the whole build flash. It answers once.
+- X-ray was slow, 53 frames a second in a full build on WebGL 2 and now 59, and lost black pieces before the dark background.
+- Printed steps came out see-through with X-ray on.
+- Measure gave no distance, and Move no controls, while the View panel stood in their place.
+- Evening cut off the shadows of tall builds.
+- The second press of a double one on Stop hit the control that came up under it.
+- The turntable drifted when it was started during a glide.
+
+Of sixteen mistakes the reader planted the tests caught two. The new tests are written for the rest, but the sixteen were not
+planted again.
+
+Known: X-ray of a full build on a screen of double density, 37 frames a second on WebGPU and 30 on WebGL 2 (60 and 34 solid).
+Workshop, as always, loses part of the shadow of what is taller than 24 plates at a corner of the plate. At 568 x 264 the panel
+covers the lower edge of the Top view button.

@@ -32,6 +32,26 @@ test('on the desktop both panels can be open, and Esc closes one at a time', asy
   await studio.until((now) => !has(now, 'tree:close'), 'the hierarchy panel to close');
 });
 
+test('a loop drawn with the View panel open has the inspector take its place', async ({ studio, page }) => {
+  await studio.open({ project });
+  await studio.press('j');
+  await studio.click('view');
+  const at = await studio.screen(-3, 3, 1),
+    round = [
+      [-70, -60],
+      [70, -60],
+      [70, 60],
+      [-70, 60],
+      [-70, -60],
+    ].map(([x, y]) => [at.x + x, at.y + y]);
+  await page.mouse.move(...round[0]);
+  await page.mouse.down();
+  for (const point of round.slice(1)) await page.mouse.move(...point, { steps: 5 });
+  await page.mouse.up();
+  const d = await studio.until((now) => has(now, 'xf:delete'), 'the inspector');
+  expect(has(d, 'viewpanel:close')).toBe(false);
+});
+
 for (const [key, name] of [
   ['j', 'the lasso'],
   ['n', 'the turning point'],

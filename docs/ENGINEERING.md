@@ -230,7 +230,10 @@ review asked for.
   one question for the modes in which a press does nothing.
 - A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
   what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
-- X-ray of a full build runs at about 48 frames a second on WebGL 2 and 60 on WebGPU.
+- In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
+  Apple M4 at 1440 x 900 a full build turns at 59 to 60 frames a second in it. On a screen of double density that is 37 on
+  WebGPU and 30 on WebGL 2, where the solid build has 60 and 34.
+- A press that began while the build was only there to be looked at (`look` in `pointer.js`) does nothing when it ends.
 - Printed steps draw shadows wrongly: pieces added after the first step cast none.
 - With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
   the build rest. Printing a full build holds the page for about 20 s.

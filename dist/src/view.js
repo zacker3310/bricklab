@@ -14,7 +14,8 @@ const TARGET = [0, 2.2, 0],
 export const namedView = (name) => ({ position: VIEWS.get(name) ?? VIEWS.get('iso'), target: TARGET });
 
 // The lights, in the order the View panel goes through them. `sky` and `ground` light everything from above and below with
-// the strength `hemi`, the sun stands at `sunAt` and casts the shadows, and `fill` comes from the other side. Workshop is
+// the strength `hemi`, the sun stands at `sunAt` and casts the shadows, `shade` is how
+// far above and below the middle of the plate it draws them, and `fill` comes from the other side. Workshop is
 // the light a new studio has.
 export const LIGHTS = {
   workshop: {
@@ -25,6 +26,7 @@ export const LIGHTS = {
     sun: '#fff0d4',
     sunPower: 4,
     sunAt: [-20, 40, 20],
+    shade: [24, -24],
     fill: '#92d8ff',
     fillPower: 1.3,
   },
@@ -36,6 +38,7 @@ export const LIGHTS = {
     sun: '#ffffff',
     sunPower: 4.6,
     sunAt: [14, 46, 18],
+    shade: [24, -24],
     fill: '#cfe6ff',
     fillPower: 0.9,
   },
@@ -47,6 +50,7 @@ export const LIGHTS = {
     sun: '#ffc48c',
     sunPower: 4.4,
     sunAt: [-34, 16, 10],
+    shade: [44, -10],
     fill: '#8fa6e8',
     fillPower: 1.5,
   },
@@ -58,6 +62,7 @@ export const LIGHTS = {
     sun: '#ffffff',
     sunPower: 1.2,
     sunAt: [-20, 40, 20],
+    shade: [24, -24],
     fill: '#ffffff',
     fillPower: 0.6,
   },

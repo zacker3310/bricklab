@@ -10,7 +10,7 @@ import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
-import { lookOnly } from './view-actions.js';
+import { closeViewPanel, lookOnly } from './view-actions.js';
 import { pressArmed } from './edit-actions.js';
 import { chosen } from './spots.js';
 
@@ -115,6 +115,8 @@ export function clickWorld(x, y, touch = false, mods = {}) {
     // A piece is measured against another one, so a second click on the first changes nothing.
     if (id && !(state.measure.length === 1 && state.measure[0] === id)) {
       state.measure = state.measure.length >= 2 ? [id] : [...state.measure, id];
+      // The distance is shown where the View panel stands, and so is what the Move tool can do with a selection.
+      if (state.measure.length === 2) closeViewPanel();
       showSelection();
     }
     return;
@@ -136,6 +138,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
         );
       } else addSel(group);
     } else setSel(group);
+    if (state.sel.length) closeViewPanel();
     return;
   }
   if (touch && (state.carry || state.tool === 'build')) {
