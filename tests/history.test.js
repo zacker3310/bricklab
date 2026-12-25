@@ -340,3 +340,19 @@ test('a walk past an opening hands the listeners the build that was left, as und
   assert.equal(left[2].bricks.length, 0);
   assert.equal(left[2].name, 'Untitled build');
 });
+test('after a walk nothing has just fallen, whatever the last edit let fall', () => {
+  const m = new Model({ gravity: true });
+  m.replace({
+    format: 'bricklab',
+    version: 1,
+    name: 'Fall',
+    bricks: [
+      { ...at('b24', 0, 0, 0), id: 'low' },
+      { ...at('b24', 0, 3, 0), id: 'high' },
+    ],
+  });
+  m.remove('low');
+  assert.equal(m.fallen, 1);
+  assert.equal(m.go(-1), -1);
+  assert.equal(m.fallen, 0);
+});
