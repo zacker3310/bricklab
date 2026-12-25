@@ -9,10 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lib from '../dist/src/model.js';
-import { Model as Earlier } from './oracle/model.js';
+import * as earlier from './oracle/model.js';
 import { REFUSED, VALID, dataOf, textOf } from './fixtures/index.js';
 
-const { COLORS, LIMIT, Model, starter, validateProject } = lib;
+const { COLORS, LIMIT, Model, starter, validateProject } = lib,
+  { Model: Earlier } = earlier;
 const HEX = COLORS.map((c) => c[1]);
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: HEX[0], ...more });
 const document = (name, bricks, more = {}) => ({ format: 'bricklab', version: 1, name, bricks, ...more });
@@ -35,6 +36,15 @@ const EVERYTHING = {
   tag: 'mine',
 };
 const SMALL = document('Small', [{ id: 's', ...at('b24', 0, 0, 0) }]);
+// As many small plates as asked for, side by side in layers.
+const full = (name, color, count = LIMIT) =>
+  document(
+    name,
+    Array.from({ length: count }, (_, i) => ({
+      id: name + i,
+      ...at('p11', (i % 32) - 16, Math.floor(i / 1024), (Math.floor(i / 32) % 32) - 16, { color }),
+    })),
+  );
 
 // How a value reads, key order and hidden values included.
 const text = (value) =>
@@ -312,6 +322,7 @@ test('replace with one argument does what it did in 0.12.0, and leaves the build
   const told = (m) => [
     text(m.serialize()),
     [m.gravity, m.undoLabel, m.redoLabel, m.past.length, m.future.length, m.revision, m.fallen, m.dissolved],
+    m.lastAdded,
   ];
   for (const gravity of [false, true])
     for (const { file: first } of VALID)
@@ -320,6 +331,7 @@ test('replace with one argument does what it did in 0.12.0, and leaves the build
           own = pair[1].build,
           what = `${second} after ${first}, gravity ${gravity}`;
         for (const step of [
+          (m) => void (m.lastAdded = ['placed last']),
           (m) => void m.replace(dataOf(first)),
           (m) => void m.replace(dataOf(second)),
           (m) => m.undo(),
@@ -335,9 +347,32 @@ test('replace with one argument does what it did in 0.12.0, and leaves the build
       }
 });
 
+test('names that a file leaves out or makes too long, and an edit without a label, read as they did in 0.12.0', () => {
+  const pair = [new Earlier(), new Model()];
+  for (const length of [undefined, 59, 60, 61]) {
+    const name = length && 'n'.repeat(length),
+      { bricks, assemblies, features, ...rest } = EVERYTHING,
+      data = {
+        ...rest,
+        name,
+        bricks,
+        assemblies: assemblies.map((o) => ({ ...o, name })),
+        features: features.map((o) => ({ ...o, name })),
+      };
+    for (const m of pair) m.replace(data);
+    assert.equal(text(pair[1].serialize()), text(pair[0].serialize()), `names of ${length}`);
+    for (const m of pair) m.transaction(() => (m.name = 'Edited'));
+    assert.equal(pair[1].undoLabel, pair[0].undoLabel);
+  }
+  assert.equal(pair[1].undoLabel, 'Edit');
+});
+
 test('replace says whether anything changed: not for the document that is there, but for the same one as another build', () => {
+  // A caller may have put a value in a field that a file holds as text. It is the same document all the same.
+  const when = new Date(0),
+    dated = document('Dated', [{ ...SMALL.bricks[0], when }], { when, none: NaN });
   for (const gravity of [false, true])
-    for (const data of [EVERYTHING, SMALL, ...VALID.map(({ file }) => dataOf(file)), starter('blank')]) {
+    for (const data of [EVERYTHING, SMALL, dated, ...VALID.map(({ file }) => dataOf(file)), starter('blank')]) {
       const m = new Model({ gravity }),
         mine = {},
         ear = listen(m);
@@ -387,6 +422,7 @@ function refuses(data, gravity, what, why) {
     want = opened(data, gravity).error;
   assert.ok(want, `${what} is refused`);
   if (why) assert.equal(want.message, why, what);
+  assert.throws(() => earlier.validateProject(data, { gravity }), { name: want.name, message: want.message }, what);
   for (const options of [[], [{ label: 'Theirs' }], [{ label: 'Theirs', build: {} }], [{ build: untouchable() }]]) {
     assert.throws(
       () => m.replace(data, ...options),
@@ -408,7 +444,7 @@ for (const { file, what, why } of REFUSED)
     for (const gravity of [false, true]) refuses(data, gravity, file, why);
   });
 
-test('whatever validateProject throws, replace throws, and nothing has changed', () => {
+test('whatever validateProject throws, as 0.12.0 did, replace throws, and nothing has changed', () => {
   const piece = SMALL.bricks[0],
     trap = (key) =>
       Object.defineProperty({ ...SMALL }, key, {
@@ -426,7 +462,7 @@ test('whatever validateProject throws, replace throws, and nothing has changed',
     'an empty object': {},
     'a snapshot of a build': new Model().snapshot(),
     'no list of pieces': { ...SMALL, bricks: undefined },
-    'one piece over the limit': { ...SMALL, bricks: Array(LIMIT + 1).fill(piece) },
+    'one piece over the limit': full('Over', HEX[0], LIMIT + 1),
     'a piece that is null': { ...SMALL, bricks: [null] },
     'an unknown part': { ...SMALL, bricks: [{ ...piece, part: 'zzz' }] },
     'a sound piece and then a broken one': { ...SMALL, bricks: [piece, { ...piece, id: 't', y: 1.5 }] },
@@ -618,19 +654,32 @@ test('a build that was left reads as it did whatever is edited afterwards', () =
       kept.push([heard(ear, m, was, what), was]);
       check(what);
     };
-    // A piece, a group and a parameter that a caller put in the lists itself and can still write to.
-    const loose = { id: 'loose', ...at('b11', -10, 0, -10), assembly: 'own' },
-      group = { id: 'own', name: 'Own' },
-      parameter = { name: 'k', expr: '1' };
+    // A piece, a group, a parameter and a pattern that a caller put in the lists itself and can still write to, as well
+    // as the lists inside them, a piece that only the list inside can be written to, and a field of the document that is
+    // the caller's too.
+    const own = () => ({ list: [1, { deep: 'x' }] }),
+      loose = { id: 'loose', ...at('b11', -10, 0, -10), assembly: 'own', own: own() },
+      firm = Object.freeze({ id: 'firm', ...at('b11', -12, 0, -10), own: own() }),
+      group = { id: 'own', name: 'Own', own: own() },
+      parameter = { name: 'k', expr: '1', own: own() },
+      pattern = { id: 'mine', name: 'Mine', sources: ['loose'], count: '1', x: '1', y: '0', z: '0', own: own() },
+      field = own();
     m.replace(EVERYTHING, { build: {} });
-    m.bricks.push(loose);
+    m.bricks.push(loose, firm);
     m.assemblies.push(group);
     m.parameters.push(parameter);
+    m.features.push(pattern);
+    m.extra.field = field;
     ear.take();
     leave(() => m.replace(dataOf('assemblies-v2.bricklab'), { build: {} }), 'opened another');
     loose.x = 9;
     group.name = 'Renamed';
     parameter.expr = '5';
+    pattern.sources.push('nope');
+    for (const { list } of [field, ...[loose, firm, group, parameter, pattern].map((o) => o.own)]) {
+      list.push(2);
+      list[1].deep = 'y';
+    }
     check('the caller wrote to its own');
     // Undo puts the plate back from the very snapshot that was handed over, and every edit works on what it put back.
     leave(() => m.undo(), 'undone');
@@ -661,43 +710,264 @@ test('a build that was left reads as it did whatever is edited afterwards', () =
   });
 });
 
-test('fields this version does not know are written to as an edit or not at all', () => {
-  // Nobody can write to those of a file, as it was opened or once it is back.
+test("what serialize() writes is the caller's own, for a build that was left as for the one on the plate", () => {
+  const m = new Model(),
+    ear = listen(m),
+    write = (doc) => {
+      Object.assign(doc, { name: 'Mine', version: 9, tag: 'mine', later: 1 });
+      doc.bricks[0].x = 9;
+      doc.assemblies[0].name = 'Mine';
+      doc.parameters[0].expr = '9';
+      Object.assign(doc.features[0], { count: '9' }).sources.push('mine');
+      for (const list of [doc.bricks, doc.assemblies, doc.parameters, doc.features]) list.push({ id: 'mine' });
+    };
+  m.replace(EVERYTHING, { build: {} });
+  ear.take();
+  const was = moment(m);
+  write(m.serialize());
+  reads(m, was, 'what was written of the plate is changed');
+  m.replace(SMALL, { build: {} });
+  const left = heard(ear, m, was, 'opened another');
+  write(m.serialize(left));
+  assert.equal(text(m.serialize(left)), was.file);
+  m.undo();
+  reads(m, was, 'undone');
+});
+
+test('the version of a file says what is in it, for a build that was left as for the one on the plate', () => {
+  const [, , c] = EVERYTHING.bricks,
+    { assemblies, parameters, features } = EVERYTHING,
+    pattern = [{ ...features[0], count: '1' }];
+  for (const [what, version, data] of [
+    ['pieces', 1, document('Pieces', [c])],
+    ['a field this version does not know', 1, document('Field', [c], { tag: 'mine' })],
+    ['a group', 2, document('Group', [{ ...c, assembly: 'pair' }], { assemblies })],
+    ['a parameter', 2, document('Parameter', [c], { parameters })],
+    ['a pattern', 2, document('Pattern', [c], { features: pattern })],
+    ['a pattern and a parameter', 2, document('Both', [c], { parameters, features: pattern })],
+    ['everything', 2, EVERYTHING],
+  ]) {
+    const m = new Model(),
+      ear = listen(m);
+    m.replace(data, { build: {} });
+    ear.take();
+    const was = moment(m);
+    assert.equal(m.serialize().version, version, what);
+    m.replace(SMALL, { build: {} });
+    assert.equal(m.serialize(heard(ear, m, was, what)).version, version, `${what}, once it was left`);
+  }
+});
+
+// Whatever happened before, the fields themselves can be written to, as they could in 0.12.0. There the write also went
+// into every step kept for undo, and an edit that did nothing else was no step.
+test('a field this version does not know can be written to as before, and in an edit that is a step', () => {
+  const signed = { ...EVERYTHING, author: 'x' };
+  for (const [what, prepare] of Object.entries({
+    'a new model': () => {},
+    'a file that has some': (m) => m.replace(signed),
+    'a file that has none': (m) => m.replace(SMALL),
+    'a build put in place as the studio does when it starts': (m) => Object.assign(m, validateProject(signed)),
+    'an edit undone': (m) => [m.replace(signed), m.add(at('b11', -9, 0, -9)), m.undo()],
+    'an edit undone and done again': (m) => [m.replace(signed), m.add(at('b11', -9, 0, -9)), m.undo(), m.redo()],
+    'an opening undone': (m) => [m.replace(signed, { build: {} }), m.replace(SMALL, { build: {} }), m.undo()],
+    'an edit that failed': (m) => [m.replace(signed), fails(m)],
+    'a file that was refused': (m) => [m.replace(signed), assert.throws(() => m.replace({ ...SMALL, version: 3 }))],
+  })) {
+    const [m, old] = [new Model(), new Earlier()].map((o) => (prepare(o), (o.extra.author = 'y'), o));
+    assert.equal(m.serialize().author, 'y', what);
+    assert.deepEqual(Object.keys(m.extra), Object.keys(old.extra), what);
+    const ear = listen(m),
+      was = moment(m),
+      steps = m.past.length;
+    assert.throws(
+      () =>
+        m.transaction(() => {
+          m.extra.author = 'never';
+          throw Error('boom');
+        }),
+      /boom/,
+    );
+    reads(m, was, `${what}, and an edit that wrote one and failed`);
+    silent(ear, what);
+    assert.equal(
+      m.transaction(() => (m.extra.author = 'z'), 'Sign'),
+      true,
+      what,
+    );
+    heard(ear, m, null, what);
+    assert.deepEqual([m.past.length, m.undoLabel, m.serialize().author], [steps + 1, 'Sign', 'z'], what);
+    assert.equal(
+      m.transaction(() => delete m.extra.author, 'Unsign'),
+      true,
+      what,
+    );
+    assert.equal('author' in m.serialize(), false, what);
+    m.undo();
+    m.undo();
+    reads(m, was, `${what}, both undone`);
+    m.redo();
+    assert.equal(m.serialize().author, 'z', what);
+  }
+  // Nothing at all in place of the object that holds them is no fields, there and back.
+  for (const nothing of [undefined, null]) {
+    const m = new Model();
+    m.replace(signed);
+    const was = moment(m);
+    assert.equal(
+      m.transaction(() => (m.extra = nothing)),
+      true,
+    );
+    const bare = moment(m);
+    assert.equal('author' in m.serialize(), false);
+    assert.equal(m.add(at('b11', -9, 0, -9)), null);
+    m.undo();
+    reads(m, bare, 'without fields');
+    m.undo();
+    reads(m, was, 'with them again');
+  }
+  // A write from outside any edit reaches no step that is kept, and no build that was left.
   const m = new Model(),
     ear = listen(m);
-  const closed = (what) => {
-    const before = held(m);
-    ear.take();
-    assert.throws(() => m.transaction(() => (m.extra.tag = 'written')), TypeError);
-    assert.throws(() => (m.extra.later = 1), TypeError);
-    reads(m, before, what);
-    assert.deepEqual(held(m).rest, before.rest, what);
-    silent(ear, what);
-  };
-  m.replace(EVERYTHING, { build: {} });
-  closed('opened');
+  m.replace(signed, { build: {} });
+  m.add(at('b11', -9, 0, -9));
+  ear.take();
   const mine = moment(m);
   m.replace(SMALL, { build: {} });
   const left = heard(ear, m, mine, 'opened another');
   m.undo();
-  closed('back again');
+  m.extra.author = 'y';
   assert.equal(text(m.serialize(left)), mine.file);
-  // Where a caller still can, because it put them there itself or there were none, writing to them is a step.
-  for (const own of [undefined, { tag: 'own' }]) {
-    const n = new Model(),
-      heardBy = listen(n);
-    if (own) n.extra = own;
-    const file = text(n.serialize());
-    assert.equal(
-      n.transaction(() => (n.extra.tag = 'written'), 'Tag'),
-      true,
-    );
-    heard(heardBy, n, null, 'a field written to');
-    assert.deepEqual([n.undoLabel, n.serialize().tag], ['Tag', 'written']);
-    assert.equal(n.undo(), true);
-    assert.equal(text(n.serialize()), file);
-    assert.equal(n.redo(), true);
-    assert.equal(n.serialize().tag, 'written');
+  m.undo();
+  assert.equal(m.serialize().author, 'x', 'the step before the write');
+  m.redo();
+  assert.equal(m.serialize().author, 'y', 'the plate as it was when that was undone');
+});
+
+// EVERYTHING with such a field in every kind of thing a document holds, and something inside each. `notes` finds them in
+// a document, in the model and in a snapshot.
+const inner = () => ({ kept: [1, { deep: ['x'] }] });
+const noted = () => {
+  const data = structuredClone(EVERYTHING);
+  for (const o of [data, data.bricks[0], data.assemblies[0], data.parameters[0], data.features[0]]) o.note = inner();
+  return data;
+};
+const notes = (o) => [(o.extra ?? o).note, ...[o.bricks, o.assemblies, o.parameters, o.features].map(([e]) => e.note)];
+const WRITES = {
+  'a value added': (note) => note.kept.push(2),
+  'a value replaced further in': (note) => (note.kept[1].deep[0] = 'y'),
+  'a field added': (note) => (note.more = 1),
+  'a field taken out': (note) => delete note.kept,
+};
+
+test('nobody can write into what a file holds inside a field this version does not know', () => {
+  for (const gravity of [false, true]) {
+    const m = new Model({ gravity }),
+      data = noted();
+    let tried = 0;
+    const closed = (o, how = (write) => write()) => {
+      for (const note of notes(o))
+        for (const [what, write] of Object.entries(WRITES)) {
+          assert.throws(() => how(() => write(note)), TypeError, what);
+          tried++;
+        }
+    };
+    m.replace(data, { build: {} });
+    m.add(at('b11', -9, 0, -9));
+    m.undo();
+    const before = held(m);
+    // What was opened stays the caller's: it can be written to, and the document does not follow.
+    for (const note of notes(data)) for (const write of Object.values(WRITES)) write(note);
+    untouched(m, before, 'the data that was opened is written to');
+    // An edit that tries is refused and changes nothing, and neither does a write from outside, a build that is put in
+    // place as the studio does when it starts, or one that serialize() wrote.
+    closed(m, (write) => m.transaction(write));
+    reads(m, before, 'edits that tried');
+    assert.deepEqual(held(m).rest, before.rest);
+    for (const o of [m, m.serialize(), validateProject(noted(), { gravity })]) closed(o);
+    reads(m, before, 'writes from outside');
+    // Nor can a listener, with the build it is handed or with what serialize() writes of it.
+    m.onChange((left) => left && [left, m.serialize(left)].forEach((o) => closed(o)));
+    const ear = listen(m);
+    m.replace(noted(), { build: {}, label: 'Theirs' });
+    const left = heard(ear, m, before, 'opened another');
+    m.undo();
+    reads(m, before, 'undone');
+    closed(m, (write) => m.transaction(write));
+    assert.equal(text(m.serialize(left)), before.file);
+    assert.equal(tried, 5 * 4 * 9);
+  }
+});
+
+// Only what a caller put in the lists and fields itself can be written to where it is.
+test('an edit that writes into what a caller put there itself is a step like any other', () => {
+  const m = new Model(),
+    ear = listen(m),
+    note = inner(),
+    tint = inner(),
+    put = () =>
+      m.transaction(() => {
+        m.extra.note = note;
+        m.bricks[0] = { ...m.bricks[0], tint };
+      });
+  m.replace(SMALL);
+  assert.equal(put(), true);
+  ear.take();
+  for (const own of [note, tint])
+    for (const [what, write] of Object.entries(WRITES)) {
+      const before = moment(m),
+        steps = m.past.length;
+      assert.equal(
+        m.transaction(() => write(own), 'Write'),
+        true,
+        what,
+      );
+      heard(ear, m, null, what);
+      const after = moment(m);
+      assert.notEqual(after.file, before.file, what);
+      assert.deepEqual([m.past.length, m.undoLabel], [steps + 1, 'Write'], what);
+      m.undo();
+      reads(m, before, `${what}, undone`);
+      m.redo();
+      reads(m, after, `${what}, done again`);
+      ear.take();
+      // After a Redo the plate holds the model's own copies. The caller puts its two there again, which changes nothing.
+      assert.equal(put(), false, what);
+      silent(ear, what);
+      reads(m, after, `${what}, the same put there again`);
+    }
+});
+
+test('what a caller gives to update() and add() stays its own, and the document has a copy', () => {
+  for (const data of [SMALL, EVERYTHING]) {
+    const m = new Model(),
+      tint = inner(),
+      id = data.bricks[0].id;
+    m.replace(data);
+    assert.equal(m.update(id, { tint }), null);
+    assert.equal(m.add({ ...at('b11', -9, 0, -9), tint }), null);
+    const steps = m.past.length;
+    assert.equal(m.update(id, { tint }), null);
+    assert.equal(m.past.length, steps, 'the same given again is no step');
+    const before = held(m);
+    for (const write of Object.values(WRITES)) write(tint);
+    untouched(m, before, 'the caller wrote to its own');
+    for (const b of [m.bricks[0], m.bricks.at(-1)]) {
+      assert.deepEqual(b.tint, inner());
+      for (const write of Object.values(WRITES)) assert.throws(() => m.transaction(() => write(b.tint)), TypeError);
+    }
+    reads(m, before, 'edits that wrote to what the document has');
+    // So does the list of pieces a pattern is made of.
+    const sources = [id];
+    assert.equal(m.addPattern({ sources, count: '1', x: '1', y: '0', z: '0' }), null);
+    const { id: pattern } = m.features.at(-1);
+    for (const change of [{}, { name: 'Changed' }, { sources }]) {
+      assert.equal(m.editPattern(pattern, change), null);
+      const after = held(m);
+      sources.push('mine');
+      assert.throws(() => m.transaction(() => m.features.at(-1).sources.push('mine')), TypeError);
+      reads(m, after, 'the sources written to');
+      sources.pop();
+    }
   }
 });
 
@@ -709,12 +979,14 @@ test('an edit that changes which build is on the plate says so as an opening doe
     m.replace(EVERYTHING, { build: first });
     ear.take();
     const one = moment(m);
+    // Gravity goes on in the same edit, and the build that was left is told of as it was, with gravity off.
     assert.equal(
-      m.transaction(() => Object.assign(m, { build: second, name: 'Fork' }), 'Fork'),
+      m.transaction(() => Object.assign(m, { build: second, name: 'Fork', gravity: true }), 'Fork'),
       true,
     );
     const two = moment(m);
     assert.deepEqual([m.build === second, m.undoLabel, m.past.length], [true, 'Fork', 2]);
+    assert.deepEqual([one.gravity, two.gravity], [false, true]);
     heard(ear, m, one, 'an edit and another build');
     // Another build is a change when it is the only one.
     assert.equal(
@@ -806,6 +1078,27 @@ test('a listener that edits does not change what the next one is told', () => {
   reads(m, three, 'taken back at once');
 });
 
+test('who stops listening while the others are told is not told, and who starts then is, as in 0.12.0', () => {
+  const logs = [Earlier, Model].map((M) => {
+    const m = new M(),
+      log = [];
+    const first = m.onChange(() => {
+      log.push('first');
+      first();
+      second();
+      m.onChange(() => log.push('late'));
+    });
+    const second = m.onChange(() => log.push('second'));
+    m.onChange(() => log.push('third'));
+    m.replace(SMALL, { build: {} });
+    log.push('undone');
+    m.undo();
+    return log;
+  });
+  assert.deepEqual(logs[1], ['first', 'third', 'late', 'undone', 'third', 'late']);
+  assert.deepEqual(logs[0], logs[1]);
+});
+
 test('a listener that throws leaves the opening whole: one step, and Undo takes it back', () => {
   const m = new Model(),
     theirs = {};
@@ -839,6 +1132,10 @@ test('a listener cannot spoil the build that was left, neither for the next one 
       () => (left.parameters.length = 0),
       () => left.features.push({}),
       () => (left.extra.tag = 'spoilt'),
+      // The second time it is SMALL that was left, which has nothing inside such a field.
+      ...(left.name === 'Small'
+        ? []
+        : [() => left.extra.note.kept.push('spoilt'), () => (left.bricks[1].decal.text = 'spoilt')]),
     ]) {
       assert.throws(spoil, TypeError);
       tried++;
@@ -854,7 +1151,7 @@ test('a listener cannot spoil the build that was left, neither for the next one 
   assert.equal(m.undo(), true);
   heard(ear, m, after, 'undone');
   reads(m, before, 'undone');
-  assert.equal(tried, 18);
+  assert.equal(tried, 20);
   // The build that is back on the plate is there to be edited all the same.
   assert.equal(m.add(at('b11', -9, 0, -9)), null);
   assert.equal(m.group(['c', last(m)]), null);
@@ -900,17 +1197,33 @@ test('a document that differs only in fields this version does not know is one s
       reads(m, after, `${what}, done again`);
       heard(ear, m, null, `${what}, done again`);
     }
+  // The very same values in another order, of the document and then of its piece.
+  const turned = (o) => Object.fromEntries(Object.entries(o).reverse()),
+    m = new Model();
+  m.replace(base);
+  const { format, version, name, bricks, ...fields } = m.serialize(),
+    other = { format, version, name, bricks, ...turned(fields) };
+  for (const data of [other, { ...other, bricks: bricks.map(turned) }]) {
+    assert.equal(m.replace(data), true);
+    assert.equal(text(m.serialize()), text(data));
+    assert.equal(m.replace(data), false);
+  }
 });
 
 // JSON.stringify gives up on a list nested this deep, though JSON.parse reads one, so a file can hold it. The two others
-// can only come from a caller.
+// can only come from a caller. Each comes with a look at what the document holds, which cannot be written out as text.
 test('an opening is one whole step, whatever is in fields that cannot be compared as text', () => {
   const loop = {};
   loop.loop = loop;
-  for (const [what, odd] of Object.entries({
-    'nested 100,000 deep': JSON.parse('['.repeat(1e5) + ']'.repeat(1e5)),
-    'a BigInt': 1n,
-    'an object that holds itself': loop,
+  const depth = (list) => {
+    let n = 0;
+    for (; Array.isArray(list) && Object.isFrozen(list); n++) [list] = list;
+    return n;
+  };
+  for (const [what, [odd, arrived]] of Object.entries({
+    'nested 100,000 deep': [JSON.parse('['.repeat(1e5) + ']'.repeat(1e5)), (v) => depth(v) === 1e5],
+    'a BigInt': [1n, (v) => v === 1n],
+    'an object that holds itself': [loop, (v) => v !== loop && v.loop === v],
   }))
     for (const [where, data] of Object.entries({
       'in the document': { ...SMALL, odd },
@@ -927,7 +1240,7 @@ test('an opening is one whole step, whatever is in fields that cannot be compare
         let calls = 0;
         m.onChange(() => calls++);
         assert.equal(m.replace(data, options), true, `${what} ${where}`);
-        assert.equal(where === 'in a piece' ? m.bricks[0].odd : m.extra.odd, odd, `${what} ${where}`);
+        assert.ok(arrived(where === 'in a piece' ? m.bricks[0].odd : m.extra.odd), `${what} ${where}`);
         assert.deepEqual(
           [m.past.length, m.undoLabel, m.revision, calls],
           [2, 'Open project', 2, 1],
@@ -937,12 +1250,21 @@ test('an opening is one whole step, whatever is in fields that cannot be compare
         assert.equal(m.undo(), true);
         reads(m, before, `${what} ${where}, undone`);
         assert.equal(m.redo(), true);
+        // Later edits are told from no edit all the same.
         assert.equal(m.update('s', { color: HEX[5] }), null, `${what} ${where}: an edit after it`);
         assert.equal(calls, 4);
+        assert.equal(m.update('s', { color: HEX[5] }), null, `${what} ${where}: the same edit again`);
+        assert.equal(
+          m.transaction(() => {}),
+          false,
+        );
+        assert.deepEqual([calls, m.past.length], [4, 3], `${what} ${where}: nothing was changed`);
+        // The document on the plate opened once more is the document that is there.
+        assert.equal(m.replace(m.serialize()), false, `${what} ${where}: the document that is there`);
       }
 });
 
-test('an opening interrupted at any read of its document is refused whole or is one whole step', () => {
+test('an opening interrupted at any read of its document is refused whole', () => {
   // Reading the document, however deep, throws once: at the read `left` counts down to.
   let left = Infinity;
   const spend = () => {
@@ -961,12 +1283,11 @@ test('an opening interrupted at any read of its document is refused whole or is 
             return Reflect.ownKeys(o);
           },
         });
-  // The document is read once to check it, and then only its nested fields, to see whether it is the one that is there.
+  // The document is read to the end before anything changes, whether it is the one that is there or another.
   for (const first of [EVERYTHING, { ...EVERYTHING, note: { kept: [3] } }])
     for (const options of [undefined, { build: {} }]) {
-      let refused = 0,
-        whole = 0;
-      for (let n = 0, interrupted = true; interrupted; n++) {
+      let refused = 0;
+      for (let n = 0; ; n++) {
         const m = new Model();
         m.replace(first, { build: {} });
         const before = held(m),
@@ -980,48 +1301,176 @@ test('an opening interrupted at any read of its document is refused whole or is 
         } catch (err) {
           answer = err.message;
         }
-        interrupted = left < 0;
+        const interrupted = left < 0;
         left = Infinity;
-        if (typeof answer === 'string') {
-          assert.equal(answer, 'interrupted');
-          untouched(m, before, what);
-          refused++;
-        } else {
-          assert.equal(text(m.serialize()), text(EVERYTHING), what);
-          if (interrupted) whole++;
+        if (!interrupted) {
+          assert.equal(answer, first !== EVERYTHING || Boolean(options), 'read to the end');
+          assert.equal(text(m.serialize()), text(EVERYTHING));
+          break;
         }
-        assert.deepEqual([calls, m.past.length], answer === true ? [1, 2] : [0, 1], what);
+        assert.equal(answer, 'interrupted', what);
+        untouched(m, before, what);
+        assert.equal(calls, 0, what);
+        refused++;
       }
       assert.ok(refused > 100, `refused ${refused} times`);
-      // Another build is a change whatever the documents say, so there the fields need not be read again.
-      if (!options) assert.ok(whole > 0, 'never interrupted while the two documents were compared');
     }
 });
 
-test('an edit does not read the fields this version does not know, however large they are', () => {
+test('an edit does not look into the fields this version does not know, however much is in them', () => {
   withClock(() => {
-    let read = 0;
-    const note = { toJSON: () => (read++, 'written') };
+    // Somebody who looks at this value, or writes it out as text, asks for its toJSON.
+    let looks = 0;
+    const spy = Object.defineProperty({}, 'toJSON', { enumerable: true, get: () => (looks++, () => 'written') }),
+      note = { list: [1, { spy }] },
+      data = structuredClone(EVERYTHING);
+    // Not in the copy the pattern makes: when the pattern is taken apart its copies have a field fewer than before, and
+    // two pieces with other fields than each other are compared as text, whatever is in them.
+    for (const o of [data, ...data.bricks.slice(0, 3), data.assemblies[0], data.parameters[0], data.features[0]])
+      o.note = note;
     for (const back of [false, true]) {
       const m = new Model();
-      m.replace({ ...EVERYTHING, note });
+      m.replace(data);
       // Once as the file put them there, and once as Undo brought them back.
       if (back) {
-        m.replace({ ...EVERYTHING, note, tag: 'other' });
+        m.replace({ ...data, tag: 'other' });
         m.undo();
       }
-      read = 0;
+      // Two pieces that have one from an edit.
+      m.update('b', { mine: { spy } });
+      m.add({ ...at('b11', -9, 0, -9), mine: { spy } });
+      const firsts = () => [m.bricks, m.assemblies, m.parameters, m.features].map(([o]) => o),
+        were = firsts(),
+        steps = m.past.length;
+      looks = 0;
       for (const [what, how] of HAPPENINGS) {
-        // This one is an edit of those fields, so it has to read them, and so has every opening after it.
-        if (what === 'a field this version does not know') break;
+        // This one is an opening, which has to read them, and so has every one after it.
+        if (what === 'the document that is there') break;
         clock += 100;
         how(m);
       }
-      for (let i = 0; i < 10; i++) m.undo();
-      for (let i = 0; i < 10; i++) m.redo();
-      assert.equal(read, 0);
-      assert.equal(m.extra.note, note);
+      // An edit that changes the first piece alone, one that writes to the fields, and one that lets the model go.
+      m.update('a', { color: HEX[7] });
+      m.transaction(() => (m.extra.tag = 'mine'));
+      m.transaction(() => (m.build = {}));
+      const { length } = m.past;
+      for (let i = 0; i < length - steps; i++) m.undo();
+      assert.ok(
+        firsts().every((o, i) => o === were[i]),
+        'the very piece, group, parameter and pattern the file put there',
+      );
+      for (let i = 0; i < length - steps; i++) m.redo();
+      assert.equal(looks, 0);
+      // The steps share what is in such a field, however many there are.
+      for (const { state } of m.past.slice(steps)) assert.equal(state.extra.note, m.extra.note);
+      assert.equal(m.extra.note.list[1].spy, spy);
     }
+  });
+});
+
+// Reads of one piece that an edit leaves alone, and of the height of its part, which is asked for whenever somebody looks
+// at where a piece stands or what holds it. The numbers were counted on af194e8, gravity off and on, and are the most
+// there may be: whoever reads less is welcome.
+test('an edit, an Undo and a Redo look at the pieces they leave alone no more often than before', () => {
+  const tally = { reads: 0, heights: 0 },
+    // Says how often a field of it is read. Nobody can write to it, so the model takes it as it is.
+    counted = (o) => {
+      const fields = Object.entries(o).map(([key, value]) => [
+        key,
+        { enumerable: true, get: () => (tally.reads++, value) },
+      ]);
+      return Object.freeze(Object.defineProperties({}, Object.fromEntries(fields)));
+    },
+    took = (fn) => {
+      const { reads, heights } = tally;
+      fn();
+      return [tally.reads - reads, tally.heights - heights];
+    },
+    dome = lib.part('d22'),
+    { h } = dome;
+  Object.defineProperty(dome, 'h', { configurable: true, enumerable: true, get: () => (tally.heights++, h) });
+  try {
+    for (const gravity of [false, true]) {
+      const m = new Model({ gravity }),
+        most = (what, off, on, fn) => {
+          const { revision } = m,
+            [reads, heights] = took(fn),
+            limit = (gravity && on) || off;
+          assert.ok(
+            reads <= limit[0] && heights <= limit[1],
+            `${what}, gravity ${gravity}: ${reads} reads and ${heights} heights, at most ${limit}`,
+          );
+          return m.revision - revision;
+        };
+      m.replace(document('Counted', [...EVERYTHING.bricks.slice(2, 3), { id: 'e', ...at('b11', 9, 0, 0) }]));
+      m.setParameters([{ name: 'n', expr: '2' }]);
+      m.addMany([at('b22', 0, 0, 0), at('b22', 0, 3, 0)]);
+      m.bricks.push(counted({ id: 'dome', ...at('d22', 0, 0, 9) }));
+      // The model looks once at a piece it has not seen, and with gravity on it finds out that the build is held.
+      m.transaction(() => (m.name = 'Seen'));
+      const pair = m.bricks.slice(2, 4).map((b) => b.id),
+        none = [0, 0];
+      for (const [what, off, on, fn] of [
+        ['a new name', none, none, () => m.transaction(() => (m.name = 'Renamed'))],
+        ['another field', none, none, () => m.transaction(() => (m.extra = { tag: 'mine' }))],
+        ['another build', none, none, () => m.transaction(() => (m.build = {}))],
+        ['paint', [10, 1], null, () => m.update('c', { color: HEX[1] })],
+        ['a move', [9, 1], [26, 3], () => m.update('c', { x: 7 })],
+        ['a piece added', [9, 1], null, () => m.add(at('b11', -9, 0, -9))],
+        ['a batch', [11, 1], null, () => m.batch({ update: [{ id: 'c', patch: { color: HEX[3] } }] })],
+        ['a group', [2, 0], null, () => m.group(pair)],
+        ['a group taken apart', none, none, () => m.ungroup(m.assemblies[0].id)],
+        ['parameters', [12, 1], null, () => m.setParameters([{ name: 'n', expr: '3' }])],
+        ['a delete', [2, 0], [19, 2], () => m.remove('e')],
+        ['a pattern', [13, 1], null, () => m.addPattern({ sources: ['c'], count: '2', x: '0', y: '0', z: '3' })],
+        ['a pattern taken apart', none, none, () => m.dissolvePattern(m.features[0].id)],
+      ])
+        assert.equal(most(what, off, on, fn), 1, `${what} is an edit`);
+      most('nothing', none, none, () => m.transaction(() => {}));
+      most('an edit that fails', none, none, () => fails(m));
+      for (const step of ['undo', 'redo'])
+        most(step, none, none, () => {
+          for (let i = 0; i < 13; i++) assert.equal(m[step](), true);
+        });
+      // Leaving a build and coming back to it looks at no piece of either.
+      m.replace(SMALL, { build: {} });
+      for (const step of ['undo', 'redo']) most(`an opening, ${step}`, none, none, () => m[step]());
+      // An opening looks at its document as often as validateProject does when it is asked alone: it is read once, and
+      // the support of the build is walked once.
+      const data = document('Opened', [
+          counted({ id: 'd', ...at('d22', 0, 0, 0) }),
+          { id: 'q', ...at('b11', 6, 0, 0) },
+        ]),
+        alone = took(() => validateProject(data, { gravity }));
+      assert.ok(alone[0] > 0 && alone[1] > 0);
+      for (const options of [undefined, { build: {} }, { build: {} }])
+        assert.deepEqual(
+          took(() => m.replace(data, options)),
+          alone,
+          `opened, gravity ${gravity}`,
+        );
+    }
+  } finally {
+    Object.defineProperty(dome, 'h', { value: h, configurable: true, enumerable: true, writable: true });
+  }
+});
+
+test('only a build that was left is frozen: a step inside a build costs no time that grows with it', () => {
+  withClock(() => {
+    const m = new Model(),
+      frozen = (state) =>
+        [state, state.bricks, state.assemblies, state.parameters, state.features].filter(Object.isFrozen).length;
+    m.replace(EVERYTHING);
+    everything(m);
+    const inside = [...m.past, ...m.future];
+    assert.ok(inside.length > 15);
+    assert.deepEqual([...new Set(inside.map(({ state }) => frozen(state)))], [0]);
+    // Whoever listens is handed what the step holds, so that is frozen.
+    m.replace(SMALL, { build: {} });
+    assert.deepEqual(m.past.map(({ state }) => frozen(state)).filter(Boolean), [5]);
+    m.undo();
+    assert.equal(frozen(m.future[0].state), 5);
+    assert.equal(frozen(m), 0);
   });
 });
 
@@ -1047,6 +1496,14 @@ test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
       untouched(m, before, what);
     }
   }
+  // It is this list that decides, and not a second one that says the same today.
+  lib.FILE_VERSIONS.push(3);
+  try {
+    assert.equal(validateProject({ ...SMALL, version: 3 }).name, 'Small');
+  } finally {
+    lib.FILE_VERSIONS.pop();
+  }
+  assert.throws(() => validateProject({ ...SMALL, version: 3 }));
 });
 
 test('opening a build and the edits after it walk the support of the build no more often than before', () => {
@@ -1084,15 +1541,36 @@ test('opening a build and the edits after it walk the support of the build no mo
     }
 });
 
+test('a piece hung in the air from outside falls with the next edit, after an opening, an Undo and a Redo', () => {
+  const kite = (y) => Object.freeze({ id: 'kite', ...at('b11', -9, y, -9) }),
+    rename = (m) => m.transaction(() => (m.name += '.'), 'Rename'),
+    pair = [new Earlier({ gravity: true }), new Model({ gravity: true })],
+    told = (m) => [text(m.serialize()), m.fallen, m.revision, m.past.length, m.future.length];
+  for (const [what, how, y, fallen] of [
+    ['opened', (m) => void m.replace(SMALL, { build: {} }), undefined, 0],
+    ['hung in the air', (m) => void m.bricks.push(kite(9)), 9, 0],
+    ['an edit', rename, 0, 1],
+    ['undone', (m) => m.undo(), 9, 0],
+    ['another edit', rename, 0, 1],
+    ['undone again', (m) => m.undo(), 9, 0],
+    ['done again', (m) => m.redo(), 0, 0],
+    ['undone once more', (m) => m.undo(), 9, 0],
+    ['put on the plate from outside', (m) => void (m.bricks[1] = kite(0)), 0, 0],
+    // Lifted in an edit, it falls back to where it was. Nothing has changed then, and what was undone can still be redone.
+    ['lifted', (m) => m.transaction(() => (m.bricks[1] = kite(12))), 0, 1],
+    ['the first edit done again', (m) => m.redo(), 0, 0],
+    ['opened another', (m) => void m.replace(EVERYTHING, { build: {} }), undefined, 0],
+    ['hung in the air there', (m) => void m.bricks.push(kite(9)), 9, 0],
+    ['an edit there', rename, 0, 1],
+  ]) {
+    const [was, now] = pair.map(how);
+    assert.equal(now, was, what);
+    assert.deepEqual(told(pair[1]), told(pair[0]), what);
+    assert.deepEqual([pair[1].bricks.find((b) => b.id === 'kite')?.y, pair[1].fallen], [y, fallen], what);
+  }
+});
+
 test('two builds of 2,000 pieces take turns on the plate, and each is handed over whole', () => {
-  const full = (name, color) =>
-    document(
-      name,
-      Array.from({ length: LIMIT }, (_, i) => ({
-        id: name + i,
-        ...at('p11', (i % 32) - 16, Math.floor(i / 1024), (Math.floor(i / 32) % 32) - 16, { color }),
-      })),
-    );
   const m = new Model({ gravity: true }),
     ear = listen(m),
     docs = [full('First', HEX[1]), full('Second', HEX[2])],
@@ -1136,8 +1614,8 @@ function random(seed) {
 }
 
 // The diary of a session. An entry of `past` or `future` is a step: its label, and the moment the plate goes to when the
-// step is taken back or done again. It is kept from what was asked for and what was on the plate before and after, and
-// nothing in it is read from the model's own history.
+// step is taken back or done again. It is kept from what was asked for and what was on the plate before and after. The
+// model's own history is asked for one thing only: what it calls a step for which the caller chose no label.
 function diary(gravity) {
   const m = new Model({ gravity }),
     now = moment(m);
@@ -1176,7 +1654,7 @@ function act(s, what, how, told = {}) {
   let changed = now.build !== was.build || now.gravity !== was.gravity || now.file !== was.file;
   if (told.refused || typeof returned === 'string') assert.ok(!changed, `${what}: nothing may change`);
   if (told.file) assert.equal(now.file, told.file, `${what}: the document that was opened`);
-  let outcome = changed ? 'a step' : 'nothing';
+  let outcome = changed ? 'a step' : typeof returned === 'string' ? 'refused' : 'nothing';
   if (told.step) {
     const [from, to] = told.step === 'undo' ? [s.past, s.future] : [s.future, s.past];
     // A step of two edits that cancel out leads to a document that reads the same, and it is a change all the same.
@@ -1367,9 +1845,9 @@ function something(s, r, four, switching) {
       2,
       () => {
         const later = int(3);
-        act(s, 'unknown field', () => m.transaction(() => (m.extra = { ...m.extra, later }), 'Field'), {
-          label: 'Field',
-        });
+        // One of the three is written where it is, the others come with another object to hold the fields.
+        const write = () => (later === 1 ? (m.extra.later = later) : (m.extra = { ...m.extra, later }));
+        act(s, 'unknown field', () => m.transaction(write, 'Field'), { label: 'Field' });
       },
     ],
     // What a function given to transaction() may do as well: write to the model's own lists where they are, fail half-way
@@ -1440,17 +1918,25 @@ function session(seed) {
   return s.tally;
 }
 
-// What the default run has to have done at least 20 times. A run that no longer does it would find nothing and pass.
+// What the default run has to have done at least 20 times, and what at least once: every way each kind of opening and
+// edit can end. A run that no longer does it would find nothing and pass. `refused` is an edit the model gave a reason
+// against, `nothing` one that left everything as it was.
 const each = (outcome, kinds) => kinds.map((what) => `${what}: ${outcome}`);
-const COVERED = [
+const OFTEN = [
   ...each('a step', ['one of the four', 'a build seen before', 'a new build', 'a copy as a new build']),
   ...each('a step', ['an earlier state', 'a document alone', 'add', 'add several', 'update', 'remove', 'batch']),
   ...each('a step', ['nudge', 'group', 'ungroup', 'parameters', 'pattern', 'edit a pattern', 'dissolve', 'gravity']),
   ...each('a step', ['rename', 'unknown field', 'lists written to', 'adopt', 'undo', 'redo']),
-  ...each('nothing', ['the build on the plate opened', 'an earlier state', 'a bad document, refused', 'add']),
-  ...each('nothing', ['add off the plate', 'batch', 'check', 'an edit that fails', 'undo', 'redo']),
+  ...each('refused', ['add', 'add off the plate', 'add several', 'update', 'batch', 'nudge', 'check', 'group']),
+  ...each('refused', ['ungroup', 'parameters', 'pattern', 'edit a pattern', 'dissolve']),
+  ...each('nothing', ['the build on the plate opened', 'an earlier state', 'a bad document, refused', 'remove']),
+  ...each('nothing', ['batch', 'check', 'rename', 'adopt', 'an edit that fails', 'undo', 'redo']),
   ...['nudge: in the step before', 'the oldest step is dropped', 'a build left by an edit or an opening'],
   ...['a build left by undo', 'a build left by redo'],
+];
+const ONCE = [
+  ...each('nothing', ['a document alone', 'update', 'parameters', 'edit a pattern', 'unknown field']),
+  ...each('in the step before', ['rename', 'adopt']),
 ];
 
 test('random sessions over four builds go as the diary of the test says', () => {
@@ -1460,6 +1946,11 @@ test('random sessions over four builds go as the diary of the test says', () => 
     for (let seed = 1; seed <= SESSIONS; seed++)
       for (const [what, n] of Object.entries(session(seed))) all[what] = (all[what] || 0) + n;
     if (SESSIONS < 200 || STEPS < 40) return;
-    for (const what of COVERED) assert.ok(all[what] >= 20, `${what}: ${all[what] || 0} times in ${SESSIONS} sessions`);
+    for (const [least, list] of [
+      [20, OFTEN],
+      [1, ONCE],
+    ])
+      for (const what of list)
+        assert.ok(all[what] >= least, `${what}: ${all[what] || 0} times in ${SESSIONS} sessions, not ${least}`);
   });
 });
