@@ -41,6 +41,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #32             | `3d85f22`                               | cad-58: a build in which a piece fell against side studs opens again                                          | 0.12.27 |
 | #33             | `10fab69`                               | cad-28: View panel with six views, four lights, X-ray and a turntable                                         | 0.12.28 |
 | #34             | `0d82407`                               | cad-39: a panel of groups and pieces, a lasso, a turning point, Tab for the next spot                         | 0.12.29 |
+| #35             | `4360541`                               | cad-19: versions of a build, restored as one undo step                                                        | 0.12.30 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -59,9 +60,8 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-19** (0.12.30), branch `cad-19-land`: versions of a build. Reviewed, mended.
-2. **cad-32** (0.12.31), branch `cad-32-land`: lock, finish, saved cameras and steps in the document. Reviewed, mended.
-3. **cad-20** (0.12.32), branch `cad-20-land`: a build as a link. Joined, reviewed, mended. The Linux
+1. **cad-32** (0.12.31), branch `cad-32-land`: lock, finish, saved cameras and steps in the document. Reviewed, mended.
+2. **cad-20** (0.12.32), branch `cad-20-land`: a build as a link. Joined, reviewed, mended. The Linux
    pictures of the phone's menu are drawn again and looked at.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
