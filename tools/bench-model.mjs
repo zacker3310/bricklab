@@ -52,7 +52,9 @@ async function lifted(scratch, name, from) {
   }
   mkdirSync(join(scratch, name));
   writeFileSync(join(scratch, name, 'model.js'), source);
-  writeFileSync(join(scratch, name, 'params.js'), readFileSync(repo(`${from}/params.js`)));
+  // The files the model reads, whichever they are, go beside it as they are.
+  for (const [, file] of source.matchAll(/from '\.\/([\w-]+\.js)'/g))
+    writeFileSync(join(scratch, name, file), readFileSync(repo(`${from}/${file}`)));
   return import(pathToFileURL(join(scratch, name, 'model.js')).href);
 }
 
