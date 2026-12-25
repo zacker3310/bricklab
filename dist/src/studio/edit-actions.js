@@ -10,15 +10,15 @@ import { pivotAt } from '../cad.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
-import { rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
+import { allLocked, rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, gizmoPoint, setSel, showSelection } from './selection.js';
+import { brickOf, carry, gizmoPoint, selBricks, setSel, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
-import { need, plural } from './transform.js';
+import { lockPieces, need, plural } from './transform.js';
 import { action } from './actions.js';
 import { focusOn } from './keyboard.js';
 
@@ -30,10 +30,13 @@ export function editAction(id, { add = false } = {}) {
   else if (id === 'edit:lasso') startLoops();
   else if (id === 'edit:pivot') togglePivot();
   else if (id === 'edit:pivot:at') typePivot();
+  else if (id === 'edit:lock') toggleLock();
+  else if (id === 'edit:unlock') unlockAll();
   else if (id === 'edit:more') state.tools = !state.tools;
   else if (id.startsWith('tree:pick:')) pick(id.slice(10), add);
   else if (id.startsWith('tree:fold:')) fold(id.slice(10));
   else if (id.startsWith('tree:eye:')) hide(id.slice(9));
+  else if (id.startsWith('tree:lock:')) lockRow(id.slice(10));
   else if (id === 'tree:rename') rename();
   else if (id === 'tree:regroup') startRegroup();
   else if (id === 'tree:out') regroup(null);
@@ -65,6 +68,26 @@ function startLoops() {
   }
   arm('lasso');
   say('Draw around the pieces');
+}
+// --- The lock ---
+
+// Locks what is selected, or takes the locks off when all of it is locked. An open wheel has its own piece.
+function toggleLock() {
+  // The pieces are on their way somewhere.
+  if (state.drag) return;
+  const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
+  if (state.carry) carry(null);
+  if (list.length) lockPieces(list, !allLocked(list));
+  else toast('Select some pieces with the Move tool first');
+}
+function unlockAll() {
+  const list = model.bricks.filter((b) => b.locked === true);
+  if (list.length) lockPieces(list, false);
+  else toast('Nothing is locked');
+}
+function lockRow(key) {
+  const row = rowOf(key);
+  if (row) lockPieces(row.ids.map(brickOf), row.locked !== 'all');
 }
 // --- The pivot ---
 
@@ -353,7 +376,7 @@ export function treeReport() {
   return {
     total: rows.length,
     at,
-    rows: rows.slice(first, last).map(({ id, kind, name, depth, ids, open, hidden }) => ({
+    rows: rows.slice(first, last).map(({ id, kind, name, depth, ids, open, hidden, locked }) => ({
       id,
       kind,
       name,
@@ -361,6 +384,7 @@ export function treeReport() {
       count: ids.length,
       open,
       hidden,
+      locked,
     })),
   };
 }

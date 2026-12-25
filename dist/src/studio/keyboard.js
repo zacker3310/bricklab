@@ -264,12 +264,13 @@ export function bindKeyboard() {
       g: 'edit:tree',
       j: 'edit:lasso',
       n: 'edit:pivot',
+      l: 'edit:lock',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash.
-      if (key !== 'x' || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash, and L would lock and unlock by turns.
+      if (!'xl'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

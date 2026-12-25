@@ -1,6 +1,7 @@
 // The tools for editing by structure and shape: the hierarchy panel, which stands in the catalog's place on the desktop
 // and comes up as a sheet on touch screens, and the edit tools of the touch layouts. These are plain functions that are
 // given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
+import { lockedIds } from '../model.js';
 import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { displayName } from '../shelf.js';
@@ -22,7 +23,7 @@ function remembered(work) {
     return answer;
   };
 }
-const rowsFor = remembered((s) => tree(s.model, { hidden: s.visOff, open: s.tree.open }));
+const rowsFor = remembered((s) => tree(s.model, { hidden: s.visOff, locked: lockedIds(s.model), open: s.tree.open }));
 // The rows of the panel. They are worked out again when the build, the open groups or the hidden pieces change.
 export const treeRows = (s) => rowsFor(s, s.model, s.model.revision, s.tree.open, s.visOff, s.visOff.size);
 const selectedFor = remembered((s) => new Set(s.sel));
@@ -159,7 +160,7 @@ function heading(hud, box, head, touch) {
   hud.button('tree:close', '×', box.x + box.w - 38, box.y + 9, 30, 30, { aria: 'Close, and show the pieces again' });
 }
 // One row: the arrow that opens a group, the name, how many pieces, and what can be done to the row itself at the right.
-// The controls there are a list, and the name has the room they leave, so another one (a lock) only has to join it.
+// The controls there are a list, and the name has the room they leave, so another one only has to join it.
 function treeRow(hud, row, { x, y, w, h, from, to, size }) {
   const { s } = hud,
     key = rowKey(row),
@@ -180,6 +181,12 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
         icon: gone ? 'eyeoff' : 'eye',
         color: row.hidden === 'none' ? C.muted : gone ? '#677887' : C.yellow,
         label: `${gone ? 'Show' : 'Hide'} ${called}`,
+      },
+      {
+        id: `tree:lock:${key}`,
+        icon: row.locked === 'none' ? 'unlock' : 'lock',
+        color: { none: '#677887', some: C.muted, all: C.yellow }[row.locked],
+        label: `${row.locked === 'all' ? 'Unlock' : 'Lock'} ${called}${row.locked === 'some' ? ', locked in part' : ''}`,
       },
     ];
   hud.rr(x, y + 1, w, h - 2, 8, picked ? '#374238' : hud.hover === pickId ? '#2b3b49' : '#22313e', null, {
@@ -232,6 +239,25 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
 }
 
 // --- The edit tools ---
+
+// Whether Lock would take the locks off: every piece that can have one is locked. A copy of a pattern has none itself.
+export const allLocked = (list) => {
+  const own = list.filter((b) => b.feature === undefined);
+  return own.length > 0 && own.every((b) => b.locked === true);
+};
+const lockFor = remembered((s) => {
+  const list = s.sel.map((id) => s.model.piece(id)).filter(Boolean),
+    held = lockedIds(s.model);
+  return { all: allLocked(list), n: list.filter((b) => held.has(b.id)).length };
+});
+// How many of the selected pieces are held by a lock, and whether that is all of them.
+export const lockInHand = (s) => lockFor(s, s.model, s.model.revision, s.sel);
+const lockTool = (s) => {
+  const { all } = lockInHand(s);
+  return ['edit:lock', all ? 'Unlock' : 'Lock', { aria: `${all ? 'Unlock' : 'Lock'} the selection (L)` }];
+};
+// The second row of the inspector's, for what is done to the selection.
+export const selectionTools = (s) => [lockTool(s)];
 
 // The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
 export const editTools = (s) => [
@@ -290,6 +316,7 @@ export function editBar(hud) {
     tools = [
       ...editTools(s),
       groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
+      ...selectionTools(s),
       ['edit:more', 'Back', { aria: 'Close the edit tools' }],
     ],
     land = hud.mode === 'landscape',
@@ -297,12 +324,30 @@ export function editBar(hud) {
     free = hud.w - from - (land ? hud.safe.r + 8 : 8),
     width = Math.min(free, 584),
     left = from + (free - width) / 2,
-    bw = (width - 16 - (tools.length - 1) * 4) / tools.length,
-    y = hud.dockY - 58 - (land ? 4 : 6);
-  hud.rr(left, y, width, 58, 16, '#172330f5', null);
-  tools.forEach(([id, label, options], i) =>
-    hud.button(id, label, left + 8 + i * (bw + 4), y + 6, bw, 46, { small: true, ...options }),
-  );
+    // On one row where every word has the room it wants, and otherwise on two.
+    one = (width - 16 - (tools.length - 1) * 4) / tools.length >= 58,
+    half = Math.ceil(tools.length / 2),
+    rows = one ? [tools] : [tools.slice(0, half), tools.slice(half)],
+    height = 6 + rows.length * 52,
+    y = hud.dockY - height - (land ? 4 : 6);
+  hud.rr(left, y, width, height, 16, '#172330f5', null);
+  rows.forEach((row, j) => {
+    const bw = (width - 16 - (row.length - 1) * 4) / row.length;
+    row.forEach(([id, label, options], i) =>
+      hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * 52, bw, 46, { small: true, ...options }),
+    );
+  });
+}
+// Over the left end of the Move bar while a lock holds something of the selection: what refuses to move, and the way out.
+export function lockedChip(hud, left, y) {
+  const { n } = lockInHand(hud.s);
+  if (!n) return;
+  const words = `${n} locked`,
+    w = 38 + hud.textWidth(words, 13, 650) + 10 + 74;
+  hud.rr(left, y, w, 52, 16, '#172330f5', null);
+  hud.icon('lock', left + 22, y + 26, C.yellow);
+  hud.text(words, left + 38, y + 26, 13, C.text, 650);
+  hud.button('xf:unlock', 'Unlock', left + w - 78, y + 4, 74, 44, { small: true });
 }
 // More, over the right end of a Move bar that is too narrow to hold it.
 export const moreOver = (hud, right, y) => hud.button('edit:more', 'More', right - 64, y, 64, 44, MORE);

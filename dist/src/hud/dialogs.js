@@ -111,7 +111,7 @@ export function modal(type) {
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
       ['Quick views', 'F reset view · T top view · X X-ray · Esc cancel'],
-      ['Precise moves', 'W for Move: handles, arrows or typed values · N sets the turning point'],
+      ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
       ['Measure and commands', `M measures two pieces · ${shortcut('K')} searches every command`],
       ['Keep your work', 'Autosave is local to this browser and device'],
     ];

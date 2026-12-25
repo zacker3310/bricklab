@@ -1,9 +1,10 @@
 // The pieces that are picked out: the one the wheel is open on, the Move tool's selection, the piece in hand and the two
 // being measured, with the outline, gizmo and line that show them in the scene.
-import { UNIT } from '../model.js';
+import { UNIT, lockedIds } from '../model.js';
 import { boxOf } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { armed } from '../wheel.js';
+import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
 import { lookOnly } from './view-actions.js';
 
@@ -98,4 +99,19 @@ export function addSel(ids) {
   const more = withGroups(model.bricks, model.assemblies, ids),
     { groups } = state.exact ? unitsOf(model, { sel: more }) : { groups: [] };
   setSel([...state.sel, ...more], { exact: state.exact, picked: [...state.picked, ...groups] });
+}
+// Selects many pieces that nobody pointed at one by one, such as all of them or those in a box, and leaves locked ones
+// out, so that what is selected can be moved. With `add` they join the selection, which keeps a locked piece it had.
+export function selectFree(ids, { add = false } = {}) {
+  const before = add ? state.sel : [],
+    had = new Set(before),
+    locked = lockedIds(model),
+    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !state.visOff.has(id)),
+    free = asked.filter((id) => !locked.has(id)),
+    left = asked.length - free.length;
+  // A group whose locked pieces stay behind is not whole, and must not become so with the next piece that is added.
+  if (left) setSel([...before, ...free], { exact: true, picked: add ? state.picked : [] });
+  else if (add) addSel(ids);
+  else setSel(ids);
+  if (left) toast(`${left} locked piece${left === 1 ? '' : 's'} left out`);
 }

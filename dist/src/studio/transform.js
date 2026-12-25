@@ -1,13 +1,13 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
-import { COPY_LOCKED, lockedIds } from '../model.js';
+import { COPY_LOCKED } from '../model.js';
 import { boxOf, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { joinedTo } from '../outline.js';
 import { parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { addSel, selBricks, setSel } from './selection.js';
+import { addSel, selBricks, selectFree, setSel } from './selection.js';
 import { hideOthers, applyHidden } from './visibility.js';
 import { groupInHand } from '../hud/edit.js';
 
@@ -170,6 +170,23 @@ async function positionDialog() {
   const by = read(values);
   if (by.x || by.y || by.z) edit({ update: moved(list, by) }, `Move ${plural(list.length)}`);
 }
+// Locks pieces or takes their locks off, as one step. Copies of a pattern have no lock of their own: they are held by
+// their source, so a selection with both locks the source.
+export function lockPieces(list, locked) {
+  const own = list.filter((o) => o.feature === undefined),
+    asked = own.filter((o) => (o.locked === true) !== locked);
+  if (list.length && !own.length) toast(COPY_LOCKED);
+  else if (!asked.length) toast(`${locked ? 'Everything' : 'Nothing'} in the selection is locked`);
+  else if (
+    edit(
+      { update: asked.map((o) => ({ id: o.id, patch: { locked } })) },
+      `${locked ? 'Lock' : 'Unlock'} ${plural(asked.length)}`,
+    )
+  )
+    toast(`${plural(asked.length)} ${locked ? '' : 'un'}locked`);
+}
+const selectWhere = (wanted) =>
+  selectFree(model.bricks.filter((o) => wanted(o) && !state.visOff.has(o.id)).map((o) => o.id));
 // One action per verb, so the toolbar, the panels, the keys and the command palette all do the same thing.
 export function transformAction(how) {
   const [verb, a, b] = how.split(':');
@@ -187,19 +204,8 @@ export function transformAction(how) {
     if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
       toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
   } else if (verb === 'lock' || verb === 'unlock') {
-    const list = need(),
-      locked = verb === 'lock',
-      ids = lockedIds(model),
-      asked = list?.filter((o) => ids.has(o.id) !== locked);
-    if (!list) return;
-    if (!asked.length) toast(`${locked ? 'Everything' : 'Nothing'} in the selection is locked`);
-    else if (
-      edit(
-        { update: asked.map((o) => ({ id: o.id, patch: { locked } })) },
-        `${locked ? 'Lock' : 'Unlock'} ${plural(asked.length)}`,
-      )
-    )
-      toast(`${plural(asked.length)} ${verb}ed`);
+    const list = need();
+    if (list) lockPieces(list, verb === 'lock');
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
     if (!err) setSel(state.sel);
@@ -211,18 +217,18 @@ export function transformAction(how) {
       toast(`${r.name} ungrouped`);
     }
   } else if (verb === 'clear') setSel([]);
-  else if (verb === 'all') setSel(model.bricks.filter((o) => !state.visOff.has(o.id)).map((o) => o.id));
+  else if (verb === 'all') selectWhere(() => true);
   else if (verb === 'invert') {
     const on = new Set(state.sel);
-    setSel(model.bricks.filter((o) => !on.has(o.id) && !state.visOff.has(o.id)).map((o) => o.id));
+    selectWhere((o) => !on.has(o.id));
   } else if (verb === 'connected') {
-    if (need()) setSel(joinedTo(model.bricks, state.sel));
+    if (need()) selectFree(joinedTo(model.bricks, state.sel));
   } else if (verb === 'samepart') {
     const parts = new Set((need() || []).map((o) => o.part));
-    setSel(model.bricks.filter((o) => parts.has(o.part) && !state.visOff.has(o.id)).map((o) => o.id));
+    selectWhere((o) => parts.has(o.part));
   } else if (verb === 'samecolor') {
     const colours = new Set((need() || []).map((o) => o.color));
-    setSel(model.bricks.filter((o) => colours.has(o.color) && !state.visOff.has(o.id)).map((o) => o.id));
+    selectWhere((o) => colours.has(o.color));
   } else if (verb === 'isolate') {
     if (need()) hideOthers();
   } else if (verb === 'hide') {

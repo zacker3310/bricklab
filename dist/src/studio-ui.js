@@ -206,6 +206,32 @@ const ICONS = {
     [-4, 2],
     [6, -8],
   ],
+  // A padlock, shut and with its shackle swung open.
+  lock: [
+    [-4, -1],
+    [-4, -5],
+    [-2, -8],
+    [2, -8],
+    [4, -5],
+    [4, -1],
+    [7, -1],
+    [7, 8],
+    [-7, 8],
+    [-7, -1],
+    [4, -1],
+  ],
+  unlock: [
+    [4, -5],
+    [2, -8],
+    [-2, -8],
+    [-4, -5],
+    [-4, -1],
+    [7, -1],
+    [7, 8],
+    [-7, 8],
+    [-7, -1],
+    [-4, -1],
+  ],
   // The arrow of a group in the hierarchy panel, closed and open.
   folded: [
     [-2, -5],

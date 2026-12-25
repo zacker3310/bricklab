@@ -1,4 +1,5 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
+import { lockedIds } from '../model.js';
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
@@ -53,6 +54,8 @@ export function exposeDiagnostics() {
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
     view: { ...state.view },
+    // How many pieces are held by a lock, with the copies of locked ones.
+    locked: lockedIds(model).size,
     measure: state.measure,
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),

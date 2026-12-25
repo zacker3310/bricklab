@@ -1,4 +1,4 @@
-import { COLORS, COPY_LOCKED } from './model.js';
+import { COLORS, COPY_LOCKED, LOCKED } from './model.js';
 // The piece wheel: eight actions around a selected piece, always in the same direction so a hand can learn them.
 // Up raises and down lowers, rotate sits on the clockwise side, and Delete is kept away from the actions people repeat.
 // `kind` says how an action behaves: tweaks apply at once and keep the wheel open, the picker opens a colour ring,
@@ -32,11 +32,13 @@ export function tweak(id, b) {
         : null;
 }
 // Why each tweak would be refused right now, as slot id → message. It asks the model, so the wheel never offers what the
-// build would refuse: collisions, plate edges, side-stud clashes and, with gravity on, support.
+// build would refuse: collisions, plate edges, side-stud clashes and, with gravity on, support. A copy of a pattern and a
+// locked piece refuse every change, so of those only Copy and Use are left.
 export function blockedSlots(model, b) {
   const out = {};
-  if (b.feature) {
-    for (const s of SLOTS) if (s.id !== 'copy' && s.id !== 'use') out[s.id] = COPY_LOCKED;
+  const held = b.feature ? COPY_LOCKED : b.locked === true && LOCKED;
+  if (held) {
+    for (const s of SLOTS) if (s.id !== 'copy' && s.id !== 'use') out[s.id] = held;
     return out;
   }
   for (const s of SLOTS) {
