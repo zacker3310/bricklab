@@ -88,7 +88,7 @@ export function pickStep(id, { add }) {
     return;
   }
   const at = list.findIndex((s) => !s.attach && s.ids.includes(id));
-  if (at !== i && !list[i].attach) goStep(at);
+  if (at !== i) goStep(at);
   setPick([id]);
 }
 // A press on a card picks one more piece of that kind, and lets them all go once all of them are picked.

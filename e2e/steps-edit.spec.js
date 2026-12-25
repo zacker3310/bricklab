@@ -371,3 +371,21 @@ test('in a narrow window the strip keeps off the catalog and its buttons stay wi
     expect(Math.min(...zones.map((zone) => zone.x)), `${width} wide`).toBeGreaterThan(256);
   }
 });
+
+test('where a sub-build joins, a click finds the step of any piece, and no edit splits it from its join', async ({
+  studio,
+}) => {
+  const own = [{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE], sub: 'w' }, { ids: [CAP], sub: 'w' }, { attach: 'w' }];
+  await edit(studio, own, 3);
+  expect((await studio.diag()).stepsView.kind).toBe('join');
+  await studio.press('[');
+  expect((await studio.diag()).toast).toBe('A sub-build has to be finished before it joins the build');
+  await studio.click('steps:join');
+  expect((await studio.diag()).toast).toBe('A sub-build joins the build in this step. It cannot be joined to another.');
+  expect((await studio.diag()).history.undo).toBe(0);
+  await pick(studio, CAP);
+  expect(await at(studio)).toEqual([[CAP], 2, 4]);
+  // The cap is all of its step, which goes before the other step of the roof. The join stays last.
+  await studio.press('[');
+  expect(await stored(studio)).toEqual([[LEFT, RIGHT], [CAP], [MIDDLE], '+w']);
+});
