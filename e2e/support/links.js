@@ -29,3 +29,13 @@ export const shareSheet = (page, { fails = null } = {}) =>
     };
   }, fails);
 export const shared = (page) => page.evaluate(() => window.e2eShared);
+
+// Leaves the studio for an empty page beside its modules, so that the next address is a visit of its own and not a change
+// of the one that is open. A script as the page would do, but the browser asks for an icon there that is none, and logs
+// it on a machine slow enough to hear the answer.
+export async function stepAside(page) {
+  await page.route('**/src/aside.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="icon" href="data:,">' }),
+  );
+  await page.goto('./src/aside.html');
+}
