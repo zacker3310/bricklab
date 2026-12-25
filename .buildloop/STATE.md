@@ -95,6 +95,29 @@ latest text); each landing branch takes this file from it when its pull request 
 - **Old defects that review found, still open:** with session storage refused, a WebGPU device lost at every load may
   reload for ever (`boot.js`, reasoned, not run); with storage full when WebGPU fails, the studio reopens on WebGL 2 with
   the last saved build and says nothing about the edits since (seen). For cad-17 and slice 10.
+- **20:35:** `wf_f5f95730-416` is stopped on purpose: its fixer had nothing proven to fix, and PR #4 must stay the code
+  that was reviewed (`main.js` and `studio/` equal `f2f9b46`). PR #9 (`9ad00cc`) and PR #4 (`328d38a`, 0.12.5) are both in
+  CI. Merge #9 first, then #4; #4 already holds #9's commits, so check its merge state and CI again after #9 is squashed.
+- **cad-25's review** proved four faults, the worst a file of 2 MB that holds the page 13 s and larger ones for hours;
+  its fixer is at work.
+- **PR #9 merged and live** (`c3b5a19`, 0.12.4, 20:49): all 39 files served, production smoke passed twice. A first smoke
+  run failed because it was pointed at the landing page: `BASE_URL` must end in `/studio/`.
+- **PR #4** has main merged in, with the same tree CI had tested; its CI is running again because the gate asks for it.
+- `cad-11-land` is 0.12.6 on top of the split (`fdc0fc7`): 295 unit, 66 tool, 146 browser tests pass. Next after #4.
+- **cad-25 is reviewed and mended** (`452dd9c`): all four faults fixed. For its wiring: read in a worker (worst file about
+  2 s of processor time), SHELL entries, the LDraw credit in README, and a better centring rule when one piece stands far
+  away. Never opened in a real LDraw program or glTF viewer.
+- Lane C's author is done (`d2a443e`), its reviewer at work. Its branch predates both splits and `npm run check`.
+- **cad-26 is built** (`7427419`): 120 of 123 planted mistakes caught, the other three cannot show with today's parts;
+  reviewer at work. ENGINEERING must name `tests/oracle-1/`, `tests/identical/` and `tools/oracle.mjs` when it lands.
+- **cad-18a is built** (`9793b9a`): listing 30 builds of 10,000 pieces 60 ms before, 0.5 ms after. Chromium refuses even
+  the move to the trash on a full device, so `forget` exists. Two reviewers at work. **To settle before cad-18c:**
+  `forget(id)` from a stale trash list would destroy a build another tab has restored; give it a trash-only option.
+- **PR #4 merged and live** (`e7f74c9`, 0.12.5, 21:02): all 61 files served, production smoke passed. Both splits are on
+  main, so slice 0's code work is done but for lane C's and lane B's tests and the 0.12.0 record. Next: cad-11 (0.12.6).
+- **cad-29's behaviour review:** two faults in `symmetric` (an empty patch on the leading piece; a pattern copy whose
+  source goes in the same edit). **Ruled:** an unpartnered piece may move off the plane alone, as the design says; K13
+  must tell the builder when an edit happened on one side only, and when a partner is a pattern's source.
 - cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
   date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
   answers has no watchdog (documented, accepted).
