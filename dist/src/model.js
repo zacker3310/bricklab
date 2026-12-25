@@ -445,6 +445,8 @@ const keptPattern = (f) =>
 // edit. The same object is the same entry. Two different objects are compared field by field: with the same keys in the
 // same order and nothing but text, numbers a file can hold and booleans in them, they read the same exactly when every
 // field is equal. Anything else (a key only one has, a nested value, undefined) is left to JSON, which decided before.
+// JSON cannot write every value: a list nested tens of thousands deep, which a file can hold, is too much for it. Two
+// such entries count as different, so an edit that changed the document is never cut short before its step is recorded.
 const plainValue = (v) =>
   typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
 const plainObject = (o) =>
@@ -466,7 +468,11 @@ function same(a, b) {
       if (i === keys.length) return true;
     }
   }
-  return JSON.stringify([a]) === JSON.stringify([b]);
+  try {
+    return JSON.stringify([a]) === JSON.stringify([b]);
+  } catch {
+    return false;
+  }
 }
 // Two lists read the same when they are as long as each other and every entry reads the same as the one in its place,
 // so the same entries in another order are a change. An edit that touched nothing is found by comparing references.
@@ -490,6 +496,9 @@ export class Model {
     this.parameters = [];
     this.features = [];
     this.extra = {};
+    // Which build is on the plate: an object that belongs to whoever opened the build. It is carried as it is, never
+    // looked into and never written to, and it is no part of the document.
+    this.build = {};
     this.lastAdded = [];
     this.listeners = new Set();
     this.idIndex = null;
@@ -507,7 +516,8 @@ export class Model {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
-  // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on.
+  // Snapshots carry the gravity setting so undo never restores floating pieces into a world where gravity is on, and which
+  // build is on the plate, so undoing an opening brings back the build and which one it is together.
   // A snapshot copies the four lists and shares what is in them, which nothing can write to: what the model makes is
   // frozen. So the steps kept for undo hold one object for each piece an edit did not touch, however many steps there
   // are. A piece, group, parameter or pattern that a caller put in a list itself and can still write to is copied, as
@@ -521,9 +531,10 @@ export class Model {
     this.seen = bricks;
     if (this.rests()) RESTED.add(bricks);
     return {
+      build: this.build,
       name: this.name,
       gravity: this.gravity,
-      extra: this.extra,
+      extra: kept(this.extra),
       assemblies: this.assemblies.map(kept),
       parameters: this.parameters.map(kept),
       features: this.features.map(keptPattern),
@@ -531,16 +542,25 @@ export class Model {
     };
   }
   // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
-  // and replaces entries of it in place, so it takes a copy and the snapshot's own list stays as it was taken.
+  // and replaces entries of it in place, and so may a function given to transaction() with any of the four lists, so it
+  // takes copies and the snapshot's own lists stay as they were taken.
   restore(state) {
     Object.assign(this, state);
     this.bricks = [...state.bricks];
+    this.assemblies = [...state.assemblies];
+    this.parameters = [...state.parameters];
+    this.features = [...state.features];
     this.resting = RESTED.has(state.bricks) ? state.bricks : null;
     this.seen = state.bricks;
   }
-  emit() {
+  // Tells everyone who listens that something changed. `before` is the snapshot taken before the change. When the change
+  // put another build on the plate, each of them is handed that snapshot, the build that was left, and serialize() writes
+  // it as a document. The history holds the same snapshot, so nobody can write to it from then on.
+  emit(before = this) {
     this.revision++;
-    for (const fn of this.listeners) fn();
+    const left = before.build === this.build ? undefined : Object.freeze(before);
+    if (left) for (const list of [left.bricks, left.assemblies, left.parameters, left.features]) Object.freeze(list);
+    for (const fn of this.listeners) fn(left);
   }
   get undoLabel() {
     return this.past.at(-1)?.label || null;
@@ -601,12 +621,14 @@ export class Model {
       throw err;
     }
     if (
+      old.build === this.build &&
       old.name === this.name &&
       old.gravity === this.gravity &&
       sameAll(old.bricks, this.bricks) &&
       sameAll(old.assemblies, this.assemblies) &&
       sameAll(old.parameters, this.parameters) &&
-      sameAll(old.features, this.features)
+      sameAll(old.features, this.features) &&
+      same(old.extra, this.extra)
     )
       return false;
     const now = performance.now();
@@ -617,7 +639,7 @@ export class Model {
     this.coalesceKey = coalesce;
     this.coalesceAt = now;
     this.future = [];
-    this.emit();
+    this.emit(old);
     return true;
   }
   // Whether the build as it stands is known to be wholly held: entry for entry, it is the list last seen to be.
@@ -952,32 +974,37 @@ export class Model {
   }
   undo() {
     if (!this.past.length) return false;
-    const { label, state } = this.past.pop();
-    this.future.push({ label, state: this.snapshot() });
+    const { label, state } = this.past.pop(),
+      before = this.snapshot();
+    this.future.push({ label, state: before });
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
-    this.emit();
+    this.emit(before);
     return true;
   }
   redo() {
     if (!this.future.length) return false;
-    const { label, state } = this.future.pop();
-    this.past.push({ label, state: this.snapshot() });
+    const { label, state } = this.future.pop(),
+      before = this.snapshot();
+    this.past.push({ label, state: before });
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
-    this.emit();
+    this.emit(before);
     return true;
   }
-  replace(data) {
+  // Puts a document in place of the one on the plate, as one undo step with this label, and returns whether anything
+  // changed. `build` is the object that says which build the document is; left out, the build on the plate stays the one
+  // it is and only its content changes. A document that is refused throws what validateProject throws and changes nothing.
+  replace(data, { label = 'Open project', build = this.build } = {}) {
     const clean = validateProject(data, { gravity: this.gravity });
     // With gravity on, validateProject has just settled the whole build, so the edit need not do it a second time.
     if (this.gravity) this.supportPasses++;
-    this.transaction(() => {
-      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean);
+    return this.transaction(() => {
+      Object.assign(this, { assemblies: [], parameters: [], features: [], extra: {} }, clean, { build });
       if (this.gravity) this.resting = [...this.bricks];
-    }, 'Open project');
+    }, label);
   }
   // Replaces the parameter list. Everything that depends on it regenerates in one step, or nothing changes.
   setParameters(list, label = 'Change parameters') {
@@ -1067,17 +1094,18 @@ export class Model {
   }
   // Gravity is a workshop setting, not part of the project, so files never carry it. Files stay at version 1 until they hold
   // something version 1 can't say, so an older studio can still open them. Fields this version doesn't know pass through.
-  serialize() {
+  // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
+  serialize(state = this) {
     const out = {
       format: 'bricklab',
-      version: this.assemblies.length || this.parameters.length || this.features.length ? 2 : 1,
-      name: this.name,
-      bricks: this.bricks.map((b) => ({ ...b })),
+      version: state.assemblies.length || state.parameters.length || state.features.length ? 2 : 1,
+      name: state.name,
+      bricks: state.bricks.map((b) => ({ ...b })),
     };
-    if (this.assemblies.length) out.assemblies = this.assemblies.map((a) => ({ ...a }));
-    if (this.parameters.length) out.parameters = this.parameters.map((p) => ({ ...p }));
-    if (this.features.length) out.features = this.features.map((f) => ({ ...f, sources: [...f.sources] }));
-    return { ...out, ...this.extra };
+    if (state.assemblies.length) out.assemblies = state.assemblies.map((a) => ({ ...a }));
+    if (state.parameters.length) out.parameters = state.parameters.map((p) => ({ ...p }));
+    if (state.features.length) out.features = state.features.map((f) => ({ ...f, sources: [...f.sources] }));
+    return { ...out, ...state.extra };
   }
 }
 function describe(b, patch) {
@@ -1165,10 +1193,12 @@ function validAssemblies(raw) {
   }
   return out;
 }
+// The file versions this studio opens.
+export const FILE_VERSIONS = [1, 2];
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||
-    ![1, 2].includes(data.version) ||
+    !FILE_VERSIONS.includes(data.version) ||
     !Array.isArray(data.bricks) ||
     data.bricks.length > LIMIT
   )
@@ -1201,7 +1231,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
   const extra = Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN.has(k)));
-  if (Object.keys(extra).length) out.extra = extra;
+  if (Object.keys(extra).length) out.extra = Object.freeze(extra);
   return out;
 }
 export function starter(kind = 'blank') {

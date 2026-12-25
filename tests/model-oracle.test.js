@@ -175,8 +175,12 @@ function run(s, step) {
       return m.undo();
     case 'redo':
       return m.redo();
-    case 'replace':
-      return m.replace(step.own ? m.serialize() : structuredClone(step.data));
+    case 'replace': {
+      // 0.12.0 answered nothing here. The model now says whether anything changed, which 0.12.0 shows by its revision.
+      const { revision } = m,
+        answer = m.replace(step.own ? m.serialize() : structuredClone(step.data));
+      return lib === oracle ? m.revision !== revision : answer;
+    }
     case 'transaction':
       return m.transaction(
         {
