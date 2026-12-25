@@ -226,6 +226,9 @@ review asked for.
 - Printed steps draw shadows wrongly: pieces added after the first step cast none.
 - With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
   the build rest. Printing a full build holds the page for about 20 s.
+- With gravity on, a fall can leave a piece whose side studs press on another. `fits` accepts such a pair only as it already
+  stood, `validateProject` opens it, and Check calls it `pressed`. Copying or turning the pair as a group is refused, and an
+  LDraw import leaves the pressed piece out and says so.
 - Hidden pieces still collide, because hiding is a view setting. A refused move can name a piece you can't see until Show all.
 - Box select takes pieces whose centre is inside the box, not those it merely touches.
 - Diagnostics rerun in full half a second after an edit, not incrementally. They run in a worker, except at start and

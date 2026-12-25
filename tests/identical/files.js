@@ -175,7 +175,8 @@ function open(findings, libs, what, data) {
   return sound;
 }
 
-export const REACHED = { opened: 20, refused: 60, 'reasons for refusing': 19 };
+// There were 19 reasons until cad-58: side studs that press on a piece are none any more.
+export const REACHED = { opened: 20, refused: 60, 'reasons for refusing': 18 };
 export function files(oracle, live, { changes = CHANGES, folders = FOLDERS, starters = STARTERS } = {}) {
   const findings = new Findings(),
     libs = [oracle, live],

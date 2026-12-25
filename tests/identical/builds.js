@@ -374,7 +374,7 @@ export function documentOf(r, { model, params }, bricks) {
   const m = new model.Model(),
     sound = [],
     index = new Map();
-  // The pieces that a file may hold together. A pair whose side studs clash is allowed in a list but not in a file.
+  // The pieces that fit together. A file may hold a pair whose side studs clash as well: reopen.test.js has those.
   for (const b of bricks) {
     if (m.fits(b, null, model.neighbours(b, index))) continue;
     sound.push(b);

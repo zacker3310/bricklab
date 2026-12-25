@@ -7,6 +7,7 @@ import { patternCopies, problems } from '../dist/src/params.js';
 import { shareLink } from '../dist/src/share.js';
 import * as earlier from './oracle-1/model.js';
 import { dataOf } from './fixtures/index.js';
+import { raised } from './identical/raised.js';
 
 const HEX = COLORS.map((c) => c[1]);
 const document = (bricks, more = {}) => ({ format: 'bricklab', version: 1, name: 'A build', bricks, ...more });
@@ -78,7 +79,9 @@ test('opening nine times the pieces takes about nine times the work, with gravit
 });
 
 // The pieces around a new one are looked up now, where every piece before it was gone through. What is said of a file,
-// sound or not, is what the frozen model says.
+// sound or not, is what the frozen model says. Since cad-58 a file whose side studs are pressed on a piece opens, where the
+// frozen model as it was refused it, and nothing else about it is overlooked.
+const { model: ruled } = await raised('oracle-1', ['params.js', 'model.js']);
 test('crowded files, sound and broken, open as they did or are refused in the same words', () => {
   const seen = new Map();
   for (let seed = 1; seed <= 1500; seed++) {
@@ -112,20 +115,22 @@ test('crowded files, sound and broken, open as they did or are refused in the sa
     if (seed % 5 === 0) bricks.sort((a, b) => (a.id < b.id ? 1 : -1));
     for (const gravity of [false, true]) {
       const data = document(bricks),
-        was = answer(() => earlier.validateProject(data, { gravity }));
+        was = answer(() => ruled.validateProject(data, { gravity })),
+        once = answer(() => earlier.validateProject(data, { gravity }));
       assert.equal(
         answer(() => validateProject(data, { gravity })),
         was,
         `seed ${seed}, gravity ${gravity}`,
       );
-      const kind = was.startsWith('{') ? 'opens' : was;
+      const kind = was.startsWith('{') ? (once === was ? 'opens' : `opens now: ${once}`) : was;
+      if (kind === was) assert.ok(once === was || once.includes('Side studs'), `seed ${seed}: ${once}`);
       seen.set(kind, (seen.get(kind) || 0) + 1);
     }
   }
   for (const kind of [
     'opens',
     'Error: Space is occupied',
-    'Error: Side studs need a matching hole or open space.',
+    'opens now: Error: Side studs need a matching hole or open space.',
     'Error: Outside the build plate',
     'Error: Invalid brick',
   ])
