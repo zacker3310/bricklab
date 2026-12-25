@@ -183,9 +183,16 @@ test('a file is named after its build, and has a name where nothing of the build
 });
 
 test('a build of a later version is known for one', () => {
-  assert.equal(isNewer({ version: 3 }), true);
+  assert.equal(isNewer({ version: 99 }), true);
   assert.equal(isNewer({ version: 2 }), false);
   for (const doc of [null, {}, { version: 'x' }]) assert.equal(isNewer(doc), false);
+  // Parts can be added without a new version of the file. Before version 3 none were, so there an odd part is damage.
+  const holding = (part, version = 3) => ({ version, bricks: [{ part: 'b24' }, { part }] });
+  assert.equal(isNewer(holding('zz99')), true);
+  assert.equal(isNewer(holding('a14')), false);
+  for (const version of [1, 2]) assert.equal(isNewer(holding('zz99', version)), false);
+  for (const part of [undefined, null, 7, {}, '', 'constructor!']) assert.equal(isNewer(holding(part)), false);
+  for (const bricks of [undefined, 'zz99', {}, [null]]) assert.equal(isNewer({ version: 3, bricks }), false);
 });
 
 test('every refusal is said in words, with the name of the build, and says nothing that is not so', () => {

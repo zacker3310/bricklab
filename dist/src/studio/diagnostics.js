@@ -9,7 +9,7 @@ import { treeReport } from './edit-actions.js';
 import { shelf } from './catalog-actions.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.33';
+const VERSION = '0.12.34';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.

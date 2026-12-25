@@ -305,6 +305,90 @@ const listed = (builds) => {
 };
 const LAYOUT = { 'refused-too-many.bricklab': crowded, 'crowded-v1.bricklab': crowded, 'starters.json': listed };
 
+// --- The parts that came with version 3: a small build round each family ---
+
+// A corner of a wall two courses high on a plate with its corner cut out, and a post in the notch.
+function corners() {
+  const m = workshop('Round the corner');
+  put(m, 'foot-01', 'cp22', 0, 0, 0, 0, colour.stone);
+  put(m, 'foot-02', 'p24', 2, 0, 0, 0, colour.stone);
+  put(m, 'wall-01', 'cb22', 0, 1, 0, 0, colour.coral);
+  put(m, 'wall-02', 'b14', 2, 1, 0, 0, colour.coral);
+  put(m, 'wall-03', 'b12', 0, 4, 1, 1, colour.cream);
+  put(m, 'wall-04', 'b16', 0, 4, 0, 0, colour.cream);
+  put(m, 'post-01', 'b11', 1, 0, 1, 0, colour.ink);
+  put(m, 'ring-01', 'cb22', -4, 0, -4, 0, colour.leaf);
+  put(m, 'ring-02', 'cb22', -4, 3, -4, 2, colour.lilac);
+  return saved(m);
+}
+
+// A plane with a wing of each size on either side of its body, and the three cut corners with a post beyond one cut.
+function wedges() {
+  const m = workshop('Small wing');
+  put(m, 'body-01', 'b24', 0, 0, 0, 0, colour.stone);
+  put(m, 'body-02', 'b24', -4, 0, 0, 0, colour.stone);
+  put(m, 'body-03', 'b23', 4, 0, 0, 0, colour.stone);
+  put(m, 'body-04', 'b23', -7, 0, 0, 0, colour.stone);
+  put(m, 'wing-01', 'wr24', 0, 3, 0, 0, colour.coral);
+  put(m, 'wing-02', 'wl24', -4, 3, 0, 0, colour.azure);
+  put(m, 'wing-03', 'wr23', 4, 3, 0, 0, colour.azure);
+  put(m, 'wing-04', 'wl23', -7, 3, 0, 0, colour.coral);
+  put(m, 'cut-01', 'wc22', 0, 0, 4, 0, colour.leaf);
+  put(m, 'cut-02', 'wc33', -5, 0, 4, 0, colour.lilac);
+  put(m, 'cut-03', 'wc44', 4, 0, 3, 0, colour.sunflower);
+  put(m, 'post-01', 'b11', 7, 0, 6, 0, colour.ink);
+  return saved(m);
+}
+
+// A narrow wall whose top course hangs out over it on inverted slopes, and carries a floor wider than the wall.
+function inverted() {
+  const m = workshop('Under the eaves');
+  put(m, 'wall-01', 'b14', 0, 0, 0, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 4, 0, 0, 0, colour.stone);
+  put(m, 'wall-03', 'b14', 0, 3, 0, 0, colour.cream);
+  put(m, 'wall-04', 'b12', 4, 3, 0, 0, colour.cream);
+  put(m, 'eave-01', 'i23', 0, 6, 0, 0, colour.coral);
+  put(m, 'eave-02', 'i22', 2, 6, 0, 0, colour.azure);
+  put(m, 'eave-03', 'i13', 4, 6, 0, 0, colour.leaf);
+  put(m, 'eave-04', 'i12', 5, 6, 0, 0, colour.lilac);
+  put(m, 'floor-01', 'p26', 0, 9, 0, 0, colour.stone);
+  put(m, 'low-01', 'i13', -4, 0, 0, 0, colour.coral);
+  put(m, 'low-02', 'p11', -4, 0, 2, 0, colour.ink);
+  return saved(m);
+}
+
+// The four arches, with what fits under each: a tile and a brick, two plates, a plate, and nothing.
+function arches() {
+  const m = workshop('Through the arch');
+  put(m, 'arch-01', 'a162', 1, 0, 0, 0, colour.coral);
+  put(m, 'path-01', 'b12', 3, 0, 0, 0, colour.ink);
+  put(m, 'arch-02', 'a142', -5, 0, 0, 0, colour.azure);
+  put(m, 'path-02', 'p12', -4, 0, 0, 0, colour.cream);
+  put(m, 'path-03', 'p12', -4, 1, 0, 0, colour.cream);
+  put(m, 'arch-03', 'a16', 1, 0, 4, 0, colour.leaf);
+  put(m, 'path-04', 't12', 3, 0, 4, 0, colour.cream);
+  put(m, 'arch-04', 'a14', -5, 0, 4, 0, colour.lilac);
+  put(m, 'wall-01', 'b14', -5, 3, 4, 0, colour.stone);
+  put(m, 'wall-02', 'b16', 1, 6, 0, 0, colour.stone);
+  return saved(m);
+}
+
+// A balcony: low panels on a wall, one the other way round, and a tall one that carries a plate.
+function panels() {
+  const m = workshop('Low walls');
+  put(m, 'wall-01', 'b14', -4, 0, 0, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 0, 0, 0, 0, colour.stone);
+  put(m, 'wall-03', 'b12', 2, 0, 0, 0, colour.stone);
+  put(m, 'panel-01', 'pn14', -4, 3, 0, 0, colour.azure);
+  put(m, 'panel-02', 'pn12', 0, 3, 0, 0, colour.coral);
+  put(m, 'panel-03', 'pn122', 2, 3, 0, 0, colour.leaf);
+  put(m, 'cap-01', 'p12', 2, 9, 0, 0, colour.cream);
+  put(m, 'panel-04', 'pn14', -4, 0, 4, 2, colour.lilac);
+  put(m, 'panel-05', 'pn122', 1, 0, 4, 3, colour.sunflower);
+  put(m, 'rest-01', 'b12', -4, 6, 0, 0, colour.ink);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -319,6 +403,11 @@ const files = {
   'cameras-v1.bricklab': opens(views()),
   'instructions-v1.bricklab': opens(ordered()),
   'strange-values-v1.bricklab': opens(strange()),
+  'corners-v3.bricklab': opens(corners()),
+  'wedges-v3.bricklab': opens(wedges()),
+  'inverted-v3.bricklab': opens(inverted()),
+  'arches-v3.bricklab': opens(arches()),
+  'panels-v3.bricklab': opens(panels()),
   ...refused(),
   'starters.json': starters,
 };

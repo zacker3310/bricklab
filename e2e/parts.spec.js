@@ -1,0 +1,129 @@
+// The parts that came with file version 3, on screen: a build round each family (LATER in tests/fixtures/index.js) in the
+// studio, held to its picture, and seen from four sides on both renderers. That each part can be taken from its tab and
+// placed is in build.spec.js, and that it is picked by its own shape in pick.spec.js.
+import { openOn } from './support/pick.js';
+import { test, expect, labels, picture, letMessageGo, messageUp, stopClock } from './support/visual.js';
+import { LATER, dataOf } from '../tests/fixtures/index.js';
+import { COLORS } from '../dist/src/model.js';
+
+// The middle of the window, clear of the panels, the bars and the toolbar.
+const STAGE = { x: 290, y: 130, width: 850, height: 560 };
+// Bit for bit on a Mac, and one level and a few pixels on CI's machines: see MATCH in support/visual.js.
+const MATCH = process.platform === 'darwin' ? { threshold: 0 } : { threshold: 0.004, maxDiffPixels: 40 };
+const WELCOME = 'Welcome back. Your build is right here.';
+
+// Opens a family's build and takes the camera close to it, with nothing over the stage.
+async function lookAt(studio, file, renderer) {
+  const data = dataOf(file);
+  await openOn(studio, renderer, { project: data });
+  expect((await studio.diag()).project).toEqual(data);
+  await studio.page.mouse.move(720, 420);
+  for (let i = 0; i < 3; i++) {
+    await studio.page.mouse.wheel(0, -240);
+    await studio.frames();
+  }
+  await messageUp(studio, WELCOME);
+  await letMessageGo(studio, WELCOME);
+  await still(studio);
+}
+async function still(studio) {
+  await studio.pointerAway();
+  await studio.settled();
+  await studio.frames(10);
+  expect((await labels(studio)).join(' ')).not.toContain(WELCOME);
+}
+// A quarter turn round the build. A drag as long as the window is high is a whole turn.
+async function quarter(studio) {
+  await studio.drag({ x: 500, y: 640 }, { x: 500 + studio.viewport().height / 4, y: 640 }, { button: 'right' });
+  await still(studio);
+}
+
+for (const { file } of LATER) {
+  const family = file.split('-')[0];
+
+  test(`the build of ${family} matches its picture`, async ({ studio }) => {
+    await stopClock(studio);
+    await lookAt(studio, file, 'webgl');
+    await expect(studio.page).toHaveScreenshot(`${family}.png`, { ...MATCH, maxDiffPixelRatio: 0, clip: STAGE });
+  });
+
+  test(`${family} look the same from four sides on WebGPU as on WebGL`, async ({ studio }) => {
+    test.slow();
+    await stopClock(studio);
+    const seen = {};
+    for (const renderer of ['webgpu', 'webgl']) {
+      await lookAt(studio, file, renderer);
+      seen[renderer] = [];
+      for (let side = 0; side < 4; side++) {
+        if (side) await quarter(studio);
+        seen[renderer].push(await picture(studio));
+      }
+    }
+    for (const [side, one] of seen.webgpu.entries()) {
+      const other = seen.webgl[side];
+      let off = 0;
+      for (let y = STAGE.y; y < STAGE.y + STAGE.height; y++)
+        for (let x = STAGE.x; x < STAGE.x + STAGE.width; x++) {
+          const is = other.at(x, y);
+          if (one.at(x, y).some((level, channel) => Math.abs(level - is[channel]) > 24)) off++;
+        }
+      expect(off / (STAGE.width * STAGE.height), `how much differs from side ${side}`).toBeLessThan(0.01);
+    }
+  });
+}
+
+test('a click into a panel or an arch goes by the way the view looks, and puts the piece in the opening', async ({
+  studio,
+}) => {
+  const color = COLORS[0][1],
+    bricks = [0, 1, 2, 3].flatMap((r) => [
+      { id: `panel${r}`, part: 'pn122', x: r * 5 - 9, y: 0, z: -4, r, color },
+      { id: `arch${r}`, part: 'a162', x: r * 7 - 13, y: 0, z: 3, r, color },
+    ]);
+  await studio.open({
+    project: { format: 'bricklab', version: 3, name: 'Openings', bricks },
+    settings: { gravity: false },
+  });
+  await studio.click('part:b12');
+  await studio.pointerAway();
+  // Where the way the view looks makes a difference, by a ray worked out here from the camera.
+  const { at, spot, hits } = await studio.page.evaluate(async () => {
+    const { world, model, state } = await import('./src/studio/stage.js'),
+      { solve } = await import('./src/snap.js'),
+      T = await import('three'),
+      ray = new T.Raycaster(),
+      found = { hits: 0 };
+    for (let y = 200; y < 700; y += 4)
+      for (let x = 300; x < 1100; x += 4) {
+        const hit = world.hit(x, y);
+        if (!hit?.id) continue;
+        found.hits++;
+        ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.camera);
+        const { x: dx, y: dy, z: dz } = ray.ray.direction,
+          asked = {
+            part: state.part,
+            r: state.rotation,
+            color: state.color,
+            target: model.piece(hit.id),
+            point: hit.point,
+            ignore: null,
+            offset: 0,
+            raw: false,
+          },
+          along = solve(model, { ...asked, dir: { x: dx, y: dy, z: dz } }),
+          without = solve(model, { ...asked, dir: null }),
+          back = solve(model, { ...asked, dir: { x: -dx, y: -dy, z: -dz } }),
+          differs = (o) => ['x', 'y', 'z'].some((k) => o.spot[k] !== along.spot[k]);
+        if (!found.at && along.ok && along.spot.y < 5 && differs(without) && differs(back))
+          Object.assign(found, { at: { x, y }, spot: { ...along.spot } });
+      }
+    return found;
+  });
+  expect(hits).toBeGreaterThan(100);
+  expect(at, 'a point where it matters').toBeTruthy();
+  await studio.page.mouse.move(at.x, at.y);
+  await studio.frames();
+  await studio.page.mouse.click(at.x, at.y);
+  const d = await studio.until((now) => now.pieces === bricks.length + 1, 'the piece to go in');
+  expect(d.project.bricks.at(-1)).toMatchObject({ part: 'b12', ...spot });
+});

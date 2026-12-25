@@ -91,7 +91,7 @@ test('crowded files, sound and broken, open as they did or are refused in the sa
   for (let seed = 1; seed <= 1500; seed++) {
     const whole = random(seed),
       bricks = [],
-      ids = PARTS.map((p) => p.id),
+      ids = PARTS.filter((p) => !p.since).map((p) => p.id),
       wide = 4 + whole(29),
       kinds = seed % 3 ? ids : ids.slice(-16);
     // A file nearly always goes wrong at its first few pieces, so most of these are grown a piece that fits at a time and

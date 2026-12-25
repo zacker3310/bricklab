@@ -192,11 +192,13 @@ const seeded = (seed) => () => {
 };
 const pick = (rand, list) => list[Math.floor(rand() * list.length)];
 const whole = (rand, from, to) => from + Math.floor(rand() * (to - from + 1));
+// The parts the shipped cad.js knows.
+const FIRST = PARTS.filter((p) => !p.since);
 const randomList = (rand, n) =>
   Array.from({ length: n }, (_, i) =>
     Object.freeze(
       at(
-        pick(rand, PARTS).id,
+        pick(rand, FIRST).id,
         whole(rand, -16, 15),
         whole(rand, 0, 90),
         whole(rand, -16, 15),

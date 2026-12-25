@@ -4,14 +4,19 @@ import { joins as between } from './shape.js';
 // The model's grip rules stay the authority: the graph reads them, and tests hold connector matching to the same answer.
 export const COMPATIBLE = {
   stud: ['antistud', 'tube'],
-  antistud: ['stud'],
-  tube: ['stud'],
+  openStud: ['antistud', 'tube', 'pin'],
+  antistud: ['stud', 'openStud'],
+  tube: ['stud', 'openStud'],
+  pin: ['openStud'],
+  rail: ['groove'],
+  groove: ['rail'],
   sideStud: ['sideHole'],
   sideHole: ['sideStud'],
 };
 const meta = (type, pos, dir) => ({ type, pos, dir, dof: 0, confidence: 'nominal' });
 // A piece's connectors in lattice coordinates (x and z in studs, y in plates): its studs and sockets cell by cell, its side
-// studs and side holes, and then the open studs that stand off the middle of a cell and the tubes between its sockets.
+// studs and side holes, and then the open studs that stand off the middle of a cell, the tubes and the pins between its
+// sockets, which hold any stud and an open one, and the rails and grooves of a frame and what goes in it.
 // Every one is a rigid clutch today, so its degrees of freedom are 0; figures are nominal, not measured from physical parts.
 export function worldConnectors(b) {
   const a = bounds(b),
@@ -36,8 +41,11 @@ export function worldConnectors(b) {
     };
   face(s.sideStuds, 'sideStud');
   face(s.sideHoles, 'sideHole');
-  for (const p of s.studs.slice(s.solid)) put('stud', p, 'y+');
+  for (const p of s.studs.slice(s.solid)) put('openStud', p, 'y+');
   for (const p of s.tubes) put('tube', p, 'y-');
+  for (const p of s.pins) put('pin', p, 'y-');
+  for (const p of s.rails) put('rail', p, 'y+');
+  for (const p of s.grooves) put('groove', p, 'y-');
   return out;
 }
 export const connectors = (p) => worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 });

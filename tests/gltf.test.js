@@ -253,7 +253,7 @@ test('every part in every turn stands where the scene draws it, at its real size
       for (const [x, y, z] of [
         [0, 0, 0],
         [-16, 7, 3],
-        [5, 93, -9],
+        [5, 96 - p.h, -9],
       ]) {
         const b = at(p.id, x, y, z, r),
           glb = readGlb(exportGlb(project([b]), box).bytes),
@@ -410,7 +410,7 @@ test('a full build stays small, because pieces share their shapes', () => {
     for (let x = -16; x <= 14 && bricks.length < LIMIT; x += 2)
       for (let z = -16; z <= 14 && bricks.length < LIMIT; z += 2) {
         const n = bricks.length,
-          small = PARTS.filter((p) => p.w < 3 && p.d < 3 && !['Studs', 'Links'].includes(p.group));
+          small = PARTS.filter((p) => p.w < 3 && p.d < 3 && p.h < 4 && !['Studs', 'Links'].includes(p.group));
         bricks.push({ ...at(small[n % small.length].id, x, y, z, 0), id: `n${n}`, color: COLORS[n % 12][1] });
       }
   // 256 to a layer, with no side studs in it that would meet a neighbour, and 32 layers would hold more than all.

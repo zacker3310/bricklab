@@ -29,6 +29,34 @@ export const FIELDS = [
   { file: 'strange-values-v1.bricklab', version: 1, name: 'Strange values', pieces: 3, odd: true },
 ];
 
+// Files with parts that came with version 3, one for each family, as this studio saves them. An older studio refuses them
+// by their version. `parts` is the family.
+export const LATER = [
+  { file: 'corners-v3.bricklab', version: 3, name: 'Round the corner', pieces: 9, parts: ['cb22', 'cp22'] },
+  {
+    file: 'wedges-v3.bricklab',
+    version: 3,
+    name: 'Small wing',
+    pieces: 12,
+    parts: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
+  },
+  {
+    file: 'inverted-v3.bricklab',
+    version: 3,
+    name: 'Under the eaves',
+    pieces: 11,
+    parts: ['i12', 'i13', 'i22', 'i23'],
+  },
+  {
+    file: 'arches-v3.bricklab',
+    version: 3,
+    name: 'Through the arch',
+    pieces: 10,
+    parts: ['a14', 'a16', 'a142', 'a162'],
+  },
+  { file: 'panels-v3.bricklab', version: 3, name: 'Low walls', pieces: 10, parts: ['pn12', 'pn14', 'pn122'] },
+];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 

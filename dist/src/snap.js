@@ -1,4 +1,4 @@
-import { part, fullName, anchor, bounds, neighbours, cell, UNHELD, LOW, HIGH, UNIT } from './model.js';
+import { part, fullName, anchor, bounds, neighbours, overlap, cell, UNHELD, LOW, HIGH, UNIT } from './model.js';
 import { edgesOf } from './connect.js';
 // The snap solver: given where the pointer lands, find where the piece should go and say why. A spot that already works is
 // kept exactly, so snapping never argues with a clear placement. Only a refused spot (or a side-feature piece that could be
@@ -32,12 +32,14 @@ function explain(c, edges, bricks) {
 // Where the ray that hit a part at `point`, going along `dir`, says the piece should go. On a part that fills its box that is
 // what anchor() says. In another the ray may have gone into the box and hit what is inside it, a sill or the underside of an
 // arch. So it is followed back a little way, to the first place with no plastic: outside the box it is anchor() again, and
-// inside it the piece goes there, at the foot of the opening.
+// inside it the piece goes there, at the foot of the opening. Beside a pier that place can be half a stud wide, and then it
+// is followed on to the first where the piece goes in beside the target.
 const BACK = 0.04,
   STEPS = 64;
 export function anchorIn(target, point, dir, p, r) {
   const a = target && bounds(target);
   if (!a || a.s.full) return anchor(target, point, p, r);
+  let first = null;
   for (let n = 1; n <= STEPS; n++) {
     const x = point.x - n * BACK * dir.x,
       z = point.z - n * BACK * dir.z,
@@ -49,9 +51,11 @@ export function anchorIn(target, point, dir, p, r) {
     if ((column >> y) & 1) continue;
     while (y > 0 && !((column >> (y - 1)) & 1)) y--;
     const [w, d] = r % 2 ? [p.d, p.w] : [p.w, p.d];
-    return { x: Math.floor(x - w / 2 + 0.5), y: a.y + y, z: Math.floor(z - d / 2 + 0.5) };
+    const spot = { x: Math.floor(x - w / 2 + 0.5), y: a.y + y, z: Math.floor(z - d / 2 + 0.5) };
+    if (!overlap(bounds({ part: p.id, r, ...spot }), a)) return spot;
+    first ??= spot;
   }
-  return anchor(target, point, p, r);
+  return first ?? anchor(target, point, p, r);
 }
 // `dir` is the direction of the ray that hit the target, for whoever knows it.
 export function solve(

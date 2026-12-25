@@ -45,15 +45,28 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
     ...frame(studio),
     'Pieces',
     'Search pieces',
-    ...['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links', 'Recent', 'Starred'],
-    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6'],
+    ...[
+      'Bricks',
+      'Plates',
+      'Tiles',
+      'Slopes',
+      'Round',
+      'Studs',
+      'Holes',
+      'Links',
+      'Wedges',
+      'Walls',
+      'Recent',
+      'Starred',
+    ],
+    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'corner'],
   ]);
   expect(d.sheet).toBe(true);
   expect(d.menu).toBe(false);
-  // The sheet opens on the Bricks tab: its ten pieces, then the twelve colours.
+  // The sheet opens on the Bricks tab: its eleven pieces, then the twelve colours.
   const ids = d.zones.map((candidate) => candidate.id);
   expect(ids.filter((id) => id.startsWith('part:'))).toEqual(
-    ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26'].map((id) => `part:${id}`),
+    ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26', 'cb22'].map((id) => `part:${id}`),
   );
   expect(ids.filter((id) => id.startsWith('color:'))).toHaveLength(12);
   expectView(d.camera, VIEW.home);

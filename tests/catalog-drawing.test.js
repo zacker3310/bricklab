@@ -9,9 +9,9 @@ import { PARTS, GROUPS, COLORS, fullName } from '../dist/src/model.js';
 
 const REAL = { PARTS: [...PARTS], GROUPS: [...GROUPS], COLORS: [...COLORS] };
 // Runs `look` with more groups and colours in the parts table: each new group holds a few of the parts under other ids.
-function grown({ groups = 8, pieces = 12, colours = 12 }, look) {
-  for (let i = 8; i < groups; i++) {
-    const group = ['Wedges', 'Walls', 'Arches', 'Panels', 'Brackets'][i - 8];
+function grown({ groups = REAL.GROUPS.length, pieces = 12, colours = 12 }, look) {
+  for (let i = REAL.GROUPS.length; i < groups; i++) {
+    const group = ['Arches', 'Panels', 'Brackets'][i - REAL.GROUPS.length];
     GROUPS.push(group);
     for (let n = 0; n < pieces; n++) {
       const row = REAL.PARTS[(n * 7) % REAL.PARTS.length];
@@ -124,7 +124,7 @@ function everyPage(w, h, more, look) {
 
 const HEIGHTS = [560, 577, 600, 620, 640, 655, 660, 680, 702, 703, 720, 742, 768, 800, 850, 900, 1080, 1400];
 
-for (const groups of [8, 9, 10, 12, 13])
+for (const groups of [10, 12, 13])
   test(`with ${groups} groups every piece of the desktop panel shows its picture and its name, in windows from 560 px`, () => {
     grown({ groups }, () => {
       for (const h of HEIGHTS)
@@ -168,7 +168,7 @@ const PHONES = [
   [820, 1180],
 ];
 const ISLAND = { upright: { t: 47, r: 0, b: 34, l: 0 }, side: { t: 0, r: 47, b: 21, l: 47 } };
-for (const groups of [8, 9, 10, 12, 13])
+for (const groups of [10, 12, 13])
   test(`with ${groups} groups every piece of the phone sheet shows its picture and its name, and every target is 44 px`, () => {
     grown({ groups }, () => {
       for (const [short, long] of PHONES)
@@ -229,9 +229,9 @@ test('all pieces, colours and tabs of a catalog on pages are found by turning th
 
 test('the catalog opens on the page of the piece in hand, and on the first where that is in another tab', () => {
   const page = (part, more) => drawn(1024, 600, { part, ...more }).catalogPage;
-  assert.deepEqual(page('b26'), { page: 1, pages: 2 });
-  assert.deepEqual(page('b11'), { page: 0, pages: 2 });
-  assert.deepEqual(page('p66'), { page: 0, pages: 2 });
+  assert.deepEqual(page('b26'), { page: 3, pages: 4 });
+  assert.deepEqual(page('b11'), { page: 0, pages: 4 });
+  assert.deepEqual(page('p66'), { page: 0, pages: 4 });
   // A page that a taller window does not have any more is the last one it has.
   assert.deepEqual(drawn(1024, 900, { leaf: 1 }).catalogPage, { page: 0, pages: 1 });
 });
@@ -253,15 +253,15 @@ test('both catalogs have a button that searches the pieces, and the open tab say
       say = (name) => hud.zones.find((z) => z.id === `category:${name}`).label;
     assert.equal(button.label, 'Search pieces');
     assert.ok(button.w >= wide && button.h >= high, `${button.w} by ${button.h}`);
-    assert.equal(say('Bricks'), 'Bricks, 10 shapes');
+    assert.equal(say('Bricks'), 'Bricks, 11 shapes');
     assert.equal(say('Plates'), 'Plates');
     assert.ok(!hud.items.some((it) => it.kind === 'text' && / shapes?$/.test(it.str)));
   }
-  PARTS.push({ ...PARTS[0], id: 'only', group: 'Walls' });
-  GROUPS.push('Walls');
+  PARTS.push({ ...PARTS[0], id: 'only', group: 'Brackets' });
+  GROUPS.push('Brackets');
   try {
-    const hud = drawn(1440, 900, { category: 'Walls' });
-    assert.equal(hud.zones.find((z) => z.id === 'category:Walls').label, 'Walls, 1 shape');
+    const hud = drawn(1440, 900, { category: 'Brackets' });
+    assert.equal(hud.zones.find((z) => z.id === 'category:Brackets').label, 'Brackets, 1 shape');
   } finally {
     PARTS.pop();
     GROUPS.pop();
@@ -274,7 +274,7 @@ test('after the groups come the pieces used last and the starred ones, in the or
       wide = (state) => (more.coarse ? at(state) : drawn(1440, 900, state)),
       hud = wide({ category: 'Recent', shelved: ['s24', 'b11', 'p66'] }),
       ids = (start) => hud.zones.filter((z) => z.id.startsWith(start)).map((z) => z.id);
-    assert.deepEqual(ids('category:').slice(-3), ['category:Links', 'category:Recent', 'category:Starred']);
+    assert.deepEqual(ids('category:').slice(-3), ['category:Walls', 'category:Recent', 'category:Starred']);
     assert.deepEqual(ids('part:'), ['part:s24', 'part:b11', 'part:p66']);
     assert.equal(hud.zones.find((z) => z.id === 'category:Recent').label, 'Recent, 3 shapes');
     const says = (category) =>
@@ -327,7 +327,7 @@ test('the name and the turn of the piece in hand stay clear of the star on the d
 test('a group without pieces is an empty tab, and a long name of a group has room on a phone on its side', () => {
   const phone = [844, 390, { coarse: true, sheet: true }],
     across = (hud) => new Set(hud.zones.filter((z) => z.id.startsWith('category:')).map((z) => z.x)).size;
-  assert.equal(across(drawn(...phone)), 10, 'ten short names stand in one row');
+  assert.equal(across(drawn(...phone)), 2, 'twelve names stand in two columns');
   GROUPS.push('Windscreens');
   try {
     for (const [w, h, more] of [phone, [1440, 900, {}]]) {
@@ -335,7 +335,7 @@ test('a group without pieces is an empty tab, and a long name of a group has roo
       assert.equal(hud.zones.filter((z) => z.id.startsWith('part:')).length, 0);
       assert.equal(hud.zones.find((z) => z.id === 'category:Windscreens').label, 'Windscreens, 0 shapes');
     }
-    assert.equal(across(drawn(...phone)), 2, 'a long one needs the wider tabs in two columns');
+    assert.equal(across(drawn(...phone)), 2, 'and so they do with a long one');
   } finally {
     GROUPS.pop();
   }

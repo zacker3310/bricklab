@@ -1,6 +1,6 @@
 // What My builds works out before anything is drawn: where everything goes in each of its views, how long ago something
 // was, what a typed name becomes, and the words for what was refused. It knows neither the page nor the renderer.
-import { FILE_VERSIONS } from './model.js';
+import { FILE_VERSIONS, part } from './model.js';
 
 const NAME_LIMIT = 60,
   TARGET = 44,
@@ -220,7 +220,15 @@ export function displayName(name) {
 export const fileName = (name) => name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() || 'build';
 
 // Whether a later version of the studio wrote this build.
-export const isNewer = (doc) => typeof doc?.version === 'number' && doc.version > Math.max(...FILE_VERSIONS);
+// A later one can also have a part that this one does not know, under a version that this one does. No part was added
+// before version 3, so in a file of version 1 or 2 such a part is a mistake.
+export function isNewer(doc) {
+  const version = doc?.version;
+  if (typeof version !== 'number') return false;
+  if (version > Math.max(...FILE_VERSIONS)) return true;
+  return version >= 3 && Array.isArray(doc.bricks) && doc.bricks.some((b) => looksLikePart(b?.part) && !part(b.part));
+}
+const looksLikePart = (id) => typeof id === 'string' && /^[a-z]+\d+[a-z]*$/.test(id);
 
 // Why something was not done, by the code the keeper gives. `name` is the build's.
 export function reasonText(code, { name = 'This build', reason = '' } = {}) {

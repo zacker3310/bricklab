@@ -40,6 +40,26 @@ const spot = (m, id) => {
 };
 // What a piece looks like, and what its reflection would, worked out here from the faces without cad.js.
 const swap = (f, axis) => (f[0] === axis ? axis + (f[1] === '+' ? '-' : '+') : f);
+// A part that is not a box is told by its half cells too, read off its row and laid out by where the faces go.
+const DIRECTION = { 'x+': [1, 0], 'x-': [-1, 0], 'z+': [0, 1], 'z-': [0, -1] };
+const cells = (b, sym) => {
+  const p = part(b.part),
+    box = bounds(b),
+    [ux, uz] = DIRECTION[turn('x+', b.r)],
+    [vx, vz] = DIRECTION[turn('z+', b.r)],
+    middle = { x: (box.x + box.x2) / 2, z: (box.z + box.z2) / 2 },
+    list = [];
+  for (let j = 0; j < 2 * p.d; j++)
+    for (let i = 0; i < 2 * p.w; i++) {
+      const n = (j >> 1) * p.w + (i >> 1),
+        [u, v] = [(i + 0.5) / 2 - p.w / 2, (j + 0.5) / 2 - p.d / 2],
+        spot = { x: middle.x + u * ux + v * vx, z: middle.z + u * uz + v * vz };
+      if (sym) spot[sym.axis] = 2 * sym.at - spot[sym.axis];
+      const of = (all) => all && (all.length === p.w * p.d ? all[n] : all[j * 2 * p.w + i]);
+      list.push([spot.x, spot.z, of(p.vol) ?? '', of(p.top) ?? '', of(p.bot) ?? ''].join(' '));
+    }
+  return list.sort();
+};
 const seen = (b, sym = null) => {
   const box = bounds(b),
     { studs, holes } = sideFaces(b),
@@ -47,7 +67,7 @@ const seen = (b, sym = null) => {
     span = (axis) =>
       sym?.axis === axis ? [2 * sym.at - box[axis + '2'], 2 * sym.at - box[axis]] : [box[axis], box[axis + '2']];
   return JSON.stringify([
-    b.part,
+    (sym && part(b.part).mirror) || b.part,
     b.color,
     span('x'),
     span('z'),
@@ -55,6 +75,7 @@ const seen = (b, sym = null) => {
     [...studs].map(face).sort(),
     [...holes].map(face).sort(),
     part(b.part).slope ? face(turn('z+', b.r)) : '',
+    part(b.part).since ? cells(b, sym) : '',
   ]);
 };
 const isSymmetric = (bricks, sym) => {

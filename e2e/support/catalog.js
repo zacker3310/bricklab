@@ -39,7 +39,7 @@ export async function growCatalog(page, { groups = [], colours = 0 }) {
     await route.fulfill({
       contentType: 'text/javascript',
       body: `${table}
-        const rows = [...PARTS];
+        const rows = PARTS.filter((p) => !p.since);
         for (const group of ${JSON.stringify(groups)}) {
           GROUPS.push(group);
           for (let n = 0; n < 12; n++) PARTS.push({ ...rows[(n * 7) % rows.length], id: group.toLowerCase() + n, group });
