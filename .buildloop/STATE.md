@@ -127,9 +127,9 @@ latest text); each landing branch takes this file from it when its pull request 
   reviewer is still at work; amendment 15 is a change to `library.js` to make when that lane ends.
 - **PR #10 merged and live** (`e3c053b`, 0.12.6, 21:15), production smoke passed. **PR #11: cad-12, 0.12.7**, CI running.
   After it: cad-14 (`8d3419b`), then cad-10 when its fixer is done, then lane C.
-- cad-14 at integration: `sw.js` lists `checker.js` and `check-worker.js`; ENGINEERING's text on the check is out of
-  date; the fallback to checking on the page logs a `[Bricklab]` warning like the other fallbacks; a worker that never
-  answers has no watchdog (documented, accepted).
+- **PR #11 merged** (cad-12, 0.12.7). **cad-14 is next** (`cad-14-land`, 0.12.8): the notes for its integration are done
+  (file list, documents, a warning when the worker is given up). After it: cad-10, then lane C.
+- cad-14 at integration: done, see above.
 - cad-11 and cad-13 touch only Node modules and may merge before the performance harness is repaired: the 0.12.0
   baseline can always be taken from a worktree at `86ab255`.
 - **cad-6b: browser shards filled by measured time** (tests and CI only). Playwright fills shards by the number of
