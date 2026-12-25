@@ -525,6 +525,29 @@ was above 100. Both tests passed in the three runs after it. I take it for the m
 
 The new tests have not run on Linux.
 
+## The red check on pull request 14, and what it was
+
+The first full run of the pull request (CI run 51713091579) had one failure in 503: `e2e/wheel.spec.js`, "pressing on a
+piece with Select and flicking toward a slot picks it in one motion", with the driver's own message that this machine is
+too busy to drag. It was not the drawing. Across the 489 tests that this run and the one before it on main (51712852157)
+have in common, the total fell from 5,576 to 5,054 seconds, and the median test took 0.95 of its time.
+
+It was the driver. Its press, first movement and key release go out together so that the key carries the movement in right
+behind the press. With the left button down, Playwright's `mouse.move` first asks the page two questions (is an HTML drag
+under way?), so the key always arrived first and carried nothing: ten presses out of ten here, counted in the page. The
+movement then waited for a frame about half the time (7 of 13 presses in the failed run's trace took 690 ms), five times
+running in the end. The driver's own test used the right button only, which has no such detour.
+
+A drag now goes from press to release straight to the browser's input layer (`sendInput`, `pressAndMove` and `letGo` in
+`e2e/support/studio.js`). The new test in `e2e/driver.spec.js` reads the order in which the page gets the three events,
+for either button: it failed for the left button before the change and passed for the right. In the two older tests there
+the assertions are unchanged; they now count presses in the page and hold the movement back in `sendInput`.
+
+After it: driver and wheel 49 passed; move-tool, steps, camera-keys, build and commands-settings
+143 passed. With software
+drawing on a machine whose load average passed 160, the four flick tests, twice each, were never read as a hold; two runs
+of the new test ran out of time there, five studios being drawn in software at once.
+
 ## NOT tested
 
 - Linux, for this branch by itself. In the CI run named above, on the trial branch, the five growth tests matched the
