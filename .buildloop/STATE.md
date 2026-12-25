@@ -34,6 +34,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #25             | `6d209de`                               | cad-15: the pointer asks a grid; the agent tools refuse fields they do not offer                              | 0.12.20 |
 | #26             | `b1cbc44`                               | cad-31: with gravity on, an edit asks only what stood on it                                                   | 0.12.21 |
 | #27             | `3d7f057`                               | cad-17: the studio keeps its builds in a library on the device                                                | 0.12.22 |
+| #28             | `1bb5bd8`                               | cad-42: LDraw in and out, glTF out                                                                            | 0.12.23 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 is a throwaway trial of slice 1; close it and remove `rehearse` when cad-15 and cad-16 are in.
@@ -43,32 +44,34 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (07:01 on 2026-12-25)
+## In flight (07:25 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
 git and exist only on this disk.
 
-**Landing, in this order**
+**Landing, in this order** (each stacked on the one before)
 
-1. **cad-42** (0.12.23), branch `cad-42-land`: LDraw in and out, glTF out. Reviewed and mended.
-2. **cad-18c with 18e** (0.12.24), from `cad-18c-my-builds`: My builds as a library, and its agent tools. Built; the
-   mending of its first review and the tools still need a second reader.
-3. **cad-16** (0.12.25), from `cad-16-piece-limit`: a kept shadow map and a higher piece limit. Built, not reviewed. The
-   number (4,000 or 5,000) is settled by a measurement on a quiet Mac.
+1. **cad-18c with 18e** (0.12.24), branch `cad-18c-land`: My builds as a library, and its agent tools. In review.
+2. **cad-16** (0.12.25), branch `cad-16-land`: a kept shadow map and 4,000 pieces. In review.
+
+**Lanes running** (agents of this session, on top of `cad-16-land`; their rules are in `.claude/design/lane-rules.md`)
+
+| Worktree               | Step                                   | Owns                                                        |
+| ---------------------- | -------------------------------------- | ----------------------------------------------------------- |
+| `cad-27-shapes-engine` | the engine reads shapes                | `model.js`, `connect.js`, `snap.js`, `check.js`, `steps.js` |
+| `cad-28-view-panel`    | View panel, lighting, X-ray, turntable | `scene.js`, new view files                                  |
+| `cad-39-tree-lasso`    | hierarchy panel, lasso, pivot, Tab     | new edit files, input files                                 |
 
 ## Next
 
 The regrouped plan is `.claude/design/regroup.md`; next free number cad-57.
 
-- **The document model has one owner at a time, and its queue is the critical path:** cad-31 (support
-  search, running), cad-16 (the cap, by the integrator, after 15 and 31), cad-27 (tables
-  and plate), cad-32 (all optional fields at once), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
+- **The document model has one owner at a time, and its queue is the critical path:** cad-27 (the engine reads shapes, running), cad-32 (all optional fields at once), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
   (half studs), cad-36.
-- **The scene has one owner at a time too:** cad-15, cad-28 (slice 6), 18d, cad-43, cad-44, cad-33's step C, cad-52, cad-45,
+- **The scene has one owner at a time too:** cad-28 (slice 6, running), 18d, cad-43, cad-44, cad-33's step C, cad-52, cad-45,
   cad-34, cad-46, cad-47, cad-48.
-- After cad-17: 18c with 18e, 18d, 19, 20 (`slice-2.js`). When a lane ends and there is room: the pure half of cad-37 (the
-  catalog) as new files.
+- After 18c: 18d, 19 and 20 (`slice-2.js`). Needing neither queue: cad-37 (catalog).
 - Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
   production (`gh workflow run ci.yml ... -f address=...`).
 
