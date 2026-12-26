@@ -15,7 +15,7 @@ import {
   keptBox,
   lifted,
   namedView,
-  planeFor,
+  planeThrough,
   sectionSide,
   pictureTiles,
   BEHIND,
@@ -551,6 +551,16 @@ export class Workshop {
   }
   // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
   dropCut(name) {
+    // WebGL keeps what it noted of a mesh's buffers for good, by their numbers, and with it the buffers' memory. No other
+    // mesh has this shape's.
+    const { backend } = this.renderer,
+      shape = this.cuts.get(name),
+      of = backend.vaoCache && new Set(Object.values(shape.attributes).map((a) => `${backend.get(a).id}`));
+    for (const key of of ? Object.keys(backend.vaoCache) : []) {
+      if (!key.split(':').some((id) => of.has(id))) continue;
+      backend.gl.deleteVertexArray(backend.vaoCache[key]);
+      delete backend.vaoCache[key];
+    }
     for (const mesh of [this.batches.get(name), this.standIns.get(name)]) {
       if (!mesh) continue;
       this.scene.remove(mesh);
@@ -559,15 +569,8 @@ export class Workshop {
     }
     for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
     this.table.forget(name);
-    this.cuts.get(name).dispose();
+    shape.dispose();
     this.cuts.delete(name);
-  }
-  // The plane as a piece sees it that it goes through, or null where nothing would be cut off, or nothing left.
-  planeThrough(b, at) {
-    const plane = planeFor(this.cut, at, b.r),
-      { min, max } = this.extents.get(b.part),
-      ends = [min, max].map((p) => p.toArray().reduce((sum, v, i) => sum + v * plane.normal[i], plane.constant));
-    return ends[0] > 0 === ends[1] > 0 ? null : plane;
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
   // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
@@ -741,14 +744,14 @@ export class Workshop {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
       const over = overrides.get(id);
-      const side = cut && !over ? sectionSide(stored, cut) : 1;
+      const side = cut && !over ? sectionSide(stored, cut, this.extents) : 1;
       if (side < 0) continue;
       out.delete(id);
       const b = over ? { ...stored, ...over } : stored;
       const x = exact(b.x, b.dx),
         y = spread ? lifted(b.y, spread) : b.y,
         z = exact(b.z, b.dz),
-        plane = side || spread ? null : this.planeThrough(b, this.footOf({ ...b, x, z }));
+        plane = side || spread ? null : planeThrough(b, cut);
       wanted.push({ id, batch: batchOf(b, plane), x, y, z, r: b.r, color: b.color });
     }
     const write = (name, slot, b) => {

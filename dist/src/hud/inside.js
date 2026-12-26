@@ -73,7 +73,7 @@ export function sectionBar(hud) {
     range = sectionRange(model.bricks, axis) ?? { min: at, max: at },
     unit = axis === 'y' ? 'plate' : 'stud',
     where = `${axis.toUpperCase()} at ${plural(at, unit)}`,
-    gone = view.cut ? `${plural(view.cut, 'piece')} cut away` : 'Nothing cut away';
+    gone = view.cut ? `${plural(view.cut, 'piece')} cut away` : 'No whole piece cut away';
   hud.rr(box.x, box.y, box.w, box.h, 18, '#172330f7', null);
   if (wide) {
     hud.text(where, box.x + 16, box.y + 22, 14, C.text, 700);

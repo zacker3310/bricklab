@@ -292,3 +292,25 @@ test('a step of the spread sends the pieces and nothing else, and at rest nothin
   await quiet(studio);
   expect(total(await takeUploads(page), 'vertex')).toBeLessThanOrEqual(2 * 19 * 4);
 });
+
+test('saving a view waits until the build is together again, and what was looked at is kept on the way out', async ({
+  studio,
+}) => {
+  await studio.open({ project: STACK });
+  await open(studio);
+  await command(studio, 'save this view', 'Save this view');
+  let d = await studio.diag();
+  expect(d.toast).toBe('Leave the exploded view to change the saved views');
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+  expect(d.view.explode).not.toBeNull();
+  // Somebody who has looked elsewhere meanwhile stays there. What was high up comes down with the build.
+  const from = await studio.worldPoint(8, 0, -8);
+  await studio.drag(from, { x: from.x - 200, y: from.y });
+  const { camera } = await studio.settled();
+  await studio.press('Escape');
+  d = await studio.settled();
+  expect(Math.abs(camera.target[0] - 1)).toBeGreaterThan(0.5);
+  expect(d.camera.target[0]).toBeCloseTo(camera.target[0], 3);
+  expect(d.camera.target[2]).toBeCloseTo(camera.target[2], 3);
+  expect(d.camera.target[1]).toBeCloseTo(camera.target[1] / 1.5, 3);
+});

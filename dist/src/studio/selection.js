@@ -26,9 +26,10 @@ export function select(id) {
 }
 // In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
 function stepSelection({ list, i, pick }) {
-  if (!pick.length) return list[i].ids;
+  const seen = (id) => !state.behind.has(id);
+  if (!pick.length) return list[i].ids.filter(seen);
   const shown = shownAt(list, i);
-  return pick.filter((id) => shown.has(id));
+  return pick.filter((id) => shown.has(id) && seen(id));
 }
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.

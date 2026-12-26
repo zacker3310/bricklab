@@ -14,7 +14,6 @@ import {
   stepSpread,
 } from '../view.js';
 import { framed } from '../space.js';
-import { armed } from '../wheel.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -95,7 +94,7 @@ export function sectionOff() {
   if (state.view.section) setSection(null);
 }
 function across(axis) {
-  if (axis !== state.view.section.axis) setSection(fresh(axis));
+  if (axis !== state.view.section.axis && model.bricks.length) setSection(fresh(axis));
 }
 const move = (way, far) =>
   setSection(stepSection(state.view.section, model.bricks, way * (far ? FAR[state.view.section.axis] : 1)));
@@ -113,7 +112,7 @@ function setSection(section) {
 // Answers which of them were not cut away before.
 function lookBehind() {
   const before = state.behind;
-  state.behind = new Set(cutAway(model.bricks, state.view.section));
+  state.behind = new Set(cutAway(model.bricks, state.view.section, world.extents));
   state.view.cut = state.behind.size;
   const seen = (id) => !state.behind.has(id),
     gone = [...state.behind].filter((id) => !before.has(id));
@@ -168,7 +167,7 @@ export function inSight() {
 }
 // The box round pieces as they are drawn.
 export const shownBox = (list) => (state.view.explode ? explodedBox(list, state.view.explode.spread) : boxOf(list));
-// What the camera looked at before, and how far away it was.
+// What the camera looked at before, how far away it was, and where in x and z it was turned to in here.
 let before = null;
 function explode() {
   if (!model.bricks.length) {
@@ -181,7 +180,7 @@ function explode() {
   closeSectionBar();
   closeWheel();
   // A press does nothing now, so nothing waits for one.
-  if (armed(state.sticky)) stopSticky();
+  if (state.sticky) stopSticky();
   carry(null);
   setAim(null);
   world.marks(null);
@@ -226,17 +225,25 @@ function frame() {
     fits = framed(near, about, world.flat, world.camera.aspect),
     to = [fits.target[0] + mx, fits.target[1] + foot * UNIT, fits.target[2] + mz],
     back = Math.max(away, Math.hypot(...fits.position.map((v, i) => v - fits.target[i])));
+  Object.assign(before, { x: to[0], z: to[2] });
   world.look({ position: to.map((v, i) => v + (way[i] / away) * back), target: to, projection });
 }
-// Puts every piece back where it is, and the camera as far from what it looked at as it was, on the side it is on now.
+// Puts every piece back where it is, and the camera as far from what it looked at as it was, on the side it is on now. One
+// that was turned to something else in here stays with that, which has come down with the build.
 export function leaveExploded() {
   if (!state.view.explode) return;
+  const { spread } = state.view.explode;
   state.view.explode = null;
   world.explode(0);
   const { position, target, projection } = world.view(),
     way = position.map((v, i) => v - target[i]),
     by = before.away / Math.hypot(...way);
-  world.look({ position: before.target.map((v, i) => v + way[i] * by), target: before.target, projection });
+  if (Math.hypot(target[0] - before.x, target[2] - before.z) < 0.01)
+    world.look({ position: before.target.map((v, i) => v + way[i] * by), target: before.target, projection });
+  else {
+    const to = [target[0], target[1] / (1 + spread), target[2]];
+    world.look({ position: to.map((v, i) => v + way[i]), target: to, projection });
+  }
   showSelection();
   updatePreview();
   hud.dirty = true;

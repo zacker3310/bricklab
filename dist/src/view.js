@@ -78,15 +78,21 @@ export function sectionRange(bricks, axis) {
   }
   return { min: Math.floor(min), max: Math.ceil(max) };
 }
-// -1 for a piece that is cut away whole, 1 for one that is kept whole, and 0 for one that the plane goes through.
-export function sectionSide(b, { axis, at, flip }) {
-  const [low, high] = spanOf(b, axis);
+// -1 for a piece that is cut away whole, 1 for one that is kept whole, and 0 for one that the plane goes through. A piece
+// need not fill its place: with `extents`, the corners of every part's own shape by its id, it goes by those.
+export function sectionSide(b, section, extents = null) {
+  const { axis, at, flip } = section,
+    [low, high] = spanOf(b, axis);
   if (high <= at) return flip ? -1 : 1;
   if (low >= at) return flip ? 1 : -1;
-  return 0;
+  if (!extents) return 0;
+  const { normal, constant } = planeThrough(b, section),
+    { min, max } = extents.get(b.part),
+    ends = [min, max].map(({ x, y, z }) => normal[0] * x + normal[1] * y + normal[2] * z + constant);
+  return ends.every((d) => d > -1e-6) ? 1 : ends.every((d) => d < 1e-6) ? -1 : 0;
 }
-export const cutAway = (bricks, section) =>
-  section ? bricks.filter((b) => sectionSide(b, section) === -1).map((b) => b.id) : [];
+export const cutAway = (bricks, section, extents) =>
+  section ? bricks.filter((b) => sectionSide(b, section, extents) === -1).map((b) => b.id) : [];
 // The ids of the pieces that are out of sight in the studio's state: hidden by hand, or behind the section plane.
 let union = [];
 export function outOfSight({ visOff, behind }) {
@@ -129,6 +135,11 @@ export function planeFor(section, [x, y, z], r) {
     normal: [cos * nx - sin * nz, ny, sin * nx + cos * nz].map((v) => v || 0),
     constant: constant + nx * x + ny * y + nz * z,
   };
+}
+// The plane as a piece of the build sees it.
+export function planeThrough(b, section) {
+  const { x, y, z, x2, z2 } = exactBox([b]);
+  return planeFor(section, [(x + x2) / 2, y * UNIT, (z + z2) / 2], b.r);
 }
 // The box of what is left of a piece, in studs and plates.
 export function keptBox(b, section) {

@@ -3,7 +3,7 @@
 import { LIMIT, LIMIT_REACHED } from '../model.js';
 import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
-import { outOfSight } from '../view.js';
+import { outOfSight, sectionSide } from '../view.js';
 import { model, session, state, hud, world } from './stage.js';
 import { armed } from '../wheel.js';
 import { toast, clickSound } from './feedback.js';
@@ -78,6 +78,7 @@ export function makeCandidate(x, y) {
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }
+const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
 export function updatePreview() {
   if (state.aim) {
     world.preview(state.modal || state.wheel ? null : state.aim, state.aim.ok);
@@ -114,7 +115,9 @@ export function updatePreview() {
       ? LIMIT_REACHED
       : session.pick
         ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
-        : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
+        : (behind(session.candidate) ? 'Behind the section plane. ' : '') +
+          (lastSolve.snapped ? 'Snapped: ' : '') +
+          lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     state.spots = !!session.pick;

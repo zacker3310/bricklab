@@ -132,7 +132,13 @@ for (const [renderer, name] of RENDERERS)
     const held = () =>
       page.evaluate(async () => {
         const { world } = await import('./src/studio/stage.js');
-        return [world.batches.size, world.scene.children.length, world.renderer.info.memory.geometries];
+        return [
+          world.batches.size,
+          world.scene.children.length,
+          world.renderer.info.memory.geometries,
+          // What WebGL notes of the buffers of every mesh it ever drew.
+          Object.keys(world.renderer.backend.vaoCache ?? {}).length,
+        ];
       });
     // As it is once the interface has been drawn with and without its bar.
     await open(studio);
@@ -164,9 +170,7 @@ test('the shadow of a cut piece goes with it when it is deleted', async ({ studi
   await expectAsForced(studio, 'deleting it');
 });
 
-test('a cut piece that is moved goes whole and is cut again where it lands, and one edit does it', async ({
-  studio,
-}) => {
+test('a cut piece that is moved is cut again where it lands, and one edit does it', async ({ studio }) => {
   await studio.open({ project: LONG() });
   await open(studio);
   await studio.press('w');
@@ -229,3 +233,23 @@ for (const [renderer, name] of RENDERERS)
     const [front] = await colours(studio, [[6, 1.5, 1]]);
     expect(shows(front, coral)).toBe(true);
   });
+
+test('a piece with nothing left on the kept side of its place is gone, and cannot be picked', async ({ studio }) => {
+  // Half a stud off, the part's own shape is all beyond the plane though its place is not.
+  const half = { ...piece('half', 'ku12', 0, 10, 0, coral), dx: 10, dz: 10 };
+  await studio.open({
+    project: build('Half', [half, piece('low', 'b22', -4, 0, -1, azure)], { version: 6 }),
+    settings: { gravity: false },
+  });
+  await open(studio);
+  await studio.click('section:z');
+  while ((await studio.diag()).view.section.at < 1) await studio.press('ArrowRight');
+  while ((await studio.diag()).view.section.at > 1) await studio.press('ArrowLeft');
+  const flip = (await studio.diag()).view.section.flip;
+  if (flip) await studio.click('section:flip');
+  const picks = await compare(studio, { across: 60, down: 36 });
+  expect(picks.wrong).toEqual([]);
+  expect(picks.ids).toEqual(['low']);
+  expect(picks.drawn).toBe(1);
+  expect((await studio.diag()).view.cut).toBe(1);
+});

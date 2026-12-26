@@ -92,7 +92,7 @@ test('it says where the plane is in studs or plates, and how many pieces are cut
   assert.ok(words({}).includes('X at 4 studs'));
   assert.ok(words({}).includes('1 piece cut away'));
   assert.ok(words({ section: { axis: 'y', at: 1, flip: true }, cut: 0 }).includes('Y at 1 plate'));
-  assert.ok(words({ section: { axis: 'y', at: 1, flip: true }, cut: 0 }).includes('Nothing cut away'));
+  assert.ok(words({ section: { axis: 'y', at: 1, flip: true }, cut: 0 }).includes('No whole piece cut away'));
 });
 
 test('it gives way to whatever stands in front of the build', () => {

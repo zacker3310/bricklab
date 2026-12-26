@@ -301,6 +301,9 @@ test('another build, and Undo back to the first, come without a section, and the
   d = await studio.diag();
   expect(d.view.section).toBeNull();
   expect(d.toast).toBe('There is nothing to cut yet');
+  await studio.press('ControlOrMeta+Z');
+  d = await studio.until((now) => now.pieces === 2, 'the first build');
+  expect(d.view).toMatchObject({ section: null, bar: null, cut: 0, xray: true });
 });
 
 test('Steps, the View panel and the undo steps take the place of the bar, and the cut stays', async ({ studio }) => {
@@ -438,10 +441,41 @@ test('printed steps have the whole build, and the cut is back after them', async
   expect((await studio.diag()).view.cut).toBe(1);
 });
 
-test('a link to the build carries no section, and a reload has none', async ({ studio }) => {
+test('the document says nothing of a section, and a reload has none', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await open(studio);
   expect(JSON.stringify((await studio.diag()).project)).not.toContain('section');
   await studio.reload();
   expect((await studio.diag()).view).toMatchObject({ section: null, cut: 0 });
+});
+
+test('a place behind the plane says so before anything is placed there', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await open(studio);
+  await studio.click('part:b22');
+  await studio.hoverWorld(2, 0, 5);
+  expect((await studio.diag()).snapWhy).not.toContain('section plane');
+  await studio.hoverWorld(7, 0, 5);
+  expect((await studio.diag()).snapWhy).toMatch(/^Behind the section plane\. /);
+});
+
+test('Steps outlines and picks nothing behind the plane', async ({ studio, page }) => {
+  await studio.open({ project: PAIR });
+  await open(studio);
+  await studio.click('section:done');
+  await studio.click('steps:open');
+  const outlined = () =>
+    page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js');
+      return world.selectedIds;
+    });
+  expect(await outlined()).toEqual(['left']);
+  await studio.press('e');
+  // One kind of piece in the step, and only one of the two in sight.
+  await studio.click('steps:card:0');
+  expect(await outlined()).toEqual(['left']);
+  await studio.click('steps:card:0');
+  await studio.click('steps:card:0');
+  expect(await outlined()).toEqual(['left']);
+  expect((await studio.diag()).project.instructions).toBeUndefined();
 });

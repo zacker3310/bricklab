@@ -15,6 +15,11 @@ const viewWith = (id) => model.cameras.find((c) => c.id === id);
 export function cameraAction(id) {
   if (id !== 'cams' && !id.startsWith('cam:')) return false;
   if (state.drag || state.box || state.lasso) return true;
+  // Where the camera is now is only for the build pulled apart, and nothing is edited in there.
+  if (state.view.explode && id !== 'cams' && !/^cam:(go|edit):/.test(id)) {
+    toast('Leave the exploded view to change the saved views');
+    return true;
+  }
   if (id === 'cams') openViews();
   else if (id === 'cam:save') save();
   else {

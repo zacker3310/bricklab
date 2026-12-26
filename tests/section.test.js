@@ -177,3 +177,16 @@ test('the box of a build that is spread reaches up to its highest piece', () => 
   assert.deepEqual(explodedBox(list, 0.5), { x: 0, y: 0, z: 0, x2: 2, y2: 7.5, z2: 2 });
   assert.deepEqual(explodedBox(list, 0), { x: 0, y: 0, z: 0, x2: 2, y2: 6, z2: 2 });
 });
+
+test('a piece whose shape is narrower than its place is cut away once nothing of the shape is left', () => {
+  // One stud deep in a place two deep, on the side toward z-.
+  const extents = new Map([['b22', { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1.2, z: 0 } }]]),
+    b = piece('a', 0, 0, 0);
+  assert.equal(sectionSide(b, at('z', 1)), 0);
+  assert.equal(sectionSide(b, at('z', 1), extents), 1);
+  assert.equal(sectionSide(b, at('z', 1, true), extents), -1);
+  assert.deepEqual(cutAway([b], at('z', 1, true), extents), ['a']);
+  assert.equal(sectionSide(b, at('x', 1), extents), 0);
+  // Turned half round it is on the other side.
+  assert.equal(sectionSide({ ...b, r: 2 }, at('z', 1), extents), -1);
+});

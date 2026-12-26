@@ -40,6 +40,20 @@ const corners = (g) => {
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 
+test('something is left of a part, and something is gone, wherever its shape reaches past the plane both ways', () => {
+  for (const p of PARTS) {
+    const whole = shapes.get(p.id);
+    whole.computeBoundingBox();
+    for (const { k, at, way, normal, constant } of cuts(p)) {
+      const [low, high] = [whole.boundingBox.min, whole.boundingBox.max].map((v) => v.toArray()[k]),
+        g = slice(T, whole, normal, constant),
+        left = g.attributes.position.count,
+        reaches = way > 0 ? high > at + 1e-3 : low < at - 1e-3;
+      assert.equal(left > 0, reaches, `${p.id} at ${AXES[k]} ${at} ${way}`);
+      g.dispose();
+    }
+  }
+});
 test('nothing of any part is left beyond the plane, and what is left is closed', () => {
   for (const p of PARTS)
     for (const { k, at, way, normal, constant } of cuts(p)) {
