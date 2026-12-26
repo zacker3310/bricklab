@@ -900,13 +900,13 @@ export class Workshop {
     this.controls.update();
     this.controls.enableDamping = true;
   }
-  // Goes to one of the named views, further back where the build is too tall for it.
+  // Goes to one of the named views, further back where the build is too tall for it, or too wide for an upright screen.
   home(view = 'iso') {
     this.settle();
     const { K } = this.rig,
       own = namedView(view, K, this.flat),
       { bricks } = this.model,
-      seen = framed(own, bricks.length ? boxOf(bricks) : null, this.flat),
+      seen = framed(own, bricks.length ? boxOf(bricks) : null, this.flat, this.camera.aspect),
       { position, target } = seen;
     this.controls.target.set(...target);
     this.camera.position.set(...position);

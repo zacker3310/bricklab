@@ -120,12 +120,12 @@ for (const { id, title, name, pieces, colours, toast } of STARTERS) {
 const CONCORDE = '**/builds/concorde.bricklab';
 const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
 const COULD_NOT_OPEN = 'Could not open Concorde. Check your connection and try again.';
-const CONCORDE_OPENED = 'Concorde: 205 pieces. Take it apart, or open Steps.';
+const CONCORDE_OPENED = 'Concorde: 450 pieces. Take it apart, or open Steps.';
 
-test('the Concorde marquee build opens from My builds with its 205 pieces, and Undo brings the old build back', async ({
+test('the Concorde marquee build opens from My builds with its 450 pieces, and Undo brings the old build back', async ({
   studio,
 }) => {
-  expect(concorde.bricks).toHaveLength(205);
+  expect(concorde.bricks).toHaveLength(450);
   await studio.open();
   const home = await view(studio);
   await placeBrick(studio, 0, 0);
@@ -135,16 +135,18 @@ test('the Concorde marquee build opens from My builds with its 205 pieces, and U
   const before = (await studio.diag()).project;
 
   await openMyBuilds(studio);
-  await says(studio, 'Marquee build, 205 pieces');
+  await says(studio, 'Marquee build, 450 pieces');
   await studio.click('marquee:concorde');
-  const loaded = await studio.until((d) => d.pieces === 205, 'the Concorde to open');
+  const loaded = await studio.until((d) => d.pieces === 450, 'the Concorde to open');
   // It is the shipped project file, piece for piece and id for id.
   expect(loaded.project).toEqual(concorde);
   expect(loaded.modal).toBeNull();
   expect(loaded.undoLabel).toBe('Open project');
   expect(loaded.history).toEqual({ undo: 2, redo: 0 });
   await says(studio, CONCORDE_OPENED);
-  expect(await view(studio)).toEqual(home);
+  // Its plate is twice as wide as the one before it, so the home view is twice as far out.
+  expect(loaded.project.plate).toBe(64);
+  expect(await view(studio)).toEqual(home.map((n) => n * 2));
   await studio.autosaved();
   expect(await studio.saved()).toEqual(concorde);
 
@@ -155,7 +157,7 @@ test('the Concorde marquee build opens from My builds with its 205 pieces, and U
 
 const OPENED_OVER_A_COPY = [
   { what: 'a starter', card: 'starter:tower', pieces: 109 },
-  { what: 'the Concorde', card: 'marquee:concorde', pieces: 205 },
+  { what: 'the Concorde', card: 'marquee:concorde', pieces: 450 },
 ];
 for (const { what, card, pieces } of OPENED_OVER_A_COPY) {
   test(`opening ${what} puts down a copy that was in hand`, async ({ studio }) => {
@@ -204,7 +206,7 @@ for (const { how, respond, logged, said } of FAILURES) {
     expect((await studio.diag()).modal).toBe('projects');
     await page.unroute(CONCORDE);
     await studio.click('marquee:concorde');
-    const loaded = await studio.until((d) => d.pieces === 205, 'the Concorde to open');
+    const loaded = await studio.until((d) => d.pieces === 450, 'the Concorde to open');
     expect(loaded.project).toEqual(concorde);
   });
 }

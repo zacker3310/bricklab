@@ -236,7 +236,8 @@ review asked for.
 
 ## Known limitations
 
-- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there were no inverted slopes or wedge plates when it was built.
+- Marquee builds are limited by the plate and catalog. The Concorde is 62 studs long at 450 pieces, a stud to the metre, which is as long as the 64 plate takes. Its wing edge is made of wedge plates and still has small corners where two meet, and its wheels are bricks with side studs, because there are no wheels in the catalog.
+- An upright screen shows a build whole that it would cut off, in every named view (`framed` in `space.js`). A screen wider than it is high steps back only for a build that is too tall.
 - The browser tests run in Chromium only, on WebGL 2 only. WebGPU is measured by the performance harness on one Mac and
   otherwise untested by a machine; Safari and Firefox are untested. Touch is emulated, not a real device.
 - On a page that stalls just as a drag begins, the hold timer can open the wheel and that drag is lost. A click is not

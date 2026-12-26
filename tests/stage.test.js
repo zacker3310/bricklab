@@ -7,6 +7,7 @@ import { starter } from '../dist/src/model.js';
 import { boxOf } from '../dist/src/cad.js';
 import { flatLens, framed, spaceRig } from '../dist/src/space.js';
 import { LIGHTS, namedView } from '../dist/src/view.js';
+import { dataOf } from './fixtures/index.js';
 
 const SIDES = [16, 32, 48, 64, 80, 96, 112, 128],
   NAMES = ['iso', 'top', 'front', 'back', 'left', 'right'];
@@ -81,10 +82,11 @@ test('at every width each view is inside the limits, and the far corners are bef
 
 const box = (bricks) => (bricks.length ? boxOf(bricks) : null);
 test('the builds there are keep the views of their plate, to the last bit', () => {
-  const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
-  for (const { name, bricks } of [starter('blank'), starter('studio'), starter('tower'), concorde])
+  const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8')),
+    before = dataOf('concorde-v1.bricklab');
+  for (const { name, bricks, plate = 32 } of [starter('blank'), starter('studio'), starter('tower'), before, concorde])
     for (const view of NAMES) {
-      const own = namedView(view);
+      const own = namedView(view, spaceRig(plate).K);
       assert.equal(framed(own, box(bricks)), own, `${name}, ${view}`);
     }
 });
@@ -195,4 +197,94 @@ test('the flat camera frames a build too tall for its view, and leaves the view 
   const top = namedView('top', 1, true);
   assert.equal(framed(top, { x: 12, x2: 14, z: 12, z2: 14, y: 0, y2: 96 }, true), top);
   assert.notEqual(framed(namedView('front', 1, true), { x: 0, x2: 2, z: 0, z2: 2, y: 0, y2: 96 }, true).position[2], 0);
+});
+
+// --- A picture that is higher than it is wide ---
+
+// Where a point is in the picture: 1 is its right edge or its top, for a picture `shape` times as wide as it is high.
+function spotIn(view, point, shape, flat) {
+  if (flat) {
+    const { x, y } = flatSpot(view, point, flatLens(Math.hypot(...sub(view.position, view.target)), 1).high);
+    return { x: x / shape, y };
+  }
+  const look = unit(sub(view.target, view.position)),
+    from = sub(point, view.position),
+    deep = dot(from, look);
+  assert.ok(deep > 0, 'the point is before the camera');
+  return {
+    x: dot(from, unit(cross(look, [0, 1, 0]))) / (deep * shape * Math.tan((19 * Math.PI) / 180)),
+    y: height(view, point),
+  };
+}
+const UPRIGHT = [390 / 844, 320 / 568, 820 / 1180];
+// Builds on a ground `side` studs across: long, wide and high ones, in the middle and at its edges.
+const boxesOn = (side) => {
+  const half = side / 2;
+  return [
+    { x: -1, x2: 1, z: -2, z2: 2, y: 0, y2: 3 },
+    { x: half - 2, x2: half, z: half - 4, z2: half, y: 0, y2: 3 },
+    { x: -half, x2: half, z: -half, z2: 1 - half, y: 0, y2: 15 },
+    { x: half - 1, x2: half, z: -half, z2: half, y: 0, y2: 15 },
+    { x: 2 - half, x2: half, z: -half / 2, z2: half / 2, y: 0, y2: 32 },
+    { x: -1, x2: 1, z: -1, z2: 1, y: 0, y2: 96 },
+    { x: -half, x2: half, z: -half, z2: half, y: 0, y2: 96 },
+  ];
+};
+const away = ({ position, target }) => Math.hypot(...sub(position, target));
+
+test('in an upright picture a build that is cut off is framed whole, from the same side and never from nearer', () => {
+  let left = 0,
+    moved = 0;
+  for (const shape of UPRIGHT)
+    for (const side of SIDES)
+      for (const flat of [false, true])
+        for (const name of NAMES)
+          for (const b of boxesOn(side)) {
+            const own = namedView(name, spaceRig(side).K, flat),
+              seen = framed(own, b, flat, shape),
+              what = `${shape} ${side} ${flat} ${name} ${JSON.stringify(b)}`,
+              whole = corners(b).every((p) => {
+                const from = sub(p, own.position);
+                if (!flat && dot(from, unit(sub(own.target, own.position))) <= 0) return false;
+                const { x, y } = spotIn(own, p, shape, flat);
+                return Math.abs(x) <= 1 && Math.abs(y) <= 1;
+              });
+            if (whole) {
+              assert.equal(seen, own, `${what}: it fits`);
+              left++;
+              continue;
+            }
+            moved++;
+            for (const p of corners(b)) {
+              const { x, y } = spotIn(seen, p, shape, flat);
+              assert.ok(Math.abs(x) <= 0.92 + 1e-9 && Math.abs(y) <= 0.7 + 1e-9, `${what}: ${x}, ${y}`);
+            }
+            assert.ok(away(seen) >= away(own) - 1e-9, `${what}: nearer`);
+            const way = (view) => unit(sub(view.position, view.target));
+            for (const [i, v] of way(seen).entries()) assert.ok(Math.abs(v - way(own)[i]) < 1e-9, what);
+          }
+  assert.ok(left > 200 && moved > 200, `${left} left alone, ${moved} framed`);
+});
+
+test('a small build at the edge of a large plate is not made smaller for an upright picture, but looked at', () => {
+  const own = namedView('iso', spaceRig(64).K),
+    b = { x: 30, x2: 32, z: -32, z2: -28, y: 0, y2: 3 },
+    seen = framed(own, b, false, 390 / 844);
+  assert.notEqual(seen, own);
+  assert.ok(Math.abs(away(seen) - away(own)) < 1e-9);
+  assert.deepEqual([seen.target[0], seen.target[2]], [31, -30]);
+});
+
+test('a picture as wide as it is high or wider has the views it always had, whatever is built', () => {
+  for (const shape of [1, 1.2, 1440 / 900, 844 / 390])
+    for (const side of SIDES)
+      for (const flat of [false, true])
+        for (const name of NAMES)
+          for (const b of [null, ...boxesOn(side)]) {
+            const own = namedView(name, spaceRig(side).K, flat);
+            assert.deepEqual(framed(own, b, flat, shape), framed(own, b, flat), `${shape} ${side} ${name}`);
+          }
+  // Nor does an upright one move for a plate with nothing on it.
+  const own = namedView('iso');
+  assert.equal(framed(own, null, false, 390 / 844), own);
 });

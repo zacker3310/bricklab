@@ -78,6 +78,8 @@ const reach = (camera) => Math.hypot(...camera.position.map((value, i) => value 
 test.describe('piece wheel', () => {
   test('holding a finger on a piece opens its wheel around the piece, and nothing else moves', async ({ studio }) => {
     await studio.open({ project: TRIO });
+    // Not the home view on an upright phone, which would cut this build off at the side.
+    const { camera } = await studio.settled();
     // The finger rests on the brick's side, near one end. The wheel does not open under it but over the middle of the
     // brick's top, where it stays however the piece was touched.
     const middle = await studio.screen(2, 3, 1);
@@ -97,7 +99,7 @@ test.describe('piece wheel', () => {
     expect(off.map((zone) => zone.id)).toEqual(['slot:lower']);
     expect(ids(d)).toContain('wheel:close');
     expect(d.selected).toBe('a');
-    expect(d.camera).toEqual(HOME_VIEW);
+    expect(d.camera).toEqual(camera);
     expect(d.project.bricks).toEqual(TRIO.bricks);
     expect(d.aim).toBeNull();
     expect(d.history).toEqual({ undo: 0, redo: 0 });
@@ -105,6 +107,7 @@ test.describe('piece wheel', () => {
 
   test('sliding the held finger onto a slot and letting go picks it in one motion', async ({ studio }) => {
     await studio.open({ project: TRIO });
+    const { camera } = await studio.settled();
     const finger = await studio.worldPoint(2, 3, 1);
     // Rotate is the slot to the right of the piece.
     await holdUntil(studio, finger, (d) => !!d.wheel, 'the wheel to open under the finger', {
@@ -115,18 +118,19 @@ test.describe('piece wheel', () => {
     expect(turned.undoLabel).toBe('Rotate Brick 2 × 4');
     expect(turned.history).toEqual({ undo: 1, redo: 0 });
     // The slide belonged to the wheel: it did not turn the camera as a drag on the build does.
-    expect(turned.camera).toEqual(HOME_VIEW);
+    expect(turned.camera).toEqual(camera);
   });
 
   test('a finger that slides off a piece turns the view, and no wheel opens however long it then rests', async ({
     studio,
   }) => {
     await studio.open({ project: TRIO });
+    const { camera } = await studio.settled();
     const finger = await studio.worldPoint(2, 3, 1);
     const d = await slideAndRest(studio, finger, { x: finger.x + 40, y: finger.y });
     expect(d.wheel).toBeNull();
     expect(d.selected).toBeNull();
-    expect(d.camera.position).not.toEqual(HOME_VIEW.position);
+    expect(d.camera.position).not.toEqual(camera.position);
     // Nor does letting go do anything to the piece or aim another.
     const after = await view(studio);
     expect(after.wheel).toBeNull();
@@ -508,7 +512,7 @@ test.describe('Move tool', () => {
     const at = (plates) => project(picked.camera, studio.viewport(), [13, plates * UNIT, 9]);
     await twoFingers(studio, [rest, arrow], [rest, { x: arrow.x, y: arrow.y + at(7.5).y - at(1.5).y }]);
 
-    const d = await viewWhen(studio, (now) => now.camera.position[0] !== HOME_VIEW.position[0], 'the view to move');
+    const d = await viewWhen(studio, (now) => now.camera.position[0] !== picked.camera.position[0], 'the view to move');
     expect(d.project.bricks).toEqual(FAR.bricks);
     expect(d.history).toEqual({ undo: 0, redo: 0 });
     expect(d.sel).toEqual(['a']);

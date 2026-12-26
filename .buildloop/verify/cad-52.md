@@ -75,8 +75,8 @@ again. An earlier version of this page said that the order looks right. That was
 
 ## Not tested
 
-A real phone or tablet, Safari and Firefox, a card that truly cannot draw the room for metal (the failure was made up), a loss of the
-card with finishes on the plate, the frame time of a build with thousands of clear pieces, and the glTF file in another program.
+A real phone or tablet, Safari and Firefox, a card that truly cannot draw the room for metal (the failure was made up), and the glTF
+file in another program. The reviewer tried the loss of a card with finishes: WebGPU comes back, WebGL 2 needs a reload, as before.
 
 ## After the independent review
 
@@ -90,8 +90,6 @@ a build with clear pieces can depend on the order they were made in. That gets a
 
 Speed of 2,000 pieces all clear on WebGL 2, in orbit: 30 to 36 frames a second, and 47 in the reviewer's trial without shadows on clear
 pieces, which is what ships. Half clear or fewer: 60. The target of 60 is not met for a build that is all clear.
-
-card with finishes on the plate, and the glTF file in another program.
 
 Found while this was being landed, and in 0.12.41 and 0.12.42 too: a stored picture that is damaged was sometimes not taken again for up to
 five minutes, because the build asked for its look before the damaged one was dropped. The test for it failed 2 of 16 times on 0.12.42.
