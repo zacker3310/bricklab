@@ -49,7 +49,7 @@ export function action(id, { keep = false, add = false } = {}) {
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
   // The page with all the colours is open for one choice. Anything else that is done closes it.
-  if (state.palette && !/^(colours|(wheel)?color:)/.test(id)) state.palette = null;
+  if (state.palette && !/^(colours|(wheel)?color:|finish:)/.test(id)) state.palette = null;
   // What takes the place of the history bar, or is about something else than where the build has been.
   if (state.history && /^(tool:|steps:open$|view$|light$|turntable$)/.test(id)) closeHistory();
   if (id === 'palette') {
@@ -138,7 +138,6 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id.startsWith('color:')) {
     state.palette = null;
     state.color = id.slice(6);
-    state.finish = undefined;
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
   } else if (id.startsWith('category:')) {
     openTab(id.slice(9));

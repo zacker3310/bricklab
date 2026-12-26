@@ -125,9 +125,9 @@ export function pieceChip(x, y, w, h, square) {
     id = 'sheet:toggle',
     colour = colourName(s.color, s.finish);
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
-  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color);
+  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
   else {
-    this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color);
+    this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color, s.finish);
     const name = fullName(p);
     this.text(name, x + 60, y + 21, this.fit(name, w - 68, 14, 700), C.text, 700);
     this.text(colour, x + 60, y + 39, this.fit(colour, w - 68, 12, 400), C.muted);

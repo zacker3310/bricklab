@@ -43,9 +43,9 @@ export function tabs(hud, boxes, open) {
 export function colours(hud, boxes, open) {
   slotsOf(hud.s, boxes.length, hud.s.color).forEach(([name, hex], i) => {
     const { x, y, w, h } = boxes[i];
-    if (open(boxes[i])) hud.swatch('color:' + hex, name, hex, x, y, w, h, hud.s.color === hex);
+    if (open(boxes[i])) hud.swatch('color:' + hex, name, hex, x, y, w, h, hud.s.color === hex, hud.s.finish);
   });
-  if (open(boxes.at(-1))) allColours(hud, 'colours', boxes.at(-1));
+  if (open(boxes.at(-1))) allColours(hud, 'colours', boxes.at(-1), hud.s.finish);
 }
 
 // The tiles of the pieces. `look` is how a layout likes them: the largest scale of a picture and how wide a piece may
@@ -81,7 +81,7 @@ export function tiles(hud, pieces, layout, open, look) {
       scale = Math.min(scale, (to - from) / high(p));
       top = (from + to) / 2 - scale * 0.55;
     }
-    hud.piece(p, x + w / 2, top, scale, s.color);
+    hud.piece(p, x + w / 2, top, scale, s.color, s.finish);
     hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
     hud.zones.push({ id, label: fullName(p), x, y, w, h });
   });

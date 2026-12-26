@@ -32,11 +32,11 @@ export const high = (p) => 1.55 * (0.79 * (p.h * 0.4 + 0.12) + 0.434 * (p.w + p.
 // The scale of a small picture that is `most` at the largest and `wide` across. A door is far higher than it is wide, so
 // it is made smaller, down to the height that the tallest of the other parts comes out at.
 export const pictureScale = (p, most, wide) => Math.min(most, wide / (p.w + p.d), (1.71 * wide) / high(p));
-export function piece(p, x, y, scale, color) {
-  this.items.push({ kind: 'piece', part: p.id, x, y, scale, color });
+export function piece(p, x, y, scale, color, finish) {
+  this.items.push({ kind: 'piece', part: p.id, x, y, scale, color, finish });
 }
-export function swatch(id, name, col, x, y, w, h, selected) {
-  this.items.push({ kind: 'swatch', x, y, w, h, color: col, selected, hover: this.hover === id });
+export function swatch(id, name, col, x, y, w, h, selected, finish) {
+  this.items.push({ kind: 'swatch', x, y, w, h, color: col, finish, selected, hover: this.hover === id });
   this.zones.push({ id, label: name, x, y, w, h });
 }
 export function button(id, label, x, y, w, h, options = {}) {

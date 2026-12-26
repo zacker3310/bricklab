@@ -14,10 +14,13 @@ import { used } from './catalog-actions.js';
 // adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
 export const ignoreId = () => (state.carry?.mode === 'move' ? state.carry.id : null);
 export function setAim(a) {
+  // It is seen in the finish that it would be placed in.
+  const { finish } = state.carry ?? state;
   state.aim = a
     ? {
         part: a.part,
         color: a.color,
+        ...(finish && { finish }),
         r: a.r,
         x: a.x,
         y: a.y,
@@ -85,8 +88,7 @@ export function nextSpot() {
 }
 export function placeAim() {
   const a = state.aim,
-    c = state.carry,
-    finish = c ? c.finish : state.finish;
+    c = state.carry;
   if (!a) return;
   if (!a.ok) {
     toast(model.valid(a, ignoreId()) || "It can't go there");
@@ -98,7 +100,7 @@ export function placeAim() {
       : model.add({
           part: a.part,
           color: a.color,
-          ...(finish && { finish }),
+          ...(a.finish && { finish: a.finish }),
           r: a.r,
           x: a.x,
           y: a.y,

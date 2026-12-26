@@ -5,12 +5,13 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
-import { finishOf, reach, unheld } from '../model.js';
+import { finishOf, fullName, part, reach, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
 import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
+import { FINISHES } from '../hud/colours.js';
 import { allLocked, rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -36,6 +37,7 @@ export function editAction(id, { add = false } = {}) {
   else if (id === 'edit:pick') startPick();
   else if (id === 'edit:replace') toggleReplace();
   else if (id === 'edit:replace:part' || id === 'edit:replace:color') replaceWith(id.slice(13));
+  else if (id.startsWith('finish:')) giveFinish(id.slice(7));
   else if (id === 'edit:lock') toggleLock();
   else if (id === 'edit:unlock') unlockAll();
   else if (id === 'edit:more') state.tools = !state.tools;
@@ -117,6 +119,30 @@ function toggleReplace() {
     if (byKey) focusOn('edit:replace:part');
   }
 }
+const stuck = (n) => `${plural(n)} ${n === 1 ? 'is locked. Unlock it' : 'are locked. Unlock them'} first.`;
+// Gives everything selected a finish, as one step, or nothing. An open wheel has its own piece, and where nothing is
+// selected, or on the page for the piece in hand, it is that one's.
+function giveFinish(name) {
+  const finish = name === 'solid' ? undefined : name,
+    word = FINISHES.find(([id]) => id === name)[1].toLowerCase(),
+    { wheel, palette } = state,
+    list = wheel ? [brickOf(wheel.id)] : state.tool === 'transform' && !palette ? selBricks() : [];
+  if (!list.length) {
+    state.finish = finish;
+    if (state.aim) setAim(state.aim);
+    else updatePreview();
+    if (!palette) toast(`New pieces will be ${word}`);
+    return;
+  }
+  const update = list.filter((b) => finishOf(b) !== finish).map(({ id }) => ({ id, patch: { finish: name } })),
+    held = update.filter(({ id }) => brickOf(id).locked === true).length,
+    n = update.length,
+    what = list.length === 1 ? fullName(part(list[0].part)) : plural(n);
+  if (!n) toast(`${list.length === 1 ? 'That is' : 'They are'} ${word} already`);
+  else if (held && list.length > 1) toast(stuck(held));
+  else if (edit({ update }, `Change the finish of ${what}`))
+    toast(`${what} ${n === 1 ? 'is' : 'are'} ${word} now`, 'undo');
+}
 // Gives the part or the colour in hand to everything selected, as one step, or to nothing.
 function replaceWith(what) {
   const list = chosenPieces();
@@ -126,8 +152,7 @@ function replaceWith(what) {
     held = update.filter(({ id }) => brickOf(id).locked === true).length,
     left = list.length - update.length;
   if (!update.length) toast(paint ? 'Nothing to paint' : 'Nothing to replace');
-  else if (held && list.length > 1)
-    toast(`${plural(held)} ${held === 1 ? 'is locked. Unlock it' : 'are locked. Unlock them'} first.`);
+  else if (held && list.length > 1) toast(stuck(held));
   else if (!paint && list.length > 1 && model.check({ update }) === unheld(model.plate))
     toast('They would not reach each other. Turn gravity off first.');
   else if (edit({ update }, `${paint ? 'Paint' : 'Replace'} ${plural(update.length)}`)) {

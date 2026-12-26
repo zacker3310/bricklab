@@ -1,6 +1,6 @@
 // The piece wheel as the HUD lays it out: the slots, the centre and the colour ring. What the slots are and what blocks
 // them is in ../wheel.js. Its function runs as a HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
-import { COLORS, part } from '../model.js';
+import { COLORS, finishOf, part } from '../model.js';
 import { SLOTS, SEGMENT, slotAngle, slotAt, blockedSlots, wheelCentre } from '../wheel.js';
 import { WHEEL, C } from './theme.js';
 import { allColours, slotsOf } from './colours.js';
@@ -89,8 +89,8 @@ export function wheel(b, mobile) {
     };
     slotsOf(s, RING, b.color).forEach(([name, col], i) => {
       const { x, y, w, h } = at(i);
-      this.swatch('wheelcolor:' + col, name, col, x, y, w, h, b.color === col);
+      this.swatch('wheelcolor:' + col, name, col, x, y, w, h, b.color === col, finishOf(b));
     });
-    allColours(this, 'wheelcolor:all', at(RING - 1));
+    allColours(this, 'wheelcolor:all', at(RING - 1), finishOf(b));
   }
 }

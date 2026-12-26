@@ -267,9 +267,24 @@ export function colourSlots({ kind, h, tabs, ...rest }) {
 // its name under it, and `finishes` buttons in a row.
 //
 // There are as many colours to a row as fit with their names, fewer where that makes the last row full. Where the screen
-// is too low for the names they go, and where it is too low for the colours as well, they go onto pages.
+// is too low for the names they go, and where it is too low for the colours as well, they go onto pages. On a phone on its
+// side the finishes stand beside the title where that saves the names or the pages.
 const NAMED = 52;
-export function paletteLayout({ kind, w, h, safe, colours, finishes = 0 }) {
+export function paletteLayout(asked) {
+  const under = pageLayout(asked);
+  if (asked.kind !== 'landscape' || !asked.finishes || (under.pages === 1 && under.named)) return under;
+  const beside = pageLayout({ ...asked, finishes: 0 });
+  if (under.pages === 1 && !beside.named) return under;
+  const { back, title } = beside,
+    each = TARGET + 12,
+    left = back.x - asked.finishes * each - 4;
+  return {
+    ...beside,
+    title: { ...title, w: left - title.x - 8 },
+    finishes: grid(asked.finishes, asked.finishes, { x: left, y: back.y, w: each - 6, h: back.h, dx: each, dy: 0 }),
+  };
+}
+function pageLayout({ kind, w, h, safe, colours, finishes = 0 }) {
   const desk = kind === 'desktop',
     land = kind === 'landscape',
     wide = desk ? 348 : Math.min(600, land ? w - safe.l - safe.r - 102 : w),

@@ -82,8 +82,8 @@ export function makeState() {
     model,
     part: 'b24',
     color: COLORS[0][1],
-    // The finish the piece in hand has beside its colour, or undefined for a solid one. Only a piece that is picked up
-    // brings one, and a colour chosen from a swatch is solid.
+    // The finish the piece in hand has beside its colour, or undefined for a solid one. It is chosen
+    // under all the colours or comes with a piece that is picked up, and lasts for the visit.
     finish: undefined,
     category: 'Bricks',
     // The page of the tab that is open, or null for the one that the piece in hand is on.

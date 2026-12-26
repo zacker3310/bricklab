@@ -214,7 +214,13 @@ test('the page has every colour with its name and a way back, inside the screen 
           zones.some((z) => z.id === 'colours:back'),
           at,
         );
+        assert.deepEqual(
+          zones.filter((z) => z.id.startsWith('finish:')).map((z) => z.id),
+          ['finish:solid', 'finish:transparent', 'finish:metallic'],
+          at,
+        );
         const texts = hud.items.filter((it) => it.kind === 'text').map((it) => it.str);
+        for (const name of ['Solid', 'Clear', 'Metal']) assert.ok(texts.includes(name), `${at}: ${name}`);
         if (hud.paletteNamed) for (const [name] of COLORS) assert.ok(texts.includes(name), `${at}: ${name}`);
         else assert.ok(coarse && Math.min(w, h) < 360, `${at} has room for the names`);
         for (const z of zones) {
@@ -227,12 +233,31 @@ test('the page has every colour with its name and a way back, inside the screen 
       }
 });
 
+test('pieces and colours are drawn in the finish in hand, and round the ring in that of the piece', () => {
+  const looks = (hud, kind) => [...new Set(hud.items.filter((it) => it.kind === kind).map((it) => it.finish))];
+  for (const [w, h, coarse] of SCREENS)
+    for (const finish of [undefined, 'transparent', 'metallic']) {
+      const hud = drawn(w, h, { coarse, sheet: coarse, finish });
+      assert.deepEqual([looks(hud, 'piece'), looks(hud, 'swatch')], [[finish], [finish]], `${w} by ${h}`);
+      hud.s.model.replace({
+        ...{ format: 'bricklab', version: 3, name: 'One' },
+        bricks: [{ id: 'a', part: 'b24', x: 0, y: 0, z: 0, r: 0, color: HEX[1], finish: 'metallic' }],
+      });
+      hud.s.sheet = false;
+      hud.s.wheel = { id: 'a', x: w / 2, y: h / 2, hi: -1, ring: true };
+      hud.dirty = true;
+      hud.draw();
+      const ring = hud.items.filter((it) => it.kind === 'swatch').slice(-15);
+      assert.deepEqual([...new Set(ring.map((it) => it.finish))], ['metallic'], `${w} by ${h}`);
+    }
+});
+
 test('more colours than a page can hold go onto pages, and turning them finds each', () => {
   for (const [w, h, coarse] of SCREENS)
     for (const colours of [24, 40, 90]) {
       const layout = paletteLayout({
           kind: coarse ? (w > h ? 'landscape' : 'portrait') : 'desktop',
-          ...{ w, h, safe: { t: 0, r: 0, b: 0, l: 0 }, colours },
+          ...{ w, h, safe: { t: 0, r: 0, b: 0, l: 0 }, colours, finishes: 3 },
         }),
         on = (page) => layout.colours.filter((c) => (c.page ?? 0) === page).length;
       let seen = 0;

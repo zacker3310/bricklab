@@ -43,10 +43,13 @@ test('the page has every colour a finger wide, and one that is picked is in hand
       zones.map((zone) => zone.id.slice(6)),
       size.join(),
     ).toEqual(EVERY_COLOR);
-    expect(smallTargets(zones), size.join()).toEqual([]);
+    expect(smallTargets(d.zones), size.join()).toEqual([]);
+    expect(pageOf(d, 'finish:').map((zone) => zone.id.slice(7))).toEqual(['solid', 'transparent', 'metallic']);
     expect(offScreen(d.zones, studio.viewport()), size.join()).toEqual([]);
     expect(zones.every((zone) => zone.w >= TARGET && zone.h >= TARGET)).toBe(true);
   }
+  await studio.tap('finish:transparent');
+  expect((await studio.diag()).palette).toEqual({ wheel: false, page: 0 });
   await studio.tap(`color:${LATER_COLOR.forest}`);
   const d = await viewWhen(studio, (now) => !now.palette, 'the pieces again');
   expect(d.sheet).toBe(true);
@@ -60,7 +63,7 @@ test('the page has every colour a finger wide, and one that is picked is in hand
   await studio.until((now) => now.aim?.ok, 'a ghost');
   await studio.tap('aim:place');
   const placed = await studio.until((now) => now.pieces === 1, 'the piece');
-  expect(placed.project.bricks[0].color).toBe(LATER_COLOR.forest);
+  expect(placed.project.bricks[0]).toMatchObject({ color: LATER_COLOR.forest, finish: 'transparent' });
 });
 
 test('the page from the ring paints that piece, and a colour held there goes on to the next', async ({ studio }) => {
@@ -76,10 +79,14 @@ test('the page from the ring paints that piece, and a colour held there goes on 
   expect((await viewWhen(studio, (d) => !d.palette, 'the ring again')).wheel).toMatchObject({ id: 'a', ring: true });
   await studio.tap('wheelcolor:all');
   await viewWhen(studio, (d) => d.palette, 'the page again');
+  await studio.tap('finish:metallic');
+  const metal = await viewWhen(studio, (d) => d.history.undo === 1, 'the piece to be metal');
+  expect(metal.project.bricks.map((b) => b.finish)).toEqual(['metallic', undefined]);
+  expect(metal.palette.wheel).toBe(true);
   await longPress(studio, await studio.pointOn(`wheelcolor:${LATER_COLOR.sky}`));
-  const painted = await viewWhen(studio, (d) => d.history.undo === 1, 'the held colour to paint the piece');
+  const painted = await viewWhen(studio, (d) => d.history.undo === 2, 'the held colour to paint the piece');
   expect(painted.sticky).toEqual({ id: 'paint', color: LATER_COLOR.sky });
   await studio.tapWorld(2, 3, 7);
-  const both = await studio.until((d) => d.history.undo === 2, 'the next piece');
+  const both = await studio.until((d) => d.history.undo === 3, 'the next piece');
   expect(both.project.bricks.map((b) => b.color)).toEqual([LATER_COLOR.sky, LATER_COLOR.sky]);
 });

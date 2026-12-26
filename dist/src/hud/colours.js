@@ -1,6 +1,6 @@
 // The colours that have a place beside the pieces and round the paint ring, and the page with all of them. The functions
 // take the HUD as their first argument.
-import { COLORS } from '../model.js';
+import { COLORS, finishOf } from '../model.js';
 import { Shelf, colourSlots, paletteLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
@@ -18,7 +18,7 @@ export const slotsFor = (hud, tabs, nameWidth) =>
   colourSlots({ kind: hud.mode, w: hud.w, h: hud.h, safe: hud.safe, tabs, nameWidth });
 // The place that opens the page: four small colours where one would be.
 const FOUR = ['Coral', 'Sunflower', 'Leaf', 'Azure'].map((name) => COLORS.find((c) => c[0] === name)[1]);
-export function allColours(hud, id, { x, y, w, h }) {
+export function allColours(hud, id, { x, y, w, h }, finish) {
   const size = Math.min(w, h) / 2,
     left = x + w / 2 - size,
     top = y + h / 2 - size;
@@ -30,6 +30,7 @@ export function allColours(hud, id, { x, y, w, h }) {
       w: size,
       h: size,
       color,
+      finish,
       selected: false,
       hover: hud.hover === id,
     }),
@@ -37,17 +38,24 @@ export function allColours(hud, id, { x, y, w, h }) {
   hud.zones.push({ id, label: 'All colours', x, y, w, h });
 }
 
-// The page with every colour: on a phone a sheet in the place of the catalog, on the desktop a panel beside it. Opened
+// The finishes by what their buttons and commands say.
+export const FINISHES = [
+  ['solid', 'Solid'],
+  ['transparent', 'Clear'],
+  ['metallic', 'Metal'],
+];
+// The page with every colour, and the finishes under them: on a phone a sheet in the place of the catalog, on the desktop a panel beside it. Opened
 // from the paint ring it is about the piece that the wheel is open on, and else about the piece in hand.
 export function palettePage(hud) {
   const { s, w, h } = hud,
     { wheel, page: asked } = s.palette,
     desk = hud.mode === 'desktop',
-    layout = paletteLayout({ kind: hud.mode, w, h, safe: hud.safe, colours: COLORS.length }),
+    layout = paletteLayout({ kind: hud.mode, w, h, safe: hud.safe, colours: COLORS.length, finishes: FINISHES.length }),
     { panel, title, back, dot } = layout,
     page = Math.min(asked, layout.pages - 1),
     piece = wheel ? s.model.piece(s.wheel?.id) : null,
-    chosen = piece ? piece.color : s.color;
+    chosen = piece ? piece.color : s.color,
+    finish = piece ? finishOf(piece) : s.finish;
   hud.palettePage = { page, pages: layout.pages };
   hud.paletteNamed = layout.named;
   if (!desk) {
@@ -73,7 +81,7 @@ export function palettePage(hud) {
   );
   hud.zones.push({ id: 'colours:panel', label: 'All colours', ...panel, still: true });
   const heading = wheel ? 'Paint this piece' : 'All colours',
-    now = colourName(chosen, piece ? piece.finish : s.finish),
+    now = colourName(chosen, finish),
     middle = title.y + title.h / 2;
   hud.text(heading, title.x, middle - 8, hud.fit(heading, title.w, desk ? 14 : 16, 750), C.text, 750);
   hud.text(now, title.x, middle + 9, hud.fit(now, title.w, 12, 400), C.muted);
@@ -93,6 +101,7 @@ export function palettePage(hud) {
       w: dot,
       h: dot,
       color,
+      finish,
       selected: chosen === color,
       hover: hud.hover === id,
     });
@@ -108,6 +117,14 @@ export function palettePage(hud) {
       );
     const { x: left, y, w, h } = box;
     hud.zones.push({ id, label: name, x: left, y, w, h });
+  });
+  FINISHES.forEach(([name, label], i) => {
+    const { x, y, w, h } = layout.finishes[i];
+    hud.button(`finish:${name}`, label, x, y, w, h, {
+      active: name === (finish ?? 'solid'),
+      small: true,
+      aria: `Finish: ${label.toLowerCase()}`,
+    });
   });
   if (layout.prev) {
     const { prev, next } = layout,

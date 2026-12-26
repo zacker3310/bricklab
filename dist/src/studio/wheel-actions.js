@@ -105,7 +105,7 @@ export function useSlot(slotId, id, keep = false) {
     closeWheel();
     toast(withFallen(`${name} deleted`, 'Deleted'), 'undo');
   } else if (slot.kind === 'carry') {
-    const finish = slotId === 'copy' && finishOf(b);
+    const finish = finishOf(b);
     carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r, ...(finish && { finish }) });
     session.heightOffset = 0;
     closeWheel();
@@ -138,7 +138,6 @@ export function paintFromWheel(color, keep) {
   }
   state.color = color;
   used({ colour: color });
-  state.finish = undefined;
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };
