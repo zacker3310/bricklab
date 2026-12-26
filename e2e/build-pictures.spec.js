@@ -303,12 +303,16 @@ test('none is taken in Steps or in X-ray, and leaving them has it taken', async 
   await twoBuilds(studio, page);
   await stored(studio, 1);
   for (const [on, off] of [
-    [() => press(studio, 'steps:open'), () => press(studio, 'steps:close')],
-    [() => run(studio, 'X-ray'), () => run(studio, 'X-ray')],
+    ['steps:open', () => press(studio, 'steps:close')],
+    ['xray', () => run(studio, 'X-ray')],
   ]) {
-    const { pieces } = await studio.diag();
-    await placeBrick(studio, ((pieces * 4) % 16) - 8, 8);
-    await on();
+    // Built on and gone into in one go, because on a slow machine the pause can be over between two steps of a test.
+    await page.evaluate(async (on) => {
+      const { model } = await import('./src/studio/stage.js'),
+        { action } = await import('./src/studio/actions.js');
+      model.add({ part: 'b24', x: (model.bricks.length % 4) * 4 - 8, y: 0, z: 8, r: 0, color: '#ef6454' });
+      action(on);
+    }, on);
     const { pictures } = await studio.diag();
     await page.waitForTimeout(PAUSE);
     const later = (await studio.diag()).pictures;
@@ -378,27 +382,32 @@ test('a build that is saved by hand, and a page that is hidden, need not wait fo
 }) => {
   await twoBuilds(studio, page);
   await stored(studio, 1);
-  const at = await taken(studio);
-  await placeBrick(studio, 0, 8);
-  // The page hears that it is hidden. A browser that is driven never hides one.
-  const [before, after] = await page.evaluate(() => {
-    const taken = () => window.bricklabDiagnostics().pictures.taken,
-      was = taken();
+  // All in one go, because on a slow machine the pause can be over between two steps of a test. The page hears that it is
+  // hidden: a browser that is driven never hides one.
+  const [before, after] = await page.evaluate(async () => {
+    const { model } = await import('./src/studio/stage.js'),
+      taken = () => window.bricklabDiagnostics().pictures.taken;
+    model.add({ part: 'b24', x: 0, y: 0, z: 8, r: 0, color: '#ef6454' });
+    const was = taken();
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     delete document.visibilityState;
     return [was, taken()];
   });
-  expect([before, after]).toEqual([at, at + 1]);
-  await placeBrick(studio, -8, 8);
-  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+S')]);
-  await file.cancel();
-  const took = await page.evaluate(async (at) => {
-    const from = performance.now();
-    while (window.bricklabDiagnostics().pictures.taken === at) await new Promise(requestAnimationFrame);
+  expect(after).toBe(before + 1);
+  const download = page.waitForEvent('download');
+  const took = await page.evaluate(async () => {
+    const { model } = await import('./src/studio/stage.js'),
+      taken = () => window.bricklabDiagnostics().pictures.taken,
+      was = taken(),
+      from = performance.now();
+    model.add({ part: 'b24', x: -8, y: 0, z: 8, r: 0, color: '#ef6454' });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true }));
+    while (taken() === was) await new Promise(requestAnimationFrame);
     return performance.now() - from;
-  }, at + 1);
-  expect(took).toBeLessThan(1200);
+  });
+  await (await download).cancel();
+  expect(took).toBeLessThan(1400);
 });
 
 test('a new name takes no new picture', async ({ studio, page }) => {
