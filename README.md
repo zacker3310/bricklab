@@ -68,7 +68,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 ## Implemented scope
 
-83 parametric pieces in ten groups (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 12 colours; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
+83 parametric pieces in ten groups (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 24 colours, each solid, clear or metal; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
 Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The shadows are drawn again only when a piece changed, not while the view turns. The model is capped at 4,000 pieces: the most that kept to 60 frames a second, to within a frame or two, on WebGL 2 while the view turns, on an Apple M4, in the densest build measured.
 
@@ -148,7 +148,7 @@ In Array, turn on **Keep linked** and any field can use a parameter. The copies 
 
 ## Half studs
 
-Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. A pane is solid for now. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
+Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. Paint the pane with the clear finish to see through it. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
 
 The two jumper plates have one stud in the middle, between the studs of what is under them. A piece brought near it snaps there. To put pieces half a stud on by hand, turn on **Half steps** in Workshop settings: the arrow keys, the steppers and the phone's Move bar then go by half a stud. X and Z also take 3.5 or +0.5, and **Move selection by…** in the Commands moves in all directions at once. Half a stud off, a piece cannot stand on a plate, whose studs are where they are, but it can on the bare table. Such a build is saved as version 5, which older copies of the studio refuse to open.
 
@@ -158,12 +158,16 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 The order can be your own. Press **Edit** in Steps, or E, and pick pieces by click, tap or part card. **Earlier** and **Later** (`[` and `]`) move them, **Split** puts them in a new step, and steps can be joined, reordered or set back to automatic. A piece that nothing holds yet is pointed out and not refused. Every edit can be undone, and the printed pages and the LDraw export follow the same order.
 
+## Colours and finishes
+
+The colours you use keep their places beside the pieces, and **All colours** opens a page with all twenty-four. **Solid**, **Clear** and **Metal** stand under them, in the catalog and in the paint ring, and as commands (`Finish: clear`). A build that uses one of the twelve newer colours is saved as version 8, which older copies of the studio refuse to open. A finish alone needs no newer version. LDraw files get clear and metal pieces as solid ones, and the studio says so; glTF files carry both.
+
 ## Locks, finishes, views and steps in the file
 
 A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. **Lock selection** and **Unlock selection** are among the Commands; the other controls come in later versions.
 
 - **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it for as long as the pattern is there. A copy of your own has the finish and not the lock.
-- **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio does not draw it yet.
+- **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio draws `transparent` as Clear and `metallic` as Metal.
 - **Saved views** (`cameras`), 24 at most.
 - **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it. It does not show notes and views yet.
 

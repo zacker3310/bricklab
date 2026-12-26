@@ -53,6 +53,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #44             | `9599d73`                               | cad-36: circular and mirror patterns, file version 6                                                          | 0.12.39 |
 | #46             | `0dedd2f`                               | cad-43: a flat camera and saved views                                                                         | 0.12.40 |
 | #45             | `8877135`                               | cad-18d: pictures of builds in My builds, kept as files                                                       | 0.12.41 |
+| #47             | `25acba9`                               | cad-51: windows, doors and brackets, file version 7; the shadow of an edit and X between two frames           | 0.12.42 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -62,7 +63,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (03:13 on 2026-12-26)
+## In flight (04:57 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -71,15 +72,15 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-51** (0.12.42), branch `cad-51-land`: windows, doors, brackets, file version 7. Reviewed, findings mended; its checks
-   are running.
+Nothing waits to land. Next: cad-52 (0.12.43) when its lane reports, then cad-49.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree   | Step                                                                                                                                                                                | Owns                      |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `cad-52-*` | twelve more colours, finishes drawn                                                                                                                                                 | scene, colours            |
-| `cad-50-*` | the hinge prototype. Its review found gate 1 not passed yet: too slow with a dense turned side, and a hinge between copies closed silently. Its author mends that; rulings 10 to 12 | its own copy of the model |
+| Worktree   | Step                                                                                                                                                                         | Owns                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `cad-52-*` | twelve more colours, finishes drawn                                                                                                                                          | scene, colours            |
+| `cad-50-*` | the hinge prototype, resting at `364dd7e`. Gate 1 passed and a second review agrees. J4 and J6 wait for the scene (after cad-52); gate 1 runs again after the join with main | its own copy of the model |
+| `cad-49-*` | a larger Concorde                                                                                                                                                            | the starter and its tests |
 
 ## Next
 
