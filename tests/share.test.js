@@ -1209,12 +1209,16 @@ test('a "b2." link may unfold into 2,000,000 bytes and not one more, counted to 
       copies: [1, 0],
       uuids: [HAND.uuids[0]],
     }),
-    size = (doc) => Buffer.byteLength(JSON.stringify(doc)),
-    bare = size(await decodeShare(byHand(make(0))));
-  assert.ok(bare > 1_600_000);
-  const doc = await decodeShare(byHand(make(1_999_999 - bare)));
-  assert.equal(size(doc), 1_999_999);
-  await refuses(decodeShare(byHand(make(2_000_000 - bare))), 'too-large');
+    size = (doc) => Buffer.byteLength(JSON.stringify(doc));
+  // The fourth form has offsets with that: along x, along z, and along both.
+  for (const more of [{}, { form: 3, look: [9, 19, 28] }]) {
+    const read = (pad) => decodeShare(byHand({ ...make(pad), ...more })),
+      bare = size(await read(0));
+    assert.ok(bare > 1_600_000);
+    const doc = await read(1_999_999 - bare);
+    assert.equal(size(doc), 1_999_999);
+    await refuses(read(2_000_000 - bare), 'too-large');
+  }
 });
 
 // --- Hostile links ---
