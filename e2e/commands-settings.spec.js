@@ -88,7 +88,7 @@ const COMMANDS = [
   ['Put picked pieces in a new step', ''],
   ['Join this step with the one before', ''],
   ['Build this step or what is picked on its own, or in place', ''],
-  ['Rename this sub-build…', ''],
+  ['Name this sub-build…', ''],
   ['Note on this step…', ''],
   ['Reset steps to the automatic order', ''],
   ['More parts of this step', ''],
@@ -161,7 +161,7 @@ const ABOUT = [
     'assembly',
     [
       ...['Select linked pieces', 'Group selection', 'Ungroup', 'Step through instructions'],
-      ...['Build this step or what is picked on its own, or in place', 'Rename this sub-build…'],
+      ...['Build this step or what is picked on its own, or in place', 'Name this sub-build…'],
     ],
   ],
   ['aside', ['Build this step or what is picked on its own, or in place']],

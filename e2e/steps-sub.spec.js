@@ -179,7 +179,7 @@ test('the name is asked for in a form, from the bar and from the palette, and an
   await expect.poll(async () => (await steps(studio)).at(-1)).toEqual({ attach: 'sub-1', name: '<b>Dach</b>' });
   expect((await studio.diag()).undoLabel).toBe('Rename sub-build');
   expect((await studio.diag()).steps.i).toBe(1);
-  await run(studio, 'Rename this sub-build');
+  await run(studio, 'Name this sub-build');
   await fillForm(studio.page, { name: '' });
   await applyForm(studio.page);
   await expect.poll(async () => (await steps(studio)).at(-1)).toEqual({ attach: 'sub-1' });
