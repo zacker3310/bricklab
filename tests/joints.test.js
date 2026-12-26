@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
-import { HINGES, boxesOf } from '../dist/src/joints.js';
+import { HINGES, boxesOf, mate } from '../dist/src/joints.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
 import { answer, createChecker } from '../dist/src/checker.js';
@@ -748,4 +748,79 @@ test('no fall is let through a frame that has been turned into the way', () => {
     { ...LEAF, angle: 900 },
   );
   refused(m, () => m.setGravity(true), HINGE.gravity);
+});
+
+test('a piece of the turning side that is down on the plate has to come down on its studs again', () => {
+  // The line stands half a stud off one way only, so a quarter turn takes a piece on whole studs off them.
+  const at90 = (off) =>
+    open(
+      [
+        at('j', 'j22', 0, 0, 0),
+        { ...POST, y: 1, ...off },
+        { ...ARM, y: 1, ...off, assembly: 'leaf' },
+        at('foot', 'b11', 8, 0, 0, 0, { assembly: 'leaf' }),
+      ],
+      LEAF,
+    );
+  refused(at90({ dx: 10 }), (m) => turn(m, 900), HINGE.studs);
+  assert.equal(turn(at90({ dx: 10 }), 1800), null);
+  assert.equal(turn(at90({ dx: 10, dz: 10 }), 900), null);
+});
+test('what falls is asked about on all of its way down, and not only where it lands', () => {
+  const up = (b) => (b.y ? { ...b, y: 9 } : b),
+    m = open(
+      [
+        BASE,
+        at('b2', 'b11', 0, 3, 0),
+        at('b3', 'b11', 0, 6, 0),
+        ...GATE.slice(1).map(up),
+        at('rain', 'b11', 1, 14, -3),
+      ],
+      {
+        angle: 900,
+      },
+    );
+  refused(m, () => m.setGravity(true), HINGE.gravity);
+  assert.equal(m.update('rain', { x: 3 }), null);
+  assert.equal(m.setGravity(true), undefined);
+  assert.equal(m.piece('rain').y, 0);
+});
+test('two arms on one line, two posts, or a post on another course make no hinge', () => {
+  const m = open([
+    POST,
+    ARM,
+    at('arm2', 'ha14', -3, 3, -1, 2),
+    at('post2', 'hp11', 1, 3, -1, 2),
+    at('low', 'hp11', 0, 0, 0),
+  ]);
+  refused(m, () => m.setJoint({ a: 'arm2', b: 'arm', angle: 450 }), HINGE.none);
+  refused(m, () => m.setJoint({ a: 'post2', b: 'post', angle: 450 }), HINGE.none);
+  refused(m, () => m.setJoint({ a: 'low', b: 'arm', angle: 450 }), HINGE.none);
+});
+test('limits that go round past a whole turn are read as the angles they are', () => {
+  const line = { kind: 'hinge', px: 0, pz: 0, y: 0 },
+    range = (r) => {
+      const found = mate({ ...line, gender: 'f', r: 0 }, { ...line, gender: 'm', r, lo: -900, hi: 900 });
+      return found && [found.lo, found.hi];
+    };
+  assert.deepEqual([0, 1, 2, 3].map(range), [[-900, 900], [-1800, 0], null, [0, 1800]]);
+});
+test('a piece that lands on its own side is told so, and not of the place the hinge needs', () => {
+  const m = leaf();
+  refused(m, () => m.update('top', { y: 3 }), 'Space is occupied');
+});
+test('a piece that is put into the turning group is asked about where it would be turned to', () => {
+  const m = open([...SIDE, at('wall', 'b11', 1, 6, -4)], { ...LEAF, angle: 1800 }),
+    into = (x) => ({ part: 'b11', x, y: 6, z: 0, r: 0, color: COLOR, assembly: 'leaf' });
+  assert.equal(m.valid(into(2)), null);
+  const wide = open([...SIDE, at('wall', 'b11', 1, 7, -2)], { ...LEAF, angle: 900 });
+  refused(wide, () => wide.valid(into(2)), HINGE.way);
+  refused(wide, () => wide.add(into(2)), HINGE.way);
+});
+test('Check finds a tower that only the closed arm joined to the rest', () => {
+  const m = open([...GATE, at('tower', 'b11', 4, 0, 0)]),
+    codes = () => diagnose(m.bricks, m).map((f) => f.code);
+  assert.deepEqual(codes(), []);
+  assert.equal(turn(m, 1800), null);
+  assert.deepEqual(codes(), ['separate']);
 });

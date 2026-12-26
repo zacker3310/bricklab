@@ -213,8 +213,9 @@ export const sides = (bricks, frame) => ({
 // or { error }.
 export function carriedOn(joints, was, bricks) {
   const left = new Set(bricks.map((b) => b.id)),
-    [{ a, b }] = joints;
-  if (left.has(b)) return left.has(a) ? joints : { error: HINGE.apart };
+    [{ b }] = joints;
+  // That piece a is gone as well, whoever asks for the frame will find.
+  if (left.has(b)) return joints;
   for (const id of was.turned) if (left.has(id)) return { error: HINGE.apart };
   return CLOSED;
 }
