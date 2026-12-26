@@ -340,6 +340,8 @@ export function judged(
 export function partsHinge(list, images) {
   const hinges = list.filter(isHinge);
   if (hinges.length < 2) return null;
+  // A piece that is none is refused as such, where every piece of an edit is asked about.
+  if (images.some((b) => !part(b.part) || ![0, 1, 2, 3].includes(b.r))) return null;
   const index = columns(hinges),
     image = new Map(list.map((b, i) => [b, images[i]])),
     // How one of two pieces stands from the other.

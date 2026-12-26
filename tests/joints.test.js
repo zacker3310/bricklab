@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
 import { HINGES, boxesAt, boxesOf, mate } from '../dist/src/joints.js';
-import { heldOpen } from '../dist/src/hinge.js';
+import { blocked, frameOf, heldOpen } from '../dist/src/hinge.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
 import { answer, createChecker } from '../dist/src/checker.js';
@@ -1299,4 +1299,87 @@ test('a pair that is moved whole while another piece of the edit is deleted is n
     () => n.batch({ update: mirrored(GATE, 'x').concat(moved([n.piece('p2')], { x: 1 })), remove: ['p2'] }),
     HINGE.mirror,
   );
+});
+test('no more pieces are looked at than are near, counted from outside in both walks', () => {
+  for (const [all, turned, side] of [
+    [2000, 1800, 20],
+    [4000, 3600, 28],
+  ]) {
+    let looks = 0;
+    // Every look at a piece asks what part it is. A plate has 16 cells, and near its height ten plates or so are over each.
+    const bricks = dense(all, turned, side).map(({ part: id, ...b }) => ({
+        ...b,
+        get part() {
+          looks++;
+          return id;
+        },
+      })),
+      frame = { ...frameOf(bricks, LEAF.assemblies, { a: 'post', b: 'arm', angle: 300 }) };
+    looks = 0;
+    assert.equal(heldOpen(bricks, frame).size, all);
+    assert.ok(looks > all && looks <= 200 * all, `held: ${looks} for ${all}`);
+    // Every piece that is read out of a column, however it is read.
+    let read = 0;
+    const index = model.columns(bricks),
+      counted = new Map(
+        [...index].map(([k, list]) => [
+          k,
+          new Proxy(list, {
+            get: (o, key) => (typeof key === 'string' && /^\d+$/.test(key) && read++, Reflect.get(o, key)),
+          }),
+        ]),
+      );
+    assert.equal(blocked(frame, counted, 0), null);
+    assert.ok(read > 0 && read <= 16 * all, `in the way: ${read} for ${all}`);
+  }
+});
+test('an entry without a patch changes nothing, and hides no mirrored pair', () => {
+  const second = [at('p2', 'hp11', 0, 0, 9), at('a2', 'ha14', 1, 0, 9)];
+  for (const angle of [0, 450])
+    for (const none of [{ id: 'post' }, { id: 'post', patch: null }, { id: 'base' }]) {
+      const m = open([...GATE, ...second], { angle }),
+        flip = [none, ...mirrored(second, 'x')];
+      refused(m, () => m.batch({ update: flip }), HINGE.mirror);
+      refused(m, () => m.check({ update: flip }), HINGE.mirror);
+      assert.equal(m.batch({ update: [none, ...moved(second, { x: 3 })] }), null);
+      assert.deepEqual([m.piece('post').x, m.piece('p2').x, m.piece('a2').x], [0, 3, 4]);
+    }
+});
+test('a half that is no sound piece after the edit is an invalid brick, whatever else the edit patches', () => {
+  const second = [at('p2', 'hp11', 0, 0, 9), at('a2', 'ha14', 1, 0, 9)],
+    bad = [
+      { r: 9 },
+      { r: -1 },
+      { r: 0.5 },
+      { r: undefined },
+      { r: '1' },
+      { part: 'nope' },
+      { part: undefined },
+      { x: NaN },
+    ];
+  for (const angle of [0, 450])
+    for (const patch of bad) {
+      const m = open([...GATE, ...second], { angle }),
+        update = [{ id: 'p2', patch }, ...[POST, second[1]].map(({ id }) => ({ id, patch: { color: '#ef6454' } }))];
+      refused(m, () => m.batch({ update }), 'Invalid brick');
+      refused(m, () => m.check({ update }), 'Invalid brick');
+    }
+});
+test('while a hinge is open no piece is given another id, or none', () => {
+  for (const gravity of [false, true])
+    for (const id of ['arm', 'post', 'base', 'far'])
+      for (const next of [null, undefined, '', 0, 'other', 'arm', 'far']) {
+        if (next === id) continue;
+        const m = open([...GATE, at('far', 'b11', 9, 0, 9)], { gravity, angle: 450 }),
+          update = [{ id, patch: { id: next } }];
+        refused(m, () => m.batch({ update }), HINGE.apart);
+        refused(m, () => m.update(id, { id: next }), HINGE.apart);
+      }
+  // Its own id is none that is new, and one that is opened in the same edit is open too.
+  const m = open([...GATE, at('far', 'b11', 9, 0, 9)]);
+  const joints = [{ a: 'post', b: 'arm', angle: 450 }];
+  refused(m, () => m.batch({ joints, update: [{ id: 'far', patch: { id: null } }] }), HINGE.apart);
+  assert.equal(m.batch({ joints, update: [{ id: 'far', patch: { id: 'far', x: 8 } }] }), null);
+  assert.equal(m.update('far', { id: 'far', x: 7 }), null);
+  assert.equal(m.joints.length, 1);
 });

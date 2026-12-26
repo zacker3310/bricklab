@@ -1370,9 +1370,9 @@ export class Model {
       if (error) return { error };
     }
     for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
-    // A record goes by the ids of its two pieces.
-    for (const { a, b } of this.joints)
-      if ([a, b].some((id) => (patches.get(id)?.id ?? id) !== id)) return { error: HINGE.apart };
+    // A record goes by the ids of its two pieces, so no piece changes its id while a hinge is open.
+    if (this.joints.length || joints.length)
+      for (const [id, patch] of patches) if (patch && 'id' in patch && patch.id !== id) return { error: HINGE.apart };
     if (cameras !== this.cameras) {
       const { cameras: had } = this.extra;
       if ('cameras' in this.extra && !(Array.isArray(had) && !had.length)) return { error: FOREIGN_VIEWS };
@@ -1412,7 +1412,7 @@ export class Model {
       return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
     });
     if (changed.filter(isHinge).length > 1) {
-      const from = this.bricks.filter((b) => patches.has(b.id) && !gone.has(b.id)),
+      const from = this.bricks.filter((b) => patches.get(b.id) && !gone.has(b.id)),
         error = partsHinge(from, changed);
       // Of the pair that is open the rules of an open hinge speak.
       if (error) {
