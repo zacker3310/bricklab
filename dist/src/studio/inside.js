@@ -1,14 +1,31 @@
-// Looking inside a build: the section plane, its bar and the pieces it cuts away. None of it touches the document. The
-// rules are in ../view.js, the bar is drawn by ../hud/inside.js, and the scene leaves out what is cut away by itself.
-import { cutAway, defaultSection, sectionAt, stepSection } from '../view.js';
+// Looking inside a build: the section plane with the pieces it cuts away, and the exploded view. None of it touches the
+// document. The rules are in ../view.js, the bars are drawn by ../hud/inside.js, and the scene leaves out what is cut away
+// and lifts what is pulled apart by itself.
+import { UNIT } from '../model.js';
+import { boxOf } from '../cad.js';
+import {
+  SPREAD_START,
+  cutAway,
+  defaultSection,
+  explodedBox,
+  outOfSight,
+  sectionAt,
+  stepSection,
+  stepSpread,
+} from '../view.js';
+import { framed } from '../space.js';
+import { armed } from '../wheel.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf, select, selBricks, showSelection } from './selection.js';
+import { brickOf, carry, select, selBricks, showSelection } from './selection.js';
 import { updatePreview } from './build-tool.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeHistory } from './history-bar.js';
 import { closeViewPanel } from './view-actions.js';
+import { closeSteps } from './steps-view.js';
+import { notBuiltYet } from './visibility.js';
+import { setAim } from './aim.js';
 import { plural } from './transform.js';
 
 const shown = () => sectionBarShown(state, hud.mode !== 'desktop');
@@ -28,13 +45,20 @@ const verbs = {
   'section:track'() {},
   'section:off': sectionOff,
   'section:done': closeSectionBar,
+  explode: () => (state.view.explode ? leaveExploded() : explode()),
+  'explode:less': () => spreadBy(-1),
+  'explode:more': () => spreadBy(1),
+  'explode:done': leaveExploded,
 };
-// Does what a control or a command of the section plane asks for, and answers whether the id was one of those. A drag in
+// Whether there is what an id is about. The first of each makes it.
+const there = (id) =>
+  id === 'section' || id === 'explode' || !!(id.startsWith('section:') ? state.view.section : state.view.explode);
+// Does what a control or a command of the two asks for, and answers whether the id was one of those. A drag in
 // progress has the scene to itself, so nothing happens then.
 export function insideAction(id, { keep = false } = {}) {
   const act = verbs[id];
   if (!act) return false;
-  if (!state.drag && !state.box && !state.lasso && (id === 'section' || state.view.section)) act(keep);
+  if (!state.drag && !state.box && !state.lasso && there(id)) act(keep);
   return true;
 }
 // The plane across an axis, through the middle of what is selected, or of all there is.
@@ -132,4 +156,100 @@ export function grabSection(zone, e) {
 export function dragSection(e) {
   // The bar may have gone while the track was held.
   if (shown()) setSection(sectionAt(state.view.section, model.bricks, alongTrack(sectionLayout(hud).track, e.clientX)));
+}
+
+// --- The exploded view ---
+
+// The pieces that are drawn.
+export function inSight() {
+  const unseen = outOfSight(state),
+    waiting = new Set(notBuiltYet());
+  return model.bricks.filter((b) => !unseen.has(b.id) && !waiting.has(b.id));
+}
+// The box round pieces as they are drawn.
+export const shownBox = (list) => (state.view.explode ? explodedBox(list, state.view.explode.spread) : boxOf(list));
+// What the camera looked at before, and how far away it was.
+let before = null;
+function explode() {
+  if (!model.bricks.length) {
+    toast('There is nothing to explode yet');
+    return;
+  }
+  closeSteps();
+  closeHistory();
+  closeViewPanel();
+  closeSectionBar();
+  closeWheel();
+  // A press does nothing now, so nothing waits for one.
+  if (armed(state.sticky)) stopSticky();
+  carry(null);
+  setAim(null);
+  world.marks(null);
+  state.modal = null;
+  state.menu = false;
+  if (state.sheet !== 'tree' || hud.mode !== 'desktop') state.sheet = false;
+  const { position, target } = world.view();
+  before = { target, away: Math.hypot(...position.map((v, i) => v - target[i])) };
+  pullApart(SPREAD_START);
+  showSelection();
+  updatePreview();
+}
+function pullApart(spread) {
+  state.view.explode = { spread };
+  world.explode(spread);
+  frame();
+  hud.dirty = true;
+}
+function spreadBy(steps) {
+  const { spread } = state.view.explode,
+    next = stepSpread(spread, steps);
+  if (next !== spread) pullApart(next);
+}
+// How much of the build's height is left free under it, for the bar and the tools at the foot of the screen.
+const FOOT = 0.27;
+// Has the camera look at the build as it is drawn, whole and clear of the bars, from the side it is on and from no nearer
+// than it is.
+function frame() {
+  const seen = inSight();
+  if (!seen.length) return;
+  const { position, target, projection } = world.view(),
+    box = shownBox(seen),
+    foot = box.y - (box.y2 - box.y) * FOOT,
+    mx = (box.x + box.x2) / 2,
+    mz = (box.z + box.z2) / 2,
+    // framed() takes a build to stand on the ground in the middle of the plate, and goes back as far as it has to. From
+    // here it always has to.
+    about = { x: box.x - mx, x2: box.x2 - mx, y: 0, y2: box.y2 - foot, z: box.z - mz, z2: box.z2 - mz },
+    way = position.map((v, i) => v - target[i]),
+    away = Math.hypot(...way),
+    near = { position: way.map((v) => v / away), target: [0, 0, 0] },
+    fits = framed(near, about, world.flat, world.camera.aspect),
+    to = [fits.target[0] + mx, fits.target[1] + foot * UNIT, fits.target[2] + mz],
+    back = Math.max(away, Math.hypot(...fits.position.map((v, i) => v - fits.target[i])));
+  world.look({ position: to.map((v, i) => v + (way[i] / away) * back), target: to, projection });
+}
+// Puts every piece back where it is, and the camera as far from what it looked at as it was, on the side it is on now.
+export function leaveExploded() {
+  if (!state.view.explode) return;
+  state.view.explode = null;
+  world.explode(0);
+  const { position, target, projection } = world.view(),
+    way = position.map((v, i) => v - target[i]),
+    by = before.away / Math.hypot(...way);
+  world.look({ position: before.target.map((v, i) => v + way[i] * by), target: before.target, projection });
+  showSelection();
+  updatePreview();
+  hud.dirty = true;
+}
+// Called after every change of the document. There may be nothing left to pull apart.
+export function followExploded() {
+  if (!model.bricks.length) leaveExploded();
+}
+// The keys while the build is pulled apart. Answers whether the key was one of them.
+export function explodeKey(key) {
+  const way = { arrowright: 1, arrowup: 1, arrowleft: -1, arrowdown: -1 }[key];
+  if (key === 'escape') leaveExploded();
+  else if (way) spreadBy(way);
+  else return false;
+  return true;
 }

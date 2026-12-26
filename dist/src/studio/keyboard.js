@@ -15,7 +15,7 @@ import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
-import { sectionKey } from './inside.js';
+import { explodeKey, sectionKey } from './inside.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -187,6 +187,15 @@ export function bindKeyboard() {
       e.preventDefault();
       action('download');
       return;
+    }
+    // So does the exploded view, but for the keys that look at the build another way.
+    if (
+      state.view.explode &&
+      !state.modal &&
+      !(key === 'escape' && hud.mode !== 'desktop' && (state.sheet || state.menu))
+    ) {
+      if (!e.ctrlKey && !e.metaKey && explodeKey(key)) e.preventDefault();
+      else if (e.ctrlKey || e.metaKey || !['f', 't', 'o', 'x', 'h'].includes(key)) return;
     }
     // A tool that waits for a press has Esc first.
     if (

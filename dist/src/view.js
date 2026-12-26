@@ -245,6 +245,7 @@ export const picturePrefs = (raw) => ({ png: SCALES.includes(raw?.png) ? raw.png
 // is shown, how many there are], or null.
 export const pictureOf = ({ view, visOff, model, steps }, handheld) => ({
   section: !!view.section,
+  exploded: !!view.explode,
   ...pictureSize(view.buffer, view.png, handheld),
   clear: view.clear,
   xray: view.xray,
@@ -252,10 +253,11 @@ export const pictureOf = ({ view, visOff, model, steps }, handheld) => ({
   step: steps && [steps.i + 1, steps.list.length],
 });
 // What will be in a picture, for the dialog: its size, and everything about the view that a person may have forgotten.
-export const pictureWords = ({ width, height, clear, xray, hidden, step, section }) =>
+export const pictureWords = ({ width, height, clear, xray, hidden, step, section, exploded }) =>
   [
     `${width} × ${height} pixels, ${clear ? 'only the pieces, with nothing behind them' : 'your view as it is now'}.`,
     step && `It shows step ${step[0]} of ${step[1]}.`,
+    exploded && 'The build is pulled apart.',
     section && 'The section plane is on.',
     xray && 'X-ray is on.',
     hidden && (hidden === 1 ? '1 hidden piece is left out.' : `${hidden} hidden pieces are left out.`),
@@ -263,11 +265,12 @@ export const pictureWords = ({ width, height, clear, xray, hidden, step, section
     .filter(Boolean)
     .join(' ');
 // The same for the message once it is made, where only what is not as usual is named.
-export function pictureNotes({ scale, width, height, clear, xray, hidden, step, section }) {
+export function pictureNotes({ scale, width, height, clear, xray, hidden, step, section, exploded }) {
   const notes = [
     (scale > 1 || clear) && `${width} × ${height}`,
     clear && 'transparent',
     step && `step ${step[0]} of ${step[1]}`,
+    exploded && 'exploded',
     section && 'section plane on',
     xray && 'X-ray on',
     hidden && `${hidden} ${hidden === 1 ? 'piece' : 'pieces'} hidden`,

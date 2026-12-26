@@ -1,4 +1,4 @@
-// Where the bar of the section plane goes, on every screen the design names, and what it says.
+// Where the bars of the section plane and the exploded view go, on every screen the design names, and what they say.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
@@ -110,4 +110,51 @@ test('it gives way to whatever stands in front of the build', () => {
   }
   assert.ok(!shown(390, 844, { coarse: true, menu: true }));
   assert.ok(!shown(390, 844, { coarse: true, sheet: true }));
+});
+
+const exploded = (w, h, more = {}) =>
+  open(w, h, { ...more, view: { bar: null, section: null, cut: 0, explode: { spread: 0.5 }, ...more.view } });
+const of = (hud) => hud.zones.filter((z) => z.id.startsWith('explode') || z.id === 'turntable');
+
+test('the bar of the exploded view has a fingertip for each control, off every other one', () => {
+  for (const [w, h, safe] of [...PHONES, ...DESKS]) {
+    const hud = exploded(w, h, { coarse: !!safe, ...(safe && { safe }) }),
+      where = `${w} by ${h}`;
+    assert.deepEqual(
+      of(hud)
+        .map((z) => z.id)
+        .toSorted(),
+      ['explode:done', 'explode:less', 'explode:more', 'turntable'],
+      where,
+    );
+    for (const z of of(hud)) {
+      assert.ok(z.w >= 44 && z.h >= 44, `${where}: ${z.id} is ${z.w} by ${z.h}`);
+      assert.ok(z.x >= 0 && z.x + z.w <= w && z.y + z.h <= h, where);
+      for (const other of hud.zones) if (other !== z) assert.ok(apart(z, other), `${where}: ${z.id} is on ${other.id}`);
+    }
+    const words = hud.items.filter((it) => it.kind === 'text').map((it) => it.str);
+    // The narrowest bar has room for the number alone beside its buttons.
+    assert.ok(words.includes(w < 380 ? '50%' : 'Spread 50%'), `${where}: ${words}`);
+  }
+});
+
+test('the exploded view has no control that edits, on any screen and with any tool', () => {
+  for (const [w, h, coarse] of [
+    [1440, 900, false],
+    [390, 844, true],
+    [844, 390, true],
+  ])
+    for (const more of [
+      {},
+      { tool: 'transform', sel: ['b0'] },
+      { tool: 'transform' },
+      { tool: 'measure', measure: ['b0', 'b6'] },
+    ]) {
+      const ids = exploded(w, h, { coarse, ...more }).zones;
+      assert.deepEqual(
+        ids.filter(({ id }) => /^(xf:(?!showall)|field:|edit:(?!history))/.test(id)).map(({ id }) => id),
+        [],
+      );
+      assert.equal(ids.find(({ id }) => id === 'view').disabled, true);
+    }
 });

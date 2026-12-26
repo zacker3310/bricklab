@@ -57,6 +57,10 @@ test('the dialog says how large the picture is and everything about the view tha
     pictureWords({ ...plain, section: true }),
     '1440 × 900 pixels, your view as it is now. The section plane is on.',
   );
+  assert.equal(
+    pictureWords({ ...plain, exploded: true }),
+    '1440 × 900 pixels, your view as it is now. The build is pulled apart.',
+  );
 });
 
 test('the message after it names whatever is not as usual, and nothing else', () => {
@@ -68,4 +72,5 @@ test('the message after it names whatever is not as usual, and nothing else', ()
   );
   assert.equal(pictureNotes({ ...plain, hidden: 1 }), ': 1 piece hidden');
   assert.equal(pictureNotes({ ...plain, section: true }), ': section plane on');
+  assert.equal(pictureNotes({ ...plain, exploded: true }), ': exploded');
 });

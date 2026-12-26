@@ -1,6 +1,7 @@
-// The bar for looking inside a build: where the section plane is and everything that moves it. Plain functions that are
-// given the HUD, not methods of it. What the controls do is in ../studio/inside.js.
-import { sectionRange } from '../view.js';
+// The bars for looking inside a build: where the section plane is and everything that moves it, and how far apart the
+// exploded view pulls the courses. Plain functions that are given the HUD, not methods of it. What the controls do is in ../studio/inside.js.
+import { SPREAD_MAX, sectionRange } from '../view.js';
+import { stepsBox } from './steps.js';
 import { C, plural } from './theme.js';
 
 const EDGE = 8,
@@ -20,6 +21,7 @@ export const sectionBarShown = (s, touch) =>
   !!s.view.section &&
   !s.view.panel &&
   !s.view.turntable &&
+  !s.view.explode &&
   !s.steps &&
   !s.history &&
   !s.modal &&
@@ -112,4 +114,28 @@ export function sectionBar(hud) {
   // Tab passes over it: the buttons beside it and the arrow keys do the same.
   hud.zones.push({ id: 'section:track', label: `Section plane, ${where}`, ...track, still: true });
   return beside;
+}
+
+// Whether the bar of the exploded view is up.
+export const explodeBarShown = (s, touch) =>
+  !!s.view.explode && !s.view.turntable && !s.modal && !s.wheel && !(touch && (s.sheet || s.menu || s.palette));
+// The bar stands where that of Steps does: how far apart the courses are, and the way back.
+export function explodeBar(hud) {
+  const { spread } = hud.s.view.explode,
+    { x, y, w, h } = stepsBox(hud),
+    small = w < 360,
+    buttons = [
+      ['explode:less', '−', 46, { disabled: spread <= 0, aria: 'Bring the courses closer' }],
+      ['explode:more', '+', 46, { disabled: spread >= SPREAD_MAX, aria: 'Pull the courses further apart' }],
+      ['turntable', 'Turn', 50, { small: true, aria: 'Turntable' }],
+      ['explode:done', 'Done', 54, { small: true, active: true, aria: 'Put the build together again' }],
+    ];
+  hud.rr(x, y, w, h, 18, '#172330f7', null);
+  hud.text(small ? 'Exploded' : 'Exploded view', x + 16, y + 32, 14, C.text, 700);
+  hud.text(`${small ? '' : 'Spread '}${Math.round(spread * 100)}%`, x + 16, y + 54, 12, C.muted);
+  let right = x + w - 10;
+  for (const [id, label, bw, options] of buttons.toReversed()) {
+    hud.button(id, label, right - bw, y + 19, bw, 46, options);
+    right -= bw + 4;
+  }
 }

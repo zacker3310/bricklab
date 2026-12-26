@@ -10,7 +10,7 @@ import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
-import { closeSectionBar } from './inside.js';
+import { closeSectionBar, leaveExploded } from './inside.js';
 
 // How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
 // or edits them, and never because a piece was placed.
@@ -36,6 +36,7 @@ export function openSteps() {
   state.modal = null;
   closeViewPanel();
   closeSectionBar();
+  leaveExploded();
   // `edit` is whether the editor is open, `pick` the ids picked in it, and `early` says for each step which of its pieces
   // nothing holds yet. That is only worked out for the editor.
   state.steps = {

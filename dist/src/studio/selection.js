@@ -35,8 +35,8 @@ function stepSelection({ list, i, pick }) {
 export function showSelection() {
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
-  // The turntable shows the build and nothing about it.
-  if (state.view.turntable) {
+  // The turntable and the exploded view show the build and nothing about it.
+  if (state.view.turntable || state.view.explode) {
     world.select([]);
     world.gizmo(null);
     world.line(null);

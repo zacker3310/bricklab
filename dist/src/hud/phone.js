@@ -104,6 +104,7 @@ export function phone() {
     !viewPanelShown(s, true) &&
     !historyShown(s, true) &&
     !sectionBarShown(s, true) &&
+    !s.view.explode &&
     s.tool === 'build' &&
     !s.aim &&
     !s.sheet &&
@@ -143,7 +144,7 @@ export function viewButtons(x, y) {
   this.button('view', '', x - 52, y, 44, 44, {
     icon: 'camera',
     active: viewPanelShown(this.s, true),
-    disabled: !!this.s.steps,
+    disabled: !!(this.s.steps || this.s.view.explode),
     aria: 'View panel',
   });
   // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.

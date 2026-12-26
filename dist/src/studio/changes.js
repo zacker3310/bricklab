@@ -10,7 +10,7 @@ import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { followSteps } from './steps-view.js';
-import { followSection } from './inside.js';
+import { followExploded, followSection } from './inside.js';
 import { resetView } from './view-actions.js';
 import { ignoreId } from './aim.js';
 import { spotsFor } from './spots.js';
@@ -53,6 +53,7 @@ export function watchModel() {
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
     followSection();
+    followExploded();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.
     if (session.pick) updatePreview();

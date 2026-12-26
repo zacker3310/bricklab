@@ -22,7 +22,7 @@ import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
-import { insideAction, sectionOff } from './inside.js';
+import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { closeHistory, historyAction } from './history-bar.js';
@@ -51,10 +51,15 @@ const onSelection = (id) =>
     !state.palette &&
     !state.aim &&
     state.sel.length > 0);
+// What edits the build, chooses pieces of it or takes up something to build with. None of that is done in the exploded
+// view, so it is left first.
+const WORK =
+  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:show|plate:|param:|pattern:|gravity$|half$)/;
 export function action(id, { keep = false, add = false } = {}) {
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
+  if (state.view.explode && WORK.test(id)) leaveExploded();
   // The page with all the colours is open for one choice. Anything else that is done closes it.
   if (state.palette && !/^(colours|(wheel)?color:|finish:)/.test(id)) state.palette = null;
   // What takes the place of the history bar, or is about something else than where the build has been.

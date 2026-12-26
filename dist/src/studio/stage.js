@@ -78,6 +78,8 @@ export function makeState() {
       section: null,
       cut: 0,
       bar: null,
+      // How far the exploded view pulls the courses apart, as { spread }, or null.
+      explode: null,
       png: 1,
       clear: false,
       buffer: [0, 0],

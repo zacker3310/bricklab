@@ -100,7 +100,10 @@ function controls() {
     w = this.w,
     h = this.h,
     panel = viewPanelShown(s, false);
-  if (!panel && !(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
+  if (
+    !panel &&
+    (s.view.explode || (!(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)))
+  ) {
     const { plate } = s.model,
       chip = { x: w - 160, y: 90, w: 140, h: 44 };
     this.rr(chip.x, chip.y, chip.w, chip.h, 12, this.hover === 'plate' ? '#344454' : '#24323f', null, {
@@ -123,13 +126,14 @@ function controls() {
   this.button('view', 'View', w - 62, 343, 42, 34, {
     small: true,
     active: panel,
-    disabled: !!s.steps,
+    disabled: !!(s.steps || s.view.explode),
     aria: 'View panel',
   });
   // With a selection the inspector stands here and has a button of its own for it. The wheel, Steps and the View panel
   // take its place.
-  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || panel) showAll(this, w - 142, 343, 72, 34);
-  if (s.tool === 'transform' && !s.sel.length && !s.wheel && !s.steps && !panel) editRow(this);
+  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || s.view.explode || panel)
+    showAll(this, w - 142, 343, 72, 34);
+  if (s.tool === 'transform' && !s.sel.length && !s.wheel && !s.steps && !s.view.explode && !panel) editRow(this);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
   const tools = [
       ['build', 'Build', 'B'],
