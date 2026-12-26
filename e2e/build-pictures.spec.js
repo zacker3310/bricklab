@@ -677,6 +677,40 @@ test('pictures of builds that an older studio threw away are swept, and none whi
   await until(async () => Object.keys(await kept(page)), 'the picture to be swept').toEqual([house]);
 });
 
+test('what has been in the trash for 30 days goes with its picture, and what was put there yesterday keeps it', async ({
+  studio,
+  page,
+}) => {
+  const { castle, house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const fresh = await page.evaluate(
+    async ([castle, house]) => {
+      const { Library } = await import('./src/library.js'),
+        { openStore } = await import('./src/library-idb.js'),
+        { openPictures } = await import('./src/pictures-idb.js');
+      const store = await openStore(),
+        pictures = await openPictures(),
+        library = new Library(store),
+        { id } = await library.duplicate(castle);
+      for (const to of [castle, id]) await pictures.put({ ...(await pictures.get(house)), id: to });
+      for (const [project, days] of [
+        [castle, 31],
+        [id, 1],
+      ]) {
+        await library.remove(project);
+        const record = (await store.all('trash')).find((entry) => entry.project.id === project);
+        await store.batch([{ put: 'trash', value: { ...record, deleted: Date.now() - days * 86_400_000 } }]);
+      }
+      return id;
+    },
+    [castle, house],
+  );
+  expect(Object.keys(await kept(page)).length).toBe(3);
+  await studio.reload();
+  await until(async () => Object.keys(await kept(page)).sort(), 'one picture to go').toEqual([fresh, house].sort());
+  expect((await everything(page)).trash.length).toBe(1);
+});
+
 // --- Never in the way ---
 
 test('without a database for pictures everything goes on as before, and nobody is told', async ({ studio, page }) => {

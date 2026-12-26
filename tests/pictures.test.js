@@ -180,6 +180,10 @@ test('no answer from the library is no empty library, so nothing is swept', asyn
   };
   for (const ask of [late, async () => null, async () => undefined, async () => []])
     assert.equal(await pictures.sweep(ask), 0);
+  // One that is still loading has not answered either.
+  pictures.sweep(() => new Promise(() => {}));
+  await new Promise(setImmediate);
+  assert.deepEqual([...db.held.keys()], ['a']);
   let asked = 0;
   const once = async () => {
     if (asked++) throw new Error('The library does not answer.');
