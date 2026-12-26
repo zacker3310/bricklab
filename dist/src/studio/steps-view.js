@@ -118,9 +118,8 @@ function tell() {
   if (region.textContent !== words) region.textContent = words;
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. The view that is kept for it goes first. A
-// sub-build is built far from where it goes, so
-// it is brought into the middle of the picture. `from` is the view that it is seen from the side of, and `edges` what is
-// covered of the picture.
+// sub-build is built far from where it goes, so it is brought into the middle of the picture. `from` is the view that it
+// is seen from the side of, and `edges` what is covered of the picture.
 function wanted(step, list, from, edges) {
   const { sub, camera } = step;
   if (camera) {
@@ -222,6 +221,14 @@ function freeCamera() {
 function lookAt(view) {
   world.look(view);
   state.view.ortho = world.flat;
+}
+// Shows the step again once Steps is back after something else was shown. One that has a view, or is part of a sub-build,
+// is gone to again.
+export function resumeSteps() {
+  const st = state.steps;
+  if (!st) return;
+  if (st.held !== 'freed') st.held = null;
+  showStep();
 }
 // Turns to the next of a step's parts, where the bar has no room for all of them, and after the last to the first.
 export function turnCards() {

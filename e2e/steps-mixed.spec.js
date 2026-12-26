@@ -127,3 +127,41 @@ test('pieces that a sub-build, a note and a view belong to are deleted, and undo
   await studio.press('ArrowRight');
   expect((await studio.diag()).stepsView).toMatchObject({ kind: 'join', note: 'On top', at: null, spot: null });
 });
+
+test('Cancel on a fix brings back the step with its view, its note and its sub-build, and the camera after them', async ({
+  studio,
+}) => {
+  const view = { position: [-20, 14, 30], target: [0, 2, 0], projection: 'orthographic' },
+    project = stair([
+      { ids: [LEFT, RIGHT], note: 'Start here', at: LEFT, camera: view },
+      { ids: [MIDDLE], sub: 'sub-1' },
+      { attach: 'sub-1', name: 'Post' },
+      { ids: [CAP, 'loose'] },
+    ]);
+  project.bricks.push({ ...project.bricks[0], id: 'loose', x: 12, y: 9, z: 12 });
+  await studio.open({ project });
+  const own = await studio.settled(),
+    heard = () => studio.page.locator('#a11y').textContent();
+  await studio.click('steps:open');
+  for (const i of [0, 1]) {
+    if (i) await studio.press('ArrowRight');
+    const before = await studio.settled(),
+      said = await heard();
+    await studio.press('ControlOrMeta+K');
+    await studio.page.keyboard.type('fix what');
+    await studio.page.keyboard.press('Enter');
+    expect((await studio.until((d) => d.fix, 'the fix')).steps).toBeFalsy();
+    await studio.press('Escape');
+    await studio.until((d) => !d.fix, 'Esc to let go');
+    const d = await studio.settled();
+    expect(d.steps).toEqual(before.steps);
+    expect(d.stepsView).toEqual(before.stepsView);
+    expect(d.camera).toEqual(before.camera);
+    expect(d.view).toEqual(before.view);
+    expect(await heard()).toBe(said);
+  }
+  await studio.press('Escape');
+  const d = await studio.settled();
+  expect(d.camera).toEqual(own.camera);
+  expect(d.view).toEqual(own.view);
+});
