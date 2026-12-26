@@ -868,6 +868,11 @@ export class Workshop {
     }
     for (const part of this.late) this.standIn(part, false);
   }
+  // Whether the graphics card is gone. The page is told of that some time after it is so, but WebGL can be asked.
+  get lost() {
+    const { _isDeviceLost, backend } = this.renderer;
+    return _isDeviceLost || !!backend.gl?.isContextLost();
+  }
   // Has the renderer count what it draws next as another frame. It does so by itself before every frame of the screen.
   anotherFrame() {
     const { info, _nodes } = this.renderer;
@@ -882,6 +887,7 @@ export class Workshop {
   // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
   // done, for a page that is on its way out of sight.
   async picture({ width = 320, now = false } = {}) {
+    if (this.lost) throw new Error('The graphics card is gone.');
     const { renderer: r, camera, model, ground, lit, hidden, hiddenSet, overrides, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
@@ -941,6 +947,8 @@ export class Workshop {
     const data = new Uint8ClampedArray(width * height * 4),
       read = await pixels,
       row = width * 4;
+    // What is read of a card that went meanwhile is black, and no error.
+    if (this.lost) throw new Error('The graphics card went while a picture was read.');
     // WebGL reads from the bottom row up.
     for (let y = 0; y < height; y++) {
       const from = (this.backend === 'WebGPU' ? y : height - 1 - y) * row;

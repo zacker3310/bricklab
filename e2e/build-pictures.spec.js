@@ -38,17 +38,13 @@ async function twoBuilds(studio, page, options) {
 // words that compare.
 const kept = (page) =>
   page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some(({ name }) => name === 'bricklab.pictures')) return {};
-    const done = (request) =>
-      new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    const db = await done(indexedDB.open('bricklab.pictures')),
-      rows = await done(db.transaction('pictures').objectStore('pictures').getAll()),
+    const { openPictures } = await import('./src/pictures-files.js'),
+      store = await openPictures(),
       out = {};
-    db.close();
-    for (const { id, look, time, jpeg } of rows) {
+    for (const key of await store.keys()) {
+      const record = await store.get(key);
+      if (!record) continue;
+      const { id, look, time, jpeg } = record;
       const image = await createImageBitmap(new Blob([jpeg])).catch(() => null);
       let sum = 0;
       for (const byte of new Uint8Array(jpeg)) sum = (sum * 31 + byte) >>> 0;
@@ -56,11 +52,11 @@ const kept = (page) =>
     }
     return out;
   });
-// Writes into the database of the pictures from outside, as another tab would.
+// Writes into the files of the pictures from outside, as another tab would.
 const into = (page, work, given) =>
   page.evaluate(
     async ([work, given]) => {
-      const { openPictures } = await import('./src/pictures-idb.js');
+      const { openPictures } = await import('./src/pictures-files.js');
       return new Function('store', 'given', `return (${work})(store, given)`)(await openPictures(), given);
     },
     [String(work), given],
@@ -75,6 +71,26 @@ const drawn = (page) =>
       .filter((item) => item.kind === 'picture')
       .map(({ key, x, y, w, h }) => ({ id: key.split(' ')[0], key, x, y, w, h }));
   });
+// Tells the page that it is hidden, or in sight again: a browser that is driven never hides one. That is when a picture is
+// taken there and then, so nothing here waits for a pause. Answers how many were taken then.
+const hide = (page) =>
+  page.evaluate(() => {
+    const taken = () => window.bricklabDiagnostics().pictures.taken,
+      was = taken();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+    return taken() - was;
+  });
+// Another piece, put there without the pointer.
+const piece = (page, x, z = 8) =>
+  page.evaluate(
+    async ([x, z]) => {
+      const { model } = await import('./src/studio/stage.js');
+      model.add({ part: 'b24', x, y: 0, z, r: 0, color: '#ef6454' });
+    },
+    [x, z],
+  );
 const inLibrary = (page, id, pieces) =>
   until(async () => recordOf(await everything(page), id)[1]?.doc.bricks.length, 'the library to have it').toBe(pieces);
 // Not every machine starts WebGPU, and the studio draws on WebGL 2 there, which has a test of its own.
@@ -238,7 +254,7 @@ for (const [renderer, name] of BOTH)
 
 // --- When one is taken ---
 
-test('a picture is taken once nothing was built for a moment, and none of a build that looks as its picture does', async ({
+test('a build without a picture gets one once nothing was built for a moment, and none while it looks as that does', async ({
   studio,
   page,
 }) => {
@@ -247,17 +263,21 @@ test('a picture is taken once nothing was built for a moment, and none of a buil
   const first = (await kept(page))[house];
   expect(first.size).toEqual([320, 240]);
   expect(first.bytes).toBeGreaterThan(3000);
-  // The next visit finds the picture there and takes none.
+  // The next visit finds the picture there and takes none, also when the page is hidden.
   await studio.reload();
   await page.waitForTimeout(PAUSE);
+  await hide(page);
   expect(await taken(studio)).toBe(0);
+  expect((await kept(page))[house]).toEqual(first);
   await placeBrick(studio, 0, 8);
+  await hide(page);
   await stored(studio, 1);
   const second = (await kept(page))[house];
   expect(second.look).not.toBe(first.look);
   expect(second.sum).not.toBe(first.sum);
   // Undone, it looks as before, and gets a picture of that.
   await press(studio, 'undo');
+  await hide(page);
   await stored(studio, 2);
   expect((await kept(page))[house].look).toBe(first.look);
   // With nothing to do the studio goes on drawing nothing.
@@ -267,12 +287,37 @@ test('a picture is taken once nothing was built for a moment, and none of a buil
   expect([later.frames, later.pictures.taken]).toEqual([frames, 2]);
 });
 
+test('a long stretch of building takes a picture every five minutes and no more', async ({ studio, page }) => {
+  await twoBuilds(studio, page);
+  await stored(studio, 1);
+  // The loop asks in every frame whether one is due. This asks as it would that many seconds later.
+  const later = (seconds) =>
+    page.evaluate(async (seconds) => {
+      const { tendPictures } = await import('./src/studio/pictures.js'),
+        { world } = await import('./src/studio/stage.js');
+      while (world.dirty) await new Promise(requestAnimationFrame);
+      tendPictures(performance.now() + seconds * 1000);
+      return window.bricklabDiagnostics().pictures.taken;
+    }, seconds);
+  for (let i = 0; i < 4; i++) {
+    await piece(page, i * 4 - 8);
+    await page.waitForTimeout(1700);
+    expect(await later(200)).toBe(1);
+  }
+  expect(await later(301)).toBe(2);
+  await stored(studio, 2);
+  await piece(page, 8);
+  await page.waitForTimeout(1700);
+  expect(await later(200)).toBe(2);
+});
+
 test('a build that is left has its picture at once, with the last edit on it', async ({ studio, page }) => {
   const { castle, house } = await twoBuilds(studio, page);
   await stored(studio, 1);
   const before = (await kept(page))[house];
-  await placeBrick(studio, 0, 8);
   await openShelf(studio);
+  // An assistant builds on while My builds is open.
+  await piece(page, 0);
   await press(studio, `lib:open:${castle}`);
   await studio.until((d) => d.project.name === 'Castle', 'Castle to open');
   await until(async () => (await kept(page))[house].look, 'a picture of the edit').not.toBe(before.look);
@@ -282,29 +327,73 @@ test('a build that is left has its picture at once, with the last edit on it', a
   expect((await kept(page))[castle].sum).not.toBe((await kept(page))[house].sum);
 });
 
-test('no picture is taken while a mouse button is down, and one is as soon as it is let go', async ({
+test('no picture is taken while a mouse button is down, and one can be as soon as it is let go', async ({
   studio,
   page,
 }) => {
   await twoBuilds(studio, page);
   await stored(studio, 1);
-  await placeBrick(studio, 0, 8);
   const { x, y } = await studio.screen(12, 0, 12);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  const at = await taken(studio);
-  await page.waitForTimeout(PAUSE);
-  expect(await taken(studio)).toBe(at);
+  await piece(page, 0);
+  expect(await hide(page)).toBe(0);
   await page.mouse.up();
-  await studio.until((d) => d.pictures.taken === at + 1, 'the picture to be taken');
+  expect(await hide(page)).toBe(1);
 });
 
-test('none is taken in Steps or in X-ray, and leaving them has it taken', async ({ studio, page }) => {
+test('a drag, a selection box, a lasso and a piece in hand are a hand at work too', async ({ studio, page }) => {
+  await twoBuilds(studio, page);
+  await stored(studio, 1);
+  // Each of them can go on without a press: the arrows drag, and what is picked up follows the mouse.
+  const taken = await page.evaluate(async () => {
+    const { model, state } = await import('./src/studio/stage.js'),
+      { pictureNow } = await import('./src/studio/pictures.js'),
+      count = () => window.bricklabDiagnostics().pictures.taken,
+      out = {},
+      was = count();
+    model.add({ part: 'b24', x: 0, y: 0, z: 8, r: 0, color: '#ef6454' });
+    for (const what of ['drag', 'box', 'lasso', 'carry']) {
+      const before = state[what];
+      state[what] = {};
+      pictureNow();
+      state[what] = before;
+      out[what] = count() - was;
+    }
+    pictureNow();
+    out.none = count() - was;
+    return out;
+  });
+  expect(taken).toEqual({ drag: 0, box: 0, lasso: 0, carry: 0, none: 1 });
+});
+
+test.describe('two fingers', () => {
+  test.use({ ...phone, viewport: { width: 820, height: 1180 } });
+  test('no picture is taken while one of two fingers is still down', async ({ studio, page }) => {
+    await twoBuilds(studio, page);
+    await stored(studio, 1);
+    const at = await studio.screen(8, 0, 8),
+      one = { x: Math.round(at.x), y: Math.round(at.y), id: 1 },
+      two = { ...one, x: one.x + 80, id: 2 },
+      cdp = await page.context().newCDPSession(page),
+      touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [one]);
+    await touch('touchStart', [one, two]);
+    await touch('touchEnd', [two]);
+    await piece(page, 0);
+    expect(await hide(page), 'with the second finger down').toBe(0);
+    await touch('touchEnd', []);
+    expect(await hide(page), 'with none').toBe(1);
+  });
+});
+
+test('none is taken in Steps, in X-ray or on the turntable, and one can be after that', async ({ studio, page }) => {
   await twoBuilds(studio, page);
   await stored(studio, 1);
   for (const [on, off] of [
     ['steps:open', () => press(studio, 'steps:close')],
     ['xray', () => run(studio, 'X-ray')],
+    ['turntable', () => press(studio, 'turntable')],
   ]) {
     // Built on and gone into in one go, because on a slow machine the pause can be over between two steps of a test.
     await page.evaluate(async (on) => {
@@ -318,7 +407,9 @@ test('none is taken in Steps or in X-ray, and leaving them has it taken', async 
     const later = (await studio.diag()).pictures;
     expect(later.taken).toBe(pictures.taken);
     expect(later.skipped).toBeGreaterThan(pictures.skipped);
+    expect(await hide(page)).toBe(0);
     await off();
+    expect(await hide(page)).toBe(1);
     await stored(studio, pictures.stored + 1);
   }
 });
@@ -355,6 +446,135 @@ for (const [renderer, name] of BOTH)
     expect(off).toBe(0);
   });
 
+for (const [renderer, name] of BOTH)
+  test(`a graphics card that is lost leaves the picture there was, also when it goes while one is read, on ${name}`, async ({
+    studio,
+    page,
+  }) => {
+    studio.allowErrors(/Device Lost/);
+    const { house } = await twoBuilds(studio, page, { renderer });
+    await skipWithout(studio, renderer);
+    await stored(studio, 1);
+    const before = (await kept(page))[house];
+    const late = await page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        { backend } = world.renderer,
+        { readNow } = world;
+      window.e2eLose = () =>
+        backend.gl ? backend.gl.getExtension('WEBGL_lose_context').loseContext() : backend.device.destroy();
+      // Right after the pixels were read, which on WebGPU nobody can do in that moment.
+      world.readNow = function (...args) {
+        const pixels = readNow.apply(this, args);
+        window.e2eLose();
+        return pixels;
+      };
+      const coming = world.picture({ now: true });
+      if (!backend.gl) window.e2eLose();
+      const how = await coming.then(
+        () => 'a picture',
+        () => 'none',
+      );
+      world.readNow = readNow;
+      return how;
+    });
+    expect(late).toBe('none');
+    // And now that it is gone, with an edit that nobody can draw.
+    await piece(page, 0);
+    await hide(page);
+    await inLibrary(page, house, 3);
+    await page.waitForTimeout(PAUSE);
+    expect((await kept(page))[house]).toEqual(before);
+  });
+
+test('a version that is saved by hand has its picture taken without the wait', async ({ studio, page }) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const { look } = (await kept(page))[house];
+  await openShelf(studio);
+  await press(studio, 'lib:more:plate');
+  await press(studio, 'lib:versions:plate');
+  // Built on after My builds was opened, which takes one too.
+  await piece(page, 0);
+  await press(studio, 'lib:keep');
+  await fillForm(page, { label: 'Two' });
+  await applyForm(page);
+  await until(async () => (await kept(page))[house].look, 'the picture').not.toBe(look);
+});
+
+test('a picture has nothing in it that is laid over the build, and the light of a new studio', async ({
+  studio,
+  page,
+}) => {
+  await twoBuilds(studio, page);
+  const off = await page.evaluate(async () => {
+    const { model, state, world } = await import('./src/studio/stage.js'),
+      { setSel } = await import('./src/studio/selection.js'),
+      { LIGHTS } = await import('./src/view.js'),
+      frame = () => new Promise(requestAnimationFrame),
+      differing = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 2), 0),
+      out = {};
+    const { data: plain } = await world.picture();
+    // Another light, and its fog with it.
+    const other = Object.values(LIGHTS).find((light) => light !== LIGHTS.workshop);
+    world.light(other);
+    out.light = differing(plain, (await world.picture()).data);
+    out.lightKept = world.lit === other;
+    world.light(LIGHTS.workshop);
+    // Fog that would hide the build.
+    const { near, far } = world.scene.fog;
+    Object.assign(world.scene.fog, { near: 1, far: 5 });
+    out.fog = differing(plain, (await world.picture()).data);
+    Object.assign(world.scene.fog, { near, far });
+    // Outlines and the gizmo of a selection with the Move tool.
+    state.tool = 'transform';
+    setSel(model.bricks.map(({ id }) => id));
+    for (let i = 0; i < 4; i++) await frame();
+    out.laidOver = world.scene.children.filter((o) => o.visible).length;
+    out.selected = differing(plain, (await world.picture()).data);
+    setSel([]);
+    for (let i = 0; i < 4; i++) await frame();
+    out.laidOver -= world.scene.children.filter((o) => o.visible).length;
+    return out;
+  });
+  expect(off).toMatchObject({ light: 0, lightKept: true, fog: 0, selected: 0 });
+  expect(off.laidOver, 'there was something to leave out').toBeGreaterThan(0);
+});
+
+test('a late answer about the stored picture does not come over a newer one', async ({ studio, page }) => {
+  await twoBuilds(studio, page);
+  await stored(studio, 1);
+  await studio.reload();
+  // Whoever asks what the stored one shows hears it only after another one was taken.
+  const looks = await page.evaluate(async () => {
+    const { pictures } = await import('./src/studio/persist.js'),
+      { tendPictures, pictureNow } = await import('./src/studio/pictures.js'),
+      { model, world } = await import('./src/studio/stage.js'),
+      { look } = pictures,
+      count = () => window.bricklabDiagnostics().pictures.taken,
+      frame = () => new Promise(requestAnimationFrame);
+    let answer;
+    pictures.look = function (id) {
+      if (answer) return look.call(pictures, id);
+      return new Promise((resolve) => (answer = async () => resolve(await look.call(pictures, id))));
+    };
+    while (!answer) {
+      await frame();
+      if (!world.dirty) tendPictures(performance.now() + 5000);
+    }
+    model.add({ part: 'b24', x: 0, y: 0, z: 8, r: 0, color: '#ef6454' });
+    pictureNow();
+    const newer = count();
+    await answer();
+    await frame();
+    // It is known what the build looks like, so none is taken after an edit that is undone.
+    model.add({ part: 'b24', x: -8, y: 0, z: 8, r: 0, color: '#ef6454' });
+    model.undo();
+    pictureNow();
+    return [newer, count()];
+  });
+  expect(looks).toEqual([1, 1]);
+});
+
 test('undoing an edit and then the opening leaves the build with a picture that has not got the edit', async ({
   studio,
   page,
@@ -367,6 +587,7 @@ test('undoing an edit and then the opening leaves the build with a picture that 
   await stored(studio, 2);
   const { look } = (await kept(page))[castle];
   await placeBrick(studio, 0, 8);
+  await hide(page);
   await stored(studio, 3);
   expect((await kept(page))[castle].look).not.toBe(look);
   // Both in one go, long before the pause is over.
@@ -408,6 +629,27 @@ test('a build that is saved by hand, and a page that is hidden, need not wait fo
   });
   await (await download).cancel();
   expect(took).toBeLessThan(1400);
+});
+
+test('a picture that could not be taken is taken the next time, though nothing was built meanwhile', async ({
+  studio,
+  page,
+}) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const { look } = (await kept(page))[house];
+  await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    world.picture = async () => {
+      delete world.picture;
+      throw new Error('Not now.');
+    };
+  });
+  await piece(page, 0);
+  expect(await hide(page)).toBe(1);
+  await until(async () => (await hide(page)) || (await taken(studio)) > 2, 'another one').toBeTruthy();
+  await stored(studio, 2);
+  expect((await kept(page))[house].look).not.toBe(look);
 });
 
 test('a new name takes no new picture', async ({ studio, page }) => {
@@ -505,10 +747,51 @@ test('every new picture has a key of its own, and the textures of those before a
       }),
     );
     await placeBrick(studio, i * 4 - 8, 8);
+    await hide(page);
     await stored(studio, i + 2);
   }
   expect(keys.size).toBe(4);
   expect(memory).toEqual([0, 0, 0, 0]);
+});
+
+test('a picture that takes long to be made ready does not come over a newer one', async ({ studio, page }) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const old = (await kept(page))[house];
+  await page.evaluate(() => {
+    const real = window.createImageBitmap;
+    let first = true;
+    window.e2eImages = { made: 0, closed: 0 };
+    const { close } = ImageBitmap.prototype;
+    ImageBitmap.prototype.close = function () {
+      window.e2eImages.closed++;
+      close.call(this);
+    };
+    window.createImageBitmap = async (...args) => {
+      const slow = first;
+      first = false;
+      const image = await real.apply(window, args);
+      window.e2eImages.made++;
+      if (slow) await new Promise((resolve) => (window.e2eReady = resolve));
+      return image;
+    };
+  });
+  await openShelf(studio);
+  await until(() => page.evaluate(() => !!window.e2eReady), 'the first to be on its way').toBe(true);
+  await piece(page, 0);
+  await hide(page);
+  await stored(studio, 2);
+  const shown = async () => (await drawn(page))[0]?.key ?? old.look;
+  await until(shown, 'the newer one').not.toContain(old.look);
+  await page.evaluate(() => window.e2eReady());
+  await studio.frames(5);
+  expect(await shown()).not.toContain(old.look);
+  // What is held no more is let go of, the late one too.
+  await closeShelf(studio);
+  await studio.until((d) => d.pictures.held === 0, 'nothing to be held');
+  const { made, closed } = await page.evaluate(() => window.e2eImages);
+  expect(made).toBeGreaterThan(1);
+  expect(closed).toBe(made);
 });
 
 test('what is stored but is no image shows the brick, and the build gets another picture', async ({ studio, page }) => {
@@ -657,6 +940,7 @@ test('a version that is put back ends with a picture of that state', async ({ st
     version = id.slice('lib:version:'.length);
   await closeShelf(studio);
   await placeBrick(studio, 0, 8);
+  await hide(page);
   await until(async () => (await kept(page))[house].look, 'a picture of the edit').not.toBe(look);
   await openShelf(studio);
   await press(studio, 'lib:more:plate');
@@ -702,7 +986,7 @@ test('what has been in the trash for 30 days goes with its picture, and what was
     async ([castle, house]) => {
       const { Library } = await import('./src/library.js'),
         { openStore } = await import('./src/library-idb.js'),
-        { openPictures } = await import('./src/pictures-idb.js');
+        { openPictures } = await import('./src/pictures-files.js');
       const store = await openStore(),
         pictures = await openPictures(),
         library = new Library(store),
@@ -728,92 +1012,154 @@ test('what has been in the trash for 30 days goes with its picture, and what was
 
 // --- Never in the way ---
 
-test('without a database for pictures everything goes on as before, and nobody is told', async ({ studio, page }) => {
-  await page.addInitScript(() => {
-    const { open } = IDBFactory.prototype;
-    IDBFactory.prototype.open = function (name, ...rest) {
-      if (name === 'bricklab.pictures') throw new DOMException('No databases here.', 'SecurityError');
-      return open.call(this, name, ...rest);
-    };
+for (const how of ['refused', 'missing', 'read only'])
+  test(`with files that are ${how} everything goes on as before, and nobody is told`, async ({ studio, page }) => {
+    await page.addInitScript((how) => {
+      if (how === 'refused')
+        StorageManager.prototype.getDirectory = async () => {
+          throw new DOMException('No files here.', 'SecurityError');
+        };
+      else if (how === 'missing') delete StorageManager.prototype.getDirectory;
+      else delete FileSystemFileHandle.prototype.createWritable;
+    }, how);
+    const { castle, house } = await twoBuilds(studio, page);
+    await placeBrick(studio, 0, 8);
+    await inLibrary(page, house, 3);
+    await page.waitForTimeout(PAUSE);
+    await openShelf(studio);
+    await press(studio, `lib:open:${castle}`);
+    const d = await studio.until((d) => d.project.name === 'Castle', 'Castle to open');
+    expect(d.library.failures).toBe(0);
+    expect(d.pictures).toMatchObject({ stored: 0, held: 0 });
   });
-  const { castle, house } = await twoBuilds(studio, page);
-  await placeBrick(studio, 0, 8);
-  await inLibrary(page, house, 3);
-  await page.waitForTimeout(PAUSE);
-  await openShelf(studio);
-  await press(studio, `lib:open:${castle}`);
-  const d = await studio.until((d) => d.project.name === 'Castle', 'Castle to open');
-  expect(d.library.failures).toBe(0);
-  expect(d.pictures).toMatchObject({ stored: 0, held: 0 });
-});
 
-test('a full device loses the pictures and not the build, which is saved', async ({ studio, page }) => {
-  const { house } = await twoBuilds(studio, page);
-  await stored(studio, 1);
-  // No room for anything in either database until the pictures are gone.
-  await page.evaluate(() => {
-    const { put, clear } = IDBObjectStore.prototype;
-    window.e2eRefused = [];
-    IDBObjectStore.prototype.put = function (...args) {
-      if (window.e2eRefused) {
-        window.e2eRefused.push(this.name);
-        throw new DOMException('The disk is full.', 'QuotaExceededError');
+// Lets the library's database refuse as Chromium does on a device without room, for as long as there is a picture. The real
+// thing, a volume that is filled to the last byte, is in .buildloop/verify/cad-18d.md.
+const fillUp = (page) =>
+  page.evaluate(async () => {
+    const store = await (await import('./src/pictures-files.js')).openPictures(),
+      { transaction } = IDBDatabase.prototype;
+    window.e2eRefused = 0;
+    let left = (await store.keys()).length;
+    const look = async () => {
+      left = (await store.keys()).length;
+      setTimeout(look, 20);
+    };
+    look();
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      if (left && mode === 'readwrite') {
+        window.e2eRefused++;
+        throw new DOMException('Connection is closing because of: IO error: NO_SPACE', 'UnknownError');
       }
-      return put.apply(this, args);
-    };
-    IDBObjectStore.prototype.clear = function () {
-      window.e2eTold = window.e2eRefused;
-      window.e2eRefused = null;
-      return clear.apply(this);
+      return transaction.apply(this, arguments);
     };
   });
-  await placeBrick(studio, 0, 8);
-  await inLibrary(page, house, 3);
-  expect(await kept(page)).toEqual({});
-  expect((await page.evaluate(() => window.e2eTold)).length).toBeGreaterThan(0);
-  const { library, pieces } = await studio.diag();
-  expect([library.state, library.failures, pieces]).toEqual(['ready', 0, 3]);
-  // None is taken in the rest of the visit, or the room would be gone again.
-  await placeBrick(studio, -8, 8);
-  await inLibrary(page, house, 4);
-  await page.waitForTimeout(PAUSE);
-  expect(await kept(page)).toEqual({});
-});
 
-test('another tab can delete the pictures or move them on while the studio is open, and neither waits', async ({
+test('a full device loses the pictures and not the build, and the next save has their room', async ({
   studio,
   page,
 }) => {
   const { house } = await twoBuilds(studio, page);
   await stored(studio, 1);
-  const other = await page.context().newPage();
-  await other.goto('./src/model.js');
-  const ended = (how) =>
-    other.evaluate(
-      (how) =>
-        new Promise((resolve) => {
-          const request =
-            how === 'delete' ? indexedDB.deleteDatabase('bricklab.pictures') : indexedDB.open('bricklab.pictures', 9);
-          let blocked = false;
-          request.onblocked = () => (blocked = true);
-          request.onsuccess = () => {
-            request.result?.close();
-            resolve(blocked ? 'blocked first' : 'done');
-          };
-          request.onerror = () => resolve(request.error.name);
-        }),
-      how,
-    );
-  expect(await ended('delete')).toBe('done');
-  // The studio makes it anew.
+  await fillUp(page);
   await placeBrick(studio, 0, 8);
-  await stored(studio, 2);
-  expect(Object.keys(await kept(page))).toEqual([house]);
-  // A studio of the future has another version of it. This one goes without pictures.
-  expect(await ended('newer')).toBe('done');
+  await until(async () => await kept(page), 'the pictures to go').toEqual({});
+  expect(await page.evaluate(() => window.e2eRefused)).toBeGreaterThan(0);
+  // The device has the build all the same, as it does without pictures, and the library has it with the next edit.
+  await page.waitForTimeout(100);
   await placeBrick(studio, -8, 8);
   await inLibrary(page, house, 4);
+  const { library, pieces } = await studio.diag();
+  expect([library.state, library.failures, pieces]).toEqual(['ready', 0, 4]);
+  // None is taken in the rest of the visit, or the room would be gone again.
+  await hide(page);
   await page.waitForTimeout(PAUSE);
+  expect(await kept(page)).toEqual({});
+});
+
+test('files that never answer hold up no save, not even one that is refused', async ({ studio, page }) => {
+  const { castle, house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  await page.evaluate(() => {
+    const { transaction } = IDBDatabase.prototype;
+    window.e2eRefuse = true;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      if (window.e2eRefuse && mode === 'readwrite')
+        throw new DOMException('Connection is closing because of: IO error: NO_SPACE', 'UnknownError');
+      return transaction.apply(this, arguments);
+    };
+    FileSystemDirectoryHandle.prototype.removeEntry = () => new Promise(() => {});
+    FileSystemDirectoryHandle.prototype.getFileHandle = () => new Promise(() => {});
+  });
+  await placeBrick(studio, 0, 8);
+  await studio.until((d) => d.library.failures === 1, 'the save to be refused');
+  // How long the library's turn takes that is refused, by when another one gets it.
+  const waited = await page.evaluate(async () => {
+    const { keeper } = await import('./src/studio/persist.js'),
+      from = performance.now();
+    keeper.autosave();
+    await keeper.flush();
+    window.e2eRefuse = false;
+    return performance.now() - from;
+  });
+  expect(waited).toBeLessThan(900);
+  await placeBrick(studio, -8, 8);
+  await inLibrary(page, house, 4);
+  await openShelf(studio);
+  await press(studio, `lib:open:${castle}`);
+  await studio.until((d) => d.project.name === 'Castle', 'Castle to open');
+});
+
+test('no picture is written before the library has the build, and none where it does not take it', async ({
+  studio,
+  page,
+}) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const before = (await kept(page))[house];
+  await page.evaluate(() => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      if (mode === 'readwrite') throw new Error('Broken.');
+      return transaction.apply(this, arguments);
+    };
+  });
+  await piece(page, 0);
+  expect(await hide(page)).toBe(1);
+  await studio.until((d) => d.library.failures > 0, 'the save to fail');
+  await page.waitForTimeout(PAUSE);
+  expect((await kept(page))[house]).toEqual(before);
+});
+
+test('another tab can throw the pictures away or be writing one, and neither waits', async ({ studio, page }) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const other = await page.context().newPage();
+  await other.goto('./src/model.js');
+  await other.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('pictures of builds', { recursive: true });
+  });
+  expect(await kept(page)).toEqual({});
+  await piece(page, 0);
+  await hide(page);
+  await stored(studio, 2);
+  // The other tab has begun to write this one's picture, and does not end.
+  await other.evaluate(async (id) => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('pictures of builds');
+    window.e2eWriter = await (await folder.getFileHandle(id)).createWritable();
+    await window.e2eWriter.write('half');
+  }, house);
+  const { look } = (await kept(page))[house];
+  await piece(page, -8);
+  await hide(page);
+  await stored(studio, 3);
+  const now = (await kept(page))[house];
+  expect(now.look).not.toBe(look);
+  expect(now.size).toEqual([320, 240]);
+  // A tab that is closed over it leaves the picture as it is.
+  await other.close();
+  expect((await kept(page))[house]).toEqual(now);
+  await inLibrary(page, house, 4);
   const { library } = await studio.diag();
   expect([library.state, library.failures]).toEqual(['ready', 0]);
 });
@@ -825,8 +1171,10 @@ test('the library is as an older studio knows it: the same version, and no field
   const { house } = await twoBuilds(studio, page);
   await stored(studio, 1);
   await placeBrick(studio, 0, 8);
+  await hide(page);
   await stored(studio, 2);
   await inLibrary(page, house, 3);
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name))).toEqual(['bricklab']);
   const { version, fields } = await page.evaluate(
     () =>
       new Promise((resolve) => {

@@ -28,6 +28,7 @@ export let lastPointerType = 'mouse';
 // of a double one is not meant for them.
 let stopped = null;
 export function bindPointer() {
+  session.pointers = activePointers;
   bindDragKeys();
   canvas.addEventListener(
     'pointerdown',

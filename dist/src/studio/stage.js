@@ -26,6 +26,8 @@ export const session = {
   clicked: null,
   // Where the pointer last was on the canvas, or null once it has left.
   lastPointer: null,
+  // The ids of the pointers that are down on the canvas.
+  pointers: new Set(),
   // The press in progress, from pointer down to release, or null.
   start: null,
 };

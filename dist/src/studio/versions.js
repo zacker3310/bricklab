@@ -112,6 +112,7 @@ async function restoreVersion(id) {
 }
 // A version has come on the plate.
 export function showRestored({ name }, time) {
+  pictureSoon();
   state.modal = null;
   putDown();
   // What is hidden now may not have been there then, or the other way round.

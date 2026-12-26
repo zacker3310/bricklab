@@ -35,7 +35,7 @@ import { readVersions, versionVerbs, versionsState } from './versions.js';
 import { shareVerbs, sharingState } from './sharing.js';
 import { plural } from './transform.js';
 import { resetView } from './view-actions.js';
-import { duplicateBuild, lookAtPictures, sweepPictures } from './pictures.js';
+import { duplicateBuild, lookAtPictures, pictureNow, sweepPictures } from './pictures.js';
 import { plural as counted } from '../hud/theme.js';
 
 const PLATE = 'plate',
@@ -126,6 +126,8 @@ const verbs = {
 // --- The dialog ---
 
 export function show(tab) {
+  // The build on the plate has a card there too.
+  pictureNow();
   state.modal = 'projects';
   closeWheel();
   world.preview(null);
