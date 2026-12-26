@@ -47,6 +47,11 @@ found that shows a difference: in `repair.js` half a support, a neighbour made w
 85,000 random builds); in `wheel.js` what is remembered without the revision (the list of pieces is another after each edit); in
 `studio/commit.js` the count of a change that was none (it is 0 already); in `studio/fixes.js` the aimed ghost (the change of tool drops it).
 
+The number in a label was that of the pieces mended, and in 140 of 1,328 drops of `r3.mjs` not that of the pieces moved. It is that of the
+pieces moved now: 0 of 1,328, and 0 of 2,726 with other seeds. The same script has a check of its own that the number is the one
+mended ("label"), which speaks up in those cases instead. Afterwards `fixes`, `phone-fixes` and `check-parts` passed, 41 of 41, and
+`npm test`, 2,282.
+
 ## Browser tests after the second review, on macOS
 
 2 workers, load 3 to 6, 796 tests, none failed:
@@ -119,3 +124,11 @@ Node on a Mac, median ms (`lane-46/sym-time.mjs`), at load 5.8. A build that is 
 - By the reviewer only, and not again since: frame times, and the random session on WebGPU, with gravity and with a section plane.
 - The time of an edit with symmetry on after the second review. It looks for a partner once more where a piece had none.
 - The 500 steps to their end on Linux.
+
+## Second look by the same reviewer
+
+Verdict: ship. The capture of a lone piece is gone: 8,000 runs of moves in Node against the reviewer's own checker and four sessions by real input,
+no wrong move, word or undo step. An edit with symmetry on takes as long as before. Two gaps were found and mended here, with a test that failed before:
+the palette and Help over a fix lost what Cancel gives back. At 760x560 the symmetry chip covers the name in the inspector; that stays.
+
+The 15 Linux pictures with the new button were drawn again and differ only in its box, 42 by 34 pixels.

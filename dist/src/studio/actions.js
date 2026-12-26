@@ -28,7 +28,7 @@ import { editAction } from './edit-actions.js';
 import { symmetryAction } from './symmetry.js';
 import { leftOut } from './commit.js';
 import { closeHistory, historyAction } from './history-bar.js';
-import { closeFix, fixAction } from './fixes.js';
+import { cancelFix, closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
@@ -62,7 +62,11 @@ const WORK =
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
-  if (state.fix && !BESIDE_FIX.test(id)) closeFix();
+  if (state.fix && !BESIDE_FIX.test(id)) {
+    // These two only open over the build, so it goes back to how it was seen.
+    if (id === 'palette' || id === 'help') cancelFix();
+    else closeFix();
+  }
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();

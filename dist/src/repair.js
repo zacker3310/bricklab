@@ -112,11 +112,19 @@ function stack(b, side, index) {
   return out;
 }
 
+// Whether a piece stands where it stood, as the part it was.
+export const same = (a, b) => ['part', 'x', 'y', 'z', 'r', 'dx', 'dz'].every((k) => a[k] === b[k]);
+// How many pieces are moved, swapped, added or removed. That can be more than an edit names, since copies go with their
+// source, and fewer than a repair mends, since a piece can be held by one that comes to it.
+function touched(before, after) {
+  const now = new Map(after.map((b) => [b.id, b])),
+    stay = before.filter((b) => now.has(b.id));
+  return before.length + after.length - 2 * stay.length + stay.filter((b) => !same(b, now.get(b.id))).length;
+}
 const LABELS = {
-  floating: ({ fixed }) => `Drop ${count(fixed, 'piece')}`,
-  loose: ({ ops }) =>
-    ops.update.length === 1 ? 'Swap 1 tile for a plate' : `Swap ${ops.update.length} tiles for plates`,
-  cantilever: ({ ops, fixed }) => `Add ${count(ops.add.length, 'piece')} under ${count(fixed, 'long overhang')}`,
+  floating: ({ n }) => `Drop ${count(n, 'piece')}`,
+  loose: ({ n }) => (n === 1 ? 'Swap 1 tile for a plate' : `Swap ${n} tiles for plates`),
+  cantilever: ({ n, fixed }) => `Add ${count(n, 'piece')} under ${count(fixed, 'long overhang')}`,
 };
 // The units together as an edit for Model.batch(), with the unit each added piece is of.
 function together(units) {
@@ -172,7 +180,8 @@ export function repair(model, finding) {
     if (wrong.size) return null;
     const fixed = ids.filter((id) => !still.has(id)).length;
     const brings = fresh((f) => f.severity === 'warning').size;
-    return { label: LABELS[code]({ ops, fixed }), ops, fixed, of: ids.length, brings, bricks: plan.after };
+    const label = LABELS[code]({ n: touched(bricks, plan.after), fixed });
+    return { label, ops, fixed, of: ids.length, brings, bricks: plan.after };
   }
   return null;
 }

@@ -111,6 +111,30 @@ test('a tile is drawn as the plate it would be, and the bar says how many the fi
   expect(after.findings).toContain('loose');
 });
 
+test('the bar, the message, Undo and an assistant count the copies that go with a source', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({
+    project: build(
+      'Row',
+      [
+        piece('tile', 't22', 0, 0, 0, COLOR.stone),
+        { ...piece('row/1/0', 't22', 6, 0, 0, COLOR.stone), feature: 'row' },
+        piece('on', 'b22', 0, 1, 0, COLOR.coral),
+      ],
+      { features: [{ id: 'row', name: 'Pattern', sources: ['tile'], count: '2', x: '6', y: '0', z: '0' }] },
+    ),
+  });
+  const label = 'Swap 2 tiles for plates',
+    { findings } = await call(studio, 'check_brick_build', { repairs: true });
+  expect(findings[0].repair.label).toBe(label);
+  expect((await askFix(studio)).preview.map((b) => b.part)).toEqual(['p22', 'p22']);
+  expect(await textShown(studio)).toContain(label);
+  await studio.click('fix:apply');
+  const d = await studio.until((now) => !now.fix, 'the swap');
+  expect([d.undoLabel, d.project.bricks.map((b) => b.part)]).toEqual([label, ['p22', 'p22', 'b22']]);
+  expect(await said(studio)).toContain('Swapped 2 tiles for plates');
+});
+
 test('the bar says before Apply that a drop brings a warning, and an assistant is told as well', async ({ studio }) => {
   await listenForTools(studio.page);
   await studio.open({
@@ -255,6 +279,30 @@ test('Cancel and Esc give back what was hidden, the section plane, the tool and 
   await studio.press('Escape');
   d = await studio.until((now) => !now.fix, 'Esc to let go');
   expect(d.tool).toBe('build');
+});
+
+test('the palette and Help over a fix give back what it took, as Cancel does', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  await studio.clickWorld(1, 3, 1);
+  await studio.click('xf:isolate');
+  const looks = (d) => [d.tool, d.sel, d.visOff, d.hiddenByHand],
+    before = looks(await studio.until((d) => d.visOff === 2, 'the floating ones to be hidden'));
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.press('h');
+  let d = await studio.until((now) => !now.fix, 'Help to let go');
+  expect(d.modal).toBe('help');
+  expect(looks(d)).toEqual(before);
+  await studio.press('Escape');
+  // Asked for twice, it is still the view before the first that comes back.
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix again');
+  await studio.press('Escape');
+  d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(looks(d)).toEqual(before);
 });
 
 test('Cancel goes back to the step that was shown', async ({ studio }) => {

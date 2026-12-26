@@ -1,7 +1,7 @@
 // The fixes of Check: a repair is worked out when it is asked for, shown on the build as it would be, and made or let go of
 // from its bar. The rules are in ../repair.js and the bar is drawn by ../hud/fix.js.
 import { boxOf } from '../cad.js';
-import { makeRepair, repair, repairable } from '../repair.js';
+import { makeRepair, repair, repairable, same } from '../repair.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { lastCheck, runCheck } from './changes.js';
@@ -29,7 +29,7 @@ export function fixAction(id, show) {
       else toast(`No safe fix found. ${finding.fix}`);
     }
   } else if (id === 'fix:apply') apply();
-  else if (id === 'fix:cancel') cancel();
+  else if (id === 'fix:cancel') cancelFix();
   else return false;
   return true;
 }
@@ -66,7 +66,6 @@ function preview(finding, found, show) {
     down = hud.mode === 'desktop' ? 0 : 8;
   world.focus({ ...box, y: box.y - down, y2: box.y2 - down });
 }
-const same = (a, b) => ['part', 'x', 'y', 'z', 'r', 'dx', 'dz'].every((k) => a[k] === b[k]);
 function apply() {
   const { found } = state.fix ?? {};
   if (!found) return;
@@ -99,7 +98,7 @@ export function closeFix() {
   updatePreview();
 }
 // Let go of by who asked for it, a fix gives back what it took to show it. The camera stays: it may have been moved since.
-function cancel() {
+export function cancelFix() {
   if (!state.fix) return;
   const { view, ...was } = state.fix.was;
   Object.assign(state, was);
@@ -119,7 +118,7 @@ export function fixKey(key, repeat) {
   if (!state.fix) return false;
   if (key === 'enter') {
     if (!repeat) apply();
-  } else if (key === 'escape') cancel();
+  } else if (key === 'escape') cancelFix();
   else if (['f', 't', 'o', 'x', 'h'].includes(key)) return false;
   return true;
 }
