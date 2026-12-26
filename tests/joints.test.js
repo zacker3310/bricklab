@@ -1383,3 +1383,35 @@ test('while a hinge is open no piece is given another id, or none', () => {
   assert.equal(m.update('far', { id: 'far', x: 7 }), null);
   assert.equal(m.joints.length, 1);
 });
+test('a hinge with all that came later beside it writes the number of the hinge, open and closed, and opens again', () => {
+  const [frame, sheet] = [part('wf43'), part('wp43')].map((p) => p?.id);
+  assert.ok(frame && sheet);
+  const more = {
+    colour: [at('c', 'b11', -9, 0, 9, 0, { color: '#c31826' })],
+    finish: [at('f', 'b11', -9, 0, 6, 0, { finish: 'metallic' })],
+    half: [at('h', 'b11', -9, 0, 3, 0, { dx: 10 })],
+    window: [at('w', frame, 6, 0, 9), at('s', sheet, 6, 1, 9)],
+  };
+  more.all = Object.values(more).flat();
+  // On the hinge itself as well, both sides of it.
+  const painted = [
+    BASE,
+    { ...POST, color: '#22407c', finish: 'metallic' },
+    { ...ARM, color: '#bcc7ce', finish: 'transparent' },
+  ];
+  for (const [name, list] of Object.entries(more))
+    for (const hinge of [GATE, painted, painted.map((b) => ({ ...b, dx: 10 }))])
+      for (const gravity of [false, true])
+        for (const angle of [0, 450]) {
+          const m = open([...hinge, ...list], { gravity, angle }),
+            saved = m.serialize(),
+            back = new Model({ gravity });
+          assert.equal(saved.version, HINGE_VERSION, name);
+          back.replace(JSON.parse(JSON.stringify(saved)));
+          assert.equal(file(back), JSON.stringify(saved), name);
+          assert.deepEqual([back.joints.length, back.closed], [angle ? 1 : 0, 0], name);
+        }
+  // Without the two hinge parts the number is the one it was.
+  assert.equal(open([BASE, ...more.all]).serialize().version, 8);
+  assert.equal(open([BASE, ...more.window]).serialize().version, 7);
+});

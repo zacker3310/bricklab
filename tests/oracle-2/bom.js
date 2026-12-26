@@ -27,9 +27,11 @@ export function partsList(bricks) {
     colours: [...colours.values()].sort(order),
   };
 }
-// What a colour is called, with the finish it comes in, e.g. "Coral" or "Coral, transparent".
+// What a finish is called in a list, by the words of its button in hud/colours.js.
+export const finishName = (finish) => ({ transparent: 'clear', metallic: 'metal' })[finish] ?? finish;
+// What a colour is called, with the finish it comes in, e.g. "Coral" or "Coral, clear".
 export const colourName = (hex, finish) =>
-  (COLORS.find((c) => c[1] === hex)?.[0] || hex) + (finish ? `, ${finish}` : '');
+  (COLORS.find((c) => c[1] === hex)?.[0] || hex) + (finish ? `, ${finishName(finish)}` : '');
 const cell = (v) => (/[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function partsCsv(bricks) {
   const lines = [

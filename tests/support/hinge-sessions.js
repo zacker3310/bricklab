@@ -4,7 +4,8 @@
 import { random } from '../identical/random.js';
 import { outcome } from '../identical/compare.js';
 
-const HEX = ['#f4c747', '#ef6454', '#2895a6', '#397bd6', '#65a45b'];
+// Five of the first twelve colours, and three that need a file of version 8.
+const HEX = ['#f4c747', '#ef6454', '#2895a6', '#397bd6', '#65a45b', '#c31826', '#22407c', '#bcc7ce'];
 
 // What a step does to a side, { lib, m }.
 export const DO = {
