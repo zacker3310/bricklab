@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, COLOR, UNIT, project } from './support/studio.js';
 import { piece, build } from './support/phone.js';
+import { hold, release } from './support/move.js';
 import { openOn, compare } from './support/pick.js';
 import { test, palette, paletteInput, highlighted } from './support/panels.js';
 import { screenColours, shows } from './support/render.js';
@@ -287,6 +288,57 @@ test('a cut piece that is moved is cut again where it lands, and one edit does i
   await studio.press('ControlOrMeta+Z');
   d = await studio.diag();
   expect(d.project.bricks).toEqual(LONG().bricks);
+});
+
+test('the loop and the box go by the middle of what is left of a piece, and the outline goes round that', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: LONG() });
+  await open(studio);
+  expect((await studio.diag()).view.section).toEqual({ axis: 'x', at: 4, flip: false });
+  await studio.click('section:done');
+  await studio.press('w');
+  // The middle of the half that is left, and that of the whole brick, which is on the cut.
+  const [left, whole] = await spots(studio, [
+    [2, 1.5, 0.5],
+    [4, 1.5, 0.5],
+  ]);
+  const R = 16;
+  expect(Math.hypot(left.x - whole.x, left.y - whole.y)).toBeGreaterThan(2 * R);
+  const round = ({ x, y }) => [
+    { x: x - R, y: y - R },
+    { x: x + R, y: y - R },
+    { x: x + R, y: y + R },
+    { x: x - R, y: y + R },
+    { x: x - R, y: y - R + 4 },
+  ];
+  const sel = async () => (await studio.diag()).sel;
+  await studio.press('j');
+  await hold(studio, round(whole));
+  await release(studio);
+  expect(await sel()).toEqual([]);
+  await hold(studio, round(left));
+  await release(studio);
+  expect(await sel()).toEqual(['long']);
+  // From the least to the greatest x of the lines round it.
+  const outlined = await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js'),
+      { array } = world.outline.geometry.attributes.position,
+      xs = array.filter((v, i) => i % 3 === 0);
+    return { visible: world.outline.visible, from: Math.min(...xs), to: Math.max(...xs) };
+  });
+  expect(outlined.visible).toBe(true);
+  expect(outlined.from).toBeCloseTo(0, 1);
+  expect(outlined.to).toBeCloseTo(4, 1);
+  await studio.press('Escape');
+  await studio.press('Escape');
+  expect(await sel()).toEqual([]);
+  const box = ({ x, y }) => studio.drag({ x: x - R, y: y - R }, { x: x + R, y: y + R }, { modifiers: ['Shift'] });
+  await box(whole);
+  expect(await sel()).toEqual([]);
+  await box(left);
+  expect(await sel()).toEqual(['long']);
 });
 
 test('all over a large build that is cut, what is picked is what is drawn, in both projections', async ({ studio }) => {
