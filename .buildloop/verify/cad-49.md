@@ -32,7 +32,7 @@ The new one on the table opened in 14 ms on the phone, so the 409 ms are the stu
 - On this Mac, two at a time: files, starters, visual, phone-visual and offline, 139 of 139, after the two macOS pictures
   (`concorde-top`, `my-builds`) were looked at and made again; the Concorde's tests in interchange, check-parts, library,
   library-wiring and camera-keys; `e2e/pick.spec.js`, "every piece of the catalog, every way round", after merging cad-51-land.
-- On Linux, in parts, because the time limit cut the first two runs short (`cad6/lane-49/remote*`): 1,554 of 1,556.
+- On Linux, in parts, because the time limit cut the first two runs short (`cad6/lane-49/remote*`): of 1,598 tests, 1,550 passed, 46 are skipped on Linux by their own words and 2 failed.
   Two pictures differ, as they must: `concorde-top` and `my-builds`. The last quarter of the suite ran before cad-51-land was
   merged, which changes `e2e/support/pick.js` only.
 
