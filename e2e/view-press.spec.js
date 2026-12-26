@@ -29,13 +29,16 @@ const scene = (studio, read) =>
 for (const [name, start, stop] of [
   ['the turntable', turntable, 'Escape'],
   ['Steps', (studio) => studio.click('steps:open'), 'Escape'],
+  ['the editing of steps', (studio) => studio.click('steps:open').then(() => studio.click('steps:edit')), 'Escape'],
 ])
   test(`a press begun during ${name} places nothing when it is let go after it`, async ({ studio, page }) => {
     await studio.open({ project: PAIR });
     await start(studio);
     await page.mouse.move(720, 560);
     await page.mouse.down();
+    // The editor takes the first Esc and Steps the second.
     await page.keyboard.press(stop);
+    if ((await studio.diag()).steps) await page.keyboard.press(stop);
     await studio.until((d) => !d.view.turntable && !d.steps, `${name} to end`);
     await page.mouse.up();
     await studio.frames();

@@ -67,6 +67,19 @@ test('every label the studio gives a step has the kind of what was done, and ano
   ])
     for (const label of labels) assert.equal(kindOf(label), kind, label);
 });
+test('an edit of the building steps is a plain dot, because it moves and places nothing', () => {
+  for (const label of [
+    'Move 1 piece earlier',
+    'Move 3 pieces later',
+    'Move 2 pieces to step 12',
+    'Move step 3 earlier',
+    'Join steps 2 and 3',
+    'New step 4',
+    'Replace steps',
+    'Automatic steps',
+  ])
+    assert.equal(kindOf(label), null, label);
+});
 test('a change of the build plate has a mark of its own', () => {
   const m = new Model();
   for (const plate of [48, 0, 32]) m.setPlate(plate);

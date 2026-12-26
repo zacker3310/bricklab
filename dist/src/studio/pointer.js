@@ -12,7 +12,7 @@ import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
 import { dragHistory, grabHistory, wheelHistory } from './history-bar.js';
 import { dropLasso, endLasso, moveLasso, startLasso } from './lasso.js';
 import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
-import { lookOnly } from './view-actions.js';
+import { lookOnly, picking } from './view-actions.js';
 
 // Pointer input. Presses on a piece can open the wheel three ways: a click with Select, a right-click with any tool, or a
 // long press with any tool. With Select, pressing on a piece and flicking toward a slot picks it in one motion.
@@ -99,6 +99,8 @@ export function bindPointer() {
         brick,
         // Begun when the build was only there to be looked at, a press does nothing to it when it ends either.
         look: lookOnly(),
+        // Begun in the editor of the steps, it picks a piece there, and does nothing once the editor is gone.
+        picks: picking(),
         flickable,
         shift: e.shiftKey,
         add: e.shiftKey || e.metaKey || e.ctrlKey,
@@ -240,7 +242,7 @@ export function bindPointer() {
             st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
           action(st.zone, { keep: st.shift || st.held, add: st.add });
         }
-      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && !st.look) {
+      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && (st.picks ? picking() : !st.look)) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
         // A held press whose wheel is gone by now had it closed with a key, so there is nothing left to do.

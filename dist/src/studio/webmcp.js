@@ -17,7 +17,7 @@ import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
-import { editSteps, resolveSteps, unheld } from '../step-plan.js';
+import { unheld } from '../step-plan.js';
 import { LibraryError } from '../library.js';
 import { isEmpty } from '../keep.js';
 import { arrange, arranged } from '../outline.js';
@@ -32,6 +32,8 @@ import { SHARE_LIMIT } from '../share.js';
 import { NOTHING, docOf, linkOf } from './sharing.js';
 import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
+import { stepEdit } from './step-edit.js';
+import { stepsNow } from './steps-view.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -154,7 +156,7 @@ const tooEarly = (list) =>
 function listSteps(input) {
   const wrong = foreign([input], []);
   if (wrong) throw Error('This tool takes no input');
-  const list = resolveSteps(model.bricks, model.instructions);
+  const list = stepsNow();
   return {
     stored: list.some((s) => !s.auto),
     editable: !('instructions' in model.extra),
@@ -181,23 +183,17 @@ function changeSteps(input) {
   if (!refused && known.includes('steps')) refused = badSteps(steps);
   let done = null;
   if (!refused) {
-    done = editSteps(resolveSteps(model.bricks, model.instructions), model.bricks, {
-      op,
-      stored: model.instructions !== null,
-      ids,
-      steps,
-      step: place(step),
-      to: place(to),
-      before: place(before),
-    });
+    done = stepEdit(
+      { op, ids, steps, step: place(step), to: place(to), before: place(before) },
+      { dryRun: !!dry, label: label && String(label).slice(0, 80) },
+    );
     refused = done.error ?? null;
   }
   if (refused && dry) return { ok: false, refused };
   if (refused) throw Error(refused);
-  const list = resolveSteps(model.bricks, done.instructions),
-    answer = { steps: list.length, step: done.i + 1, unheld: tooEarly(list) };
+  const { list, i, removed } = done,
+    answer = { steps: list.length, step: i + 1, unheld: tooEarly(list), ...(removed && { removed }) };
   if (dry) return { ok: true, refused, ...answer };
-  model.setInstructions(done.instructions, String(label || done.label).slice(0, 80));
   hud.dirty = true;
   return { ok: true, ...answer };
 }
@@ -672,7 +668,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_steps',
       description:
-        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order. replace and reset also drop what a newer studio kept with the steps they replace. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. The Steps view in the studio does not show this order yet.',
+        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order, without its notes and views.',
       inputSchema: {
         type: 'object',
         properties: {

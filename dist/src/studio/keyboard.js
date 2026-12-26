@@ -11,6 +11,7 @@ import { setAim } from './aim.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
+import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
@@ -162,7 +163,8 @@ export function bindKeyboard() {
     }
     // Steps takes every other key, unless a dialog is open over it.
     if (state.steps && !state.modal) {
-      if (key === 'arrowright' || key === 'arrowdown') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && stepKey(key, e.repeat)) e.preventDefault();
+      else if (key === 'arrowright' || key === 'arrowdown') {
         e.preventDefault();
         goStep(state.steps.i + 1);
       } else if (key === 'arrowleft' || key === 'arrowup') {

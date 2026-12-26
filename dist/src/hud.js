@@ -26,6 +26,8 @@ export class HUD {
     this.version = 0;
     // The page of the catalog that was laid out last, and how many there are.
     this.catalogPage = { page: 0, pages: 1 };
+    // The same of the parts on the Steps bar.
+    this.stepCards = { page: 0, pages: 1 };
     this.ctx = document.createElement('canvas').getContext('2d');
     this.resize();
   }
