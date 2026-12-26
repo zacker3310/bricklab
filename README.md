@@ -158,6 +158,10 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 The order can be your own. Press **Edit** in Steps, or E, and pick pieces by click, tap or part card. **Earlier** and **Later** (`[` and `]`) move them, **Split** puts them in a new step, and steps can be joined, reordered or set back to automatic. A piece that nothing holds yet is pointed out and not refused. Every edit can be undone, and the printed pages and the LDraw export follow the same order.
 
+## Looking inside
+
+**Section plane** cuts a build open along any axis, and pieces across it are cut and closed. **Exploded view** lifts every course off the one below. Both are in the View panel and the command palette, and neither changes the build.
+
 ## Pictures
 
 **Export** saves a picture of your build at one, two or four times the size of the screen, with or without a background. The dialog says what will be in it, and a size that this device cannot manage is grey. **Snapshot** saves one the way you chose last.
