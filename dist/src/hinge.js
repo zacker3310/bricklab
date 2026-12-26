@@ -338,8 +338,9 @@ export function judged(
 // are none. `images` are the pieces as they would stand, in the same order. An edit that parts them in any other way moves
 // two pieces, which nobody has to be kept from.
 export function partsHinge(list, images) {
-  if (list.filter(isHinge).length < 2) return null;
-  const index = columns(list),
+  const hinges = list.filter(isHinge);
+  if (hinges.length < 2) return null;
+  const index = columns(hinges),
     image = new Map(list.map((b, i) => [b, images[i]])),
     // How one of two pieces stands from the other.
     from = (a, b) => {

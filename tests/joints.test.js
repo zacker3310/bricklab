@@ -963,6 +963,20 @@ test('a hinge is not closed by giving its arm another id', () => {
   refused(m, () => m.batch({ update: [{ id: 'arm', patch: { id: 'other' } }] }), HINGE.apart);
   refused(m, () => m.batch({ update: [{ id: 'post', patch: { id: 'other' } }] }), HINGE.apart);
 });
+test('a second pair is not mirrored apart while the first is open, and the reason is the one it has closed', () => {
+  const second = [at('p2', 'hp11', 0, 0, 9), at('a2', 'ha14', 1, 0, 9)],
+    all = [...GATE, ...second, at('wall', 'b11', -9, 0, 9)];
+  for (const angle of [0, 900]) {
+    const m = open(all, { angle });
+    assert.equal(m.joints.length, angle ? 1 : 0);
+    const flip = mirrored(second, 'x');
+    refused(m, () => m.batch({ update: flip }), HINGE.mirror);
+    refused(m, () => m.check({ update: flip }), HINGE.mirror);
+    // Said before a place that is taken, open and closed alike.
+    const onto = flip.map(({ id, patch }) => ({ id, patch: { ...patch, x: patch.x - 9 } }));
+    refused(m, () => m.batch({ update: onto }), HINGE.mirror);
+  }
+});
 test('a closed hinge whose mirror image is none is not mirrored, and the reason is given', () => {
   for (const gravity of [false, true]) {
     const m = open(GATE, { gravity });

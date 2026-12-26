@@ -1411,10 +1411,18 @@ export class Model {
       };
       return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
     });
-    if (!this.joints.length && changed.filter(isHinge).length > 1) {
+    if (changed.filter(isHinge).length > 1) {
       const from = this.bricks.filter((b) => patches.has(b.id) && !gone.has(b.id)),
         error = partsHinge(from, changed);
-      if (error) return { error };
+      // Of the pair that is open the rules of an open hinge speak.
+      if (error) {
+        const pair = from.flatMap((b, i) => (this.joints.some((j) => j.a === b.id || j.b === b.id) ? [i] : [])),
+          own = partsHinge(
+            pair.map((i) => from[i]),
+            pair.map((i) => changed[i]),
+          );
+        return { error: own ? HINGE.apart : error };
+      }
     }
     after.push(...added);
     changed.push(...added);
