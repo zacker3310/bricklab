@@ -1,6 +1,6 @@
 // The piece wheel holds every per-piece action. These tests open it each way a person can, pick every action with the
 // mouse, the keyboard and a flick, and check the document and the studio's reported state after each step.
-import { test, expect, shape, COLOR, SLOTS, wordsBegin, overView } from './support/studio.js';
+import { test, expect, shape, COLOR, RING, SLOTS, wordsBegin, overView } from './support/studio.js';
 import {
   clickAt,
   clickPiece,
@@ -634,9 +634,9 @@ test('Paint opens the colour ring, a colour paints the piece and closes the whee
     (d) => d.wheel?.ring && d.zones.some((zone) => zone.id.startsWith('wheelcolor:')),
     'the colour ring to open',
   );
-  // The ring offers every catalog colour, and nothing is painted until one is picked.
-  const offered = ring.zones.filter((zone) => zone.id.startsWith('wheelcolor:')).map((zone) => zone.id.slice(11));
-  expect(offered).toEqual(Object.values(COLOR));
+  // The ring offers eleven colours and the page with all of them, and nothing is painted until one is picked.
+  const offered = ring.zones.filter((zone) => zone.id.startsWith('wheelcolor:')).map((zone) => zone.id);
+  expect(offered).toEqual(RING);
   expect(ring.project.bricks).toEqual([brick]);
   expect(ring.history).toEqual(UNTOUCHED);
 
@@ -919,7 +919,7 @@ test('Shift on Paint itself keeps the colour picked next going, and the chip sto
   // Many steps on one page: allow extra time when the machine is busy.
   test.slow();
   const [a, b] = trio();
-  const rose = (brick) => ({ ...brick, color: COLOR.rose });
+  const lilac = (brick) => ({ ...brick, color: COLOR.lilac });
   await studio.open({ project: bench(a, b) });
   await studio.click('tool:select');
   await openWheel(studio, 'a');
@@ -927,12 +927,12 @@ test('Shift on Paint itself keeps the colour picked next going, and the chip sto
   await pickSlot(studio, 'paint', { modifiers: ['Shift'] });
   const ring = await studio.until((d) => d.wheel?.ring, 'the colour ring to open');
   expect(ring.sticky).toBeNull();
-  await pickColour(studio, COLOR.rose);
+  await pickColour(studio, COLOR.lilac);
   const kept = await studio.until((d) => d.sticky, 'the colour to keep going');
-  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.rose });
+  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.lilac });
   await clickPiece(studio, 'b');
   const painted = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be painted');
-  expect(painted.project.bricks).toEqual([rose(a), rose(b)]);
+  expect(painted.project.bricks).toEqual([lilac(a), lilac(b)]);
 
   // The chip sits lower while a toast shows. Let the toast clear so the chip holds still under the click.
   await studio.until((d) => undoZones(d).length === 1, 'the toast to clear');
@@ -942,7 +942,7 @@ test('Shift on Paint itself keeps the colour picked next going, and the chip sto
     'Stop to end the painting and clear the chip',
   );
   const opened = await openWheel(studio, 'b');
-  expect(opened.project.bricks).toEqual([rose(a), rose(b)]);
+  expect(opened.project.bricks).toEqual([lilac(a), lilac(b)]);
   expect(opened.history).toEqual({ undo: 2, redo: 0 });
 });
 
@@ -1042,22 +1042,22 @@ test('pressing and holding a slot keeps the action going, like Shift', async ({ 
 
 test('pressing and holding a colour keeps painting, like Shift', async ({ studio }) => {
   const [a, b] = trio();
-  const rose = (brick) => ({ ...brick, color: COLOR.rose });
+  const lilac = (brick) => ({ ...brick, color: COLOR.lilac });
   await studio.open({ project: bench(a, b) });
   await studio.click('tool:select');
   await openWheel(studio, 'a');
   await pickSlot(studio, 'paint');
   await studio.until((d) => d.wheel?.ring, 'the colour ring to open');
 
-  await pressAndHold(studio, await studio.pointOn(`wheelcolor:${COLOR.rose}`));
+  await pressAndHold(studio, await studio.pointOn(`wheelcolor:${COLOR.lilac}`));
   const kept = await studio.until((d) => d.history.undo === 1, 'the held colour to paint the piece');
-  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.rose });
-  expect(kept.project.bricks).toEqual([rose(a), b]);
+  expect(kept.sticky).toEqual({ id: 'paint', color: COLOR.lilac });
+  expect(kept.project.bricks).toEqual([lilac(a), b]);
   expect(kept.wheel).toBeNull();
 
   await clickPiece(studio, 'b');
   const again = await studio.until((d) => d.history.undo === 2, 'the next piece clicked to be painted');
-  expect(again.project.bricks).toEqual([rose(a), rose(b)]);
+  expect(again.project.bricks).toEqual([lilac(a), lilac(b)]);
 });
 
 // ---- Every way of picking: digits, letters, arrows and a flick ----

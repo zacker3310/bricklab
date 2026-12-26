@@ -139,6 +139,12 @@ export function bindKeyboard() {
     }
     hud.focus = -1;
     const key = plainKey(e);
+    if (state.palette && !state.modal) {
+      // Esc closes the page with all the colours and nothing behind it. Any other key does what it does without it.
+      state.palette = null;
+      hud.dirty = true;
+      if (key === 'escape') return;
+    }
     if ((e.ctrlKey || e.metaKey) && key === 'k') {
       e.preventDefault();
       // The palette's commands act on the build, so a dialog that covers it closes first.

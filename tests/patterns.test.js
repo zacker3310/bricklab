@@ -27,7 +27,8 @@ import { decodeShare, encodeShare } from '../dist/src/share.js';
 import { isNewer } from '../dist/src/shelf.js';
 import { kindOf } from '../dist/src/timeline.js';
 
-const HEX = COLORS.map((c) => c[1]);
+// The colours that leave the version of a file to its patterns.
+const HEX = COLORS.slice(0, 12).map((c) => c[1]);
 const at = (id, part, x, y, z, r = 0, more = {}) => ({ id, part, x, y, z, r, color: HEX[0], ...more });
 const file = (bricks, more = {}) => ({ format: 'bricklab', version: 1, name: 'T', bricks, ...more });
 const open = (bricks, { gravity = false, ...more } = {}) => {
@@ -495,7 +496,7 @@ test('a file is of version 6 exactly while it has a circular or a mirror pattern
           assert.equal(versionFor(list, held, plate, [{ count: '2' }]), was);
           assert.equal(versionFor(list, held, plate, [{ kind: 'mirror' }]), 6);
         }
-  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8]);
 });
 test('a file of version 6 comes back to the byte, with every other field beside the patterns', () => {
   const m = open(
@@ -608,9 +609,9 @@ test('a studio that knows versions up to 5 calls such a build newer and refuses 
     assert.equal(isNewer(await decodeShare(link)), true);
     assert.throws(() => validateProject(doc), /not a supported/);
   } finally {
-    FILE_VERSIONS.push(6, 7);
+    FILE_VERSIONS.push(6, 7, 8);
   }
-  assert.equal(isNewer({ ...doc, version: 8 }), true);
+  assert.equal(isNewer({ ...doc, version: 9 }), true);
 });
 
 // ---- Everything that reads patterns

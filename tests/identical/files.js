@@ -1,12 +1,12 @@
 // Part E of the identity test: project files, opened, saved and asked about, and refused where they are refused.
 //
-// The files are every one in tests/fixtures/ but those of FIELDS, LATER, PLATED, HALVED and LINKED and the refused ones of
-// versions 4 and 6, whose fields, parts, plates, halves and patterns the copies do not know, the starters, and the builds
+// The files are every one in tests/fixtures/ but those of FIELDS, LATER, PLATED, HALVED, LINKED and COLOURED and the refused
+// ones of versions 4 and 6, whose fields, parts, plates, halves, patterns and colours the copies do not know, the starters, and the builds
 // that ship in dist/builds/. The sound ones
 // are also broken, one thing at a time, in every way the loader has a reason for, and given fields that no studio of
 // today knows. A version 3 file is not among the inputs: today it is refused, and slice 3 is what will open it.
 import { readFileSync, readdirSync } from 'node:fs';
-import { FIELDS, HALVED, LATER, LINKED, PLATED, REFUSED } from '../fixtures/index.js';
+import { COLOURED, FIELDS, HALVED, LATER, LINKED, PLATED, REFUSED } from '../fixtures/index.js';
 import { Findings, outcome, shared } from './compare.js';
 import { random } from './random.js';
 import { owned, ids, clock } from './sides.js';
@@ -27,6 +27,7 @@ const texts = (folders) =>
             ...PLATED,
             ...HALVED,
             ...LINKED,
+            ...COLOURED,
             ...REFUSED.filter(({ file }) => /-v[46]/.test(file)),
           ].some((entry) => entry.file === file),
       )

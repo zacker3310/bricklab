@@ -1,0 +1,146 @@
+{
+  "format": "bricklab",
+  "version": 8,
+  "name": "Autumn market",
+  "bricks": [
+    {
+      "id": "stall-01",
+      "part": "b22",
+      "x": -6,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#c31826"
+    },
+    {
+      "id": "stall-02",
+      "part": "b22",
+      "x": -4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#f28c38"
+    },
+    {
+      "id": "stall-03",
+      "part": "b22",
+      "x": -2,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#b3d571"
+    },
+    {
+      "id": "stall-04",
+      "part": "b22",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#2c6b4a"
+    },
+    {
+      "id": "stall-05",
+      "part": "b22",
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#81d9a7",
+      "finish": "transparent"
+    },
+    {
+      "id": "stall-06",
+      "part": "b22",
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8ac6f0"
+    },
+    {
+      "id": "stall-07",
+      "part": "b22",
+      "x": -6,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#22407c"
+    },
+    {
+      "id": "stall-08",
+      "part": "b22",
+      "x": -4,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#74408f"
+    },
+    {
+      "id": "stall-09",
+      "part": "b22",
+      "x": -2,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#d2b083"
+    },
+    {
+      "id": "stall-10",
+      "part": "b22",
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#55382a"
+    },
+    {
+      "id": "stall-11",
+      "part": "b22",
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#5a6872",
+      "finish": "metallic"
+    },
+    {
+      "id": "stall-12",
+      "part": "b22",
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "r": 0,
+      "color": "#bcc7ce"
+    },
+    {
+      "id": "step-01",
+      "part": "j12",
+      "x": -6,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "step-02",
+      "part": "j12",
+      "x": -4,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "frame-01",
+      "part": "wf22",
+      "x": -6,
+      "y": 4,
+      "z": 0,
+      "r": 0,
+      "color": "#2c6b4a",
+      "dx": 10
+    }
+  ],
+  "plate": 32
+}

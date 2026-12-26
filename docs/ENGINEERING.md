@@ -117,7 +117,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Mechanisms and joints                     | None                                                                                                                               |         | Catalog has no moving parts                                          | Phase 3                        |
 | Physics                                   | Support and falling only                                                                                                           | C       | Mass, torque, tipping                                                | After mechanisms               |
 | Part library                              | 83 parametric parts, tabs                                                                                                          | B       | Search, favourites, real part geometry (LDraw licensing to confirm)  | Catalog search                 |
-| Interchange                               | `.bricklab` v1 to v7, LDraw in and out, glTF out, CSV out, PNG, print                                                              | B+      | LDraw for every part, share links                                    | Share links                    |
+| Interchange                               | `.bricklab` v1 to v8, LDraw in and out, glTF out, CSV out, PNG, print                                                              | B+      | LDraw for every part, share links                                    | Share links                    |
 | Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows, a flat (orthographic) camera, X-ray, turntable                                  | A-      | Section, exploded view, large pictures                               | Large pictures                 |
 | Performance                               | 4,000 piece cap                                                                                                                    | B       | Partial buffer updates, higher cap                                   | See below                      |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts, LDraw and glTF, list and edit the library                        | B       | Plan and preview flow                                                | After parametrics              |
@@ -176,7 +176,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   opened, else every five minutes at most, and is written only after the library has the build. Any write that fails ends
   pictures for the visit. A save that finds the device full fails as it would without them and waits for nothing; the pictures
   go, and then the save is asked for again, which does not count as a second failure. Browsers without such files (Safari before 26) show the brick.
-- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, version 5 while a piece is half a stud off (`dx`, `dz`), version 6 while it has a circular or mirror pattern, and version 7 while it holds a window, a door or a bracket. Below version 5 the two offsets are unknown fields, and below version 6 so is the `kind` of a pattern.
+- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, version 5 while a piece is half a stud off (`dx`, `dz`), version 6 while it has a circular or mirror pattern, version 7 while it holds a window, a door or a bracket, and version 8 while a piece has one of the twelve newer colours. Below version 5 the two offsets are unknown fields, and below version 6 so is the `kind` of a pattern.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -210,6 +210,11 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   starts as; opening, saving, undo and the test for a change all go by it, so that a field cannot leak from one build
   into the next. `locked`, `finish`, `cameras` and `instructions` are optional and do not raise the file version. A value
   that this version cannot read is carried untouched, and only its own feature refuses to edit it.
+- **Colours.** Rows of `COLORS` may carry the file version they came with; `versionFor` writes 8 only for a build that has one of
+  those. `Shelf.slots(n)` gives stable places, kept by their count under `slots` in `bricklab.catalog.v1`.
+- **Finishes are drawn by `finishes.js`**, which holds the surfaces. A batch is named by its part, or `part|finish`, and is made on first
+  use, so a build without finishes draws what it drew. Metal reflects a room drawn once through `PMREMGenerator`. If that fails a
+  painted cube is used, then none, and the renderer's target is put back each time.
 - **A share link has a second form, `b2.`,** for a build with a lock, a finish, a piece half a stud off or steps that name pieces. Every other build
   has the link it always had, and older versions say of a `b2.` link that a newer one made it.
 

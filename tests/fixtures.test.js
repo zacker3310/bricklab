@@ -11,6 +11,7 @@ import {
   HALVED,
   LANDS_AT,
   LATER,
+  COLOURED,
   LINKED,
   PLATED,
   REFUSED,
@@ -34,11 +35,21 @@ test('the fixture folder holds exactly the files its list names', () => {
   const onDisk = readdirSync(new URL('./fixtures/', import.meta.url)).filter((name) => name.endsWith('.bricklab'));
   assert.deepEqual(
     onDisk.sort(),
-    [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...REFUSED].map((entry) => entry.file).sort(),
+    [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED, ...REFUSED]
+      .map((entry) => entry.file)
+      .sort(),
   );
 });
 
-for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED]) {
+for (const { file, version, name, pieces, odd } of [
+  ...VALID,
+  ...FIELDS,
+  ...LATER,
+  ...PLATED,
+  ...HALVED,
+  ...LINKED,
+  ...COLOURED,
+]) {
   test(`${file} opens exactly as written and saves back unchanged`, () => {
     const data = dataOf(file);
     assert.equal(data.format, 'bricklab');
@@ -83,8 +94,8 @@ for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS, ...LATE
 
 test('a file opens the same whatever was open before it, and Undo brings all of that back', () => {
   // Between them the files have groups, parameters, patterns, saved views, steps and unknown fields. None of it may leak into the next.
-  for (const earlier of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED]) {
-    for (const later of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED]) {
+  for (const earlier of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED]) {
+    for (const later of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED]) {
       const model = open(dataOf(earlier.file));
       model.replace(dataOf(later.file));
       assert.deepEqual(model.serialize(), dataOf(later.file), `${later.file} after ${earlier.file}`);

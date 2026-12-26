@@ -12,7 +12,10 @@ import { shareView } from './sharing.js';
 
 const PLATE = 'plate',
   // A brick as dark as a card would not be seen on it.
-  SHADES = COLORS.filter(([name]) => name !== 'Ink').map(([, color]) => color),
+  // Of the first twelve, so that a build keeps the colour it has here.
+  SHADES = COLORS.slice(0, 12)
+    .filter(([name]) => name !== 'Ink')
+    .map(([, color]) => color),
   TABS = [
     ['builds', 'Builds'],
     ['new', 'New'],

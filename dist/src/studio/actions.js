@@ -16,7 +16,7 @@ import { addParameter, editParameter, removeParameter, editPattern } from './des
 import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
 import { stepAction } from './step-edit.js';
 import { COMMANDS, defineCommands } from './command-list.js';
-import { openCatalog, openTab, searchPieces, toggleStar } from './catalog-actions.js';
+import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
@@ -43,11 +43,18 @@ function showPieces(ids) {
 // Whether an action changes what the Move tool has selected.
 const onSelection = (id) =>
   /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace))/.test(id) ||
-  (id === 'rotate' && state.tool === 'transform' && !state.wheel && !state.aim && state.sel.length > 0);
+  (/^(rotate$|finish:)/.test(id) &&
+    state.tool === 'transform' &&
+    !state.wheel &&
+    !state.palette &&
+    !state.aim &&
+    state.sel.length > 0);
 export function action(id, { keep = false, add = false } = {}) {
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
+  // The page with all the colours is open for one choice. Anything else that is done closes it.
+  if (state.palette && !/^(colours|(wheel)?color:|finish:)/.test(id)) state.palette = null;
   // What takes the place of the history bar, or is about something else than where the build has been.
   if (state.history && /^(tool:|steps:open$|view$|light$|turntable$)/.test(id)) closeHistory();
   if (id === 'palette') {
@@ -58,7 +65,14 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'star') toggleStar();
   else if (id === 'catalog:recent') openCatalog('Recent');
   else if (id === 'catalog:starred') openCatalog('Starred');
-  else if (libraryAction(id));
+  else if (id === 'colours') openColours();
+  else if (id === 'colours:back' || id === 'colours:close') state.palette = null;
+  else if (id === 'colours:prev') state.palette.page = Math.max(0, hud.palettePage.page - 1);
+  else if (id === 'colours:next') state.palette.page = hud.palettePage.page + 1;
+  else if (id === 'wheelcolor:all') {
+    if (keep && state.wheel) state.wheel.keep = true;
+    openColours(!!state.wheel);
+  } else if (libraryAction(id));
   else if (historyAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
@@ -127,8 +141,8 @@ export function action(id, { keep = false, add = false } = {}) {
         asked: state.aim.asked && { ...state.aim.asked, r: state.rotation },
       });
   } else if (id.startsWith('color:')) {
+    state.palette = null;
     state.color = id.slice(6);
-    state.finish = undefined;
     if (state.aim && !state.carry) setAim({ ...state.aim, color: state.color });
   } else if (id.startsWith('category:')) {
     openTab(id.slice(9));

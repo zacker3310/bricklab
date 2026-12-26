@@ -8,6 +8,7 @@ import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/pho
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
 import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
+import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
@@ -26,6 +27,8 @@ export class HUD {
     this.version = 0;
     // The page of the catalog that was laid out last, and how many there are.
     this.catalogPage = { page: 0, pages: 1 };
+    // The same of the page with all the colours.
+    this.palettePage = { page: 0, pages: 1 };
     // The same of the parts on the Steps bar.
     this.stepCards = { page: 0, pages: 1 };
     this.ctx = document.createElement('canvas').getContext('2d');
@@ -61,12 +64,24 @@ export class HUD {
     this.items = [];
     this.mode = this.layoutMode();
     const touch = this.mode !== 'desktop';
+    // Beside the panel with all the colours a press only closes it, and every other control still works.
+    if (s.palette && !touch)
+      this.zones.push({
+        id: 'colours:close',
+        label: 'Close the colours',
+        x: 0,
+        y: 0,
+        w: this.w,
+        h: this.h,
+        still: true,
+      });
     if (s.view.turntable) this.turntableBar();
     else if (touch) this.phone();
     else this.desktop();
     // The hierarchy panel stands in the catalog's place on the desktop and covers nothing there. The move to a group
     // that is asked for in it has its Stop in the panel.
-    const sheet = s.sheet === 'tree' ? touch && treeShown(s) : s.sheet,
+    const all = touch && !!s.palette,
+      sheet = all || (s.sheet === 'tree' ? touch && treeShown(s) : s.sheet),
       over = touch && (sheet || s.menu),
       chip = s.sticky && !s.view.turntable && !(s.sticky.id === 'regroup' && treeShown(s));
     if (chip && !s.modal && !over) stopChip(this, touch);
@@ -94,15 +109,17 @@ export class HUD {
       else if (s.tool === 'transform' && s.sel.length) this.inspector();
       else if (s.tool === 'measure' && s.measure.length === 2) this.measurePanel(touch);
     }
-    if (s.wheel && !s.modal) {
+    if (s.wheel && !s.modal && !s.palette) {
       const b = s.model.piece(s.wheel.id);
       if (b) this.wheel(b, touch);
     }
     if (touch && !s.modal) {
-      if (sheet) s.sheet === 'tree' ? outlinePanel(this, true) : this.sheet();
+      if (all) palettePage(this);
+      else if (sheet) s.sheet === 'tree' ? outlinePanel(this, true) : this.sheet();
       else if (s.menu) this.menu();
       if (chip && over) stopChip(this, touch);
     }
+    if (s.palette && !touch && !s.modal) palettePage(this);
     if (s.modal) this.modal(s.modal);
     if (s.toast && performance.now() < s.toastUntil) message(this, touch);
     const focused = this.zones[this.focus];
@@ -130,7 +147,7 @@ function stopChip(hud, touch) {
     at = (w, h) => ({ x: (hud.w - w) / 2, y: hud.toastY, w, h }),
     frame = room(hud, touch ? 8 : 16);
   let spot = clearSpot(at(w, h), frame, solid(hud));
-  if (!spot && (hud.s.sheet || hud.s.menu)) {
+  if (!spot && (hud.s.sheet || hud.s.menu || hud.s.palette)) {
     const live = inFront(hud);
     spot = clearSpot(at(w, h), frame, [...live, ...words(hud)]);
     if (!spot) {
@@ -150,11 +167,19 @@ function stopChip(hud, touch) {
   hud.button('sticky:stop', 'Stop', x + w - 74, y + (h - bh) / 2, 64, bh, { small: true, fill: '#24323f' });
 }
 // Zones that are not controls: what a press lands on beside the catalog or the menu, and the catalog's own panel.
-const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel', 'tree:panel', 'tree:list'];
+const BACKDROP = [
+  'colours:close',
+  'colours:panel',
+  'sheet:close',
+  'menu:close',
+  'sheet:panel',
+  'tree:panel',
+  'tree:list',
+];
 const controls = (zones) => zones.filter((z) => !BACKDROP.includes(z.id));
 // The controls that a press can reach: with the catalog or the menu open, the ones it has laid out.
 const inFront = ({ zones }) =>
-  controls(zones.slice(zones.findLastIndex((z) => z.id === 'sheet:close' || z.id === 'menu:close') + 1));
+  controls(zones.slice(zones.findLastIndex((z) => ['sheet:close', 'menu:close', 'colours:close'].includes(z.id)) + 1));
 // The message of the moment and the button it may carry. It stands under the top bar in the middle of the screen, or as
 // near to that as it can without lying over a control, on two or three lines where one would have to move further. It
 // keeps off everything the HUD has drawn while there is room for that. An open dialog can leave none: then it lies on the

@@ -93,3 +93,11 @@ time here on both renderers. Its helper lays the catalog out in layers of nine p
 above, so the studio refused the test's build with "Space is occupied", as it should. The frames now share the top layer. What the
 test asserts is as it was, and it now covers all 332: 83 pieces in four turns. That spec had not been run after the new pieces were in
 the catalog.
+
+## The production run of 0.12.42
+
+One test failed: "taking a picture draws nothing on the screen and leaves everything as it was, on WebGL 2", with no plate. The test noted the state,
+waited a frame and then took the picture. On a slow machine the studio may draw a frame of its own in that wait, and the count of
+frames drawn is part of the state. With the browser slowed 6 and 14 times that is what differed in all 4 failures of 32 runs, always before the picture and
+never by it. The run on GitHub kept no values, so that it was the same there is inferred. The state is now noted right before the
+picture: 80 of 80 slowed runs pass, and the test still fails when the fog is not put back after a picture.

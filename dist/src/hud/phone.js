@@ -1,7 +1,7 @@
 // The phone layouts, portrait and landscape: the controls that stay on screen (a top bar and a dock, or a rail), the
 // piece in hand, the view buttons, the catalog sheet, the menu and the bubble that touch placement shows. These
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
-import { COLORS, groundName, part, fullName } from '../model.js';
+import { groundName, part, fullName } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
@@ -9,6 +9,7 @@ import { solid, room, clearSpot, pictureScale } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { historyShown } from './history.js';
+import { slotsFor } from './colours.js';
 import { nextButton } from './edit.js';
 import { TABS, colours, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
@@ -124,9 +125,9 @@ export function pieceChip(x, y, w, h, square) {
     id = 'sheet:toggle',
     colour = colourName(s.color, s.finish);
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
-  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color);
+  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
   else {
-    this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color);
+    this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color, s.finish);
     const name = fullName(p);
     this.text(name, x + 60, y + 21, this.fit(name, w - 68, 14, 700), C.text, 700);
     this.text(colour, x + 60, y + 39, this.fit(colour, w - 68, 12, 400), C.muted);
@@ -156,6 +157,7 @@ export function sheet() {
   this.items.push({ kind: 'scrim', color: '#080f1866' });
   this.zones.push({ id: 'sheet:close', label: 'Close the catalog', x: 0, y: 0, w, h });
   const pieces = piecesOf(s),
+    nameWidth = Math.max(...TABS().map((name) => this.textWidth(name, 12, 550))),
     layout = sheetLayout({
       w,
       h,
@@ -163,8 +165,8 @@ export function sheet() {
       land: this.mode === 'landscape',
       tabs: TABS().length,
       pieces: pieces.length,
-      colours: COLORS.length,
-      nameWidth: Math.max(...TABS().map((name) => this.textWidth(name, 12, 550))),
+      colours: slotsFor(this, TABS().length, nameWidth),
+      nameWidth,
     }),
     { sheet: panel, handle, search } = layout,
     open = openPage(this, layout, pieces),

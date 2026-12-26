@@ -124,7 +124,7 @@ test('the mix is a believable build: every group and colour, many different part
       assert.ok(found >= least[group], `${group} are ${(found * 100).toFixed(1)}% of ${n} pieces`);
       assert.ok(found <= 0.6, `${group} are ${(found * 100).toFixed(1)}% of ${n} pieces`);
     }
-    const colours = new Map(COLORS.map((c) => [c[1], 0]));
+    const colours = new Map(COLORS.slice(0, 12).map((c) => [c[1], 0]));
     for (const b of data.bricks) colours.set(b.color, colours.get(b.color) + 1);
     assert.equal(colours.size, 12);
     for (const [colour, count] of colours) assert.ok(count >= n / 100, `only ${count} of ${n} pieces are ${colour}`);

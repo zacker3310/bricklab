@@ -173,9 +173,10 @@ for (const [renderer, name] of BOTH)
         ]) {
           world.setHidden(new Set(hidden));
           await settle();
-          const before = screen(),
-            was = state();
+          const before = screen();
           await frame();
+          // Not before that frame: on a slow machine the studio may draw one of its own in it.
+          const was = state();
           shown = 0;
           const coming = world.picture(),
             during = shown,
@@ -873,6 +874,32 @@ test('what is stored but is no image shows the brick, and the build gets another
   await until(async () => Object.keys(await kept(page)), 'neither to be kept').not.toContain(castle);
   await says(studio, 'Castle');
   expect((await drawn(page)).filter(({ id }) => id === castle)).toEqual([]);
+  await stored(studio, 2);
+  await studio.until((d) => d.pictures.held === 1, 'the new picture of House');
+  expect((await kept(page))[house].size).toEqual([320, 240]);
+});
+
+test('a picture that is no image is taken again where the device is slow to drop it', async ({ studio, page }) => {
+  const { castle, house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  await page.evaluate(async () => {
+    const { pictures } = await import('./src/studio/persist.js'),
+      drop = pictures.drop.bind(pictures);
+    pictures.drop = async (...what) => {
+      await new Promise((done) => setTimeout(done, 400));
+      return drop(...what);
+    };
+  });
+  await into(
+    page,
+    async (store, [castle, house]) => {
+      const jpeg = new TextEncoder().encode('This is no image.').buffer;
+      await store.put({ id: castle, look: 'one', time: '1', jpeg });
+      await store.put({ ...(await store.get(house)), time: '2', jpeg });
+    },
+    [castle, house],
+  );
+  await openShelf(studio);
   await stored(studio, 2);
   await studio.until((d) => d.pictures.held === 1, 'the new picture of House');
   expect((await kept(page))[house].size).toEqual([320, 240]);

@@ -288,7 +288,7 @@ export function stepsBar(touch) {
       def = part(p.part);
     const { n, on } = pickedOf(this.s, p);
     this.rr(px, y + 12, 56, 60, 10, '#22313e', on ? C.yellow : null, { role: 'card' });
-    this.piece(def, px + 28, y + 22, pictureScale(def, 9, 22), p.color);
+    this.piece(def, px + 28, y + 22, pictureScale(def, 9, 22), p.color, p.finish);
     this.text(on ? `${on} of ${n}` : `× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
     if (edit) {
       const label = `Pick ${fullName(def)}, ${colourName(p.color, p.finish)}: ${on} of ${n} picked`;
