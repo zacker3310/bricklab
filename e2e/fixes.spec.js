@@ -111,6 +111,30 @@ test('a tile is drawn as the plate it would be, and the bar says how many the fi
   expect(after.findings).toContain('loose');
 });
 
+test('the bar, the message, Undo and an assistant count the copies that go with a source', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({
+    project: build(
+      'Row',
+      [
+        piece('tile', 't22', 0, 0, 0, COLOR.stone),
+        { ...piece('row/1/0', 't22', 6, 0, 0, COLOR.stone), feature: 'row' },
+        piece('on', 'b22', 0, 1, 0, COLOR.coral),
+      ],
+      { features: [{ id: 'row', name: 'Pattern', sources: ['tile'], count: '2', x: '6', y: '0', z: '0' }] },
+    ),
+  });
+  const label = 'Swap 2 tiles for plates',
+    { findings } = await call(studio, 'check_brick_build', { repairs: true });
+  expect(findings[0].repair.label).toBe(label);
+  expect((await askFix(studio)).preview.map((b) => b.part)).toEqual(['p22', 'p22']);
+  expect(await textShown(studio)).toContain(label);
+  await studio.click('fix:apply');
+  const d = await studio.until((now) => !now.fix, 'the swap');
+  expect([d.undoLabel, d.project.bricks.map((b) => b.part)]).toEqual([label, ['p22', 'p22', 'b22']]);
+  expect(await said(studio)).toContain('Swapped 2 tiles for plates');
+});
+
 test('the bar says before Apply that a drop brings a warning, and an assistant is told as well', async ({ studio }) => {
   await listenForTools(studio.page);
   await studio.open({

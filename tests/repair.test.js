@@ -19,9 +19,19 @@ const spot = (m, id) => {
   const b = m.piece(id);
   return [b.part, b.x, b.y, b.z];
 };
+// How many pieces an edit moved, swapped, added or removed, by a look at the build before and after it.
+const touched = (before, after) => {
+  const stands = ({ id, part, x, y, z, r, dx = 0, dz = 0 }) => [id, [part, x, y, z, r, dx, dz].join()],
+    was = new Map(before.map(stands)),
+    now = new Map(after.map(stands));
+  return [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id)).length;
+};
+// The number that a label begins with.
+const told = ({ label }) => Number(/^\w+ (\d+) /.exec(label)?.[1]);
 // Makes the repair of a finding as the studio does, and looks that it is one step that Undo takes back exactly.
 function mend(m, code) {
   const before = JSON.stringify(m.serialize()),
+    was = [...m.bricks],
     { revision } = m,
     fix = repair(m, found(m, code));
   assert.equal(JSON.stringify(m.serialize()), before, 'to work a repair out changes nothing');
@@ -30,6 +40,7 @@ function mend(m, code) {
   assert.equal(makeRepair(m, fix), null);
   assert.equal(m.undoLabel, fix.label);
   const after = m.serialize();
+  if (code !== 'pattern') assert.equal(told(fix), touched(was, m.bricks), fix.label);
   m.undo();
   assert.equal(JSON.stringify(m.serialize()), before);
   assert.equal(m.undoLabel, null, 'one step');
@@ -234,6 +245,16 @@ test('a pattern that cannot regenerate is dissolved, and its pieces stay where t
   assert.equal(found(m, 'pattern'), undefined);
 });
 
+test('the number in the label counts the copies that go with a source', () => {
+  const m = open([at('tile', 't22', 0, 0, 0), at('on', 'b22', 0, 1, 0)]);
+  assert.equal(
+    m.batch({ features: [m.draftPattern({ sources: ['tile'], count: 3, x: 6, y: 0, z: 0 }).feature] }),
+    null,
+  );
+  m.past.length = 0;
+  assert.equal(mend(m, 'loose').label, 'Swap 3 tiles for plates');
+});
+
 test('a drop that brings warnings is offered and says for how many pieces', () => {
   // One lands on a tile, and one on the bare ground.
   const m = open([
@@ -269,7 +290,7 @@ test('a repair looks at locks, copies, grip, half studs, uneven ground, the midd
         'a locked piece is no floor that falls',
         'floating',
         [at('held', 't14', 1, 1, 1, L), at('free', 'p24', 2, 5, 0)],
-        ['Drop 2 pieces', { update: [down('free')] }],
+        ['Drop 1 piece', { update: [down('free')] }],
       ],
       [
         'of a tile that is locked and one that is not, one is swapped',
@@ -433,7 +454,9 @@ test('over random builds a repair that is offered works, names no piece it mende
       if (!fix) continue;
       assert.ok(repairable(f));
       offered[f.code] = (offered[f.code] || 0) + 1;
+      const was = [...m.bricks];
       assert.equal(makeRepair(m, fix), null);
+      assert.equal(told(fix), touched(was, m.bricks), `run ${run} ${fix.label}`);
       const now = diagnose(m.bricks, m),
         left = now.find((o) => o.code === f.code)?.ids.filter((id) => f.ids.includes(id)) ?? [];
       assert.equal(f.ids.length - left.length, fix.fixed, `run ${run} ${f.code}`);

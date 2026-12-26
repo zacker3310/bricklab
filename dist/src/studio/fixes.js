@@ -1,7 +1,7 @@
 // The fixes of Check: a repair is worked out when it is asked for, shown on the build as it would be, and made or let go of
 // from its bar. The rules are in ../repair.js and the bar is drawn by ../hud/fix.js.
 import { boxOf } from '../cad.js';
-import { makeRepair, repair, repairable } from '../repair.js';
+import { makeRepair, repair, repairable, same } from '../repair.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { lastCheck, runCheck } from './changes.js';
@@ -66,7 +66,6 @@ function preview(finding, found, show) {
     down = hud.mode === 'desktop' ? 0 : 8;
   world.focus({ ...box, y: box.y - down, y2: box.y2 - down });
 }
-const same = (a, b) => ['part', 'x', 'y', 'z', 'r', 'dx', 'dz'].every((k) => a[k] === b[k]);
 function apply() {
   const { found } = state.fix ?? {};
   if (!found) return;
