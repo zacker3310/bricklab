@@ -282,6 +282,66 @@ test('a group across the plane is led by the piece that was clicked, and typed p
   whole(d);
 });
 
+test('an image that goes behind the section plane is told, and pulls no group apart', async ({ studio }) => {
+  const GROUP = structuredClone(PAIR);
+  Object.assign(GROUP, { version: 2, assemblies: [{ id: 'g', name: 'G' }] });
+  for (const b of GROUP.bricks.slice(0, 2)) b.assembly = 'g';
+  // The one that keeps the plane at -7 within the build.
+  GROUP.bricks.push(piece('far', 'b22', -12, 0, 12, COLOR.leaf));
+  await studio.open({ project: GROUP });
+  await mirrorOn(studio);
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Section plane');
+  await studio.page.keyboard.press('Enter');
+  await studio.until((d) => d.view.section, 'the section plane');
+  if ((await studio.diag()).view.section.flip) await studio.click('section:flip');
+  // Until what is left of -7 is cut away and nothing else.
+  for (let i = 0; i < 20 && (await studio.diag()).view.section.at > -7; i++) await studio.click('section:less');
+  if ((await studio.diag()).view.cut !== 1) await studio.click('section:flip');
+  let d = await studio.until((now) => now.view.cut === 1, 'only the far piece to be cut away');
+  await studio.click('section:done');
+  await studio.press('w');
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((now) => now.sel.length === 2, 'the group to be selected');
+  for (let i = 0; i < 4 && (await studio.diag()).sel.length; i++) await studio.click('xf:nudge:x:1');
+  d = await studio.until((now) => now.view.cut === 2, 'the image to be cut away');
+  const x = (id) => d.project.bricks.find((b) => b.id === id).x;
+  expect([x('r') + 2, d.sel]).toEqual([-x('l'), []]);
+  expect(d.toast).toBe('1 piece went behind the section plane, the rest of the group was let go');
+  // One that is placed: its own words say where the image is.
+  await studio.press('v');
+  await studio.clickWorld(x('r') + 1, 3, 1);
+  await studio.until((now) => now.wheel, 'the wheel');
+  await studio.press('d');
+  await studio.clickWorld(12, 0, -7);
+  d = await studio.until((now) => now.pieces === 6, 'the copies');
+  expect(d.toast).toBe('Copy placed. Its mirror image went behind the section plane');
+});
+
+test('what is left alone is told together with what went behind the section plane', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await mirrorOn(studio);
+  const run = async (command) => {
+    await studio.press('ControlOrMeta+k');
+    await studio.page.keyboard.type(command);
+    await studio.page.keyboard.press('Enter');
+  };
+  await run('Section plane');
+  await studio.click('section:z');
+  // The two at z 0 are to be cut away, and the one in the middle is not.
+  if ((await studio.diag()).view.cut === 1) await studio.click('section:flip');
+  await studio.until((now) => now.view.cut === 2, 'the pair to be cut away');
+  await studio.click('section:done');
+  await studio.press('w');
+  await studio.clickWorld(0, 3, 9);
+  await studio.until((now) => now.sel.length === 1, 'the middle piece to be selected');
+  await run('Move selection by');
+  await fillForm(studio.page, { x: '4', z: '-14' });
+  await applyForm(studio.page);
+  const d = await steps(studio, 1);
+  expect(d.toast).toBe('Brick 2 × 2 left the plane, so it has no mirror image. 1 piece went behind the section plane');
+});
+
 test('gravity and undo say what they leave without an image', async ({ studio }) => {
   await studio.open({
     project: build('Fall', [

@@ -27,6 +27,7 @@ export function commit(ops, label, { coalesce = null, plain = () => model.batch(
   asked = new Set([...(ops.update ?? []).map((u) => u.id), ...(ops.remove ?? [])]);
   const theirs = asked.size + (ops.add ?? []).length > 1 ? 'their' : 'its',
     { revision } = model,
+    { behind } = state,
     err = model.batch(
       both.ops,
       both.also ? `${label} and ${theirs} mirror image` : label,
@@ -42,7 +43,17 @@ export function commit(ops, label, { coalesce = null, plain = () => model.batch(
     also: done ? both.also : 0,
     theirs,
     added: model.lastAdded.slice(0, (ops.add ?? []).length),
+    // Whether an image is out of sight now, behind the section plane, and was not before.
+    hidden: images(both.ops, ops).some((id) => state.behind.has(id) && !behind.has(id)),
   };
+}
+// The ids of the pieces that an edit reached or added on the other side. It has been made.
+function images(made, ops) {
+  const named = new Set((ops.update ?? []).map((u) => u.id));
+  return [
+    ...made.update.map((u) => u.id).filter((id) => !named.has(id)),
+    ...model.lastAdded.slice((ops.add ?? []).length),
+  ];
 }
 // The ids of the pieces that the last edit was asked to add. Their images are not among them.
 export const added = () => ofLast()?.added ?? model.lastAdded;
@@ -67,14 +78,16 @@ export function spotFor(b, ignore) {
   return spot;
 }
 
-// Called after every change of the build, and when the plane has changed.
-export function followSymmetry() {
+// Called after every change of the build, and when the plane has changed. `behind` is what was said of pieces that the
+// edit put behind the section plane, which is said with it.
+export function followSymmetry(behind = null) {
   if (!state.sym) {
     pairs = null;
     return;
   }
   const now = pairing(model.bricks, state.sym),
-    words = pairs && leftAlone(pairs, model, state.sym, asked, now);
+    alone = pairs && leftAlone(pairs, model, state.sym, asked, now),
+    words = alone && behind ? `${alone.replace(/\.$/, '')}. ${behind}` : alone;
   pairs = now;
   last = { revision: model.revision, also: 0, words, added: null };
   if (words) toast(words);
@@ -87,6 +100,7 @@ export function planeChanged() {
 // the other side.
 export const leftOut = () => ofLast()?.words ?? null;
 export function onBothSides(message) {
-  const { also, theirs } = ofLast() ?? {};
+  const { also, theirs, hidden } = ofLast() ?? {};
+  if (hidden) return `${message}. ${theirs === 'its' ? 'Its' : 'Their'} mirror image went behind the section plane`;
   return also ? `${message}, and ${theirs} mirror image` : message;
 }

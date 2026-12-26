@@ -42,7 +42,6 @@ export function watchModel() {
       toast(
         `${model.fallen === 1 ? '1 piece' : model.fallen + ' pieces'} fell${model.dissolved ? '. Patterns they belonged to are now plain pieces.' : ''}`,
       );
-    followSymmetry();
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
     if (state.aim) {
@@ -56,7 +55,7 @@ export function watchModel() {
     followPivot();
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
-    followSection();
+    followSymmetry(followSection());
     followExploded();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.

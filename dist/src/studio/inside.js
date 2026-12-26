@@ -133,18 +133,21 @@ function lookBehind() {
   showSelection();
   return { gone, along };
 }
-// Called after every change of the document. What an edit put behind the plane is out of sight at once, so it is told.
+// Called after every change of the document. What an edit put behind the plane is out of sight at once, so it is told. The
+// words are answered as well, or null.
 export function followSection() {
-  if (!state.view.section) return;
+  if (!state.view.section) return null;
   // With the last piece there is nothing to cut, and nothing to move the plane by.
   if (!model.bricks.length) {
     sectionOff();
-    return;
+    return null;
   }
   const { gone, along } = lookBehind(),
     count = gone.filter((id) => id !== state.carry?.id).length;
-  if (count && !model.fallen)
-    toast(`${plural(count)} went behind the section plane${along ? ', the rest of the group was let go' : ''}`);
+  if (!count || model.fallen) return null;
+  const words = `${plural(count)} went behind the section plane${along ? ', the rest of the group was let go' : ''}`;
+  toast(words);
+  return words;
 }
 // What to say of a piece that was placed or moved: nothing special where it can be seen.
 export const orBehind = (id, words, did) => (state.behind.has(id) ? `${did} behind the section plane` : words);
