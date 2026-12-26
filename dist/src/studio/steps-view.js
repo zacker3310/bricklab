@@ -139,8 +139,8 @@ export function printSteps() {
   });
   st.i = at;
   world.flat = flat;
-  world.xray(state.view.xray);
   applyHidden();
+  world.xray(state.view.xray);
   showSelection();
   const l = partsList(model.bricks),
     frame = document.createElement('iframe');
