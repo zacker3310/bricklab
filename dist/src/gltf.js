@@ -1,4 +1,6 @@
-import { COLORS, UNIT, bounds, fullName, part, validateProject } from './model.js';
+import { UNIT, bounds, finishOf, fullName, part, validateProject } from './model.js';
+import { colourName } from './bom.js';
+import { SURFACES } from './finishes.js';
 import { linear, oneLine } from './ldraw.js';
 // glTF is the format most 3D programs open. This module writes a build as one binary glTF 2.0 file: a header, a chunk of
 // JSON that says what is where, and a chunk of numbers with the shapes. It draws nothing itself; it is handed the shape of
@@ -6,8 +8,6 @@ import { linear, oneLine } from './ldraw.js';
 
 // A stud pitch is 8 mm and glTF measures in metres.
 const METRES = 0.008,
-  // The surface the scene gives every piece.
-  SURFACE = { metallicFactor: 0.02, roughnessFactor: 0.3 },
   FLOAT = 5126,
   SHORT = 5123,
   LONG = 5125,
@@ -96,24 +96,38 @@ export function exportGlb(doc, geometries, { name } = {}) {
     }
     return shapes.get(id);
   };
-  const materialOf = (hex) => {
-    if (!paints.has(hex)) {
-      const pbrMetallicRoughness = { baseColorFactor: [...linear(hex), 1], ...SURFACE };
-      paints.set(hex, materials.push({ name: COLORS.find((c) => c[1] === hex)[0], pbrMetallicRoughness }) - 1);
+  // A material is a colour in a finish, with the surface the scene gives it.
+  const materialOf = (hex, finish) => {
+    const key = `${hex} ${finish}`;
+    if (!paints.has(key)) {
+      const { roughness, metalness, opacity = 1 } = SURFACES[finish ?? 'solid'];
+      paints.set(
+        key,
+        materials.push({
+          name: colourName(hex, finish),
+          pbrMetallicRoughness: {
+            baseColorFactor: [...linear(hex), opacity],
+            metallicFactor: metalness,
+            roughnessFactor: roughness,
+          },
+          ...(opacity < 1 && { alphaMode: 'BLEND', doubleSided: true }),
+        }) - 1,
+      );
     }
-    return paints.get(hex);
+    return paints.get(key);
   };
   for (const b of bricks) {
     const a = bounds(b),
       shape = shapeOf(b.part),
-      key = `${b.part} ${b.color}`;
-    // A mesh is a shape in a colour. The shape's numbers are stored once however many colours it comes in.
+      finish = finishOf(b),
+      key = `${b.part} ${b.color} ${finish}`;
+    // A mesh is a shape in a material. The shape's numbers are stored once however many colours it comes in.
     if (!painted.has(key))
       painted.set(
         key,
         meshes.push({
           name: fullName(part(b.part)),
-          primitives: [{ ...shape.primitive, material: materialOf(b.color) }],
+          primitives: [{ ...shape.primitive, material: materialOf(b.color, finish) }],
         }) - 1,
       );
     triangles += shape.triangles;

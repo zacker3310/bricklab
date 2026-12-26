@@ -7,6 +7,7 @@ import {
   LARGEST,
   missingParts,
   number,
+  outWords,
   reportRows,
   reportText,
   startReading,
@@ -170,10 +171,9 @@ export function exportLdr() {
   else writeLdr();
 }
 export function writeLdr() {
-  const { text, report } = asLdraw(),
-    left = report.skipped.reduce((n, s) => n + s.count, 0);
+  const { text, report } = asLdraw();
   download(new Blob([text], { type: 'text/plain' }), safeName() + '.ldr');
-  toast('LDraw file downloaded' + (left ? `, without ${plural(left)}` : ''));
+  toast('LDraw file downloaded' + outWords(report));
 }
 export function exportGltf() {
   if (nothingToExport()) return;

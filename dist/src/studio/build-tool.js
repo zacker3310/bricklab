@@ -36,8 +36,14 @@ function dropCarried() {
 }
 // Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
 export function makeCandidate(x, y) {
-  const hit = world.hit(x, y);
-  if (!hit) return null;
+  const ray = world.rayAt(x, y),
+    // With nothing at all under the pointer, not even the ground, it may still look through a frame.
+    away = (from, along) => from + along * 1e4,
+    hit = world.hit(x, y) ?? {
+      point: { x: away(ray.origin.x, ray.dir.x), y: away(ray.origin.y, ray.dir.y), z: away(ray.origin.z, ray.dir.z) },
+      dir: ray.dir,
+      frameOnly: true,
+    };
   const c = state.carry,
     finish = c ? c.finish : state.finish,
     ignore = c?.mode === 'move' ? c.id : null,
@@ -50,13 +56,17 @@ export function makeCandidate(x, y) {
       target,
       point: hit.point,
       dir: hit.dir,
-      eye: world.rayAt(x, y).origin,
+      eye: ray.origin,
+      unseen: state.visOff,
+      frameOnly: hit.frameOnly,
       ignore,
       offset: session.heightOffset,
       raw: session.noSnap,
       half: state.half,
     },
-    found = chosen(asked, solve(model, asked));
+    solved = solve(model, asked);
+  if (!solved) return null;
+  const found = chosen(asked, solved);
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }

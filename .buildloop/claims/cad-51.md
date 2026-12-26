@@ -22,7 +22,7 @@ with its leaf.
   A bracket under everything: "what stands on one is held by its two studs or by none".
 - Pointed at the top or the side of what has studs, a bracket down goes over the edge: "pointed at the top of a brick or its side,
   ...", "a bracket down goes over the edge of what stands half a stud off, of a jumper, and of another bracket".
-- The help says that building sideways on brackets is not in the studio yet, on every screen: `e2e/commands-settings.spec.js`,
+- The help says that building sideways on brackets is not in the studio yet (at 320x568 its two columns overlap and it cannot be read): `e2e/commands-settings.spec.js`,
   `e2e/phone-windows.spec.js`. "side" finds no bracket: `tests/catalog.test.js`.
 - A jumper stacks on a jumper and a 1 x 2 stands square on a small one: "a tower of twenty jumpers ...", "a small brick stands
   square on the stud of a small jumper, ...".
@@ -39,3 +39,7 @@ with its leaf.
   `tests/catalog-drawing.test.js`.
 - Every row is held to the slow model: `tests/predicates.test.js`, `tests/new-parts-random.test.js`, `tests/mould.test.js`.
   `tests/rows-pending.js` is gone.
+- Of two windows in a row a pane goes into the one in front, into none that is hidden or behind the camera, and in with nothing
+  at all behind the opening: `e2e/parts.spec.js`, "of two windows in a row ...", "a window at the back ...", "a pane goes into
+  no window that is hidden".
+- What is said of a bracket that only rests is true: "a bracket down that only rests is not said to be on a smooth top, ...".

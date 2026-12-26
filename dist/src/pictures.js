@@ -6,7 +6,7 @@
 // A picture is { id, look, time, jpeg }: the id of its project, what the build looked like (see lookOf), when it was
 // taken, and the bytes of the image. Whoever has the build at hand tells by the look whether the picture is still right.
 import { hashOf } from './keep.js';
-import { DEFAULT_PLATE, validateProject } from './model.js';
+import { DEFAULT_PLATE, finishOf, validateProject } from './model.js';
 
 // A picture of 320 by 240 has about 15,000 bytes. One that is larger than this is something else.
 const LARGEST = 200_000;
@@ -15,7 +15,10 @@ const LARGEST = 200_000;
 // to be seen.
 export const lookOf = ({ plate = DEFAULT_PLATE, bricks }) =>
   hashOf(
-    JSON.stringify([plate, bricks.map(({ part, x, y, z, r, color, dx, dz }) => [part, x, y, z, r, color, dx, dz])]),
+    JSON.stringify([
+      plate,
+      bricks.map((b) => [b.part, b.x, b.y, b.z, b.r, b.color, b.dx, b.dz, ...(finishOf(b) ? [b.finish] : [])]),
+    ]),
   );
 // What a document will look like on the plate, as long as nothing falls there.
 export const lookOfDoc = (doc) => lookOf(validateProject(doc, { gravity: false }));

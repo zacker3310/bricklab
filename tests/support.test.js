@@ -24,7 +24,8 @@ import { differ, outcome, show } from './identical/compare.js';
 import { makers } from './identical/builds.js';
 import { random } from './identical/random.js';
 
-const HEX = COLORS.map((c) => c[1]);
+// The colours the oracle knows.
+const HEX = COLORS.slice(0, 12).map((c) => c[1]);
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: HEX[0], ...more });
 // A build written as { id: [part, x, y, z] }.
 const laid = (list) => Object.entries(list).map(([id, [...where]]) => Object.freeze({ id, ...at(...where) }));

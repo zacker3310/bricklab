@@ -1,7 +1,7 @@
 // The phone layouts: what a finger finds on a phone held upright and on its side. Every test here runs in both phone
 // projects. Where the two layouts really differ the test branches on the orientation and says why.
 import fs from 'node:fs';
-import { shape, project, UNIT, COLOR } from './support/studio.js';
+import { shape, project, UNIT, COLOR, RING } from './support/studio.js';
 import { expect, says, written, decodePng } from './support/files.js';
 import {
   controls,
@@ -798,7 +798,8 @@ test.describe('catalog sheet', () => {
       'star',
       ...[...GROUPS, 'Recent', 'Starred'].map((group) => `category:${group}`),
       ...CATALOG.Bricks.map((part) => `part:${part}`),
-      ...COLORS.map((color) => `color:${color}`),
+      ...COLORS.slice(0, isLandscape(studio) ? 7 : 11).map((color) => `color:${color}`),
+      'colours',
     ]);
     // A scrim under the panel takes every tap that misses it.
     expect(zoneOf(d, 'sheet:close')).toMatchObject({ x: 0, y: 0, w: width, h: height });
@@ -1939,7 +1940,7 @@ test.describe('safe areas', () => {
       await atRest(studio);
       await safe(`the wheel at ${where}`, await holdWorld(studio, 9, 3, 9));
       await studio.tapSlot('paint');
-      const ring = (d) => d.wheel?.ring && ids(d).includes(`wheelcolor:${COLOR.rose}`);
+      const ring = (d) => d.wheel?.ring && ids(d).includes('wheelcolor:all');
       await safe(`the ring at ${where}`, await studio.until(ring, 'the ring'));
       await studio.tap('wheel:close');
       await studio.until((d) => !d.wheel, 'the middle of the wheel to close it');
@@ -2089,7 +2090,8 @@ test.describe('target sizes and fit', () => {
       const shows = (d) => partsShown(d)[0] === CATALOG[group][0];
       await studio.until(shows, `the ${group} tab's pieces`);
       const d = await audit(studio, `catalog, ${group}`, { screens: [...SCREENS, ...shortScreens(studio)] });
-      expect(ids(d).filter((id) => id.startsWith('color:'))).toHaveLength(COLORS.length);
+      expect(ids(d).filter((id) => id.startsWith('color:'))).toHaveLength(isLandscape(studio) ? 7 : 11);
+      expect(ids(d)).toContain('colours');
     }
   });
 
@@ -2156,9 +2158,9 @@ test.describe('target sizes and fit', () => {
     }
 
     await studio.tapSlot('paint');
-    const ring = await studio.until((d) => d.wheel?.ring && ids(d).includes(`wheelcolor:${COLOR.rose}`), 'the ring');
+    const ring = await studio.until((d) => d.wheel?.ring && ids(d).includes('wheelcolor:all'), 'the ring');
     const swatches = ids(ring).filter((id) => id.startsWith('wheelcolor:'));
-    expect(swatches).toEqual(COLORS.map((color) => `wheelcolor:${color}`));
+    expect(swatches).toEqual(RING);
     await audit(studio, 'paint ring');
   });
 

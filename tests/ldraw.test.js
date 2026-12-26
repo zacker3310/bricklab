@@ -139,6 +139,7 @@ const FINISHES = `
   178 AB673A, 179 898788, 183 F6F2DF, 184 D60026, 185 0059A3, 186 008E3C, 187 57392C, 189 AC8247, 200 708224
   296 ADADAD, 297 AA7F2E, 315 8C8C8C, 316 3E3C39, 342 3E3C39, 346 803D07, 80 767676, 81 C2C06F, 82 DBAC34
   87 3E3C39, 300 C27F53, 10045 97CBD9, 10046 AD659A, 10049 FECCCF`;
+const FIRST = COLORS.slice(0, 12);
 const hexOf = (name) => COLORS.find((c) => c[0] === name)[1];
 const near = (got, want) => assert.ok(Math.abs(got - want) < 0.01, `${got} is not ${want}`);
 
@@ -229,9 +230,9 @@ test('the colour difference is CIEDE2000, to the distances the research measured
   near(colourDistance('#FAC80A', hexOf('Sunflower')), 3.7);
 });
 
-test('across the solid palette the nearest Bricklab colour is as far away as the research measured', () => {
+test('across the solid palette the nearest of the first twelve colours is as far away as the research measured', () => {
   const d = LDRAW_COLOURS.filter((c) => c.solid)
-    .map((c) => Math.min(...COLORS.map(([, hex]) => colourDistance(c.value, hex))))
+    .map((c) => Math.min(...FIRST.map(([, hex]) => colourDistance(c.value, hex))))
     .sort((a, b) => a - b);
   near((d[50] + d[51]) / 2, 13.72);
   near(d[101], 26.42);
@@ -240,9 +241,9 @@ test('across the solid palette the nearest Bricklab colour is as far away as the
   assert.equal(d.filter((v) => v > 20).length, 8);
 });
 
-test('each Bricklab colour is written as its nearest solid code: eleven codes, and Cream as itself', () => {
-  const written = writtenColours();
-  assert.deepEqual(Object.fromEntries(COLORS.map(([name, hex]) => [name, written.get(hex)])), {
+test('each of the first twelve colours is written as its nearest solid code: eleven codes, and Cream as itself', () => {
+  const written = writtenColours(FIRST);
+  assert.deepEqual(Object.fromEntries(FIRST.map(([name, hex]) => [name, written.get(hex)])), {
     Sunflower: '14',
     Coral: '12',
     Ocean: '3',
@@ -563,7 +564,7 @@ function readBack(text) {
 
 test('every part in every turn and colour is written so that the formula run backwards gives the piece back', () => {
   const seen = new Set();
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= COLORS.length; seed++) {
     const doc = randomBuild(seed, seed),
       before = structuredClone(doc),
       { text } = exportLdraw(doc);
@@ -975,12 +976,12 @@ test('a colour comes back as itself where it can, as the nearest one where it ca
   const { doc, report } = read(ldraw('colours.ldr'));
   assert.deepEqual(
     doc.bricks.map((b) => colourName(b.color)),
-    ['Sunflower', 'Cream', 'Azure', 'Azure', 'Cocoa', 'Snow', 'Sunflower', 'Leaf', 'Cocoa', 'Snow'],
+    ['Sunflower', 'Cream', 'Azure', 'Azure', 'Cherry', 'Snow', 'Sunflower', 'Leaf', 'Cocoa', 'Snow'],
   );
   assert.deepEqual(report, {
     ...REPORT,
     placed: 10,
-    recoloured: 4,
+    recoloured: 3,
     refused: [
       refusal(NO_COLOUR, 4, 'Line 13: 3005.dat', 'Line 15: 3005.dat', 'Line 16: 3005.dat'),
       refusal('Takes its colour from a sub-model line, and there is none', 1, 'Line 14: 3005.dat'),
@@ -1236,7 +1237,7 @@ test('an example in the report is one short line of plain text, whatever the fil
 
 test('round trip: every part in every turn and colour comes back as the piece it was', () => {
   const seen = new Set();
-  for (let seed = 101; seed <= 112; seed++) {
+  for (let seed = 101; seed <= 100 + COLORS.length; seed++) {
     const doc = randomBuild(seed, seed),
       out = exportLdraw(doc),
       { doc: back, report } = read(out.text);

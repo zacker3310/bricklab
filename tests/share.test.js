@@ -6,6 +6,7 @@ import { deflateRawSync, inflateRawSync, constants } from 'node:zlib';
 import { SHARE_LIMIT, ShareError, encodeShare, decodeShare, shareLink, readShare } from '../dist/src/share.js';
 import { Model, starter, validateProject, PARTS, COLORS } from '../dist/src/model.js';
 import { MARQUEE } from '../dist/src/marquee.js';
+import { dataOf } from './fixtures/index.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const INFLATE_LIMIT = 2_000_000,
@@ -113,7 +114,7 @@ function randomAssembly(seed) {
 function patterned() {
   return seeded(rng(42), () => {
     const m = new Model(),
-      at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color: COLORS[(x + 16) % COLORS.length][1] });
+      at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color: COLORS[(x + 16) % 12][1] });
     m.name = 'Fence with a gate';
     assert.equal(
       m.addMany([
@@ -468,7 +469,7 @@ test('the marquee build comes back exactly, and fits in a link with room to spar
   for (const doc of marquee) {
     const text = await encodeShare(doc);
     assert.deepEqual(await decodeShare(text), doc);
-    assert.ok(text.length < SHARE_LIMIT / 4, `${doc.name} is ${text.length} characters`);
+    assert.ok(text.length < SHARE_LIMIT / 2, `${doc.name} is ${text.length} characters`);
   }
 });
 test('a version 2 build with groups, parameters and linked patterns comes back exactly', async () => {
@@ -903,7 +904,7 @@ test('link sizes: the starters, the marquee build and random builds of 100 to 2,
   console.table(rows);
   assert.ok(sizes.blank < 150);
   assert.ok(sizes.studio < SHARE_LIMIT / 2 && sizes.tower < SHARE_LIMIT / 2);
-  assert.ok(sizes.marquee < SHARE_LIMIT / 4);
+  assert.ok(sizes.marquee < SHARE_LIMIT / 2);
   assert.ok(sizes[100] < SHARE_LIMIT && sizes[250] < SHARE_LIMIT, 'an ordinary build of 250 pieces fits');
   assert.ok(sizes[500] > SHARE_LIMIT, 'and one of 500 does not: the ids alone are too many');
 });
@@ -982,9 +983,16 @@ test('where two pieces share an id, a pattern names the first of them as its sou
 });
 test('every build the studio can make goes in the packed form, and anything else as plain JSON', async () => {
   const form = async (doc) => opened(await encodeShare(doc)).form;
-  const packs = [...['blank', 'studio', 'tower'].map(starter), ...marquee, patterned(), randomBuild(80, 2)];
+  const packs = [
+    ...['blank', 'studio', 'tower'].map(starter),
+    dataOf('concorde-v1.bricklab'),
+    patterned(),
+    randomBuild(80, 2),
+  ];
   for (let i = 0; i < 20; i++) packs.push(randomAssembly(900 + i));
   for (const doc of packs) assert.equal(await form(doc), 1, doc.name);
+  // The marquee build has pieces half a stud off.
+  for (const doc of marquee) assert.equal(await form(doc), 3, doc.name);
   const piece = { id: 'a', part: 'b11', x: 0, y: 0, z: 0, r: 0, color: '#f4c747' };
   const at = (bricks, extra = {}) => ({ format: 'bricklab', version: 1, name: 'N', bricks, ...extra });
   // The largest numbers the packed form holds, and the first ones it does not.

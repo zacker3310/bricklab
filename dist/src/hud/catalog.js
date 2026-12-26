@@ -1,9 +1,10 @@
 // What the catalog on the desktop and the one on a phone have in common: which pieces a tab holds, which page of it is
 // open, and how the tabs, the pieces, the colours and the buttons that turn a page are drawn in the boxes that
 // catalog.js gives them. Nothing here is a method of the HUD: every function takes it as its first argument.
-import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
+import { PARTS, GROUPS, part, fullName } from '../model.js';
 import { pageOf } from '../catalog.js';
 import { C } from './theme.js';
+import { allColours, slotsOf } from './colours.js';
 import { high } from './primitives.js';
 
 // The two tabs after the groups, with what each says while it is empty. The state has the pieces of the open one.
@@ -40,10 +41,11 @@ export function tabs(hud, boxes, open) {
   });
 }
 export function colours(hud, boxes, open) {
-  COLORS.forEach(([name, hex], i) => {
+  slotsOf(hud.s, boxes.length, hud.s.color).forEach(([name, hex], i) => {
     const { x, y, w, h } = boxes[i];
-    if (open(boxes[i])) hud.swatch('color:' + hex, name, hex, x, y, w, h, hud.s.color === hex);
+    if (open(boxes[i])) hud.swatch('color:' + hex, name, hex, x, y, w, h, hud.s.color === hex, hud.s.finish);
   });
+  if (open(boxes.at(-1))) allColours(hud, 'colours', boxes.at(-1), hud.s.finish);
 }
 
 // The tiles of the pieces. `look` is how a layout likes them: the largest scale of a picture and how wide a piece may
@@ -79,7 +81,7 @@ export function tiles(hud, pieces, layout, open, look) {
       scale = Math.min(scale, (to - from) / high(p));
       top = (from + to) / 2 - scale * 0.55;
     }
-    hud.piece(p, x + w / 2, top, scale, s.color);
+    hud.piece(p, x + w / 2, top, scale, s.color, s.finish);
     hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
     hud.zones.push({ id, label: fullName(p), x, y, w, h });
   });

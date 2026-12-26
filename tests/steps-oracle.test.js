@@ -12,6 +12,7 @@ import { buildSteps } from '../dist/src/steps.js';
 import { buildSteps as oracle } from './oracle/steps.js';
 import { scene } from '../tools/perf-scene.mjs';
 import { EXISTING } from './identical/frozen.js';
+import { dataOf } from './fixtures/index.js';
 
 // Seeds per family are multiplied by this, for a longer run: STEPS_RUNS=20 node --test tests/steps-oracle.test.js
 const RUNS = Number(process.env.STEPS_RUNS || 1);
@@ -274,7 +275,8 @@ const named = (tag, bricks) => bricks.map((b, i) => ({ ...b, id: `${tag}${i}` })
 const SHIPPED = [
   named('studio', starter('studio').bricks),
   named('tower', starter('tower').bricks),
-  JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8')).bricks,
+  // The Concorde that shipped when the copy was made. It has none of the parts and finishes the copy does not know.
+  dataOf('concorde-v1.bricklab').bricks,
   scene(200).bricks,
   scene(260, 2).bricks,
 ];

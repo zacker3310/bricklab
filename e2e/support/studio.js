@@ -31,6 +31,24 @@ export const COLOR = {
   lilac: '#ac83d0',
   rose: '#ed9db5',
 };
+// The twelve that came later, which make a file one of version 8.
+export const LATER_COLOR = {
+  cherry: '#c31826',
+  tangerine: '#f28c38',
+  lime: '#b3d571',
+  forest: '#2c6b4a',
+  mint: '#81d9a7',
+  sky: '#8ac6f0',
+  navy: '#22407c',
+  plum: '#74408f',
+  sand: '#d2b083',
+  walnut: '#55382a',
+  slate: '#5a6872',
+  fog: '#bcc7ce',
+};
+export const EVERY_COLOR = [...Object.values(COLOR), ...Object.values(LATER_COLOR)];
+// What the paint ring offers before any colour has been used: the first eleven, and the way to all of them.
+export const RING = [...Object.values(COLOR).slice(0, 11), 'all'].map((color) => `wheelcolor:${color}`);
 
 // The browser's input layer knows the mouse buttons and the modifier keys by these numbers.
 const BUTTONS = { left: 1, right: 2, middle: 4 };

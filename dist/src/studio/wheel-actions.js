@@ -1,7 +1,7 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
 import { COLORS, part, finishOf, fullName } from '../model.js';
-import { colourName } from '../bom.js';
+import { colourName, finishName } from '../bom.js';
 import { SLOTS, armed, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
@@ -25,6 +25,7 @@ export function openWheel(id, flick = null) {
 export function closeWheel() {
   if (!state.wheel) return;
   state.wheel = null;
+  state.palette = null;
   select(null);
 }
 // Keeps the wheel on its piece as the camera moves, and closes it if the piece is gone (deleted, undone).
@@ -67,7 +68,7 @@ export function takeInHand(b) {
     leaf: null,
   });
   hud.dirty = true;
-  return `${colourName(b.color)} ${fullName(part(b.part)).toLowerCase()}${state.finish ? `, ${state.finish}` : ''}`;
+  return `${colourName(b.color)} ${fullName(part(b.part)).toLowerCase()}${state.finish ? `, ${finishName(state.finish)}` : ''}`;
 }
 // Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.
 export function useSlot(slotId, id, keep = false) {
@@ -104,7 +105,7 @@ export function useSlot(slotId, id, keep = false) {
     closeWheel();
     toast(withFallen(`${name} deleted`, 'Deleted'), 'undo');
   } else if (slot.kind === 'carry') {
-    const finish = slotId === 'copy' && finishOf(b);
+    const finish = finishOf(b);
     carry({ mode: slotId, id, part: b.part, color: b.color, r: b.r, ...(finish && { finish }) });
     session.heightOffset = 0;
     closeWheel();
@@ -137,7 +138,6 @@ export function paintFromWheel(color, keep) {
   }
   state.color = color;
   used({ colour: color });
-  state.finish = undefined;
   clickSound();
   if (keep || w.keep) {
     state.sticky = { id: 'paint', color };

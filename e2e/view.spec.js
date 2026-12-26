@@ -355,6 +355,25 @@ for (const [renderer, name] of [
       expect(total(await takeUploads(page), 'vertex'), 'vertex bytes for X-ray off').toBe(0);
     });
 
+    test('an edit and X right after a frame was drawn have the shadows they should too', async ({ studio }) => {
+      await openOn(studio, renderer, { project: SCREENED });
+      await studio.press('t');
+      await quiet(studio);
+      await holdToForced(studio);
+      await studio.press('w');
+      await studio.press('ControlOrMeta+A');
+      for (const what of ['on', 'off']) {
+        await studio.page.evaluate(async () => {
+          const { world } = await import('./src/studio/stage.js');
+          world.render();
+          for (const key of ['ArrowRight', 'x'])
+            window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }));
+        });
+        await studio.until((d) => d.view.xray === (what === 'on'), `X-ray ${what}`);
+        await expectAsForced(studio, `a move and X-ray ${what}`);
+      }
+    });
+
     test('an edit and X in one breath both arrive, and every frame has the shadows it should', async ({ studio }) => {
       await openOn(studio, renderer, { project: SCREENED });
       await studio.press('t');

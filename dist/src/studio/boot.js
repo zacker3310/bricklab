@@ -90,7 +90,7 @@ export async function startRenderer() {
     state.backend = world.backend;
     if (fallback && !askedRenderer)
       state.rendererNote = `WebGPU failed here${fallback.reason ? ` (${fallback.reason})` : ''}, so it uses WebGL 2 until the browser updates.`;
-    world.ui = new StudioUI(world.geometries);
+    world.ui = new StudioUI(world.geometries, () => world.shine());
     world.ui.resize(innerWidth, innerHeight);
     hud.dirty = true;
     console.info('[Bricklab] Ready', { backend: world.backend, pieces: model.bricks.length, capacity: LIMIT });

@@ -279,7 +279,7 @@ test('every part in every turn stands where the scene draws it, at its real size
 });
 
 test('a material is the colour in linear light, with the surface the scene gives it', () => {
-  const doc = project(COLORS.map(([name], i) => at('b11', i, 0, 0, 0, name))),
+  const doc = project(COLORS.map(([name], i) => at('b11', i % 12, 0, i < 12 ? 0 : 2, 0, name))),
     { json } = readGlb(exportGlb(doc, box).bytes);
   assert.deepEqual(
     json.materials.map((m) => m.name),

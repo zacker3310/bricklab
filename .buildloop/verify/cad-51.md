@@ -57,3 +57,47 @@ a brick in the same builds 0.59, 0.99 and 0.45, 0.79.
 
 1440x900, 820x1180, 390x844, 844x390, 320x568 and 568x320, on WebGL 2: the tiles, the piece in hand, the parts list, the help. The three
 builds from four sides on both renderers. At 320x568 and 568x320 the two columns of the help run into each other, as they did before.
+
+## The review, by somebody who did not write it
+
+About 71,000 random builds and 2.5 million edits against a slow model of the reviewer's own: no way found to lose or damage a
+build or to make one that does not open again. 79,640 answers of the solver about older parts are as before. The slower frames
+above are not a loss: on the same build of 3,990 pieces this and the version before take the same time, and the wall of windows
+is a heavier build. Mended, each with a test that failed first:
+
+- Of two windows in a row the pane went into the far one. It goes into the first that the pointer comes to. The test "only an
+  empty one in reach of the pointer is taken, ..." had the old order written down and was changed on purpose.
+- With nothing behind an opening, as in the side views of the flat camera, the opening was dead.
+- A pane went into a frame that was hidden.
+- A bracket down that only rests on studs was said to be on a smooth top, by the hint and by Check.
+- Four planted mistakes that no test saw: any height counts as near, three studs of reach, close frames before those looked
+  through, and frames at the back of the eye. Each is seen now.
+
+Left for the last round: at 320x568 the two columns of the help run into each other, so the line about brackets cannot be read
+there; long names run under Turn on an upright phone; the refusal of a pane on the bare plate does not mention a frame.
+
+## An older fault mended on the way
+
+"an edit and X in one breath both arrive, ..." failed once on GitHub for the branch before this one, and in 4 of 92 runs here on
+0.12.40. An edit and X between two frames drew the build once with the sun's map of before the edit. The next frame drew over it, so nobody saw it. Now
+that drawing counts as a frame of its own: 120 of 120 runs pass under the same load, and "an edit and X right after a frame was
+drawn ..." failed every time without the change.
+
+On WebGPU "snapshots straight after an edit, ..." of `shadow.spec.js` failed once in a run of 62 tests with four browsers, and the message was not
+kept. It passed in 36 runs after that, and in 36 on 0.12.40. The cause is not known.
+
+## What GitHub found and the runs here had missed
+
+`e2e/pick.spec.js`, "every piece of the catalog, every way round", failed on WebGL 2 in the first run of the pull request, and fails every
+time here on both renderers. Its helper lays the catalog out in layers of nine plates. A window or door frame that is higher reached into the layer
+above, so the studio refused the test's build with "Space is occupied", as it should. The frames now share the top layer. What the
+test asserts is as it was, and it now covers all 332: 83 pieces in four turns. That spec had not been run after the new pieces were in
+the catalog.
+
+## The production run of 0.12.42
+
+One test failed: "taking a picture draws nothing on the screen and leaves everything as it was, on WebGL 2", with no plate. The test noted the state,
+waited a frame and then took the picture. On a slow machine the studio may draw a frame of its own in that wait, and the count of
+frames drawn is part of the state. With the browser slowed 6 and 14 times that is what differed in all 4 failures of 32 runs, always before the picture and
+never by it. The run on GitHub kept no values, so that it was the same there is inferred. The state is now noted right before the
+picture: 80 of 80 slowed runs pass, and the test still fails when the fog is not put back after a picture.

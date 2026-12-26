@@ -13,7 +13,7 @@ import { historyReport } from './history-bar.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.42';
+const VERSION = '0.12.44';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -110,6 +110,7 @@ export function exposeDiagnostics() {
       sy: Math.round(state.aim.screen?.y),
     },
     sheet: state.sheet,
+    palette: state.palette && { ...state.palette },
     menu: state.menu,
     shelf: { starred: shelf.starred(), recent: shelf.recent(), recentColours: shelf.recentColours() },
     tree: treeReport(),

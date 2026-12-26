@@ -173,9 +173,10 @@ for (const [renderer, name] of BOTH)
         ]) {
           world.setHidden(new Set(hidden));
           await settle();
-          const before = screen(),
-            was = state();
+          const before = screen();
           await frame();
+          // Not before that frame: on a slow machine the studio may draw one of its own in it.
+          const was = state();
           shown = 0;
           const coming = world.picture(),
             during = shown,

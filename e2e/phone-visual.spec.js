@@ -63,12 +63,12 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
   ]);
   expect(d.sheet).toBe(true);
   expect(d.menu).toBe(false);
-  // The sheet opens on the Bricks tab: its eleven pieces, then the twelve colours.
+  // The sheet opens on the Bricks tab: its eleven pieces, then as many colours as have a place.
   const ids = d.zones.map((candidate) => candidate.id);
   expect(ids.filter((id) => id.startsWith('part:'))).toEqual(
     ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26', 'cb22'].map((id) => `part:${id}`),
   );
-  expect(ids.filter((id) => id.startsWith('color:'))).toHaveLength(12);
+  expect(ids.filter((id) => id.startsWith('color:'))).toHaveLength(studio.viewport().width > 600 ? 7 : 11);
   expectView(d.camera, VIEW.home);
   const sheet = zone(d, 'sheet:panel');
   const find = zone(d, 'pieces');

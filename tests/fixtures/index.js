@@ -15,6 +15,8 @@ export const VALID = [
   // As 0.12.0 could not save it but another program could: one piece more than a build held until 4,000 fitted.
   { file: 'crowded-v1.bricklab', version: 1, name: 'Refused', pieces: 2001 },
   { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
+  // The Concorde that came with every studio up to 0.12.42, to the byte. Builders who opened it have it in their library.
+  { file: 'concorde-v1.bricklab', version: 1, name: 'Concorde', pieces: 205 },
 ];
 
 // Files with the optional fields that came after 0.12.0: a lock and a finish on a piece, saved views, and the builder's
@@ -81,6 +83,9 @@ export const LINKED = [
   { file: 'turret-v6.bricklab', version: 6, name: 'Turret with wings', pieces: 18 },
   { file: 'linked-halves-v6.bricklab', version: 6, name: 'Round the table', pieces: 9 },
 ];
+
+// A file with every colour that came with version 8, beside some of the first twelve and with parts of every version.
+export const COLOURED = [{ file: 'colours-v8.bricklab', version: 8, name: 'Autumn market', pieces: 15 }];
 
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };

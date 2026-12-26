@@ -3,6 +3,7 @@
 // ray against every piece of every mesh that draws one. It is built in the page from the scene as it stands, so it
 // knows nothing of how the studio finds its own answer.
 import { test, expect, project, UNIT } from './studio.js';
+import { PARTS } from '../../dist/src/parts.js';
 import { CATALOG } from './build.js';
 
 // Whether this machine can start WebGPU. A browser offers it only to a page with an address of its own, so this asks from
@@ -126,6 +127,7 @@ export function shuffle(studio, { seed, turns }) {
     async ({ seed, turns }) => {
       const { world, model } = await import('./src/studio/stage.js'),
         { InstanceTable } = await import('./src/instances.js'),
+        { batchOf, partIn } = await import('./src/finishes.js'),
         { PARTS, COLORS, UNIT, dims } = await import('./src/model.js'),
         T = await import('three');
 
@@ -146,7 +148,8 @@ export function shuffle(studio, { seed, turns }) {
       const everything = () =>
           model.bricks
             .filter((b) => b.id !== world.hidden && !world.hiddenSet.has(b.id))
-            .map((b) => ({ ...b, ...world.overrides.get(b.id), batch: b.part })),
+            .map((b) => ({ ...b, ...world.overrides.get(b.id) }))
+            .map((b) => ({ ...b, batch: batchOf(b) })),
         told = new InstanceTable(),
         { sync } = world;
       told.sync(everything(), () => {});
@@ -159,9 +162,26 @@ export function shuffle(studio, { seed, turns }) {
       const at = () => whole(33) - 16,
         part = () => (next() < 0.5 ? 'b24' : one(PARTS).id),
         color = () => one(COLORS)[1],
-        fresh = () => ({ part: part(), x: at(), y: 3 * whole(4), z: at(), r: whole(4), color: color() }),
+        finish = () => one(['solid', 'transparent', 'metallic']),
+        fresh = () => ({
+          part: part(),
+          x: at(),
+          y: 3 * whole(4),
+          z: at(),
+          r: whole(4),
+          color: color(),
+          ...(next() < 0.4 && { finish: one(['transparent', 'metallic']) }),
+        }),
         patch = () =>
-          one([{ x: at() }, { y: whole(9) }, { z: at() }, { r: whole(4) }, { color: color() }, { part: part() }]),
+          one([
+            { x: at() },
+            { y: whole(9) },
+            { z: at() },
+            { r: whole(4) },
+            { color: color() },
+            { finish: finish() },
+            { part: part() },
+          ]),
         patches = (list, make) => list.map((b) => ({ id: b.id, patch: make(b) })),
         // The document refuses most of what is thought up at random, so another is thought up, a hundred times at most.
         until = (edit) => {
@@ -196,7 +216,7 @@ export function shuffle(studio, { seed, turns }) {
         undo: () => model.undo(),
         undoMany: () => [1, 2, 3, 4, 5].forEach(() => model.undo()),
         redo: () => model.redo(),
-        open: () => model.replace({ format: 'bricklab', version: 1, bricks: model.bricks.slice(0, 70) }),
+        open: () => model.replace({ format: 'bricklab', version: 8, bricks: model.bricks.slice(0, 70) }),
       };
       const often = { place: 12, placeMany: 6, edit: 6, drag: 4, pickUp: 2, putBack: 4, show: 4, undo: 3, redo: 2 },
         bag = Object.keys(change).flatMap((kind) => Array(often[kind] || 1).fill(kind));
@@ -244,7 +264,7 @@ export function shuffle(studio, { seed, turns }) {
               say(`${id} is drawn with ${matrix.elements} and is at ${b.x}, ${b.y}, ${b.z}, turned ${b.r}`);
             mesh.getColorAt(slot, drawn);
             if (!near(drawn.toArray(), colour.set(b.color).toArray())) say(`${id} is not painted ${b.color}`);
-            box.copy(extents.get(part)).applyMatrix4(matrix);
+            box.copy(extents.get(partIn(part))).applyMatrix4(matrix);
             const { x, y, z, x2, y2, z2 } = filed || {};
             if (
               filed?.part !== part ||
@@ -288,32 +308,43 @@ export async function areaOf(studio, box, margin = 4) {
 }
 
 // Every piece of the catalog in each of its four turns, one layer over another, set apart so that nothing touches. A
-// turn takes as many layers as it needs. Only a workshop with gravity off leaves the upper layers where they are. A
-// piece's id is its part and its turn, and `w` and `d` are how wide and deep it lies, for the test's own use.
+// turn takes as many layers of nine plates as it needs. The few pieces that are higher share the top layer in all of
+// their turns, since a build may only be so high. Only a workshop with gravity off leaves the upper layers where they
+// are. A piece's id is its part and its turn, and `w` and `d` are how wide and deep it lies, for the test's own use.
 export function everyPart() {
-  const bricks = [];
+  const bricks = [],
+    turns = [0, 1, 2, 3],
+    high = ([part]) => PARTS.find((p) => p.id === part).h > 9,
+    parts = Object.values(CATALOG).flat(),
+    turned = (list, r) => list.map(([part, , w, d]) => ({ part, r, w: r % 2 ? d : w, d: r % 2 ? w : d }));
   let y = -9;
-  for (let r = 0; r < 4; r++) {
+  for (const layers of [
+    ...turns.map((r) =>
+      turned(
+        parts.filter((p) => !high(p)),
+        r,
+      ),
+    ),
+    turns.flatMap((r) => turned(parts.filter(high), r)),
+  ]) {
     y += 9;
     let x = -16,
       z = -16,
       deepest = 0;
-    for (const [part, , w, d] of Object.values(CATALOG).flat()) {
-      const across = r % 2 ? d : w,
-        deep = r % 2 ? w : d;
-      if (x + across > 16) {
+    for (const { part, r, w, d } of layers) {
+      if (x + w > 16) {
         x = -16;
         z += deepest + 1;
         deepest = 0;
       }
-      if (z + deep > 16) {
+      if (z + d > 16) {
         x = z = -16;
         deepest = 0;
         y += 9;
       }
-      bricks.push({ id: `${part}-${r}`, part, x, y, z, r, color: '#ef6454', w: across, d: deep });
-      x += across + 1;
-      deepest = Math.max(deepest, deep);
+      bricks.push({ id: `${part}-${r}`, part, x, y, z, r, color: '#ef6454', w, d });
+      x += w + 1;
+      deepest = Math.max(deepest, d);
     }
   }
   return { format: 'bricklab', version: 3, name: 'Every piece, every way round', bricks };

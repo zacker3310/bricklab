@@ -48,7 +48,7 @@ const RESTORED = 'Restored on this device';
 
 // Everything the desktop studio writes with nothing open over it, in the order it lays it out: the top bar, the
 // catalog on its Bricks tab, the size of the plate, the toolbar and its hint, then the status line.
-const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces }) => [
+const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate = '32 × 32' }) => [
   'BRICKLAB',
   '/',
   name,
@@ -76,7 +76,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces }) => [
   'SELECTED PIECE',
   'Brick 2 × 4',
   '0°',
-  '32 × 32',
+  plate,
   'STUDS',
   'View',
   ...['Build', 'Select', 'Move', 'Measure', 'Rotate'],
@@ -127,17 +127,18 @@ test('the Sunshine studio starter at the home view matches its picture', async (
 test('the Concorde from the top view matches its picture', async ({ studio }) => {
   await studio.open({ project: concorde });
   await studio.press('t');
-  const d = await still(studio, frame({ name: 'Concorde', saved: RESTORED, pieces: 205 }));
+  const d = await still(studio, frame({ name: 'Concorde', saved: RESTORED, pieces: 450, plate: '64 × 64' }));
   expect(d.project).toEqual(concorde);
-  expectView(d.camera, VIEW.top);
+  // Its plate is twice as wide as the one a new build has, so the studio looks from twice as far.
+  expectView(d.camera, { position: VIEW.top.position.map((v) => v * 2), target: VIEW.top.target.map((v) => v * 2) });
   await matches(studio, 'concorde-top.png', [
     PANEL,
     ...swatches(d),
-    // Two tiles of a wing that nothing stands on: a white 2 × 4 (concorde-081) and a grey 1 × 4 (concorde-115).
-    await worldSpot(studio, 'a white tile of the wing', -10, 19, 3),
-    await worldSpot(studio, 'a grey tile of the wing', -12.5, 19, -3),
-    await plateStud(studio, -14, -14),
-    await plateStud(studio, 12, 12),
+    // Two tiles of a wing that nothing stands on: a white 2 × 4 and a grey one on its trailing edge.
+    await worldSpot(studio, 'a white tile of the wing', -14, 12, 5),
+    await worldSpot(studio, 'a grey tile of the wing', -20, 12, -3),
+    await plateStud(studio, -28, -20),
+    await plateStud(studio, 24, 20),
   ]);
 });
 
@@ -187,7 +188,7 @@ test('the My builds dialog matches its picture', async ({ studio }) => {
     'My builds',
     ...['Builds', 'New', 'Trash'],
     'Each one becomes a build of its own. What is on your plate stays in Builds.',
-    ...['Concorde', 'Marquee build, 205 pieces'],
+    ...['Concorde', 'Marquee build, 450 pieces'],
     ...['Empty plate', 'Start with a clean canvas'],
     ...['Sunshine studio', 'A tiny place for big ideas'],
     ...['Colour tower', 'Build a little higher'],
