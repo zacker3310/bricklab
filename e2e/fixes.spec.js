@@ -68,6 +68,8 @@ test('Fix shows what would fall where, changes nothing, and Apply makes it one s
 
 test('Esc and Cancel let go of a fix, Enter makes it, and no press or key gets past the bar', async ({ studio }) => {
   await studio.open({ project: ARM });
+  // Cancel goes back to the tool there was, and Build would show its own ghost under the pointer.
+  await studio.press('w');
   const before = await studio.diag();
   let d = await askFix(studio);
   expect(d.fix).toEqual({ code: 'cantilever', label: 'Add 1 piece under 1 long overhang' });
@@ -203,6 +205,71 @@ test('hidden pieces and the section plane make way for a fix, and the palette fi
   await studio.page.keyboard.press('Enter');
   const d = await studio.until((now) => now.fix, 'the fix');
   expect([d.fix.code, d.visOff, d.view.section]).toEqual(['floating', 0, null]);
+});
+
+const command = async (studio, words) => {
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type(words);
+  await studio.page.keyboard.press('Enter');
+};
+test('Cancel and Esc give back what was hidden, the section plane, the tool and what was selected', async ({
+  studio,
+}) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  await studio.clickWorld(1, 3, 1);
+  await studio.click('xf:isolate');
+  await studio.until((d) => d.visOff === 2, 'the floating ones to be hidden');
+  await command(studio, 'Section plane');
+  await studio.until((d) => d.view.section, 'the section plane');
+  await studio.click('section:done');
+  const looks = (d) => [d.tool, d.sel, d.visOff, d.hiddenByHand, d.view.section, d.view.cut, d.view.bar],
+    before = looks(await studio.diag());
+  expect(before.slice(0, 4)).toEqual(['transform', ['base'], 2, 2]);
+  for (const end of ['Escape', 'fix:cancel']) {
+    await command(studio, 'fix what');
+    let d = await studio.until((now) => now.fix, 'the fix');
+    expect([d.sel, d.visOff, d.view.section]).toEqual([['air-low', 'air-high'], 0, null]);
+    if (end === 'Escape') await studio.press(end);
+    else await studio.click(end);
+    d = await studio.until((now) => !now.fix, `${end} to let go`);
+    expect(looks(d), end).toEqual(before);
+    // The pieces are drawn where they are again.
+    expect(
+      await studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return world.synced.overrides.size;
+      }),
+    ).toBe(0);
+  }
+  // Applied, or ended by something else, the view stays on the pieces.
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.click('fix:apply');
+  let d = await studio.until((now) => !now.fix, 'the drop');
+  expect([d.visOff, d.view.section, d.sel]).toEqual([0, null, ['air-low', 'air-high']]);
+  await studio.press('ControlOrMeta+z');
+  await studio.press('b');
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.press('Escape');
+  d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(d.tool).toBe('build');
+});
+
+test('Cancel goes back to the step that was shown', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.click('steps:open');
+  await studio.click('steps:next');
+  const at = (d) => [d.steps?.i, d.visOff, d.sel, d.tool],
+    before = await studio.diag();
+  expect(before.steps).toBeTruthy();
+  await command(studio, 'fix what');
+  expect((await studio.until((now) => now.fix, 'the fix')).steps).toBeFalsy();
+  await studio.press('Escape');
+  const d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(at(d)).toEqual(at(before));
+  expect(d.steps).toEqual(before.steps);
 });
 
 test('an assistant is told the repair with each finding, ready to be tried and made', async ({ studio }) => {
