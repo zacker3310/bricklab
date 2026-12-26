@@ -4,7 +4,7 @@
 import { openOn } from './support/pick.js';
 import { test, expect, labels, picture, letMessageGo, messageUp, stopClock } from './support/visual.js';
 import { LATER, dataOf } from '../tests/fixtures/index.js';
-import { COLORS } from '../dist/src/model.js';
+import { COLORS, fullName, part as partOf } from '../dist/src/model.js';
 
 // The middle of the window, clear of the panels, the bars and the toolbar.
 const STAGE = { x: 290, y: 130, width: 850, height: 560 };
@@ -126,4 +126,44 @@ test('a click into a panel or an arch goes by the way the view looks, and puts t
   await studio.page.mouse.click(at.x, at.y);
   const d = await studio.until((now) => now.pieces === bricks.length + 1, 'the piece to go in');
   expect(d.project.bricks.at(-1)).toMatchObject({ part: 'b12', ...spot });
+});
+
+test('a pane and a leaf go into the frames that the pointer looks through, turned to fit, and one undo takes each back', async ({
+  studio,
+}) => {
+  const color = COLORS[0][1],
+    project = {
+      format: 'bricklab',
+      version: 7,
+      name: 'House',
+      bricks: [
+        { id: 'window', part: 'wf43', x: -6, y: 0, z: 0, r: 0, color },
+        { id: 'door', part: 'df46', x: 3, y: 0, z: -2, r: 1, color },
+      ],
+      plate: 32,
+    };
+  await studio.open({ project, settings: { gravity: true } });
+  await studio.click('category:Walls');
+  for (const [part, frame, middle] of [
+    ['wp43', 'window', [-4, 4.5, 0.5]],
+    ['dl46', 'door', [3.5, 9, 0]],
+  ]) {
+    const before = await studio.bricks();
+    await studio.click(`part:${part}`);
+    // Through the middle of the opening the pointer is on the plate behind the frame.
+    await studio.hoverWorld(...middle);
+    await expect
+      .poll(async () => (await labels(studio)).join(' '))
+      .toContain(`Stands in ${fullName(partOf(project.bricks.find((b) => b.id === frame).part))}`);
+    await studio.clickWorld(...middle);
+    await studio.until((now) => now.pieces === before.length + 1, `${part} to go in`);
+    const { x, z, r } = project.bricks.find((b) => b.id === frame);
+    const placed = (await studio.bricks()).at(-1);
+    expect(placed).toMatchObject({ part, x, y: 1, z });
+    expect(placed.r % 2).toBe(r % 2);
+    await studio.press('ControlOrMeta+z');
+    await studio.until((now) => now.pieces === before.length, 'undo');
+    await studio.press('ControlOrMeta+Shift+z');
+    await studio.until((now) => now.pieces === before.length + 1, 'redo');
+  }
 });

@@ -488,6 +488,11 @@ test('pointed at the top of a brick or its side, a bracket down goes over the ed
     assert.deepEqual([got.ok, got.spot.x, got.spot.y, got.spot.z, got.spot.r], [true, ...want, r]);
     assert.equal(got.why, 'Locks 2 studs onto Brick 2 × 4');
   }
+  // Where the spot that is pointed at grips something already, it stays, and its wall stands on the studs of the brick.
+  m.addMany([at('b24', 0, 0, 2), at('p24', 0, 3, 2), at('p24', 0, 4, 2)]);
+  const kept = ask(0, { x: 2, y: 3, z: 1.9 });
+  assert.deepEqual([kept.spot.x, kept.spot.y, kept.spot.z, kept.snapped], [1, 3, 1, false]);
+  assert.equal(kept.why, 'Locks 2 studs onto Plate 2 × 4');
   // The exact spot is still there for whoever holds Alt.
   assert.deepEqual(ask(0, { x: 2, y: 3, z: 1 }, { raw: true }).spot, { x: 1, y: 3, z: 0, r: 0 });
 });

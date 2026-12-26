@@ -212,14 +212,14 @@ export function solve(
       if (!j.err && !model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, turn !== r);
     }
   const drop = hangs(shapeOf({ part: id, r }));
-  if (drop && !grips(first.edges ?? [])) {
-    const near = [];
-    for (const y of new Set([base.y, target ? target.y + part(target.part).h : base.y]))
-      for (let x = base.x - SLIDE; x <= base.x + SLIDE; x++)
-        for (let z = base.z - SLIDE; z <= base.z + SLIDE; z++) {
-          const j = judge({ x, y: y - drop, z, r });
-          if (!j.err && grips(j.edges)) near.push(j);
-        }
+  if (drop && target && !grips(first.edges ?? [])) {
+    const near = [],
+      y = target.y + part(target.part).h - drop;
+    for (let x = base.x - SLIDE; x <= base.x + SLIDE; x++)
+      for (let z = base.z - SLIDE; z <= base.z + SLIDE; z++) {
+        const j = judge({ x, y, z, r });
+        if (!j.err && grips(j.edges)) near.push(j);
+      }
     for (const j of near.sort((a, b) => far(a) - far(b)))
       if (!model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, false);
   }
