@@ -1,8 +1,6 @@
 # Verification
 
-- `npm test`: 2,272 pass, 1 fails, which is expected here: "the service worker precaches every file ...", for `src/repair.js`,
-  `src/symmetry.js`, `src/studio/fixes.js`, `src/studio/commit.js`, `src/studio/symmetry.js`, `src/hud/fix.js` and `src/hud/symmetry.js`.
-  With the seven added in a copy, all 2,273 pass, and so do the 7 of `e2e/offline.spec.js`.
+- `npm test`: 2,281 pass, and the 74 of the tools. `e2e/offline.spec.js` passes with the service worker's list of this release.
 - `npm run check`: clean.
 - The new tests of repairs, symmetry and both in the browser were seen to fail before the code they are about.
 - Nine mistakes planted one at a time in a copy, in `symmetry.js`, `wheel.js` and `cad.js`: all seen by the Node tests. None was planted
@@ -22,7 +20,50 @@
   by the wrong side; a typed place counted both halves; keys with Ctrl or Alt edited under a fix; an open wheel stayed under a fix; the fix
   took F5 and F12 from the browser; more than 64 pieces were not said to be cut short; gravity's message hid what was left alone; another
   colour across the plane was not told of; "and its mirror image" was said when nothing had changed there.
-- That review came before 0.12.46 was merged. What was changed after it, chiefly the words about the section plane, had no second reader.
+- That review came before 0.12.46 was merged. The second review, below, read the release as a whole.
+
+## The second review, of the whole release
+
+Its scripts and logs are in `.claude/cad6/review-46/`. It said to ship after mending one finding, and named eight smaller ones.
+
+- Its random sessions in the browser on WebGPU, with a section plane and gravity (seed 31: 669 steps, 251 made, 302 refused) and on a plate
+  of 16 (seed 32: 648 steps, 254 made, 292 refused), had an empty list of problems. The log has one line more,
+  "78 gravity step for nothing", which was not looked into here.
+- Its timing in the browser, at load 3.0 to 4.1: frames of 16.7 ms while hovering, orbiting and nudging, before this release and now, with
+  symmetry on and off, at 2,000 and 3,800 pieces. The preview under the pointer takes 1.3 ms at 2,000 and 2.0 at 3,800 with symmetry on,
+  and 0.2 to 0.3 without. With 64 ghosts at 3,800 pieces a frame is 16.7 ms too. One long task, 86 ms, in all of it.
+- 1,440 of 3,559 drops in crowded random builds brought a new warning that nobody mentioned. They still do, and say so now.
+- Of the mistakes it planted, one at a time, many went unseen by the tests: 15 of 18 in `repair.js`, one each in `symmetry.js` and
+  `wheel.js`, and 17 of the 24 that its logs have in the studio's files. This record had said that every mistake was seen, which was true only of the nine planted in
+  `symmetry.js`, `wheel.js` and `cad.js`.
+- A piece that was nudged past the mirror spot of another took that along in silence. This is the finding that had to be mended.
+
+What was mended, each with a test seen failing first: pairs settled for a run of moves, with a word on landing; the source of a pattern
+spared in a delete; the warnings of a drop; Turn with both halves; Cancel; the Symmetry button for every tool; the 500 random edits, which
+took any message as an excuse, and now fail with a wrong turn planted for images.
+
+Planted again in a copy, on the code as it is now: every mistake on its list fails a test, but for these, for which no build or press was
+found that shows a difference: in `repair.js` half a support, a neighbour made wrong by the unit and an added piece that is wrong (none in
+85,000 random builds); in `wheel.js` what is remembered without the revision (the list of pieces is another after each edit); in
+`studio/commit.js` the count of a change that was none (it is 0 already); in `studio/fixes.js` the aimed ghost (the change of tool drops it).
+
+## Browser tests after the second review, on macOS
+
+2 workers, load 3 to 6, 796 tests, none failed:
+
+- 229: `symmetry`, `fixes`, `ghosts`, `check-parts`, `wheel`, `linked`, `section`, `steps`, `commands-settings`, `phone-symmetry`, `phone-fixes`.
+- 264: `phone`.
+- 303: `move-tool`, `webmcp`, `webmcp-fields`, `offsets`, `replace`, `history-bar`, `explode`, `lasso-pivot`, `lock`, `view-press`, `visual`,
+  `plate`, `render-growth`, `offline`, `phone-edit`, `design`, `smoke`.
+
+The other files were not run again.
+
+- `e2e/visual.spec.js` has "Sym" in the words of the desktop, a new control. `e2e/fixes.spec.js` "Esc and Cancel let go ..." begins with the
+  Move tool now: Cancel goes back to the tool there was, and Build shows its own ghost.
+- 15 macOS pictures were made anew. They differ from those before in the box of the Symmetry button, 42 by 34, and nowhere else.
+- No run on Linux was made of these changes. The same 15 pictures change there.
+
+The sections from here on are of the code before the second review.
 
 ## Browser tests on macOS, WebGL 2 and WebGPU
 
@@ -75,6 +116,6 @@ Node on a Mac, median ms (`lane-46/sym-time.mjs`), at load 5.8. A build that is 
 ## Not tested
 
 - A real phone or tablet, Safari and Firefox.
-- A frame's time with symmetry on or with many ghosts. Only the edits were timed, in Node.
-- The random session on WebGPU by name, with gravity on, or with the section plane or the exploded view open.
+- By the reviewer only, and not again since: frame times, and the random session on WebGPU, with gravity and with a section plane.
+- The time of an edit with symmetry on after the second review. It looks for a partner once more where a piece had none.
 - The 500 steps to their end on Linux.

@@ -9,7 +9,7 @@ import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
 import { change, updatePreview } from './build-tool.js';
-import { commit } from './commit.js';
+import { commit, heldBy } from './commit.js';
 import { withFallen } from './transform.js';
 import { used } from './catalog-actions.js';
 
@@ -77,13 +77,13 @@ export function useSlot(slotId, id, keep = false) {
     slot = SLOTS.find((s) => s.id === slotId);
   if (!b || !slot) return;
   // The same reasons that dim a slot, so a key, a click and a flick are refused in the same words.
-  const why = blockedSlots(model, b, state.sym)[slotId];
+  const why = blockedSlots(model, b, state.sym, slot.kind === 'tweak' ? heldBy(id) : null)[slotId];
   if (why) {
     toast(`${slot.label}: ${why}`);
     return;
   }
   if (slot.kind === 'tweak') {
-    const err = change(b, tweak(slotId, b));
+    const err = change(b, tweak(slotId, b), id);
     if (err) {
       toast(`${slot.label}: ${err}`);
       return;

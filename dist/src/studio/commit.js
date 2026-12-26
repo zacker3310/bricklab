@@ -4,39 +4,59 @@
 //
 // Groups, parameters, linked patterns, fixes and what an assistant does are not mirrored. They come by here as well once
 // they are made, since any change of the build does, so what they leave without an image is said too.
-import { bothSides, landing, leading, leftAlone, pairing } from '../symmetry.js';
+import { bothSides, joined, landing, leading, leftAlone, pairing, sourcesOf, UNLIKE } from '../symmetry.js';
 import { model, state } from './stage.js';
 import { toast } from './feedback.js';
 
 // Which pieces had their image when the build was last looked at, while symmetry is on.
 let pairs = null;
-// The pieces the edit in progress is about, by id.
-let asked = new Set();
+// The edit in progress, or null: the pieces it is about, by id, which of them are pairs, how many images a pattern kept, and
+// the pairing it is held against.
+let making = null;
+// A run of moves of one selection, as when an arrow key is pressed again and again. Which pieces are pairs is settled when
+// it begins, so one that goes past the mirror spot of another does not take that along. { key, no, at, revision, held, was }.
+let run = null;
+const RUN = 1200;
+const going = (key) =>
+  key && run?.key === key && run.revision === model.revision && performance.now() - run.at < RUN ? run : null;
+// The run that a piece is in while its wheel raises and lowers it.
+const byWheel = (id) => `wheel:${id}`;
+export const heldBy = (id) => (state.sym && going(`${byWheel(id)}:${state.sym.axis}${state.sym.at}`)?.held) || null;
 // What was found of the last edit that was looked at: at which revision, how many pieces it reached on the other side,
 // what to say of those left alone, and the pieces it added that were asked for.
 let last = { revision: null, also: 0, words: null, added: null };
 const ofLast = () => (state.sym && last.revision === model.revision ? last : null);
 
 // Makes an edit, as Model.batch takes it, and answers why not, or nothing. `plain` makes the same edit without symmetry
-// where a shorter way than a batch does it.
-export function commit(ops, label, { coalesce = null, plain = () => model.batch(ops, label, coalesce) } = {}) {
+// where a shorter way than a batch does it. `lift` is the id of a piece that its wheel raises or lowers: each press is a step
+// of its own to undo, and all of them one run.
+export function commit(
+  ops,
+  label,
+  { coalesce = null, lift = null, plain = () => model.batch(ops, label, coalesce) } = {},
+) {
   const { sym } = state;
   if (!sym) return plain();
-  const both = bothSides(model.bricks, ops, sym);
+  const name = coalesce ?? (lift && byWheel(lift)),
+    // Steps of one move are one step to undo as long as the plane stays where it is.
+    key = name && `${name}:${sym.axis}${sym.at}`,
+    before = going(key),
+    no = before ? before.no : (run?.no ?? 0) + 1,
+    at = performance.now(),
+    both = bothSides(model.bricks, ops, sym, { held: before?.held, keep: sourcesOf(model) });
   if (both.error) return both.error;
-  asked = new Set([...(ops.update ?? []).map((u) => u.id), ...(ops.remove ?? [])]);
+  const asked = new Set([...(ops.update ?? []).map((u) => u.id), ...(ops.remove ?? [])]),
+    held = before?.held ?? both.pairs,
+    was = before?.was ?? pairs;
+  making = { asked, held, was, kept: both.kept };
   const theirs = asked.size + (ops.add ?? []).length > 1 ? 'their' : 'its',
     { revision } = model,
     { behind } = state,
-    err = model.batch(
-      both.ops,
-      both.also ? `${label} and ${theirs} mirror image` : label,
-      // Steps of one move are one step to undo as long as the plane stays where it is.
-      coalesce && `${coalesce}:${sym.axis}${sym.at}`,
-    );
-  asked = new Set();
+    err = model.batch(both.ops, both.also ? `${label} and ${theirs} mirror image` : label, coalesce && `${key}:${no}`);
+  making = null;
   if (err) return err;
   const done = model.revision !== revision;
+  if (done) run = { key, no, at, revision: model.revision, held, was };
   last = {
     revision: model.revision,
     words: done ? last.words : null,
@@ -63,7 +83,8 @@ export function trial(ops) {
   return both.error ?? model.check(both.ops);
 }
 // The edit as it would be made.
-export const sides = (ops) => (state.sym ? bothSides(model.bricks, ops, state.sym) : { ops });
+export const sides = (ops) =>
+  state.sym ? bothSides(model.bricks, ops, state.sym, { keep: sourcesOf(model) }) : { ops };
 // Which of these pieces to copy: with both halves of something picked, the half that was picked first.
 export const toCopy = (list) => (state.sym ? leading(model.bricks, list, state.sym) : list);
 
@@ -86,8 +107,14 @@ export function followSymmetry(behind = null) {
     return;
   }
   const now = pairing(model.bricks, state.sym),
-    alone = pairs && leftAlone(pairs, model, state.sym, asked, now),
-    words = alone && behind ? `${alone.replace(/\.$/, '')}. ${behind}` : alone;
+    was = making?.was ?? pairs,
+    alone = was && leftAlone(was, model, state.sym, making?.asked, now, making?.kept),
+    met = making && joined(model.bricks, state.sym, making.held),
+    // What is said of a pair says already where it is not one of a kind.
+    said = [met && alone === UNLIKE ? null : alone, met, behind],
+    list = said.filter(Boolean),
+    words =
+      alone || met ? list.map((text, i) => (i < list.length - 1 ? text.replace(/\.$/, '') : text)).join('. ') : null;
   pairs = now;
   last = { revision: model.revision, also: 0, words, added: null };
   if (words) toast(words);

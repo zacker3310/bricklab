@@ -1,7 +1,7 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
 import { COPY_LOCKED } from '../model.js';
-import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
+import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber, IMAGE_OVERLAPS } from '../cad.js';
 import { joinedTo } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { changeDesign, parseExpression, evaluate, resolve } from '../params.js';
@@ -62,6 +62,11 @@ function copySel() {
   }
   if (edit({ add }, `Copy ${plural(list.length)}`)) setSel(added());
 }
+// Why some pieces can't be turned. The model's words are about one piece that stands across the plane.
+export const turnError = (err, list) =>
+  err === IMAGE_OVERLAPS && list.length > 1
+    ? 'The pieces would run into their mirror images. Turn symmetry off to turn them.'
+    : err;
 function flip(axis) {
   const list = need();
   if (list) edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`);
@@ -255,8 +260,12 @@ export function transformAction(how) {
   const [verb, a, b] = how.split(':');
   if (verb === 'nudge') nudge(a, +b);
   else if (verb === 'rotate') {
-    const list = need();
-    if (list) edit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
+    const all = need();
+    if (!all) return;
+    const list = toCopy(all),
+      err = commit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
+    if (err) toast(turnError(err, list));
+    else clickSound();
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();

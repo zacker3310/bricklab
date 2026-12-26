@@ -24,15 +24,32 @@ Browser tests: `e2e/ghosts.spec.js` (G), `e2e/fixes.spec.js` (F), `e2e/phone-fix
 - Hidden pieces and the section plane make way: F "hidden pieces and the section plane ...".
 - `check_brick_build` with `repairs` gives the operations `edit_brick_build` takes: F "an assistant is told the repair ...".
 - 44 px on every phone: PF (two).
+- A drop may bring warnings, and then the bar says for how many pieces before Apply, and the tool gives it as `brings`: R "a drop that
+  brings warnings ...", "over random builds ..."; F "the bar says before Apply ...". A fix for a warning brings none: R.
+- Cancel and Esc give back the hidden pieces, the section plane, the tool, the selection and the step that was shown: F "Cancel and Esc
+  give back ...", "Cancel goes back to the step ...". Apply, an edit or another command does not. The camera stays, and an exploded view,
+  a wheel or a piece in hand is not taken up again.
+- What a repair looks at, one small build for each: R "a repair looks at locks, copies, ...", "of two broken patterns ...".
+- Enter held down makes no fix, and what a fix added is selected: F "Enter held down ...".
 
 ## Live symmetry
 
 - Copy, then nudge: the half picked first leads, repeated arrows are one step: YE "copy, then nudge: ..."; S "copy, then nudge: ...".
   In a group the clicked piece leads, and typed places are those of its side: S "a group across the plane ...".
 - After every edit the build is its own mirror image where it was before, or it is said which piece was left and why: YE "through 500
-  random edits ..." with a checker of its own (`tests/support/mirror.js`); S "a long random session with every tool ..."; YE "a piece that
+  random edits ..." with a checker of its own (`tests/support/mirror.js`), which also checks the number or the name in the message; S "a long random session with every tool ..."; YE "a piece that
   ends up alone is named, ...", "linked copies and what falls ...", "an image that is so already ..."; S "what is left alone is told ...",
   "gravity and undo say ...".
+- Who has an image is settled when a run of moves begins: the presses of an arrow key that are one step, or presses on the wheel less than
+  1.2 s apart. A piece that passes the mirror spot of another goes on alone, and ends as one typed move does: YE "a nudged trip past ...",
+  "a pair stays one ..."; S "nudged past the mirror spot ...", "the wheel raises and lowers ...". A drag is one edit.
+- A stop on the mirror spot of a piece that was no partner before is told: YE "a move that ends on the mirror spot ..."; S "nudged past ...".
+- A delete leaves an image that a pattern is made from, with its copies, and says so, on the wheel, by key and through the tool: YE "a
+  delete leaves an image ..."; S "a deleted piece leaves an image ...". Asked for by name it goes, as without symmetry.
+- With both halves selected, Turn turns the half picked first, by button, key and ring: S "with both halves picked ...".
+- On the desktop the Symmetry button is there with every tool, but not in Steps and the exploded view: S "there is one Symmetry button ...".
+- The plane stays put in a drag, stays on the plate and ends Steps, and ghosts are judged again after an edit or a move of the plane: S "the
+  plane stays put ...", "a ghost is judged ...", "a move of the plane is no edit ..."; PS "a piece that is aimed ...".
 - A piece across the plane may stand only where it is its own image: YE "a spot is refused for the image ..."; S "Build shows a ghost on
   each side ...".
 - Place, move, turn, nudge, paint, delete, replace, copy, array, drag, typed place and lock reach both sides as one step: S "the wheel
@@ -43,4 +60,4 @@ Browser tests: `e2e/ghosts.spec.js` (G), `e2e/fixes.spec.js` (F), `e2e/phone-fix
   plane ...", "what is left alone is told together with ...".
 - Off for another build, in no file and in no picture: S "Y goes from off to X ...", "the plane is drawn while ...".
 - `edit_brick_build` takes `mirror`, with a dry run, and refuses a wrong one: S "an assistant mirrors an edit ...".
-- 44 px on every phone, and a tap aims and places on both sides: PS (two).
+- 44 px on every phone, and a tap aims and places on both sides: PS "the chip and the edit tools ...", "a tap aims ...".

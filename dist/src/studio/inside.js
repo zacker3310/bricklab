@@ -85,6 +85,11 @@ export function sectionOff() {
   closeSectionBar();
   if (state.view.section) setSection(null);
 }
+// Puts the plane and its bar back as they were before sectionOff().
+export function sectionBack({ section, bar }) {
+  if (section) setSection(section);
+  state.view.bar = bar;
+}
 function across(axis) {
   if (axis !== state.view.section.axis && model.bricks.length) setSection(fresh(axis));
 }
