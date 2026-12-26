@@ -2,8 +2,19 @@
 // the scene shows of them. phone-offsets.spec.js has the same for a finger.
 import { COLOR, UNIT, project } from './support/studio.js';
 import { test, expect, says } from './support/files.js';
-import { arrowDrag, build, clickPiece, hold, piece, release, ringDrag, squareDrag } from './support/move.js';
+import {
+  arrowDrag,
+  build,
+  clickGround,
+  clickPiece,
+  hold,
+  piece,
+  release,
+  ringDrag,
+  squareDrag,
+} from './support/move.js';
 import { compare } from './support/pick.js';
+import { screenColours, shows } from './support/render.js';
 import { about, call, listenForTools } from './support/tools.js';
 import { dataOf } from '../tests/fixtures/index.js';
 
@@ -186,6 +197,98 @@ test('with half steps on a piece in hand goes to the nearest half on the table',
   await studio.clickWorld(6, 0, 6.5);
   expect(place(await last(studio))).toEqual([5, 0, 6, 10, 0]);
   expect(await hint(studio)).toContain('Half steps');
+});
+test('the ghost is drawn where the click then puts the piece, half a stud on along x and along z', async ({
+  studio,
+}) => {
+  await studio.open({ project: TABLE, ...HALF });
+  await studio.click('category:Bricks');
+  await studio.click('part:b22');
+  await studio.click(`color:${COLOR.coral}`);
+  await studio.hoverWorld(6.5, 0, 6.5);
+  // The top of the piece from 5.5 to 7.5 along both, a little way in from each side of it, and a little way out behind the
+  // two sides that face away from the camera.
+  const at = (x, z) => studio.worldPoint(x, 3, z),
+    inside = [await at(5.7, 6.1), await at(6.1, 5.7), await at(7.35, 7), await at(7, 7.35)],
+    outside = [await at(5.3, 6), await at(6, 5.3)],
+    seen = await screenColours(studio.page, [...inside, ...outside]);
+  expect(seen.map((pixel) => shows(pixel, COLOR.coral))).toEqual([true, true, true, true, false, false]);
+  await studio.clickWorld(6.5, 0, 6.5);
+  expect(place(await last(studio))).toEqual([5, 0, 5, 10, 10]);
+});
+test('the lasso, the pivot, a copy and a twin go by where a piece half a stud off stands', async ({ studio }) => {
+  const pieces = [
+    piece('a', 'b11', 0, 0, 0, COLOR.sunflower),
+    { ...piece('b', 'b11', 1, 0, 0, COLOR.coral), ...X },
+    piece('c', 'b11', -8, 0, 0, COLOR.sunflower),
+    { ...piece('d', 'b11', -8, 0, 1, COLOR.coral), dz: 10 },
+    // This one is in the way of a copy along x.
+    piece('e', 'b11', -7, 0, 0, COLOR.snow),
+  ];
+  await openWithMove(studio, later(pieces, { plate: 0 }), HALF);
+  // A narrow loop round the middle of a piece. Half a stud along x or z is some 13 px to the side, so it is not in there.
+  const loop = async (id) => {
+    const { camera } = await studio.settled(),
+      b = pieces.find((o) => o.id === id),
+      { x, y } = project(camera, studio.viewport(), [b.x + (b.dx ? 1 : 0.5), 1.5 * UNIT, b.z + (b.dz ? 1 : 0.5)]),
+      corners = [
+        { x: x - 6, y: y - 16 },
+        { x: x + 6, y: y - 16 },
+        { x: x + 6, y: y + 16 },
+        { x: x - 6, y: y + 16 },
+      ];
+    await hold(studio, corners, { steps: 2 });
+    await release(studio);
+  };
+  const lasso = async (...ids) => {
+    await studio.press('j');
+    await loop(ids[0]);
+    await studio.page.keyboard.down('Shift');
+    for (const id of ids.slice(1)) await loop(id);
+    await studio.page.keyboard.up('Shift');
+    await studio.press('Escape');
+    expect((await studio.diag()).sel).toEqual(ids);
+  };
+  const added = async (n) => (await studio.bricks()).slice(-n).map(place);
+  // Two and a half studs across, so the copy goes three on. The twin meets them where they end.
+  await lasso('a', 'b');
+  await studio.click('xf:dup');
+  expect(await added(2)).toEqual([
+    [3, 0, 0, 0, 0],
+    [4, 0, 0, 10, 0],
+  ]);
+  await studio.press('ControlOrMeta+Z');
+  await lasso('a', 'b');
+  // A pattern is offered the same step.
+  await studio.click('xf:array');
+  await expect(studio.page.locator('dialog.bl-dialog input[name="x"]')).toHaveValue('3');
+  await studio.page.keyboard.press('Escape');
+  await studio.click('xf:mirrorcopy:x');
+  expect(await added(2)).toEqual([
+    [4, 0, 0, 0, 0],
+    [2, 0, 0, 10, 0],
+  ]);
+  await lasso('c', 'd');
+  await studio.click('xf:dup');
+  expect(await added(2)).toEqual([
+    [-8, 0, 3, 0, 0],
+    [-8, 0, 4, 0, 10],
+  ]);
+  await studio.press('ControlOrMeta+Z');
+  await lasso('c', 'd');
+  await studio.click('xf:mirrorcopy:z');
+  expect(await added(2)).toEqual([
+    [-8, 0, 4, 0, 0],
+    [-8, 0, 2, 0, 10],
+  ]);
+  // The point to turn about goes along by the same half.
+  await lasso('b');
+  await studio.press('n');
+  await clickGround(studio, 0, 6);
+  await studio.click('xf:nudge:x:-1');
+  expect((await studio.diag()).pivot).toEqual({ x: -0.5, z: 6 });
+  await studio.click('xf:nudge:z:-1');
+  expect((await studio.diag()).pivot).toEqual({ x: -0.5, z: 5.5 });
 });
 test('a build with a piece half a stud off on the table does not go back to a plate with studs', async ({ studio }) => {
   await studio.open({ project: dataOf('halves-table-v5.bricklab') });
