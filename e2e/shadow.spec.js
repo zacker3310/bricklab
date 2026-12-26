@@ -245,9 +245,9 @@ for (const [renderer, name] of [
       await expectAsForced(studio, 'sixty edits between two frames');
     });
 
-    // A snapshot and the pages of printed steps are drawn in a frame of the renderer that has been drawn already, and
-    // there the map stayed as the first drawing had it. It still does, whether or not that drawing needed a new one. So
-    // the same is done twice, once with the map drawn in every frame.
+    // A snapshot is drawn in a frame of the renderer that has been drawn already, and there the map stays as the first
+    // drawing had it, whether or not that drawing needed a new one. So the same is done twice, once with the map drawn in
+    // every frame. The pages here are drawn in the same way. Printed steps begin a frame each: see as-opened.spec.js.
     test('snapshots straight after an edit, printed pages and the frame after them are what they were with no map kept', async ({
       studio,
     }) => {
