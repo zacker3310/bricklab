@@ -35,15 +35,26 @@ export async function openPictures() {
     const place = await folder().catch(none(null));
     if (place) await Promise.all(gone.map((name) => place.removeEntry(name).catch(spared)));
   };
+  // The bytes of a file, or null where there is none. One that is written anew between finding it and reading it cannot be
+  // read any more, and the new one is there then.
+  const read = async (name, again = 5) => {
+    const file = await folder()
+      .then((place) => place.getFileHandle(name))
+      .then((handle) => handle.getFile())
+      .catch(none(null));
+    return (
+      file &&
+      file.arrayBuffer().catch((err) => {
+        if (!again) throw err;
+        return read(name, again - 1);
+      })
+    );
+  };
   return {
     async get(id) {
-      const file = await folder()
-        .then((place) => place.getFileHandle(nameOf(id)))
-        .then((handle) => handle.getFile())
-        .catch(none(null));
-      if (!file) return undefined;
-      const bytes = await file.arrayBuffer(),
-        end = new Uint8Array(bytes).indexOf(LINE_END);
+      const bytes = await read(nameOf(id));
+      if (!bytes) return undefined;
+      const end = new Uint8Array(bytes).indexOf(LINE_END);
       try {
         const { look, time } = JSON.parse(new TextDecoder().decode(bytes.slice(0, Math.max(end, 0))));
         return { id, look, time, jpeg: bytes.slice(end + 1) };
@@ -56,17 +67,14 @@ export async function openPictures() {
     keys: async () => (await names()).map(decodeURIComponent),
     async put({ id, look, time, jpeg }) {
       const place = await folder(true),
-        name = nameOf(id);
-      // The one before goes first, so that the two never take room at the same time. Where another tab is writing it, it
-      // stays until this one is there.
-      await place.removeEntry(name).catch(() => {});
-      const writer = await (await place.getFileHandle(name, { create: true })).createWritable();
+        // The browser writes beside the file and puts the new one in its place when it is closed. Until then, and where
+        // that fails, the one before is there.
+        writer = await (await place.getFileHandle(nameOf(id), { create: true })).createWritable();
       try {
         await writer.write(new Blob([`${JSON.stringify({ look, time })}\n`, jpeg]));
         await writer.close();
       } catch (err) {
         await writer.abort().catch(() => {});
-        await place.removeEntry(name).catch(() => {});
         throw err;
       }
     },
