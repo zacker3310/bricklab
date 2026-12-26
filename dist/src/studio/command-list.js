@@ -80,6 +80,7 @@ export function defineCommands() {
       'sub-build subassembly aside selection',
     ],
     ['steps:name', 'Rename this sub-build…', '', 'subassembly'],
+    ['steps:note', 'Note on this step…', '', 'text caption comment annotation'],
     ['steps:auto', 'Reset steps to the automatic order'],
     ['steps:cards', 'More parts of this step'],
     ['undo', 'Undo', shortcut('Z')],

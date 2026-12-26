@@ -248,7 +248,7 @@ function put(work, place, rec, behind) {
 // gives the words it refuses with, or the record of the step to show afterwards and the label of its undo step, which
 // may need the number that step then has. A step may be left without pieces: reading the records back drops it, and
 // with it the join of a sub-build that has no other.
-const EDITS = new Map(Object.entries({ move, split, join, order, sub, sub_build: subBuild, name }));
+const EDITS = new Map(Object.entries({ move, split, join, order, sub, sub_build: subBuild, name, note }));
 // Puts pieces in another step. They are built with what that step is a part of.
 function move(list, work, { ids, to }) {
   const target = stepAt(list, to);
@@ -404,6 +404,22 @@ function name(list, work, { step, name: asked }) {
   work[at].rec.name = typed(asked, STEP_LIMITS.name);
   if (!work[at].rec.name) delete work[at].rec.name;
   return { rec: work[step].rec, label: () => 'Rename sub-build' };
+}
+// Writes a note on a step, which may point `at` one of its pieces. An empty text takes the note off, with its pointer.
+function note(list, work, { step, text: asked, at }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  if (isGone(s)) return noStep();
+  if (unread(s, 'note')) return 'This step has a note that this studio cannot read';
+  const words = typed(asked, STEP_LIMITS.note),
+    points = words && at != null,
+    { rec } = work[step];
+  if (points && !s.ids.includes(at)) return 'That piece is not placed in this step';
+  delete rec.note;
+  delete rec.at;
+  if (words) rec.note = words;
+  if (points) rec.at = at;
+  return { rec, label: () => (words ? `Note on step ${step + 1}` : `Remove note from step ${step + 1}`) };
 }
 
 // An edit of the steps: { error } with the words to refuse it with, or what to store, the place of the step to show

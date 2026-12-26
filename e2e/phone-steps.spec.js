@@ -160,3 +160,78 @@ test('a sub-build is whole in what the bars leave free, on every screen and as t
     await studio.tap('steps:edit');
   }
 });
+
+// The lines of a note as it is on screen, in the box that is reported of it.
+const LONG = 'W'.repeat(140);
+for (const [kind, note] of [
+  ['of 140 characters without a space', LONG],
+  [
+    'in Arabic',
+    'ضع هذه القطعة فوق القطعة الحمراء ثم اضغط عليها حتى تسمع صوت الالتصاق في كل مكان. '.repeat(2).slice(0, 140).trim(),
+  ],
+])
+  test(`a note ${kind} is whole on every screen, off the controls and off its piece`, async ({ studio }) => {
+    test.slow();
+    await openSteps(
+      studio,
+      stair([{ ids: ['base-left', 'base-right'], note, at: 'base-left' }, { ids: ['middle', 'cap'] }]),
+    );
+    for (const size of screens(studio)) {
+      if (size) await turnTo(studio, size);
+      for (const edit of [false, true]) {
+        const { stepsView, zones } = await studio.settled(),
+          { tile, spot, words } = stepsView,
+          { width, height } = studio.viewport(),
+          where = `${size}, ${edit ? 'editing' : 'playing'}`,
+          over = zones.filter(
+            (z) =>
+              z.id !== 'steps:note:text' &&
+              z.x < tile.x + tile.w &&
+              tile.x < z.x + z.w &&
+              z.y < tile.y + tile.h &&
+              tile.y < z.y + z.h,
+          );
+        expect
+          .soft(
+            over.map((z) => z.id),
+            where,
+          )
+          .toEqual([]);
+        expect
+          .soft(tile.x >= 0 && tile.y >= 0 && tile.x + tile.w <= width && tile.y + tile.h <= height, where)
+          .toBe(true);
+        expect
+          .soft(spot.x > tile.x && spot.x < tile.x + tile.w && spot.y > tile.y && spot.y < tile.y + tile.h, where)
+          .toBe(false);
+        // Only where there is no room for it is it cut, and there a press opens all of it.
+        const bare = (text) => text.replace(/\s/g, '');
+        if (kind === 'in Arabic' && !edit && (!size || SCREENS.includes(size)))
+          expect.soft(bare(words), where).toBe(bare(note));
+        else if (bare(words) !== bare(note)) {
+          expect.soft(words, where).toMatch(/…$/);
+          expect
+            .soft(
+              zones.map((z) => z.id),
+              where,
+            )
+            .toContain('steps:note:text');
+        }
+        if (edit) await expectFits(studio, where);
+        await studio.tap('steps:edit');
+      }
+    }
+  });
+
+test('a note that a very small screen cuts is read whole with a tap', async ({ studio }) => {
+  await openSteps(
+    studio,
+    stair([{ ids: ['base-left', 'base-right'], note: LONG, at: 'base-left' }, { ids: ['middle', 'cap'] }]),
+  );
+  await turnTo(studio, isLandscape(studio) ? [264, 568] : [320, 454]);
+  const { stepsView } = await studio.settled();
+  expect(stepsView.words).toMatch(/…$/);
+  await studio.tap('steps:note:text');
+  await expect(form(studio.page).locator('p').first()).toHaveText(LONG);
+  await form(studio.page).locator('button[type=submit]').click();
+  expect((await studio.diag()).stepsView.edit).toBe(false);
+});

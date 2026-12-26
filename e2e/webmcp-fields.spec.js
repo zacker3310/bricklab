@@ -245,6 +245,7 @@ test('a browser is told of every field the tools take', async ({ studio }) => {
     'sub',
     'sub_build',
     'name',
+    'note',
     'reset',
     'replace',
   ]);

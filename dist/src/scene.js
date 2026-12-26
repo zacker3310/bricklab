@@ -1047,10 +1047,34 @@ export class Workshop {
   }
   // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
   screenOf(b) {
-    const q = this.boxDrawn(b);
+    const { x, y } = this.topOf(this.boxDrawn(b));
+    return { x, y };
+  }
+  topOf(q) {
+    return this.pixelOf((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2);
+  }
+  // A point on screen, with `z` above 1 for one that is behind the camera.
+  pixelOf(x, y, z) {
     this.camera.updateMatrixWorld();
-    const v = new T.Vector3((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2).project(this.eye);
-    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+    const v = new T.Vector3(x, y, z).project(this.eye);
+    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, z: v.z };
+  }
+  // Where a piece's top centre lands, with the `box` round the piece on screen, or null where that spot is not on screen.
+  spotOf(b) {
+    const q = this.boxDrawn(b),
+      { x, y, z } = this.topOf(q);
+    if (z > 1 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
+    return { x, y, box: this.boxOnScreen(q) };
+  }
+  // The box on screen round a lattice box.
+  boxOnScreen(q) {
+    const ends = [q.x, q.x2].flatMap((x) =>
+        [q.y, q.y2].flatMap((y) => [q.z, q.z2].map((z) => this.pixelOf(x, y * UNIT, z))),
+      ),
+      xs = ends.map((p) => p.x),
+      ys = ends.map((p) => p.y),
+      [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
   // Ends what is left of a turn or a pan of the camera, or of the turntable, so that it does not carry the view past the
   // place it is given next.

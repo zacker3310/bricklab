@@ -4,6 +4,7 @@ import { state, hud, world } from './stage.js';
 import { splashGone, hideSplash } from './boot.js';
 import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
+import { followNote } from './steps-view.js';
 import { toastSeen } from './feedback.js';
 import { stopTurntable } from './view-actions.js';
 import { showPictures, tendPictures } from './pictures.js';
@@ -14,6 +15,7 @@ export function loop(t) {
   if (state.modal || state.wheel) stopTurntable();
   followWheel();
   followAim();
+  followNote();
   hud.draw();
   if (world.ui && world.ui.version !== hud.version) {
     world.ui.update(hud.items);

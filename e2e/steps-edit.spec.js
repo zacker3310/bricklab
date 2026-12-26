@@ -6,7 +6,9 @@ import { recordText, says } from './support/files.js';
 import { call, listenForTools } from './support/tools.js';
 import { ON, at, expectFits, run, stair, stored } from './support/steps.js';
 
-const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'sub', 'auto', 'cards'].map((id) => `steps:${id}`);
+const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'sub', 'note', 'auto', 'cards'].map(
+  (id) => `steps:${id}`,
+);
 const [LEFT, RIGHT, MIDDLE, CAP] = ['base-left', 'base-right', 'middle', 'cap'];
 const pick = (studio, id, options) => studio.clickWorld(...ON[id], options);
 const adding = async (studio, act) => {

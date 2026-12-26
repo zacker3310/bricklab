@@ -6,11 +6,11 @@ import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, showSelection } from './selection.js';
-import { applyHidden } from './visibility.js';
+import { applyHidden, isCutAway } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
-import { closeSectionBar, leaveExploded } from './inside.js';
+import { closeSectionBar, inSight, leaveExploded, shownBox } from './inside.js';
 import { boxOf } from '../cad.js';
 import { clearView } from '../space.js';
 import { stepsEdges } from '../hud/steps.js';
@@ -54,6 +54,9 @@ export function openSteps() {
     // What the camera was set for, or null while it is the builder's, and the view to go back to then: see aimCamera().
     held: null,
     free: null,
+    // Where the piece is on screen that the note points at, and the box round all that is shown while there is one.
+    spot: null,
+    all: null,
   };
   showStep();
 }
@@ -68,6 +71,42 @@ function showStep() {
   applyHidden();
   showSelection();
   aimCamera();
+  Object.assign(state.steps, { spot: null, all: null });
+  followNote();
+  tell();
+}
+// Keeps the note of the step on the piece it points at, wherever the camera goes. There is no spot while that piece is out
+// of sight.
+export function followNote() {
+  const st = state.steps;
+  if (!st) return;
+  const { note, at } = st.list[st.i],
+    b = note && at && !state.visOff.has(at) && !isCutAway(at) ? model.piece(at) : null,
+    // With the box on screen round all that is built so far, which the note keeps off where it can.
+    spot = b ? world.spotOf(b) : null,
+    was = st.spot;
+  if (spot ? was && Math.abs(spot.x - was.x) <= 0.5 && Math.abs(spot.y - was.y) <= 0.5 : !was) return;
+  st.spot = spot && { ...spot, built: world.boxOnScreen((st.all ??= shownBox(inSight()))) };
+  hud.dirty = true;
+}
+// What is drawn on a canvas a screen reader cannot read, so the step and its note are said in words as well.
+function tell() {
+  const region = document.querySelector('#a11y'),
+    st = state.steps;
+  let words = '';
+  if (st) {
+    const { ids, sub, attach, name, note } = st.list[st.i];
+    words = [
+      `Step ${st.i + 1} of ${st.list.length}.`,
+      attach ? `Add ${name}.` : `${plural(ids.length, 'piece')}.`,
+      sub && `Build ${name} on its own.`,
+      note && `Note: ${note}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  region.setAttribute('role', 'status');
+  if (region.textContent !== words) region.textContent = words;
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. A sub-build is built far from where it goes, so
 // it is brought into the middle of the picture. `from` is the view that it is seen from the side of, and `edges` what is
@@ -168,8 +207,8 @@ const sameBuild = (pieces) =>
 // What diagnostics says of the step that is showing.
 export function stepsReport() {
   if (!state.steps) return null;
-  const { list, i, edit, pick, early } = state.steps,
-    { ids, sub, attach, name, auto } = list[i],
+  const { list, i, edit, pick, early, spot } = state.steps,
+    { ids, sub, attach, name, note, at, auto } = list[i],
     kind = attach ? 'join' : sub ? 'sub' : 'step';
   return {
     edit,
@@ -183,12 +222,18 @@ export function stepsReport() {
     lowered: world.lowered.size,
     outlined: world.selectedIds,
     early: early[i]?.length ?? 0,
+    note,
+    at,
+    spot: spot && { x: spot.x, y: spot.y },
+    // The box that the note is in, and the words of it that are there.
+    ...(note && hud.noteTile),
   };
 }
 export function closeSteps() {
   if (!state.steps) return;
   freeCamera();
   state.steps = null;
+  tell();
   applyHidden();
   showSelection();
 }
@@ -225,7 +270,7 @@ export function printSteps() {
         .join(''),
       about = step.attach ? `Add ${step.name}` : step.sub ? `Build ${step.name} on its own` : '';
     pages.push(
-      `<section><h2>Step ${n + 1} of ${st.list.length}</h2>${about && `<p>${esc(about)}</p>`}${parts && `<ul>${parts}</ul>`}<img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
+      `<section><h2>Step ${n + 1} of ${st.list.length}</h2>${about && `<p>${esc(about)}</p>`}${step.note ? `<aside class="note" dir="auto">${esc(step.note)}</aside>` : ''}${parts && `<ul>${parts}</ul>`}<img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
     );
   });
   st.i = at;
@@ -239,7 +284,7 @@ export function printSteps() {
     frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.title = 'Printable instructions';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(model.name)}: instructions</title><style>body{font:14px system-ui,sans-serif;color:#17202a;margin:24px}section{break-after:page}img{width:100%;border-radius:8px}h1{margin:0 0 6px}h2{margin:0 0 6px}h2+p{margin:0 0 6px}ul{margin:0 0 12px;padding-left:18px}</style><section><h1>${esc(model.name)}</h1><p>${plural(l.total, 'piece')} in ${plural(st.list.length, 'step')}</p><ul>${l.rows.map((r) => `<li>${r.qty} × ${esc(r.name)}, ${esc(r.colour)}</li>`).join('')}</ul></section>${pages.join('')}`;
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(model.name)}: instructions</title><style>body{font:14px system-ui,sans-serif;color:#17202a;margin:24px}section{break-after:page}img{width:100%;border-radius:8px}h1{margin:0 0 6px}h2{margin:0 0 6px}h2+p{margin:0 0 6px}.note{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#f4c747;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}ul{margin:0 0 12px;padding-left:18px}</style><section><h1>${esc(model.name)}</h1><p>${plural(l.total, 'piece')} in ${plural(st.list.length, 'step')}</p><ul>${l.rows.map((r) => `<li>${r.qty} × ${esc(r.name)}, ${esc(r.colour)}</li>`).join('')}</ul></section>${pages.join('')}`;
   frame.onload = () => {
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);

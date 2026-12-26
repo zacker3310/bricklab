@@ -2,7 +2,7 @@
 // come through here, so they do the same things and are refused in the same words.
 import { FOREIGN_STEPS, STEP_LIMITS } from '../instructions.js';
 import { piecesIn } from '../outline.js';
-import { besideOrder, editSteps, resolveSteps, shift, unheld } from '../step-plan.js';
+import { besideOrder, editSteps, placeOf, resolveSteps, shift, unheld } from '../step-plan.js';
 import { ofKind } from '../steps.js';
 import { askFields } from '../commands.js';
 import { model, state, hud } from './stage.js';
@@ -161,6 +161,40 @@ async function rename({ list, i }) {
   const here = state.steps?.list[state.steps.i];
   change({ op: 'name', step: (here?.sub ?? here?.attach) === key ? state.steps.i : step, name: typed.name });
 }
+// Asks for the note of the step that is showing. It points at the first picked piece that the step places, or where it
+// pointed before.
+async function writeNote({ list, i, pick }) {
+  const step = list[i],
+    { note, at, ids } = step,
+    picked = pick.find((id) => ids.includes(id)),
+    typed = await askFields(
+      `Note on step ${i + 1}`,
+      [
+        { name: 'note', label: 'Note', value: note ?? '', wide: true, dir: 'auto', maxLength: STEP_LIMITS.note },
+        ...(picked || at
+          ? [
+              {
+                name: 'at',
+                label: picked ? 'Point at the picked piece' : 'Keep pointing at its piece',
+                type: 'checkbox',
+                value: true,
+              },
+            ]
+          : []),
+      ],
+      undefined,
+      'Apply',
+      picked || at ? '' : 'Pick a piece of this step first to have the note point at it.',
+    );
+  if (!typed) return;
+  // The steps may have changed meanwhile, and the note is for the one that was asked about.
+  change({
+    op: 'note',
+    step: placeOf(stepsNow(), step, i),
+    text: typed.note,
+    at: typed.at ? (picked ?? at) : null,
+  });
+}
 // What goes with the order when it is reset, in words.
 function losses({ notes, views, sub_builds: subs, other }) {
   const some = [
@@ -199,6 +233,9 @@ const EDITS = {
   to: moveTo,
   sub: aside,
   name: rename,
+  note: writeNote,
+  // The note itself, where it is shown.
+  'note:text': writeNote,
 };
 function shiftBy(way) {
   const { pick, list, i } = state.steps,
@@ -216,6 +253,8 @@ export function stepAction(id) {
   else if (what === 'edit') steps?.edit ? stopEditing() : startEditing();
   else if (what === 'auto') reset();
   else if (what.startsWith('card:')) pickCard(+what.slice(5));
+  else if (what === 'note:text' && steps && !steps.edit)
+    askFields(`Note on step ${steps.i + 1}`, [], undefined, 'Done', steps.list[steps.i].note);
   else if (what in EDITS) {
     if (!steps?.edit) startEditing();
     if (!state.steps?.edit) return true;

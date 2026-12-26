@@ -11,7 +11,7 @@ import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
-import { LEAST, cardPages, pickedOf, stepsBox, stepsStrip } from './steps.js';
+import { LEAST, cardPages, pickedOf, stepNote, stepsBox, stepsStrip } from './steps.js';
 import {
   editTools,
   groupInHand,
@@ -309,6 +309,7 @@ export function stepsBar(touch) {
   const more = step.parts.length - cards.to;
   if (more) this.text(`+${more}`, from + (cards.to - cards.from) * 62, y + 42, 14, C.muted, 650);
   stepsStrip(this, box, cards);
+  stepNote(this, box);
 }
 // Parameters with their worked-out values, then the patterns built from them in the order they were made. On a touch
 // screen the fields and buttons are a finger high, and Add parameter goes up beside Close to leave the rows its place.
