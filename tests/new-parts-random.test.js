@@ -1,4 +1,4 @@
-// The parts of file version 3 among themselves and among the first ones, in the studio's own model, held to the slow model
+// The parts of file versions 3 and 7 among themselves and among the first ones, in the studio's own model, held to the slow model
 // that counts plastic in cubes half a stud wide and a plate high (support/slow-shape.js) and shares no code with it.
 //
 // `npm test` takes a sample. BRICKLAB_FULL=1 takes every pair at every turn and place, and 20,000 builds.
@@ -23,6 +23,8 @@ test('two of the new parts do to each other what their cubes do, at every turn a
   const empty = new Model(),
     met = { taken: 0, free: 0, gripped: 0, resting: 0 };
   let place = 0;
+  // On a bare table, so that only the two are asked and not the studs of a plate, where a pane has no room for them.
+  empty.setPlate(0);
   for (const p of NEW)
     for (const q of NEW)
       for (let r = 0; r < 4; r++) {

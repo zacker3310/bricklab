@@ -281,6 +281,7 @@ const helpOn = (apple) => [
   ['Quick views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
   ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
   ['Measure and search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
+  ['Brackets', 'Building sideways on them is not in the studio yet'],
   ['Keep your work', 'Autosave is local to this browser and device'],
 ];
 

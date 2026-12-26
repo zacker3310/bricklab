@@ -116,8 +116,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Parametric modelling                      | Parameters with expressions, loop detection, linked linear, circular and mirror patterns, feature list, deterministic regeneration | B       | Conditional parts, configurations, editing feature order             | Configurations                 |
 | Mechanisms and joints                     | None                                                                                                                               |         | Catalog has no moving parts                                          | Phase 3                        |
 | Physics                                   | Support and falling only                                                                                                           | C       | Mass, torque, tipping                                                | After mechanisms               |
-| Part library                              | 76 parametric parts, tabs                                                                                                          | B       | Search, favourites, real part geometry (LDraw licensing to confirm)  | Catalog search                 |
-| Interchange                               | `.bricklab` v1 to v6, LDraw in and out, glTF out, CSV out, PNG, print                                                              | B+      | LDraw for every part, share links                                    | Share links                    |
+| Part library                              | 83 parametric parts, tabs                                                                                                          | B       | Search, favourites, real part geometry (LDraw licensing to confirm)  | Catalog search                 |
+| Interchange                               | `.bricklab` v1 to v7, LDraw in and out, glTF out, CSV out, PNG, print                                                              | B+      | LDraw for every part, share links                                    | Share links                    |
 | Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows, a flat (orthographic) camera, X-ray, turntable                                  | A-      | Section, exploded view, large pictures                               | Large pictures                 |
 | Performance                               | 4,000 piece cap                                                                                                                    | B       | Partial buffer updates, higher cap                                   | See below                      |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts, LDraw and glTF, list and edit the library                        | B       | Plan and preview flow                                                | After parametrics              |
@@ -176,7 +176,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   opened, else every five minutes at most, and is written only after the library has the build. Any write that fails ends
   pictures for the visit. A save that finds the device full fails as it would without them and waits for nothing; the pictures
   go, and then the save is asked for again, which does not count as a second failure. Browsers without such files (Safari before 26) show the brick.
-- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, version 5 while a piece is half a stud off (`dx`, `dz`), and version 6 while it has a circular or mirror pattern. Below version 5 the two offsets are unknown fields, and below version 6 so is the `kind` of a pattern.
+- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, version 5 while a piece is half a stud off (`dx`, `dz`), version 6 while it has a circular or mirror pattern, and version 7 while it holds a window, a door or a bracket. Below version 5 the two offsets are unknown fields, and below version 6 so is the `kind` of a pattern.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -275,7 +275,7 @@ review asked for.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
 - LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
   is only the table.
-- LDraw: 12 of the 76 parts have no counterpart in the parts library. They are left out of a written file and named in its
+- LDraw: 19 of the 83 parts have no counterpart in the tables. For the two brackets the library may have one. They are left out of a written file and named in its
   report. An import takes only parts that stand upright on whole or half studs and says what it left out. Where the browser has no
   workers, the largest file holds the page for a second or two.
 - No LDraw program has opened a file Bricklab wrote. The glTF was read by the Khronos validator, which found no errors, and

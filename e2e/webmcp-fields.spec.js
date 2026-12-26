@@ -246,3 +246,21 @@ test('a browser is told of every field the tools take', async ({ studio }) => {
     'replace',
   ]);
 });
+
+test('an assistant puts a pane into a window and hangs a bracket, and is told why a leaf does not fit', async ({
+  studio,
+}) => {
+  await open(studio);
+  const at = (part, x, y, z) => ({ part, x, y, z, r: 0, color: COLOR.coral });
+  await edits(studio, 'edit_brick_build', {
+    add: [at('wf43', -8, 3, 0), at('wp43', -8, 4, 0), at('kd12', 0, 1, -1)],
+  });
+  expect((await project(studio)).version).toBe(7);
+  await refused(studio, 'edit_brick_build', { add: [at('dl46', -8, 4, 0)] }, 'occupied');
+  const { catalog } = await call(studio, 'inspect_brick_build', { catalog: true });
+  expect(catalog.parts.filter((p) => ['wf43', 'wp43', 'kd12'].includes(p.id))).toEqual([
+    { id: 'wf43', name: 'Window frame 1 × 4 × 3', group: 'Walls', w: 4, d: 1, h: 9 },
+    { id: 'wp43', name: 'Window pane 1 × 4 × 3', group: 'Walls', w: 4, d: 1, h: 7 },
+    { id: 'kd12', name: 'Bracket 1 × 2, down', group: 'Studs', w: 2, d: 2, h: 3 },
+  ]);
+});

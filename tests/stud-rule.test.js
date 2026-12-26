@@ -1,17 +1,16 @@
 // The stud rule: a stud needs a socket, a tube or an open space, wherever a piece is put, and a piece that a fall has left
-// with a stud where there is none stays as it is until it is moved. No part that ships has an underside that says no, so
-// the rule is asked of the rows that are to come (rows-pending.js) and of one made up for it, in the studio's own modules.
+// with a stud where there is none stays as it is until it is moved. The rule is
+// asked of the parts whose underside says no and of a row made up for it, in the studio's own modules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS as SHIPPED, STUD_CLASH as LIVE, bounds as liveBounds, ground as onPlate } from '../dist/src/model.js';
 import { studClash as clash } from '../dist/src/shape.js';
-import { ROWS } from './rows-pending.js';
 import { dice } from './support/slow-shape.js';
 import { withRows } from './support/with-rows.js';
 
 // Two cells wide, with a socket under the first and none under the second.
 const HALF = { id: 'half', name: 'half', group: 'Bricks', w: 2, d: 1, h: 1, since: 3, bot: [1, 0] };
-const { model, connect, snap, check, alternatives } = await withRows([...ROWS, HALF]),
+const { model, connect, snap, check, alternatives } = await withRows([HALF]),
   { COLORS, Model, PARTS, STUD_CLASH, UNIT, bounds, columns, heldSet, overlap, validateProject } = model,
   OCCUPIED = 'Space is occupied';
 const at = (part, x, y, z = 0, r = 0, id = part) => ({ id, part, x, y, z, r, color: COLORS[0][1] });
@@ -151,9 +150,19 @@ test('a file is never refused for a stud, and is refused for all else as before'
     assert.throws(() => validateProject(doc(bricks)), { message: OCCUPIED });
   assert.throws(() => validateProject(doc([at('half', 15, 0)])), { message: 'Outside the build plate' });
 });
-test('random builds of the parts to come: what a fall leaves is held, apart, opens, and is painted and moved as one', () => {
+test('random builds of windows, doors and brackets: what a fall leaves is held, apart, opens, and is painted and moved as one', () => {
   const rng = dice(3303),
-    ids = [...ROWS.map((p) => p.id), 'half', 'b12', 'b22', 'p24', 't12', 'cb22', 'i23', 'a162'];
+    ids = [
+      ...SHIPPED.filter((p) => p.since === 7).map((p) => p.id),
+      'half',
+      'b12',
+      'b22',
+      'p24',
+      't12',
+      'cb22',
+      'i23',
+      'a162',
+    ];
   let pressed = 0,
     fell = 0;
   for (let build = 0; build < 400; build++) {
@@ -180,13 +189,14 @@ test('random builds of the parts to come: what a fall leaves is held, apart, ope
   assert.ok(pressed > 50 && fell > 200, `${pressed} pressed, ${fell} fell`);
 });
 
-test('on whole studs only the stud of a jumper can press on a part that ships, and each part can stand on the plate', () => {
+test('on whole studs only a jumper can press on a part that ships, and only what has no socket at its foot be pressed, or not stand on the plate', () => {
   assert.equal(LIVE, STUD_CLASH);
   const place = (part, r, x = 0, y = 0, z = 0) => liveBounds({ part, r, x, y, z });
   let asked = 0,
     pressed = 0;
   for (const p of SHIPPED) {
-    for (let r = 0; r < 4; r++) assert.equal(onPlate(place(p.id, r)), 'grip', p.id);
+    for (let r = 0; r < 4; r++)
+      assert.equal(onPlate(place(p.id, r)), p.sheet || p.id === 'kd12' ? 'clash' : 'grip', p.id);
     // Two of the first parts are two boxes, of which studClash() asks nothing.
     for (const q of SHIPPED)
       if (p.since || q.since)
@@ -199,7 +209,7 @@ test('on whole studs only the stud of a jumper can press on a part that ships, a
                 asked++;
                 const on = clash(low, place(q.id, r, x, low.h - y, z));
                 if (p.jump) pressed += on;
-                else assert.ok(!on, `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
+                else if (!q.sheet) assert.ok(!on, `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
               }
         }
   }
@@ -227,7 +237,7 @@ test('open studs and pins, rails and grooves are connectors of their own kind, a
     ...PARTS.map((p) => p.id),
     ...['j12', 'j22', 'wf43', 'wp43', 'b12', 'b14'].flatMap((id) => [id, id, id, id]),
   ];
-  for (let build = 0; build < 300; build++) {
+  for (let build = 0; build < 600; build++) {
     const m = new Model({ gravity: false });
     if (build % 3 === 0) m.addMany([at('wf43', 0, 0), at('wp43', 0, 1)]);
     for (let i = 0; i < 24; i++)

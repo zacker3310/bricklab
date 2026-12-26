@@ -97,11 +97,11 @@ const CATALOG = {
   Tiles: ['t11', 't12', 't14', 't22', 't24', 'tr22', 'j12', 'j22'],
   Slopes: ['s12', 's13', 's22', 's23', 's24', 'i12', 'i13', 'i22', 'i23'],
   Round: ['r11', 'r22', 'rp11', 'rp22', 'c11', 'd22'],
-  Studs: ['n11o', 'n11a', 'n12o', 'n14o', 'n22a'],
+  Studs: ['n11o', 'n11a', 'n12o', 'n14o', 'n22a', 'ku12', 'kd12'],
   Holes: ['h11o', 'h11a', 'h12o', 'h14o', 'h22a'],
   Links: ['l11r', 'l11g', 'l12e', 'l12s', 'l14s', 'l22g'],
   Wedges: ['wr23', 'wl23', 'wr24', 'wl24', 'wc22', 'wc33', 'wc44'],
-  Walls: ['a14', 'a16', 'a142', 'a162', 'pn12', 'pn14', 'pn122'],
+  Walls: ['a14', 'a16', 'a142', 'a162', 'pn12', 'pn14', 'pn122', 'wf22', 'wf43', 'wp43', 'df46', 'dl46'],
 };
 const GROUPS = Object.keys(CATALOG);
 const COLORS = Object.values(COLOR);

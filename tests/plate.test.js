@@ -23,8 +23,6 @@ import { isEmpty } from '../dist/src/keep.js';
 import { isNewer } from '../dist/src/shelf.js';
 import { exportLdraw, importLdraw } from '../dist/src/ldraw.js';
 import { random } from './identical/random.js';
-import { ROWS } from './rows-pending.js';
-import { withRows } from './support/with-rows.js';
 
 const HEX = COLORS[0][1],
   at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color: HEX }),
@@ -122,22 +120,21 @@ test('locked pieces stay where they are when the plate changes, and hold a plate
   assert.match(m.setPlate(16), /1 piece would be off/);
 });
 
-// No part of today lacks the room. The parts to come are asked in the studio's own model with their rows added.
-test('what has no room for a stud under it stands on the table, and not on a plate', async () => {
-  const studio = await withRows(ROWS),
-    m = new studio.model.Model(),
+// The bracket whose plate is at the head of its wall has no socket at its foot.
+test('what has no room for a stud under it stands on the table, and not on a plate', () => {
+  const m = new Model(),
     words = 'Studs need a matching socket or open space.',
     foot = at('kd12', 0, 0, 0);
   assert.equal(m.add(foot), words);
   assert.equal(m.setPlate(0), null);
   assert.equal(m.add(foot), null);
-  assert.deepEqual(studio.check.diagnose(m.bricks, m), []);
-  assert.equal(studio.check.diagnose(m.bricks, { plate: 32 })[0].code, 'pressed');
+  assert.deepEqual(diagnose(m.bricks, m), []);
+  assert.equal(diagnose(m.bricks, { plate: 32 })[0].code, 'pressed');
   assert.match(m.setPlate(32), /^1 piece would have no room for the studs of a plate: /);
   assert.deepEqual(m.misfits(64), [m.bricks[0].id]);
   assert.equal(m.plate, 0);
   // One that a fall left so on a plate may stay so on another.
-  const fell = new studio.model.Model();
+  const fell = new Model();
   fell.add({ ...foot, y: 3 });
   fell.setGravity(true);
   assert.equal(fell.bricks[0].y, 0);
@@ -328,7 +325,7 @@ test('an empty build on another plate is not empty, and one on the default plate
   assert.equal(isEmpty(raw({ version: 4, plate: 32 })), true);
   assert.equal(isEmpty(raw({ version: 1, plate: 32 })), false, 'a field of somebody else’s');
   assert.equal(isNewer(on(64).serialize()), false);
-  assert.equal(isNewer(raw({ version: 7 })), true);
+  assert.equal(isNewer(raw({ version: 8 })), true);
 });
 
 test('LDraw brings a build back on its plate, and a file that does not say stands on the default one', () => {

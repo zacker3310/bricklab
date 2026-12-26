@@ -13,7 +13,7 @@ import { LDRAW_PARTS, exportLdraw, importLdraw } from '../dist/src/ldraw.js';
 import { LATER, dataOf, textOf } from './fixtures/index.js';
 
 const { COLORS, Model, PARTS, UNIT, bounds, columns, contacts, fullName, part, settle, validateProject } = model;
-const NEW = PARTS.filter((p) => p.since >= 3),
+const NEW = PARTS.filter((p) => p.since === 3),
   HEX = COLORS[0][1],
   OCCUPIED = 'Space is occupied';
 const at = (part, x, y, z = 0, r = 0, id = `${part} ${x} ${y} ${z}`) =>

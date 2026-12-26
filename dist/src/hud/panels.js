@@ -8,7 +8,7 @@ import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
-import { clip, solid, room, clearSpot } from './primitives.js';
+import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
 import { cardPages, pickedOf, stepsBox, stepsStrip } from './steps.js';
 import {
@@ -288,7 +288,7 @@ export function stepsBar(touch) {
       def = part(p.part);
     const { n, on } = pickedOf(this.s, p);
     this.rr(px, y + 12, 56, 60, 10, '#22313e', on ? C.yellow : null, { role: 'card' });
-    this.piece(def, px + 28, y + 22, Math.min(9, 22 / (def.w + def.d)), p.color);
+    this.piece(def, px + 28, y + 22, pictureScale(def, 9, 22), p.color);
     this.text(on ? `${on} of ${n}` : `× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
     if (edit) {
       const label = `Pick ${fullName(def)}, ${colourName(p.color, p.finish)}: ${on} of ${n} picked`;

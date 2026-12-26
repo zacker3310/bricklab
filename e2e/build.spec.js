@@ -177,18 +177,32 @@ test('picking a tab, another piece and another colour changes what the next clic
 
 for (const [group, pieces] of Object.entries(CATALOG)) {
   test(`every piece on the ${group} tab can be picked and placed`, async ({ studio }) => {
-    // Up to eleven picks and as many placements.
+    // Up to fourteen picks and as many placements.
     test.slow();
+    let placed = 0;
     await studio.open();
     await studio.click(`category:${group}`);
     expect(await catalogParts(studio)).toEqual(pieces.map(([id]) => id));
-    for (const [index, [id, name, w, d]] of pieces.entries()) {
-      const [x, z] = SPOTS[index];
+    for (const [index, [id, name, w, d, hung]] of pieces.entries()) {
+      const [x, z] = SPOTS[index],
+        [X, Y, Z] = hung?.at ?? [0, 0, 0],
+        [aimX, aimY, aimZ] = hung?.aim ?? [w / 2, 0, d / 2];
+      if (hung) {
+        await studio.click(`part:${id}`);
+        await studio.clickWorld(x + w / 2, 0, z + d / 2);
+        await studio.frames(4);
+        expect((await studio.diag()).pieces, `${name} on the bare plate`).toBe(placed);
+        await pick(studio, ...hung.on);
+        expect(await place(studio, x + 2, 0, z + 0.5)).toMatchObject({ part: hung.on[1], x, y: 0, z });
+        placed++;
+        await studio.click(`category:${group}`);
+      }
       await studio.click(`part:${id}`);
-      expect(await place(studio, x + w / 2, 0, z + d / 2), name).toEqual(brick(id, x, 0, z));
+      expect(await place(studio, x + aimX, aimY, z + aimZ), name).toEqual(brick(id, x + X, Y, z + Z));
+      placed++;
       expect((await studio.diag()).undoLabel).toBe(`Place ${name}`);
     }
-    expect((await studio.diag()).pieces).toBe(pieces.length);
+    expect((await studio.diag()).pieces).toBe(placed);
   });
 }
 

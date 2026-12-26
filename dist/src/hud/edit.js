@@ -7,7 +7,7 @@ import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { displayName } from '../shelf.js';
 import { C, plural } from './theme.js';
-import { clip, evenLines } from './primitives.js';
+import { clip, evenLines, pictureScale } from './primitives.js';
 
 const PANEL = '#172330',
   SHEET = '#16212d';
@@ -368,7 +368,7 @@ export function replacePanel(hud, touch) {
       const id = `edit:replace:${what}`,
         def = part(s.part);
       hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
-      if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, Math.min(9, 24 / (def.w + def.d)), s.color);
+      if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, pictureScale(def, 9, 24), s.color);
       else hud.rr(x + 15, y + h / 2 - 11, 22, 22, 11, s.color, null, { role: 'swatch' });
       hud.text(label, x + 50, y + h / 2, hud.fit(label, w - 58, 14, 600), C.text, 600);
       hud.zones.push({ id, label: `${label}: all that is selected`, x, y, w, h });

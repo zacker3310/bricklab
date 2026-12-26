@@ -8,10 +8,9 @@
 // corner. A stud, and a place that takes one, is the point in the middle of the stud's foot.
 
 import { PARTS } from '../../dist/src/parts.js';
-import { ROWS } from '../rows-pending.js';
 
-// The rows that say more of themselves than a box: those that ship, and those that are to come.
-export const LATER = [...PARTS.filter((p) => p.since), ...ROWS];
+// The rows that say more of themselves than a box.
+export const LATER = PARTS.filter((p) => p.since);
 
 const TURN = { 'x+': 'z-', 'z-': 'x-', 'x-': 'z+', 'z+': 'x+' },
   OPPOSITE = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' };
