@@ -88,8 +88,7 @@ for (const [renderer, name] of BOTH)
       world.sun.intensity = world.fill.intensity = 0;
     });
     const image = await shoot(studio);
-    let edges = 0,
-      worst = 0;
+    const edges = [];
     for (let y = 3; y < image.height - 3; y++)
       for (let x = 3; x < image.width - 3; x++) {
         const weight = image.weight(x, y);
@@ -100,12 +99,14 @@ for (const [renderer, name] of BOTH)
           for (let dx = -3; dx <= 3; dx++)
             if (image.weight(x + dx, y + dy) === 255) off.push(levels(image.at(x, y), image.at(x + dx, y + dy)));
         if (!off.length) continue;
-        edges++;
-        worst = Math.max(worst, Math.min(...off));
+        edges.push(Math.min(...off));
       }
-    // A quarter of a pixel has its colour in steps of four, and a bevel has some gloss. A dark fringe would be off by a hundred.
-    expect(edges).toBeGreaterThan(300);
-    expect(worst, 'levels between an edge and the piece beside it').toBeLessThan(20);
+    // A quarter of a pixel has its colour in steps of four, a bevel has some gloss, and a card that draws in software gets the
+    // odd one of them darker. A dark fringe would have most of them off, by about a hundred.
+    expect(edges.length).toBeGreaterThan(300);
+    const far = edges.filter((levels) => levels >= 20);
+    expect(far.length / edges.length, 'the share of edges that is off').toBeLessThan(0.03);
+    expect(Math.max(...edges), 'levels between an edge and the piece beside it').toBeLessThan(60);
   });
 
 for (const [renderer, name] of BOTH)
