@@ -255,10 +255,7 @@ test('a piece with nothing left on the kept side of its place is gone, and canno
 });
 
 for (const [renderer, name] of RENDERERS)
-  test(`on ${name} X-ray shows the cut and the spread as they are drawn without having been anything else`, async ({
-    studio,
-    page,
-  }) => {
+  test(`on ${name} X-ray shows the cut as it is, whichever of the two came first`, async ({ studio, page }) => {
     await openOn(studio, renderer, { project: LONG() });
     const drawn = async () => {
       await studio.settled();

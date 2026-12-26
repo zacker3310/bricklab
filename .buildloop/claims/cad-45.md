@@ -30,6 +30,7 @@ Browser tests: `e2e/section.spec.js` (S), `e2e/true-cut.spec.js` (T), `e2e/explo
 - A part with nothing of its shape left is gone, though its place reaches over the plane: N, T "a piece with nothing left ...".
 - Shadows are those of what is left, and no mesh, shape or WebGL note is kept: T "the shadows are those of what is left, ..." (twice), "the
   shadow of a cut piece goes with it ...".
+- X-ray shows the plane where it is, whichever was turned on first: T "... X-ray shows the cut ..." (twice).
 - A lost graphics card costs no piece: T "a graphics card that goes ..." (twice).
 
 ## The exploded view
