@@ -147,20 +147,33 @@ export function printedTitle(page) {
     .evaluate((body) => body.ownerDocument.title);
 }
 
+// The dialog that says how far the booklet is, and the press that prints it once it is ready.
+export const progress = (page) => page.locator('dialog.bl-progress');
+export async function pressPrint(page) {
+  await progress(page).getByRole('button', { name: 'Print' }).click({ timeout: 120_000 });
+  await expect(progress(page)).toHaveCount(0);
+}
+
 // The printable instructions the studio lays out in a hidden frame, one entry per page. Every picture has to decode;
 // it comes back as its type, its size, a digest of its data (enough to tell two pictures apart) and its colour at each
-// of `points`. The pictures are of the studio's window, so the points are positions in that window, in CSS pixels.
+// of `points`. The booklet is first sent to print, which takes a press of its own once it is ready. The pictures are of the studio's window, so the points are positions in that window, in CSS pixels.
 export async function printedPages(page, points = []) {
   const frame = printFrame(page);
-  await frame.locator('section').first().waitFor({ state: 'attached' });
+  await frame.locator('section').first().waitFor({ state: 'attached', timeout: 120_000 });
+  if (await progress(page).count()) await pressPrint(page);
   return frame.locator('body').evaluate(
     async (body, { points, across }) => {
       await Promise.all([...body.querySelectorAll('img')].map((image) => image.decode()));
-      const digest = (text) => {
+      const digest = (bytes) => {
         let hash = 2166136261;
-        for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+        for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
         return hash >>> 0;
       };
+      const files = new Map();
+      for (const image of body.querySelectorAll('img')) {
+        const file = await (await fetch(image.src)).blob();
+        files.set(image, { type: file.type, digest: digest(new Uint8Array(await file.arrayBuffer())) });
+      }
       // The average of the 3 x 3 block around each point, as [red, green, blue].
       const colours = (image) => {
         const canvas = document.createElement('canvas');
@@ -180,8 +193,7 @@ export async function printedPages(page, points = []) {
         parts: [...section.querySelectorAll('li')].map((item) => item.textContent),
         pictures: [...section.querySelectorAll('img')].map((image) => ({
           alt: image.alt,
-          type: image.src.slice(5, image.src.indexOf(';')),
-          digest: digest(image.src),
+          ...files.get(image),
           width: image.naturalWidth,
           height: image.naturalHeight,
           colours: colours(image),

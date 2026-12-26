@@ -5,6 +5,7 @@ import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
 import { stepsReport, worked } from './steps-view.js';
+import { bookletReport } from './print.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
@@ -64,6 +65,8 @@ export function exposeDiagnostics() {
     // The step that is showing, and how often the studio has worked the order out since it was opened.
     stepsView: stepsReport(),
     stepsWorked: worked,
+    // The booklet that is being made, how many of its steps are drawn, or null.
+    booklet: bookletReport(),
     view: { ...state.view },
     // How many pieces are held by a lock, with the copies of locked ones.
     locked: lockedIds(model).size,

@@ -2,7 +2,7 @@
 import { expect, COLOR, UNIT, project } from './support/studio.js';
 import { piece, build } from './support/phone.js';
 import { openOn } from './support/pick.js';
-import { test, palette, paletteInput, highlighted, textShown, textSeen } from './support/panels.js';
+import { test, palette, paletteInput, highlighted, textShown, textSeen, pressPrint } from './support/panels.js';
 import { shoot } from './support/print.js';
 import { holdToForced, expectAsForced } from './support/shadow.js';
 import { screenColours, shows, watchUploads, takeUploads, total, quiet, holdPictures } from './support/render.js';
@@ -496,16 +496,16 @@ test('printed steps have the whole build, and the cut is back after them', async
   await studio.click('steps:open');
   await page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js'),
-      canvas = document.querySelector('#world'),
-      { toDataURL } = canvas;
+      { readSoon } = world;
     window.e2ePrinted = [];
-    // What the scene holds when the picture of a page is taken off the canvas.
-    canvas.toDataURL = function (...args) {
+    // What the scene holds when the picture of a page is taken off what it is drawn on.
+    world.readSoon = function (...args) {
       window.e2ePrinted.push([...world.batches.values()].reduce((n, mesh) => n + mesh.count, 0));
-      return toDataURL.apply(this, args);
+      return readSoon.apply(this, args);
     };
   });
   await studio.click('steps:print');
+  await pressPrint(page);
   const printed = await page.evaluate(() => window.e2ePrinted);
   expect(printed).toEqual([2]);
   await studio.press('Escape');

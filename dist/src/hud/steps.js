@@ -100,7 +100,7 @@ export function pickedOf({ steps, model }, entry) {
   return { n: ids.length, on: ids.filter((id) => pick.has(id)).length };
 }
 
-// Edit, and More where the bar has no room for all parts. While the steps are edited it is everything that can be done to
+// Edit, Print on a touch screen, and More where the bar has no room for all parts. While the steps are edited it is everything that can be done to
 // them, always in the same places.
 export function stepsStrip(hud, box, { pages }) {
   const { steps, model } = hud.s,
@@ -143,7 +143,12 @@ export function stepsStrip(hud, box, { pages }) {
           ['steps:auto', 'Auto', { disabled: !model.instructions, aria: 'Reset steps to the automatic order' }],
           more,
         ]
-      : [...(pages > 1 ? [more] : []), ['steps:edit', 'Edit', { aria: 'Edit the steps' }]],
+      : [
+          ...(pages > 1 ? [more] : []),
+          // The bar has room for it only on the desktop.
+          ...(hud.mode === 'desktop' ? [] : [['steps:print', 'Print', { aria: 'Print these instructions' }]]),
+          ['steps:edit', 'Edit', { aria: 'Edit the steps' }],
+        ],
     { x, y, w, h, cells } = stripLayout(box, buttons.length, beside(hud, box), edit ? null : 64);
   hud.rr(x, y, w, h, 16, '#172330f5', hud.mode === 'desktop' ? C.line : null);
   buttons.forEach(([id, label, options], k) => {

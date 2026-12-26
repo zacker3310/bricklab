@@ -1,0 +1,351 @@
+// Making the booklet: that the studio goes on under it and is as it was afterwards, however it ends, that the screen shows
+// none of its pictures, and that it goes to print on a press of its own. What the pages say is held to in
+// tests/booklet.test.js.
+import { expect } from './support/studio.js';
+import { test, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
+import { run, stair } from './support/steps.js';
+import { call, listenForTools } from './support/tools.js';
+import { COLOR } from './support/studio.js';
+import { build, piece } from './support/phone.js';
+
+const BOTH = ['webgl', 'webgpu'];
+const ASIDE = [
+  { ids: ['base-left', 'base-right'], note: 'Press down', at: 'base-left' },
+  { ids: ['middle'], sub: 'a' },
+  { ids: ['cap'], sub: 'a', camera: { position: [9, 14, 20], target: [0, 1, 0], projection: 'orthographic' } },
+  { attach: 'a', name: 'Roof' },
+];
+// Counts what is asked of the printer.
+const counted = (page) =>
+  page.addInitScript(() => {
+    if (window.top === window) window.asked = 0;
+    window.print = () => window.top.asked++;
+  });
+const asked = (page) => page.evaluate(() => window.asked);
+// Everything about the scene and the studio that printing must leave alone.
+const everything = (page) =>
+  page.evaluate(async () => {
+    const { model, state, world } = await import('./src/studio/stage.js'),
+      { camera, controls, renderer, scene } = world,
+      canvas = document.querySelector('#world');
+    return JSON.parse(
+      JSON.stringify({
+        size: [canvas.width, canvas.height, renderer.getPixelRatio()],
+        camera: [camera.position, camera.quaternion.toArray(), camera.near, camera.far, camera.aspect, controls.target],
+        flat: world.flat,
+        seen: world.seen,
+        fog: [scene.fog.near, scene.fog.far, scene.background.getHex()],
+        light: [world.lit.name, world.sun.position],
+        hidden: [...world.hiddenSet].sort(),
+        lowered: [...world.lowered],
+        cut: world.cut,
+        spread: world.spread,
+        xray: [world.seeThrough, world.material.opacity],
+        shown: scene.children.map((o) => o.visible),
+        framed: world.framed,
+        slots: [...world.batches].map(([name, mesh]) => [name, mesh.count]).filter(([, n]) => n),
+        steps: state.steps && [state.steps.i, state.steps.list.length, state.steps.edit, state.steps.pick],
+        sel: state.sel,
+        view: { ...state.view },
+        history: [model.past.length, model.future.length, model.revision],
+        doc: model.serialize(),
+      }),
+    );
+  });
+// Has every picture of a page wait until the test lets it through.
+const gate = (page) =>
+  page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js'),
+      { topDown } = world;
+    window.letThrough = 0;
+    window.arrived = 0;
+    world.topDown = async function (...args) {
+      const mine = ++window.arrived;
+      while (window.letThrough < mine) await new Promise((resolve) => setTimeout(resolve, 5));
+      return topDown.apply(this, args);
+    };
+  });
+const letThrough = (page, n) => page.evaluate((n) => (window.letThrough = n), n);
+const arrives = (page, n) => expect.poll(() => page.evaluate(() => window.arrived)).toBe(n);
+const cancel = (page) => progress(page).getByRole('button', { name: 'Cancel' }).click();
+// Until no message is on the screen any more. The report calls one over by the clock, before the screen has let go of it.
+const silent = async (studio) => {
+  const said = () => studio.page.evaluate(async () => (await import('./src/studio/stage.js')).state.toast);
+  await expect.poll(said, { timeout: 15_000 }).toBeFalsy();
+  await studio.settled();
+};
+const skipWithout = async (studio, renderer) =>
+  test.skip(renderer === 'webgpu' && (await studio.diag()).backend !== 'WebGPU', 'This machine has no WebGPU.');
+
+for (const renderer of BOTH)
+  for (const looking of ['as it opens', 'every way of looking'])
+    test(`the screen shows no page and the studio is as it was, ${looking} (${renderer})`, async ({ studio, page }) => {
+      await counted(page);
+      await studio.open({ project: stair(ASIDE), renderer });
+      await skipWithout(studio, renderer);
+      if (looking !== 'as it opens') {
+        for (const key of ['x', 'o']) await studio.press(key);
+        await run(studio, 'Section plane');
+        await studio.click('section:done');
+      }
+      await studio.click('steps:open');
+      await studio.press('ArrowRight');
+      const rest = [700, 100];
+      await page.mouse.move(...rest);
+      await silent(studio);
+      const before = await everything(page),
+        shot = await page.screenshot();
+      await page.evaluate(() => {
+        // Whatever goes to the screen's canvas: on WebGL a drawing or a wiping while no target is bound, on WebGPU its
+        // texture, which has to be asked for in every frame that shows anything.
+        const canvas = document.querySelector('#world'),
+          gl = window.WebGL2RenderingContext.prototype,
+          gpu = window.GPUCanvasContext?.prototype;
+        window.onScreen = 0;
+        window.inFrame = false;
+        for (const call of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) {
+          const real = gl[call];
+          gl[call] = function (...args) {
+            if (!window.inFrame && this.canvas === canvas && this.getParameter(this.DRAW_FRAMEBUFFER_BINDING) === null)
+              window.onScreen++;
+            return real.apply(this, args);
+          };
+        }
+        if (gpu) {
+          const real = gpu.getCurrentTexture;
+          gpu.getCurrentTexture = function (...args) {
+            if (!window.inFrame && this.canvas === canvas) window.onScreen++;
+            return real.apply(this, args);
+          };
+        }
+      });
+      // The studio's own frames, which may come in between, show all of it with its controls.
+      await page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js'),
+          { tick } = world;
+        window.frames = 0;
+        world.tick = function (time) {
+          window.inFrame = true;
+          tick.call(world, time);
+          window.inFrame = false;
+        };
+      });
+      await studio.click('steps:print');
+      const pages = await printedPages(page);
+      expect(pages).toHaveLength(5);
+      expect(await page.evaluate(() => window.onScreen)).toBe(0);
+      expect(await everything(page)).toEqual(before);
+      // The pointer is where the dialog's button was.
+      await page.mouse.move(...rest);
+      await silent(studio);
+      await page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        world.dirty = true;
+      });
+      await studio.frames(3);
+      expect(await everything(page)).toEqual(before);
+      expect((await page.screenshot()).equals(shot), 'the screen after it').toBe(true);
+    });
+
+test('Cancel at every page stops at once, prints nothing and leaves everything as it was', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair(ASIDE) });
+  await studio.click('steps:open');
+  await studio.press('ArrowRight');
+  await studio.settled();
+  await gate(page);
+  const before = await everything(page);
+  let come = 0;
+  for (let at = 0; at < 4; at++) {
+    await letThrough(page, come + at);
+    await studio.click('steps:print');
+    await arrives(page, come + at + 1);
+    expect((await studio.diag()).booklet).toMatchObject({ state: 'drawing', done: at, of: 4 });
+    if (at % 2) await page.keyboard.press('Escape');
+    else await cancel(page);
+    await expect(progress(page)).toHaveCount(0);
+    await letThrough(page, 1000);
+    expect((await studio.diag()).booklet).toBeNull();
+    come += at + 1;
+    await studio.frames(4);
+    // No other page is drawn after it.
+    await arrives(page, come);
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect(await everything(page)).toEqual(before);
+  }
+  // And when it is ready.
+  await studio.click('steps:print');
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeFocused();
+  expect((await studio.diag()).booklet.state).toBe('ready');
+  await cancel(page);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await asked(page)).toBe(0);
+  expect(await everything(page)).toEqual(before);
+});
+
+test('it goes to print on a press of its own, once, and again after that', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  const go = progress(page).getByRole('button', { name: 'Print' });
+  await expect(go).toBeVisible();
+  await expect(progress(page)).toContainText('The booklet is ready');
+  await expect(printFrame(page).locator('section')).toHaveCount(4);
+  expect(await asked(page)).toBe(0);
+  // With the keyboard: the button has the focus.
+  await page.keyboard.press('Enter');
+  expect(await asked(page)).toBe(1);
+  await studio.click('steps:print');
+  await pressPrint(page);
+  expect(await asked(page)).toBe(2);
+  await expect(page.locator('iframe')).toHaveCount(1);
+});
+
+test('two presses at once make one booklet', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await studio.clickInTurn('steps:print', 'steps:print');
+  await expect(progress(page)).toHaveCount(1);
+  await pressPrint(page);
+  await expect(page.locator('iframe')).toHaveCount(1);
+  expect(await asked(page)).toBe(1);
+});
+
+test('the palette prints without Steps, and says when there is nothing to print', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await run(studio, 'Print instructions');
+  expect((await printedPages(page)).map(({ heading }) => heading)).toEqual([
+    'Stair',
+    'Step 1 of 3',
+    'Step 2 of 3',
+    'Step 3 of 3',
+  ]);
+  expect((await studio.diag()).steps).toBeNull();
+  await run(studio, 'New build');
+  await studio.until((d) => d.pieces === 0, 'an empty plate');
+  await run(studio, 'Print instructions');
+  expect(await textSeen(studio)).toContain('There is nothing to build yet');
+  await expect(progress(page)).toHaveCount(0);
+});
+
+for (const [what, change] of [
+  ['an edit by an assistant', (studio) => call(studio, 'edit_brick_build', { remove: ['cap'] })],
+  ['an undo', ({ page }) => page.evaluate(async () => (await import('./src/studio/stage.js')).model.undo())],
+  [
+    'another build',
+    ({ page }) =>
+      page.evaluate(async () => {
+        const { openNew } = await import('./src/studio/builds.js');
+        await openNew({ format: 'bricklab', version: 1, name: 'Other', bricks: [] });
+      }),
+  ],
+])
+  test(`${what} while it is made ends it, and says so`, async ({ studio, page }) => {
+    await counted(page);
+    await listenForTools(page);
+    await studio.open({ project: stair() });
+    await call(studio, 'add_build_bricks', { bricks: [{ part: 'b22', x: 6, y: 0, z: 6, r: 0, color: COLOR.azure }] });
+    await studio.click('steps:open');
+    await gate(page);
+    await studio.click('steps:print');
+    await arrives(page, 1);
+    await change(studio);
+    await expect(progress(page)).toHaveCount(0);
+    await letThrough(page, 1000);
+    await studio.frames(4);
+    expect(await textSeen(studio)).toContain('The build changed. Print again.');
+    await arrives(page, 1);
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect(await asked(page)).toBe(0);
+  });
+
+test('a window that changes its size while it is made keeps the new one', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await gate(page);
+  await studio.click('steps:print');
+  await arrives(page, 1);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await letThrough(page, 1000);
+  await printedPages(page);
+  expect(
+    await page.evaluate(() => [document.querySelector('#world').width, document.querySelector('#world').height]),
+  ).toEqual([900, 700]);
+  const { camera } = await everything(page);
+  expect(camera[4]).toBeCloseTo(9 / 7, 6);
+});
+
+test('the tab may go out of sight while it is made', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await gate(page);
+  // Nothing is drawn on screen from then on, and no frame comes.
+  await studio.click('steps:print');
+  await arrives(page, 1);
+  await page.evaluate(() => {
+    window.realFrame = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await letThrough(page, 1000);
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  await page.evaluate(() => {
+    delete document.hidden;
+    window.requestAnimationFrame = window.realFrame;
+  });
+});
+
+test('a graphics card that goes between two pages ends it with a word', async ({ studio, page }) => {
+  await counted(page);
+  studio.allowErrors(/context|WebGL|GL_/i);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await gate(page);
+  await studio.click('steps:print');
+  await letThrough(page, 1);
+  await arrives(page, 2);
+  await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    world.renderer.backend.gl.getExtension('WEBGL_lose_context').loseContext();
+  });
+  await letThrough(page, 1000);
+  await expect(progress(page)).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  const { state, booklet } = await page.evaluate(async () => {
+    const { state } = await import('./src/studio/stage.js'),
+      { bookletReport } = await import('./src/studio/print.js');
+    return { state: state.toast, booklet: bookletReport() };
+  });
+  expect([state, booklet]).toEqual(['The booklet could not be drawn. Please try again.', null]);
+  expect(await asked(page)).toBe(0);
+});
+
+test('a long booklet is asked about first', async ({ studio, page }) => {
+  await counted(page);
+  const bricks = Array.from({ length: 201 }, (_, i) =>
+    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
+  );
+  await studio.open({
+    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
+  });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  const question = page.locator('dialog.bl-dialog');
+  await expect(question).toContainText('It has 201 steps');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  expect((await studio.diag()).booklet).toBeNull();
+  await studio.click('steps:print');
+  await question.getByRole('button', { name: 'Make it' }).click();
+  await expect(progress(page)).toContainText(/Step \d+ of 201/);
+  await cancel(page);
+  await expect(progress(page)).toHaveCount(0);
+});

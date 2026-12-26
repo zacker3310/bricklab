@@ -441,9 +441,9 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   await openSteps(studio);
   await studio.press('ArrowRight');
   await studio.click('steps:print');
-  expect(await textSeen(studio)).toContain('Opening the print dialog');
 
   const pages = await printedPages(page, points);
+  expect(await textSeen(studio)).toContain('Opening the print dialog');
   await expect.poll(() => printsAsked(page)).toBe(1);
   expect(await printedTitle(page)).toBe('Stair: instructions');
   expect(pages.map(({ heading, summary, parts }) => ({ heading, summary, parts }))).toEqual([

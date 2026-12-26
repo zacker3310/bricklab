@@ -202,7 +202,14 @@ test('each printed step shows the pieces placed so far', async ({ studio, page }
   await studio.click('steps:print');
   const images = page.frameLocator('iframe[title="Printable instructions"]').locator('img');
   await expect(images).toHaveCount(3);
-  const pictures = await images.evaluateAll((all) => all.map((image) => image.src.split(',')[1])),
+  const pictures = await images.evaluateAll((all) =>
+      Promise.all(
+        all.map(async (image) => {
+          const bytes = new Uint8Array(await (await fetch(image.src)).arrayBuffer());
+          return btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ''));
+        }),
+      ),
+    ),
     drawn = [];
   for (const picture of pictures) {
     const seen = await coloursAt(page, picture, points);

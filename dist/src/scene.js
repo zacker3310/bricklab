@@ -1091,7 +1091,7 @@ export class Workshop {
   barWidth() {
     const tall =
         2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.controls.target),
-      wanted = Math.log(tall / innerHeight / BAR) / Math.log(BAR_STEP);
+      wanted = Math.log(tall / (this.sheetHigh ?? innerHeight) / BAR) / Math.log(BAR_STEP);
     if (Math.abs(wanted - this.barStep) > 0.6) this.barStep = Math.max(0, Math.min(BAR_STEPS, Math.round(wanted)));
     return BAR * BAR_STEP ** this.barStep;
   }
@@ -1463,18 +1463,160 @@ export class Workshop {
       }
       this.dirty = dirty || !whole || !workshop;
     }
+    return { width, height, data: await this.topDown(pixels, width, height) };
+  }
+  // What was read of a target, from the top row down and with nothing see-through in it. With `white` it is laid on white.
+  async topDown(pixels, width, height, white = false) {
     const data = new Uint8ClampedArray(width * height * 4),
       read = await pixels,
-      row = width * 4;
+      row = width * 4,
+      gpu = this.backend === 'WebGPU',
+      // WebGPU fills each row up to a multiple of 256 bytes.
+      step = gpu ? Math.ceil(row / 256) * 256 : row;
     // What is read of a card that went meanwhile is black, and no error.
     if (this.lost) throw new Error('The graphics card went while a picture was read.');
     // WebGL reads from the bottom row up.
     for (let y = 0; y < height; y++) {
-      const from = (this.backend === 'WebGPU' ? y : height - 1 - y) * row;
+      const from = (gpu ? y : height - 1 - y) * step;
       data.set(read.subarray(from, from + row), y * row);
     }
+    // A colour that is see-through comes as dark as it is thin.
+    if (white)
+      for (let i = 0; i < data.length; i += 4) {
+        const under = 255 - data[i + 3];
+        if (!under) continue;
+        data[i] += under;
+        data[i + 1] += under;
+        data[i + 2] += under;
+      }
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
-    return { width, height, data };
+    return data;
+  }
+  // A picture for a page of the printed instructions, as { width, height, data, spot } with four bytes to a pixel from the
+  // top left. `view` is where it is seen from, `hidden` and `lowered` are as setHidden() has them, and `frames` as
+  // highlight() has them. A `clear` one has the pieces alone on white, in the light of a new studio. Pieces that are in hand,
+  // dragged, cut or pulled apart are where the document has them, X-ray is off, and nothing else that is laid over the
+  // build is in it. `spot` is where the top of the piece `at` is, as parts of the width and height, or null out of the picture.
+  //
+  // As picture() does, this draws into a target of its own and has put everything back when it returns, but for the pixels
+  // that are waited for. So the screen shows none of it, and whatever happens between two pages finds the studio as it was.
+  async page({ view, size: [width, height], hidden, lowered, frames = [], clear = false, at = null, now = false }) {
+    if (this.lost) throw new Error('The graphics card is gone');
+    const { renderer: r, camera, controls, scene, lit, seeThrough, dirty } = this,
+      { background, fog } = scene,
+      { near, far, aspect } = camera,
+      { flat, hidden: inHand, hiddenSet, lowered: low, overrides, cut, spread, seen } = this,
+      was = { flat, hidden: inHand, hiddenSet, lowered: low, overrides, cut, spread, seen },
+      { framed, framedKey, frameMeshes, barDrawn, barStep } = this,
+      wasFramed = { framed, framedKey, frameMeshes, barDrawn, barStep },
+      fogged = { near: fog.near, far: fog.far },
+      place = [camera.position.clone(), camera.quaternion.clone(), controls.target.clone()],
+      relit = clear && lit !== LIGHTS.workshop,
+      over = this.laidOver();
+    if (this.sheet?.width !== width || this.sheet.height !== height) {
+      this.sheet?.dispose();
+      this.sheet = new T.RenderTarget(width, height, { depthBuffer: false });
+    }
+    // Where X-ray goes off and on again the scene has itself drawn: see xray() and sync(). Nobody looks at that.
+    this.scrap ??= new T.RenderTarget(8, 8, { depthBuffer: false });
+    if (clear) over.push(...[this.ground, this.base, this.studs, this.grid].filter((o) => o.visible));
+    let pixels,
+      spot = null;
+    this.drawInto(this.scrap);
+    this.frameMeshes = [];
+    try {
+      if (seeThrough) this.xray(false);
+      Object.assign(this, { hidden: null, hiddenSet: hidden, lowered, overrides: new Map(), cut: null, spread: 0 });
+      this.sync();
+      if (relit) this.light(LIGHTS.workshop);
+      for (const o of over) o.visible = false;
+      camera.position.set(...view.position);
+      controls.target.set(...view.target);
+      camera.lookAt(controls.target);
+      camera.aspect = width / height;
+      // As far as look() would see from there.
+      const usual = this.usual ?? 1;
+      this.seen =
+        camera.position.distanceTo(controls.target) > spaceRig(usual * DEFAULT_PLATE).furthest * 1.001
+          ? this.awayInHomes()
+          : usual;
+      const rig = spaceRig(this.seen * DEFAULT_PLATE);
+      Object.assign(camera, { near: rig.near, far: rig.far });
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      this.flat = view.projection === 'orthographic';
+      // Out of reach and not away: without it every material would be another one.
+      Object.assign(fog, clear ? { near: 1e6, far: 2e6 } : { near: rig.fog[0], far: rig.fog[1] });
+      if (clear) scene.background = null;
+      this.sheetHigh = height;
+      this.framed = frames;
+      this.layFrames();
+      const piece = at && this.model.piece(at);
+      if (piece) {
+        const q = this.boxDrawn(piece),
+          v = new T.Vector3((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2).project(this.eye);
+        if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) spot = [(v.x + 1) / 2, (1 - v.y) / 2];
+      }
+      // In a frame of its own, with the sun's map drawn for it: that has the plate's shadow, or another page's pieces.
+      this.recast();
+      this.anotherFrame();
+      this.drawInto(this.sheet);
+      this.drawBuild();
+      pixels =
+        this.backend === 'WebGPU'
+          ? r.readRenderTargetPixelsAsync(this.sheet, 0, 0, width, height)
+          : now
+            ? this.readNow(this.sheet)
+            : this.readSoon(this.sheet);
+    } finally {
+      this.drawInto(this.scrap);
+      this.anotherFrame();
+      for (const mesh of this.frameMeshes) this.letGo(mesh);
+      Object.assign(this, was, wasFramed, { sheetHigh: null });
+      for (const o of over) o.visible = true;
+      scene.background = background;
+      Object.assign(fog, fogged);
+      camera.position.copy(place[0]);
+      camera.quaternion.copy(place[1]);
+      controls.target.copy(place[2]);
+      Object.assign(camera, { near, far, aspect });
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (relit) this.light(lit);
+      this.sync();
+      if (seeThrough) this.xray(true);
+      this.recast();
+      this.drawInto(null);
+      // The screen still shows what it did.
+      this.dirty = dirty;
+    }
+    return { width, height, data: await this.topDown(pixels, width, height, clear), spot };
+  }
+  // Has what is drawn next go into a target, or to the screen again. The renderer keeps the last one as the target of every
+  // later drawing, whatever is set as its output, so that is let go of too.
+  drawInto(target) {
+    this.renderer.setRenderTarget(null);
+    this.renderer.setOutputRenderTarget(target);
+  }
+  // Gives back what the pages were drawn on, which is more memory than the screen has.
+  endPages() {
+    this.sheet?.dispose();
+    this.sheet = null;
+  }
+  // Reads a target on WebGL without holding the page up, unless that goes out of sight meanwhile: see readNow().
+  async readSoon(target) {
+    const seen = new AbortController(),
+      gone = new Promise((resolve) =>
+        document.addEventListener('visibilitychange', resolve, { once: true, signal: seen.signal }),
+      ).then(() => this.readNow(target));
+    try {
+      return await Promise.race([
+        this.renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height),
+        gone,
+      ]);
+    } finally {
+      seen.abort();
+    }
   }
   // Reads a target on WebGL and waits for the card. The renderer looks in the frames after this one whether the card is
   // done, and a page that is out of sight gets no frames.

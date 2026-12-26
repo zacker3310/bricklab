@@ -149,6 +149,60 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
     inputs[0]?.input.select?.();
   });
 }
+// A dialog over work that takes a while: a bar, a line of words, the last picture and Cancel. Its `signal` is aborted when
+// it goes, by Cancel, Esc or close(). say() tells how far the work is, and ready() puts a yellow button in it for what is
+// done with the result. That is called straight from the press, as the browser asks of printing.
+export function askProgress(title, about) {
+  const over = new AbortController(),
+    heading = el('h2', { textContent: title }),
+    // Only the beginning and the end are read out, not every step of the way.
+    news = el('p', { role: 'status', textContent: about }),
+    bar = el('progress', { max: 1, value: 0 }),
+    count = el('p'),
+    picture = el('img', { alt: '', hidden: true }),
+    cancel = el('button', { type: 'button', textContent: 'Cancel' }),
+    actions = el('div', { className: 'bl-actions' }, cancel),
+    dialog = el('dialog', { className: 'bl-dialog bl-progress' }, heading, news, picture, bar, count, actions);
+  dialog.setAttribute('aria-label', title);
+  bar.setAttribute('aria-label', title);
+  // The browser tells of a closed dialog a moment later, and what goes on under it is to stop now.
+  const close = () => {
+    over.abort();
+    dialog.close();
+  };
+  cancel.addEventListener('click', close);
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    over.abort();
+  });
+  // The key that opened this may still be down, and would press Cancel as it repeats.
+  dialog.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.repeat && e.key === 'Enter') e.preventDefault();
+  });
+  document.body.append(dialog);
+  dropOpeningTap(dialog);
+  dialog.showModal();
+  return {
+    signal: over.signal,
+    say(done, of, words, src) {
+      Object.assign(bar, { max: of, value: done });
+      count.textContent = words;
+      if (src) Object.assign(picture, { src, hidden: false });
+    },
+    ready(says, label, act) {
+      const go = el('button', { type: 'button', className: 'bl-primary', textContent: label });
+      go.addEventListener('click', act);
+      heading.textContent = says;
+      dialog.setAttribute('aria-label', says);
+      news.textContent = '';
+      bar.hidden = true;
+      actions.append(go);
+      go.focus();
+    },
+    close,
+  };
+}
 // The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}.
 export function matches(commands, query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

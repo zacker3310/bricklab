@@ -67,6 +67,7 @@ export function defineCommands() {
     ['parts', 'Parts list', '', 'bom bill of materials count'],
     ['parts:csv', 'Download parts list as CSV', '', 'bom export'],
     ['steps:open', 'Step through instructions', '', 'build order assembly playback'],
+    ['steps:print', 'Print instructions', '', 'booklet paper pdf'],
     ['steps:edit', 'Edit instruction steps', 'E', 'order'],
     ['steps:shift:-1', 'Move this step or what is picked earlier', '['],
     ['steps:shift:1', 'Move this step or what is picked later', ']'],

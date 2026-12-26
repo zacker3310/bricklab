@@ -10,6 +10,7 @@ import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { followSteps } from './steps-view.js';
+import { endBooklet } from './print.js';
 import { followExploded, followSection } from './inside.js';
 import { resetView } from './view-actions.js';
 import { ignoreId } from './aim.js';
@@ -35,6 +36,7 @@ export function watchModel() {
       forgetEdits();
       resetView();
     }
+    endBooklet();
     if (state.drag) endDrag(false);
     closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
