@@ -17,6 +17,8 @@ import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
 import { updatePreview } from './build-tool.js';
 import { forgetEdits } from './edit-actions.js';
+import { closeFix } from './fixes.js';
+import { followSymmetry, spotFor } from './commit.js';
 
 let saveTimer;
 export function saveOnChange() {
@@ -34,6 +36,7 @@ export function watchModel() {
       resetView();
     }
     if (state.drag) endDrag(false);
+    closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
     if (model.fallen)
       toast(
@@ -42,7 +45,7 @@ export function watchModel() {
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
     if (state.aim) {
-      state.aim.ok = !model.valid(state.aim, ignoreId());
+      state.aim.ok = !spotFor(state.aim, ignoreId()).why;
       if (state.aim.asked) Object.assign(state.aim, spotsFor(state.aim.asked, state.aim));
     }
     followSteps(left);
@@ -52,7 +55,7 @@ export function watchModel() {
     followPivot();
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
-    followSection();
+    followSymmetry(followSection());
     followExploded();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.

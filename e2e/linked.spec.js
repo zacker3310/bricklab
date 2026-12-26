@@ -206,7 +206,7 @@ test('a copy cannot be the source of another pattern, and nothing selected asks 
     });
   await studio.open({ project });
   await studio.press('w');
-  await run(studio, 'symmetry', 'Linked mirror image…');
+  await run(studio, 'reflection', 'Linked mirror image…');
   await expect(form(page)).toHaveCount(0);
   expect(await textSeen(studio)).toContain('Select some pieces with the Move tool first');
   await studio.press('ControlOrMeta+a');

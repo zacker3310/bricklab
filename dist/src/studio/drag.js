@@ -5,7 +5,8 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
 import { middlesOnScreen } from './lasso.js';
-import { plural } from './transform.js';
+import { commit as make, sides, toCopy } from './commit.js';
+import { plural, turnError } from './transform.js';
 import { clickWorld } from './build-tool.js';
 import { closeViewPanel } from './view-actions.js';
 
@@ -32,6 +33,8 @@ export function startDrag(handle, e) {
   state.drag = {
     handle,
     list,
+    // What is turned: with symmetry on and both halves selected, the half that was picked first.
+    turning: handle === 'ring' ? toCopy(list) : list,
     o,
     from: dragPoint(handle, world.rayAt(e.clientX, e.clientY), o),
     patches: null,
@@ -60,6 +63,7 @@ export function bindDragKeys() {
 // frame into one that ends where the last did, so the way there counts as well.
 const slidAway = (e, at) =>
   [e, ...(e.getCoalescedEvents?.() ?? [])].some((p) => Math.hypot(p.clientX - at.x, p.clientY - at.y) > 6);
+const whyNot = (d, err) => (d.handle === 'ring' ? turnError(err, d.turning) : err);
 export function moveDrag(e) {
   const d = state.drag;
   // A finger never lands and lifts on one spot, so nothing moves until it has slid away from where it went down.
@@ -85,12 +89,12 @@ export function moveDrag(e) {
     turns = (turns + 4) % 4;
     key = String(turns);
     if (turns) {
-      let list = d.list;
+      let list = d.turning;
       for (let i = 0; i < turns; i++) {
         const step = rotated(list, state.pivot);
         list = list.map((b, j) => ({ ...b, ...step[j].patch }));
       }
-      patches = list.map((b, i) => ({ id: b.id, patch: turnedTo(d.list[i], b) }));
+      patches = list.map((b, i) => ({ id: b.id, patch: turnedTo(d.turning[i], b) }));
       note = `Turn ${turns * 90}°`;
     }
   } else {
@@ -106,14 +110,16 @@ export function moveDrag(e) {
   if (key === d.key) return;
   d.key = key;
   d.patches = patches;
-  const err = patches && model.check({ update: patches });
+  const both = patches && sides({ update: patches }),
+    err = both && whyNot(d, both.error ?? model.check(both.ops)),
+    // What the other side of the plane does is drawn as well.
+    patched = new Map((both?.ops?.update ?? patches ?? []).map((p) => [p.id, p.patch]));
   d.note = err ? `${note}: ${err}` : note;
   world.outlineWarn = !!err;
-  world.setOverrides(new Map((patches || []).map((p) => [p.id, p.patch])));
+  world.setOverrides(patched);
   world.select(state.sel, !!err);
   // Turned about a pivot the pieces go round the handles, and otherwise they take the handles along.
-  const patched = new Map((patches || []).map((p) => [p.id, p.patch])),
-    shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
+  const shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
   world.gizmo(gizmoPoint(shown, d.handle === 'ring' ? state.pivot : pivotMoved(d.list, shown)));
   hud.dirty = true;
 }
@@ -126,11 +132,11 @@ export function endDrag(commit) {
   session.start = null;
   const { revision } = model;
   if (commit && d.patches) {
-    const err = model.batch(
+    const err = make(
       { update: d.patches },
-      d.handle === 'ring' ? `Turn ${plural(d.list.length)}` : `Move ${plural(d.list.length)}`,
+      d.handle === 'ring' ? `Turn ${plural(d.turning.length)}` : `Move ${plural(d.list.length)}`,
     );
-    if (err) toast(err);
+    if (err) toast(whyNot(d, err));
     else clickSound();
   }
   // An edit has already redrawn the build. Without one the pieces go back here.

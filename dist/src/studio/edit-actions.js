@@ -23,6 +23,8 @@ import { used } from './catalog-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
 import { edit, lockPieces, need, plural, withFallen } from './transform.js';
+import { trial } from './commit.js';
+import { forgetSymmetry } from './symmetry.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 import { focusOn } from './keyboard.js';
@@ -143,7 +145,7 @@ function giveFinish(name) {
   if (!n) toast(`${list.length === 1 ? 'That is' : 'They are'} ${word} already`);
   else if (held && list.length > 1) toast(stuck(held));
   else if (edit({ update }, `Change the finish of ${what}`))
-    toast(`${what} ${n === 1 ? 'is' : 'are'} ${word} now`, 'undo');
+    toast(withFallen(`${what} ${n === 1 ? 'is' : 'are'} ${word} now`), 'undo');
 }
 // Gives the part or the colour in hand to everything selected, as one step, or to nothing.
 function replaceWith(what) {
@@ -155,7 +157,7 @@ function replaceWith(what) {
     left = list.length - update.length;
   if (!update.length) toast(paint ? 'Nothing to paint' : 'Nothing to replace');
   else if (held && list.length > 1) toast(stuck(held));
-  else if (!paint && list.length > 1 && model.check({ update }) === unheld(model.plate))
+  else if (!paint && list.length > 1 && trial({ update }) === unheld(model.plate))
     toast('They would not reach each other. Turn gravity off first.');
   else if (edit({ update }, `${paint ? 'Paint' : 'Replace'} ${plural(update.length)}`)) {
     used(paint ? { colour: state.color } : { part: state.part });
@@ -255,6 +257,7 @@ export function forgetEdits() {
   state.pivot = null;
   state.replacing = false;
   state.history = null;
+  forgetSymmetry();
   if (armed(state.sticky)) stopSticky();
 }
 

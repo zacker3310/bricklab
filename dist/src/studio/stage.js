@@ -53,6 +53,8 @@ export function makeState() {
     tree: { open: new Set(), at: 0 },
     // The point that turns go about, as { x, z } in studs, or null for the middle of what is selected.
     pivot: null,
+    // The plane of live symmetry, as { axis: 'x' | 'z', at } in studs, or null while it is off: see symmetry.js.
+    sym: null,
     // The loop being drawn with the lasso: see lasso.js.
     lasso: null,
     // Whether the edit tools stand in place of the Move bar on a touch screen.
@@ -85,6 +87,8 @@ export function makeState() {
       buffer: [0, 0],
     },
     findings: [],
+    // The fix that is shown on the build and not made yet, or null: see fixes.js.
+    fix: null,
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
     page: 0,

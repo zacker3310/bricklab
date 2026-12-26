@@ -7,6 +7,7 @@ import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { displayName } from '../shelf.js';
+import { symmetryTool } from './symmetry.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines, pictureScale } from './primitives.js';
 
@@ -308,7 +309,7 @@ export function lassoLine(hud) {
     dot({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n }, '#c9d3da', 4);
 }
 export function editRow(hud) {
-  const tools = [...editTools(hud.s), pickTool(hud.s)],
+  const tools = [...editTools(hud.s), pickTool(hud.s), symmetryTool(hud.s, 'Symmetry')],
     bw = 60,
     w = tools.length * (bw + 4) + 20,
     x = hud.w - 72 - w;
@@ -334,6 +335,7 @@ export function editBar(hud) {
     tools = [
       ...editTools(s),
       ...selectionTools(s),
+      symmetryTool(s, 'Sym'),
       ...linkTools(['Around', 'Mirror']),
       groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
       ['edit:more', 'Back', { aria: 'Close the edit tools' }],

@@ -1638,7 +1638,8 @@ export function versionFor(bricks, held = false, plate = DEFAULT_PLATE, features
   if (plate !== DEFAULT_PLATE) return PLATE_VERSION;
   return since || (held ? 2 : 1);
 }
-function describe(b, patch) {
+// What a change to one piece is called.
+export function describe(b, patch) {
   const name = fullName(part(b.part)),
     differs = (k) => k in patch && patch[k] !== b[k];
   if (differs('color')) return `Paint ${name}`;

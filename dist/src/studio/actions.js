@@ -25,7 +25,10 @@ import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
+import { symmetryAction } from './symmetry.js';
+import { leftOut } from './commit.js';
 import { closeHistory, historyAction } from './history-bar.js';
+import { cancelFix, closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
@@ -54,8 +57,16 @@ const onSelection = (id) =>
 // What edits the build, chooses pieces of it or takes up something to build with. None of that is done in the exploded
 // view, so it is left first.
 const WORK =
-  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:show|plate:|param:|pattern:|gravity$|half$)/;
+  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
+// What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
+const BESIDE_FIX =
+  /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
+  if (state.fix && !BESIDE_FIX.test(id)) {
+    // These two only open over the build, so it goes back to how it was seen.
+    if (id === 'palette' || id === 'help') cancelFix();
+    else closeFix();
+  }
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
@@ -81,6 +92,7 @@ export function action(id, { keep = false, add = false } = {}) {
     openColours(!!state.wheel);
   } else if (libraryAction(id));
   else if (historyAction(id));
+  else if (symmetryAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
@@ -110,6 +122,7 @@ export function action(id, { keep = false, add = false } = {}) {
     closeWheel();
     world.preview(null);
   } else if (id.startsWith('check:show:')) showPieces(state.findings[+id.slice(11)].ids);
+  else if (fixAction(id, showPieces));
   else if (id === 'plate') openPlates();
   else if (id === 'plate:show') showPieces(model.misfits(state.plateAsked));
   else if (id.startsWith('plate:')) choosePlate(+id.slice(6));
@@ -225,7 +238,12 @@ export function action(id, { keep = false, add = false } = {}) {
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
     pictureBefore(id);
-    if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
+    if (model[id]())
+      toast(
+        leftOut()
+          ? `${id === 'undo' ? 'Undone' : 'Redone'}. ${leftOut()}`
+          : `${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`,
+      );
     else if (hidden) world.sync();
     carry(null);
   } else if (id === 'home') {
@@ -255,13 +273,15 @@ export function action(id, { keep = false, add = false } = {}) {
     model.setGravity(!model.gravity);
     carry(null);
     toast(
-      !model.gravity
-        ? 'Gravity off. Pieces stay where you put them.'
-        : model.fallen === 1
-          ? 'Gravity on. 1 piece fell. Undo to bring it back.'
-          : model.fallen
-            ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
-            : 'Gravity on',
+      leftOut()
+        ? `Gravity ${model.gravity ? 'on' : 'off'}. ${leftOut()}`
+        : !model.gravity
+          ? 'Gravity off. Pieces stay where you put them.'
+          : model.fallen === 1
+            ? 'Gravity on. 1 piece fell. Undo to bring it back.'
+            : model.fallen
+              ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
+              : 'Gravity on',
     );
   } else if (id === 'kept:download') download(new Blob([keptText()], { type: 'text/plain' }), 'bricklab-kept.txt');
   else if (id === 'download') {

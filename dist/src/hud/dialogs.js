@@ -1,6 +1,7 @@
 // The dialogs: one frame and what each kind of dialog holds, and the Settings layout, which is measured first so the
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
+import { repairable } from '../repair.js';
 import { groundName, part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
@@ -66,20 +67,24 @@ export function settingsLayout(mw) {
 }
 // What Check says about each finding, set for a finger: the heading beside Show, and under the two of them why it matters
 // and what to do about it. A card is as high as the longest finding needs, so every page holds the same number of them.
+// Where one has a Fix, that stands beside Show, or on a narrow phone the two of them under the words.
 function findingCards(hud, mw) {
-  const cards = hud.s.findings.map((item) => {
+  const fixes = hud.s.findings.some(repairable),
+    below = fixes && mw < 500,
+    taken = below ? 86 : fixes ? 254 : 170,
+    cards = hud.s.findings.map((item) => {
       const why = hud.lines(item.why, mw - 86, 12);
       // A reason can quote a long expression. Three lines of it are enough to know it by.
       if (why.length > 3) why.splice(2, Infinity, why[2] + '…');
       return {
-        head: hud.lines(`${item.message}${item.estimate ? ' (estimate)' : ''}`, mw - 170, 15, 650),
+        head: hud.lines(`${item.message}${item.estimate ? ' (estimate)' : ''}`, mw - taken, 15, 650),
         why,
         fix: hud.lines(item.fix, mw - 86, 12),
       };
     }),
-    beside = Math.max(44, ...cards.map(({ head }) => head.length * 19)),
+    beside = Math.max(below ? 24 : 44, ...cards.map(({ head }) => head.length * 19)),
     under = Math.max(0, ...cards.map(({ why, fix }) => (why.length + fix.length) * 16));
-  return { cards, beside, height: 6 + beside + under + 10 };
+  return { cards, beside, below, height: 6 + beside + under + 10 + (below ? 50 : 0) };
 }
 export function modal(type) {
   const w = this.w,
@@ -87,11 +92,12 @@ export function modal(type) {
     s = this.s,
     touch = this.mode !== 'desktop';
   const mw = Math.min(w - 24, 620),
-    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room.
+    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room between the
+    // island and the home indicator: it stands in the middle of the screen, so the greater of the two counts twice.
     found = type === 'check' && touch ? findingCards(this, mw) : null,
     tall = found ? Math.max(576, 126 + Math.min(4, found.cards.length) * (found.height + 8)) : touch ? 576 : 560,
     mh = Math.min(
-      h - 32,
+      h - (found ? Math.max(32, 2 * this.safe.t, 2 * this.safe.b) : 32),
       type === 'help'
         ? 580
         : type === 'settings'
@@ -161,7 +167,7 @@ export function modal(type) {
   if (type === 'check') {
     const f = s.findings,
       high = found ? found.height : 80,
-      per = Math.floor((mh - (found ? 126 : 140)) / (high + 8)),
+      per = Math.max(1, Math.floor((mh - (found ? 126 : 140)) / (high + 8))),
       pages = Math.max(1, Math.ceil(f.length / per)),
       page = Math.min(s.page, pages - 1);
     if (!f.length)
@@ -202,10 +208,19 @@ export function modal(type) {
           this.text(item.why, x + 54, yy + 40, this.fit(item.why, mw - 186, 12, 400), C.muted);
           this.text(item.fix, x + 54, yy + 60, this.fit(item.fix, mw - 186, 12, 400), C.muted);
         }
-        this.button('check:show:' + index, 'Show', x + mw - 108, yy + (touch ? 6 : 20), 76, touch ? 44 : 40, {
+        const mend = repairable(item),
+          right = x + mw - 108,
+          // On the desktop Fix stands under Show, which leaves the words their room.
+          [top, bh] = found ? [found.below ? high - 52 : 6, 44] : mend ? [6, 32] : [20, 40];
+        this.button('check:show:' + index, 'Show', right, yy + top, 76, bh, {
           small: true,
           aria: `Show ${item.message}`,
         });
+        if (mend)
+          this.button('check:fix:' + index, 'Fix', found ? right - 84 : right, yy + (found ? top : 42), 76, bh, {
+            small: true,
+            aria: `Show a fix for ${item.message}`,
+          });
       });
       if (pages > 1) this.pager(x, y, mw, mh, page, pages);
     }
