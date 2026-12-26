@@ -281,6 +281,30 @@ test('Cancel and Esc give back what was hidden, the section plane, the tool and 
   expect(d.tool).toBe('build');
 });
 
+test('the palette and Help over a fix give back what it took, as Cancel does', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  await studio.clickWorld(1, 3, 1);
+  await studio.click('xf:isolate');
+  const looks = (d) => [d.tool, d.sel, d.visOff, d.hiddenByHand],
+    before = looks(await studio.until((d) => d.visOff === 2, 'the floating ones to be hidden'));
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.press('h');
+  let d = await studio.until((now) => !now.fix, 'Help to let go');
+  expect(d.modal).toBe('help');
+  expect(looks(d)).toEqual(before);
+  await studio.press('Escape');
+  // Asked for twice, it is still the view before the first that comes back.
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix again');
+  await studio.press('Escape');
+  d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(looks(d)).toEqual(before);
+});
+
 test('Cancel goes back to the step that was shown', async ({ studio }) => {
   await studio.open({ project: FLOATING });
   await studio.click('steps:open');

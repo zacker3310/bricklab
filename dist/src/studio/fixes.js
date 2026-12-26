@@ -29,7 +29,7 @@ export function fixAction(id, show) {
       else toast(`No safe fix found. ${finding.fix}`);
     }
   } else if (id === 'fix:apply') apply();
-  else if (id === 'fix:cancel') cancel();
+  else if (id === 'fix:cancel') cancelFix();
   else return false;
   return true;
 }
@@ -98,7 +98,7 @@ export function closeFix() {
   updatePreview();
 }
 // Let go of by who asked for it, a fix gives back what it took to show it. The camera stays: it may have been moved since.
-function cancel() {
+export function cancelFix() {
   if (!state.fix) return;
   const { view, ...was } = state.fix.was;
   Object.assign(state, was);
@@ -118,7 +118,7 @@ export function fixKey(key, repeat) {
   if (!state.fix) return false;
   if (key === 'enter') {
     if (!repeat) apply();
-  } else if (key === 'escape') cancel();
+  } else if (key === 'escape') cancelFix();
   else if (['f', 't', 'o', 'x', 'h'].includes(key)) return false;
   return true;
 }
