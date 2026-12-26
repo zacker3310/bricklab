@@ -81,3 +81,7 @@ failed first:
 
 Known and left: LDraw drops a piece that a fall left pressed on studs, and says so in the report (older, with side studs).
 At 3,990 pieces that all stand half a stud off, Check takes 101 ms on a busy Mac, against 33 without halves.
+
+After that the mistakes the reviewer had planted and no test had seen got tests, most of them along z. All are seen now but five,
+which change nothing a user could see: the cells that cover a piece have the same middle as its exact box (3,648 cases, no
+difference), and in `standing` and in Tab a later step gives the same answer. No fault was found in the studio on the way.
