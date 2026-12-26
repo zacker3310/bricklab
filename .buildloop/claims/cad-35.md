@@ -37,4 +37,5 @@ Tests are in `tests/offsets.test.js` where no file is named.
   stands"; `e2e/files.spec.js` with the two new fixtures.
 - Assistants can add, move and take back a half, and get the reason: "an assistant adds, moves and takes back a half, ...".
 - Links, LDraw and glTF carry it: "a link carries halves in few characters, ...", "LDraw: a half is ten units, written and read
-  exactly, for every part it knows at every turn", "glTF: a piece stands half a stud on"; `tests/share.test.js`, form 3.
+  exactly, for every part it knows at every turn", "LDraw: a piece that fell half a stud off onto the plate comes back where it lies, alone
+  or not", "glTF: a piece stands half a stud on"; `tests/share.test.js`, form 3.

@@ -5,6 +5,7 @@ import {
   HALF,
   LIMIT,
   Model,
+  OFF_STUDS,
   PLATES,
   bounds,
   cell,
@@ -28,7 +29,8 @@ import { buildSteps } from './steps.js';
 // coordinates, in LDraw units, and `q` is the quarter turns the library part is turned from ours.
 // Where the library has two moulds of one shape, one is taken: the grooved tile (t11, t12, t22), the round tile with a
 // round stud underneath (tr22), the round brick with a hollow stud (r11) and without reinforcement (r22), the round plate
-// with the full axle hole (rp22), the cone without a stop (c11) and the jumper with a stud underneath (j12). The other mould is not read as that part.
+// with the full axle hole (rp22), the cone without a stop (c11) and the jumper with a stud underneath (j12). The other
+// mould is not read as that part.
 export const LDRAW_PARTS = [
   { part: 'b11', file: '3005.dat', q: 0, cx: 0, cz: 0, old: ['30071.dat', '35382.dat'] },
   { part: 'b12', file: '3004.dat', q: 0, cx: 0, cz: 0, old: ['93792.dat'] },
@@ -378,7 +380,9 @@ export const oneLine = (s) =>
     .replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\s]+/gu, ' ')
     .trim();
 // The line of our own that says what plate a build stands on, 0 for none.
-const PLATE_LINE = '!BRICKLAB PLATE';
+const PLATE_LINE = '!BRICKLAB PLATE',
+  // Said of a build with a piece that lies on the plate half a stud off, where nothing can be put but a fall can leave one.
+  HALVES_LINE = '!BRICKLAB HALVES ON PLATE';
 // Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
 function title(name) {
@@ -418,6 +422,7 @@ export function exportLdraw(doc, { name } = {}) {
   // Other programs pass over a command they do not know. This studio puts the build back on its own plate, and by it knows
   // which of the pieces are half a stud off, so a build with one always has the line.
   if (plate !== undefined || bricks.some(isHalf)) lines.push(`0 ${PLATE_LINE} ${plate ?? DEFAULT_PLATE}`);
+  if (plate !== 0 && bricks.some((b) => b.y === 0 && isHalf(b))) lines.push(`0 ${HALVES_LINE}`);
   let written = 0;
   for (const step of buildSteps(bricks)) {
     const before = written;
@@ -539,6 +544,7 @@ function readBlocks(lines) {
       at.title ??= readTitle(rest);
       const own = rest.startsWith(PLATE_LINE) ? Number(rest.slice(PLATE_LINE.length).trim() || NaN) : NaN;
       if (PLATES.includes(own)) at.plate ??= own;
+      if (rest === HALVES_LINE) at.halves = true;
       if (command?.endsWith('ldraw_org')) at.kind = tail.trim().toLowerCase();
       if (command === '!colour') {
         const code = tail.match(/\s\S+\s+code\s+(\d+)(?!\S)/i)?.[1],
@@ -657,14 +663,14 @@ function latticeOf(placed) {
 // That lattice may be the one of the pieces half a stud off, where they are many. On a plate the lowest ones cannot be, so
 // of the four lattices half a stud apart this is the one that has the most of those on whole studs; the first one, where
 // no other has more. A build that this studio wrote says so by its plate line, and its whole studs are ours, unless it
-// then had nothing but halves standing on that plate: somebody moved it.
-function wholeStuds(placed, offset, plate) {
+// then had nothing but halves standing on that plate and does not say so (`halves`): somebody moved it.
+function wholeStuds(placed, offset, { plate, halves }) {
   const on = placed.filter((p) => onLattice(p.corner, offset, HALVES)),
     foot = on.reduce((low, p) => Math.min(low, p.corner[1]), Infinity),
     lowest = on.filter((p) => p.corner[1] - foot <= NEAR),
     ours = [0, 0, 0];
   if (plate !== undefined && onLattice(offset, ours, HALVES))
-    if (!plate || Math.abs(foot) > NEAR || lowest.some((p) => onLattice(p.corner, ours))) return ours;
+    if (!plate || halves || Math.abs(foot) > NEAR || lowest.some((p) => onLattice(p.corner, ours))) return ours;
   const wrapped = (v, by) => (v + by > 10 ? v + by - 20 : v + by);
   let best = offset,
     most = -1;
@@ -861,7 +867,7 @@ export function importLdraw(text, { name } = {}) {
     },
   });
   if (!used) return nothing('Its sub-models repeat to more than 200,000 lines');
-  const offset = placed.length ? wholeStuds(placed, latticeOf(placed), blocks.model.plate) : null,
+  const offset = placed.length ? wholeStuds(placed, latticeOf(placed), blocks.model) : null,
     on = placed.filter((p) => {
       const fits = onLattice(p.corner, offset, HALVES);
       if (!fits) {
@@ -912,7 +918,8 @@ export function importLdraw(text, { name } = {}) {
       off = { ...(p.half[0] && { dx: HALF }), ...(p.half[2] && { dz: HALF }) },
       b = { id: `ldraw-${bricks.length + 1}`, part: p.part, x, y, z, r: p.r, color, ...off },
       reason = shop.refusal(b);
-    if (reason) {
+    // A piece that this studio says lies between the studs may, as in a file of its own.
+    if (reason && !(reason === OFF_STUDS && blocks.model.halves)) {
       refuse(reason, p.ref);
       continue;
     }

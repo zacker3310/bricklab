@@ -591,6 +591,22 @@ test('LDraw: a piece half a stud off on the plate is refused with the reason, an
   );
   assert.deepEqual(read(...base).report.refused, []);
 });
+test('LDraw: a piece that fell half a stud off onto the plate comes back where it lies, alone or not', () => {
+  for (const beside of [[], [at('b11', 5, 0, 5, {}, 0, 'beside')]]) {
+    const m = opened([...beside, at('j12', 0, 0, 0, {}, 0, 'j'), at('b11', 0, 1, 0, X, 0, 'b')], { gravity: true });
+    assert.ok(!m.remove('j'));
+    assert.deepEqual(place(m.piece('b')), '0,0,0,0,10,0');
+    const { doc: read, report } = importLdraw(exportLdraw(m.serialize()).text);
+    assert.deepEqual(report.refused, []);
+    assert.deepEqual(read.bricks.map(place).sort(), m.bricks.map(place).sort());
+    validateProject(read);
+  }
+  // Only a build that has such a piece says so.
+  const said = (bricks, more) => /!BRICKLAB HALVES/.test(exportLdraw(doc(bricks, 5, more)).text);
+  assert.ok(said([at('b11', 0, 0, 0, X)]));
+  assert.ok(!said([at('b11', 0, 0, 0, X)], { plate: 0 }));
+  assert.ok(!said([POST, CAP]));
+});
 test('LDraw: most of a build may be half a stud off, and it still comes back in place', () => {
   const foot = at('t22', 4, 0, 4, {}, 0, 'foot'),
     many = Array.from({ length: 6 }, (_, i) => at('t22', 4, 1 + i, 4, XZ, 0, `p${i}`)),
