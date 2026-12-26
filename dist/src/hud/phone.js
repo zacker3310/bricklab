@@ -5,7 +5,7 @@ import { COLORS, groundName, part, fullName } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
-import { solid, room, clearSpot } from './primitives.js';
+import { solid, room, clearSpot, small } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { historyShown } from './history.js';
@@ -124,9 +124,9 @@ export function pieceChip(x, y, w, h, square) {
     id = 'sheet:toggle',
     colour = colourName(s.color, s.finish);
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
-  if (square) this.piece(p, x + w / 2, y + 14, Math.min(9, 22 / (p.w + p.d)), s.color);
+  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color);
   else {
-    this.piece(p, x + 30, y + 16, Math.min(10, 26 / (p.w + p.d)), s.color);
+    this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color);
     const name = fullName(p);
     this.text(name, x + 60, y + 21, this.fit(name, w - 68, 14, 700), C.text, 700);
     this.text(colour, x + 60, y + 39, this.fit(colour, w - 68, 12, 400), C.muted);

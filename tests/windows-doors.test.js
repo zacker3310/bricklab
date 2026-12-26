@@ -1,11 +1,12 @@
 // Windows with their panes, doors with their leaves, and brackets, in the studio's own model: what each stands on, holds
 // and lets pass, how a pane finds its frame, and what every way of editing makes of the two. How they look is held in
-// mould.test.js, what two shapes do to each other in predicates.test.js.
+// mould.test.js, what two shapes do to each other in predicates.test.js. Jumpers in a tower are here as well.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COLORS,
   Model,
+  PARTS,
   STUD_CLASH,
   UNIT,
   bounds,
@@ -359,7 +360,7 @@ test('a pane does not go into a door nor a leaf into a window: neither fits, and
 
 // ---- Files, links and other programs
 
-const SEVENTH = ['wf22', 'wf43', 'wp43', 'df46', 'dl46'];
+const SEVENTH = ['wf22', 'wf43', 'wp43', 'df46', 'dl46', 'ku12', 'kd12'];
 
 test('a build is written as version 7 while it has one of these parts, whatever else it has, and as before without one', () => {
   for (const id of SEVENTH) {
@@ -387,7 +388,10 @@ test('a build is written as version 7 while it has one of these parts, whatever 
   }
 });
 test('a link carries them, and a studio that does not know version 7 would call the build newer', async () => {
-  const bricks = SEVENTH.flatMap((id, i) => [at('t14', -8, 0, 3 * i, 0, `t${i}`), at(id, -8, 1, 3 * i, 0, `s${i}`)]),
+  const bricks = SEVENTH.flatMap((id, i) => [
+      at('t14', -8, 0, 3 * i - 12, 0, `t${i}`),
+      at(id, -8, 1, 3 * i - 12, 0, `s${i}`),
+    ]),
     back = await decodeShare(await encodeShare(opened(bricks).serialize()));
   assert.equal(back.version, 7);
   assert.deepEqual(back.bricks.map(spot), bricks.map(spot));
@@ -396,11 +400,195 @@ test('a link carries them, and a studio that does not know version 7 would call 
   assert.doesNotThrow(() => validateProject(back));
 });
 test('LDraw has no counterpart for them: they are left out, and the report names each', () => {
-  const bricks = SEVENTH.map((id, i) => at(id, -8, 0, 3 * i, 0, id)),
+  const bricks = SEVENTH.map((id, i) => at(id, -8, 0, 3 * i - 12, 0, id)),
     { report } = exportLdraw({ format: 'bricklab', version: 7, name: 'Left out', bricks });
   assert.equal(report.written, 0);
   assert.deepEqual(
     report.skipped.map((s) => [s.part, s.name, s.count]).sort(),
     SEVENTH.map((id) => [id, fullName(part(id)), 1]).sort(),
   );
+});
+
+// ---- Brackets
+
+test('a bracket up stands as a plate does, holds two studs, and nothing goes through its wall or into its side studs', () => {
+  for (let r = 0; r < 4; r++) {
+    const up = at('ku12', 0, 3, 0, r, 'up'),
+      base = at('b22', 0, 0, 0, 0, 'base');
+    assert.deepEqual(held(up, base), { base: 2 }, `turned ${r}`);
+    let on = 0;
+    for (const x of [0, 1])
+      for (const z of [0, 1]) {
+        const fit = fits(at('b11', x, 4, z), up);
+        if (!fit) assert.deepEqual(held(at('b11', x, 4, z), up), { up: 1 });
+        on += !fit;
+      }
+    assert.equal(on, 2, 'a brick on each of the two studs and none in the wall');
+  }
+  // The side studs are for show: a piece flat against the wall touches nothing and is held by nothing.
+  const up = at('ku12', 0, 0, 0, 0, 'up'),
+    beside = at('b12', 0, 0, -1, 0, 'beside');
+  assert.equal(fits(beside, up), null);
+  assert.equal(components([up, beside]).length, 2);
+});
+test('a bracket down hangs over the edge of whatever has a stud on top, at every turn, and stands on no plate', () => {
+  for (const { id, h } of [part('b24'), part('p24'), part('cb22'), part('wf43'), part('j12')])
+    for (let r = 0; r < 4; r++) {
+      const under = at(id, 0, 2, 0, 0, 'under'),
+        gripped = [];
+      for (let x = -2; x <= 4; x++)
+        for (let z = -2; z <= 4; z++) {
+          const down = at('kd12', x, h, z, r, 'down');
+          if (!fits(down, under) && held(down, under).under) gripped.push(down);
+        }
+      // Across a frame its wall would go through the lintel, and the one stud of a small jumper takes it along only.
+      const none = r % 2 && (id === 'j12' || id === 'wf43');
+      assert.equal(gripped.length > 0, !none, `${id}, turned ${r}`);
+      for (const b of gripped)
+        assert.deepEqual(
+          diagnose([under, b]).filter((f) => f.code === 'pressed'),
+          [],
+        );
+    }
+  for (let r = 0; r < 4; r++) assert.equal(fits(at('kd12', 0, 0, 0, r)), STUD_CLASH);
+});
+test('pointed at the top of a brick or its side, a bracket down goes over the edge and says what holds it', () => {
+  const m = opened([at('b24', 0, 0, 0, 0, 'base')]),
+    dir = { x: 0.17, y: -0.51, z: -0.84 },
+    ask = (r, point, more = {}) =>
+      solve(m, {
+        part: 'kd12',
+        r,
+        color: HEX,
+        target: m.bricks[0],
+        dir,
+        point: { ...point, y: point.y * UNIT },
+        ...more,
+      });
+  for (const [point, r, want] of [
+    [{ x: 2, y: 3, z: 1 }, 0, [1, 1, -1]],
+    [{ x: 2, y: 3, z: 1 }, 2, [1, 1, 1]],
+    [{ x: 2, y: 3, z: 1 }, 1, [-1, 1, 0]],
+    [{ x: 2, y: 3, z: 1 }, 3, [3, 1, 0]],
+    [{ x: 1, y: 1.5, z: 2 }, 2, [0, 1, 1]],
+  ]) {
+    const got = ask(r, point);
+    assert.deepEqual([got.ok, got.spot.x, got.spot.y, got.spot.z, got.spot.r], [true, ...want, r]);
+    assert.equal(got.why, 'Locks 2 studs onto Brick 2 × 4');
+  }
+  // The exact spot is still there for whoever holds Alt.
+  assert.deepEqual(ask(0, { x: 2, y: 3, z: 1 }, { raw: true }).spot, { x: 1, y: 3, z: 0, r: 0 });
+});
+test('a bracket in the mirror is itself turned round, as it is drawn', () => {
+  for (const id of ['ku12', 'kd12'])
+    for (const axis of ['x', 'z'])
+      for (let r = 0; r < 4; r++) {
+        const b = at(id, 2, 3, 5, r),
+          [{ patch } = {}] = mirrored([b], axis, { plane: 0 }),
+          image = { ...b, ...patch },
+          // The side the wall is on, as a step along x and z.
+          wall = [
+            [0, -1],
+            [-1, 0],
+            [0, 1],
+            [1, 0],
+          ],
+          [x, z] = wall[r];
+        assert.equal(image.part, id);
+        assert.deepEqual(wall[image.r], axis === 'x' ? [x && -x, z] : [x, z && -z], `${id} turned ${r} in ${axis}`);
+      }
+});
+test('a bracket under everything: what stands on one is held by its two studs or by none', () => {
+  const up = at('ku12', 0, 0, 0, 0, 'bracket'),
+    down = at('kd12', 0, 0, 0, 0, 'bracket');
+  for (const [low, top] of [
+    [up, 1],
+    [down, 3],
+  ])
+    for (const p of PARTS)
+      for (let r = 0; r < 4; r++) {
+        const { x2, z2 } = bounds(at(p.id, 0, 0, 0, r));
+        for (let x = 1 - x2; x < 2; x++)
+          for (let z = 1 - z2; z < 2; z++) {
+            const b = at(p.id, x, top, z, r, 'over'),
+              m = new Model({ gravity: false });
+            m.setPlate(0);
+            if (m.fits(b, null, [low])) continue;
+            const n = held(b, low).bracket ?? 0;
+            assert.ok(n <= 2, `${p.id} turned ${r} at ${x}, ${z}`);
+          }
+      }
+});
+
+// ---- Jumpers
+
+test('a tower of twenty jumpers stands, moves, turns, mirrors and repeats, each held by the one under it', () => {
+  for (const [id, r] of [
+    ['j12', 0],
+    ['j12', 1],
+    ['j22', 0],
+  ]) {
+    const tower = Array.from({ length: 20 }, (_, i) => at(id, 4, i, 6, r, `j${i}`)),
+      check = (bricks, what) => {
+        const index = columns(bricks);
+        for (const b of bricks.filter((o) => o.y)) {
+          assert.deepEqual([...contacts(b, index).gripBelow.values()], [1], `${id} turned ${r}, ${what}`);
+        }
+        assert.deepEqual(settle(bricks).bricks, bricks, what);
+        assert.deepEqual(
+          diagnose(bricks).filter((f) => f.code === 'pressed'),
+          [],
+          what,
+        );
+      };
+    check(tower, 'as built');
+    for (const [what, patches] of [
+      ['moved', moved(tower, { x: -7, z: -3 })],
+      ['turned', rotated(tower)],
+      ['mirrored x', mirrored(tower, 'x', { plane: 0 })],
+      ['mirrored z', mirrored(tower, 'z', { plane: 0 })],
+    ]) {
+      const m = opened(tower, true);
+      assert.equal(m.batch({ update: patches }), null, what);
+      check(m.bricks, what);
+    }
+    const m = opened(tower, true);
+    assert.equal(m.batch({ add: arrayed(tower, 3, { x: 3, y: 0, z: 0 }) }), null);
+    assert.equal(m.bricks.length, 60);
+    assert.equal(components(m.bricks).length, 3);
+    check(m.bricks, 'arrayed');
+  }
+});
+test('a small brick stands square on the stud of a small jumper, and across it as well', () => {
+  const jumper = at('j12', 0, 0, 0, 0, 'jumper');
+  assert.deepEqual(held(at('b12', 0, 1), jumper), { jumper: 1 }, 'on it, square');
+  assert.deepEqual(held(at('j12', 0, 1), jumper), { jumper: 1 }, 'a jumper on a jumper');
+  assert.deepEqual(held(at('b11', 0, 1, 0, 0, 'b', { dx: 10 }), jumper), { jumper: 1 });
+  assert.equal(fits(at('b11', 0, 1), jumper), STUD_CLASH, 'a brick of one stud half over it');
+});
+
+// ---- Falls
+
+test('what a fall leaves opens again, from every height, on studs, on smooth tops and on the plate', () => {
+  let pressed = 0;
+  for (const id of SEVENTH)
+    for (const floor of [[], ['b24'], ['t24'], ['j22'], ['wf43'], ['b24', 'p24']])
+      for (let up = 1; up <= 24; up++) {
+        let y = 0;
+        const under = floor.map((f, i) => {
+            const b = at(f, 0, y, 0, 0, `f${i}`);
+            y += part(f).h;
+            return b;
+          }),
+          m = opened([...under, at(id, 0, y + up, 0, up % 4, 'falls')]);
+        m.setGravity(true);
+        const doc = copyOf(m);
+        for (const gravity of [true, false]) {
+          const again = new Model({ gravity });
+          assert.doesNotThrow(() => again.replace(doc), `${id} from ${up} onto ${floor}`);
+          assert.equal(JSON.stringify(again.serialize()), JSON.stringify(doc));
+        }
+        pressed += diagnose(m.bricks).some((f) => f.code === 'pressed');
+      }
+  assert.ok(pressed > 100, `${pressed} pressed`);
 });

@@ -528,6 +528,21 @@ function doors() {
   return saved(m);
 }
 
+// The two brackets where they are of use: one up at each end of a wall, and one down over the edge of a plate each way.
+function brackets() {
+  const m = workshop('At the edge');
+  put(m, 'wall-01', 'b24', -2, 0, -1, 0, colour.stone);
+  put(m, 'up-01', 'ku12', -2, 3, -1, 0, colour.azure);
+  put(m, 'up-02', 'ku12', 0, 3, -1, 2, colour.coral);
+  put(m, 'cap-01', 'b12', -2, 4, 0, 0, colour.sunflower);
+  put(m, 'up-03', 'ku12', 4, 0, -1, 1, colour.leaf);
+  put(m, 'wall-02', 'b24', -2, 0, 4, 0, colour.ink);
+  put(m, 'down-01', 'kd12', -2, 1, 3, 0, colour.lilac);
+  put(m, 'down-02', 'kd12', 0, 1, 5, 2, colour.cream);
+  put(m, 'cap-02', 'p24', -2, 4, 4, 0, colour.rose);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -557,6 +572,7 @@ const files = {
   'linked-halves-v6.bricklab': opens(roundTable()),
   'windows-v7.bricklab': opens(windows()),
   'doors-v7.bricklab': opens(doors()),
+  'brackets-v7.bricklab': opens(brackets()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },

@@ -120,6 +120,9 @@ function framesFor(bricks, { ignore, target, point, dir, eye }) {
   }
   return found.sort((a, b) => a.order - b.order || a.away - b.away).map(({ o }) => o);
 }
+// How high above the foot of a part its lowest sockets are, where none are at the foot itself: a bracket that hangs over an
+// edge goes down by that much, beside what it is put on.
+const hangs = ({ footing, sockets }) => (footing || !sockets.length ? 0 : Math.min(...sockets.map(([, , y]) => y)));
 // Whether a piece may hold another one half a stud off: it stands so itself, or has a stud between the cells.
 export const betweenStuds = (b) => {
   const { studs, solid } = bounds(b).s;
@@ -208,6 +211,18 @@ export function solve(
       if (!j.err && j.edges.some((e) => e.type === 'rail') && !model.valid(j.c, ignore))
         return done(j, explain(j.c, j.edges, model), true, turn !== r);
     }
+  const drop = hangs(shapeOf({ part: id, r }));
+  if (drop && !grips(first.edges ?? [])) {
+    const near = [];
+    for (const y of new Set([base.y, target ? target.y + part(target.part).h : base.y]))
+      for (let x = base.x - SLIDE; x <= base.x + SLIDE; x++)
+        for (let z = base.z - SLIDE; z <= base.z + SLIDE; z++) {
+          const j = judge({ x, y: y - drop, z, r });
+          if (!j.err && grips(j.edges)) near.push(j);
+        }
+    for (const j of near.sort((a, b) => far(a) - far(b)))
+      if (!model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, false);
+  }
   if (!first.err && (isHalf(first.c) || !(sided && target && grips(first.edges) === 0)))
     return done(first, explain(first.c, first.edges, model), false, false);
   const found = [],

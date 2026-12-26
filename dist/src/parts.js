@@ -479,6 +479,42 @@ export const PARTS = [
     top: [0, 0, 0, 0],
     bot: [0, 3, 3, 0],
   },
+  // Brackets. The cells at z- hold the wall, a fifth of a stud thick, with its two side studs. The others are a 1 × 2
+  // plate: at the foot of the wall, or at its head with nothing under it.
+  {
+    id: 'ku12',
+    name: '1 × 2, bracket up',
+    full: 'Bracket 1 × 2, up',
+    group: 'Studs',
+    w: 2,
+    d: 2,
+    h: 3,
+    since: 7,
+    bracket: 'up',
+    words: 'angle',
+    vol: [7, 7, 1, 1],
+    top: [0, 0, 1, 1],
+    bot: [2, 2, 1, 1],
+  },
+  {
+    id: 'kd12',
+    name: '1 × 2, bracket down',
+    full: 'Bracket 1 × 2, down',
+    group: 'Studs',
+    w: 2,
+    d: 2,
+    h: 3,
+    since: 7,
+    bracket: 'down',
+    words: 'angle',
+    vol: [7, 7, 4, 4],
+    top: [0, 0, 1, 1],
+    bot: [2, 2, 1, 1],
+  },
+
+  // Frames: a post at each end, a sill or a threshold one plate high and a lintel. The two that take a pane or a leaf have
+  // posts half a stud thick, given by the half cell. A pane or a leaf has the box of its frame, so it goes in where the
+  // frame stands. It claims what the frame leaves free, between the posts, and its groove holds it on the rail.
   // Jumpers: a smooth plate with one open stud in the middle, half a stud from where the others stand. The tube of the
   // 1 × 2 lets one stand on another.
   {

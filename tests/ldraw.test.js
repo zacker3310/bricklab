@@ -46,6 +46,8 @@ const UNMAPPED = [
   'wp43',
   'df46',
   'dl46',
+  'ku12',
+  'kd12',
 ];
 // Each part with its library file, then the names that file had before and its second numbers.
 const FILES = [

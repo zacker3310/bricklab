@@ -1,6 +1,5 @@
 // Every part drawn by a mould of its own, held against the row it is made from: what the row claims, where it has studs
-// and what it says of its underside have to be what is drawn. Rows that are not in the parts table yet are read from
-// tests/rows-pending.js, so a drawing is checked before its part ships and goes on being checked after.
+// and what it says of its underside have to be what is drawn.
 //
 // Lengths are in twentieths of a stud, as in dist/src/mould.js: 20 to a stud, 8 to a plate, and a stud is a disc 12
 // across and 4 high. A place on the half-stud grid is 10. x runs along a part's width, z along its depth, y is up, all
@@ -12,7 +11,6 @@ import * as T from '../dist/vendor/three.webgpu.js';
 import { PARTS } from '../dist/src/model.js';
 import { outline, elevation, boxes, familyBody, studs, mould } from '../dist/src/mould.js';
 import { compile } from '../dist/src/shape.js';
-import { ROWS } from './rows-pending.js';
 
 // Three's add-ons ask for Three by its bare name, which plain Node cannot answer: tests/looks.test.js says how that is
 // got round and why.
@@ -33,9 +31,9 @@ const STUD = 20,
   RISE = 4;
 const FLAGS = ['corner', 'wedge', 'inv', 'arch', 'panel', 'frame', 'sheet', 'bracket', 'jumper'];
 const flags = (p) => FLAGS.filter((flag) => p[flag]);
-const rows = [...PARTS, ...ROWS].filter((p) => flags(p).length);
+const rows = PARTS.filter((p) => flags(p).length);
 // The whole table as it is written, copied before anything is drawn from it.
-const written = structuredClone([...PARTS, ...ROWS]);
+const written = structuredClone(PARTS);
 const row = (id) => rows.find((p) => p.id === id);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const near = (a, b, slack = 1e-6) => Math.abs(a - b) <= slack;
@@ -169,7 +167,7 @@ const discOn = (p, x, z, y) =>
 // ---- The rows themselves --------------------------------------------------------------------------------------------
 
 test('a row with a mould of its own has the shape the parts table asks of it, and one copy only', () => {
-  const known = [...PARTS, ...ROWS].map((p) => p.id);
+  const known = PARTS.map((p) => p.id);
   assert.equal(new Set(known).size, known.length, 'an id is used twice');
   assert.ok(rows.length >= 29, `${rows.length} rows with a mould of their own`);
   for (const p of rows) {
@@ -1025,11 +1023,11 @@ test('drawing a part leaves its row alone and gives the same thing each time, la
       assert.deepEqual(one.attributes[name].array, other.attributes[name].array, `${p.id}: ${name}`);
     for (const of of [outline, elevation, boxes]) assert.deepEqual(of(p), of(p), p.id);
   }
-  assert.deepEqual([...PARTS, ...ROWS], written);
+  assert.deepEqual(PARTS, written);
 });
 
 test('the studs a part is drawn with are the studs of its compiled shape, for every part there is and is to come', () => {
-  const every = [...PARTS, ...ROWS],
+  const every = PARTS,
     inOrder = (list) => list.map((at) => at.join()).sort();
   for (const p of every) assert.deepEqual(inOrder(studs(p)), inOrder(compile(p, every)[0].studs), p.id);
 });

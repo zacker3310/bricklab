@@ -1055,8 +1055,11 @@ test('a piece is found by a plain word for what it is', () => {
   // A link has studs on one side and holes on the other, and its name says neither.
   assert.deepEqual(
     found('side studs'),
-    those((p) => p.group === 'Studs' || p.group === 'Links'),
+    those((p) => p.sideStuds),
   );
+  // The side studs of a bracket are drawn and hold nothing yet, so whoever looks for some is not sent to it.
+  for (const words of ['side', 'sides', 'sideways']) assert.ok(!found(words).some((id) => part(id).bracket), words);
+  assert.deepEqual(found('bracket'), ['ku12', 'kd12']);
   assert.deepEqual(
     found('side holes'),
     those((p) => p.group === 'Holes' || p.group === 'Links'),

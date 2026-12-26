@@ -4,6 +4,7 @@
 import { PARTS, COLORS, GROUPS, part, fullName } from '../model.js';
 import { pageOf } from '../catalog.js';
 import { C } from './theme.js';
+import { high } from './primitives.js';
 
 // The two tabs after the groups, with what each says while it is empty. The state has the pieces of the open one.
 const SHELF = { Recent: 'Pieces you place show up here', Starred: 'Tap the star to keep a piece here' };
@@ -45,9 +46,6 @@ export function colours(hud, boxes, open) {
   });
 }
 
-// How high a piece comes out on screen at a scale of 1, seen from above and in front as studio-ui.js turns it: its height
-// with its studs, and its two sides.
-const high = (p) => 1.55 * (0.79 * (p.h * 0.4 + 0.12) + 0.434 * (p.w + p.d));
 // The tiles of the pieces. `look` is how a layout likes them: the largest scale of a picture and how wide a piece may
 // come out (`most`, `wide`), how far down the tile the picture starts (`down`), the size of the name, how far the middle
 // of its last line is from the lower edge (`foot`), the round of the corners and the line round a tile.
