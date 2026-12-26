@@ -1267,14 +1267,19 @@ export class Model {
       this.countPass(bricks);
       return judged({ ...this.asked(), bricks }, { was: this.hinge(), changed: [next] }).error ?? null;
     }
+    // A part that turns may make a hinge of its own with the turning side, and so may a piece that comes with a group.
+    if (isHinge(b) || b.assembly !== undefined) {
+      const next = { ...b, id: '' },
+        bricks = [...this.bricks, next];
+      this.countPass(bricks);
+      return judged({ ...this.asked(), bricks }, { was: this.hinge(), changed: [next] }).error ?? null;
+    }
     if (this.inSwing(b)) return HINGE.way;
     if (!this.gravity || b.y === 0) return null;
     const { index, holding } = this.space();
     return holdersAmong(contacts(b, index)).some((o) => holding.has(o)) ? null : unheld(this.plate);
   }
   add(b) {
-    if (this.joints.length)
-      return this.batch({ add: [b] }, `Place ${part(b.part) ? fullName(part(b.part)) : 'a piece'}`);
     if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
     const err = this.valid(b) || (OPTIONS.some((key) => key in b) && !brought(b) ? 'Invalid brick' : null);
     if (err) return err;
@@ -1282,7 +1287,8 @@ export class Model {
       piece = deepFrozen(plain({ ...b, id })),
       index = this.tracked(),
       // valid() has just found the piece held, so a build that rested still does with the piece in it.
-      rested = this.gravity && this.rests();
+      { joints } = this,
+      rested = this.gravity && !joints.length && this.rests();
     this.transaction(
       () => {
         this.bricks.push(piece);
@@ -1293,6 +1299,8 @@ export class Model {
         if (rested) this.resting = [...this.bricks];
       },
       `Place ${fullName(part(b.part))}`,
+      null,
+      joints.length ? { open: { bricks: [...this.bricks, piece], joints, fallen: 0 } } : null,
     );
     this.lastAdded = [id];
     return null;
@@ -1568,9 +1576,11 @@ export class Model {
     if (b.feature) return COPY_LOCKED;
     const bar = barred(b, patch);
     if (bar) return bar;
-    if (this.features.length || this.joints.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = edited(b, patch),
-      cells = sameSpot(b, next) ? null : this.restingCells();
+    if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
+    const next = edited(b, patch);
+    // The place of the piece alone is asked first, for the same reason in the same order as with the hinge closed.
+    if (this.joints.length) return this.fits(next, id) || this.batch({ update: [{ id, patch }] }, describe(b, patch));
+    const cells = sameSpot(b, next) ? null : this.restingCells();
     let err = cells ? this.fits(next, id) : this.valid(next, id),
       found = null;
     if (cells && !err) {

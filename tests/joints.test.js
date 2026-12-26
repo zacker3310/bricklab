@@ -464,6 +464,21 @@ test('a piece put down with gravity on has to be held, and a turned arm holds no
   assert.equal(m.add({ ...on, x: 0 }), null, 'on the post it stands');
 });
 
+test('a post that a turned arm would hinge on as well is refused, however it is put down', () => {
+  // A second arm in the leaf, with a line of its own that a new post can come to stand on.
+  const far = at('far', 'ha14', 5, 3, 9, 0, { assembly: 'leaf' }),
+    m = open([...SIDE.slice(0, 4), far], { ...LEAF, angle: 900 }),
+    post = { part: 'hp11', x: 4, y: 3, z: 9, r: 0, color: COLOR };
+  for (const by of [(b) => m.add(b), (b) => m.addMany([b]), (b) => m.valid(b), (b) => m.check({ add: [b] })])
+    refused(m, () => by(post), HINGE.another);
+});
+test('a piece put down beside an open hinge is written as it is beside a closed one', () => {
+  const piece = { part: 'b11', r: 1, color: COLOR, x: 9, y: 0, z: 9 },
+    [shut, wide] = [open(), open(GATE, { angle: 900 })];
+  for (const m of [shut, wide]) assert.equal(m.add(piece), null);
+  assert.deepEqual(Object.keys(wide.bricks.at(-1)), Object.keys(shut.bricks.at(-1)));
+});
+
 test('the solver offers no place in the swing or on a turned piece', () => {
   const m = open(GATE, { angle: 900 }),
     ask = (more) => solve(m, { part: 'b11', r: 0, color: COLOR, ...more });
