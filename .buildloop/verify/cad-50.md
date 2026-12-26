@@ -79,7 +79,7 @@ away 17.3 and 18.3; gravity off and on 6.6 and 6.8; check 18.2 and 18.5. Walks a
 
 ### Tests that can fail
 
-`tests/pose.test.js`, `tests/joints.test.js` and `tests/oracle-2.test.js` were seen to fail first. 37 changes, one at a time, to
+`tests/pose.test.js` and `tests/joints.test.js` were seen to fail first; `tests/oracle-2.test.js`, which only pins files, was not. 37 changes, one at a time, to
 the hinge code: all 37 caught. The first round left 10 alive: two were code that did nothing, now gone, and eight got tests.
 
 ## The four rules for rejecting, by name
