@@ -512,9 +512,6 @@ export const PARTS = [
     bot: [2, 2, 1, 1],
   },
 
-  // Frames: a post at each end, a sill or a threshold one plate high and a lintel. The two that take a pane or a leaf have
-  // posts half a stud thick, given by the half cell. A pane or a leaf has the box of its frame, so it goes in where the
-  // frame stands. It claims what the frame leaves free, between the posts, and its groove holds it on the rail.
   // Jumpers: a smooth plate with one open stud in the middle, half a stud from where the others stand. The tube of the
   // 1 × 2 lets one stand on another.
   {

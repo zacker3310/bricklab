@@ -500,6 +500,33 @@ test('pointed at the top of a brick or its side, a bracket down goes over the ed
   // The exact spot is still there for whoever holds Alt.
   assert.deepEqual(ask(0, { x: 2, y: 3, z: 1 }, { raw: true }).spot, { x: 1, y: 3, z: 0, r: 0 });
 });
+test('a bracket down goes over the edge of what stands half a stud off, of a jumper, and of another bracket', () => {
+  const pointed = (bricks, r, point) => {
+    const m = opened(bricks),
+      got = solve(m, { part: 'kd12', r, color: HEX, target: m.bricks[0], point: { ...point, y: point.y * UNIT } });
+    assert.ok(got.ok && got.snapped, got.why);
+    assert.equal(m.add({ part: 'kd12', color: HEX, ...got.spot }), null);
+    return [got.spot, got.why];
+  };
+  for (const off of [{ dx: 10 }, { dz: 10 }, { dx: 10, dz: 10 }]) {
+    const base = at('b24', 0, 3, 0, 0, 'base', off),
+      { dx = 0, dz = 0 } = off;
+    assert.deepEqual(pointed([base], 0, { x: 2 + dx / 20, y: 6, z: 0.6 + dz / 20 }), [
+      { x: 1, y: 4, z: -1, r: 0, ...off },
+      'Locks 2 studs onto Brick 2 × 4',
+    ]);
+  }
+  // The tube between its two sockets takes the stud in the middle of a jumper.
+  assert.deepEqual(pointed([at('j12', 0, 3, 0, 0, 'base')], 0, { x: 1, y: 4, z: 0.5 }), [
+    { x: 0, y: 2, z: -1, r: 0 },
+    'Locks 1 stud onto Jumper plate 1 × 2',
+  ]);
+  // The studs of a bracket up are lower than its wall.
+  assert.deepEqual(pointed([at('ku12', 0, 9, 0, 0, 'base')], 2, { x: 1, y: 10, z: 1.5 }), [
+    { x: 0, y: 8, z: 1, r: 2 },
+    'Locks 2 studs onto Bracket 1 × 2, up',
+  ]);
+});
 test('a bracket in the mirror is itself turned round, as it is drawn', () => {
   for (const id of ['ku12', 'kd12'])
     for (const axis of ['x', 'z'])

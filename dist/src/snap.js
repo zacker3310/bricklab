@@ -213,14 +213,17 @@ export function solve(
     }
   const drop = hangs(shapeOf({ part: id, r }));
   if (drop && target && !grips(first.edges ?? [])) {
+    // Half a stud on as well, where the target may hold it so. Whole studs come first on a tie.
     const near = [],
-      y = target.y + part(target.part).h - drop;
-    for (let x = base.x - SLIDE; x <= base.x + SLIDE; x++)
-      for (let z = base.z - SLIDE; z <= base.z + SLIDE; z++) {
-        const j = judge({ x, y, z, r });
-        if (!j.err && grips(j.edges)) near.push(j);
-      }
-    for (const j of near.sort((a, b) => far(a) - far(b)))
+      step = betweenStuds(target) ? 1 : 2,
+      heights = new Set(shapeOf(target).studs.map(([, , up]) => target.y + up - drop));
+    for (const y of heights)
+      for (let X = -2 * SLIDE; X <= 2 * SLIDE; X += step)
+        for (let Z = -2 * SLIDE; Z <= 2 * SLIDE; Z += step) {
+          const j = judge({ ...halfOn({ x: base.x, z: base.z }, X, Z), y, r });
+          if (!j.err && grips(j.edges)) near.push(j);
+        }
+    for (const j of near.sort((a, b) => far(a) - far(b) || isHalf(a.c) - isHalf(b.c)))
       if (!model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, false);
   }
   if (!first.err && (isHalf(first.c) || !(sided && target && grips(first.edges) === 0)))

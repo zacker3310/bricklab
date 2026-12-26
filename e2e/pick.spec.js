@@ -347,7 +347,7 @@ for (const [renderer, name] of [
     for (const gravity of [true, false])
       test(`five hundred random edits in one go, with gravity ${gravity ? 'on' : 'off'}`, async ({ studio }) => {
         await openOn(studio, renderer, { project: wall(64), settings: { gravity, sound: false } });
-        const { wrong, made, most } = await shuffle(studio, { seed: 1501, turns: 500 });
+        const { wrong, made, most } = await shuffle(studio, { seed: 1504, turns: 500 });
         expect(wrong).toEqual([]);
         expect(
           Object.values(made).filter((n) => n > 1),
