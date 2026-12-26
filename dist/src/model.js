@@ -1230,7 +1230,9 @@ export class Model {
       { values, errors } = resolve(parameters),
       problem = Object.values(errors)[0];
     if (touching && problem) return { error: problem };
-    if (features.length || this.features.length) {
+    // An edit of the saved views alone touches no piece, so it brings no copy into step either.
+    const onlyViews = cameras !== this.cameras && !touching && !changed.length && after.length === this.bricks.length;
+    if (!onlyViews && (features.length || this.features.length)) {
       const live = new Map(after.filter((b) => !b.feature).map((b) => [b.id, b]));
       // A pattern that keeps all its sources and is already the document's own stays the object it is.
       nextFeatures = features

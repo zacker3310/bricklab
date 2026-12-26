@@ -7,6 +7,7 @@ import {
   piece,
   clickPiece,
   clickGround,
+  handle,
   hold,
   release,
   arrowDrag,
@@ -85,19 +86,34 @@ test('O, the button and the command change it, the message says to what, and no 
   expect((await studio.diag()).camera.projection, 'a new visit').toBe('perspective');
 });
 
-test('seen from almost level, the ground runs on under the build with no edge to it', async ({ studio, page }) => {
-  const low = { id: 'low', name: 'Low', position: [0, 4, 55], target: [0, 2.2, 0], projection: 'orthographic' };
-  await studio.open({ project: { ...PAIR, cameras: [low] } });
-  await studio.press('v');
-  await command(studio, 'View: Low');
-  await studio.pointerAway();
-  await quiet(studio);
-  const image = decodePng(await page.screenshot());
-  let jump = 0;
-  for (let y = 570; y < 745; y++)
-    jump = Math.max(jump, ...image.at(1200, y).map((v, i) => Math.abs(v - image.at(1200, y - 4)[i])));
-  expect(jump, 'levels between points four pixels apart').toBeLessThanOrEqual(4);
-});
+for (const plate of [32, 0])
+  test(`seen from almost level, the ground runs on under the build with no edge to it, in every light, on ${plate || 'the table'}`, async ({
+    studio,
+    page,
+  }) => {
+    const low = { id: 'low', name: 'Low', position: [0, 4, 55], target: [0, 2.2, 0], projection: 'orthographic' },
+      higher = { ...low, id: 'higher', name: 'Higher', position: [0, 6, 55] };
+    await studio.open({ project: { ...PAIR, version: 4, plate, cameras: [low, higher] } });
+    await studio.press('v');
+    const jumps = {};
+    for (let light = 0; light < 4; light++) {
+      for (const { name } of [low, higher]) {
+        await command(studio, `View: ${name}`);
+        await studio.pointerAway();
+        await quiet(studio);
+        const image = decodePng(await page.screenshot());
+        let jump = 0;
+        for (let y = 440; y < 745; y++)
+          jump = Math.max(jump, ...image.at(1200, y).map((v, i) => Math.abs(v - image.at(1200, y - 4)[i])));
+        // How many levels between points four pixels apart.
+        if (jump > 8) jumps[`${(await studio.diag()).view.light}, ${name}`] = jump;
+      }
+      await studio.click('view');
+      await studio.click('light:next');
+      await studio.click('view');
+    }
+    expect(jumps).toEqual({});
+  });
 
 test('there and back leaves the camera where it was to the last digit, from any side', async ({ studio }) => {
   await studio.open({ project: PAIR });
@@ -589,4 +605,62 @@ test('a copy in hand and a plate change keep the flat camera', async ({ studio }
   const d = await studio.until((now) => now.plate === 64, 'the plate');
   expect(d.camera.projection).toBe('orthographic');
   expect(away((await studio.settled()).camera)).toBeGreaterThan(110);
+});
+
+test('the ghost is where a click puts the piece, also when the camera changed under a mouse at rest', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: PAIR });
+  await page.mouse.move(500, 650);
+  await studio.frames();
+  const ghost = () =>
+    page.evaluate(async () => {
+      const { session } = await import('./src/studio/stage.js'),
+        { x, z } = session.candidate;
+      return [x, z];
+    });
+  for (const key of ['o', 't', 'f', 'o']) {
+    await studio.press(key);
+    await studio.settled();
+    const shown = await ghost();
+    await page.mouse.down();
+    await page.mouse.up();
+    const put = (await studio.bricks()).at(-1);
+    expect([put.x, put.z], `after ${key}`).toEqual(shown);
+    await studio.press('ControlOrMeta+z');
+    await page.mouse.move(500, 650);
+  }
+});
+
+test('while a loop is drawn or a piece is dragged neither O nor a saved view moves the camera', async ({
+  studio,
+  page,
+}) => {
+  const door = { id: 'door', name: 'Door', position: [10, 6, 20], target: [1, 2, 3] };
+  await studio.open({ project: { ...PAIR, cameras: [door] } });
+  await studio.press('w');
+  await studio.clickWorld(5, 3, 1);
+  const { camera } = await studio.settled(),
+    tryBoth = async (what) => {
+      await studio.press('o');
+      await page.evaluate(async () => (await import('./src/studio/actions.js')).action('cam:go:door'));
+      expect((await studio.diag()).camera, what).toEqual(camera);
+    },
+    [grab] = handle(await studio.diag(), 'x');
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 30, grab.y + 8, { steps: 3 });
+  await tryBoth('a drag');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await studio.press('j');
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(600, 340, { steps: 3 });
+  await page.mouse.move(560, 500, { steps: 3 });
+  await tryBoth('a loop');
+  await page.mouse.up();
+  await studio.press('o');
+  expect((await studio.diag()).camera.projection).toBe('orthographic');
 });

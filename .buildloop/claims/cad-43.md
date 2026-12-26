@@ -43,3 +43,8 @@ Browser tests are in `e2e/flat.spec.js` (the flat camera) and `e2e/saved-views.s
 - An assistant reads the view there is and saves it, with a dry run: "an assistant reads the view there is, ...".
 - Controls are 44 px at least and inside the dialog at every size: `tests/saved-views.test.js`; on screens of 320x568, 568x320,
   820x1180 and the phones: `e2e/phone-flat.spec.js`. The keyboard reaches all: "the keyboard reaches every control ...".
+- A long name stays inside the dialog: `tests/saved-views.test.js`, "the title of a view takes one line ...".
+- Saving a view touches no piece, also where copies are out of step: "saving a view leaves copies alone ...".
+- A far view is gone to in full, and a glide stops at the view: "a view from far off ...", "a camera that still glides ...".
+- The ground has no edge in any light, the ghost is where a click puts the piece, and a drag or a loop keeps its camera:
+  `e2e/flat.spec.js`, "seen from almost level, ...", "the ghost is where ...", "while a loop is drawn ...".

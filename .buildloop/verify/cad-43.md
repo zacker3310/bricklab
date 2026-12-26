@@ -45,6 +45,19 @@ on the table: no edge of the ground.
 
 Whichever is measured second in a page is 0.1 slower. The same 212 draw calls and triangles. A pick takes 0.015 to 0.025 ms.
 
+## The review, by somebody who did not write it
+
+No way to lose or change a piece in a build that is in order. Fixed before release, each with a test that failed first:
+
+- A long name ran over the dialog of its view. The title now takes one line; Rename shows the whole name.
+- In Daylight, Evening and Flat the ground ended in a hard line in low views. Each light has a background of its own now.
+- Saving a view brought pattern copies into step that a file had out of step. It touches no piece now.
+- After O, T, F or a saved view the ghost stood where the old camera had put it until the mouse moved.
+- O or a saved view while a loop was drawn moved the camera under it. A drag was guarded already and is tested now.
+- Enter on Edit or Delete lost the keyboard focus.
+- Unseen mistakes planted by the reviewer: a far view cut short, the zoom limit after it and a glide past a saved view now have
+  tests. Left without one: O held down in Steps, renaming a view that has gone, the "Ortho" mark in the list, the near plane.
+
 ## Not tested
 
 - Safari and Firefox, a real phone, a screen reader.

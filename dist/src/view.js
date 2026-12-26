@@ -106,6 +106,14 @@ export const LIGHTS = {
     fillPower: 0.6,
   },
 };
+// What the flat camera shows past the ground, for each light. It looks on screen as the ground does in that light, measured
+// there, because the two are shaded in different ways.
+export const BEHIND = new Map([
+  [LIGHTS.workshop, '#384550'],
+  [LIGHTS.daylight, '#404f60'],
+  [LIGHTS.evening, '#34353d'],
+  [LIGHTS.flat, '#32404f'],
+]);
 const IDS = Object.keys(LIGHTS);
 export const nextLight = (id) => IDS[(IDS.indexOf(id) + 1) % IDS.length];
 // The view settings a device keeps, from whatever was read there.

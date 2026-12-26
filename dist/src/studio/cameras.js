@@ -5,6 +5,8 @@ import { askFields } from '../commands.js';
 import { cameraOf, nextViewName, viewRemoved, viewRenamed, viewReplaced } from '../view.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
+import { updatePreview } from './build-tool.js';
+import { focusOn } from './keyboard.js';
 import { closeWheel } from './wheel-actions.js';
 
 const viewWith = (id) => model.cameras.find((c) => c.id === id);
@@ -12,7 +14,7 @@ const viewWith = (id) => model.cameras.find((c) => c.id === id);
 // progress has the scene and the document to itself, so nothing happens then.
 export function cameraAction(id) {
   if (id !== 'cams' && !id.startsWith('cam:')) return false;
-  if (state.drag || state.box) return true;
+  if (state.drag || state.box || state.lasso) return true;
   if (id === 'cams') openViews();
   else if (id === 'cam:save') save();
   else {
@@ -27,18 +29,23 @@ const verbs = {
     state.modal = null;
     world.look(view);
     state.view.ortho = world.flat;
+    updatePreview();
     toast(view.name);
   },
   edit({ id }) {
     state.viewOpen = id;
+    handOn(`cam:go:${id}`);
   },
   replace: ({ id, name }) => edit(viewReplaced(model.cameras, id, world.view()), 'Replace view', `${name} replaced`),
   delete({ id, name }) {
     edit(viewRemoved(model.cameras, id), 'Delete view', `${name} deleted`);
     state.viewOpen = null;
+    handOn('cam:save');
   },
   rename,
 };
+// The control that had the focus has gone with its page, so another one gets it, where one had it.
+const handOn = (id) => hud.focus >= 0 && focusOn(id);
 // Also the way back from the page of one view to the list.
 function openViews() {
   if (state.modal !== 'cams') {

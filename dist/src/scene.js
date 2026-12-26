@@ -8,15 +8,13 @@ import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { FOV, flatLens, framed, spaceRig } from './space.js';
-import { namedView, LIGHTS } from './view.js';
+import { namedView, BEHIND, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
 // How far over the camera may be turned: to just above the plate, and to level with it in the flat camera.
 const LOWEST = Math.PI * 0.47,
   LEVEL = Math.PI / 2;
-// What is behind everything in the flat view: what the ground looks like in the light of the workshop.
-const FLAT_SKY = '#384550';
 // How long the turntable takes to go round once.
 const TURN_SECONDS = 24;
 // The colours of the grid: its two middle lines, and the others.
@@ -949,8 +947,8 @@ export class Workshop {
       place = camera.position.clone(),
       matrices = [camera.projectionMatrix.clone(), camera.projectionMatrixInverse.clone()];
     [fog.near, fog.far] = flatLens(place.distanceTo(controls.target), this.seen).fog;
-    background.set(FLAT_SKY);
-    fog.color.set(FLAT_SKY);
+    background.set(BEHIND.get(this.lit));
+    fog.color.set(BEHIND.get(this.lit));
     camera.position.copy(eye.position);
     camera.projectionMatrix.copy(eye.projectionMatrix);
     camera.projectionMatrixInverse.copy(eye.projectionMatrixInverse);

@@ -312,6 +312,7 @@ export function bindKeyboard() {
     }
     if (key === 't') {
       world.home('top');
+      updatePreview();
       toast('Top view');
     }
     // One plate for each bracket typed. Some keyboards need Shift to type one, so Shift is no bigger step here.

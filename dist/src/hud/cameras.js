@@ -60,7 +60,8 @@ export function viewPage(mw) {
 }
 // The view whose page is open, or undefined for the list: it may have gone since, by an undo.
 const opened = (s) => s.model.cameras.find((c) => c.id === s.viewOpen);
-export const viewsTitle = (s) => opened(s)?.name ?? 'Saved views';
+// The title of the dialog in one line, `width` wide at most. Rename shows the whole name.
+export const viewsTitle = (hud, width, size) => clip(hud, opened(hud.s)?.name ?? 'Saved views', width, size, 750);
 export function viewsHeight(hud, mw) {
   const { s, h } = hud;
   return opened(s) ? viewPage(mw).height : viewsLayout(mw, h - 32, s.model.cameras.length).height;

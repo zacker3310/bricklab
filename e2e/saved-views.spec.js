@@ -238,3 +238,47 @@ test('an assistant reads the view there is, and saves it by the same edit', asyn
   await command(studio, 'View: From here');
   await expect(commands(page)).toHaveCount(0);
 });
+
+test('a view from far off is gone to in full, and the one after it zooms as far as ever', async ({ studio, page }) => {
+  const far = { id: 'far', name: 'Far', position: [300, 250, 290], target: [0, 0, 0] };
+  await studio.open({ project: { ...PAIR, cameras: [DOOR, far] } });
+  const furthest = async () => {
+    await page.mouse.move(700, 300);
+    for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 900);
+    const { camera } = await studio.settled();
+    return Math.hypot(...camera.position.map((v, i) => v - camera.target[i]));
+  };
+  await command(studio, 'View: Door');
+  const usual = await furthest();
+  await command(studio, 'View: Far');
+  near((await studio.settled()).camera, far, 3);
+  await command(studio, 'View: Door');
+  near((await studio.settled()).camera, DOOR);
+  expect(await furthest()).toBeCloseTo(usual, 3);
+});
+
+test('a camera that still glides stops at the view it is sent to', async ({ studio, page }) => {
+  await studio.open({ project: { ...PAIR, cameras: [DOOR] } });
+  await studio.settled();
+  await page.mouse.move(1150, 640);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(950, 600, { steps: 3 });
+  await page.mouse.up({ button: 'right' });
+  await page.evaluate(async () => (await import('./src/studio/actions.js')).action('cam:go:door'));
+  near((await studio.settled()).camera, DOOR);
+});
+
+test('Edit and Delete by keyboard hand the focus on', async ({ studio, page }) => {
+  await studio.open({ project: { ...PAIR, cameras: [DOOR, PLAN] } });
+  await command(studio, 'Saved views');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  expect((await studio.diag()).focus).toBe('cam:edit:door');
+  await page.keyboard.press('Enter');
+  await studio.frames();
+  expect((await studio.diag()).focus).toBe('cam:go:door');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  expect((await studio.diag()).focus).toBe('cam:delete:door');
+  await page.keyboard.press('Enter');
+  await studio.frames();
+  expect((await studio.diag()).focus).toBe('cam:save');
+});

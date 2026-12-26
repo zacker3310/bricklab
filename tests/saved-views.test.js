@@ -2,9 +2,9 @@
 // nearest there is. What a view is made of is in tests/view.test.js, and what a document keeps in tests/cameras.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEW_LIMIT, Model } from '../dist/src/model.js';
+import { COLORS, VIEW_LIMIT, Model } from '../dist/src/model.js';
 import { cameraOf, nextViewName, viewRemoved, viewRenamed, viewReplaced } from '../dist/src/view.js';
-import { viewPage, viewsLayout } from '../dist/src/hud/cameras.js';
+import { viewPage, viewsLayout, viewsTitle } from '../dist/src/hud/cameras.js';
 import { kindOf, timeline } from '../dist/src/timeline.js';
 
 const apart = (a, b) =>
@@ -63,4 +63,40 @@ test('saving, renaming, replacing and deleting are an undo step each, with a cam
   assert.deepEqual(timeline(m).labels.map(kindOf), Array(4).fill('camera'));
   // And no other label of these words has it.
   assert.deepEqual(['Delete piece', 'Replace piece', 'Rename build'].map(kindOf), ['delete', 'build', 'group']);
+});
+
+test('the title of a view takes one line that fits beside Close, whatever its name', () => {
+  const hud = {
+    ctx: null,
+    textWidth: (text, size) => text.length * size * 0.6,
+    s: { model: new Model(), viewOpen: 'v' },
+  };
+  for (const name of ['Door', 'The front of the old harbour house as seen from the long pie', 'W'.repeat(60)]) {
+    hud.s.model.replace({
+      ...{ format: 'bricklab', version: 1, name: 'B', bricks: [] },
+      cameras: [{ id: 'v', name, position: [1, 2, 3], target: [0, 0, 0] }],
+    });
+    for (const [mw, size] of [
+      [296, 19],
+      [366, 19],
+      [620, 24],
+    ]) {
+      const title = viewsTitle(hud, mw - 84, size);
+      assert.ok(hud.textWidth(title, size) <= mw - 84, `${name} in ${mw}`);
+      assert.ok(name.startsWith(title.replace(/…$/, '').trimEnd()) && title.length > 3);
+    }
+  }
+});
+test('saving a view leaves copies alone that a file brought out of step with their pattern', () => {
+  const m = new Model(),
+    at = (id, x, more = {}) => ({ id, part: 'b11', x, y: 0, z: 0, r: 0, color: COLORS[0][1], ...more });
+  m.replace({
+    ...{ format: 'bricklab', version: 2, name: 'B' },
+    bricks: [at('a', 0), at('f/1/0', 5, { feature: 'f' })],
+    features: [{ id: 'f', name: 'F', sources: ['a'], count: '2', x: '2', y: '0', z: '0' }],
+  });
+  const { bricks } = m.serialize();
+  assert.equal(m.batch({ cameras: [{ name: 'V', position: [1, 2, 3], target: [0, 0, 0] }] }, 'Save view'), null);
+  assert.deepEqual(m.serialize().bricks, bricks);
+  assert.equal(m.cameras.length, 1);
 });
