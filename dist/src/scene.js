@@ -7,7 +7,7 @@ import { boxOf } from './cad.js';
 import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
-import { FOV, framed, spaceRig } from './space.js';
+import { FOV, PICTURE_SHAPE, framed, pictureView, spaceRig } from './space.js';
 import { namedView, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
@@ -861,6 +861,83 @@ export class Workshop {
       r.render(this.ui.scene, this.ui.camera);
       r.autoClearColor = true;
     }
+  }
+  // Has the renderer count what it draws next as another frame. It does so by itself before every frame of the screen.
+  anotherFrame() {
+    const { info, _nodes } = this.renderer;
+    _nodes.nodeFrame.update();
+    info.frame = _nodes.nodeFrame.frameId;
+  }
+  // A picture of the build for its card, `width` pixels wide, as { width, height, data } with four bytes to a pixel from
+  // the top left. It has every piece, the hidden ones too, where the document has it, on its ground and in the light of a
+  // new studio, and nothing that is only laid over the build. It is drawn into a target of its own, so the screen keeps
+  // what it shows, and everything is as it was when this returns: only the pixels are waited for. They come from the same
+  // passes as the screen's, at the same samples and in the same format, or the renderer would make every mesh ready a
+  // second time and keep a second note of what the card holds of it.
+  async picture(width = 320) {
+    const { renderer: r, camera, model, ground, lit, hidden, hiddenSet, overrides, dirty } = this,
+      { fog } = this.scene,
+      { near, far, aspect } = camera,
+      place = [camera.position.clone(), camera.quaternion.clone()],
+      height = width / PICTURE_SHAPE,
+      whole = hidden == null && !hiddenSet.size && !overrides.size,
+      workshop = lit === LIGHTS.workshop,
+      fogged = [fog.near, fog.far],
+      belongs = new Set([this.sky, this.sun, this.fill, ground, this.base, this.studs, this.grid]);
+    if (this.snap?.width !== width) {
+      this.snap?.dispose();
+      this.snap = new T.RenderTarget(width, height, { depthBuffer: false });
+    }
+    if (!whole) {
+      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map() });
+      this.sync();
+    }
+    if (!workshop) this.light(LIGHTS.workshop);
+    for (const mesh of [...this.batches.values(), ...this.standIns.values()]) belongs.add(mesh);
+    const over = this.scene.children.filter((o) => o.visible && !belongs.has(o));
+    let pixels;
+    try {
+      for (const o of over) o.visible = false;
+      const { position, target, K } = pictureView(model.bricks.length ? boxOf(model.bricks) : null, this.stage.side),
+        rig = spaceRig(K * DEFAULT_PLATE);
+      camera.position.set(...position);
+      camera.lookAt(...target);
+      Object.assign(camera, { near: rig.near, far: rig.far, aspect: PICTURE_SHAPE });
+      camera.updateProjectionMatrix();
+      [fog.near, fog.far] = rig.fog;
+      // In a frame of its own the sun's map is drawn for it where one is due.
+      this.anotherFrame();
+      r.setOutputRenderTarget(this.snap);
+      this.render(false);
+      pixels = r.readRenderTargetPixelsAsync(this.snap, 0, 0, width, height);
+    } finally {
+      r.setRenderTarget(null);
+      r.setOutputRenderTarget(null);
+      this.anotherFrame();
+      for (const o of over) o.visible = true;
+      [fog.near, fog.far] = fogged;
+      camera.position.copy(place[0]);
+      camera.quaternion.copy(place[1]);
+      Object.assign(camera, { near, far, aspect });
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (!workshop) this.light(lit);
+      if (!whole) {
+        Object.assign(this, { hidden, hiddenSet, overrides });
+        this.sync();
+      }
+      this.dirty = dirty || !whole || !workshop;
+    }
+    const data = new Uint8ClampedArray(width * height * 4),
+      read = await pixels,
+      row = width * 4;
+    // WebGL reads from the bottom row up.
+    for (let y = 0; y < height; y++) {
+      const from = (this.backend === 'WebGPU' ? y : height - 1 - y) * row;
+      data.set(read.subarray(from, from + row), y * row);
+    }
+    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    return { width, height, data };
   }
   // A page that was not drawing for a while goes on from where it was, so a step is never long.
   tick(time) {
