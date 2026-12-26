@@ -9,8 +9,8 @@ import {
   defaultSection,
   explodedBox,
   keptBox,
+  planeFor,
   lifted,
-  rayKept,
   sectionAt,
   sectionPlane,
   sectionRange,
@@ -119,19 +119,29 @@ test('a step moves the plane and stops at the ends of the build, and a drag puts
   assert.deepEqual(stepSection(at('x', 40), list, 0), at('x', 8));
 });
 
-test('the part of a ray that is on the kept side', () => {
-  const o = { x: 0, y: 0, z: 0 },
-    ray = (x, section, from = o) => rayKept(from, { x, y: 0, z: 0 }, section);
-  assert.deepEqual(ray(1, null), [0, Infinity]);
-  assert.deepEqual(ray(1, at('x', 5)), [0, 5]);
-  assert.deepEqual(ray(1, at('x', 5, true)), [5, Infinity]);
-  assert.equal(ray(-1, at('x', 5, true)), null);
-  assert.deepEqual(ray(-1, at('x', 5)), [0, Infinity]);
-  // Along the plane it is all kept or not at all.
-  assert.deepEqual(rayKept(o, { x: 0, y: 1, z: 0 }, at('x', 5)), [0, Infinity]);
-  assert.equal(rayKept(o, { x: 0, y: 1, z: 0 }, at('x', -5)), null);
-  const [near, far] = rayKept(o, { x: 0, y: 1, z: 0 }, at('y', 10));
-  assert.ok(near === 0 && Math.abs(far - 10 * UNIT) < 1e-9);
+test('a piece sees the plane where it is, however it is turned', () => {
+  const quarter = Math.PI / 2;
+  for (const axis of AXES)
+    for (const flip of [false, true])
+      for (const r of [0, 1, 2, 3]) {
+        const section = at(axis, 3, flip),
+          here = [1.5, 2 * UNIT, -4],
+          { normal, constant } = sectionPlane(section),
+          own = planeFor(section, here, r);
+        for (const [x, y, z] of [
+          [0, 0, 0],
+          [1, 0.4, -2],
+          [-0.5, 1.2, 0.25],
+        ]) {
+          const turned = [
+              x * Math.cos(r * quarter) + z * Math.sin(r * quarter) + here[0],
+              y + here[1],
+              -x * Math.sin(r * quarter) + z * Math.cos(r * quarter) + here[2],
+            ],
+            depth = (n, c, p) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] + c;
+          assert.ok(Math.abs(depth(normal, constant, turned) - depth(own.normal, own.constant, [x, y, z])) < 1e-9);
+        }
+      }
 });
 
 test('what is left of the box of a piece that is cut through', () => {

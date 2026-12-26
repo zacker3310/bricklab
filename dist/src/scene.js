@@ -5,11 +5,22 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
-import { batchOf, finishIn, lightRoom, materialOf, partIn, rankOf } from './finishes.js';
+import { batchOf, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { slice } from './slice.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
-import { explodedBox, lifted, namedView, sectionSide, pictureTiles, BEHIND, LIGHTS } from './view.js';
+import {
+  explodedBox,
+  keptBox,
+  lifted,
+  namedView,
+  planeFor,
+  sectionSide,
+  pictureTiles,
+  BEHIND,
+  LIGHTS,
+} from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
@@ -161,6 +172,8 @@ export class Workshop {
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
+    // The shapes of the batches whose pieces are cut by the section plane, by the name of the batch.
+    this.cuts = new Map();
     // One mesh for each part draws every solid piece of that part, and one for each part and finish, made when the first
     // such piece comes, the others. Everything about them goes by the name of the batch: see batchOf(). The table says
     // which piece is in which slot of it.
@@ -449,10 +462,13 @@ export class Workshop {
     this.sync();
   }
   // Cuts the build at a section plane, as ../view.js has one, or at none with null. What is behind it is neither drawn nor
-  // picked and casts no shadow. A piece that is being dragged is drawn wherever it goes.
+  // picked and casts no shadow, and a piece that it goes through is drawn, picked and lit as what is left of it, closed
+  // where it was cut. A piece that is being dragged is drawn whole wherever it goes, and so is every one while the build
+  // is pulled apart.
   section(plane) {
     this.cut = plane;
     this.sync();
+    this.select(this.selectedIds, this.outlineWarn);
   }
   // Draws every piece higher by `spread` times its height above the ground, or where it is with 0.
   explode(spread) {
@@ -511,7 +527,7 @@ export class Workshop {
   // Both buffers are there from the start. The renderer settles a mesh's pipeline the first time it draws it, so a
   // colour buffer that only appeared with the part's first piece would be ignored and that piece would draw white.
   batch(name, matrices, colors, usage) {
-    const mesh = new T.InstancedMesh(this.geometries.get(partIn(name)), this.brickMaterial(finishIn(name)), 0);
+    const mesh = new T.InstancedMesh(this.shapeOf(name), this.brickMaterial(finishIn(name)), 0);
     mesh.instanceMatrix = new T.InstancedBufferAttribute(matrices, 16).setUsage(usage);
     // The renderer reads this count for one thing: matrices few enough for the card's uniform block limit (256 on some
     // cards, 1,024 on others) it keeps in a uniform block, which it sends whole every time it draws the mesh, and more
@@ -524,6 +540,34 @@ export class Workshop {
     mesh.userData.part = name;
     this.scene.add(mesh);
     return mesh;
+  }
+  // The shape of a batch's pieces: the part's, or what a section plane leaves of it.
+  shapeOf(name) {
+    const whole = this.geometries.get(partIn(name)),
+      plane = planeIn(name);
+    if (!plane) return whole;
+    if (!this.cuts.has(name)) this.cuts.set(name, slice(T, whole, plane.normal, plane.constant));
+    return this.cuts.get(name);
+  }
+  // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
+  dropCut(name) {
+    for (const mesh of [this.batches.get(name), this.standIns.get(name)]) {
+      if (!mesh) continue;
+      this.scene.remove(mesh);
+      mesh.dispose();
+      this.fresh.delete(mesh);
+    }
+    for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
+    this.table.forget(name);
+    this.cuts.get(name).dispose();
+    this.cuts.delete(name);
+  }
+  // The plane as a piece sees it that it goes through, or null where nothing would be cut off, or nothing left.
+  planeThrough(b, at) {
+    const plane = planeFor(this.cut, at, b.r),
+      { min, max } = this.extents.get(b.part),
+      ends = [min, max].map((p) => p.toArray().reduce((sum, v, i) => sum + v * plane.normal[i], plane.constant));
+    return ends[0] > 0 === ends[1] > 0 ? null : plane;
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
   // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
@@ -697,18 +741,21 @@ export class Workshop {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
       const over = overrides.get(id);
-      if (cut && !over && sectionSide(stored, cut) < 0) continue;
+      const side = cut && !over ? sectionSide(stored, cut) : 1;
+      if (side < 0) continue;
       out.delete(id);
       const b = over ? { ...stored, ...over } : stored;
-      const y = spread ? lifted(b.y, spread) : b.y;
-      wanted.push({ id, batch: batchOf(b), x: exact(b.x, b.dx), y, z: exact(b.z, b.dz), r: b.r, color: b.color });
+      const x = exact(b.x, b.dx),
+        y = spread ? lifted(b.y, spread) : b.y,
+        z = exact(b.z, b.dz),
+        plane = side || spread ? null : this.planeThrough(b, this.footOf({ ...b, x, z }));
+      wanted.push({ id, batch: batchOf(b, plane), x, y, z, r: b.r, color: b.color });
     }
     const write = (name, slot, b) => {
       let mesh = this.batches.get(name);
       const room = this.table.capacity(name);
       if (!mesh || mesh.instanceColor.count < room) mesh = this.remesh(name, room);
-      const d = dims({ part: partIn(name), r: b.r });
-      dummy.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
+      dummy.position.set(...this.footOf({ ...b, part: partIn(name) }));
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -722,6 +769,11 @@ export class Workshop {
     const changed = this.table.sync(wanted, write, (id) => this.pickGrid.remove(id), all ? null : out);
     for (const [part, batch] of changed) {
       const mesh = this.batches.get(part);
+      if (!batch.count && planeIn(part)) {
+        this.dropCut(part);
+        this.recast();
+        continue;
+      }
       mesh.count = batch.count;
       // A finish that no piece has any more costs nothing.
       if (finishIn(part)) mesh.visible = batch.count > 0;
@@ -734,6 +786,11 @@ export class Workshop {
       this.recast();
     }
     this.dirty = true;
+  }
+  // The middle of a piece's foot, which its shape is made round.
+  footOf(b) {
+    const d = dims(b);
+    return [b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2];
   }
   resize() {
     const w = innerWidth,
@@ -808,15 +865,13 @@ export class Workshop {
       if (!wanted.has(stored.id)) continue;
       const over = this.overrides.get(stored.id),
         b = over ? { ...stored, ...over } : stored,
-        d = dims(b),
-        x = exact(b.x, b.dx),
-        z = exact(b.z, b.dz),
-        x0 = x - 0.04,
-        x1 = x + d.w + 0.04,
-        y0 = b.y * UNIT - 0.04,
-        y1 = (b.y + d.h) * UNIT + 0.2,
-        z0 = z - 0.04,
-        z1 = z + d.d + 0.04;
+        q = keptBox(b, over ? null : this.cut),
+        x0 = q.x - 0.04,
+        x1 = q.x2 + 0.04,
+        y0 = q.y * UNIT - 0.04,
+        y1 = q.y2 * UNIT + 0.2,
+        z0 = q.z - 0.04,
+        z1 = q.z2 + 0.04;
       out.push(
         x0,
         y0,
@@ -902,11 +957,9 @@ export class Workshop {
   }
   // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
   screenOf(b) {
-    const d = dims(b);
+    const q = keptBox(b, this.cut);
     this.camera.updateMatrixWorld();
-    const v = new T.Vector3(exact(b.x, b.dx) + d.w / 2, (b.y + d.h) * UNIT, exact(b.z, b.dz) + d.d / 2).project(
-      this.eye,
-    );
+    const v = new T.Vector3((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2).project(this.eye);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   // Ends what is left of a turn or a pan of the camera, or of the turntable, so that it does not carry the view past the

@@ -4,7 +4,7 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
-import { outOfSight } from '../view.js';
+import { keptBox, outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -62,7 +62,7 @@ export function showSelection() {
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
-      const q = exactBox([o]);
+      const q = keptBox(o, state.view.section);
       return { x: (q.x + q.x2) / 2, y: ((q.y + q.y2) / 2) * UNIT, z: (q.z + q.z2) / 2 };
     };
     world.line(mid(a), mid(c));

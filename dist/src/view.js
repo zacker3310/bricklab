@@ -117,17 +117,18 @@ export function sectionPlane({ axis, at, flip }) {
   const way = flip ? 1 : -1;
   return { normal: ['x', 'y', 'z'].map((k) => (k === axis ? way : 0)), constant: -way * at * STEP[axis] };
 }
-// From where to where along a ray it is on the kept side, or null where it never is.
-export function rayKept(origin, dir, section) {
-  if (!section) return [0, Infinity];
-  const { axis, at, flip } = section,
-    way = flip ? 1 : -1,
-    depth = way * (origin[axis] - at * STEP[axis]),
-    going = way * dir[axis];
-  if (!going) return depth >= 0 ? [0, Infinity] : null;
-  const meets = -depth / going;
-  if (going > 0) return [Math.max(0, meets), Infinity];
-  return meets > 0 ? [0, meets] : null;
+// The same plane as a piece sees it, which stands with the middle of its foot at a point of the scene and turned `r` times:
+// { normal, constant } in the shape's own frame. Pieces of one part that see the same plane are cut to the same shape.
+export function planeFor(section, [x, y, z], r) {
+  const { normal, constant } = sectionPlane(section),
+    [nx, ny, nz] = normal,
+    // Whole quarters of a turn, so these are 0, 1 or -1.
+    cos = [1, 0, -1, 0][r],
+    sin = [0, 1, 0, -1][r];
+  return {
+    normal: [cos * nx - sin * nz, ny, sin * nx + cos * nz].map((v) => v || 0),
+    constant: constant + nx * x + ny * y + nz * z,
+  };
 }
 // The box of what is left of a piece, in studs and plates.
 export function keptBox(b, section) {

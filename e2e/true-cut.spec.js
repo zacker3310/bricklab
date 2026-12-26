@@ -1,0 +1,188 @@
+// A piece that the section plane goes through is cut there: what is beyond the plane is gone, and what is left is closed,
+// on both renderers and in every finish.
+import { readFileSync } from 'node:fs';
+import { expect, COLOR, UNIT, project } from './support/studio.js';
+import { piece, build } from './support/phone.js';
+import { openOn, compare } from './support/pick.js';
+import { test, palette, paletteInput, highlighted } from './support/panels.js';
+import { screenColours, shows } from './support/render.js';
+import { holdToForced, expectAsForced } from './support/shadow.js';
+
+const { coral, azure, leaf } = COLOR;
+const RENDERERS = [
+  ['webgl', 'WebGL 2'],
+  ['webgpu', 'WebGPU'],
+];
+async function open(studio) {
+  await studio.press('ControlOrMeta+K');
+  await expect(paletteInput(studio.page)).toBeFocused();
+  await studio.page.keyboard.type('section');
+  await expect(highlighted(studio.page)).toHaveText(['Section plane']);
+  await studio.page.keyboard.press('Enter');
+  await expect(palette(studio.page)).toHaveCount(0);
+  await studio.frames();
+}
+// Where points in the scene are on the screen, in studs and plates, and what colour each is there.
+async function spots(studio, points) {
+  const d = await studio.settled();
+  return points.map(([x, y, z]) => project(d.camera, studio.viewport(), [x, y * UNIT, z]));
+}
+const colours = async (studio, points) => screenColours(studio.page, await spots(studio, points));
+const under = (studio, points) =>
+  spots(studio, points).then((at) =>
+    studio.page.evaluate(async (list) => {
+      const { world } = await import('./src/studio/stage.js');
+      return list.map(({ x, y }) => {
+        const hit = world.hit(x, y);
+        return hit && { id: hit.id, x: hit.point.x, y: hit.point.y };
+      });
+    }, at),
+  );
+
+// A long brick along X with an azure one behind it, which shows wherever the first is not. The camera is on the side
+// that is cut away, and looks in through the cut.
+const LONG = (more = {}) =>
+  build('Long', [{ ...piece('long', 'b18', 0, 0, 0, coral), ...more }, piece('behind', 'b18', 0, 0, -3, azure)]);
+for (const [renderer, name] of RENDERERS)
+  test(`on ${name} a brick across the plane is cut there, closed, and picked as it is seen`, async ({ studio }) => {
+    await openOn(studio, renderer, { project: LONG() });
+    await open(studio);
+    const { view } = await studio.diag();
+    expect(view).toMatchObject({ section: { axis: 'x', at: 4, flip: false }, cut: 0 });
+    // The front of the half that is left, and where the other half's front was.
+    const [kept, gone] = await colours(studio, [
+      [2, 1.5, 1],
+      [6, 1.5, 1],
+    ]);
+    expect(shows(kept, coral)).toBe(true);
+    expect(shows(gone, coral)).toBe(false);
+    // All over the cut face it is the piece's own colour, and the face is where the plane is.
+    // Its edges are left out, where a sample would take in what is beside it.
+    const face = [];
+    for (const y of [0.5, 1, 1.5, 2, 2.5]) for (const z of [0.2, 0.35, 0.5, 0.65, 0.8]) face.push([4, y, z]);
+    for (const [i, colour] of (await colours(studio, face)).entries())
+      expect(shows(colour, coral), `the cut face at ${face[i]} is ${colour}`).toBe(true);
+    for (const hit of await under(studio, face)) {
+      expect(hit.id).toBe('long');
+      expect(hit.x).toBeCloseTo(4, 2);
+    }
+    const [away] = await under(studio, [[6, 1.5, 1]]);
+    expect(away.id).not.toBe('long');
+    const picks = await compare(studio, { across: 40, down: 24 });
+    expect(picks.wrong).toEqual([]);
+    expect(picks.ids.toSorted()).toEqual(['behind', 'long']);
+    // One step on, and the face has gone along.
+    await studio.press('ArrowRight');
+    const [hit] = await under(studio, [[5, 1.5, 0.5]]);
+    expect(hit.x).toBeCloseTo(5, 2);
+    await studio.click('section:off');
+    const [again] = await colours(studio, [[6, 1.5, 1]]);
+    expect(shows(again, coral)).toBe(true);
+  });
+
+for (const [renderer, name] of RENDERERS)
+  for (const finish of ['transparent', 'metallic'])
+    test(`on ${name} the cut face of a ${finish} piece is closed`, async ({ studio }) => {
+      await openOn(studio, renderer, { project: LONG({ finish }) });
+      await open(studio);
+      const face = [];
+      for (const y of [0.6, 1.5, 2.4]) for (const z of [0.2, 0.5, 0.8]) face.push([4, y, z]);
+      const cut = await colours(studio, face);
+      const hits = await under(studio, face);
+      for (const hit of hits) expect(hit).toMatchObject({ id: 'long' });
+      for (const hit of hits) expect(hit.x).toBeCloseTo(4, 2);
+      await studio.click('section:off');
+      const whole = await colours(studio, face);
+      expect(cut, 'the cut face is not what was there').not.toEqual(whole);
+      // Red is what the piece brings to it, clear or shining.
+      for (const [r, , b] of cut) expect(r, `${cut}`).toBeGreaterThan(b);
+    });
+
+test('a plane inside one course leaves the cut faces of its pieces, each in its colour, and no stud on them', async ({
+  studio,
+}) => {
+  await studio.open({
+    project: build('Course', [piece('a', 'b22', -2, 0, 0, coral), piece('b', 'b22', 0, 0, 0, leaf)]),
+  });
+  await open(studio);
+  await studio.click('section:y');
+  await studio.press('ArrowDown');
+  const { view } = await studio.diag();
+  expect(view.section).toEqual({ axis: 'y', at: 1, flip: false });
+  const [a, b] = await under(studio, [
+    [-1.5, 1, 0.5],
+    [0.5, 1, 0.5],
+  ]);
+  expect([a.id, b.id]).toEqual(['a', 'b']);
+  for (const { y } of [a, b]) expect(y).toBeCloseTo(UNIT, 2);
+  const [ca, cb] = await colours(studio, [
+    [-1.5, 1, 0.5],
+    [0.5, 1, 0.5],
+  ]);
+  expect(shows(ca, coral)).toBe(true);
+  expect(shows(cb, leaf)).toBe(true);
+});
+
+for (const [renderer, name] of RENDERERS)
+  test(`on ${name} the shadows are those of what is left, and nothing of a cut is kept once it is over`, async ({
+    studio,
+    page,
+  }) => {
+    await openOn(studio, renderer, { project: LONG() });
+    const held = () =>
+      page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return [world.batches.size, world.scene.children.length, world.renderer.info.memory.geometries];
+      });
+    // As it is once the interface has been drawn with and without its bar.
+    await open(studio);
+    await studio.click('section:off');
+    await studio.settled();
+    const before = await held();
+    await open(studio);
+    await holdToForced(studio);
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) await studio.press(key);
+    await studio.click('section:flip');
+    await studio.click('section:z');
+    await studio.click('section:off');
+    await expectAsForced(studio, 'moving the plane through pieces', 5);
+    expect(await held()).toEqual(before);
+  });
+
+test('a cut piece that is moved goes whole and is cut again where it lands, and one edit does it', async ({
+  studio,
+}) => {
+  await studio.open({ project: LONG() });
+  await open(studio);
+  await studio.press('w');
+  await studio.clickWorld(2, 1.5, 1);
+  expect((await studio.diag()).sel).toEqual(['long']);
+  await studio.click('section:done');
+  await studio.press('ArrowRight');
+  let d = await studio.diag();
+  expect(d.project.bricks.find((b) => b.id === 'long').x).toBe(1);
+  expect(d.history.undo).toBe(1);
+  const [hit] = await under(studio, [[4, 1.5, 0.5]]);
+  expect(hit).toMatchObject({ id: 'long' });
+  expect(hit.x).toBeCloseTo(4, 2);
+  await studio.press('ControlOrMeta+Z');
+  d = await studio.diag();
+  expect(d.project.bricks).toEqual(LONG().bricks);
+});
+
+test('all over a large build that is cut, what is picked is what is drawn, in both projections', async ({ studio }) => {
+  const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
+  await studio.open({ project: concorde });
+  await open(studio);
+  for (const axis of ['x', 'y', 'z']) {
+    await studio.click(`section:${axis}`);
+    await studio.press('ArrowRight');
+    for (const flat of [false, true]) {
+      expect((await studio.diag()).view.ortho).toBe(flat);
+      const picks = await compare(studio, { across: 40, down: 24 });
+      expect(picks.wrong, `${axis}, ${flat ? 'flat' : 'usual'}`).toEqual([]);
+      expect(picks.ids.length).toBeGreaterThan(20);
+      await studio.press('o');
+    }
+  }
+});
