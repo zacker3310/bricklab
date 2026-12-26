@@ -126,6 +126,8 @@ export function printSteps() {
     st.i = n;
     applyHidden();
     world.select(step.ids);
+    // The sun's map is drawn once in a frame, and each step has its own shadows.
+    world.anotherFrame();
     world.render(false);
     const parts = step.parts
         .map((p) => `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(colourName(p.color, p.finish))}</li>`)
