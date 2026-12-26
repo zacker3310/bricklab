@@ -72,6 +72,13 @@ export const HALVED = [
   { file: 'halves-table-v5.bricklab', version: 5, name: 'Beside the lines', pieces: 4 },
 ];
 
+// Files with patterns that go round a point or across a plane, which came with version 6: among wings, groups, a linear
+// pattern and parameters, and among pieces half a stud off on the table.
+export const LINKED = [
+  { file: 'turret-v6.bricklab', version: 6, name: 'Turret with wings', pieces: 18 },
+  { file: 'linked-halves-v6.bricklab', version: 6, name: 'Round the table', pieces: 9 },
+];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 
@@ -125,6 +132,11 @@ export const REFUSED = [
     file: 'refused-off-small-plate-v4.bricklab',
     what: 'a file with a piece off its small plate',
     why: 'Outside the build plate',
+  },
+  {
+    file: 'refused-unknown-pattern-v6.bricklab',
+    what: 'a file with a pattern of a kind there is not',
+    why: 'Invalid pattern',
   },
 ];
 

@@ -1,0 +1,237 @@
+{
+  "format": "bricklab",
+  "version": 6,
+  "name": "Turret with wings",
+  "bricks": [
+    {
+      "id": "keep-01",
+      "part": "b22",
+      "x": -1,
+      "y": 0,
+      "z": -1,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "tower-01",
+      "part": "b22",
+      "x": -1,
+      "y": 0,
+      "z": 4,
+      "r": 0,
+      "color": "#ef6454",
+      "assembly": "group-tower"
+    },
+    {
+      "id": "tower-02",
+      "part": "s22",
+      "x": -1,
+      "y": 3,
+      "z": 4,
+      "r": 0,
+      "color": "#2895a6",
+      "assembly": "group-tower"
+    },
+    {
+      "id": "wing-01",
+      "part": "wr23",
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "r": 1,
+      "color": "#397bd6"
+    },
+    {
+      "id": "wing-02",
+      "part": "r11",
+      "x": 8,
+      "y": 1,
+      "z": 1,
+      "r": 0,
+      "color": "#f6f7f8",
+      "finish": "metallic"
+    },
+    {
+      "id": "post-01",
+      "part": "b11",
+      "x": -9,
+      "y": 0,
+      "z": 9,
+      "r": 0,
+      "color": "#65a45b",
+      "locked": true
+    },
+    {
+      "id": "towers/1/1",
+      "part": "b22",
+      "x": 4,
+      "y": 0,
+      "z": -1,
+      "r": 1,
+      "color": "#ef6454",
+      "feature": "towers"
+    },
+    {
+      "id": "towers/1/2",
+      "part": "s22",
+      "x": 4,
+      "y": 3,
+      "z": -1,
+      "r": 1,
+      "color": "#2895a6",
+      "feature": "towers"
+    },
+    {
+      "id": "towers/2/1",
+      "part": "b22",
+      "x": -1,
+      "y": 0,
+      "z": -6,
+      "r": 2,
+      "color": "#ef6454",
+      "feature": "towers"
+    },
+    {
+      "id": "towers/2/2",
+      "part": "s22",
+      "x": -1,
+      "y": 3,
+      "z": -6,
+      "r": 2,
+      "color": "#2895a6",
+      "feature": "towers"
+    },
+    {
+      "id": "towers/3/1",
+      "part": "b22",
+      "x": -6,
+      "y": 0,
+      "z": -1,
+      "r": 3,
+      "color": "#ef6454",
+      "feature": "towers"
+    },
+    {
+      "id": "towers/3/2",
+      "part": "s22",
+      "x": -6,
+      "y": 3,
+      "z": -1,
+      "r": 3,
+      "color": "#2895a6",
+      "feature": "towers"
+    },
+    {
+      "id": "wings/1/0",
+      "part": "wl23",
+      "x": -10,
+      "y": 0,
+      "z": 0,
+      "r": 3,
+      "color": "#397bd6",
+      "feature": "wings"
+    },
+    {
+      "id": "wings/1/1",
+      "part": "r11",
+      "x": -9,
+      "y": 1,
+      "z": 1,
+      "r": 0,
+      "color": "#f6f7f8",
+      "feature": "wings",
+      "finish": "metallic"
+    },
+    {
+      "id": "fence/1/0",
+      "part": "b11",
+      "x": -6,
+      "y": 0,
+      "z": 9,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/2/0",
+      "part": "b11",
+      "x": -3,
+      "y": 0,
+      "z": 9,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/3/0",
+      "part": "b11",
+      "x": 0,
+      "y": 0,
+      "z": 9,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "fence"
+    },
+    {
+      "id": "fence/4/0",
+      "part": "b11",
+      "x": 3,
+      "y": 0,
+      "z": 9,
+      "r": 0,
+      "color": "#65a45b",
+      "feature": "fence"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "group-tower",
+      "name": "Tower"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "reach",
+      "expr": "3",
+      "unit": "studs"
+    }
+  ],
+  "features": [
+    {
+      "id": "towers",
+      "name": "Towers",
+      "kind": "spiral",
+      "sources": [
+        "keep-01",
+        "tower-01",
+        "tower-02"
+      ],
+      "count": "reach + 1",
+      "cx": "0",
+      "cz": "0"
+    },
+    {
+      "id": "wings",
+      "name": "Wings",
+      "kind": "mirror",
+      "sources": [
+        "wing-01",
+        "wing-02"
+      ],
+      "axis": "x",
+      "at": "0"
+    },
+    {
+      "id": "fence",
+      "name": "Fence",
+      "sources": [
+        "post-01"
+      ],
+      "count": "reach + 2",
+      "x": "reach",
+      "y": "0",
+      "z": "0"
+    }
+  ],
+  "plate": 32
+}

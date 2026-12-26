@@ -110,7 +110,7 @@ export const oracle = {
   ...copies,
   model: {
     ...copies.model,
-    FILE_VERSIONS: [1, 2, 3, 4, 5],
+    FILE_VERSIONS: [1, 2, 3, 4, 5, 6],
     SIZE: undefined,
     bounds(b) {
       const a = copies.model.bounds(b);

@@ -425,8 +425,8 @@ function refuses(data, gravity, what, why) {
     want = opened(data, gravity).error;
   assert.ok(want, `${what} is refused`);
   if (why) assert.equal(want.message, why, what);
-  // The older studio knows no file of version 4, and says that of all of them.
-  const message = data?.version === 4 ? 'This is not a supported Bricklab project' : want.message;
+  // The older studio knows no file of version 4 or 6, and says that of all of them.
+  const message = [4, 6].includes(data?.version) ? 'This is not a supported Bricklab project' : want.message;
   assert.throws(() => earlier.validateProject(data, { gravity }), { name: want.name, message }, what);
   for (const options of [[], [{ label: 'Theirs' }], [{ label: 'Theirs', build: {} }], [{ build: untouchable() }]]) {
     assert.throws(
@@ -1471,7 +1471,7 @@ test('only a build that was left is frozen: a step inside a build costs no time 
 });
 
 test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
-  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5]);
+  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6]);
   const { version, ...none } = SMALL,
     values = [...Array(10).keys(), -1, 1.5, '1', '2', null, NaN, Infinity, true, [1], undefined];
   assert.equal(version, 1);

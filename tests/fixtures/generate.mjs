@@ -439,6 +439,57 @@ function aside() {
   return saved(m);
 }
 
+// A keep whose towers go round its middle, one wing that is the image of the other, and a fence in a row, all by a number.
+function turret() {
+  const m = workshop('Turret with wings');
+  refuse(m.setParameters([{ name: 'reach', expr: '3', unit: 'studs' }]));
+  put(m, 'keep-01', 'b22', -1, 0, -1, 0, colour.stone);
+  put(m, 'tower-01', 'b22', -1, 0, 4, 0, colour.coral);
+  put(m, 'tower-02', 's22', -1, 3, 4, 0, colour.ocean);
+  put(m, 'wing-01', 'wr23', 8, 0, 0, 1, colour.azure);
+  put(m, 'wing-02', 'r11', 8, 1, 1, 0, colour.snow);
+  put(m, 'post-01', 'b11', -9, 0, 9, 0, colour.leaf);
+  group(m, 'group-tower', 'Tower', ['tower-01', 'tower-02']);
+  refuse(m.update('wing-02', { finish: 'metallic' }));
+  refuse(m.update('post-01', { locked: true }));
+  names.push('towers');
+  refuse(
+    m.addPattern({
+      kind: 'circular',
+      sources: ['keep-01', 'tower-01', 'tower-02'],
+      count: 'reach + 1',
+      cx: '0',
+      cz: '0',
+      name: 'Towers',
+    }),
+  );
+  names.push('wings');
+  refuse(m.addPattern({ kind: 'mirror', sources: ['wing-01', 'wing-02'], axis: 'x', at: '0', name: 'Wings' }));
+  names.push('fence');
+  refuse(m.addPattern({ sources: ['post-01'], count: 'reach + 2', x: 'reach', y: 0, z: 0, name: 'Fence' }));
+  return saved(m);
+}
+// On the table, round a point in the middle of a stud and across a plane in one.
+function roundTable() {
+  const m = workshop('Round the table');
+  refuse(m.setPlate(0));
+  put(m, 'seat-01', 'b22', 3, 0, 0, 0, colour.cocoa, { dx: 10 });
+  put(m, 'lamp-01', 'r11', 20, 0, 20, 0, colour.sunflower, { dx: 10, dz: 10 });
+  put(m, 'lamp-02', 'cb22', 24, 0, 20, 1, colour.lilac);
+  put(m, 'lamp-03', 'b11', 28, 0, 20, 1, colour.lilac);
+  names.push('seats');
+  refuse(m.addPattern({ kind: 'circular', sources: ['seat-01'], count: 4, cx: 0.5, cz: 0.5, name: 'Seats' }));
+  names.push('lamps');
+  refuse(m.addPattern({ kind: 'mirror', sources: ['lamp-01', 'lamp-02'], axis: 'z', at: 2.5, name: 'Lamps' }));
+  return saved(m);
+}
+// A pattern of a kind that no studio has.
+function spiral() {
+  const file = turret();
+  file.features[0] = { ...file.features[0], kind: 'spiral' };
+  return file;
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -464,6 +515,9 @@ const files = {
   'table-v4.bricklab': opens(saved(plated('On the table', 0))),
   'halves-v5.bricklab': opens(halves()),
   'halves-table-v5.bricklab': opens(aside()),
+  'turret-v6.bricklab': opens(turret()),
+  'linked-halves-v6.bricklab': opens(roundTable()),
+  'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },
   ...refused(),

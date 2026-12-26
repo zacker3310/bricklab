@@ -28,6 +28,8 @@ export function defineCommands() {
     ['xf:mirrorcopy:z', 'Mirror copy in Z', '', 'twin symmetric'],
     ['xf:dup', 'Copy selection', shortcut('D'), 'duplicate'],
     ['xf:array', 'Array selection…', '', 'pattern repeat linear'],
+    ['xf:around', 'Linked copies around a point…', '', 'pattern circular radial turns centre'],
+    ['xf:reflect', 'Linked mirror image…', '', 'pattern symmetry reflection'],
     ['xf:position', 'Set position…', '', 'move type exact coordinates x y z'],
     ['xf:moveby', 'Move selection by…', '', 'half stud offset type exact step x y z'],
     ['xf:group', 'Group selection', shortcut('G'), 'assembly'],

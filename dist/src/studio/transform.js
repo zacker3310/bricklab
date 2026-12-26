@@ -3,12 +3,13 @@
 import { COPY_LOCKED } from '../model.js';
 import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { joinedTo } from '../outline.js';
-import { parseExpression, evaluate, resolve } from '../params.js';
+import { changeDesign, parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { addSel, selBricks, selectFree, setSel } from './selection.js';
 import { hideOthers, applyHidden } from './visibility.js';
+import { patternFields } from './design.js';
 import { groupInHand } from '../hud/edit.js';
 
 // The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
@@ -118,6 +119,53 @@ async function arrayDialog() {
     }
   } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(model.lastAdded);
 }
+// Makes a linked pattern of the selection with what a form about it is answered: `offered` is its kind and what the fields
+// start with, and `follows` how one of them goes with a choice. The form makes the pattern itself, in one step, so it can
+// stay open with the reason when that is refused.
+async function linkDialog(title, about, offered, follows = {}) {
+  const list = need();
+  if (!list) return;
+  const start = offered(exactBox(list)),
+    fields = patternFields(start).map((f) => (follows[f.name] ? { ...f, follows: follows[f.name](list) } : f)),
+    values = await askFields(
+      title,
+      fields,
+      (v) => {
+        const { feature, error } = model.draftPattern({
+          ...v,
+          kind: start.kind,
+          sources: list.map((o) => o.id),
+        });
+        return (
+          error || changeDesign(model, { features: [...model.features, feature] }, `Add ${feature.name}`, feature.id)
+        );
+      },
+      'Apply',
+      about,
+    );
+  if (!values) return;
+  clickSound();
+  toast(withFallen('Linked. Change it any time in Design.', 'Linked'));
+}
+// Where copies go round: the pivot, and without one the middle of the plate. Pieces that stand on the middle would have
+// their copies in them there, so it is the corner of theirs that is nearest to it.
+function centreFor(b) {
+  if (state.pivot) return { cx: state.pivot.x, cz: state.pivot.z };
+  if (b.x >= 0 || b.x2 <= 0 || b.z >= 0 || b.z2 <= 0) return { cx: 0, cz: 0 };
+  const near = (from, to) => (-from < to ? from : to);
+  return { cx: near(b.x, b.x2), cz: near(b.z, b.z2) };
+}
+const linkAround = () =>
+  linkDialog('Copies around a point', 'The copies stand in quarter turns and follow their source.', (b) => ({
+    kind: 'circular',
+    count: 4,
+    ...centreFor(b),
+  }));
+// The plane is offered at the far side, where the copy of Twin stands.
+const linkMirror = () =>
+  linkDialog('Linked mirror image', 'The image follows its source.', (b) => ({ kind: 'mirror', axis: 'x', at: b.x2 }), {
+    at: (list) => (v) => exactBox(list)[v.axis === 'x' ? 'x2' : 'z2'],
+  });
 // A step as it was typed or read, in studs and plates, as moved() takes it: half a stud is the least there is.
 const typed = ({ x = 0, y = 0, z = 0 }) => ({ X: 2 * x, y, Z: 2 * z });
 const AXES = [
@@ -205,6 +253,8 @@ export function transformAction(how) {
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();
   else if (verb === 'array') arrayDialog();
+  else if (verb === 'around') linkAround();
+  else if (verb === 'reflect') linkMirror();
   else if (verb === 'position') positionDialog();
   else if (verb === 'moveby') positionDialog(true);
   else if (verb === 'delete') {
