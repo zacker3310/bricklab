@@ -50,6 +50,7 @@ export function makeCandidate(x, y) {
       target,
       point: hit.point,
       dir: hit.dir,
+      eye: world.rayAt(x, y).origin,
       ignore,
       offset: session.heightOffset,
       raw: session.noSnap,

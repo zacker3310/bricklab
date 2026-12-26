@@ -23,7 +23,7 @@ import { resolveSteps } from './step-plan.js';
 // which colour. Nothing of the library is copied here: a part is named, never drawn. Its file names belong in a written
 // file and in an import report, and nowhere a person browses.
 
-// One row for each part the library holds; twelve of Bricklab's parts have no counterpart there and are left out of a
+// One row for each part the library holds. Those of Bricklab's parts that have no counterpart there are left out of a
 // written file. `file` is the library's current name and `old` the earlier names and second numbers that end at that same
 // file. A library part is placed by its own origin: (cx, cz) is where the centre of our footprint sits in the part's own
 // coordinates, in LDraw units, and `q` is the quarter turns the library part is turned from ours.

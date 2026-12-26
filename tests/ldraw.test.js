@@ -28,7 +28,22 @@ import { ldraw } from './fixtures/ldraw/index.js';
 
 // The two tables. What the library itself says (file names, where a part's origin sits, which way it faces) cannot be
 // checked without the library, so those facts are pinned here as the research measured them.
-const UNMAPPED = ['d22', 'n14o', 'n22a', 'h11a', 'h14o', 'h22a', 'l11r', 'l11g', 'l12e', 'l12s', 'l14s', 'l22g'];
+const UNMAPPED = [
+  'd22',
+  'n14o',
+  'n22a',
+  'h11a',
+  'h14o',
+  'h22a',
+  'l11r',
+  'l11g',
+  'l12e',
+  'l12s',
+  'l14s',
+  'l22g',
+  'wf43',
+  'wp43',
+];
 // Each part with its library file, then the names that file had before and its second numbers.
 const FILES = [
   ['b11', '3005.dat', '30071.dat', '35382.dat'],
@@ -124,8 +139,8 @@ const near = (got, want) => assert.ok(Math.abs(got - want) < 0.01, `${got} is no
 
 // The rows of the parts the studio began with.
 const FIRST_ROWS = LDRAW_PARTS.filter((r) => !part(r.part).since);
-test('the part table has one row for each part the library holds, and none for the twelve it lacks', () => {
-  assert.equal(LDRAW_PARTS.length, PARTS.length - 12);
+test('the part table has one row for each part the library holds, and none for those it lacks', () => {
+  assert.equal(LDRAW_PARTS.length, PARTS.length - UNMAPPED.length);
   assert.deepEqual(
     LDRAW_PARTS.map((r) => r.part),
     PARTS.map((p) => p.id).filter((id) => !UNMAPPED.includes(id)),
@@ -418,9 +433,9 @@ test('a piece with no library file is left out and named in the report, and noth
     '0 STEP',
     '',
   ]);
-  // Every one of the twelve parts without a file is skipped, and only those.
+  // Every one of the parts without a file is skipped, and only those.
   const all = exportLdraw(randomBuild(3)).report;
-  assert.equal(all.written, (PARTS.length - 12) * 4);
+  assert.equal(all.written, (PARTS.length - UNMAPPED.length) * 4);
   assert.deepEqual(all.skipped.map((s) => s.part).sort(), [...UNMAPPED].sort());
   for (const s of all.skipped) assert.deepEqual(s, { part: s.part, name: fullName(part(s.part)), count: 4 });
   assert.deepEqual(exportLdraw(project([])), {

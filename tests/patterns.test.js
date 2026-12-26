@@ -16,6 +16,7 @@ import {
   lockedIds,
   validateProject,
   versionFor,
+  part,
 } from '../dist/src/model.js';
 import { mirrored, moved, rotated, tree } from '../dist/src/cad.js';
 import { changeDesign, inUse, patternCopies, patternWords, problems } from '../dist/src/params.js';
@@ -494,7 +495,7 @@ test('a file is of version 6 exactly while it has a circular or a mirror pattern
           assert.equal(versionFor(list, held, plate, [{ count: '2' }]), was);
           assert.equal(versionFor(list, held, plate, [{ kind: 'mirror' }]), 6);
         }
-  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7]);
 });
 test('a file of version 6 comes back to the byte, with every other field beside the patterns', () => {
   const m = open(
@@ -601,15 +602,15 @@ test('a studio that knows versions up to 5 calls such a build newer and refuses 
   assert.equal(isNewer(doc), false);
   const link = await encodeShare(doc);
   assert.deepEqual(await decodeShare(link), doc);
-  FILE_VERSIONS.pop();
+  FILE_VERSIONS.splice(5);
   try {
     assert.equal(isNewer(doc), true);
     assert.equal(isNewer(await decodeShare(link)), true);
     assert.throws(() => validateProject(doc), /not a supported/);
   } finally {
-    FILE_VERSIONS.push(6);
+    FILE_VERSIONS.push(6, 7);
   }
-  assert.equal(isNewer({ ...doc, version: 7 }), true);
+  assert.equal(isNewer({ ...doc, version: 8 }), true);
 });
 
 // ---- Everything that reads patterns
@@ -736,7 +737,7 @@ test('random edits of a build with all three kinds: copies stay true, files come
       assert.equal(text(back), JSON.stringify(doc));
       assert.equal(
         doc.version === 6,
-        m.features.some((f) => f.kind),
+        m.features.some((f) => f.kind) && !m.bricks.some((b) => part(b.part).since === 7),
       );
     }
     assert.ok(refused > 5 && states.length > 10, `${refused} refused, ${states.length} done`);

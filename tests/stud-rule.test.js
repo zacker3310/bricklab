@@ -180,13 +180,13 @@ test('random builds of the parts to come: what a fall leaves is held, apart, ope
   assert.ok(pressed > 50 && fell > 200, `${pressed} pressed, ${fell} fell`);
 });
 
-test('on whole studs only the stud of a jumper can press on a part that ships, and each part can stand on the plate', () => {
+test('on whole studs only a jumper can press on a part that ships, and only a pane or a leaf be pressed, which cannot stand on the plate', () => {
   assert.equal(LIVE, STUD_CLASH);
   const place = (part, r, x = 0, y = 0, z = 0) => liveBounds({ part, r, x, y, z });
   let asked = 0,
     pressed = 0;
   for (const p of SHIPPED) {
-    for (let r = 0; r < 4; r++) assert.equal(onPlate(place(p.id, r)), 'grip', p.id);
+    for (let r = 0; r < 4; r++) assert.equal(onPlate(place(p.id, r)), p.sheet ? 'clash' : 'grip', p.id);
     // Two of the first parts are two boxes, of which studClash() asks nothing.
     for (const q of SHIPPED)
       if (p.since || q.since)
@@ -199,7 +199,7 @@ test('on whole studs only the stud of a jumper can press on a part that ships, a
                 asked++;
                 const on = clash(low, place(q.id, r, x, low.h - y, z));
                 if (p.jump) pressed += on;
-                else assert.ok(!on, `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
+                else if (!q.sheet) assert.ok(!on, `${q.id} turned ${r} on ${p.id} at ${x}, ${z}`);
               }
         }
   }

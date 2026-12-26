@@ -1,4 +1,4 @@
-// The parts that came with file version 3, on screen: a build round each family (LATER in tests/fixtures/index.js) in the
+// The parts that came with file versions 3 and 7, on screen: a build round each family (LATER in tests/fixtures/index.js) in the
 // studio, held to its picture, and seen from four sides on both renderers. That each part can be taken from its tab and
 // placed is in build.spec.js, and that it is picked by its own shape in pick.spec.js.
 import { openOn } from './support/pick.js';

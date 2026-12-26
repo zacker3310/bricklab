@@ -182,7 +182,7 @@ test('a row with a mould of its own has the shape the parts table asks of it, an
           `${p.id}: ${name}`,
         );
       };
-    assert.equal(p.since, 3, p.id);
+    assert.equal(p.since, p.frame || p.sheet || p.bracket ? 7 : 3, p.id);
     assert.match(p.name, /^\d × \d( × \d)?, [a-z ]+$/, p.id);
     assert.ok(p.h <= 30, p.id);
     list('vol', [n, 4 * n], 2 ** p.h - 1);

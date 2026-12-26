@@ -82,7 +82,7 @@ test('the pieces with no LDraw part are those the written file leaves out, named
       missingParts([b]),
       exportLdraw({ format: 'bricklab', version: 1, name: '', bricks: [b] }).report.skipped,
     );
-  assert.equal(missingParts(bricks).length, 12);
+  assert.equal(missingParts(bricks).length, 14);
   assert.deepEqual(
     missingParts(bricks).map((m) => m.count),
     missingParts(bricks)
@@ -90,7 +90,7 @@ test('the pieces with no LDraw part are those the written file leaves out, named
       .sort((a, b) => b - a),
   );
   assert.deepEqual(missingParts([]), []);
-  assert.ok(missingParts(alone).length <= 12);
+  assert.ok(missingParts(alone).length <= 14);
 });
 
 test('bytes go out as base64, whatever their number', () => {

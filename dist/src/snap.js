@@ -1,5 +1,6 @@
 import {
   part,
+  shapeOf,
   fullName,
   anchor,
   bounds,
@@ -24,14 +25,15 @@ const SLIDE = 2,
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const grips = (edges) => edges.reduce((t, e) => t + (e.type === 'rest' ? 0 : e.count), 0);
 function explain(c, edges, { bricks, plate }) {
-  const studs = edges.filter((e) => e.type !== 'rest' && e.type !== 'side'),
+  const studs = edges.filter((e) => !['rest', 'side', 'rail'].includes(e.type)),
     onto = new Set(studs.map((e) => e.id)).size,
     sides = edges.filter((e) => e.type === 'side'),
+    rails = edges.filter((e) => e.type === 'rail'),
+    named = (e) => fullName(part(bricks.find((b) => b.id === e.id).part)),
     out = [];
   if (studs.length) {
-    const n = studs.reduce((t, e) => t + e.count, 0),
-      first = bricks.find((b) => b.id === studs[0].id);
-    out.push(`Locks ${plural(n, 'stud')} onto ${onto > 1 ? plural(onto, 'piece') : fullName(part(first.part))}`);
+    const n = studs.reduce((t, e) => t + e.count, 0);
+    out.push(`Locks ${plural(n, 'stud')} onto ${onto > 1 ? plural(onto, 'piece') : named(studs[0])}`);
   }
   if (sides.length)
     out.push(
@@ -40,6 +42,7 @@ function explain(c, edges, { bricks, plate }) {
         'side stud',
       )} in holes`,
     );
+  for (const e of rails) out.push(`${e.dir === 'below' ? 'Stands in' : 'Takes'} ${named(e)}`);
   if (out.length) return out.join(', ');
   if (edges.some((e) => e.type === 'rest')) return 'Rests on a smooth top, with nothing gripping it';
   return c.y === 0 ? `On the ${groundName(plate)}` : 'Floating: nothing holds it';
@@ -84,6 +87,39 @@ export function askedSpot({ plate, width }, { part: id, r, target = null, point,
   const a = bounds({ part: id, r, ...spot });
   return { ...spot, x: within(spot.x, a.x2 - a.x, width / 2), z: within(spot.z, a.z2 - a.z, width / 2) };
 }
+// The frames that a pane or a leaf may be meant for, the likeliest first: the one that is pointed at, then those the
+// pointer looks through on its way to `point`, from there back to the `eye`, and then those close by. Whoever points at the
+// opening of a window points at what is behind it.
+function framesFor(bricks, { ignore, target, point, dir, eye }) {
+  const far = dir && eye ? Math.hypot(point.x - eye.x, point.y - eye.y, point.z - eye.z) : Infinity,
+    found = [];
+  for (const o of bricks) {
+    if (o.id === ignore || !shapeOf(o).rails.length) continue;
+    const a = bounds(o),
+      box = [
+        [a.X / 2, a.X2 / 2, point.x, dir?.x],
+        [a.y * UNIT, a.y2 * UNIT, point.y, dir?.y],
+        [a.Z / 2, a.Z2 / 2, point.z, dir?.z],
+      ];
+    // The stretch of the way back that is in the box of the frame.
+    let from = 0,
+      to = dir ? far : -1;
+    for (const [low, high, p, d] of box) {
+      if (Math.abs(d) < 1e-9) {
+        if (p < low || p > high) to = -1;
+        continue;
+      }
+      from = Math.max(from, Math.min((p - low) / d, (p - high) / d));
+      to = Math.min(to, Math.max((p - low) / d, (p - high) / d));
+    }
+    const [x, y, z] = box.map(([low, high, p]) => Math.max(low - p, 0, p - high));
+    if (o === target) found.push({ o, order: 0, away: 0 });
+    else if (from <= to) found.push({ o, order: 1, away: from });
+    else if (y < UNIT && Math.max(x, z) <= SLIDE)
+      found.push({ o, order: 2, away: Math.hypot((a.X + a.X2) / 4 - point.x, (a.Z + a.Z2) / 4 - point.z) });
+  }
+  return found.sort((a, b) => a.order - b.order || a.away - b.away).map(({ o }) => o);
+}
 // Whether a piece may hold another one half a stud off: it stands so itself, or has a stud between the cells.
 export const betweenStuds = (b) => {
   const { studs, solid } = bounds(b).s;
@@ -93,7 +129,8 @@ export const betweenStuds = (b) => {
 const AROUND = [-1, 0, 1].flatMap((X) => [-1, 0, 1].map((Z) => [X, Z])).filter(([X, Z]) => X || Z);
 // Where a piece goes. The place on whole studs comes first. The eight half a stud from it are looked at where that one is
 // refused and a piece there may hold one so; with `half`, the workshop's half steps, they always are, and the nearest to the
-// pointer that fits is taken. `at` is the corner of the box for whoever knows it, in place of the pointer's.
+// pointer that fits is taken. `at` is the corner of the box for whoever knows it, in place of the pointer's. `eye` is where
+// the ray along `dir` comes from. A pane or a leaf goes into a frame before anywhere else.
 export function solve(
   model,
   {
@@ -103,6 +140,7 @@ export function solve(
     target = null,
     point,
     dir = null,
+    eye = null,
     ignore = null,
     offset = 0,
     raw = false,
@@ -158,6 +196,18 @@ export function solve(
     const final = first.err ? first : { ...first, err: model.valid(first.c, ignore) };
     return done(final, final.err || explain(final.c, final.edges, model), false, false);
   }
+  if (shapeOf({ part: id, r }).grooves.length)
+    for (const o of framesFor(model.bricks, { ignore, target, point, dir, eye })) {
+      const { w, d, rails } = shapeOf(o),
+        turn = [r, (r + 1) % 4].find((t) => {
+          const s = shapeOf({ part: id, r: t });
+          return s.w === w && s.d === d;
+        });
+      if (turn === undefined) continue;
+      const j = judge({ x: o.x, y: o.y + rails[0][2], z: o.z, r: turn, ...offsetsOf(o) });
+      if (!j.err && j.edges.some((e) => e.type === 'rail') && !model.valid(j.c, ignore))
+        return done(j, explain(j.c, j.edges, model), true, turn !== r);
+    }
   if (!first.err && (isHalf(first.c) || !(sided && target && grips(first.edges) === 0)))
     return done(first, explain(first.c, first.edges, model), false, false);
   const found = [],

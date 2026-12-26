@@ -51,10 +51,11 @@ function file(r, odd) {
   Object.assign(bricks[2], { finish: 'metallic', locked: true });
   bricks[3].note = { mine: [1, null] };
   if (odd) Object.assign(bricks[4], { finish: 'chrome', locked: 'north' });
-  const [a, b, c] = bricks.map((o) => o.id);
+  const [a, b, c] = bricks.map((o) => o.id),
+    { version, plate } = m.serialize();
   return {
     format: 'bricklab',
-    version: m.serialize().version,
+    version,
     name: 'Fields',
     bricks,
     cameras: odd === 2 ? { front: 1 } : [{ ...view('v1', 1), tag: { mine: 1 } }, view('v2', 2)],
@@ -63,6 +64,8 @@ function file(r, odd) {
         ? 'by hand'
         : { steps: [{ ids: [c, a], note: 'N', at: a }, { pause: 1 }, { ids: [b], mine: 1 }], style: { page: 'A4' } },
     author: { name: 'someone' },
+    // Every file from version 4 on says what it stands on.
+    ...(plate !== undefined && { plate }),
   };
 }
 // Each makes one edit and gives what the model answered, or undefined where it answers nothing.

@@ -29,7 +29,7 @@ export const FIELDS = [
   { file: 'strange-values-v1.bricklab', version: 1, name: 'Strange values', pieces: 3, odd: true },
 ];
 
-// Files with parts that came with version 3, one for each family, as this studio saves them. An older studio refuses them
+// Files with parts that came with version 3 or 7, one for each family, as this studio saves them. An older studio refuses them
 // by their version. `parts` is the family.
 export const LATER = [
   { file: 'corners-v3.bricklab', version: 3, name: 'Round the corner', pieces: 9, parts: ['cb22', 'cp22'] },
@@ -55,6 +55,7 @@ export const LATER = [
     parts: ['a14', 'a16', 'a142', 'a162'],
   },
   { file: 'panels-v3.bricklab', version: 3, name: 'Low walls', pieces: 10, parts: ['pn12', 'pn14', 'pn122'] },
+  { file: 'windows-v7.bricklab', version: 7, name: 'Behind glass', pieces: 13, parts: ['wf43', 'wp43'] },
 ];
 
 // Files of builds that stand on another plate than the one of 32 studs, or on the bare table, which came with version 4.

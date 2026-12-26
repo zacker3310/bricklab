@@ -490,6 +490,27 @@ function spiral() {
   return file;
 }
 
+// --- Version 7: windows, doors and brackets ---
+
+// A corner of a house: a window in each wall with its pane, one of them half a stud on over jumpers, and an empty frame.
+function windows() {
+  const m = workshop('Behind glass');
+  put(m, 'wall-01', 'b14', -4, 0, -2, 0, colour.stone);
+  put(m, 'wall-02', 'b14', 0, 0, -2, 1, colour.stone);
+  put(m, 'frame-01', 'wf43', -4, 3, -2, 0, colour.snow);
+  put(m, 'pane-01', 'wp43', -4, 4, -2, 0, colour.azure);
+  put(m, 'frame-02', 'wf43', 0, 3, -2, 1, colour.snow);
+  put(m, 'pane-02', 'wp43', 0, 4, -2, 3, colour.azure);
+  put(m, 'lintel-01', 'b14', -4, 12, -2, 0, colour.coral);
+  put(m, 'lintel-02', 'b14', 0, 12, -2, 1, colour.coral);
+  put(m, 'frame-03', 'wf43', 3, 0, -2, 1, colour.leaf);
+  put(m, 'step-01', 'j12', -4, 0, 3, 0, colour.ink);
+  put(m, 'step-02', 'j12', -1, 0, 3, 0, colour.ink);
+  put(m, 'frame-04', 'wf43', -3, 1, 3, 0, colour.sunflower, { dx: 10 });
+  put(m, 'pane-03', 'wp43', -3, 2, 3, 0, colour.cream, { dx: 10 });
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -517,6 +538,7 @@ const files = {
   'halves-table-v5.bricklab': opens(aside()),
   'turret-v6.bricklab': opens(turret()),
   'linked-halves-v6.bricklab': opens(roundTable()),
+  'windows-v7.bricklab': opens(windows()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },
