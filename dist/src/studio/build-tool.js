@@ -24,9 +24,9 @@ let lastSolve = null;
 const placed = () => added().at(-1);
 // Puts a new piece into the build, as Model.add does.
 export const place = (b) => commit({ add: [b] }, `Place ${fullName(part(b.part))}`, { plain: () => model.add(b) });
-// Gives one piece of the build other values, as Model.update does.
-export const change = (b, patch) =>
-  commit({ update: [{ id: b.id, patch }] }, describe(b, patch), { plain: () => model.update(b.id, patch) });
+// Gives one piece of the build other values, as Model.update does. `lift` is for the wheel: see commit().
+export const change = (b, patch, lift = null) =>
+  commit({ update: [{ id: b.id, patch }] }, describe(b, patch), { lift, plain: () => model.update(b.id, patch) });
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
 function dropCarried() {
   const c = state.carry;

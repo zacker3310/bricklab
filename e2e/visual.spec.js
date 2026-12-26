@@ -79,6 +79,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
   plate,
   'STUDS',
   'View',
+  'Sym',
   ...['Build', 'Select', 'Move', 'Measure', 'Rotate'],
   hint,
   pieces === 1 ? '1 piece' : `${pieces} pieces`,

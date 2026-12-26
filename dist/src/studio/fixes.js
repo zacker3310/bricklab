@@ -10,6 +10,8 @@ import { closeWheel } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
+import { applyHidden } from './visibility.js';
+import { sectionBack } from './inside.js';
 
 // Does what a control or a command of the fixes asks for, and answers whether the id was one of those. `show` brings pieces
 // into view, as the Show button does.
@@ -27,7 +29,7 @@ export function fixAction(id, show) {
       else toast(`No safe fix found. ${finding.fix}`);
     }
   } else if (id === 'fix:apply') apply();
-  else if (id === 'fix:cancel') closeFix();
+  else if (id === 'fix:cancel') cancel();
   else return false;
   return true;
 }
@@ -44,6 +46,8 @@ function fixFirst(show) {
   toast(state.findings.length ? 'No safe fix found. Check says what to do.' : 'Nothing to fix');
 }
 function preview(finding, found, show) {
+  const { tool, measure, sel, exact, picked, visOff, steps } = state,
+    was = { tool, measure, sel, exact, picked, visOff, steps, view: { ...state.view } };
   const changed = found.bricks.filter((b) => brickOf(b.id) && !same(b, brickOf(b.id))),
     ghosts = found.bricks.filter((b) => !brickOf(b.id)),
     ids = changed.length ? changed.map((b) => b.id) : finding.ids;
@@ -51,8 +55,9 @@ function preview(finding, found, show) {
   closeWheel();
   carry(null);
   setAim(null);
+  // That also takes the Move tool and leaves Steps, and no piece is hidden or cut away after it.
   show(ids);
-  state.fix = { code: finding.code, found, changed, ghosts };
+  state.fix = { code: finding.code, found, changed, ghosts, was };
   world.setOverrides(new Map(changed.map((b) => [b.id, b])));
   showSelection();
   updatePreview();
@@ -93,6 +98,15 @@ export function closeFix() {
   world.sync();
   updatePreview();
 }
+// Let go of by who asked for it, a fix gives back what it took to show it. The camera stays: it may have been moved since.
+function cancel() {
+  if (!state.fix) return;
+  const { view, ...was } = state.fix.was;
+  Object.assign(state, was);
+  applyHidden();
+  sectionBack(view);
+  closeFix();
+}
 // What diagnostics says of it.
 export const fixReport = () => ({
   fix: state.fix && { code: state.fix.code, label: state.fix.found.label },
@@ -105,7 +119,7 @@ export function fixKey(key, repeat) {
   if (!state.fix) return false;
   if (key === 'enter') {
     if (!repeat) apply();
-  } else if (key === 'escape') closeFix();
+  } else if (key === 'escape') cancel();
   else if (['f', 't', 'o', 'x', 'h'].includes(key)) return false;
   return true;
 }

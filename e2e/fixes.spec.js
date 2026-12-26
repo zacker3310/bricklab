@@ -68,6 +68,8 @@ test('Fix shows what would fall where, changes nothing, and Apply makes it one s
 
 test('Esc and Cancel let go of a fix, Enter makes it, and no press or key gets past the bar', async ({ studio }) => {
   await studio.open({ project: ARM });
+  // Cancel goes back to the tool there was, and Build would show its own ghost under the pointer.
+  await studio.press('w');
   const before = await studio.diag();
   let d = await askFix(studio);
   expect(d.fix).toEqual({ code: 'cantilever', label: 'Add 1 piece under 1 long overhang' });
@@ -107,6 +109,24 @@ test('a tile is drawn as the plate it would be, and the bar says how many the fi
   const after = await studio.until((now) => !now.fix, 'the swap');
   expect(after.project.bricks.map((b) => b.part)).toEqual(['p22', 'b22', 't22', 'b22']);
   expect(after.findings).toContain('loose');
+});
+
+test('the bar says before Apply that a drop brings a warning, and an assistant is told as well', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({
+    project: build('Onto', [
+      piece('tile', 't22', 0, 0, 0, COLOR.stone),
+      piece('over', 'b22', 0, 9, 0, COLOR.coral),
+      { ...piece('shut', 'b22', 8, 9, 0, COLOR.coral), locked: true },
+    ]),
+  });
+  const { findings } = await call(studio, 'check_brick_build', { repairs: true });
+  expect(findings[0].repair).toMatchObject({ fixed: 1, of: 2, brings: 1 });
+  const d = await askFix(studio);
+  expect(d.fix.label).toBe('Drop 1 piece');
+  expect(await textShown(studio)).toContain('Fixes 1 of 2, but 1 piece gets a warning');
+  await studio.click('fix:apply');
+  expect((await studio.until((now) => !now.fix, 'the drop')).findings).toContain('loose');
 });
 
 test('a finding with no safe fix says what to do by hand, and one that never has any offers none', async ({
@@ -187,6 +207,71 @@ test('hidden pieces and the section plane make way for a fix, and the palette fi
   expect([d.fix.code, d.visOff, d.view.section]).toEqual(['floating', 0, null]);
 });
 
+const command = async (studio, words) => {
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type(words);
+  await studio.page.keyboard.press('Enter');
+};
+test('Cancel and Esc give back what was hidden, the section plane, the tool and what was selected', async ({
+  studio,
+}) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  await studio.clickWorld(1, 3, 1);
+  await studio.click('xf:isolate');
+  await studio.until((d) => d.visOff === 2, 'the floating ones to be hidden');
+  await command(studio, 'Section plane');
+  await studio.until((d) => d.view.section, 'the section plane');
+  await studio.click('section:done');
+  const looks = (d) => [d.tool, d.sel, d.visOff, d.hiddenByHand, d.view.section, d.view.cut, d.view.bar],
+    before = looks(await studio.diag());
+  expect(before.slice(0, 4)).toEqual(['transform', ['base'], 2, 2]);
+  for (const end of ['Escape', 'fix:cancel']) {
+    await command(studio, 'fix what');
+    let d = await studio.until((now) => now.fix, 'the fix');
+    expect([d.sel, d.visOff, d.view.section]).toEqual([['air-low', 'air-high'], 0, null]);
+    if (end === 'Escape') await studio.press(end);
+    else await studio.click(end);
+    d = await studio.until((now) => !now.fix, `${end} to let go`);
+    expect(looks(d), end).toEqual(before);
+    // The pieces are drawn where they are again.
+    expect(
+      await studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return world.synced.overrides.size;
+      }),
+    ).toBe(0);
+  }
+  // Applied, or ended by something else, the view stays on the pieces.
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.click('fix:apply');
+  let d = await studio.until((now) => !now.fix, 'the drop');
+  expect([d.visOff, d.view.section, d.sel]).toEqual([0, null, ['air-low', 'air-high']]);
+  await studio.press('ControlOrMeta+z');
+  await studio.press('b');
+  await command(studio, 'fix what');
+  await studio.until((now) => now.fix, 'the fix');
+  await studio.press('Escape');
+  d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(d.tool).toBe('build');
+});
+
+test('Cancel goes back to the step that was shown', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.click('steps:open');
+  await studio.click('steps:next');
+  const at = (d) => [d.steps?.i, d.visOff, d.sel, d.tool],
+    before = await studio.diag();
+  expect(before.steps).toBeTruthy();
+  await command(studio, 'fix what');
+  expect((await studio.until((now) => now.fix, 'the fix')).steps).toBeFalsy();
+  await studio.press('Escape');
+  const d = await studio.until((now) => !now.fix, 'Esc to let go');
+  expect(at(d)).toEqual(at(before));
+  expect(d.steps).toEqual(before.steps);
+});
+
 test('an assistant is told the repair with each finding, ready to be tried and made', async ({ studio }) => {
   await listenForTools(studio.page);
   await studio.open({ project: FLOATING });
@@ -240,6 +325,42 @@ test('a key with Ctrl or Alt edits nothing under a fix, and an open wheel makes 
   await studio.page.keyboard.press('Enter');
   d = await studio.until((now) => now.fix, 'the fix');
   expect(d.wheel).toBeNull();
+});
+
+test('Enter held down from the palette only shows the fix, and what it added is selected', async ({ studio }) => {
+  await studio.open({ project: ARM });
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('fix what');
+  // Down three times without letting go: the second and the third are repeats.
+  for (let i = 0; i < 3; i++) await studio.page.keyboard.down('Enter');
+  await studio.page.keyboard.up('Enter');
+  let d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.pieces, d.history.undo]).toEqual([2, 0]);
+  await studio.press('Enter');
+  d = await studio.until((now) => !now.fix, 'the fix to be made');
+  expect(d.pieces).toBe(3);
+  expect([d.tool, d.sel]).toEqual(['transform', [d.project.bricks[2].id]]);
+});
+
+test('with the Move tool a wheel and a piece in hand make way for a fix as well', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  const { x, y } = await studio.screen(2, 3, 1),
+    wheel = async () => {
+      await studio.page.mouse.click(x, y, { button: 'right' });
+      return studio.until((d) => d.wheel, 'the wheel');
+    };
+  await wheel();
+  await command(studio, 'fix what');
+  let d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.wheel, d.carry]).toEqual([null, null]);
+  await studio.press('Escape');
+  await wheel();
+  await studio.press('m');
+  await studio.until((now) => now.carry, 'the piece in hand');
+  await command(studio, 'fix what');
+  d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.tool, d.wheel, d.carry]).toEqual(['transform', null, null]);
 });
 
 test('Apply pressed twice in a row, and Enter with it, makes one fix and one step', async ({ studio }) => {

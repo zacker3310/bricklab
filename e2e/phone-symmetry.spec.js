@@ -52,6 +52,17 @@ test('the chip and the edit tools are a finger wide, and the chip lies on nothin
   }
 });
 
+test('a piece that is aimed is judged again when symmetry comes on', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.tap('tool:build');
+  await studio.tapWorld(1, 0, -7);
+  let d = await viewWhen(studio, (now) => now.aim, 'the aim');
+  expect(d.aim.ok).toBe(true);
+  await studio.press('y');
+  d = await viewWhen(studio, (now) => now.symmetry, 'symmetry');
+  expect([d.aim.ok, d.ghosts.length]).toEqual([false, 2]);
+});
+
 test('a tap aims on both sides, Place puts both down, and one Undo takes them back', async ({ studio }) => {
   await studio.page.addInitScript(listenForText);
   await studio.open({ project: PAIR });
