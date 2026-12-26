@@ -6,7 +6,7 @@ import { piece, build } from './support/phone.js';
 import { hold, release } from './support/move.js';
 import { openOn, compare } from './support/pick.js';
 import { test, palette, paletteInput, highlighted } from './support/panels.js';
-import { screenColours, shows } from './support/render.js';
+import { screenColours, shows, holdPictures } from './support/render.js';
 import { holdToForced, expectAsForced } from './support/shadow.js';
 
 const { coral, azure, leaf } = COLOR;
@@ -219,6 +219,8 @@ test('pieces that differ only in finish share one cut shape, which stays until t
     ...(finish && { finish }),
   }));
   await studio.open({ project: build('Finishes', bricks, { version: 7 }) });
+  // The picture of a build for its card is of all of it, so the cut shapes go for that and are made again.
+  await holdPictures(page);
   const shapes = () =>
     page.evaluate(async () => {
       const { world } = await import('./src/studio/stage.js'),

@@ -16,6 +16,8 @@ Browser tests: `e2e/section.spec.js` (S), `e2e/true-cut.spec.js` (T), `e2e/explo
   the plane says so, ..."; under a finger FS "a brick aimed and placed behind the plane says so, ...".
 - Undo that brings a piece back behind it, and a plane moved with a piece in hand: S "Undo of a delete behind the plane ...", "the plane
   moves with a piece in hand, ...".
+- A group of which a selected piece goes behind it is let go whole, and loose pieces stay selected: S "a group of which one brick ...".
+- It goes with the last piece, and Undo brings all of that back without it: S "the plane goes with the last piece, ...".
 - Another build has none, a reload has none, the document says nothing of it: S "another build, ...", "the document says nothing ...".
 - Cards and printed steps have the whole build, a snapshot has the cut and says so: S "the snapshot has the cut and says so, ..." (twice),
   "printed steps have the whole build, ..."; Z.
@@ -28,8 +30,12 @@ Browser tests: `e2e/section.spec.js` (S), `e2e/true-cut.spec.js` (T), `e2e/explo
   (twice). Clear and metal: T "the cut face of a ... piece is closed" (four).
 - A stud under a plane between two courses stays whole: S "a stud under a plane between two courses ...".
 - A part with nothing of its shape left is gone, though its place reaches over the plane: N, T "a piece with nothing left ...".
-- Shadows are those of what is left, and no mesh, shape or WebGL note is kept: T "the shadows are those of what is left, ..." (twice), "the
+- Shadows are those of what is left, and no mesh or shape of a cut is kept: T "the shadows are those of what is left, ..." (twice), "the
   shadow of a cut piece goes with it ...".
+- What WebGL notes of the pieces' meshes does not grow with moves of the plane, nor with hiding and showing: T "WebGL notes no more ...".
+  It still grows by some for each turn of X-ray and by one for each new outline, as it did before there was a section.
+- Pieces that differ only in finish share one cut shape: T "pieces that differ only in finish ...".
+- The loop, the box and the outline go by what is left of a piece: T "the loop and the box go by the middle ...".
 - X-ray shows the plane where it is, whichever was turned on first: T "... X-ray shows the cut ..." (twice).
 - A lost graphics card costs no piece: T "a graphics card that goes ..." (twice).
 
