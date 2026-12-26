@@ -79,7 +79,7 @@ const inLibrary = (page, id, pieces) =>
   until(async () => recordOf(await everything(page), id)[1]?.doc.bricks.length, 'the library to have it').toBe(pieces);
 // Not every machine starts WebGPU, and the studio draws on WebGL 2 there, which has a test of its own.
 const skipWithout = async (studio, renderer) =>
-  test.skip(renderer === 'webgpu' && (await studio.diag()).renderer !== 'WebGPU', 'This machine has no WebGPU.');
+  test.skip(renderer === 'webgpu' && (await studio.diag()).backend !== 'WebGPU', 'This machine has no WebGPU.');
 async function closeShelf(studio) {
   await press(studio, 'close');
   await studio.until((d) => d.modal === null, 'My builds to close');
