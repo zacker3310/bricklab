@@ -137,7 +137,7 @@ export const paletteInput = (page) => palette(page).locator('input');
 export const commands = (page) => palette(page).locator('li[role=option] span');
 export const highlighted = (page) => palette(page).locator('li[aria-selected=true] span');
 
-const printFrame = (page) => page.frameLocator('iframe[title="Printable instructions"]');
+export const printFrame = (page) => page.frameLocator('iframe[title="Printable instructions"]');
 
 // The title of the printable instructions, which a browser puts at the head of each sheet and offers as a file name.
 export function printedTitle(page) {

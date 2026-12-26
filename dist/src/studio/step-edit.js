@@ -10,7 +10,8 @@ import { showSelection } from './selection.js';
 import { goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
-// of the step to show then, the label of the undo step, the list as it then is, and for a reset what goes with the order.
+// of the step to show then, the label of the undo step, the list as it then is, and in `removed` what goes with the edit
+// beside the order: always for a reset, and otherwise when there is any.
 //
 // The order is worked out here again, and stored before anything else can run: a list from before another edit would
 // take that edit back, because an edit stores the whole order.
@@ -19,11 +20,14 @@ export function stepEdit(op, { dryRun = false, label = null, coalesce = null } =
   const { bricks, instructions } = model,
     done = editSteps(stepsNow(), bricks, { ...op, stored: instructions !== null });
   if (done.error) return done;
+  const before = besideOrder(instructions),
+    after = besideOrder(done.instructions),
+    gone = Object.fromEntries(Object.entries(before).map(([key, n]) => [key, Math.max(0, n - after[key])]));
   const answer = {
     i: done.i,
     label: label || done.label,
     list: resolveSteps(bricks, done.instructions),
-    ...(op.op === 'reset' && { removed: besideOrder(instructions) }),
+    ...((op.op === 'reset' || Object.values(gone).some(Boolean)) && { removed: gone }),
   };
   if (dryRun) return answer;
   // Back to automatic means that nothing at all is stored about the steps. setInstructions() would keep what a file says
@@ -38,7 +42,11 @@ export function stepEdit(op, { dryRun = false, label = null, coalesce = null } =
 function change(op, coalesce = null) {
   const done = stepEdit(op, { coalesce });
   if (done.error) toast(done.error);
-  else if (op.op !== 'reset' && state.steps) goStep(done.i);
+  else if (op.op !== 'reset') {
+    if (state.steps) goStep(done.i);
+    // Steps does not show notes and views, so nobody can see them go.
+    if (done.removed) toast(`Removed ${losses(done.removed)} from the steps. Undo brings it back.`, 'undo');
+  }
   return done;
 }
 
@@ -134,10 +142,16 @@ async function reset() {
     toast(error);
     return;
   }
-  const lost = losses(removed);
+  const lost = losses(removed),
+    { instructions } = model;
   if (lost) {
     const about = `This removes ${lost} from the steps. Undo brings all of it back.`;
     if (!(await askFields('Back to automatic steps?', [], undefined, 'Reset', about))) return;
+    // What was asked about may be gone by now, and other notes there instead.
+    if (model.instructions !== instructions) {
+      toast('The steps have changed meanwhile. Reset them again if you still want to.');
+      return;
+    }
   }
   if (!change({ op: 'reset' }).error) toast(lost ? `Automatic steps. Removed ${lost}` : 'Automatic steps', 'undo');
 }
@@ -176,9 +190,10 @@ export function stepAction(id) {
 }
 const KEYS = { '[': 'shift:-1', pageup: 'shift:-1', ']': 'shift:1', pagedown: 'shift:1' };
 // The keys of the editor, while Steps is open. True when the key is one of them.
-export function stepKey(key) {
+export function stepKey(key, repeated) {
   const { edit, pick } = state.steps;
-  if (key === 'e') stepAction('steps:edit');
+  // Held down, E would open and close the editor by turns.
+  if (key === 'e') repeated || stepAction('steps:edit');
   else if (edit && KEYS[key]) stepAction(`steps:${KEYS[key]}`);
   else if (edit && key === 'escape') pick.length ? setPick([]) : stopEditing();
   else return false;

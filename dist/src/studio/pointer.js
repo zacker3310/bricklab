@@ -98,7 +98,9 @@ export function bindPointer() {
         button: e.button,
         brick,
         // Begun when the build was only there to be looked at, a press does nothing to it when it ends either.
-        look: lookOnly() && !picking(),
+        look: lookOnly(),
+        // Begun in the editor of the steps, it picks a piece there, and does nothing once the editor is gone.
+        picks: picking(),
         flickable,
         shift: e.shiftKey,
         add: e.shiftKey || e.metaKey || e.ctrlKey,
@@ -240,7 +242,7 @@ export function bindPointer() {
             st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
           action(st.zone, { keep: st.shift || st.held, add: st.add });
         }
-      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && !st.look) {
+      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && (st.picks ? picking() : !st.look)) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
         // A held press whose wheel is gone by now had it closed with a key, so there is nothing left to do.

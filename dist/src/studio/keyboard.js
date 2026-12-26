@@ -163,7 +163,7 @@ export function bindKeyboard() {
     }
     // Steps takes every other key, unless a dialog is open over it.
     if (state.steps && !state.modal) {
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && stepKey(key)) e.preventDefault();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && stepKey(key, e.repeat)) e.preventDefault();
       else if (key === 'arrowright' || key === 'arrowdown') {
         e.preventDefault();
         goStep(state.steps.i + 1);
