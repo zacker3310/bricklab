@@ -106,3 +106,12 @@ test('the tool says what Steps shows of an order, and no more', async ({ studio 
   expect(description).not.toContain('does not show this order yet');
   expect(description).toContain('Steps in the studio plays this order');
 });
+
+test('an edit says which notes go with it, in a dry run too, and nothing when none do', async ({ studio }) => {
+  await open(studio, { steps: [{ ids: ['a'], note: 'one' }, { ids: ['b'], note: 'two' }, { ids: ['c', 'd'] }] });
+  const join = { op: 'join', step: 2 },
+    removed = { notes: 1, views: 0, sub_builds: 0, other: 0 };
+  expect(await call(studio, 'edit_brick_steps', { ...join, dry_run: true })).toMatchObject({ ok: true, removed });
+  expect(await call(studio, 'edit_brick_steps', join)).toMatchObject({ ok: true, removed });
+  expect(await call(studio, 'edit_brick_steps', { op: 'join', step: 2 })).not.toHaveProperty('removed');
+});

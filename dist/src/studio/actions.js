@@ -38,7 +38,13 @@ function showPieces(ids) {
   setSel(ids);
   if (ids.length) world.focus(boxOf(selBricks()));
 }
+// Whether an action changes what the Move tool has selected.
+const onSelection = (id) =>
+  /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace))/.test(id) ||
+  (id === 'rotate' && state.tool === 'transform' && !state.wheel && !state.aim && state.sel.length > 0);
 export function action(id, { keep = false, add = false } = {}) {
+  // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
+  if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
   // What takes the place of the history bar, or is about something else than where the build has been.
   if (state.history && /^(tool:|steps:open$|view$|light$|turntable$)/.test(id)) closeHistory();

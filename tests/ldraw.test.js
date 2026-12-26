@@ -387,6 +387,9 @@ test('a build with steps of its own is written in that order, a sub-build where 
     ...[right, low, high, left].flatMap((id) => [lineOf.get(id), '0 STEP']),
     '',
   ]);
+  // The plate it stands on is written beside the order.
+  const wide = exportLdraw({ ...doc, version: 4, plate: 64, instructions: { steps } }).text.split('\r\n');
+  assert.deepEqual([wide[2], ...wide.slice(3)], ['0 !BRICKLAB PLATE 64', ...text.split('\r\n').slice(2)]);
   // Something else under the name says nothing about the order.
   assert.equal(exportLdraw({ ...doc, instructions: 'by hand' }).text, exportLdraw(doc).text);
 });

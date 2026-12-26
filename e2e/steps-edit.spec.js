@@ -1,7 +1,8 @@
 // Editing the instruction steps on the desktop: pick pieces, move them, split and join steps, move a step, go back to
 // the automatic order. Every edit is one undo step, and Steps stays open and in place.
 import { expect } from './support/studio.js';
-import { test, palette, textShown, zoneIds } from './support/panels.js';
+import { test, palette, printFrame, textShown, zoneIds } from './support/panels.js';
+import { recordText, says } from './support/files.js';
 import { call, listenForTools } from './support/tools.js';
 import { ON, at, expectFits, run, stair, stored } from './support/steps.js';
 
@@ -388,4 +389,125 @@ test('where a sub-build joins, a click finds the step of any piece, and no edit 
   // The cap is all of its step, which goes before the other step of the roof. The join stays last.
   await studio.press('[');
   expect(await stored(studio)).toEqual([[LEFT, RIGHT], [CAP], [MIDDLE], '+w']);
+});
+
+// --- What the review of 25 December found ---
+
+test('Rotate and the commands for a selection leave Steps, because what they change is not what is picked', async ({
+  studio,
+}) => {
+  await studio.open({ project: stair() });
+  await studio.press('w');
+  await studio.clickWorld(...ON[CAP]);
+  expect((await studio.diag()).sel).toEqual([CAP]);
+  const begin = async () => {
+    await studio.click('steps:open');
+    await studio.click('steps:edit');
+    await studio.press('Escape');
+    for (const key of ['ArrowLeft', 'ArrowLeft']) await studio.press(key);
+    expect(await at(studio)).toEqual([[], 0, 3]);
+  };
+  await begin();
+  await studio.click('rotate');
+  let d = await studio.diag();
+  expect(d.stepsView, 'after Rotate').toBeNull();
+  expect(d.project.bricks.map((b) => b.r)).toEqual([0, 0, 0, 1]);
+
+  await begin();
+  await pick(studio, RIGHT);
+  await run(studio, 'Lock selection');
+  d = await studio.diag();
+  expect(d.stepsView, 'after Lock').toBeNull();
+  expect(d.project.bricks.filter((b) => b.locked).map((b) => b.id)).toEqual([CAP]);
+  await run(studio, 'Unlock selection');
+  await begin();
+  await run(studio, 'Delete selection');
+  d = await studio.diag();
+  expect(d.stepsView, 'after Delete').toBeNull();
+  expect(d.project.bricks.map((b) => b.id)).toEqual([LEFT, RIGHT, MIDDLE]);
+});
+
+test('turning the piece in hand of the Build tool leaves the editor open', async ({ studio }) => {
+  await edit(studio);
+  await studio.click('rotate');
+  const d = await studio.diag();
+  expect([d.stepsView.edit, d.history.undo]).toEqual([true, 0]);
+});
+
+test('an edit that takes a note with it says so', async ({ studio, page }) => {
+  await recordText(page);
+  await edit(studio, [{ ids: [LEFT], note: 'one' }, { ids: [RIGHT], note: 'two' }, { ids: [MIDDLE, CAP] }], 1);
+  await studio.click('steps:join');
+  expect(await stored(studio)).toEqual([
+    [LEFT, RIGHT],
+    [MIDDLE, CAP],
+  ]);
+  await says(studio, 'Removed 1 note from the steps. Undo brings it back.');
+  await studio.press('ControlOrMeta+Z');
+  expect((await studio.diag()).project.instructions.steps[1].note).toBe('two');
+});
+
+test('Reset does nothing when the steps have changed while it asked', async ({ studio, page }) => {
+  await listenForTools(page);
+  await recordText(page);
+  await edit(studio, [{ ids: [RIGHT], note: 'First' }, { ids: [LEFT, MIDDLE, CAP] }]);
+  await studio.click('steps:auto');
+  const dialog = page.locator('dialog.bl-dialog');
+  await expect(dialog).toContainText('1 note');
+  const theirs = [
+    { ids: [LEFT], note: 'a' },
+    { ids: [RIGHT], note: 'b' },
+    { ids: [MIDDLE, CAP], note: 'c' },
+  ];
+  await call(studio, 'edit_brick_steps', { op: 'replace', steps: theirs });
+  const { project } = await studio.diag();
+  await dialog.locator('button.bl-primary').click();
+  await expect(dialog).toHaveCount(0);
+  await studio.frames();
+  expect((await studio.diag()).project).toEqual(project);
+  await says(studio, 'The steps have changed meanwhile. Reset them again if you still want to.');
+});
+
+test('holding E opens the editor once, and Cmd with a bracket is no edit of the steps', async ({ studio, page }) => {
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await page.keyboard.down('e');
+  for (let i = 0; i < 5; i++) await page.keyboard.down('e');
+  await page.keyboard.up('e');
+  await studio.frames();
+  expect((await studio.diag()).stepsView.edit).toBe(true);
+  await studio.press('ControlOrMeta+]');
+  expect((await studio.diag()).history.undo).toBe(0);
+});
+
+test('Undo back into another build closes the editor', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({ project: stair() });
+  const row = `0 Row\r\n1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3003.dat\r\n0 STEP\r\n1 4 80 -24 0 1 0 0 0 1 0 0 0 1 3003.dat\r\n`;
+  await call(studio, 'import_ldraw_build', { text: row });
+  await studio.until((d) => d.project.name === 'Row', 'the other build');
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  expect((await studio.diag()).stepsView.edit).toBe(true);
+  await studio.press('ControlOrMeta+Z');
+  const d = await studio.diag();
+  expect([d.project.name, d.stepsView]).toEqual(['Stair', null]);
+});
+
+test('Auto is there when nothing but a leftover is stored', async ({ studio }) => {
+  await studio.open({ project: { ...stair(), instructions: { steps: [], paper: 'A5' } } });
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  expect((await studio.diag()).zones.find((zone) => zone.id === 'steps:auto').disabled).toBe(false);
+});
+
+test('the name of a sub-build is printed as words, whatever is in it', async ({ studio, page }) => {
+  await page.addInitScript(() => (window.print = () => {}));
+  const name = '<b id="mark">Wing</b>';
+  await edit(studio, [{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE], sub: 'w' }, { attach: 'w', name }, { ids: [CAP] }]);
+  await studio.click('steps:print');
+  const frame = printFrame(page);
+  await expect(frame.locator('section')).toHaveCount(5);
+  await expect(frame.locator('#mark')).toHaveCount(0);
+  await expect(frame.getByText(`Add ${name}`)).toHaveCount(1);
 });
