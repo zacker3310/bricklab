@@ -172,6 +172,18 @@ export const holdPictures = (page) =>
     (await import('./src/studio/persist.js')).pictures.off = true;
   });
 
+// Tells the page that it is hidden, or in sight again: a browser that is driven never hides one. That is when a picture is
+// taken there and then, so nothing here waits for a pause. Answers how many were taken then.
+export const hide = (page) =>
+  page.evaluate(() => {
+    const taken = () => window.bricklabDiagnostics().pictures.taken,
+      was = taken();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+    return taken() - was;
+  });
+
 // Marks the records of the frames in which a picture of the build was taken for My builds.
 export const markPictures = (page) =>
   page.evaluate(async () => {

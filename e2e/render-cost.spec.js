@@ -13,6 +13,7 @@ import {
   still,
   quiet,
   watchUploads,
+  hide,
   markPictures,
   holdPictures,
   takeUploads,
@@ -177,12 +178,16 @@ test('placing one piece on 1,999 sends that piece', async ({ studio, page }) => 
   let d = await still(studio);
   expect(d.pieces).toBe(1999);
 
+  // The build gets its first picture before anything is counted.
+  await studio.until((now) => now.pictures.stored === 1, 'the first picture');
   await markPictures(page);
   // The top layer stops short of the near rows, so the layer under it is open there.
   await takeUploads(page);
   await studio.clickWorld(2, 45, 9);
   await studio.until((now) => now.pieces === 2000, 'the 2,000th piece');
   d = await still(studio);
+  expect(await hide(page)).toBe(1);
+  await studio.frames(3);
   const all = await takeUploads(page),
     frames = all.filter((frame) => !frame.picture),
     pictures = all.filter((frame) => frame.picture);
@@ -191,7 +196,7 @@ test('placing one piece on 1,999 sends that piece', async ({ studio, page }) => 
   expect(d.pieces).toBe(2000);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeLessThan(FEW_KB);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeGreaterThanOrEqual(SLOT);
-  // Once the build is at rest a picture of it is taken, in a frame of its own that shows nothing. That drawing has another
+  // When the page is hidden a picture of the build is taken, in a frame of its own that shows nothing. That drawing has another
   // size than the screen, so the renderer makes every mesh ready anew and sends the part that changed whole, once.
   expect(pictures.length).toBe(1);
   expect(total(pictures, 'vertex'), 'vertex bytes for the picture').toBeLessThanOrEqual(2048 * SLOT);

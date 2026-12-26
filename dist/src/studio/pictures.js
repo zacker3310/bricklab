@@ -104,7 +104,11 @@ function take(id) {
       }
     });
 }
+// A card is small and dark, and so is the studio's ground: an ink build could hardly be made out on it. What is dark is
+// lifted, more than what is light.
+const LIFTED = Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * (v / 255) ** 0.75);
 async function jpegOf({ width, height, data }) {
+  for (let i = 0; i < data.length; i++) if (i % 4 < 3) data[i] = LIFTED[data[i]];
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));

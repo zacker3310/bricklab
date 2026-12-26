@@ -265,13 +265,15 @@ function onePage(hud) {
   // The picture goes above the lines, or beside them, or not at all where it would cut them short.
   const above = at.wide && h >= 200,
     beside = !above && rows.every((row) => hud.textWidth(row, 13) <= w - 96),
-    seen = above ? { x, y, w, h: 120 } : { x, y, w: 84, h: Math.min(h, 84) };
+    // As wide as there is height for it, with four lines under it.
+    tall = above ? Math.min(w / PICTURE_SHAPE, Math.max(120, h - 100)) : Math.min(h, 84 / PICTURE_SHAPE),
+    seen = { x, y, w: above ? tall * PICTURE_SHAPE : 84, h: tall };
   if (above || beside) {
     hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card' });
     picture(hud, (onPlate ? project : id) ?? PLATE, seen);
   }
   const left = beside ? x + 96 : x,
-    from = above ? y + 132 : y,
+    from = above ? y + tall + 12 : y,
     space = beside ? w - 96 : w,
     lines = said ? [...rows.slice(0, 3), said.text] : rows;
   lines.forEach((row, i) =>
