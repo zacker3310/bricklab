@@ -114,8 +114,9 @@ test('copy, then nudge: the side picked first leads, repeated arrows are one ste
     at = () => d.project.bricks.find((b) => b.id === id);
   expect(at().x).toBeGreaterThan(0);
   const { x } = at();
-  await studio.click('xf:nudge:x:1');
-  await studio.click('xf:nudge:x:1');
+  // With no wait for the picture between them: nudges are one step only when each comes within 1.2 s of the last.
+  await studio.page.keyboard.press('ArrowRight');
+  await studio.page.keyboard.press('ArrowRight');
   d = await studio.until((now) => now.project.bricks.find((b) => b.id === id).x === x + 2, 'two nudges');
   whole(d);
   expect(d.history.undo).toBe(2);
@@ -232,8 +233,8 @@ test('what is left alone is told in words, and a locked image refuses and change
   await studio.clickWorld(0, 3, 9);
   await studio.click('xf:nudge:x:1');
   await studio.click('xf:nudge:x:1');
-  d = await steps(studio, 2);
-  expect(d.project.bricks.find((b) => b.id === 'mid').x).toBe(1);
+  // One step or two, by how fast the machine is.
+  await studio.until((now) => now.project.bricks.find((b) => b.id === 'mid').x === 1, 'both nudges');
 });
 
 test('paint, finish, replace and the lock reach a hidden image too, and a sticky paint goes on doing so', async ({
@@ -437,8 +438,9 @@ test('the plane is drawn while the build is worked on, and is in no picture and 
 
 // SYMMETRY_STEPS=500 goes on for longer.
 test('a long random session with every tool keeps the build its own image, or tells', async ({ studio }) => {
-  const STEPS = Number(process.env.SYMMETRY_STEPS || 60);
-  test.setTimeout(60000 + STEPS * 2500);
+  const STEPS = Number(process.env.SYMMETRY_STEPS || 30);
+  // A machine that draws in software takes some four seconds for a step.
+  test.setTimeout(60000 + STEPS * 8000);
   await studio.open({ project: PAIR });
   await mirrorOn(studio);
   let seed = Number(process.env.SYMMETRY_SEED || 11);

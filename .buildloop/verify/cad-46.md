@@ -2,6 +2,7 @@
 
 - `npm test`: 2,272 pass, 1 fails, which is expected here: "the service worker precaches every file ...", for `src/repair.js`,
   `src/symmetry.js`, `src/studio/fixes.js`, `src/studio/commit.js`, `src/studio/symmetry.js`, `src/hud/fix.js` and `src/hud/symmetry.js`.
+  With the seven added in a copy, all 2,273 pass, and so do the 7 of `e2e/offline.spec.js`.
 - `npm run check`: clean.
 - The new tests of repairs, symmetry and both in the browser were seen to fail before the code they are about.
 - Nine mistakes planted one at a time in a copy, in `symmetry.js`, `wheel.js` and `cad.js`: all seen by the Node tests. None was planted
@@ -10,8 +11,8 @@
 ## Attacks
 
 - Symmetry on, then every tool at random, with a checker that shares no code with the studio (`tests/support/mirror.js`) after each step.
-  In Node: 20 sessions of 500 edits on Linux, 6 in the suite. In the browser: 500 steps in one session, seed 77, on macOS: 384 made, 116
-  refused, 181 pieces at the end, passed. That was before 0.12.46 was merged. The suite runs a shorter one.
+  In Node: 20 sessions of 500 edits on Linux, 6 in the suite. In the browser, on macOS: 500 steps with seed 77, 384 made and 116
+  refused, and on the code with 0.12.46 merged 500 more with seed 4242, 387 made and 113 refused. Both passed. The suite runs 30.
 - The same 500 steps on Linux did not come to their end: the time of the test, 22 minutes, ran out. No step before that failed.
 - An undo that makes a fix needless, two fixes at once, a pattern, a group, a locked and a hidden piece, the cap reached by the image
   only, and a piece across the plane: each has a test, see the claims.
@@ -22,3 +23,46 @@
   colour across the plane was not told of; "and its mirror image" was said when nothing had changed there.
 - That review came before 0.12.46 was merged. What was changed after it, chiefly the words about the section plane, had no second reader.
 
+## Browser tests on macOS, WebGL 2 and WebGPU
+
+On the code with 0.12.46 merged, every file was run once, in parts with 2 workers, and small changes were made between the parts. Three
+things failed, and each part that a change touched was run again:
+
+- The 5 of `e2e/offline.spec.js` that need the seven new files in the service worker's list. They pass in the copy.
+- "a copy cannot be the source of another pattern ..." looked for the linked mirror image by the word "symmetry", which now finds live
+  symmetry too. It asks for "reflection" now. Live symmetry stands first in the palette for "symmetry".
+- "every dialog from the menu keeps clear of the island ...": a real fault. Check with a Fix on its cards had grown under the island. It
+  is mended in `dist/src/hud/dialogs.js`.
+
+One picture changed: `render-growth.spec.js/one-thirty`, on the desktop. The row of the Move tool has one more button, "Symmetry".
+
+@@LINUX@@
+
+## Looked at
+
+- The preview of a fix, its bar and Check with Fix on 390 by 844, 844 by 390, 320 by 568, 568 by 320 and 1440 by 900.
+- Symmetry while editing and while aiming, with its line and its chip, on the same five sizes.
+
+## Cost
+
+Node on a Mac, median ms (`lane-46/sym-time.mjs`), at load 5.8. A build that is its own mirror image.
+
+|                                             | 2,000 pieces | 4,000 pieces |
+| ------------------------------------------- | ------------ | ------------ |
+| Painting one piece, symmetry off            | 0.1          | 0.2          |
+| Painting one piece, symmetry on, and paired | 3.7 to 4.0   | 7.9 to 8.2   |
+| Judging a spot, symmetry off                | 0.1          | 0.1          |
+| Judging a spot, symmetry on                 | 1.1 to 1.3   | 2.0 to 2.1   |
+
+- Symmetry off, before this release and now, at load 2.1 with 0.12.46 merged: an edit 0.071 and 0.073 at 2,000, 0.143 and 0.140 at 4,000;
+  the wheel 0.164 and 0.164, 0.350 and 0.347; judging a spot 0.059 and 0.062, 0.122 and 0.120. The same within the noise.
+- One ghost costs what it did: the counters of `e2e/render-cost.spec.js` hold, and `e2e/ghosts.spec.js` checks it on both renderers.
+- Finding a repair at 2,000 pieces, load 3.6 to 5.2: floating 44 to 49, loose 26 to 34, overhang 14. The reviewer had 262 for 1,001
+  floating pieces of 2,501. It runs on the page and not in the worker.
+
+## Not tested
+
+- A real phone or tablet, Safari and Firefox.
+- A frame's time with symmetry on or with many ghosts. Only the edits were timed, in Node.
+- The random session on WebGPU by name, with gravity on, or with the section plane or the exploded view open.
+- The 500 steps to their end on Linux.
