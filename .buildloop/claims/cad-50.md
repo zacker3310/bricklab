@@ -51,6 +51,8 @@ One hinge in the document, domain only. Tests are in `tests/joints.test.js` unle
 - No piece in the way is overlooked by the lookups: `no piece is overlooked for standing in cells the turned one does not come to`.
 - Patterns whose copies fall as a hinge opens dissolve, in an edit and in a file: `a pattern whose copies fall when the hinge opens
   dissolves, and what is left opens again`, `a pattern in a turned file whose copies fall as it opens dissolves`.
+- A hinge beside every newer thing writes the hinge's number and opens again: `a hinge with all that came later beside it writes the
+  number of the hinge, open and closed, and opens again`.
 - pins, axles, clips and wheels are designed as the same kind of record and are not proven by this prototype.
 - For the integrator: `dist/sw.js` needs `src/hinge.js`, `src/joints.js` and `src/pose.js`. The merge number goes in
   `HINGE_VERSION`, `dist/src/joints.js`, and in `FILE_VERSIONS`.

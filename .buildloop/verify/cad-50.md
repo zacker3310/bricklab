@@ -4,8 +4,74 @@ One hinge, domain only: J1, J2, J3 and J5 of `.buildloop/design/slice-9.md`, bas
 turn it yet. All of it ran on one Mac (Apple M4, Node 24.22.3) that other work shared; the load average (1, 5 and 15 minutes)
 stands beside every time.
 
-Gate 1 was run twice. The first pass, at `bbc8522`, was not deserved; it stays below. This is the second, at `b40a937`, after an
-independent review. The review read `bbc8522`. Nobody but the author has read what was changed since.
+Gate 1 was run three times. The first pass, at `bbc8522`, was not deserved. The second, at `b40a937` with fixes at `42326aa`, was
+confirmed by a second reader. The third is on the code joined with `cad-49-land`, and stands first; nobody but the author has read it.
+
+## Third pass, on the joined code
+
+`cad-49-land` at `93375c8` was merged into the branch: 0.12.44 (0.12.42 was asked for; the branch had gone on), twelve more colours with
+file version 8, the larger Concorde. No conflict. Version, `sw.js`, docs, `scene.js`, `shape.js` and `parts.js` are those of `93375c8`.
+Code and tests as measured: `32c007c`.
+
+### Evidence
+
+**G2.** `npm test`: 2,297 of 2,298. The one that fails is the list of files of the service worker. In a throwaway copy with the three
+files on that list: 2,298 of 2,298. `npm run check` exits 0.
+
+**G1.** `tests/oracle-2/` is cut anew from `93375c8` and pinned; five of its 13 files are others than before (bom, check, model, parts,
+snap). The sessions now paint with three of the new colours as well. In full, load 1.91 before and 2.64 after, 5 of 5:
+
+| Claim | Steps | Found |
+|---|---|---|
+| I-1 | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
+| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone | no difference |
+| I-5 | 45,410 openings, 2,872 closed for want of support as designed | same bytes |
+
+70 of those steps let something fall that the closed arm held, and end their session uncompared. On other seeds: 282,437 steps with
+twins, no difference; the reviewer's lattice sessions with their base cut anew, 57,796 steps and 23,578 files, no difference; the
+reviewer's hinge sessions, 90,000 steps, one report, seed 400551, of the kind explained below for seed 1411.
+
+**G3 and the file number.** Fixtures pass. A hinge writes 9050 and opens to its own bytes, open and closed, with gravity off and on,
+beside a new colour, a finish, a half step, a window with its pane, and all of them, and with the hinge itself painted, finished and
+half a stud on. Without the two hinge parts the same builds write 8 and 7 (`a hinge with all that came later beside it writes the
+number of the hinge, ...`).
+
+**Planted mistakes.** 65, all caught.
+
+**G7.** The counts of looks are what they were before the merge (58,454 at most for a turn). The clock was not steady: other lanes ran
+browsers. Of five runs of the dense builds, three had a slowest edit of one piece over 100 ms: 106 at load 3.9, 115 at load 5.1, 117
+at load 10.3. One had 98 (load 4). In those runs edits with the hinge closed went up to twice their usual time as well. No median of an
+edit of one piece was over 73 ms in any run. The last run, load 3.87 before and 3.92 after with up to 5.3 between, also took the time
+the process had a processor for, its collector's threads included. Median and (slowest), ms:
+
+| Edit | 2,000, 1,788 turn | processor | 4,000, 3,867 turn | processor |
+|---|---|---|---|---|
+| open the hinge | 11 (26) | 16 (60) | 31 (36) | 32 (52) |
+| turn on | 3 (4) | 3 (11) | 6 (6) | 6 (8) |
+| move one that stands | 17 (38) | 23 (55) | 33 (35) | 34 (39) |
+| take one away | 29 (37) | 27 (38) | 29 (37) | 30 (46) |
+| paint one | 2 (3) | 2 (8) | 3 (4) | 3 (4) |
+| paint all, open | 68 (83) | 69 (90) | 164 (167) | 165 (191) |
+| paint all, closed | 60 (113) | 63 (140) | 164 (276) | 165 (261) |
+| move all, open | 80 (95) | 86 (102) | 194 (200) | 195 (216) |
+| move all, closed | 100 (118) | 109 (141) | 322 (348) | 328 (365) |
+
+In that run no edit of one piece, in all six builds, took more than 40 ms on the clock or 60 of processor. An open hinge added at most
+8 ms to a median of the whole build. Closed, beside the base, 3,900 pieces, load 4.37: open 21.2 and 21.2, paint all 25.0 and 25.1,
+take a layer away 19.2 and 18.4, gravity 7.6 and 7.6, check 21.0 and 20.1; walks and pieces asked equal, 2 and 11,444.
+
+### The four rules for rejecting, on the joined code
+
+1. **I-1 or I-2 differs:** neither does.
+2. **An exception in the oracle:** none. `tests/identical/` is as `93375c8` has it.
+3. **Floating point:** none asked for.
+4. **A shape predicate changed:** none. `shape.js` is that of `93375c8`, byte for byte.
+
+### Verdict
+
+Gate 1 passes on the joined code: G1, G2 but for the list of the service worker, G3, and G7 on medians, on counts, and on every run of
+an edit in the one run that was measured by processor time. On the clock alone, single runs went over 100 ms while the machine was
+shared; a quiet machine has not been had.
 
 ## The first pass, and why it was not deserved
 
@@ -191,8 +257,7 @@ is mirrored into one that is no hinge. `params.js` loads `hinge.js` for that.
 
 ## Not tested, not proven
 
-- `origin/main` has moved since the base, in `model.js`, `parts.js` and `snap.js` among others, and `22fa74a` is not in it. The oracle
-  is of `22fa74a`. After a merge it has to be taken anew from main and gate 1 run again; nothing here speaks for the merged code.
+- What comes after `93375c8`. If main is another code when this is merged, the oracle is cut again and gate 1 run again.
 
 - Anything in a browser: drawing, picking, the outline, WebMCP. `hp11` and `ha14` can be added by id on this branch, and the scene
   has no mould for them.
