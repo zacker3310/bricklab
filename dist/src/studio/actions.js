@@ -9,6 +9,7 @@ import { toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { download, safeName, photo } from './files.js';
+import { pictureSoon } from './pictures.js';
 import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
@@ -233,6 +234,7 @@ export function action(id, { keep = false, add = false } = {}) {
       new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),
       safeName() + '.bricklab',
     );
+    pictureSoon();
     toast('Project downloaded');
   } else if (id === 'photo') photo();
   else if (id === 'import') document.querySelector('#file').click();

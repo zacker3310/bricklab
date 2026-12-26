@@ -4,6 +4,7 @@
 import { COLORS, DEFAULT_PLATE, groundName, part } from '../model.js';
 import { MARQUEE } from '../marquee.js';
 import { displayName, libraryLayout, reasonText, whenText, dayText } from '../shelf.js';
+import { PICTURE_SHAPE } from '../space.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines } from './primitives.js';
 import { oneVersion, versionsList } from './versions.js';
@@ -67,8 +68,29 @@ export function put(hud, str, { x, y, w, h }, { size = 13, color = C.muted, alig
   rows.forEach((row, i) => hud.text(row, left, first + i * high(fs), fs, color, 400, align));
 }
 export const named = (hud, name, w, size, weight) => displayName(clip(hud, displayName(name), w, size, weight));
-// A brick that stands for a build, in a colour of its own.
+// The projects whose pictures the view that is open has a place for.
+export function pictured(hud) {
+  const { view, tab, id, project } = hud.s.library;
+  let ids = [];
+  if (hud.s.modal !== 'projects') return ids;
+  if (view === 'build') ids = [id];
+  else if (view === 'grid' && tab !== 'new') {
+    const { at, items } = pageOf(hud);
+    if (at.cards[0].picture) ids = items.map((build) => build.id);
+  }
+  return ids.map((id) => (id === PLATE ? project : id)).filter(Boolean);
+}
+// The picture of a build, as large as there is room for it, or else a brick that stands for the build, in a colour of its
+// own.
 function picture(hud, id, { x, y, w, h }) {
+  const taken = hud.s.library.pictures?.get(id);
+  if (taken) {
+    const pw = Math.min(w, h * PICTURE_SHAPE),
+      ph = pw / PICTURE_SHAPE,
+      { key, image } = taken;
+    hud.items.push({ kind: 'picture', key, image, x: x + (w - pw) / 2, y: y + (h - ph) / 2, w: pw, h: ph });
+    return;
+  }
   let sum = 7;
   for (const letter of id) sum = (sum * 31 + letter.charCodeAt(0)) >>> 0;
   hud.piece(part('b24'), x + w / 2, y + h * 0.3, Math.min(h / 9, w / 12), SHADES[sum % SHADES.length]);

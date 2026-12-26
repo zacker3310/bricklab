@@ -12,6 +12,7 @@
 //             One that did not come from My builds has `alone` and a title of its own, and nothing is behind it but the
 //             plate. `seen` is called once when it goes.
 //   said      { text, undo }: what just happened, in the row at the foot
+//   pictures  the pictures of the cards on screen, by project: { key, image }, see pictures.js
 //   project   the project on the plate, or null, and whether there is a library: `reachable`, `opening`, `tired`
 import { starter } from '../model.js';
 import { MARQUEE } from '../marquee.js';
@@ -34,6 +35,7 @@ import { readVersions, versionVerbs, versionsState } from './versions.js';
 import { shareVerbs, sharingState } from './sharing.js';
 import { plural } from './transform.js';
 import { resetView } from './view-actions.js';
+import { duplicateBuild, lookAtPictures, sweepPictures } from './pictures.js';
 import { plural as counted } from '../hud/theme.js';
 
 const PLATE = 'plate',
@@ -51,6 +53,7 @@ export const shelfState = () => ({
   failed: null,
   notice: null,
   said: null,
+  pictures: new Map(),
   ...versionsState(),
   ...sharingState(),
   get project() {
@@ -152,7 +155,8 @@ export async function refresh() {
   const ofBuild = ['build', 'versions', 'version', 'share'].includes(lib.view);
   if (ofBuild && lib.id !== PLATE && !lib.failed && !lib.builds.some(({ id }) => id === lib.id)) lib.view = 'grid';
   else readVersions();
-  hud.dirty = true;
+  // Another tab may have taken some of them anew.
+  lookAtPictures();
 }
 // The keyboard's focus goes along when what it was on makes place for something else.
 export const follow = (id) => hud.focus >= 0 && focusOn(id);
@@ -324,7 +328,7 @@ async function duplicate(id) {
   const { project, name } = about(id);
   if (!project) return tell(reasonText(keeper.reachable ? 'nothing' : 'unavailable'));
   try {
-    const copy = await during('Duplicating...', keeper.duplicate(project));
+    const copy = await during('Duplicating...', duplicateBuild(project));
     keepForGood();
     toGrid('builds');
     tell(`Duplicated as ${displayName(copy.name)}`);
@@ -396,6 +400,7 @@ async function emptyTrash() {
   try {
     const count = await during('Emptying the trash...', keeper.emptyTrash(emptied));
     tell(`${counted(count, 'build')} deleted for good`);
+    sweepPictures();
   } catch (err) {
     refuse(err, null, 'This build');
   }
@@ -422,7 +427,11 @@ export function tendBuilds() {
   window.addEventListener('focus', lookAgain);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && lookAgain());
   const idle = window.requestIdleCallback ?? ((work) => setTimeout(work, 1000));
-  idle(() => keeper.emptyTrash(Date.now() - KEPT_FOR).catch(() => {}));
+  idle(async () => {
+    await keeper.emptyTrash(Date.now() - KEPT_FOR).catch(() => {});
+    // An older studio does not know of the pictures, so what it has thrown away is seen to here.
+    sweepPictures();
+  });
 }
 async function lookAgain() {
   // A piece on its way with the pointer belongs to the build as it is.

@@ -10,6 +10,7 @@ import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
 import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
+import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
 const VERSION = '0.12.38';
@@ -70,6 +71,7 @@ export function exposeDiagnostics() {
     findings: state.findings.map((f) => f.code),
     check: { ...lastCheck },
     library: libraryReport(),
+    pictures: picturesReport(),
     exchange: interchangeReport(),
     undoLabel: model.undoLabel,
     redoLabel: model.redoLabel,

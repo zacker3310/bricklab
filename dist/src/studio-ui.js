@@ -401,6 +401,8 @@ export class StudioUI {
     this.scene.add(this.sun, this.sun.target);
     this.cache = { geometry: new Map(), material: new Map(), texture: new Map() };
     this.pools = new Map();
+    // The textures of the pictures that are shown, by their keys.
+    this.pictures = new Set();
     this.decal = new T.PlaneGeometry(1, 1);
     this.version = -1;
   }
@@ -562,8 +564,18 @@ export class StudioUI {
     m.renderOrder = order;
     return m;
   }
+  // Lets go of a printed texture and of the decal that shows it.
+  forget(key) {
+    const texture = this.cache.texture.get(key),
+      decal = 'decal' + texture.uuid;
+    this.cache.material.get(decal)?.dispose();
+    this.cache.material.delete(decal);
+    this.cache.texture.delete(key);
+    texture.dispose();
+  }
   update(items) {
     for (const pool of this.pools.values()) pool.used = 0;
+    const pictures = new Set();
     // Each item rests on the topmost tile under its centre, so labels sit on buttons and buttons sit on panels.
     // Draw order runs in layers: what's behind a dialog, then the dimming scrim over it, then the dialog. Printed decals don't
     // write depth, so they rely on this order rather than the depth buffer to sit under the scrim.
@@ -713,8 +725,25 @@ export class StudioUI {
           drawIcon(c, it.type, it.color);
         });
         this.print(tex, it.x, it.y, under(it.x, it.y) + 0.4, decal());
+        continue;
+      }
+      if (it.kind === 'picture') {
+        const { x, y, w, h, image } = it,
+          key = `picture|${it.key}|${w}x${h}`;
+        const tex = this.texture(key, w, h, (c) => {
+          c.beginPath();
+          c.roundRect(0, 0, w, h, 8);
+          c.clip();
+          c.imageSmoothingQuality = 'high';
+          c.drawImage(image, 0, 0, w, h);
+        });
+        pictures.add(key);
+        this.print(tex, x + w / 2, y + h / 2, under(x + w / 2, y + h / 2) + 0.4, decal());
       }
     }
+    // Unlike words and icons, a picture is not likely to be shown again.
+    for (const key of this.pictures) if (!pictures.has(key)) this.forget(key);
+    this.pictures = pictures;
     for (const pool of this.pools.values())
       for (let i = pool.used; i < pool.list.length; i++) pool.list[i].visible = false;
     this.sun.shadow.needsUpdate = true;
