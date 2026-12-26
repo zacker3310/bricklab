@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { COLORS, LIMIT, Model, part, starter, validateProject } from '../dist/src/model.js';
-import { FIELDS, LANDS_AT, LATER, PLATED, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
+import { FIELDS, HALVED, LANDS_AT, LATER, PLATED, REFUSED, STARTERS, VALID, dataOf, textOf } from './fixtures/index.js';
 
 // The files were saved by a workshop with gravity off, which is how the studio starts, and that is how they are opened
 // here unless a test says otherwise.
@@ -22,11 +22,11 @@ test('the fixture folder holds exactly the files its list names', () => {
   const onDisk = readdirSync(new URL('./fixtures/', import.meta.url)).filter((name) => name.endsWith('.bricklab'));
   assert.deepEqual(
     onDisk.sort(),
-    [...VALID, ...FIELDS, ...LATER, ...PLATED, ...REFUSED].map((entry) => entry.file).sort(),
+    [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...REFUSED].map((entry) => entry.file).sort(),
   );
 });
 
-for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
+for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED]) {
   test(`${file} opens exactly as written and saves back unchanged`, () => {
     const data = dataOf(file);
     assert.equal(data.format, 'bricklab');
@@ -71,8 +71,8 @@ for (const { file, version, name, pieces, odd } of [...VALID, ...FIELDS, ...LATE
 
 test('a file opens the same whatever was open before it, and Undo brings all of that back', () => {
   // Between them the files have groups, parameters, patterns, saved views, steps and unknown fields. None of it may leak into the next.
-  for (const earlier of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
-    for (const later of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
+  for (const earlier of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED]) {
+    for (const later of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED]) {
       const model = open(dataOf(earlier.file));
       model.replace(dataOf(later.file));
       assert.deepEqual(model.serialize(), dataOf(later.file), `${later.file} after ${earlier.file}`);

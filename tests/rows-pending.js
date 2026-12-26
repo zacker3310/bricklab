@@ -17,35 +17,6 @@
 // The rest are names, and one drawing flag that picks the mould: corner, wedge, inv, arch, panel (`front` says that it
 // has a front), frame, sheet, bracket or jumper.
 export const ROWS = [
-  // Jumpers: a smooth plate with one open stud in the middle. The tube of the 1 × 2 lets one stand on another.
-  {
-    id: 'j12',
-    name: '1 × 2, jumper',
-    full: 'Jumper plate 1 × 2',
-    group: 'Tiles',
-    w: 2,
-    d: 1,
-    h: 1,
-    since: 3,
-    jumper: true,
-    top: [0, 0],
-    jump: [[2, 1]],
-    tubes: [[2, 1]],
-  },
-  {
-    id: 'j22',
-    name: '2 × 2, jumper',
-    full: 'Jumper plate 2 × 2',
-    group: 'Tiles',
-    w: 2,
-    d: 2,
-    h: 1,
-    since: 3,
-    jumper: true,
-    top: [0, 0, 0, 0],
-    jump: [[2, 2]],
-  },
-
   // Brackets. The cells at z- hold the wall, a fifth of a stud thick, with its two side studs. The others are a 1 × 2
   // plate: at the foot of the wall, or at its head with nothing under it.
   {

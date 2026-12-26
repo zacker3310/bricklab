@@ -39,9 +39,9 @@ test('the bounds of a piece are what they were, and after them its exact box in 
       assert.deepEqual([s.w, s.d, s.h], [was.w, was.d, was.h]);
     }
 });
-// A later version will read `dx` and `dz` as half a stud. A file of today may carry them all the same, as it may carry any
-// field, and today they mean nothing.
-test('a file with fields called dx and dz opens as it did, and its pieces stand on whole studs', () => {
+// From version 5 on `dx` and `dz` say half a stud. A file of an earlier version may carry them all the same, as it may
+// carry any field, and there they mean nothing.
+test('an older file with fields called dx and dz opens as it did, and its pieces stand on whole studs', () => {
   const at = (id, x, y, more) => ({ id, part: 'b22', x, y, z: 0, r: 0, color: '#f4c747', ...more }),
     data = {
       format: 'bricklab',
@@ -65,5 +65,7 @@ test('a file with fields called dx and dz opens as it did, and its pieces stand 
     assert.deepEqual(said[1], said[0]);
     assert.equal(said[1][0].bricks[0].dx, 10);
   }
-  assert.deepEqual(model.bounds(data.bricks[0]), model.bounds(at('a', 0, 0)));
+  const m = new model.Model();
+  m.replace(data);
+  assert.deepEqual(model.bounds(m.bricks[0]), model.bounds(at('a', 0, 0)));
 });

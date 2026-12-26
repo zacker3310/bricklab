@@ -1,5 +1,5 @@
 // window.bricklabDiagnostics(): the studio's description of itself, which the browser tests steer by.
-import { lockedIds } from '../model.js';
+import { lockedIds, offsetsOf } from '../model.js';
 import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
@@ -12,7 +12,7 @@ import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.37';
+const VERSION = '0.12.38';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -102,6 +102,7 @@ export function exposeDiagnostics() {
       y: state.aim.y,
       z: state.aim.z,
       r: state.aim.r,
+      ...offsetsOf(state.aim),
       ok: state.aim.ok,
       sx: Math.round(state.aim.screen?.x),
       sy: Math.round(state.aim.screen?.y),

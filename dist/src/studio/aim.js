@@ -1,8 +1,9 @@
 // Aiming by touch: the ghost that shows where a piece would go, the adjustments in its bubble, and putting it down.
-import { dims, UNIT } from '../model.js';
+import { UNIT, bounds, offsetsOf } from '../model.js';
+import { putAt } from '../cad.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { carry } from './selection.js';
+import { brickOf, carry } from './selection.js';
 import { makeCandidate, updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { dropCoach } from './persist.js';
@@ -21,6 +22,7 @@ export function setAim(a) {
         x: a.x,
         y: a.y,
         z: a.z,
+        ...offsetsOf(a),
         ok: !model.valid(a, ignoreId()),
         // What the solver was asked for this ghost, and the spots round it that the bubble's button goes through.
         asked: a.asked,
@@ -45,10 +47,10 @@ export function followAim(force = false) {
 // built stands in front of it there.
 function onAim(x, y) {
   const a = state.aim,
-    d = dims(a),
+    box = bounds(a),
     { origin, dir } = world.rayAt(x, y),
-    low = { x: a.x, y: a.y * UNIT, z: a.z },
-    high = { x: a.x + d.w, y: (a.y + d.h) * UNIT, z: a.z + d.d };
+    low = { x: box.X / 2, y: box.y * UNIT, z: box.Z / 2 },
+    high = { x: box.X2 / 2, y: box.y2 * UNIT, z: box.Z2 / 2 };
   let enter = 0,
     leave = Infinity;
   for (const k of ['x', 'y', 'z']) {
@@ -79,7 +81,7 @@ export function nextSpot() {
     return;
   }
   const { i, n } = spotReport() ?? { n: 0 };
-  if (n && !(n === 1 && i === 1)) setAim({ ...aim, ...aim.spots[i % n] });
+  if (n && !(n === 1 && i === 1)) setAim({ ...aim, dx: 0, dz: 0, ...aim.spots[i % n] });
 }
 export function placeAim() {
   const a = state.aim,
@@ -92,7 +94,7 @@ export function placeAim() {
   }
   const err =
     c?.mode === 'move'
-      ? model.update(c.id, { x: a.x, y: a.y, z: a.z, r: a.r })
+      ? model.update(c.id, putAt(brickOf(c.id), a))
       : model.add({
           part: a.part,
           color: a.color,
@@ -101,6 +103,7 @@ export function placeAim() {
           x: a.x,
           y: a.y,
           z: a.z,
+          ...offsetsOf(a),
         });
   if (err) {
     toast(err);

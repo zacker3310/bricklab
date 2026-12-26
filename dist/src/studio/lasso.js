@@ -1,7 +1,7 @@
 // The lasso: a loop drawn round pieces on the screen selects the ones whose middle is inside it. state.sticky says that it
 // waits for a press, and state.lasso holds the loop while one is drawn. The selection box goes by the same middles.
 import { UNIT } from '../model.js';
-import { boxOf, lassoPick, thin } from '../cad.js';
+import { exactBox, lassoPick, thin } from '../cad.js';
 import { canvas, model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { selectFree } from './selection.js';
@@ -16,7 +16,7 @@ export function middlesOnScreen() {
     out = [];
   for (const b of model.bricks) {
     if (state.visOff.has(b.id)) continue;
-    const q = boxOf([b]),
+    const q = exactBox([b]),
       [x, y, z] = [(q.x + q.x2) / 2, ((q.y + q.y2) / 2) * UNIT, (q.z + q.z2) / 2];
     if (e[2] * x + e[6] * y + e[10] * z + e[14] < 0) out.push({ id: b.id, ...world.project(x, y, z) });
   }

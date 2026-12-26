@@ -1,0 +1,105 @@
+{
+  "format": "bricklab",
+  "version": 5,
+  "name": "Between the studs",
+  "bricks": [
+    {
+      "id": "low-01",
+      "part": "j22",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "low-02",
+      "part": "j12",
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3",
+      "dz": 10
+    },
+    {
+      "id": "post-01",
+      "part": "b11",
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "r": 0,
+      "color": "#ef6454",
+      "dx": 10,
+      "dz": 10
+    },
+    {
+      "id": "cap-01",
+      "part": "p22",
+      "x": 0,
+      "y": 5,
+      "z": 0,
+      "r": 0,
+      "color": "#65a45b"
+    },
+    {
+      "id": "top-01",
+      "part": "b22",
+      "x": 0,
+      "y": 6,
+      "z": 0,
+      "r": 0,
+      "color": "#f4c747"
+    },
+    {
+      "id": "low-03",
+      "part": "j12",
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "r": 0,
+      "color": "#8c9ba6",
+      "assembly": "group-mast"
+    },
+    {
+      "id": "mast-01",
+      "part": "r11",
+      "x": 4,
+      "y": 1,
+      "z": 1,
+      "r": 0,
+      "color": "#f6f7f8",
+      "assembly": "group-mast",
+      "dx": 10
+    },
+    {
+      "id": "mast-02",
+      "part": "r11",
+      "x": 4,
+      "y": 4,
+      "z": 1,
+      "r": 0,
+      "color": "#29333d",
+      "assembly": "group-mast",
+      "dx": 10
+    },
+    {
+      "id": "flag-01",
+      "part": "p12",
+      "x": 4,
+      "y": 7,
+      "z": 1,
+      "r": 0,
+      "color": "#397bd6",
+      "assembly": "group-mast",
+      "dx": 10
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "group-mast",
+      "name": "Mast"
+    }
+  ],
+  "plate": 32
+}

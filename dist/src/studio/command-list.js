@@ -29,6 +29,7 @@ export function defineCommands() {
     ['xf:dup', 'Copy selection', shortcut('D'), 'duplicate'],
     ['xf:array', 'Array selection…', '', 'pattern repeat linear'],
     ['xf:position', 'Set position…', '', 'move type exact coordinates x y z'],
+    ['xf:moveby', 'Move selection by…', '', 'half stud offset type exact step x y z'],
     ['xf:group', 'Group selection', shortcut('G'), 'assembly'],
     ['xf:ungroup', 'Ungroup', shortcut('G', { shift: true }), 'assembly'],
     ['xf:lock', 'Lock selection', 'L', 'protect finished'],
@@ -96,7 +97,8 @@ export function defineCommands() {
     ...(keptText() === null
       ? []
       : [['kept:download', 'Download the build that could not be opened', '', 'recover damaged text']]),
-    ['settings', 'Workshop settings', '', 'gravity sound'],
+    ['settings', 'Workshop settings', '', 'gravity sound half steps'],
+    ['half', 'Half steps on or off', '', 'half stud offset jumper nudge'],
     ['help', 'Help', 'H'],
   ].map(([id, label, keys = '', search = '']) => ({ id, label, keys, search }));
 }

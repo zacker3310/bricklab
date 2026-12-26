@@ -14,7 +14,9 @@ const kind = (b, index) =>
   `${b.y}|${b.r}|${edgesOf(b, index)
     .map((e) => e.id)
     .sort()}`;
-// Every spot within two studs, at every height and in every turn the piece has use for, judged by the model itself.
+// Every spot within two studs, at every height and in every turn the piece has use for, judged by the model itself. Half a
+// stud off counts where the piece then touches one that stands so itself or has a stud between the cells.
+const jumps = (b) => !!b.dx || !!b.dz || !!part(b.part).jump;
 function everySpot(m, o) {
   const p = part(o.part),
     base = anchor(o.target ?? null, o.point, p, o.r),
@@ -23,14 +25,17 @@ function everySpot(m, o) {
   for (const r of p.sideStuds || p.sideHoles ? [0, 1, 2, 3] : [o.r])
     for (let dx = -2; dx <= 2; dx++)
       for (let dz = -2; dz <= 2; dz++)
-        for (let y = 0; y <= 96; y++) {
-          const b = at(o.part, base.x + dx, y, base.z + dz, r);
-          if (m.valid(b, o.ignore ?? null)) continue;
-          if (y && !edgesOf(b, index).length) continue;
-          const key = kind(b, index),
-            far = distanceOf(b, o);
-          if (!best.has(key) || far < best.get(key)) best.set(key, far);
-        }
+        for (const off of [{}, { dx: 10 }, { dz: 10 }, { dx: 10, dz: 10 }])
+          for (let y = 0; y <= 96; y++) {
+            const b = { ...at(o.part, base.x + dx, y, base.z + dz, r), ...off };
+            if (m.valid(b, o.ignore ?? null)) continue;
+            const edges = edgesOf(b, index);
+            if (y && !edges.length) continue;
+            if ((off.dx || off.dz) && !edges.some((e) => jumps(m.piece(e.id)))) continue;
+            const key = kind(b, index),
+              far = distanceOf(b, o);
+            if (!best.has(key) || far < best.get(key)) best.set(key, far);
+          }
   return best;
 }
 const spotOf = (o, a) => ({ part: o.part, color: c, ...a.spot });
@@ -38,13 +43,14 @@ const spotOf = (o, a) => ({ part: o.part, color: c, ...a.spot });
 test('the first is what the solver says, and the rest are every other place near, nearest first', () => {
   let seed = 11,
     several = 0,
+    halves = 0,
     checked = 0;
   const rand = (n) => (seed = (seed * 48271) % 2147483647) % n;
   for (let round = 0; round < 90; round++) {
     const m = new Model({ gravity: round % 3 === 0 }),
       wide = 6;
     for (let i = 0; i < 14; i++) {
-      const p = PARTS[rand(PARTS.length)];
+      const p = rand(5) ? PARTS[rand(PARTS.length)] : part(rand(2) ? 'j12' : 'j22');
       m.add(at(p.id, rand(wide) - 3, rand(4) * 3, rand(wide) - 3, rand(4)));
     }
     const hand = PARTS[rand(PARTS.length)].id,
@@ -76,10 +82,14 @@ test('the first is what the solver says, and the rest are every other place near
     const found = new Map(others.map((a, i) => [kind(spotOf(o, a), index), far[i]]));
     assert.equal(found.size, others.length, 'each place comes once');
     assert.deepEqual([...found].sort(), [...every].sort(), `round ${round}, ${hand}`);
+    halves += others.filter((a) => a.spot.dx || a.spot.dz).length;
     checked += others.length;
     if (others.length > 1) several++;
   }
-  assert.ok(several > 60 && checked > 400, `${several} rounds with a choice, ${checked} places`);
+  assert.ok(
+    several > 60 && checked > 400 && halves > 100,
+    `${several} with a choice, ${checked} places, ${halves} halves`,
+  );
 });
 test('under a bridge there is the plate, the bridge from below and its top', () => {
   const m = new Model();

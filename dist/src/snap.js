@@ -3,11 +3,13 @@ import {
   fullName,
   anchor,
   bounds,
-  dims,
+  isHalf,
   neighbours,
   overlap,
   cell,
   groundName,
+  halfOn,
+  offsetsOf,
   reach,
   unheld,
   UNIT,
@@ -75,20 +77,42 @@ const within = (v, size, far) => Math.max(-far, Math.min(far - size, v));
 // The corner of the box that the pointer asks for, before anything is judged. `dir` is the direction of the ray that hit the
 // target, for whoever knows it. The table goes on to the horizon, and a pointer near it means a place dozens of studs away.
 // So on the table it goes no further than the ground that is laid out, which grows with the build.
-export function askedSpot({ plate, width }, { part: id, r, target = null, point, dir = null }) {
+export function askedSpot({ plate, width }, { part: id, r, target = null, point, dir = null, at = null }) {
   const p = part(id),
-    spot = dir ? anchorIn(target, point, dir, p, r) : anchor(target, point, p, r);
+    spot = at ?? (dir ? anchorIn(target, point, dir, p, r) : anchor(target, point, p, r));
   if (plate || target) return spot;
-  const { w, d } = dims({ part: id, r });
-  return { ...spot, x: within(spot.x, w, width / 2), z: within(spot.z, d, width / 2) };
+  const a = bounds({ part: id, r, ...spot });
+  return { ...spot, x: within(spot.x, a.x2 - a.x, width / 2), z: within(spot.z, a.z2 - a.z, width / 2) };
 }
+// Whether a piece may hold another one half a stud off: it stands so itself, or has a stud between the cells.
+export const betweenStuds = (b) => {
+  const { studs, solid } = bounds(b).s;
+  return isHalf(b) || studs.length > solid;
+};
+// The eight ways off a spot by half a stud, in half studs along x and z.
+const AROUND = [-1, 0, 1].flatMap((X) => [-1, 0, 1].map((Z) => [X, Z])).filter(([X, Z]) => X || Z);
+// Where a piece goes. The place on whole studs comes first. The eight half a stud from it are looked at where that one is
+// refused and a piece there may hold one so; with `half`, the workshop's half steps, they always are, and the nearest to the
+// pointer that fits is taken. `at` is the corner of the box for whoever knows it, in place of the pointer's.
 export function solve(
   model,
-  { part: id, r, color, target = null, point, dir = null, ignore = null, offset = 0, raw = false },
+  {
+    part: id,
+    r,
+    color,
+    target = null,
+    point,
+    dir = null,
+    ignore = null,
+    offset = 0,
+    raw = false,
+    half = false,
+    at = null,
+  },
 ) {
   const p = part(id),
     space = model.space(ignore),
-    spotAt = askedSpot(model, { part: id, r, target, point, dir }),
+    spotAt = askedSpot(model, { part: id, r, target, point, dir, at }),
     base = { ...spotAt, y: Math.max(0, spotAt.y + offset), r };
   const judge = (spot) => {
     const c = { part: id, color, ...spot };
@@ -108,43 +132,50 @@ export function solve(
   // A resting contact holds from below, and a grip from any side; only a studded piece can hang from what's above it.
   const holds = (e) => e.type !== 'rest' || e.dir === 'below';
   const done = (found, why, snapped, turned) => ({
-    spot: { x: found.c.x, y: found.c.y, z: found.c.z, r: found.c.r },
+    spot: { x: found.c.x, y: found.c.y, z: found.c.z, r: found.c.r, ...offsetsOf(found.c) },
     ok: !found.err,
     why,
     snapped,
     turned,
     marks: found.edges ? found.edges.filter((e) => e.type !== 'rest').flatMap((e) => e.at) : [],
   });
-  const first = judge(base),
-    sided = p.sideStuds || p.sideHoles;
+  const centre = (c) => {
+    const a = bounds(c);
+    return { x: (a.X + a.X2) / 4, z: (a.Z + a.Z2) / 4 };
+  };
+  const far = ({ c }) => {
+    const mid = centre(c);
+    return Math.hypot(mid.x - point.x, mid.z - point.z);
+  };
+  let first = judge(base);
+  if (half) {
+    const free = [first, ...AROUND.map(([X, Z]) => judge({ ...base, ...halfOn(base, X, Z) }))].filter((j) => !j.err);
+    if (!first.err || raw || offset)
+      first = free.reduce((best, j) => (far(j) < far(best) - 1e-9 ? j : best), free[0] ?? first);
+  }
+  const sided = p.sideStuds || p.sideHoles;
   if (raw || offset) {
     const final = first.err ? first : { ...first, err: model.valid(first.c, ignore) };
     return done(final, final.err || explain(final.c, final.edges, model), false, false);
   }
-  if (!first.err && !(sided && target && grips(first.edges) === 0))
+  if (!first.err && (isHalf(first.c) || !(sided && target && grips(first.edges) === 0)))
     return done(first, explain(first.c, first.edges, model), false, false);
-  const centre = (c) => {
-      const w = c.r % 2 ? p.d : p.w,
-        d = c.r % 2 ? p.w : p.d;
-      return { x: c.x + w / 2, z: c.z + d / 2 };
-    },
-    found = [],
+  const found = [],
     seen = new Set();
-  const consider = (x, y, z, turn) => {
-    const key = `${x},${y},${z},${turn}`;
+  const consider = (x, y, z, turn, off = {}) => {
+    const key = `${x},${y},${z},${turn},${off.dx},${off.dz}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const j = judge({ x, y, z, r: turn });
+    const j = judge({ x, y, z, r: turn, ...off });
     if (j.err) return;
-    const mid = centre(j.c),
-      n = grips(j.edges),
+    const n = grips(j.edges),
       side = j.edges.some((e) => e.type === 'side'),
       floating = j.c.y > 0 && !n && !j.edges.length;
     found.push({
       ...j,
       turned: turn !== r,
       score:
-        Math.hypot(mid.x - point.x, mid.z - point.z) +
+        far(j) +
         Math.abs(j.c.y - base.y) * 0.2 +
         (turn !== r ? 1.2 : 0) +
         (floating ? 3 : 0) -
@@ -160,18 +191,19 @@ export function solve(
   const heights = new Set([base.y]);
   if (target) heights.add(target.y + part(target.part).h);
   const tops = [];
+  let halves = half || (!!target && betweenStuds(target));
   for (let x = x0; x < x0 + w; x++)
     for (let z = z0; z < z0 + d; z++)
       for (const o of space.index.get(cell(x, z)) || []) {
         // The top of each stretch of plastic in this cell of the piece: of a box its top, of a window the sill as well.
-        const a = bounds(o),
-          X = 2 * (x - a.x),
-          Z = 2 * (z - a.z);
-        for (const i of a.s.full ? [0] : [0, 1, 2 * a.w, 2 * a.w + 1])
-          for (const [, end] of a.s.runs[Z * 2 * a.w + X + i]) {
-            const t = o.y + end;
-            if (t >= base.y && !tops.includes(t)) tops.push(t);
-          }
+        const a = bounds(o);
+        for (let Z = Math.max(2 * z, a.Z); Z < Math.min(2 * z + 2, a.Z2); Z++)
+          for (let X = Math.max(2 * x, a.X); X < Math.min(2 * x + 2, a.X2); X++)
+            for (const [, end] of a.s.runs[(Z - a.Z) * 2 * a.w + X - a.X]) {
+              const t = o.y + end;
+              if (t >= base.y && !tops.includes(t)) tops.push(t);
+            }
+        halves ||= betweenStuds(o);
       }
   tops
     .sort((a, b) => a - b)
@@ -181,6 +213,12 @@ export function solve(
     for (const y of heights)
       for (let dx = -SLIDE; dx <= SLIDE; dx++)
         for (let dz = -SLIDE; dz <= SLIDE; dz++) consider(x0 + dx, y, z0 + dz, r);
+  if (first.err && halves)
+    for (const y of heights)
+      for (const [X, Z] of AROUND) {
+        const { x, z, ...off } = halfOn({ x: x0, z: z0 }, X, Z);
+        consider(x, y, z, r, off);
+      }
   if (sided)
     for (let i = first.err ? 1 : 0; i < 4; i++) {
       const turn = (r + i) % 4;

@@ -35,9 +35,9 @@ function workshop(name) {
   return model;
 }
 
-function put(model, id, part, x, y, z, r, color) {
+function put(model, id, part, x, y, z, r, color, off = {}) {
   names.push(id);
-  refuse(model.add({ part, x, y, z, r, color }));
+  refuse(model.add({ part, x, y, z, r, color, ...off }));
 }
 
 function group(model, id, name, ids) {
@@ -409,6 +409,36 @@ function large() {
   return saved(m);
 }
 
+// --- Version 5: pieces half a stud off ---
+
+// A tower on a jumper on a jumper that comes back to whole studs, and beside it a column off along x that is a group.
+function halves() {
+  const m = workshop('Between the studs'),
+    x = { dx: 10 },
+    z = { dz: 10 };
+  put(m, 'low-01', 'j22', 0, 0, 0, 0, colour.stone);
+  put(m, 'low-02', 'j12', 0, 1, 0, 0, colour.cream, z);
+  put(m, 'post-01', 'b11', 0, 2, 0, 0, colour.coral, { ...x, ...z });
+  put(m, 'cap-01', 'p22', 0, 5, 0, 0, colour.leaf);
+  put(m, 'top-01', 'b22', 0, 6, 0, 0, colour.sunflower);
+  put(m, 'low-03', 'j12', 4, 0, 1, 0, colour.stone);
+  put(m, 'mast-01', 'r11', 4, 1, 1, 0, colour.snow, x);
+  put(m, 'mast-02', 'r11', 4, 4, 1, 0, colour.ink, x);
+  put(m, 'flag-01', 'p12', 4, 7, 1, 0, colour.azure, x);
+  group(m, 'group-mast', 'Mast', ['low-03', 'mast-01', 'mast-02', 'flag-01']);
+  return saved(m);
+}
+// On the table a piece may stand half a stud off by itself.
+function aside() {
+  const m = workshop('Beside the lines');
+  refuse(m.setPlate(0));
+  put(m, 'whole-01', 'b24', 0, 0, 0, 0, colour.ocean);
+  put(m, 'half-01', 'b22', 4, 0, 0, 0, colour.rose, { dx: 10, dz: 10 });
+  put(m, 'half-02', 'b12', -5, 0, 0, 1, colour.lilac, { dz: 10 });
+  put(m, 'half-03', 'b12', -5, 3, 0, 1, colour.cocoa, { dz: 10 });
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -432,6 +462,8 @@ const files = {
   'plate-48-v4.bricklab': opens(saved(plated('Middle plate', 48))),
   'plate-64-v4.bricklab': opens(large()),
   'table-v4.bricklab': opens(saved(plated('On the table', 0))),
+  'halves-v5.bricklab': opens(halves()),
+  'halves-table-v5.bricklab': opens(aside()),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },
   ...refused(),

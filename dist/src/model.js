@@ -1,7 +1,7 @@
 import { resolve, patternCopies } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
 import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
-import { compile, facing, fall, grips, ground, overlap, side as between, standing, studClash, touch } from './shape.js';
+import { compile, facing, fall, grips, ground, overlap, placed, side as between, studClash, touch } from './shape.js';
 export { PARTS, COLORS, GROUPS };
 // What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
 export { facing, ground, overlap };
@@ -57,12 +57,23 @@ export function dims(b) {
   const p = part(b.part);
   return b.r % 2 ? { w: p.d, d: p.w, h: p.h } : { w: p.w, d: p.d, h: p.h };
 }
-// Where a piece is: the box of cells it covers, the same box in half studs, and its shape. No file version says yet that a
-// piece stands half a stud off, so `dx` and `dz` in a file are fields the studio does not know, and are not read here.
+// Where a piece is: the box of whole cells it reaches into, its exact box in half studs, and its shape. This is the one
+// place that reads `dx` and `dz`, which say in twentieths of a stud how far a piece stands on from its whole stud. A half,
+// written 10, is the only such place there is.
 export function bounds(b) {
   // Of a part that is not in the table dims() throws what it always has.
-  return standing(shapeOf(b) || dims(b), b.x, b.y, b.z);
+  return placed(b, shapeOf(b) || dims(b));
 }
+export const HALF = 10;
+export const isHalf = (b) => b.dx === HALF || b.dz === HALF;
+// The offsets of a piece, to be spread over another one: only those it has.
+export const offsetsOf = (b) => ({ ...(b.dx === HALF && { dx: HALF }), ...(b.dz === HALF && { dz: HALF }) });
+// The corner of a piece moved by X and Z half studs, with the offsets it then has.
+export const halfOn = (b, X, Z) => {
+  const x = 2 * b.x + (b.dx === HALF ? 1 : 0) + X,
+    z = 2 * b.z + (b.dz === HALF ? 1 : 0) + Z;
+  return { x: x >> 1, z: z >> 1, ...(x & 1 && { dx: HALF }), ...(z & 1 && { dz: HALF }) };
+};
 // Physics. Studs (on bricks, plates, rounds and the baseplate) grip the piece whose sockets they are in, so the two hold
 // each other up. Smooth tops (tiles, slopes and domes) carry weight but grip nothing, so nothing can hang beneath them.
 // Side studs slot into a facing side hole on the same course, and that grip holds both pieces like a top stud does.
@@ -72,14 +83,17 @@ export const LOCKED = 'This piece is locked. Unlock it first.';
 export const FOREIGN_LOCK = 'This file keeps something else under "locked" on a piece, so it cannot be locked here';
 export const FOREIGN_FINISH =
   'This file keeps something else under "finish" on a piece, so its finish cannot be changed here';
+const foreignOffset = (key) =>
+  `This file keeps something else under "${key}" on a piece, so it cannot be put half a stud off here`;
 // How many saved views a build keeps, and why one cannot be saved in a file with something unreadable under their name.
 export const VIEW_LIMIT = 24;
 export const FOREIGN_VIEWS = 'This file keeps something else under "cameras", so views cannot be saved in it';
 export const unheld = (plate) => `Nothing is holding this up. Rest it on the ${groundName(plate)} or on another piece.`;
 export const UNHELD = unheld(DEFAULT_PLATE);
 export const SIDE_CLASH = 'Side studs need a matching hole or open space.';
-// No two parts of today can say this to each other: under every cell of each of them is a socket or a hollow.
+// Said over the stud of a jumper, which stands where the sides of most parts are, and by pieces half a stud apart.
 export const STUD_CLASH = 'Studs need a matching socket or open space.';
+export const OFF_STUDS = 'Half a stud off, it cannot stand on the plate';
 export const topStuds = (p) => !p.tile && !p.slope && !p.dome;
 export const studded = (b) => topStuds(part(b.part));
 // Rotating a piece a quarter turn (as the scene does, about +y) carries each local face to the next world face.
@@ -109,10 +123,10 @@ export function anchor(target, point, p, r) {
     gap = {
       top: point.y - a.y2 * UNIT,
       bottom: a.y * UNIT - point.y,
-      'x-': a.x - point.x,
-      'x+': point.x - a.x2,
-      'z-': a.z - point.z,
-      'z+': point.z - a.z2,
+      'x-': a.X / 2 - point.x,
+      'x+': point.x - a.X2 / 2,
+      'z-': a.Z / 2 - point.z,
+      'z+': point.z - a.Z2 / 2,
     },
     f = Object.keys(gap).reduce((m, k) => (gap[k] > gap[m] ? k : m));
   if (f === 'top' || f === 'bottom') return { x, y: a.y2, z };
@@ -360,7 +374,9 @@ export function loosened({ taken, put }, bricks, index, only = null) {
   return { loose: search.loose, near: search.near, index, asked: search.asked + (many ? 0 : taken.length) };
 }
 // Whether one piece holds another depends on nothing but the part each is, where it stands and how it is turned.
-const sameSpot = (a, b) => a.part === b.part && a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r;
+const sameOffset = (a, b) => (a.dx === HALF) === (b.dx === HALF) && (a.dz === HALF) === (b.dz === HALF),
+  sameSpot = (a, b) =>
+    a.part === b.part && a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && sameOffset(a, b);
 // Whether every piece of `before` is still in its place in `after`: the same object, or another that stands exactly
 // where it stood and is frozen, so it will go on standing there. `after` may go on past the end of `before`.
 function stays(before, after) {
@@ -516,8 +532,15 @@ const none = (key, v) => v === undefined || OPTIONAL[key].none.includes(v);
 const OPTIONAL = {
   locked: { says: [true], none: [false], foreign: FOREIGN_LOCK },
   finish: { says: ['transparent', 'metallic'], none: ['solid'], foreign: FOREIGN_FINISH },
+  dx: { says: [HALF], none: [0], foreign: foreignOffset('dx') },
+  dz: { says: [HALF], none: [0], foreign: foreignOffset('dz') },
 };
 const OPTIONS = Object.keys(OPTIONAL);
+// What a pattern's copies have of their source beside its part, place and colour.
+const INHERITED = ['finish', 'dx', 'dz'];
+// In a file older than version 5 `dx` and `dz` are fields nobody reads, and 10 may be what one of them holds. In memory
+// that 10 is this object, so that no reader takes it for an offset. A file gets the number back.
+const NOT_HALF = Object.freeze({ kept: HALF });
 // How a piece is finished, 'transparent' or 'metallic', or undefined for a solid one. Whatever counts, copies or draws
 // pieces asks this and not the field, which may hold a word of another studio.
 export const finishOf = (b) =>
@@ -542,12 +565,17 @@ function edited(b, patch) {
   for (const key of gone) delete rest[key];
   return gone.filter((key) => !none(key, b[key])).reduce(without, patched(b, rest));
 }
-// A pattern's copy as it was, made again as `c`. It takes the finish of its source, and loses it when the source has
-// none. A finish that this studio does not know is not the pattern's, so it stays.
+// A pattern's copy as it was, made again as `c`. It takes the finish and the offsets of its source, and loses them when the
+// source has none. One that this studio does not know is not the pattern's, so it stays.
 function remade(was, c) {
-  if (was.finish === undefined || none('finish', was.finish)) return patched(was, c);
-  if (!finishOf(was)) return patched(was, without(c, 'finish'));
-  return c.finish ? patched(was, c) : without(patched(was, c), 'finish');
+  let next = c;
+  const gone = [];
+  for (const key of INHERITED) {
+    if (none(key, was[key])) continue;
+    if (!OPTIONAL[key].says.includes(was[key])) next = without(next, key);
+    else if (!(key in c)) gone.push(key);
+  }
+  return gone.reduce(without, patched(was, next));
 }
 // A piece without the fields that say the same as no field at all.
 const plain = (b) => OPTIONS.filter((key) => key in b && none(key, b[key])).reduce(without, b);
@@ -603,7 +631,7 @@ function followed(instructions, features, next) {
 }
 // A pattern holds a list, and a field this version does not know can hold anything, lists and objects inside each other
 // included. What is known to be frozen all the way down is in here, so it is looked at once and not at every edit.
-const FROZEN = new WeakSet();
+const FROZEN = new WeakSet([NOT_HALF]);
 // A list or an object that somebody may still be able to write to. A file holds no other kind of value with something in
 // it, and one that a caller put there (a date, a function) is taken as it is and not looked into.
 const writable = (v) => (Array.isArray(v) || plainObject(v)) && !FROZEN.has(v);
@@ -727,7 +755,8 @@ function ofEach(make) {
 const isOff = (a, plate) =>
   a.x < -reach(plate) || a.z < -reach(plate) || a.x2 > reach(plate) || a.z2 > reach(plate) || a.y < 0 || a.y2 > CEILING;
 // Why a build cannot stand on that plate, with the ids of the pieces it is for, or null. The pieces that would be off it
-// come first, and then those with no room for the studs of a plate, which only happens to a build that comes from the table.
+// come first, then those that stand between its studs and those with no room for them. The last two only happen to a build
+// that comes from the table.
 function offPlate(bricks, plate, from) {
   const listed = (list) => {
       const names = [...new Set(list.map((b) => fullName(part(b.part))))];
@@ -737,7 +766,13 @@ function offPlate(bricks, plate, from) {
     off = bricks.filter((b) => isOff(bounds(b), plate));
   if (off.length)
     return { ids: off.map((b) => b.id), error: `${count(off)} would be off a ${plateName(plate)}: ${listed(off)}` };
-  const jammed = plate && !from ? bricks.filter((b) => ground(bounds(b)) === 'clash') : [];
+  const jammed = plate && !from ? bricks.filter((b) => ground(bounds(b)) === 'clash') : [],
+    between = jammed.filter(isHalf);
+  if (between.length)
+    return {
+      ids: between.map((b) => b.id),
+      error: `${count(between)} would stand between the studs of a plate: ${listed(between)}`,
+    };
   if (jammed.length)
     return {
       ids: jammed.map((b) => b.id),
@@ -1026,10 +1061,10 @@ export class Model {
     return ['X', 'y', 'Z'].every((k) => a[k] - p[k] === wasA[k] - wasP[k]);
   }
   // Whether b stood on a plate already with a stud of the plate where it has no room for one. Over a plate one place is
-  // like another a whole number of studs away.
+  // like another a whole number of studs away, and like no other half a stud on.
   stoodDown(b) {
     const was = this.plate && this.piece(b.id);
-    return !!was && was.part === b.part && was.r === b.r && ground(bounds(was)) === 'clash';
+    return !!was && was.part === b.part && was.r === b.r && sameOffset(was, b) && ground(bounds(was)) === 'clash';
   }
   // Shape, colour, plate bounds and collisions, checked against `others`. A fall does not ask what studs meet, on top or at
   // the side, so two pieces can come to stand pressed on each other, and one on the plate. They may stay so, and go on
@@ -1048,8 +1083,9 @@ export class Model {
       return 'Invalid brick';
     const a = bounds(b);
     if (isOff(a, plate)) return `Outside the build ${plate ? 'plate' : 'space'}`;
+    const jammed = !!plate && ground(a) === 'clash' && !this.stoodDown(b);
     let clash = false,
-      studs = !!plate && ground(a) === 'clash' && !this.stoodDown(b);
+      studs = jammed;
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
@@ -1060,7 +1096,7 @@ export class Model {
       clash ||= side;
       studs ||= stud;
     }
-    return clash ? SIDE_CLASH : studs ? STUD_CLASH : null;
+    return clash ? SIDE_CLASH : jammed && isHalf(b) ? OFF_STUDS : studs ? STUD_CLASH : null;
   }
   // Fits, and with gravity on is held once placed. `ignore` is the piece being replaced, so a move can't lean on the spot it leaves.
   valid(b, ignore = null) {
@@ -1542,7 +1578,7 @@ export class Model {
       format: 'bricklab',
       version,
       name: state.name,
-      bricks: state.bricks.map((b) => (version >= 3 && !legible(b) ? readable(b) : { ...b })),
+      bricks: state.bricks.map((b) => (version >= 3 && !legible(b) ? readable(b) : given(b))),
     };
     for (const [key, how] of HOLDS) {
       const value = how.write(state[key]);
@@ -1552,17 +1588,22 @@ export class Model {
     return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
   }
 }
-// The version a file needs: 4 for another plate than the default one, 3 for a part that came with it, 2 for groups,
-// parameters and patterns, and otherwise 1.
-export const PLATE_VERSION = 4;
-export const versionFor = (bricks, held = false, plate = DEFAULT_PLATE) =>
-  plate !== DEFAULT_PLATE ? PLATE_VERSION : bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1;
+// The version a file needs: 5 for a piece half a stud off, 4 for another plate than the default one, 3 for a part that came
+// with it, 2 for groups, parameters and patterns, and otherwise 1.
+export const PLATE_VERSION = 4,
+  HALF_VERSION = 5;
+export function versionFor(bricks, held = false, plate = DEFAULT_PLATE) {
+  if (bricks.some(isHalf)) return HALF_VERSION;
+  if (plate !== DEFAULT_PLATE) return PLATE_VERSION;
+  return bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1;
+}
 function describe(b, patch) {
   const name = fullName(part(b.part)),
     differs = (k) => k in patch && patch[k] !== b[k];
   if (differs('color')) return `Paint ${name}`;
   if (differs('x') || differs('z')) return `Move ${name}`;
   if (differs('r')) return `Rotate ${name}`;
+  if (['dx', 'dz'].some((k) => k in patch && none(k, patch[k]) !== none(k, b[k]))) return `Move ${name}`;
   if (differs('y')) return `${patch.y > b.y ? 'Raise' : 'Lower'} ${name}`;
   if (differs('finish')) return `Change the finish of ${name}`;
   if (differs('locked')) return `${patch.locked ? 'Lock' : 'Unlock'} ${name}`;
@@ -1580,7 +1621,7 @@ function reconcile(bricks, features, parameters) {
         error ||
         copies.every((c) => {
           const b = byId.get(c.id);
-          return b && b.x === c.x && b.y === c.y && b.z === c.z;
+          return b && b.x === c.x && b.y === c.y && b.z === c.z && sameOffset(b, c);
         });
     if (same) kept.push(f);
     else gone.add(f.id);
@@ -1667,19 +1708,42 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3, 4];
+export const FILE_VERSIONS = [1, 2, 3, 4, 5];
 // What a file or an edit is told that asks for a plate there is not.
 const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
-// Whether a file of version 3 or later may say this of a piece. No studio places a piece half a stud off yet, so `dx` and `dz` would
-// not be honoured, and neither would a finish nobody knows. In versions 1 and 2 they are fields that nobody reads.
-const legible = (b) => !('dx' in b) && !('dz' in b) && (!('finish' in b) || finishOf(b));
+// Whether a file of version 3 or later may say this of a piece. A finish nobody knows would not be honoured, and neither
+// would an offset that is no half. In versions 1 and 2 they are fields that nobody reads.
+const legible = (b) =>
+  (!('dx' in b) || b.dx === HALF) && (!('dz' in b) || b.dz === HALF) && (!('finish' in b) || finishOf(b));
 // A piece as such a file can have it. A file of version 1 or 2 may have brought such a field along, and once a new
 // part joins that build it has to be left out, or the studio would refuse the file that it wrote.
 function readable({ ...b }) {
-  delete b.dx;
-  delete b.dz;
+  if (b.dx !== HALF) delete b.dx;
+  if (b.dz !== HALF) delete b.dz;
   if (!finishOf(b)) delete b.finish;
   return b;
+}
+// A piece as a file of version 1 or 2 has it: with what such a file brought along, a 10 that is no offset included.
+function given(b) {
+  const out = { ...b };
+  if (b.dx === NOT_HALF) out.dx = HALF;
+  if (b.dz === NOT_HALF) out.dz = HALF;
+  return out;
+}
+// A piece of a file as the studio holds it, or null when the file may not say that of a piece. Versions 3 and 4 came
+// before offsets and have none, not even 0.
+function received(raw, version) {
+  const b = { ...raw };
+  if (version < 3) {
+    if (b.dx === HALF) b.dx = NOT_HALF;
+    if (b.dz === HALF) b.dz = NOT_HALF;
+  } else if (version < HALF_VERSION) {
+    if ('dx' in b || 'dz' in b) return null;
+  } else {
+    if (b.dx === 0) delete b.dx;
+    if (b.dz === 0) delete b.dz;
+  }
+  return version < 3 || legible(b) ? b : null;
 }
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
@@ -1705,12 +1769,13 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     if (typeof raw.id !== 'string' || ids.has(raw.id)) throw Error('Invalid or duplicate brick ID');
     if (raw.assembly !== undefined && !known.has(raw.assembly))
       throw Error('A piece refers to an assembly that is missing');
-    const b = deepFrozen({ ...raw });
-    if (data.version >= 3 && !legible(b)) throw Error('Invalid brick');
+    const own = received(raw, data.version);
+    if (!own) throw Error('Invalid brick');
+    const b = deepFrozen(own);
     // Where the piece may lie at all comes first, and then what is in its way there.
     // What a fall left pressed was saved so, and has to open. Check says where it is.
     const refuse = (err) => {
-      if (err && err !== SIDE_CLASH && err !== STUD_CLASH) throw Error(err);
+      if (err && ![SIDE_CLASH, OFF_STUDS, STUD_CLASH].includes(err)) throw Error(err);
     };
     refuse(rules.fits(b, null, []));
     refuse(rules.fits(b, null, neighbours(b, index)));

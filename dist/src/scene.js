@@ -2,7 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { DEFAULT_PLATE, PARTS, PLATES, dims, UNIT } from './model.js';
+import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
@@ -26,6 +26,8 @@ const WIDEST = Math.max(...PLATES),
 for (let half = 1; half <= WIDEST / 2; half++)
   for (let x = -half; x < half; x++)
     for (let z = -half; z < half; z++) if ([x, z].some((v) => v === -half || v === half - 1)) STUDS.push([x, z]);
+// Where the corner of a piece is on an axis, in studs, from its whole studs there and its offset.
+const exact = (at, off) => (off === HALF ? at + 0.5 : at);
 // The order the parts' meshes are in, which settles which piece is hit when a ray meets two at the same point.
 const ORDER = PARTS.map((p) => p.id);
 // Past this many ranges waiting on a buffer (a part that keeps changing while nothing draws it, so nothing takes them),
@@ -576,7 +578,7 @@ export class Workshop {
       out.delete(id);
       const over = overrides.get(id),
         b = over ? { ...stored, ...over } : stored;
-      wanted.push({ id, batch: b.part, x: b.x, y: b.y, z: b.z, r: b.r, color: b.color });
+      wanted.push({ id, batch: b.part, x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
     }
     const write = (part, slot, b) => {
       let mesh = this.batches.get(part);
@@ -661,7 +663,7 @@ export class Workshop {
     }
     const d = dims(b);
     this.ghost.geometry = this.geometries.get(b.part);
-    this.ghost.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
+    this.ghost.position.set(exact(b.x, b.dx) + d.w / 2, b.y * UNIT, exact(b.z, b.dz) + d.d / 2);
     this.ghost.rotation.y = (b.r * Math.PI) / 2;
     this.ghost.material.color.set(valid ? b.color : '#ff485d');
     this.ghost.visible = true;
@@ -679,12 +681,14 @@ export class Workshop {
       const over = this.overrides.get(stored.id),
         b = over ? { ...stored, ...over } : stored,
         d = dims(b),
-        x0 = b.x - 0.04,
-        x1 = b.x + d.w + 0.04,
+        x = exact(b.x, b.dx),
+        z = exact(b.z, b.dz),
+        x0 = x - 0.04,
+        x1 = x + d.w + 0.04,
         y0 = b.y * UNIT - 0.04,
         y1 = (b.y + d.h) * UNIT + 0.2,
-        z0 = b.z - 0.04,
-        z1 = b.z + d.d + 0.04;
+        z0 = z - 0.04,
+        z1 = z + d.d + 0.04;
       out.push(
         x0,
         y0,
@@ -772,7 +776,9 @@ export class Workshop {
   screenOf(b) {
     const d = dims(b);
     this.camera.updateMatrixWorld();
-    const v = new T.Vector3(b.x + d.w / 2, (b.y + d.h) * UNIT, b.z + d.d / 2).project(this.camera);
+    const v = new T.Vector3(exact(b.x, b.dx) + d.w / 2, (b.y + d.h) * UNIT, exact(b.z, b.dz) + d.d / 2).project(
+      this.camera,
+    );
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   // Ends what is left of a turn or a pan of the camera, or of the turntable, so that it does not carry the view past the

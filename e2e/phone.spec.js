@@ -94,7 +94,7 @@ const MENU = [
 const CATALOG = {
   Bricks: ['b11', 'b12', 'b13', 'b14', 'b16', 'b18', 'b22', 'b23', 'b24', 'b26', 'cb22'],
   Plates: ['p11', 'p12', 'p13', 'p14', 'p16', 'p22', 'p23', 'p24', 'p26', 'p44', 'p66', 'cp22'],
-  Tiles: ['t11', 't12', 't14', 't22', 't24', 'tr22'],
+  Tiles: ['t11', 't12', 't14', 't22', 't24', 'tr22', 'j12', 'j22'],
   Slopes: ['s12', 's13', 's22', 's23', 's24', 'i12', 'i13', 'i22', 'i23'],
   Round: ['r11', 'r22', 'rp11', 'rp22', 'c11', 'd22'],
   Studs: ['n11o', 'n11a', 'n12o', 'n14o', 'n22a'],
@@ -931,7 +931,7 @@ test.describe('menu and dialogs', () => {
       zones: () => ['close', 'lib:tab:builds', 'lib:tab:new', 'lib:tab:trash', 'lib:open:plate', 'lib:more:plate'],
     },
     { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
-    { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound'] },
+    { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
     { entry: 'help', name: 'Help', zones: () => ['close'] },
     {
       entry: 'check',

@@ -328,7 +328,7 @@ test('an empty build on another plate is not empty, and one on the default plate
   assert.equal(isEmpty(raw({ version: 4, plate: 32 })), true);
   assert.equal(isEmpty(raw({ version: 1, plate: 32 })), false, 'a field of somebody else’s');
   assert.equal(isNewer(on(64).serialize()), false);
-  assert.equal(isNewer(raw({ version: 5 })), true);
+  assert.equal(isNewer(raw({ version: 6 })), true);
 });
 
 test('LDraw brings a build back on its plate, and a file that does not say stands on the default one', () => {
