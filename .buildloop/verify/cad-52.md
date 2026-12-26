@@ -1,6 +1,6 @@
 # Verification
 
-- `npm test`: 2,179 pass, 1 fails: the service worker's file list, which waits for `src/finishes.js` and `src/hud/colours.js`.
+- `npm test`: 2,180 pass, with `cad-51-land` merged, 1 fails: the service worker's file list, which waits for `src/finishes.js` and `src/hud/colours.js`.
   `npm run check`: clean.
 - Mistakes planted one at a time in the table of colours, the version, the slots, the page, the exports, the materials and the
   pictures (`lane-52/mutants.mjs`): 28, of which 6 were unseen at first. All are seen after tests were added.
@@ -8,6 +8,15 @@
 - A reviewer who had not seen the work read the diff. Mended, each with a test that failed before: a card that gave up in the middle
   of drawing the room for metal left the screen standing still, and "Finish: ..." changed a selection behind the steps editor. Left:
   a newer studio's arrangement of colours that this one does not know is replaced by this one's. No build and no colour is lost.
+
+## Browser tests
+
+All 1,617 on Linux, on the merged tree, in sixteen lists: 1,546 passed, 28 failed, the rest are skipped there.
+
+- 14 compare pictures that show the last place for a colour. The Linux pictures are to be made again.
+- 5 in `e2e/offline.spec.js`, for the two files the service worker does not list. With both listed, in a copy, 7 of 7 pass.
+- 9 in `e2e/commands-settings.spec.js`, whose list of commands was without the three finishes. It has them now: 38 of 38 on macOS. Not
+  run on Linux since.
 
 ## Cost
 
@@ -37,3 +46,8 @@ picture afterwards against that of the same document opened anew. No pixel diffe
   WebGL 2; four of these on WebGPU.
 - macOS pictures that changed: 20. In 19 of them only the last place for a colour did. The catalog of a phone on its side shows
   eight places in one row.
+
+## Not tested
+
+A real phone or tablet, Safari and Firefox, a card that truly cannot draw the room for metal (the failure was made up), a loss of the
+card with finishes on the plate, the frame time of a build with thousands of clear pieces, and the glTF file in another program.
