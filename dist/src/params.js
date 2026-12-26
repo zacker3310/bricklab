@@ -280,14 +280,16 @@ export function patternCopies(f, sources, values, errors = {}) {
 export function problems({ bricks, parameters, features }) {
   const { values, errors } = resolve(parameters),
     loose = new Map(bricks.filter((b) => !b.feature).map((b) => [b.id, b])),
-    patterns = new Map();
+    patterns = new Map(),
+    copied = new Map();
+  for (const b of bricks) if (b.feature) copied.set(b.feature, (copied.get(b.feature) || 0) + 1);
   let total = loose.size;
   for (const f of features) {
     const sources = f.sources.map((id) => loose.get(id)).filter(Boolean),
       { copies, error } = patternCopies(f, sources, values, errors),
       why = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
     if (why) patterns.set(f.id, why);
-    total += why ? bricks.filter((b) => b.feature === f.id).length : copies.length;
+    total += why ? copied.get(f.id) || 0 : copies.length;
   }
   return { parameters: new Map(Object.entries(errors)), features: patterns };
 }

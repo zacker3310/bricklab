@@ -309,7 +309,9 @@ export function designPanel(x, y, mw, mh) {
     small = this.w < 500,
     rows = m.parameters,
     rh = touch ? 48 : 44,
-    fh = touch ? 56 : 44,
+    // On a phone held upright the words of a pattern have no room beside its buttons, and stand above them.
+    above = mw < 400,
+    fh = above ? 92 : touch ? 56 : 44,
     top = y + (touch ? 66 : 74),
     room = mh - (touch ? 160 : 84 + 40 + 30 + 38),
     half = Math.floor((room * 0.5) / rh),
@@ -369,11 +371,13 @@ export function designPanel(x, y, mw, mh) {
       { copies, error } = patternCopies(f, sources, values, errors),
       head = `${i + 1}. ${f.name}`,
       sub = error || `${plural(copies.length + sources.length, 'piece')} · ${patternWords(f)}`,
-      middle = yy + (fh - 4) / 2,
-      h = touch ? 44 : 34;
+      h = touch ? 44 : 34,
+      wide = above ? mw - 64 : mw - 230,
+      line = above ? yy + 21 : yy + (fh - 4) / 2,
+      middle = above ? yy + fh - 8 - h / 2 : line;
     this.rr(x + 20, yy, mw - 40, fh - 4, 10, '#253644', null, { role: 'card' });
-    this.text(head, x + 32, middle - 7, this.fit(head, mw - 240, 13, 650), C.text, 650);
-    this.text(sub, x + 32, middle + 9, this.fit(sub, mw - 240, 11, 400), error ? '#ff9a8f' : C.muted);
+    this.text(clip(this, head, wide, 13, 650), x + 32, line - 7, 13, C.text, 650);
+    this.text(clip(this, sub, wide, 11), x + 32, line + 9, 11, error ? '#ff9a8f' : C.muted);
     this.button('pattern:edit:' + i, 'Edit', x + mw - 186, middle - h / 2, 70, h, {
       small: true,
       aria: `Edit ${f.name}`,

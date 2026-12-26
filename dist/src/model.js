@@ -1245,12 +1245,19 @@ export class Model {
         had = new Set(this.features),
         changing = new Set(features.filter((f) => !had.has(f)).map((f) => f.id)),
         made = new Map();
-      let total = after.filter((b) => !b.feature).length;
+      let total = after.filter((b) => !b.feature).length,
+        broken = null;
       for (const f of nextFeatures) {
         const sources = f.sources.map((id) => live.get(id)),
           { copies, error, idle } = patternCopies(f, sources, values),
           failure = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
-        if (failure && (touching || this.couldFollow(f))) return { error: failure };
+        if (failure) {
+          // Whether a pattern whose copies cannot follow an edit could follow its sources until now. Where its copies go
+          // depends on more than the numbers in a circular or a mirror one, so that edit is refused. A pattern that a file
+          // brought broken keeps the copies it has, and so does any linear one.
+          if (touching || (isKind(f.kind) && !(broken ??= problems(this).features).has(f.id)))
+            return { error: failure };
+        }
         // Only of a pattern that is new or changed. A source may come to stand where its copies would.
         if (idle && changing.has(f.id)) return { error: idle };
         if (failure) {
@@ -1318,12 +1325,6 @@ export class Model {
     }
     if (found && changed.some((b) => found.loose.has(b))) return { error: unheld(plate) };
     return { after: finished, added, features: nextFeatures, parameters, cameras, plate, rests, found };
-  }
-  // Whether a pattern whose copies cannot follow an edit could follow its sources until now. Where its copies go depends on
-  // more than the numbers in a circular or a mirror one, so that edit is refused. A pattern that a file brought broken
-  // keeps the copies it has, and so does any linear one.
-  couldFollow(f) {
-    return isKind(f.kind) && !problems(this).features.has(f.id);
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {

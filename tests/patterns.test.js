@@ -832,3 +832,31 @@ test('the least edges: a sum that is a hair off, a dry run in a sound build, a p
   );
   assert.deepEqual([copies, error], [[], 'That pattern goes past the 4,000-piece limit']);
 });
+test('a thousand broken patterns from a file do not slow down an edit beside them', () => {
+  const sources = Array.from({ length: 1500 }, (_, i) =>
+      at(`s${i}`, 'b11', (i % 25) - 12, 3 * Math.floor(i / 625), (Math.floor(i / 25) % 25) - 12),
+    ),
+    m = open([...sources, at('lone', 'b11', 14, 0, 14)], {
+      version: 6,
+      features: Array.from({ length: 1000 }, (_, i) => ({ id: `f${i}`, name: 'F', ...around(['s0'], '3', '0', '0') })),
+    });
+  let best = Infinity;
+  for (let i = 0; i < 4 && best > 40; i++) {
+    const start = performance.now();
+    assert.equal(m.update('lone', { x: 13 - (i % 2) }), null);
+    best = Math.min(best, performance.now() - start);
+  }
+  // It was seconds, and is a few milliseconds.
+  assert.ok(best < 200, `${best} ms`);
+});
+test('a build that is left for another is still written with its patterns, as version 6', () => {
+  const m = open([at('a', 'b11', 4, 0, 4)], { version: 6 });
+  assert.equal(m.addPattern({ name: 'F', ...around(['a'], '4', '0', '0') }), null);
+  const mine = m.serialize();
+  let left;
+  m.onChange((was) => (left ??= m.serialize(was)));
+  m.replace({ format: 'bricklab', version: 1, name: 'Other', bricks: [] }, { build: {} });
+  assert.deepEqual(left, mine);
+  assert.equal(left.version, 6);
+  validateProject(left);
+});

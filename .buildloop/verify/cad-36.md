@@ -62,3 +62,18 @@ A source of a circular or a mirror pattern takes as long as one of a linear patt
 - Safari and Firefox, a real phone, a screen reader on the new list in the form.
 - WebGPU with these builds; nothing of the drawing was changed.
 - A studio older than the commit before.
+
+## The review of the joined branch, 25 December
+
+A fresh reviewer found no build lost, damaged or misread and no wrong geometry: 59,999 files of versions 1 to 5 with 1,126,100
+edits were the same as before, 350,208 patterns agreed with an independent model of points, and 463,500 random edits with all
+three kinds were undone and redone. Mended, each with a test that failed first:
+
+- An edit beside many broken patterns that a file brought took seconds (4.8 s with 1,000 of them and 1,500 pieces). What was
+  broken before is now worked out once for an edit.
+- In Design on a narrow phone the words of a pattern ran under its buttons. They stand above them now.
+
+No test had noticed when a build with such a pattern, left for another one, was written as version 3. One does now.
+
+Known and left: between 680 and 713 px of window height the inspector has no room for the two link buttons, and the commands are
+in the palette. Safari, Firefox, WebGPU and a real phone were not tried.
