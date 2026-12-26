@@ -3,6 +3,7 @@
 import { COLOR, UNIT, project } from './support/studio.js';
 import { test, expect, says } from './support/files.js';
 import { arrowDrag, build, clickPiece, hold, piece, release, ringDrag, squareDrag } from './support/move.js';
+import { compare } from './support/pick.js';
 import { about, call, listenForTools } from './support/tools.js';
 import { dataOf } from '../tests/fixtures/index.js';
 
@@ -226,6 +227,19 @@ test('the outline, the handles and the wheel are where the piece stands', async 
   const top = project(d.camera, studio.viewport(), [1, 4 * UNIT, 0.5]);
   expect(Math.hypot(d.wheel.x - top.x, d.wheel.y - top.y)).toBeLessThan(2);
 });
+for (const [file, where] of [
+  ['halves-v5.bricklab', 'on jumpers'],
+  ['halves-table-v5.bricklab', 'on the table'],
+])
+  test(`the pointer finds a piece half a stud off ${where} wherever it is drawn`, async ({ studio }) => {
+    const doc = dataOf(file);
+    await studio.open({ project: doc });
+    await studio.press('t');
+    await studio.settled();
+    const { wrong, ids, drawn } = await compare(studio);
+    expect([wrong, drawn]).toEqual([[], doc.bricks.length]);
+    expect(ids.length).toBeGreaterThan(1);
+  });
 test('an assistant adds, moves and takes back a half, and is told the reason on a plate', async ({ studio }) => {
   await listenForTools(studio.page);
   await studio.open({ project: OFF });
