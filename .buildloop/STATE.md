@@ -10,50 +10,51 @@ Last updated: 2026-12-26
 Merged to main and live, each with every check green, `ship.mjs live` clean and the production smoke test passed. The
 records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>.md`.
 
-| PR              | Commit                                  | Step                                                                                                          | Version |
-| --------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------- |
-| #1, #7, #8, #15 | `4cfe081` `07ab682` `5ff557b` `29084a2` | cad-6, cad-6b, cad-30: browser tests, performance harness, twenty CI machines, runs against a deployed studio | none    |
-| #3              | `0f6089d`                               | cad-7: format, lint, the move checker                                                                         | 0.12.1  |
-| #6              | `d5e7a15`                               | cad-9: `hud.js` split                                                                                         | 0.12.2  |
-| #9              | `c3b5a19`                               | cad-13: instruction steps in n log n                                                                          | 0.12.4  |
-| #4              | `e7f74c9`                               | cad-8: `main.js` split                                                                                        | 0.12.5  |
-| #10             | `e3c053b`                               | cad-11: an edit touches only what it changes                                                                  | 0.12.6  |
-| #11             | `3c5f524`                               | cad-12: the library's store and share links, not wired in                                                     | 0.12.7  |
-| #12             | `71b09de`                               | cad-14: the build check in a worker                                                                           | 0.12.8  |
-| #13             | `0000eb5`                               | cad-29: tree, lasso, pivot, replace, symmetry as functions, not wired in                                      | 0.12.9  |
-| #14             | `e6871d4`                               | cad-10: an edit sends only the pieces it changed                                                              | 0.12.10 |
-| #16             | `14f020a`                               | cad-18a: the library lists, reads and forgets a build without opening it                                      | 0.12.11 |
-| #17             | `0c96233`                               | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address                | 0.12.12 |
-| #18             | `b4e2234`                               | cad-25: LDraw and glTF as functions, not wired in                                                             | 0.12.13 |
-| #19             | `22151df`                               | cad-21: the keyboard, the command palette and dialogs                                                         | 0.12.14 |
-| #20             | `15d5348`                               | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy                          | 0.12.15 |
-| #21             | `7d4071c`                               | cad-22: the pointer, the wheel and the gizmo                                                                  | 0.12.16 |
-| #22             | `984e09b`                               | cad-24: what the studio says, and broken parameters in Design                                                 | 0.12.17 |
-| #23             | `e2d3f90`                               | cad-40, cad-54, cad-55, cad-56: steps, moulds, shapes and the catalog as functions, not wired in              | 0.12.18 |
-| #24             | `53e8255`                               | cad-23: the touch layouts, 44 px, messages off the controls, Show all, typed position                         | 0.12.19 |
-| #25             | `6d209de`                               | cad-15: the pointer asks a grid; the agent tools refuse fields they do not offer                              | 0.12.20 |
-| #26             | `b1cbc44`                               | cad-31: with gravity on, an edit asks only what stood on it                                                   | 0.12.21 |
-| #27             | `3d7f057`                               | cad-17: the studio keeps its builds in a library on the device                                                | 0.12.22 |
-| #28             | `1bb5bd8`                               | cad-42: LDraw in and out, glTF out                                                                            | 0.12.23 |
-| #29             | `12cfc71`                               | cad-18c, cad-18e: My builds as a library, for people and assistants; Ctrl+K right after a command             | 0.12.24 |
-| #30             | `f744ee5`                               | cad-16: a kept shadow map, 4,000 pieces, project files up to 8 MB                                             | 0.12.25 |
-| #31             | `74e7e60`                               | cad-27: the engine reads the shapes of parts                                                                  | 0.12.26 |
-| #32             | `3d85f22`                               | cad-58: a build in which a piece fell against side studs opens again                                          | 0.12.27 |
-| #33             | `10fab69`                               | cad-28: View panel with six views, four lights, X-ray and a turntable                                         | 0.12.28 |
-| #34             | `0d82407`                               | cad-39: a panel of groups and pieces, a lasso, a turning point, Tab for the next spot                         | 0.12.29 |
-| #35             | `4360541`                               | cad-19: versions of a build, restored as one undo step                                                        | 0.12.30 |
-| #36             | `2b4ce2f`                               | cad-32: locks, finishes, saved views and building steps in the document                                       | 0.12.31 |
-| #37             | `563fad0`                               | cad-20: a build shared as a link, with a file where the link would be too long                                | 0.12.32 |
-| #38             | `433abca`                               | cad-37: search, recent and starred pieces in the catalog                                                      | 0.12.33 |
-| #39             | `2a9cf76`                               | cad-33: twenty new parts, file version 3                                                                      | 0.12.34 |
-| #40             | `3b960b5`                               | cad-38: locks, eyedropper, replace, history bar                                                               | 0.12.35 |
-| #41             | `c9719c2`                               | cad-34: plates of four sizes and a bare table, file version 4                                                 | 0.12.36 |
-| #42             | `9e209df`                               | cad-41: building steps in an order of your own                                                                | 0.12.37 |
-| #43             | `f8c0a20`                               | cad-35: half studs and jumper plates, file version 5                                                          | 0.12.38 |
-| #44             | `9599d73`                               | cad-36: circular and mirror patterns, file version 6                                                          | 0.12.39 |
-| #46             | `0dedd2f`                               | cad-43: a flat camera and saved views                                                                         | 0.12.40 |
-| #45             | `8877135`                               | cad-18d: pictures of builds in My builds, kept as files                                                       | 0.12.41 |
-| #47             | `25acba9`                               | cad-51: windows, doors and brackets, file version 7; the shadow of an edit and X between two frames           | 0.12.42 |
+| PR              | Commit                                  | Step                                                                                                                                              | Version |
+| --------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| #1, #7, #8, #15 | `4cfe081` `07ab682` `5ff557b` `29084a2` | cad-6, cad-6b, cad-30: browser tests, performance harness, twenty CI machines, runs against a deployed studio                                     | none    |
+| #3              | `0f6089d`                               | cad-7: format, lint, the move checker                                                                                                             | 0.12.1  |
+| #6              | `d5e7a15`                               | cad-9: `hud.js` split                                                                                                                             | 0.12.2  |
+| #9              | `c3b5a19`                               | cad-13: instruction steps in n log n                                                                                                              | 0.12.4  |
+| #4              | `e7f74c9`                               | cad-8: `main.js` split                                                                                                                            | 0.12.5  |
+| #10             | `e3c053b`                               | cad-11: an edit touches only what it changes                                                                                                      | 0.12.6  |
+| #11             | `3c5f524`                               | cad-12: the library's store and share links, not wired in                                                                                         | 0.12.7  |
+| #12             | `71b09de`                               | cad-14: the build check in a worker                                                                                                               | 0.12.8  |
+| #13             | `0000eb5`                               | cad-29: tree, lasso, pivot, replace, symmetry as functions, not wired in                                                                          | 0.12.9  |
+| #14             | `e6871d4`                               | cad-10: an edit sends only the pieces it changed                                                                                                  | 0.12.10 |
+| #16             | `14f020a`                               | cad-18a: the library lists, reads and forgets a build without opening it                                                                          | 0.12.11 |
+| #17             | `0c96233`                               | cad-53: a phone turned back upright at full size, Print in shape, offline tests at any address                                                    | 0.12.12 |
+| #18             | `b4e2234`                               | cad-25: LDraw and glTF as functions, not wired in                                                                                                 | 0.12.13 |
+| #19             | `22151df`                               | cad-21: the keyboard, the command palette and dialogs                                                                                             | 0.12.14 |
+| #20             | `15d5348`                               | cad-18b and cad-26: which build is on the plate, and the model held to a frozen copy                                                              | 0.12.15 |
+| #21             | `7d4071c`                               | cad-22: the pointer, the wheel and the gizmo                                                                                                      | 0.12.16 |
+| #22             | `984e09b`                               | cad-24: what the studio says, and broken parameters in Design                                                                                     | 0.12.17 |
+| #23             | `e2d3f90`                               | cad-40, cad-54, cad-55, cad-56: steps, moulds, shapes and the catalog as functions, not wired in                                                  | 0.12.18 |
+| #24             | `53e8255`                               | cad-23: the touch layouts, 44 px, messages off the controls, Show all, typed position                                                             | 0.12.19 |
+| #25             | `6d209de`                               | cad-15: the pointer asks a grid; the agent tools refuse fields they do not offer                                                                  | 0.12.20 |
+| #26             | `b1cbc44`                               | cad-31: with gravity on, an edit asks only what stood on it                                                                                       | 0.12.21 |
+| #27             | `3d7f057`                               | cad-17: the studio keeps its builds in a library on the device                                                                                    | 0.12.22 |
+| #28             | `1bb5bd8`                               | cad-42: LDraw in and out, glTF out                                                                                                                | 0.12.23 |
+| #29             | `12cfc71`                               | cad-18c, cad-18e: My builds as a library, for people and assistants; Ctrl+K right after a command                                                 | 0.12.24 |
+| #30             | `f744ee5`                               | cad-16: a kept shadow map, 4,000 pieces, project files up to 8 MB                                                                                 | 0.12.25 |
+| #31             | `74e7e60`                               | cad-27: the engine reads the shapes of parts                                                                                                      | 0.12.26 |
+| #32             | `3d85f22`                               | cad-58: a build in which a piece fell against side studs opens again                                                                              | 0.12.27 |
+| #33             | `10fab69`                               | cad-28: View panel with six views, four lights, X-ray and a turntable                                                                             | 0.12.28 |
+| #34             | `0d82407`                               | cad-39: a panel of groups and pieces, a lasso, a turning point, Tab for the next spot                                                             | 0.12.29 |
+| #35             | `4360541`                               | cad-19: versions of a build, restored as one undo step                                                                                            | 0.12.30 |
+| #36             | `2b4ce2f`                               | cad-32: locks, finishes, saved views and building steps in the document                                                                           | 0.12.31 |
+| #37             | `563fad0`                               | cad-20: a build shared as a link, with a file where the link would be too long                                                                    | 0.12.32 |
+| #38             | `433abca`                               | cad-37: search, recent and starred pieces in the catalog                                                                                          | 0.12.33 |
+| #39             | `2a9cf76`                               | cad-33: twenty new parts, file version 3                                                                                                          | 0.12.34 |
+| #40             | `3b960b5`                               | cad-38: locks, eyedropper, replace, history bar                                                                                                   | 0.12.35 |
+| #41             | `c9719c2`                               | cad-34: plates of four sizes and a bare table, file version 4                                                                                     | 0.12.36 |
+| #42             | `9e209df`                               | cad-41: building steps in an order of your own                                                                                                    | 0.12.37 |
+| #43             | `f8c0a20`                               | cad-35: half studs and jumper plates, file version 5                                                                                              | 0.12.38 |
+| #44             | `9599d73`                               | cad-36: circular and mirror patterns, file version 6                                                                                              | 0.12.39 |
+| #46             | `0dedd2f`                               | cad-43: a flat camera and saved views                                                                                                             | 0.12.40 |
+| #45             | `8877135`                               | cad-18d: pictures of builds in My builds, kept as files                                                                                           | 0.12.41 |
+| #47             | `25acba9`                               | cad-51: windows, doors and brackets, file version 7; the shadow of an edit and X between two frames                                               | 0.12.42 |
+| #48             | `a01651b`                               | cad-52: twelve more colours, clear and metal pieces, file version 8; shadows with X-ray on and in printed steps; a damaged picture is taken again | 0.12.43 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -63,7 +64,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (04:57 on 2026-12-26)
+## In flight (09:37 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -72,15 +73,15 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-Nothing waits to land. Next: cad-52 (0.12.43) when its lane reports, then cad-49.
+1. **cad-49** (0.12.44), branch `cad-49-land`: a larger Concorde; wide builds whole on an upright screen. Its checks are running.
+2. **cad-44** (0.12.45), branch `cad-44-land`: pictures at print size, with or without a background. Reviewed.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree   | Step                                                                                                                                                                         | Owns                      |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `cad-52-*` | twelve more colours, finishes drawn                                                                                                                                          | scene, colours            |
-| `cad-50-*` | the hinge prototype, resting at `364dd7e`. Gate 1 passed and a second review agrees. J4 and J6 wait for the scene (after cad-52); gate 1 runs again after the join with main | its own copy of the model |
-| `cad-49-*` | a larger Concorde                                                                                                                                                            | the starter and its tests |
+| Worktree   | Step                                                                                                                                                                                               | Owns                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `cad-45-*` | the section plane and the exploded view, cut from `cad-44-land`                                                                                                                                    | scene                     |
+| `cad-50-*` | the hinge prototype, resting at `8971f3f` on the code of 0.12.44. Gate 1 passed again; its times on a quiet Mac are still to be taken. J4 (`design/slice-9-j4.md` there) and J6 wait for the scene | its own copy of the model |
 
 ## Next
 
