@@ -300,6 +300,20 @@ test('a long stretch of building takes a picture every five minutes and no more'
   expect(await later(200)).toBe(2);
 });
 
+test('opening My builds has the picture of the build on the plate taken, so that its card shows it as it is', async ({
+  studio,
+  page,
+}) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const { look } = (await kept(page))[house];
+  await placeBrick(studio, 0, 8);
+  await openShelf(studio);
+  await until(async () => (await kept(page))[house].look, 'a picture of the edit').not.toBe(look);
+  const now = (await kept(page))[house].look;
+  await until(async () => (await drawn(page))[0]?.key, 'it on the card').toContain(now);
+});
+
 test('a build that is left has its picture at once, with the last edit on it', async ({ studio, page }) => {
   const { castle, house } = await twoBuilds(studio, page);
   await stored(studio, 1);
