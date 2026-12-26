@@ -808,3 +808,27 @@ test('a change in Design can be judged without making it, beside something broke
   assert.equal(judged({ count: 2, x: 0, y: 0, z: 5 }, false), null);
   assert.deepEqual([m.bricks.length, m.past.length, heard], [3, steps + 1, 1]);
 });
+
+test('the least edges: a sum that is a hair off, a dry run in a sound build, a pattern that is gone, too many copies', () => {
+  const source = { id: 'a', part: 'b11', x: 0, y: 0, z: 0, r: 0, color: COLORS[0][1] },
+    mirror = { id: 'f', kind: 'mirror', sources: ['a'], axis: 'x', at: '(0.1 + 0.7) * 10' },
+    m = new Model({ gravity: false });
+  assert.deepEqual(
+    patternCopies(mirror, [source], new Map()).copies.map((b) => b.x),
+    [15],
+  );
+  m.replace({ format: 'bricklab', version: 1, name: 'One', bricks: [source] });
+  const { feature } = m.draftPattern({ kind: 'mirror', sources: ['a'], axis: 'x', at: 0 }),
+    next = { features: [feature] };
+  assert.equal(changeDesign(m, next, 'Add', feature.id, true), null);
+  assert.deepEqual([m.features.length, m.bricks.length], [0, 1]);
+  assert.equal(changeDesign(m, next, 'Add', feature.id), null);
+  assert.equal(m.dissolvePattern([feature.id, 'gone']), 'That pattern is gone');
+  assert.equal(m.features.length, 1);
+  const { copies, error } = patternCopies(
+    { id: 'c', kind: 'circular', sources: [], count: '4', cx: '0', cz: '0' },
+    Array.from({ length: LIMIT / 3 + 1 }, () => source),
+    new Map(),
+  );
+  assert.deepEqual([copies, error], [[], 'That pattern goes past the 4,000-piece limit']);
+});
