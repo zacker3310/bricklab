@@ -1,8 +1,21 @@
 // The View panel under a finger, upright and on its side.
+import { readFileSync } from 'node:fs';
 import { shape, COLOR } from './support/studio.js';
 import { expect } from './support/files.js';
 import { controls } from './support/visual.js';
-import { test, piece, build, view, viewWhen, cameraAt, menu, topZone, offScreen } from './support/phone.js';
+import {
+  test,
+  piece,
+  build,
+  view,
+  viewWhen,
+  cameraAt,
+  menu,
+  topZone,
+  offScreen,
+  isLandscape,
+} from './support/phone.js';
+import { boxOf } from '../dist/src/cad.js';
 
 const ids = (d) => d.zones.map((zone) => zone.id);
 const zoneOf = (d, id) => d.zones.findLast((zone) => zone.id === id);
@@ -120,4 +133,48 @@ test('Turn puts everything away but Stop, a tap places nothing, and a tap on Sto
   const d = await view(studio);
   expect(ids(d)).toContain('viewpanel:close');
   expect(d.project).toEqual(PAIR);
+});
+
+const CONCORDE = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
+// Every corner of the box round the build is on the screen, under the buttons at its top and above the dock at its foot.
+async function clearOfTheBars(studio, what) {
+  const box = boxOf(CONCORDE.bricks),
+    { width, height } = studio.viewport(),
+    { zones } = await studio.settled(),
+    top = Math.max(...zones.filter((z) => ['menu:toggle', 'undo', 'redo'].includes(z.id)).map((z) => z.y + z.h)),
+    foot = Math.min(...zones.filter((z) => z.id.startsWith('tool:')).map((z) => z.y));
+  expect(top).toBeLessThan(height / 4);
+  expect(foot).toBeGreaterThan(height / 2);
+  for (const x of [box.x, box.x2])
+    for (const y of [box.y, box.y2])
+      for (const z of [box.z, box.z2]) {
+        const at = await studio.screen(x, y, z);
+        expect(at.x, `${what}: ${x}, ${y}, ${z}`).toBeGreaterThan(0);
+        expect(at.x, `${what}: ${x}, ${y}, ${z}`).toBeLessThan(width);
+        expect(at.y, `${what}: ${x}, ${y}, ${z}`).toBeGreaterThan(top);
+        expect(at.y, `${what}: ${x}, ${y}, ${z}`).toBeLessThan(foot);
+      }
+}
+
+test('the Concorde opens whole on an upright phone, clear of the bars, and as ever on one on its side', async ({
+  studio,
+}) => {
+  await studio.open();
+  await menu(studio, 'projects');
+  await studio.tap('lib:tab:new');
+  await studio.tap('marquee:concorde');
+  await studio.until((d) => d.pieces === CONCORDE.bricks.length && !d.modal, 'the Concorde to open');
+  if (isLandscape(studio)) {
+    await cameraAt(studio, [68, 60, 84], 'the view its plate always had');
+    await studio.tap('view');
+    await studio.tap('view:front');
+    await cameraAt(studio, [0, 32, 102], 'the front view');
+    return;
+  }
+  await clearOfTheBars(studio, 'opened');
+  await studio.page.setViewportSize({ width: 320, height: 568 });
+  await studio.tap('home');
+  await clearOfTheBars(studio, 'on a small phone');
+  await studio.tap('topview');
+  await clearOfTheBars(studio, 'from above');
 });

@@ -181,7 +181,8 @@ test('opens a link somebody sent with no network, and takes it out of the addres
   page,
 }) => {
   await firstVisit(studio);
-  const fort = { ...concorde, name: 'Fort', bricks: concorde.bricks.slice(0, 40) };
+  // None of its pieces is half a stud off, so a studio writes version 4 for them.
+  const fort = { ...concorde, version: 4, name: 'Fort', bricks: concorde.bricks.slice(0, 40) };
   // Another address than the one that is open, or the browser would stay on the page it has.
   await reopenOffline(studio, context, `./?renderer=webgl&from=a-friend${await fragment(fort)}`);
   const { project } = await studio.until((d) => d.project.name === 'Fort', 'the link to open');

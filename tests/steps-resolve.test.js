@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from 'node:inspector';
 import { readFileSync } from 'node:fs';
-import { starter } from '../dist/src/model.js';
+import { finishOf, starter } from '../dist/src/model.js';
 import { buildSteps, tally } from '../dist/src/steps.js';
 import { validInstructions } from '../dist/src/instructions.js';
 import { planOf, resolveSteps, shownAt } from '../dist/src/step-plan.js';
@@ -87,9 +87,10 @@ function sound(bricks, list, where) {
       return;
     }
     for (const b of pieces) {
-      const same = parts.find((p) => p.part === b.part && p.color === b.color);
+      const finish = finishOf(b),
+        same = parts.find((p) => p.part === b.part && p.color === b.color && p.finish === finish);
       if (same) same.qty++;
-      else parts.push({ part: b.part, color: b.color, qty: 1 });
+      else parts.push({ part: b.part, color: b.color, ...(finish && { finish }), qty: 1 });
     }
     assert.deepEqual(s.parts, parts, `${here}: its parts`);
     placed.push(...s.ids);

@@ -12,7 +12,9 @@ const HALF = Math.tan((FOV * Math.PI) / 360),
   FILLED = 0.8,
   // The same for a build's picture, which has no bars.
   PICTURED = 0.88,
-  WIDE = 1.5;
+  WIDE = 1.5,
+  // In a picture higher than it is wide the bars take more of the height, and the sides are what a build runs into.
+  UPRIGHT = { high: 0.7, wide: 0.92 };
 
 // Everything for a ground `side` studs across. It is all worked out for the default plate, and `K` times as large on a
 // larger one, so that a plate looks alike from its own views whatever its size. A smaller one keeps the numbers of the
@@ -61,14 +63,19 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
 // itself, { position, target }, when nothing of the box's top is cut off, and otherwise one from the same side, as far
 // away as it takes to see all of the box. From above, a tower also leans out to the left and the right of the picture,
 // which is taken to be WIDE times as wide as it is high. A `flat` camera has everything as large as what it looks at.
-export function framed(view, box, flat = false) {
+//
+// `shape` is how wide the picture is for its height. An upright one, as on a phone, also shows whole what it would cut off
+// at the sides or the foot, and looks at the middle of that, so that a small build at the edge of the plate stays large.
+export function framed(view, box, flat = false, shape = WIDE) {
   if (!box) return view;
   const { position, target } = view,
     look = unit(sub(target, position)),
     across = unit(cross(look, [0, 1, 0])),
     up = cross(across, look),
     above = look[1] < -0.9,
-    out = (from) => Math.max(Math.abs(dot(from, up)), above ? Math.abs(dot(from, across)) / WIDE : 0),
+    upright = shape < 1,
+    out = (from, wide = upright ? shape : above ? WIDE : Infinity) =>
+      Math.max(Math.abs(dot(from, up)), Math.abs(dot(from, across)) / wide),
     at = (y) => [box.x, box.x2].flatMap((x) => [box.z, box.z2].map((z) => [x, y * UNIT, z])),
     cut = (p) => {
       const from = sub(p, position),
@@ -76,11 +83,15 @@ export function framed(view, box, flat = false) {
       return deep <= 0 || out(from) > deep * HALF;
     };
   let away = Math.hypot(...sub(position, target));
-  if (!at(box.y2).some(cut)) return view;
-  const middle = [0, (box.y2 * UNIT) / 2, 0];
+  if (![...at(box.y2), ...(upright ? at(box.y) : [])].some(cut)) return view;
+  const middle = upright
+      ? [(box.x + box.x2) / 2, (box.y2 * UNIT) / 2, (box.z + box.z2) / 2]
+      : [0, (box.y2 * UNIT) / 2, 0],
+    filled = upright ? UPRIGHT.high : FILLED,
+    wide = upright ? (shape * UPRIGHT.wide) / UPRIGHT.high : undefined;
   for (const p of [...at(box.y), ...at(box.y2)]) {
     const from = sub(p, middle);
-    away = Math.max(away, out(from) / (FILLED * HALF) - (flat ? 0 : dot(from, look)));
+    away = Math.max(away, out(from, wide) / (filled * HALF) - (flat ? 0 : dot(from, look)));
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
 }
