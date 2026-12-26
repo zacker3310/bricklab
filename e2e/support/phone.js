@@ -430,9 +430,9 @@ export async function tapClearOfGizmo(studio, x, y, z) {
   await studio.frames();
 }
 
-// The text boxes, tick boxes and buttons of an HTML dialog (a form or the inline number box), with where each sits.
+// The text boxes, lists, tick boxes and buttons of an HTML dialog (a form or the inline number box), with where each sits.
 export function domControls(studio, selector) {
-  return studio.page.locator(`${selector} :is(input, button, [role=option])`).evaluateAll((elements) =>
+  return studio.page.locator(`${selector} :is(input, select, button, [role=option])`).evaluateAll((elements) =>
     elements.map((element) => {
       const box = element.getBoundingClientRect();
       return { id: element.name || element.textContent, x: box.x, y: box.y, w: box.width, h: box.height };

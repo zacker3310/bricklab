@@ -1,0 +1,126 @@
+{
+  "format": "bricklab",
+  "version": 6,
+  "name": "Round the table",
+  "bricks": [
+    {
+      "id": "seat-01",
+      "part": "b22",
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#85593f",
+      "dx": 10
+    },
+    {
+      "id": "lamp-01",
+      "part": "r11",
+      "x": 20,
+      "y": 0,
+      "z": 20,
+      "r": 0,
+      "color": "#f4c747",
+      "dx": 10,
+      "dz": 10
+    },
+    {
+      "id": "lamp-02",
+      "part": "cb22",
+      "x": 24,
+      "y": 0,
+      "z": 20,
+      "r": 1,
+      "color": "#ac83d0"
+    },
+    {
+      "id": "lamp-03",
+      "part": "b11",
+      "x": 28,
+      "y": 0,
+      "z": 20,
+      "r": 1,
+      "color": "#ac83d0"
+    },
+    {
+      "id": "seats/1/0",
+      "part": "b22",
+      "x": 0,
+      "y": 0,
+      "z": -5,
+      "r": 1,
+      "color": "#85593f",
+      "feature": "seats",
+      "dz": 10
+    },
+    {
+      "id": "seats/2/0",
+      "part": "b22",
+      "x": -5,
+      "y": 0,
+      "z": -1,
+      "r": 2,
+      "color": "#85593f",
+      "feature": "seats",
+      "dx": 10
+    },
+    {
+      "id": "seats/3/0",
+      "part": "b22",
+      "x": -1,
+      "y": 0,
+      "z": 3,
+      "r": 3,
+      "color": "#85593f",
+      "feature": "seats",
+      "dz": 10
+    },
+    {
+      "id": "lamps/1/0",
+      "part": "r11",
+      "x": 20,
+      "y": 0,
+      "z": -17,
+      "r": 0,
+      "color": "#f4c747",
+      "feature": "lamps",
+      "dx": 10,
+      "dz": 10
+    },
+    {
+      "id": "lamps/1/1",
+      "part": "cb22",
+      "x": 24,
+      "y": 0,
+      "z": -17,
+      "r": 0,
+      "color": "#ac83d0",
+      "feature": "lamps"
+    }
+  ],
+  "features": [
+    {
+      "id": "seats",
+      "name": "Seats",
+      "kind": "circular",
+      "sources": [
+        "seat-01"
+      ],
+      "count": "4",
+      "cx": "0.5",
+      "cz": "0.5"
+    },
+    {
+      "id": "lamps",
+      "name": "Lamps",
+      "kind": "mirror",
+      "sources": [
+        "lamp-01",
+        "lamp-02"
+      ],
+      "axis": "z",
+      "at": "2.5"
+    }
+  ],
+  "plate": 0
+}

@@ -5,13 +5,22 @@
 import { part, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
-import { resolve, patternCopies } from '../params.js';
+import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { clip, solid, room, clearSpot } from './primitives.js';
 import { colourName } from '../bom.js';
 import { cardPages, pickedOf, stepsBox, stepsStrip } from './steps.js';
-import { editTools, groupInHand, lockedChip, lockInHand, moreOver, MORE_BUTTON, selectionTools } from './edit.js';
+import {
+  editTools,
+  groupInHand,
+  linkTools,
+  lockedChip,
+  lockInHand,
+  moreOver,
+  MORE_BUTTON,
+  selectionTools,
+} from './edit.js';
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const s = this.s,
@@ -74,11 +83,12 @@ export function inspector() {
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
     rh = 34,
-    bw = (pw - 24 - 8) / 3,
     grouped = !!groupInHand(s),
     // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
-    more = this.h >= 680;
-  const rows = more ? 7 : 5,
+    more = this.h >= 680,
+    // And a row of two that takes one height more.
+    links = this.h >= 714;
+  const rows = 5 + (more ? 2 : 0) + (links ? 1 : 0),
     ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
@@ -134,11 +144,13 @@ export function inspector() {
       ['xf:samecolor', 'Same colour'],
       [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
     ],
+    ...(links ? [linkTools(['Link around…', 'Link mirror…'])] : []),
     ...(more ? [editTools(s), selectionTools(s)] : []),
   ];
   for (const row of grid) {
+    const wide = (pw - 24 - (row.length - 1) * 4) / row.length;
     row.forEach(([id, label, options], i) =>
-      this.button(id, label, x + 12 + i * (bw + 4), y, bw, 30, { small: true, ...options }),
+      this.button(id, label, x + 12 + i * (wide + 4), y, wide, 30, { small: true, ...options }),
     );
     y += 34;
   }
@@ -297,7 +309,9 @@ export function designPanel(x, y, mw, mh) {
     small = this.w < 500,
     rows = m.parameters,
     rh = touch ? 48 : 44,
-    fh = touch ? 56 : 44,
+    // On a phone held upright the words of a pattern have no room beside its buttons, and stand above them.
+    above = mw < 400,
+    fh = above ? 92 : touch ? 56 : 44,
     top = y + (touch ? 66 : 74),
     room = mh - (touch ? 160 : 84 + 40 + 30 + 38),
     half = Math.floor((room * 0.5) / rh),
@@ -356,12 +370,14 @@ export function designPanel(x, y, mw, mh) {
       sources = f.sources.map((id) => m.bricks.find((b) => b.id === id)).filter(Boolean),
       { copies, error } = patternCopies(f, sources, values, errors),
       head = `${i + 1}. ${f.name}`,
-      sub = error || `${plural(copies.length + sources.length, 'piece')} · ${f.count} × (${f.x}, ${f.y}, ${f.z})`,
-      middle = yy + (fh - 4) / 2,
-      h = touch ? 44 : 34;
+      sub = error || `${plural(copies.length + sources.length, 'piece')} · ${patternWords(f)}`,
+      h = touch ? 44 : 34,
+      wide = above ? mw - 64 : mw - 230,
+      line = above ? yy + 21 : yy + (fh - 4) / 2,
+      middle = above ? yy + fh - 8 - h / 2 : line;
     this.rr(x + 20, yy, mw - 40, fh - 4, 10, '#253644', null, { role: 'card' });
-    this.text(head, x + 32, middle - 7, this.fit(head, mw - 240, 13, 650), C.text, 650);
-    this.text(sub, x + 32, middle + 9, this.fit(sub, mw - 240, 11, 400), error ? '#ff9a8f' : C.muted);
+    this.text(clip(this, head, wide, 13, 650), x + 32, line - 7, 13, C.text, 650);
+    this.text(clip(this, sub, wide, 11), x + 32, line + 9, 11, error ? '#ff9a8f' : C.muted);
     this.button('pattern:edit:' + i, 'Edit', x + mw - 186, middle - h / 2, 70, h, {
       small: true,
       aria: `Edit ${f.name}`,

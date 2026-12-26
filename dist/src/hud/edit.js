@@ -269,6 +269,12 @@ const pickTool = (s) => [
   { aria: 'Pick up the part and colour of a piece (I)', active: s.sticky?.id === 'pick' },
 ];
 
+// What makes a linked pattern of the selection that goes round a point or across a plane.
+export const linkTools = (words) => [
+  ['xf:around', words[0], { aria: 'Linked copies around a point' }],
+  ['xf:reflect', words[1], { aria: 'Linked mirror image' }],
+];
+
 // The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
 export const editTools = (s) => [
   ['edit:lasso', 'Lasso', { aria: 'Select by drawing a loop (J)', active: s.sticky?.id === 'lasso' }],
@@ -326,13 +332,14 @@ export function editBar(hud) {
     tools = [
       ...editTools(s),
       ...selectionTools(s),
+      ...linkTools(['Around', 'Mirror']),
       groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
       ['edit:more', 'Back', { aria: 'Close the edit tools' }],
     ],
     land = hud.mode === 'landscape',
     from = land ? hud.safe.l + 90 : 8,
     free = hud.w - from - (land ? hud.safe.r + 8 : 8),
-    width = Math.min(free, 584),
+    width = Math.min(free, land ? 760 : 584),
     left = from + (free - width) / 2,
     // On one row where every word has the room it wants, and otherwise on two.
     one = (width - 16 - (tools.length - 1) * 4) / tools.length >= 58,

@@ -4,8 +4,8 @@
 //
 // A picture is taken when a build is left, when it is saved by hand, when the page is hidden and when My builds is opened.
 // Else one is taken once nothing was built for a moment, of a build that has none or an old one from the start, and after
-// that RARELY at most: every picture is written to the device. The one that is kept says what the build looked like, so none is taken of a build that looks as its
-// picture does. One that another tab or an older studio has built on shows its old picture until it is on the plate again.
+// that RARELY at most: every picture is written to the device. The one that is kept says what the build looked like, so
+// none is taken of a build that looks as its picture does. One that another tab or an older studio has built on shows its old picture until it is on the plate again.
 import { lookOf, lookOfDoc } from '../pictures.js';
 import { pictured } from '../hud/builds.js';
 import { model, session, state, hud, world } from './stage.js';

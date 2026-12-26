@@ -1,4 +1,4 @@
-import { resolve, patternCopies } from './params.js';
+import { isKind, patternCopies, patternTexts, problems, resolve } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
 import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
 import { compile, facing, fall, grips, ground, overlap, placed, side as between, studClash, touch } from './shape.js';
@@ -541,6 +541,9 @@ const INHERITED = ['finish', 'dx', 'dz'];
 // In a file older than version 5 `dx` and `dz` are fields nobody reads, and 10 may be what one of them holds. In memory
 // that 10 is this object, so that no reader takes it for an offset. A file gets the number back.
 const NOT_HALF = Object.freeze({ kept: HALF });
+// Before version 6 there was one kind of pattern, and `kind` was a field nobody reads. In memory it is an object like that
+// too, whatever a file had there, and a file gets back what it holds.
+const NOT_KIND = (kept) => Object.freeze({ kept });
 // How a piece is finished, 'transparent' or 'metallic', or undefined for a solid one. Whatever counts, copies or draws
 // pieces asks this and not the field, which may hold a word of another studio.
 export const finishOf = (b) =>
@@ -716,6 +719,9 @@ const LIST = {
   same: sameAll,
   write: (list) => (list.length ? list.map((o) => ({ ...o })) : undefined),
 };
+// A pattern as a file has it, which gets back what an older one had under `kind`.
+const strangeKind = (f) => f.kind !== undefined && !isKind(f.kind);
+const told = (f) => ({ ...f, ...(strangeKind(f) && { kind: f.kind.kept }), sources: [...f.sources] });
 const HOLDS = Object.entries({
   // The fields of the file that this version does not know. serialize() writes them itself, last and each under
   // its own name.
@@ -733,7 +739,7 @@ const HOLDS = Object.entries({
   features: {
     ...LIST,
     raises: true,
-    write: (list) => (list.length ? list.map((f) => ({ ...f, sources: [...f.sources] })) : undefined),
+    write: (list) => (list.length ? list.map(told) : undefined),
   },
   cameras: LIST,
   // The builder's own order of the steps, or null for the automatic one. It is written as it is held. Tidying what it
@@ -1236,13 +1242,24 @@ export class Model {
         })
         .filter((f) => f.sources.length);
       const old = new Map(this.bricks.filter((b) => b.feature).map((b) => [b.id, b])),
+        had = new Set(this.features),
+        changing = new Set(features.filter((f) => !had.has(f)).map((f) => f.id)),
         made = new Map();
-      let total = after.filter((b) => !b.feature).length;
+      let total = after.filter((b) => !b.feature).length,
+        broken = null;
       for (const f of nextFeatures) {
         const sources = f.sources.map((id) => live.get(id)),
-          { copies, error } = patternCopies(f, sources, values),
+          { copies, error, idle } = patternCopies(f, sources, values),
           failure = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
-        if (failure && touching) return { error: failure };
+        if (failure) {
+          // Whether a pattern whose copies cannot follow an edit could follow its sources until now. Where its copies go
+          // depends on more than the numbers in a circular or a mirror one, so that edit is refused. A pattern that a file
+          // brought broken keeps the copies it has, and so does any linear one.
+          if (touching || (isKind(f.kind) && !(broken ??= problems(this).features).has(f.id)))
+            return { error: failure };
+        }
+        // Only of a pattern that is new or changed. A source may come to stand where its copies would.
+        if (idle && changing.has(f.id)) return { error: idle };
         if (failure) {
           for (const [id, b] of old)
             if (b.feature === f.id) {
@@ -1264,6 +1281,8 @@ export class Model {
         }
       }
       finished.push(...made.values());
+      // A source that leaves the place where its copies would cover it has more of them than before.
+      if (finished.length > LIMIT && finished.length > this.bricks.length) return { error: LIMIT_REACHED };
       changed.length = 0;
       const lastChanged = new Set();
       for (const b of finished) {
@@ -1486,37 +1505,49 @@ export class Model {
   setParameters(list, label = 'Change parameters') {
     return this.batch({ parameters: list.map((p) => Object.freeze({ ...p })) }, label);
   }
-  // A linked linear pattern. Its expressions may name parameters; its copies stay derived from the sources until it's dissolved.
-  addPattern({ sources, count, x, y, z, name }) {
+  // A linked pattern as it would join the build: { feature }, or { error }. Without a kind it is linear and has count, x, y
+  // and z. A 'circular' one has count, cx and cz, and a 'mirror' axis and at. All but the axis are expressions, and may name
+  // parameters.
+  draftPattern({ kind, sources, name, axis, ...rest }) {
+    if (kind !== undefined && !isKind(kind)) return { error: 'Invalid pattern' };
     for (const id of sources) {
       const b = this.piece(id);
-      if (!b) return 'Choose a brick first';
-      if (b.feature) return COPY_LOCKED;
+      if (!b) return { error: 'Choose a brick first' };
+      if (b.feature) return { error: COPY_LOCKED };
     }
     const f = {
       id: crypto.randomUUID(),
       name: String(name || `Pattern ${this.features.length + 1}`).slice(0, 60),
+      ...(kind && { kind }),
       sources: [...sources],
-      count: String(count),
-      x: String(x),
-      y: String(y),
-      z: String(z),
+      ...(kind === 'mirror' && { axis: String(axis) }),
     };
-    return this.batch({ features: [...this.features, f] }, `Add ${f.name}`);
+    for (const key of patternTexts(f)) f[key] = String(rest[key]);
+    return { feature: f };
+  }
+  // Its copies stay derived from the sources until it's dissolved.
+  addPattern(spec) {
+    const { feature: f, error } = this.draftPattern(spec);
+    return error || this.batch({ features: [...this.features, f] }, `Add ${f.name}`);
   }
   editPattern(id, patch) {
     const f = this.features.find((o) => o.id === id);
     if (!f) return 'That pattern is gone';
+    if ('kind' in patch && patch.kind !== f.kind) return 'A pattern keeps its kind';
     return this.batch({ features: this.features.map((o) => (o === f ? { ...o, ...patch } : o)) }, `Edit ${f.name}`);
   }
-  // Keeps the copies as ordinary pieces and forgets the link.
-  dissolvePattern(id) {
-    const f = this.features.find((o) => o.id === id);
-    if (!f) return 'That pattern is gone';
-    this.transaction(() => {
-      this.features = this.features.filter((o) => o !== f);
-      this.bricks = this.bricks.map((b) => (b.feature === id ? without(b, 'feature') : b));
-    }, `Dissolve ${f.name}`);
+  // Keeps the copies as ordinary pieces and forgets the link. Of one pattern, or of several as one step.
+  dissolvePattern(id, label = null) {
+    const ids = new Set([id].flat()),
+      gone = this.features.filter((o) => ids.has(o.id));
+    if (!gone.length || gone.length < ids.size) return 'That pattern is gone';
+    this.transaction(
+      () => {
+        this.features = this.features.filter((o) => !ids.has(o.id));
+        this.bricks = this.bricks.map((b) => (ids.has(b.feature) ? without(b, 'feature') : b));
+      },
+      label ?? `Dissolve ${gone.length === 1 ? gone[0].name : `${gone.length} patterns`}`,
+    );
     return null;
   }
   // The topmost assembly a piece belongs to, or null.
@@ -1573,7 +1604,7 @@ export class Model {
   // Without an argument this is the document on the plate; given the snapshot a listener was handed, the build that was left.
   serialize(state = this) {
     const held = HOLDS.some(([key, how]) => how.raises && state[key].length),
-      version = versionFor(state.bricks, held, state.plate);
+      version = versionFor(state.bricks, held, state.plate, state.features);
     const out = {
       format: 'bricklab',
       version,
@@ -1584,15 +1615,19 @@ export class Model {
       const value = how.write(state[key]);
       if (value !== undefined) out[key] = value;
     }
+    // From version 6 on that word says something, so one that came from an older file and says nothing is left out.
+    if (version >= KIND_VERSION) out.features.forEach((f, i) => strangeKind(state.features[i]) && delete f.kind);
     // From the version that came with it on, a file always says what the build stands on.
     return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
   }
 }
-// The version a file needs: 5 for a piece half a stud off, 4 for another plate than the default one, 3 for a part that came
-// with it, 2 for groups, parameters and patterns, and otherwise 1.
+// The version a file needs: 6 for a circular or a mirror pattern, 5 for a piece half a stud off, 4 for another plate than
+// the default one, 3 for a part that came with it, 2 for groups, parameters and patterns, and otherwise 1.
 export const PLATE_VERSION = 4,
-  HALF_VERSION = 5;
-export function versionFor(bricks, held = false, plate = DEFAULT_PLATE) {
+  HALF_VERSION = 5,
+  KIND_VERSION = 6;
+export function versionFor(bricks, held = false, plate = DEFAULT_PLATE, features = []) {
+  if (features.some((f) => isKind(f.kind))) return KIND_VERSION;
   if (bricks.some(isHalf)) return HALF_VERSION;
   if (plate !== DEFAULT_PLATE) return PLATE_VERSION;
   return bricks.some((b) => part(b.part).since >= 3) ? 3 : held ? 2 : 1;
@@ -1639,17 +1674,23 @@ function validParameters(raw) {
   for (const p of raw) if (typeof p?.name !== 'string' || typeof p.expr !== 'string') throw Error('Invalid parameter');
   return raw.map((p) => deepFrozen({ ...p }));
 }
-function validFeatures(raw, bricks) {
+function validFeatures(raw, bricks, version) {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw Error('Invalid pattern list');
   const ids = new Set(),
     byId = new Map(bricks.map((b) => [b.id, b]));
+  // What a pattern of a file may be: one of a kind there is, with a text for each of its numbers. Before version 6 all of
+  // them were linear.
+  const kinds = version >= KIND_VERSION,
+    texts = (f) => patternTexts(kinds ? f : {});
   for (const f of raw) {
     if (
       typeof f?.id !== 'string' ||
       ids.has(f.id) ||
       !Array.isArray(f.sources) ||
-      !['count', 'x', 'y', 'z'].every((k) => typeof f[k] === 'string')
+      (kinds && 'kind' in f && !isKind(f.kind)) ||
+      !texts(f).every((k) => typeof f[k] === 'string') ||
+      (kinds && f.kind === 'mirror' && !['x', 'z'].includes(f.axis))
     )
       throw Error('Invalid pattern');
     ids.add(f.id);
@@ -1660,7 +1701,13 @@ function validFeatures(raw, bricks) {
   }
   for (const b of bricks)
     if (b.feature !== undefined && !ids.has(b.feature)) throw Error('A piece refers to a pattern that is missing');
-  return raw.map((f) => deepFrozen({ ...f, name: String(f.name || 'Pattern').slice(0, 60) }));
+  return raw.map((f) =>
+    deepFrozen({
+      ...f,
+      name: String(f.name || 'Pattern').slice(0, 60),
+      ...(!kinds && 'kind' in f && { kind: NOT_KIND(f.kind) }),
+    }),
+  );
 }
 function validAssemblies(raw) {
   if (raw === undefined) return [];
@@ -1708,7 +1755,7 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3, 4, 5];
+export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6];
 // What a file or an edit is told that asks for a plate there is not.
 const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
 // Whether a file of version 3 or later may say this of a piece. A finish nobody knows would not be honoured, and neither
@@ -1787,7 +1834,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   const settled = gravity ? settle(m.bricks) : { bricks: m.bricks, fallen: 0 },
     out = { name: String(data.name || 'Untitled build').slice(0, 60), bricks: settled.bricks };
   const parameters = validParameters(data.parameters);
-  let features = validFeatures(data.features, out.bricks);
+  let features = validFeatures(data.features, out.bricks, data.version);
   if (settled.fallen && features.length) {
     const kept = reconcile(out.bricks, features, parameters);
     out.bricks = kept.bricks;
