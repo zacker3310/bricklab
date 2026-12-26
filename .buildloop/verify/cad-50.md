@@ -1,54 +1,29 @@
 # VERIFY cad-50
 
 One hinge, domain only: J1, J2, J3 and J5 of `.buildloop/design/slice-9.md`, base `22fa74a`. Nothing draws it and no hand can
-turn it yet. Self-check only: no second reader has gone through it. All of it ran on one Mac (Apple M4, Node 24.22.3) that
-other work shared; the load average (1, 5 and 15 minutes) stands beside every time.
+turn it yet. All of it ran on one Mac (Apple M4, Node 24.22.3) that other work shared; the load average (1, 5 and 15 minutes)
+stands beside every time.
 
-## Evidence
+Gate 1 was run twice. The first pass, at `bbc8522`, was not deserved; it stays below. This is the second, at `b40a937`, after an
+independent review. The review read `bbc8522`. Nobody but the author has read what was changed since.
 
-### The suite that was there
+## The first pass, and why it was not deserved
 
-`npm test`: 2,225 tests, 2,224 pass, 1 fails: `the service worker precaches every file in the studio and nothing that is
-missing`. It misses `src/hinge.js`, `src/joints.js` and `src/pose.js`, which the integrator adds to `dist/sw.js`. Before the
-lane: 2,150 of 2,150. `npm run check` exits 0.
+The record said "Passes: G1, G2, G3 and G7". An independent review found:
 
-Three existing test files are not as they were, one line in each. `tests/limit.test.js`, `tests/support.test.js` and
-`tests/support/with-rows.js` name one by one the modules that `model.js` loads, and now name the new ones too (the first also
-counts them: 6 where it was 4). No assertion about a build changed. `tests/identical/` and `tests/oracle-1/` are untouched.
+- **G7 did not hold.** The builds that were timed were loose bricks. With 1,801 of 2,000 pieces turning, as dense plates, a turn took
+  112 ms, painting one piece 118 and a rename 122; at 4,000 pieces 253, 255 and 252. Each turned piece was asked about against
+  whole columns of its own side, and an edit that moved nothing asked it all again.
+- **An open hinge could close without a word** (I-3 and I-4 in spirit, and no test saw it): deleting an unrelated source of a
+  pattern gives its copies other ids, and a hinge between two copies lost its halves.
+- Five smaller ones: a closed pair was mirrored into one that is no hinge, in silence; the piece in the way was named by the order
+  of the list; unknown fields of a joint record were dropped; `batch({joints})` threw for `null`, `[null]`, `{}` and a string;
+  `closed` stayed as it was after undo.
+- Planted mistakes that no test caught.
 
-### I-1 to I-7
+The sessions of I-1 to I-5 were right as far as they went. They never made a copy turn and never timed a dense side.
 
-`BRICKLAB_FULL=1 node --test tests/joints-identity.test.js`, 5 of 5 pass, 21.8 s, load 5.51 before and 4.64 after.
-
-| Claim | What was compared | Found |
-|---|---|---|
-| I-1 no hinge, same as main | live modules against `tests/oracle-2/`, 13 files of `22fa74a` held by SHA-256: 26,880 steps with all 83 parts (5,123 with a half offset, 9,557 with a pattern, 4,178 with a lock), 5,376 rounds of questions to every module, bytes, order, history, refusals and counts of work; then all of `tests/identical/` against the same oracle | no difference |
-| I-2 opened and closed again is the twin that never was | 141,417 steps in 2,400 sessions, 59,133 of them with the hinge open; closed again, state and answers | no difference |
-| I-3 undo and redo | 8,136 in the sessions, and every session taken all the way back and forth; every turn and close is in one history with the rest | same bytes |
-| I-4 turned file less `joints` and `version` is the twin's | after every step | same bytes |
-| I-5 turned file opens to its own bytes | 45,422 openings, gravity off and on. 2,871 closed their hinge because nothing held it with gravity on; each was then the same as the twin's file opened the same way | same bytes |
-| I-6 the sine table | SHA-256 of the table, `tests/pose.test.js` | as pinned |
-| I-7 no floating point decides | source of `pose.js`, `joints.js`, `hinge.js`, `check.js`, `connect.js`; every coordinate asked about in the sessions is a whole number | none |
-
-Where I-2 to I-5 do not compare: in 70 of the 141,417 steps opening the hinge let a piece fall that the closed arm had held.
-From there the two are different builds, and the session ends. The test fails if that is ever 1 step in 100.
-
-In the same sessions each open build was judged a second way, without the lookups of the model: every turned piece against every
-standing one, box by box, and what is held by going over all pieces until nothing changes. No disagreement.
-
-What the harness found on the way, all in new code and mended:
-- a brick put down beside an open hinge had its keys written in another order (I-4)
-- of two true reasons for a refusal, the other one was given (2 of 17,639 steps)
-
-Found by reading, each with a test that failed first: a post put on, or falling to, a second line of the turning side would have
-left a build that could not be opened again.
-
-### G3, files
-
-`tests/fixtures.test.js` and the file half of `tests/joints-identity.test.js` pass: files of versions 1 to 7 open and save as
-they did, and broken ones are refused in the same words.
-
-### G7, time
+Its table of times, for the builds it was made on:
 
 Gravity on. Three builds: an arm alone turns; half turns beside the half that stands; nearly all turns. 15 runs of each edit.
 
@@ -77,34 +52,122 @@ pieces looked at for a turn: 2, 468 and 3 at 4,000.
 Closed, beside main, 3,900 pieces, load 4.70, median of 24: open 19.1 ms main and 19.4 lane; paint all 23.8 and 23.7; take a layer
 away 17.3 and 18.3; gravity off and on 6.6 and 6.8; check 18.2 and 18.5. Walks and pieces asked are equal: 2 and 11,444.
 
+## Evidence of the second pass
+
+### The suite that was there (G2)
+
+`npm test`: 2,254 tests, 2,253 pass, 1 fails: `the service worker precaches every file in the studio and nothing that is
+missing`. It misses `src/hinge.js`, `src/joints.js` and `src/pose.js`, which the integrator adds to `dist/sw.js`. Before the
+lane: 2,150 of 2,150. `npm run check` exits 0.
+
+Three existing test files are not as they were, one line in each. `tests/limit.test.js`, `tests/support.test.js` and
+`tests/support/with-rows.js` name one by one the modules that `model.js` loads, and now name the new ones too (the first also
+counts them: 6 where it was 4). No assertion about a build changed. `tests/identical/`, `tests/oracle-1/`, `shape.js` and
+`parts.js` are untouched.
+
+### I-1 to I-7 (G1)
+
+`BRICKLAB_FULL=1 node --test tests/joints-identity.test.js`, 5 of 5 pass, 21.8 s, load 2.44 before and 2.48 after.
+
+| Claim | What was compared | Found |
+|---|---|---|
+| I-1 no hinge, same as the base | live modules against `tests/oracle-2/`, 13 files of `22fa74a` held by SHA-256: 26,880 steps with all 83 parts, 5,376 rounds of questions to every module; bytes, order, history, refusals and counts of work; then all of `tests/identical/` against the same oracle | no difference |
+| I-2 opened and closed again is the twin that never was | 141,417 steps in 2,400 sessions, 59,507 of them with the hinge open; closed again, state and answers | no difference |
+| I-3 undo and redo | 8,143 in the sessions, and every session taken all the way back and forth | same bytes |
+| I-4 turned file less `joints` and `version` is the twin's | after every step | same bytes |
+| I-5 turned file opens to its own bytes | 45,410 openings, gravity off and on. 2,877 closed their hinge because nothing held it with gravity on; each was then the same as the twin's file opened the same way | same bytes |
+| I-6 the sine table | SHA-256 of the table, `tests/pose.test.js` | as pinned |
+| I-7 no floating point decides | source of `pose.js`, `joints.js`, `hinge.js`, `check.js`, `connect.js`; every coordinate asked about in the sessions is a whole number | none |
+
+In 70 of the 141,417 steps opening the hinge let a piece fall that the closed arm had held. From there the two are different
+builds, and the session ends uncompared. The test fails if that is ever 1 step in 100.
+
+**This run failed once in the second pass.** In 6 of the 2,400 sessions an edit was refused with "Space is occupied" where the
+closed twin was refused for its mirror image. The new rule about mirroring was not asked while a hinge was open. That was more than
+words: a second, closed pair beside an open hinge could be mirrored apart in silence. The rule is now asked either way, with a test
+that failed first (`a second pair is not mirrored apart while the first is open, ...`). The comparison was not changed. The short run
+in `npm test` had not found it.
+
+On seeds nobody had used before, at `3433b02`, after which only tests changed: 282,768 more steps with twins, no difference; the
+reviewer's own lattice sessions, 57,720 steps, no difference; the reviewer's own hinge sessions, 90,000 steps, no problem. On the
+seeds the reviewer had used, those found a mistake of this round: a batch that patched and deleted the same half of a hinge threw.
+Mended, with a test. One report of theirs is left, seed 1411, "hinge closed though its arm is still there": the arm was deleted in
+that edit, and another arm of the same kind fell to where it had been.
+
+### Files (G3)
+
+`tests/fixtures.test.js`, 82 of 82, and the file half of `tests/joints-identity.test.js`: files of versions 1 to 7 open and save as
+they did, and broken ones are refused in the same words.
+
+### Time (G7, by ruling 10)
+
+What is held by a test is a count: a turn looks at a piece at most once for each cell a piece fills, and an edit that moves
+nothing and joins nothing looks at none and walks nothing (`a turn asks for collision once for each cell a piece fills, ...`).
+
+The reviewer's dense builds of 4 x 4 plates, gravity on, 13 runs of each, median and (slowest) in ms, load 4.30 before, 3.76 after:
+
+| Edit | 2,000, 1,788 turn | 4,000, 3,588 turn | 4,000, 3,867 turn |
+|---|---|---|---|
+| open the hinge | 12 (26) | 31 (36) | 32 (33) |
+| turn on to another angle | 3 (4) | 6 (7) | 6 (6) |
+| close | 1 (1) | 2 (5) | 2 (3) |
+| put one down | 3 (7) | 5 (9) | 5 (9) |
+| move one that stands | 16 (28) | 34 (40) | 34 (39) |
+| move one that turns | 16 (18) | 35 (37) | 35 (43) |
+| take one away | 15 (17) | 31 (38) | 38 (49) |
+| paint one | 1 (2) | 3 (4) | 3 (4) |
+| rename the build | 2 (2) | 4 (5) | 3 (4) |
+| paint all, open | 71 (91) | 152 (194) | 176 (213) |
+| paint all, closed | 59 (67) | 154 (160) | 171 (200) |
+| move all, open | 81 (85) | 192 (198) | 209 (227) |
+| move all, closed | 104 (138) | 298 (322) | 348 (397) |
+
+Three more builds (half turning at 2,000 and 4,000, and a wider side) were timed in the same run. In all six the slowest edit of one
+piece took 49 ms, where 100 is allowed. Of the whole build at 4,000, an open hinge added at most 5 ms to a median and 37 ms to a
+slowest run, where 50 is allowed; at 2,000 the slowest took 91, where 100 is. The reviewer's own script on the same code: a turn 6 ms
+at most, load 3.4 before and after.
+
+The loose builds of the first pass again: the slowest edit of one piece 21.4 ms, the slowest of all 69.5 (move all, 4,000), a fall
+of 3,740 pieces 26.0. Load 3.76 to 3.78.
+
+Closed, lane beside base, 3,900 pieces, load 3.78, medians: open 21.5 and 21.7 ms; paint all 25.4 and 25.5; take a layer away 20.0
+and 20.6; gravity off and on 7.3 and 7.0; check 20.5 and 20.5. Walks and pieces asked are equal: 2 and 11,444.
+
 ### Tests that can fail
 
-`tests/pose.test.js` and `tests/joints.test.js` were seen to fail first; `tests/oracle-2.test.js`, which only pins files, was not. 37 changes, one at a time, to
-the hinge code: all 37 caught. The first round left 10 alive: two were code that did nothing, now gone, and eight got tests.
+58 changes, one at a time, to the hinge code: all 58 caught. Rounds before that left some alive, and those got tests or were code
+that did nothing and is gone. Of the reviewer's 50 planted mistakes, 41 still fit the code and all 41 were caught (at `98268f8`,
+before the last two fixes). The other 9 name lines that are gone or rewritten: 7 are among the 58 in the new wording, and 2 (an open
+build taken to rest, the cache by joints) changed nothing, so those conditions were taken out.
+
+Not every test of this round was seen to fail first. Those of the findings were. Those for gaps guard code that was already right;
+for them the planted mistakes are the proof.
 
 ## The four rules for rejecting, by name
 
-1. **I-1 or I-2 differs and the cause is not a plain bug in the new code.** Neither differs. The two differences met on the way
-   were plain bugs in the new code.
+1. **I-1 or I-2 differs and the cause is not a plain bug in the new code.** Neither differs now. The one difference of this pass, and
+   the two of the first, were plain bugs in the new code.
 2. **A lattice answer needs an exception in the oracle to pass.** None does. No exception was added to
-   `tests/identical/compare.js`, and the new oracle has none. To keep it so, an open hinge is not one of the model's `HOLDS`: a
-   build without one says nothing of it, not even an empty list.
+   `tests/identical/compare.js`, and the new oracle has none. A closed hinge does have a refusal of its own now (its mirror image),
+   and it can only be met with a post and an arm in the build.
 3. **A decision turns out to need floating point.** None did.
 4. **Slice 3's shapes cannot be tested turned without changing one of its five predicates.** They can. `git diff 22fa74a --
    dist/src/shape.js` is empty. For all 83 parts, the two new ones and every quarter turn, the boxes of a turned piece are its
    plastic, half cell by half cell.
 
-## Verdict of gate 1
+## Verdict of gate 1, second pass
 
-Passes: G1, G2 (with the three lists above), G3 and G7. No rule for rejecting is met. pins, axles, clips and wheels are
-designed as the same kind of record and are not proven by this prototype.
+Passes on the branch: G1, G2 (with the three lists above), G3, and G7 as ruling 10 words it. No rule for rejecting is met. By ruling
+12 the domain is not merged without J4. Pins, axles, clips and wheels are designed as the same kind of record and are not proven by
+this prototype.
 
 ## New lines that a build without a hinge runs
 
 `contacts()`, `worldConnectors()` and `edgesOf()` ask once a piece whether it is a hinge part. `transaction()`, `snapshot()`,
 `restore()`, `serialize()`, `fits()`, `valid()`, `add()`, `update()`, `remove()`, `plan()`, `space()`, `replace()`,
 `validateProject()`, `diagnose()` and `solve()` ask whether a hinge is open. `group()`, `ungroup()`, `setGravity()` and
-`arrange()` go through one `try`.
+`arrange()` go through one `try`. With two or more hinge parts in an edit or in a mirror pattern, `partsHinge()` looks whether a pair
+is mirrored into one that is no hinge. `params.js` loads `hinge.js` for that.
 
 ## Departures, and why
 
@@ -117,12 +180,24 @@ designed as the same kind of record and are not proven by this prototype.
 - When gravity on is refused, the reason is one sentence whatever the cause: "Close the hinge, or rest the build on the ground,
   to turn gravity on."
 
+- Ruling 11: turning a copy, on a copy, or with a copy on the turning side is refused. A pattern over an open hinge is not: the design
+  says that its copies are closed. A file whose joint names a copy is refused as "Invalid joint".
+- The id of either half of an open hinge cannot be changed by an edit. It closed the hinge in silence; no document asked for this.
+- "Blocked by" names the piece met by the lowest turned piece (then by X, Z and part), and of those it meets the lowest one.
+- The mirror rule holds for edits that move a pair and for mirror patterns. The tool that adds a mirrored copy, and building with
+  symmetry on, do not give the reason yet: J6.
+- The model counts its looks in `poseAsked`, beside `supportPasses`, so that a test can hold the work and not the time.
+- A closing turn no longer walks the build: what an open hinge holds, a closed one holds.
+
 ## Not tested, not proven
+
+- `origin/main` has moved since the base, in `model.js`, `parts.js` and `snap.js` among others, and `22fa74a` is not in it. The oracle
+  is of `22fa74a`. After a merge it has to be taken anew from main and gate 1 run again; nothing here speaks for the merged code.
 
 - Anything in a browser: drawing, picking, the outline, WebMCP. `hp11` and `ha14` can be added by id on this branch, and the scene
   has no mould for them.
 - Another engine than Node 24's, and another machine. Whole numbers make a difference unlikely; it was not looked for.
-- A quiet Mac in the strict sense: the lowest load average of a timing run was 2.24.
+- A quiet Mac: the load average was 3.4 to 4.7 while this pass was timed.
 - The path from one angle to the next. Only where the turning side stands is asked, as designed.
 - Studs and side studs are blocks a little larger than they are, so an angle can be refused that would just go.
 - Slopes and rounds are boxes, as everywhere. The thin leaf of a door (J7) is not made.

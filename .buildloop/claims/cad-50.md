@@ -27,7 +27,26 @@ One hinge in the document, domain only. Tests are in `tests/joints.test.js` unle
   settles, and it is said`. The model says it in `closed`; no screen shows it yet.
 - Somebody else's `joints` in an older file is kept: `below its version a field called joints is somebody else's: carried, and no
   hinge turns beside it`.
-- An edit with a hinge open costs under 100 ms at 2,000 and 4,000 pieces: measured, not a test. See the verify record.
+- The work of a turn does not grow with the height of the turning side, and an edit that moves and joins nothing asks nothing about
+  collision: `a turn asks for collision once for each cell a piece fills, however high and dense the turning side is`. The times of
+  ruling 10 are measured, not a test. See the verify record.
+- The faster walk of an open build finds what the plain one finds: `the walk of an open build finds held what a walk without its
+  index by height finds`.
+- A pattern's copy does not turn, by hand or by file: `a copy of a pattern does not turn, and none turns on one`, `an arm of its own on
+  a post that is a copy does not turn, nor one whose side has a copy in it`.
+- No hinge is parted in silence by an id or a mirror image: `a hinge is not closed by giving its arm another id`, `a closed hinge whose
+  mirror image is none is not mirrored, and the reason is given`, `a second pair is not mirrored apart while the first is open, and
+  the reason is the one it has closed`. Halves can still be moved apart: `two halves that are moved apart in one edit go apart, as
+  they always could`.
+- What is in the way has one name, whatever the order of the list: `the piece in the way is named by where it stands and not by its
+  place in the list`.
+- Unknown fields of a joint are kept, and a list that is none is refused: `what a record of a hinge holds beside its own fields is
+  carried`, `a list of joints that is none is refused with a reason and throws nothing`.
+- `closed` speaks of the last step only: `how many hinges an opening closed is said of that step only`.
+- A hinge holds both ways: `a hinge holds both ways: an arm on a leg of its own holds a post in the air`.
+- No piece in the way is overlooked by the lookups: `no piece is overlooked for standing in cells the turned one does not come to`.
+- Patterns whose copies fall as a hinge opens dissolve, in an edit and in a file: `a pattern whose copies fall when the hinge opens
+  dissolves, and what is left opens again`, `a pattern in a turned file whose copies fall as it opens dissolves`.
 - pins, axles, clips and wheels are designed as the same kind of record and are not proven by this prototype.
 - For the integrator: `dist/sw.js` needs `src/hinge.js`, `src/joints.js` and `src/pose.js`. The merge number goes in
   `HINGE_VERSION`, `dist/src/joints.js`, and in `FILE_VERSIONS`.
