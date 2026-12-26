@@ -27,7 +27,7 @@ const LEAVE = {
     for (let i = 0; i < 3 && (await studio.diag()).steps; i++) await studio.press('Escape');
   },
   Done: (studio) => studio.click('steps:close'),
-  'a new build': async (studio) => {
+  'taking a piece away and undoing it': async (studio) => {
     await studio.press('ControlOrMeta+Z');
     await call(studio, 'edit_brick_build', { remove: [CAP] });
     await studio.press('ControlOrMeta+Z');
