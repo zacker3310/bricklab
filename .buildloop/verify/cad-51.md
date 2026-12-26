@@ -42,3 +42,18 @@ clicks. No move of a window in the full wall was possible, so that row is missin
 
 The solver alone, in Node, load 3: a pane in hand 0.81, 1.24 where every frame is filled, 0.52, 0.83 where every frame is empty;
 a brick in the same builds 0.59, 0.99 and 0.45, 0.79.
+
+## Browsers
+
+- All 1,487 tests on GitHub's machines (Linux). Four of the first eight parts ran out of time and were run again in smaller ones, on
+  a later commit. Seven tests failed:
+  - the 3 new pictures of `parts.spec.js`, which have no Linux version yet;
+  - 4 with a hand-written list of what a tab holds, `build.spec.js` (Studs, Walls) and `phone.spec.js` "every tab of the
+    catalog lists its pieces" (both phones). They have the new pieces now and pass on this Mac; they were not run on Linux again.
+- On this Mac, also: `pick`, `render-cost`, `catalog`, `webmcp-fields`, `offsets`, `files`, `view`, `visual`, `phone-visual`, `render-growth`. What
+  failed there counted the parts: the allowance of the camera (one matrix a part, 84 is 91 now), the length of the search list (76 is 83) and the random session, which has another seed because the old one no longer made all 15 kinds of edit.
+
+## Looked at
+
+1440x900, 820x1180, 390x844, 844x390, 320x568 and 568x320, on WebGL 2: the tiles, the piece in hand, the parts list, the help. The three
+builds from four sides on both renderers. At 320x568 and 568x320 the two columns of the help run into each other, as they did before.
