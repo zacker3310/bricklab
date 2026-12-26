@@ -12,6 +12,7 @@ import {
   view,
   viewWhen,
 } from './support/phone.js';
+import { listenForText, textSeen } from './support/panels.js';
 import { odd } from '../tests/support/mirror.js';
 
 const PAIR = build('Pair', [piece('l', 'b22', -6, 0, 0, COLOR.coral), piece('r', 'b22', 4, 0, 0, COLOR.coral)]);
@@ -52,6 +53,7 @@ test('the chip and the edit tools are a finger wide, and the chip lies on nothin
 });
 
 test('a tap aims on both sides, Place puts both down, and one Undo takes them back', async ({ studio }) => {
+  await studio.page.addInitScript(listenForText);
   await studio.open({ project: PAIR });
   await turnOn(studio);
   await studio.tap('tool:build');
@@ -66,7 +68,8 @@ test('a tap aims on both sides, Place puts both down, and one Undo takes them ba
   await studio.tap('aim:place');
   d = await studio.until((now) => now.pieces === 4, 'both to be placed');
   expect(odd(d.project.bricks, d.symmetry)).toEqual([]);
-  expect([d.toast, d.history.undo]).toEqual(['Placed, and its mirror image', 1]);
+  expect(d.history.undo).toBe(1);
+  expect((await textSeen(studio)).join(' ')).toContain('Placed, and its mirror image');
   await studio.tap('undo');
   expect((await studio.until((now) => now.pieces === 2, 'the undo')).symmetry).toEqual({ axis: 'x', at: 0 });
   await studio.tap('sym:off');

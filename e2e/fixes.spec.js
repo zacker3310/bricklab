@@ -1,9 +1,11 @@
 // Fix, beside Show in Check: the repair is shown on the build before it is made, made as one step, and can be let go of.
 import { expect, COLOR } from './support/studio.js';
 import { build, piece } from './support/phone.js';
-import { test, textShown, zoneIds } from './support/panels.js';
+import { test, textSeen, textShown, zoneIds } from './support/panels.js';
 import { about, call, listenForTools } from './support/tools.js';
 
+// All that the studio has said since it opened. A long message is written on more than one line.
+const said = async (studio) => (await textSeen(studio)).join(' ');
 const FLOATING = build('Floating', [
   piece('base', 'b24', 0, 0, 0, COLOR.coral),
   piece('air-low', 'b22', 6, 6, 6, COLOR.azure),
@@ -58,7 +60,7 @@ test('Fix shows what would fall where, changes nothing, and Apply makes it one s
   d = await studio.until((now) => !now.fix, 'the fix to be made');
   expect(d.project.bricks.map((b) => b.y)).toEqual([0, 0, 3]);
   expect([d.history.undo, d.undoLabel, d.preview, d.findings]).toEqual([1, 'Drop 2 pieces', [], ['separate']]);
-  expect(d.toast).toBe('Dropped 2 pieces');
+  expect(await said(studio)).toContain('Dropped 2 pieces');
   await studio.press('ControlOrMeta+z');
   d = await studio.until((now) => now.history.undo === 0, 'the undo');
   expect(d.project).toEqual(before.project);
@@ -116,7 +118,7 @@ test('a finding with no safe fix says what to do by hand, and one that never has
   await studio.click('check:fix:0');
   d = await studio.diag();
   expect([d.modal, d.fix]).toEqual(['check', null]);
-  expect(d.toast).toBe(
+  expect(await said(studio)).toContain(
     'No safe fix found. Swap the piece beneath for one with studs, or join them to something gripped.',
   );
 });
@@ -161,7 +163,8 @@ test('a press on Fix after the build has changed behind the dialog looks again f
   await call(studio, 'edit_brick_build', { remove: ['air-low', 'air-high'] });
   await studio.page.mouse.click(x, y);
   const d = await studio.diag();
-  expect([d.fix, d.toast]).toEqual([null, 'The build has changed. Check again.']);
+  expect(d.fix).toBeNull();
+  expect(await said(studio)).toContain('The build has changed. Check again.');
   expect(d.findings).toEqual([]);
 });
 
@@ -216,7 +219,8 @@ test('a pattern that cannot regenerate is dissolved from Check', async ({ studio
   expect(await textShown(studio)).toContain('Its pieces stay where they are');
   await studio.click('fix:apply');
   const d = await studio.until((now) => !now.fix, 'the pattern to go');
-  expect([d.project.features, d.pieces, d.toast]).toEqual([undefined, 2, 'Dissolved Pattern']);
+  expect([d.project.features, d.pieces]).toEqual([undefined, 2]);
+  expect(await said(studio)).toContain('Dissolved Pattern');
 });
 
 test('a key with Ctrl or Alt edits nothing under a fix, and an open wheel makes way for it', async ({ studio }) => {

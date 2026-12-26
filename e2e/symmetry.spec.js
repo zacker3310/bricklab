@@ -2,10 +2,14 @@
 // rules are tested in tests/symmetry.test.js and tests/symmetry-edits.test.js. Here each way to edit is worked by hand.
 import { expect, COLOR } from './support/studio.js';
 import { build, piece } from './support/phone.js';
-import { applyForm, fillForm, form, formError, test, textShown } from './support/panels.js';
+import { applyForm, fillForm, form, formError, test, textSeen, textShown } from './support/panels.js';
 import { arrowDrag, hold, release } from './support/move.js';
 import { call, listenForTools } from './support/tools.js';
 import { odd } from '../tests/support/mirror.js';
+
+// All that the studio has said since it opened, or since forget(). A long message is written on more than one line.
+const said = async (studio) => (await textSeen(studio)).join(' ');
+const forget = (studio) => studio.page.evaluate(() => window.textSeen.clear());
 
 const X0 = { axis: 'x', at: 0 };
 const PAIR = build('Pair', [
@@ -89,7 +93,7 @@ test('Build shows a ghost on each side and places both as one step, or one on th
   await studio.mouseClick(x, y);
   d = await studio.diag();
   expect([d.pieces, d.history.undo]).toEqual([4, 1]);
-  expect(d.toast).toMatch(/mirror image would overlap/);
+  await expect.poll(() => said(studio)).toMatch(/mirror image would overlap/);
 });
 
 test('copy, then nudge: the side picked first leads, repeated arrows are one step, and both sides follow', async ({
@@ -150,7 +154,7 @@ test('the wheel raises, turns, paints, moves, copies and deletes on both sides',
   await studio.clickWorld(10, 0, 9);
   d = await steps(studio, 3);
   whole(d);
-  expect(d.toast).toBe('Moved, and its mirror image');
+  expect(await said(studio)).toContain('Moved, and its mirror image');
   const right = () => d.project.bricks.find((b) => b.x > 0);
   await open(...middle(right()));
   await studio.press('d');
@@ -162,7 +166,8 @@ test('the wheel raises, turns, paints, moves, copies and deletes on both sides',
   await studio.press('x');
   d = await steps(studio, 5);
   whole(d);
-  expect([d.pieces, d.toast]).toEqual([2, 'Brick 2 × 4 deleted, and its mirror image']);
+  expect(d.pieces).toBe(2);
+  expect(await said(studio)).toContain('Brick 2 × 4 deleted, and its mirror image');
 });
 
 test('a drag is drawn on both sides before it is let go, and a typed place and an array go to both', async ({
@@ -215,14 +220,14 @@ test('what is left alone is told in words, and a locked image refuses and change
   const before = await studio.diag();
   await studio.clickWorld(5, 3, 1);
   await studio.press('Delete');
-  let d = await studio.until((now) => /locked/.test(now.toast ?? ''), 'the refusal');
-  expect(d.toast).toBe('Its mirror image is locked. Unlock it, or turn symmetry off.');
+  await expect.poll(() => said(studio)).toContain('Its mirror image is locked. Unlock it, or turn symmetry off.');
+  let d = await studio.diag();
   expect([d.project, d.history.undo, d.revision]).toEqual([before.project, 0, before.revision]);
   await studio.press('Escape');
   await studio.clickWorld(9.5, 3, 9.5);
   await studio.click('xf:nudge:z:-1');
   d = await steps(studio, 1);
-  expect(d.toast).toBe('Brick 1 × 1 changed alone. It has no mirror image.');
+  expect(await said(studio)).toContain('Brick 1 × 1 changed alone. It has no mirror image.');
   await studio.press('Escape');
   await studio.clickWorld(0, 3, 9);
   await studio.click('xf:nudge:x:1');
@@ -307,7 +312,7 @@ test('an image that goes behind the section plane is told, and pulls no group ap
   d = await studio.until((now) => now.view.cut === 2, 'the image to be cut away');
   const x = (id) => d.project.bricks.find((b) => b.id === id).x;
   expect([x('r') + 2, d.sel]).toEqual([-x('l'), []]);
-  expect(d.toast).toBe('1 piece went behind the section plane, the rest of the group was let go');
+  expect(await said(studio)).toContain('1 piece went behind the section plane, the rest of the group was let go');
   // One that is placed: its own words say where the image is.
   await studio.press('v');
   await studio.clickWorld(x('r') + 1, 3, 1);
@@ -315,7 +320,7 @@ test('an image that goes behind the section plane is told, and pulls no group ap
   await studio.press('d');
   await studio.clickWorld(12, 0, -7);
   d = await studio.until((now) => now.pieces === 6, 'the copies');
-  expect(d.toast).toBe('Copy placed. Its mirror image went behind the section plane');
+  expect(await said(studio)).toContain('Copy placed. Its mirror image went behind the section plane');
 });
 
 test('what is left alone is told together with what went behind the section plane', async ({ studio }) => {
@@ -338,8 +343,10 @@ test('what is left alone is told together with what went behind the section plan
   await run('Move selection by');
   await fillForm(studio.page, { x: '4', z: '-14' });
   await applyForm(studio.page);
-  const d = await steps(studio, 1);
-  expect(d.toast).toBe('Brick 2 × 2 left the plane, so it has no mirror image. 1 piece went behind the section plane');
+  await steps(studio, 1);
+  expect(await said(studio)).toContain(
+    'Brick 2 × 2 left the plane, so it has no mirror image. 1 piece went behind the section plane',
+  );
 });
 
 test('gravity and undo say what they leave without an image', async ({ studio }) => {
@@ -353,8 +360,7 @@ test('gravity and undo say what they leave without an image', async ({ studio })
   await mirrorOn(studio);
   await studio.click('settings');
   await studio.click('gravity');
-  let d = await studio.until((now) => /Gravity on/.test(now.toast ?? ''), 'the message');
-  expect(d.toast).toMatch(/^Gravity on\. 1 piece fell\. .*no mirror image now\.$/);
+  await expect.poll(() => said(studio)).toMatch(/Gravity on\. 1 piece fell\. .*no mirror image now\./);
 });
 
 test('linked copies follow their own pattern, and that is said', async ({ studio }) => {
@@ -366,8 +372,8 @@ test('linked copies follow their own pattern, and that is said', async ({ studio
   await fillForm(studio.page, { count: '2', x: '0', z: '-4' });
   await form(studio.page).locator('input[type=checkbox]').check();
   await applyForm(studio.page);
-  let d = await steps(studio, 1);
-  expect(d.toast).toBe('1 piece has no mirror image now. Linked copies follow their pattern.');
+  await steps(studio, 1);
+  expect(await said(studio)).toContain('1 piece has no mirror image now. Linked copies follow their pattern.');
 });
 
 test('an assistant mirrors an edit when it asks for it, judges it first, and never does by itself', async ({
@@ -438,7 +444,7 @@ test('a long random session with every tool keeps the build its own image, or te
   let seed = Number(process.env.SYMMETRY_SEED || 11);
   const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n,
     pick = (list) => list[rnd(list.length)],
-    toasts = {};
+    kinds = {};
   let d = await studio.diag(),
     had = new Set(),
     refused = 0,
@@ -469,6 +475,7 @@ test('a long random session with every tool keeps the build its own image, or te
       b = seen.length ? pick(seen) : null,
       where = `step ${i} ${kind}`,
       before = d;
+    await forget(studio);
     if (kind === 'place') {
       await studio.press('b');
       await studio.click(`part:${pick(['b22', 'b24', 'b11', 'b12'])}`).catch(() => {});
@@ -514,13 +521,13 @@ test('a long random session with every tool keeps the build its own image, or te
     else {
       made++;
       if (kind !== 'undo') {
-        if (lost.length) expect(d.toast ?? '', where).toMatch(/no mirror image/);
+        if (lost.length) expect(await said(studio), where).toMatch(/no mirror image/);
         expect(d.history.undo - before.history.undo, where).toBeLessThanOrEqual(1);
       }
     }
-    if (lost.length) toasts[d.toast] = (toasts[d.toast] ?? 0) + 1;
+    if (lost.length) kinds[kind] = (kinds[kind] ?? 0) + 1;
     had = new Set(now);
   }
-  if (process.env.SYMMETRY_STEPS) console.log(JSON.stringify({ made, refused, toasts, pieces: d.pieces }));
+  if (process.env.SYMMETRY_STEPS) console.log(JSON.stringify({ made, refused, told: kinds, pieces: d.pieces }));
   expect(made).toBeGreaterThan(STEPS / 4);
 });
