@@ -138,7 +138,8 @@ test('Cancel on a fix brings back the step with its view, its note and its sub-b
       { attach: 'sub-1', name: 'Post' },
       { ids: [CAP, 'loose'] },
     ]);
-  project.bricks.push({ ...project.bricks[0], id: 'loose', x: 12, y: 9, z: 12 });
+  // A new list: every test has its stair from the same one.
+  project.bricks = [...project.bricks, { ...project.bricks[0], id: 'loose', x: 12, y: 9, z: 12 }];
   await studio.open({ project });
   const own = await studio.settled(),
     heard = () => studio.page.locator('#a11y').textContent();
