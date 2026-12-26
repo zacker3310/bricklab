@@ -171,7 +171,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   gives its room back when it is deleted. A picture is taken when a build is left, saved by hand or hidden and when My builds is
   opened, else every five minutes at most, and is written only after the library has the build. Any write that fails ends
   pictures for the visit. A save that finds the device full fails as it would without them and waits for nothing; the pictures
-  go, and then the save is asked for again. Browsers without such files (Safari before 26) show the brick.
+  go, and then the save is asked for again, which does not count as a second failure. Browsers without such files (Safari before 26) show the brick.
 - **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, version 5 while a piece is half a stud off (`dx`, `dz`), and version 6 while it has a circular or mirror pattern. Below version 5 the two offsets are unknown fields, and below version 6 so is the `kind` of a pattern.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand

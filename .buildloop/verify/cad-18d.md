@@ -11,6 +11,26 @@ this part does not say otherwise.
   mistakes were planted instead, 25 one at a time (`lane-18d/plant.py`), the reviewer's twelve among them. 23 were seen. One showed a line
   that did nothing, which is gone; for the other, no picture when My builds opens, a test was written that sees it.
 
+## On slow machines
+
+Eight tests failed on GitHub's machines (run 51900320801), which have few cores and draw in software. Three were faults of the studio:
+
+- A refused save that was asked for again was counted twice, so the library was given up an edit early. It counts once now.
+- A picture that was written anew was missing meanwhile, or could not be read. The new one now takes the place of the old one when it
+  is whole. The full volume was run again with that (`m/third/`): 14 of 14 edits, 18 of 18 new builds, 13 with the page hidden after
+  each, 1,217 pieces after quitting and killing, and 11 saves at the quota, as before.
+- A build that was left while the library took more than five seconds got no new picture. It is waited for now while it is only slow.
+
+The others relied on time and wait for states now: "none is taken in Steps, ...", "a late answer ...", "a build that is saved by
+hand ...", and the one of files that never answer, which had not failed. No limit was made longer.
+
+At `c6fc61a` on those machines: `build-pictures`, `library*`, `versions*`, `offline` and `render-cost`, none failed; the 14 tests
+concerned three times each, 42 passed. 12 mistakes planted against them, all seen.
+
+`e2e/share.spec.js`, "a link opened at the start of a visit ...", is not about pictures. Alone on a machine it passed on main and here.
+With two browsers on one machine, by turns, it failed 18 of 48 times on main (`9599d73`), 8 of 48 on the first pictures and 9 of 48
+here. The message was on screen for 3.5 s or more each time, and the test looked too late.
+
 ## A device that is really full
 
 A volume of 120 MB, eight builds of about 1,200 pieces, then filled until 300,000 bytes are free, then an edit every 2.3 s
@@ -33,7 +53,7 @@ A volume of 120 MB, eight builds of about 1,200 pieces, then filled until 300,00
 - Which store: files give their room back at once (159,744 bytes for ten pictures of 15 kB), and a refused write changes nothing
   for the library. Cache Storage on the full disk refused to be written and then to be deleted, and gave nothing back; older service
   workers would also delete any cache named `bricklab-...`. IndexedDB is what the review found at fault.
-- A browser killed in the middle of a write leaves `<id>.crswap`. The next sweep takes it, and the picture before is gone or whole.
+- A browser killed in the middle of a write leaves `<id>.crswap`. The next sweep takes it, and the picture before is whole.
 
 The browser's own quota, set to 420,000 bytes through the debugging protocol, at an edit every 14 s near its end (`s1d.mjs`): without
 pictures 13 saves; with pictures 11, the refused one among them, which was asked for again once the pictures had gone; with

@@ -46,7 +46,14 @@ Browser tests are in `e2e/build-pictures.spec.js` and Node tests in `tests/pictu
   library then takes it", "a picture that cannot be written ends the pictures of this visit, and a full device loses all of them",
   "pictures give way at once: ...", "a full device is known by every name that a browser has for it".
 - The library goes first and waits for nothing: "no picture is written before the library has the build, and none where it does not
-  take it", "files that never answer hold up no save, not even one that is refused".
+  take it", "files that never answer hold up no save, not even one that is refused". It is waited for as long as it is only slow:
+  "a library that is slow costs a build that is left no picture".
+- A library that refuses is given up after as many edits as without pictures, and that is said once: "a library that goes on refusing
+  is given up after three edits, also when the first of them cost the pictures", and in `tests/keep.test.js` "once there is room the
+  refused save is taken without another edit, and nothing counts as a failure", "a library that goes on refusing is given up after as
+  many edits as without pictures, and that is said once".
+- A picture that is written anew is never missing meanwhile: "whoever looks for a picture while it is written anew finds the old one
+  or the new one, and always one".
 - Two tabs do not wait for each other over the pictures: "another tab can throw the pictures away or be writing one, and neither
   waits".
 - The library stays at version 1 and has no new field: "the library is as an older studio knows it: ...", which also
