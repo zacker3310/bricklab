@@ -21,6 +21,7 @@ export const VIEW_BUTTONS = [
   ['xray', 'X-ray', { lit: (s) => s.view.xray }],
   ['ortho', 'Ortho', { lit: (s) => s.view.ortho, aria: 'Orthographic camera' }],
   ['cams', 'Views', { aria: 'Saved views' }],
+  ['section', 'Section', { lit: (s) => !!s.view.section, aria: 'Section plane' }],
   ['turntable', 'Turntable'],
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];

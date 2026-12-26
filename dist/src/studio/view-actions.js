@@ -10,6 +10,7 @@ import { armed } from '../wheel.js';
 import { carry, showSelection } from './selection.js';
 import { notBuiltYet } from './visibility.js';
 import { focusOn } from './keyboard.js';
+import { closeSectionBar, sectionOff } from './inside.js';
 import { viewPanelShown } from '../hud/view.js';
 
 // Does what a control or a command of the View panel asks for, and answers whether the id was one of those. A drag in
@@ -69,18 +70,22 @@ function openViewPanel() {
   setAim(null);
   if (hud.mode !== 'desktop' || state.sheet !== 'tree') state.sheet = false;
   state.menu = false;
+  closeSectionBar();
   state.view.panel = true;
   hud.dirty = true;
   return true;
 }
+// Also makes room for what stands there next. On a touch screen that is where the bar of the section plane is.
 export function closeViewPanel() {
   state.view.panel = false;
+  if (hud.mode !== 'desktop') closeSectionBar();
   hud.dirty = true;
 }
 // Another build has come on the plate. What was set for looking at the old one goes, and what belongs to the workshop
 // stays: the panel, the light and X-ray.
 export function resetView() {
   stopTurntable();
+  sectionOff();
 }
 
 // --- The turntable ---
@@ -102,7 +107,7 @@ function startTurntable() {
   state.menu = false;
   state.view.turntable = true;
   showSelection();
-  const gone = new Set([...state.visOff, ...notBuiltYet()]),
+  const gone = new Set([...state.visOff, ...state.behind, ...notBuiltYet()]),
     seen = model.bricks.filter((b) => !gone.has(b.id));
   world.turntable(seen.length ? boxOf(seen) : { x: 0, x2: 0, y: 0, y2: 0, z: 0, z2: 0 });
   // The controls that had the focus are gone, and come back as others.

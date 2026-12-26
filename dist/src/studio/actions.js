@@ -22,6 +22,7 @@ import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
+import { insideAction, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { closeHistory, historyAction } from './history-bar.js';
@@ -37,6 +38,7 @@ function showPieces(ids) {
     state.visOff = new Set();
     applyHidden();
   }
+  sectionOff();
   setSel(ids);
   if (ids.length) world.focus(boxOf(selBricks()));
 }
@@ -118,6 +120,7 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'steps:print') printSteps();
   else if (stepAction(id));
   else if (viewAction(id));
+  else if (insideAction(id, { keep }));
   else if (cameraAction(id));
   else if (id.startsWith('view:')) {
     world.home(id.slice(5));

@@ -9,6 +9,8 @@ import { carry, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
+import { closeViewPanel } from './view-actions.js';
+import { closeSectionBar } from './inside.js';
 
 // How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
 // or edits them, and never because a piece was placed.
@@ -32,7 +34,8 @@ export function openSteps() {
   world.preview(null);
   world.marks(null);
   state.modal = null;
-  state.view.panel = false;
+  closeViewPanel();
+  closeSectionBar();
   // `edit` is whether the editor is open, `pick` the ids picked in it, and `early` says for each step which of its pieces
   // nothing holds yet. That is only worked out for the editor.
   state.steps = {
@@ -120,6 +123,8 @@ export function printSteps() {
     pages = [];
   world.gizmo(null);
   world.xray(false);
+  // Nothing that was only set for looking is on paper.
+  world.section(null);
   // From where the builder looks, but on paper a build is always drawn as the eye sees it.
   world.flat = false;
   st.list.forEach((step, n) => {
@@ -138,6 +143,7 @@ export function printSteps() {
   st.i = at;
   world.flat = flat;
   world.xray(state.view.xray);
+  world.section(state.view.section);
   applyHidden();
   showSelection();
   const l = partsList(model.bricks),

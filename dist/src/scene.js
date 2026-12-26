@@ -9,7 +9,7 @@ import { batchOf, finishIn, lightRoom, materialOf, partIn, rankOf } from './fini
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
-import { namedView, pictureTiles, BEHIND, LIGHTS } from './view.js';
+import { namedView, sectionSide, pictureTiles, BEHIND, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
@@ -204,9 +204,18 @@ export class Workshop {
     this.selectedIds = [];
     this.overrides = new Map();
     this.hiddenSet = new Set();
-    // What sync() went by the last time: the list of pieces as it was then and the ids in it, and what was hidden, in hand
-    // and dragged.
-    this.synced = { bricks: [], ids: new Set(), hidden: null, hiddenSet: this.hiddenSet, overrides: this.overrides };
+    // The section plane that the build is cut at, or null: see section() and ../view.js.
+    this.cut = null;
+    // What sync() went by the last time: the list of pieces as it was then and the ids in it, and what was hidden, in hand,
+    // dragged and cut away.
+    this.synced = {
+      bricks: [],
+      ids: new Set(),
+      hidden: null,
+      hiddenSet: this.hiddenSet,
+      overrides: this.overrides,
+      cut: null,
+    };
     this.buildOverlays();
     this.ray = new T.Raycaster();
     this.plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -436,6 +445,12 @@ export class Workshop {
     this.hiddenSet = set;
     this.sync();
   }
+  // Cuts the build at a section plane, as ../view.js has one, or at none with null. What is behind it is neither drawn nor
+  // picked and casts no shadow. A piece that is being dragged is drawn wherever it goes.
+  section(plane) {
+    this.cut = plane;
+    this.sync();
+  }
   // Live positions for pieces being dragged, drawn in place of the document's until the drag ends.
   setOverrides(map) {
     this.overrides = map;
@@ -643,7 +658,7 @@ export class Workshop {
   // ones the meshes draw.
   sync() {
     this.setStage(this.model.plate, this.model.width);
-    const { hidden, hiddenSet, overrides, synced } = this,
+    const { hidden, hiddenSet, overrides, cut, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);
     // An edit can give a piece the id of another, and the list then has more pieces than ids. The last piece with an id
@@ -654,9 +669,9 @@ export class Workshop {
       for (const b of gone) ids.delete(b.id);
       for (const b of come) ids.add(b.id);
     }
-    this.synced = { bricks, ids, hidden, hiddenSet, overrides };
-    // Another set of hidden pieces may show or hide any of them, so all are looked at then too.
-    const all = twins || ids.size < bricks.length || hiddenSet !== synced.hiddenSet,
+    this.synced = { bricks, ids, hidden, hiddenSet, overrides, cut };
+    // Another set of hidden pieces or another plane may show or hide any of them, so all are looked at then too.
+    const all = twins || ids.size < bricks.length || hiddenSet !== synced.hiddenSet || cut !== synced.cut,
       out = new Set(gone.map((b) => b.id)),
       look = new Map(come.map((b) => [b.id, b]));
     // The document does not say which piece is in hand or where a drag has one, so those are looked at each time, and
@@ -667,9 +682,10 @@ export class Workshop {
     for (const [id, stored] of all ? bricks.map((b) => [b.id, b]) : look) {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
+      const over = overrides.get(id);
+      if (cut && !over && sectionSide(stored, cut) < 0) continue;
       out.delete(id);
-      const over = overrides.get(id),
-        b = over ? { ...stored, ...over } : stored;
+      const b = over ? { ...stored, ...over } : stored;
       wanted.push({ id, batch: batchOf(b), x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
     }
     const write = (name, slot, b) => {
@@ -1094,19 +1110,19 @@ export class Workshop {
     return blob;
   }
   // A picture of the build for its card, `width` pixels wide, as { width, height, data } with four bytes to a pixel from
-  // the top left. It has every piece, the hidden ones too, where the document has it, on its ground and in the light of a
+  // the top left. It has every piece, those too that are hidden or cut away, where the document has it, on its ground and in the light of a
   // new studio, and nothing that is only laid over the build. It is drawn into a target of its own, so the screen keeps
   // what it shows, and everything is as it was when this returns: only the pixels are waited for. They come from the same
   // passes as the screen's, at the same samples and in the same format, or the renderer would make every mesh ready a
   // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
   // done, for a page that is on its way out of sight.
   async picture({ width = 320, now = false } = {}) {
-    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, dirty } = this,
+    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, cut, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
       place = [camera.position.clone(), camera.quaternion.clone()],
       height = width / PICTURE_SHAPE,
-      whole = hidden == null && !hiddenSet.size && !overrides.size,
+      whole = hidden == null && !hiddenSet.size && !overrides.size && !cut,
       workshop = lit === LIGHTS.workshop,
       fogged = [fog.near, fog.far];
     if (this.snap?.width !== width) {
@@ -1114,7 +1130,7 @@ export class Workshop {
       this.snap = new T.RenderTarget(width, height, { depthBuffer: false });
     }
     if (!whole) {
-      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map() });
+      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map(), cut: null });
       this.sync();
     }
     if (!workshop) this.light(LIGHTS.workshop);
@@ -1152,7 +1168,7 @@ export class Workshop {
       this.flat = flat;
       if (!workshop) this.light(lit);
       if (!whole) {
-        Object.assign(this, { hidden, hiddenSet, overrides });
+        Object.assign(this, { hidden, hiddenSet, overrides, cut });
         this.sync();
       }
       this.dirty = dirty || !whole || !workshop;

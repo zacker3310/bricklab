@@ -3,12 +3,14 @@
 import { COPY_LOCKED } from '../model.js';
 import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber } from '../cad.js';
 import { joinedTo } from '../outline.js';
+import { outOfSight } from '../view.js';
 import { changeDesign, parseExpression, evaluate, resolve } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { addSel, selBricks, selectFree, setSel } from './selection.js';
 import { hideOthers, applyHidden } from './visibility.js';
+import { sectionOff } from './inside.js';
 import { patternFields } from './design.js';
 import { groupInHand } from '../hud/edit.js';
 
@@ -240,8 +242,10 @@ export function lockPieces(list, locked) {
   )
     toast(`${plural(asked.length)} ${locked ? '' : 'un'}locked`);
 }
-const selectWhere = (wanted) =>
-  selectFree(model.bricks.filter((o) => wanted(o) && !state.visOff.has(o.id)).map((o) => o.id));
+const selectWhere = (wanted) => {
+  const unseen = outOfSight(state);
+  selectFree(model.bricks.filter((o) => wanted(o) && !unseen.has(o.id)).map((o) => o.id));
+};
 // One action per verb, so the toolbar, the panels, the keys and the command palette all do the same thing.
 export function transformAction(how) {
   const [verb, a, b] = how.split(':');
@@ -298,6 +302,7 @@ export function transformAction(how) {
   } else if (verb === 'showall') {
     state.visOff = new Set();
     applyHidden();
+    sectionOff();
   } else if (verb === 'focus') {
     const list = need();
     if (list) world.focus(boxOf(list));

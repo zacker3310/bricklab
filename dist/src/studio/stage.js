@@ -62,6 +62,8 @@ export function makeState() {
     // The history bar, or null while it is closed: how far its marks are scrolled, and the steps it last showed.
     history: null,
     visOff: new Set(),
+    // The pieces that the section plane cuts away. outOfSight() in ../view.js answers both.
+    behind: new Set(),
     measure: [],
     steps: null,
     // Ways of looking, set in the View panel: see view-actions.js. And of a picture of it: how many times the size of the
@@ -72,6 +74,10 @@ export function makeState() {
       xray: false,
       ortho: false,
       turntable: false,
+      // The section plane, or null, how many pieces it cuts away, and which bar is open: see inside.js.
+      section: null,
+      cut: 0,
+      bar: null,
       png: 1,
       clear: false,
       buffer: [0, 0],

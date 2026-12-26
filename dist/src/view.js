@@ -1,5 +1,7 @@
-// Ways of looking at a build, as plain numbers: where the named views stand, and the lights. It knows no renderer and no
-// page, so it runs in Node.
+// Ways of looking at a build, as plain numbers: where the named views stand, the section plane, the exploded view and the
+// lights. It knows no renderer and no page, so it runs in Node.
+import { UNIT, bounds } from './model.js';
+import { exactBox } from './cad.js';
 
 // What the camera looks at in every named view, and where it stands for each, on the default plate. `iso` is the one the
 // studio opens with. On a larger plate all of it is `K` times as far out, as spaceRig() in space.js has it.
@@ -51,6 +53,106 @@ export const viewRenamed = (cameras, id, name) => changed(cameras, id, (c) => ({
 export const viewReplaced = (cameras, id, view) =>
   changed(cameras, id, ({ projection, ...rest }) => ({ ...rest, ...cameraOf(view, rest.name) }));
 export const viewRemoved = (cameras, id) => cameras.filter((c) => c.id !== id);
+
+// --- The section plane ---
+//
+// A section is { axis, at, flip } or null for none: a plane across an axis, `at` whole studs along x or z, or plates up y.
+// What is beyond it is cut away, and with `flip` what is before it.
+
+// How long one step along each axis is in the scene.
+const STEP = { x: 1, y: UNIT, z: 1 };
+// From where to where a piece reaches along an axis.
+function spanOf(b, axis) {
+  const a = bounds(b);
+  return axis === 'y' ? [a.y, a.y2] : axis === 'x' ? [a.X / 2, a.X2 / 2] : [a.Z / 2, a.Z2 / 2];
+}
+// The whole steps from one end of the pieces to the other, or null for no pieces.
+export function sectionRange(bricks, axis) {
+  if (!bricks.length) return null;
+  let min = Infinity,
+    max = -Infinity;
+  for (const b of bricks) {
+    const [low, high] = spanOf(b, axis);
+    min = Math.min(min, low);
+    max = Math.max(max, high);
+  }
+  return { min: Math.floor(min), max: Math.ceil(max) };
+}
+// -1 for a piece that is cut away whole, 1 for one that is kept whole, and 0 for one that the plane goes through.
+export function sectionSide(b, { axis, at, flip }) {
+  const [low, high] = spanOf(b, axis);
+  if (high <= at) return flip ? -1 : 1;
+  if (low >= at) return flip ? 1 : -1;
+  return 0;
+}
+export const cutAway = (bricks, section) =>
+  section ? bricks.filter((b) => sectionSide(b, section) === -1).map((b) => b.id) : [];
+// The ids of the pieces that are out of sight in the studio's state: hidden by hand, or behind the section plane.
+let union = [];
+export function outOfSight({ visOff, behind }) {
+  if (!behind.size) return visOff;
+  const from = [visOff, visOff.size, behind];
+  if (from.some((v, i) => v !== union[i])) union = [...from, new Set([...visOff, ...behind])];
+  return union[3];
+}
+// The plane through the middle of the pieces, with the side cut away that `eye` is on: a point in the scene.
+export function defaultSection(bricks, eye, axis) {
+  const range = sectionRange(bricks, axis);
+  if (!range) return null;
+  const at = Math.floor((range.min + range.max + 1) / 2);
+  return { axis, at, flip: eye[axis] < at * STEP[axis] };
+}
+const within = (section, bricks, to) => {
+  const range = sectionRange(bricks, section.axis);
+  return range ? { ...section, at: Math.max(range.min, Math.min(range.max, to)) } : section;
+};
+export const stepSection = (section, bricks, by) => within(section, bricks, section.at + by);
+// The plane at a part of the way from one end of the pieces to the other.
+export function sectionAt(section, bricks, part) {
+  const range = sectionRange(bricks, section.axis);
+  return range ? within(section, bricks, Math.round(range.min + part * (range.max - range.min))) : section;
+}
+// The plane in the scene: a point p is kept where normal . p + constant is not below 0.
+export function sectionPlane({ axis, at, flip }) {
+  const way = flip ? 1 : -1;
+  return { normal: ['x', 'y', 'z'].map((k) => (k === axis ? way : 0)), constant: -way * at * STEP[axis] };
+}
+// From where to where along a ray it is on the kept side, or null where it never is.
+export function rayKept(origin, dir, section) {
+  if (!section) return [0, Infinity];
+  const { axis, at, flip } = section,
+    way = flip ? 1 : -1,
+    depth = way * (origin[axis] - at * STEP[axis]),
+    going = way * dir[axis];
+  if (!going) return depth >= 0 ? [0, Infinity] : null;
+  const meets = -depth / going;
+  if (going > 0) return [Math.max(0, meets), Infinity];
+  return meets > 0 ? [0, meets] : null;
+}
+// The box of what is left of a piece, in studs and plates.
+export function keptBox(b, section) {
+  const box = exactBox([b]);
+  if (!section || sectionSide(b, section)) return box;
+  const { axis, at, flip } = section;
+  return { ...box, [flip ? axis : `${axis}2`]: at };
+}
+
+// --- The exploded view ---
+//
+// Every piece stands as much higher as it is high up, so each course comes away from the one below and no two pieces that
+// were clear of each other meet.
+
+export const SPREAD_START = 0.5,
+  SPREAD_MAX = 2,
+  SPREAD_STEP = 0.25;
+export const lifted = (y, spread) => y * (1 + spread);
+export const stepSpread = (spread, by) => Math.max(0, Math.min(SPREAD_MAX, spread + by * SPREAD_STEP));
+// The box round pieces that stand apart like that.
+export function explodedBox(bricks, spread) {
+  const box = exactBox(bricks);
+  for (const b of bricks) box.y2 = Math.max(box.y2, lifted(b.y, spread) + bounds(b).y2 - b.y);
+  return { ...box, y: lifted(box.y, spread) };
+}
 
 // The lights, in the order the View panel goes through them. `sky` and `ground` light everything from above and below with
 // the strength `hemi`, the sun stands at `sunAt` and casts the shadows, `shade` is how far above and below the middle of the
@@ -142,6 +244,7 @@ export const picturePrefs = (raw) => ({ png: SCALES.includes(raw?.png) ? raw.png
 // What a picture of the view would be like now, from the studio's state, for the two that follow. `step` is [the step that
 // is shown, how many there are], or null.
 export const pictureOf = ({ view, visOff, model, steps }, handheld) => ({
+  section: !!view.section,
   ...pictureSize(view.buffer, view.png, handheld),
   clear: view.clear,
   xray: view.xray,
@@ -149,21 +252,23 @@ export const pictureOf = ({ view, visOff, model, steps }, handheld) => ({
   step: steps && [steps.i + 1, steps.list.length],
 });
 // What will be in a picture, for the dialog: its size, and everything about the view that a person may have forgotten.
-export const pictureWords = ({ width, height, clear, xray, hidden, step }) =>
+export const pictureWords = ({ width, height, clear, xray, hidden, step, section }) =>
   [
     `${width} × ${height} pixels, ${clear ? 'only the pieces, with nothing behind them' : 'your view as it is now'}.`,
     step && `It shows step ${step[0]} of ${step[1]}.`,
+    section && 'The section plane is on.',
     xray && 'X-ray is on.',
     hidden && (hidden === 1 ? '1 hidden piece is left out.' : `${hidden} hidden pieces are left out.`),
   ]
     .filter(Boolean)
     .join(' ');
 // The same for the message once it is made, where only what is not as usual is named.
-export function pictureNotes({ scale, width, height, clear, xray, hidden, step }) {
+export function pictureNotes({ scale, width, height, clear, xray, hidden, step, section }) {
   const notes = [
     (scale > 1 || clear) && `${width} × ${height}`,
     clear && 'transparent',
     step && `step ${step[0]} of ${step[1]}`,
+    section && 'section plane on',
     xray && 'X-ray on',
     hidden && `${hidden} ${hidden === 1 ? 'piece' : 'pieces'} hidden`,
   ].filter(Boolean);

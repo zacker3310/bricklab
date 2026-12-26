@@ -83,6 +83,7 @@ export function defineCommands() {
     ['view', 'View panel', '', 'camera look'],
     ['ortho', 'Toggle orthographic camera', 'O', 'perspective projection parallel flat'],
     ['xray', 'Toggle X-ray', 'X', 'see through'],
+    ['section', 'Section plane', '', 'cut slice clip inside'],
     ['light', 'Lighting', '', 'lights sun daylight evening'],
     ['turntable', 'Turntable', '', 'spin present'],
     ['cam:save', 'Save this view', '', 'camera keep'],

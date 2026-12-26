@@ -4,6 +4,7 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
+import { outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -101,7 +102,8 @@ export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // them, and `picked` are the ids of the rows that were picked there.
 export function setSel(ids, { exact = false, picked = [] } = {}) {
   const list = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids);
-  state.sel = [...list].filter((id) => !state.visOff.has(id));
+  const unseen = outOfSight(state);
+  state.sel = [...list].filter((id) => !unseen.has(id));
   state.exact = exact && state.sel.length > 0;
   state.picked = state.exact ? picked : [];
   showSelection();
@@ -119,7 +121,8 @@ export function selectFree(ids, { add = false } = {}) {
   const before = add ? state.sel : [],
     had = new Set(before),
     locked = lockedIds(model),
-    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !state.visOff.has(id)),
+    unseen = outOfSight(state),
+    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !unseen.has(id)),
     free = asked.filter((id) => !locked.has(id)),
     left = asked.length - free.length;
   // A group whose locked pieces stay behind is not whole, and must not become so with the next piece that is added.

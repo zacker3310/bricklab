@@ -26,7 +26,15 @@ const { Model } = await import('../../dist/src/model.js');
 
 // The state of a studio that has just opened, as makeState() in studio/stage.js has it, with `more` over it.
 export const state = (more = {}) => ({
-  ...{ sel: [], exact: false, picked: [], tree: { open: new Set(), at: 0 }, visOff: new Set(), measure: [] },
+  ...{
+    sel: [],
+    exact: false,
+    picked: [],
+    tree: { open: new Set(), at: 0 },
+    visOff: new Set(),
+    behind: new Set(),
+    measure: [],
+  },
   ...{ steps: null, view: { panel: false, light: 'workshop', xray: false, turntable: false }, findings: [] },
   ...{ page: 0, box: null, drag: null, snapWhy: '', model: new Model(), part: 'b24', color: '#f4c747' },
   ...{

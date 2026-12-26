@@ -8,6 +8,7 @@ import { C } from './theme.js';
 import { solid, room, clearSpot, pictureScale } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
+import { sectionBarShown } from './inside.js';
 import { historyShown } from './history.js';
 import { slotsFor } from './colours.js';
 import { nextButton } from './edit.js';
@@ -102,6 +103,7 @@ export function phone() {
     s.coach &&
     !viewPanelShown(s, true) &&
     !historyShown(s, true) &&
+    !sectionBarShown(s, true) &&
     s.tool === 'build' &&
     !s.aim &&
     !s.sheet &&

@@ -15,6 +15,7 @@ import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
+import { sectionKey } from './inside.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -188,7 +189,12 @@ export function bindKeyboard() {
       return;
     }
     // A tool that waits for a press has Esc first.
-    if (!(key === 'escape' && armed(state.sticky)) && !e.ctrlKey && !e.metaKey && historyKey(key)) {
+    if (
+      !(key === 'escape' && armed(state.sticky)) &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (historyKey(key) || sectionKey(key, e.shiftKey))
+    ) {
       e.preventDefault();
       return;
     }

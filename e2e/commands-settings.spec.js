@@ -97,6 +97,7 @@ const COMMANDS = [
   ['View panel', ''],
   ['Toggle orthographic camera', 'O'],
   ['Toggle X-ray', 'X'],
+  ['Section plane', ''],
   ['Lighting', ''],
   ['Turntable', ''],
   ['Save this view', ''],

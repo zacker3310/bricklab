@@ -53,6 +53,10 @@ test('the dialog says how large the picture is and everything about the view tha
     '1440 × 900 pixels, your view as it is now. It shows step 2 of 7. X-ray is on. 1 hidden piece is left out.',
   );
   assert.match(pictureWords({ ...plain, hidden: 3 }), /3 hidden pieces are left out\.$/);
+  assert.equal(
+    pictureWords({ ...plain, section: true }),
+    '1440 × 900 pixels, your view as it is now. The section plane is on.',
+  );
 });
 
 test('the message after it names whatever is not as usual, and nothing else', () => {
@@ -63,4 +67,5 @@ test('the message after it names whatever is not as usual, and nothing else', ()
     ': 1440 × 900, transparent, step 1 of 3, X-ray on, 2 pieces hidden',
   );
   assert.equal(pictureNotes({ ...plain, hidden: 1 }), ': 1 piece hidden');
+  assert.equal(pictureNotes({ ...plain, section: true }), ': section plane on');
 });
