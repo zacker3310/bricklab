@@ -3,7 +3,7 @@
 The running state of the best-in-class programme (slices 0 to 10). After a context reset, resume from this file and from
 git, not from memory. Updated by the integrator only.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Done
 
@@ -51,6 +51,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #42             | `9e209df`                               | cad-41: building steps in an order of your own                                                                | 0.12.37 |
 | #43             | `f8c0a20`                               | cad-35: half studs and jumper plates, file version 5                                                          | 0.12.38 |
 | #44             | `9599d73`                               | cad-36: circular and mirror patterns, file version 6                                                          | 0.12.39 |
+| #46             | `0dedd2f`                               | cad-43: a flat camera and saved views                                                                         | 0.12.40 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -60,7 +61,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (23:40 on 2026-12-25)
+## In flight (02:10 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -69,25 +70,24 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-18d** (0.12.40), branch `cad-18d-land`: pictures of builds. **Held back**: on a nearly full disk they cost the library its room and the builder edits, because Chromium keeps both databases in one store. Its author moves the images out of IndexedDB; then a new review.
+1. **cad-18d** (0.12.41), branch `cad-18d-land`, PR #45: pictures of builds, files in the private file system. Reviewed twice,
+   findings mended; its last checks are running.
+2. **cad-51** (0.12.42), branch `cad-51-land`: windows, doors, brackets, file version 7. A fresh reviewer has it (worktree
+   `review-51`).
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree               | Step                                            | Owns                  |
-| ---------------------- | ----------------------------------------------- | --------------------- |
-| `cad-18d-land`         | mending the pictures of builds after the review | saving path, pictures |
-| `cad-43-flat-camera`   | orthographic camera, saved views                | scene                 |
-| `cad-51-windows-doors` | windows, doors, brackets                        | parts, model          |
+| Worktree   | Step                                                    | Owns                      |
+| ---------- | ------------------------------------------------------- | ------------------------- |
+| `cad-52-*` | twelve more colours, finishes drawn                     | scene, colours            |
+| `cad-50-*` | the hinge prototype, stays on its branch until ruled on | its own copy of the model |
 
 ## Next
 
 The regrouped plan is `.claude/design/regroup.md`; next free number cad-59 (cad-57 is slice 10).
 
-- **The document model has one owner at a time, and its queue is the critical path:** cad-32 (all optional fields at once, landing), cad-33 (new parts, version 3), cad-34 (plate sizes, version 4), cad-35
-  (half studs), cad-36.
-- **The scene has one owner at a time too:** 18d, cad-43, cad-44, cad-33's step C, cad-52, cad-45,
-  cad-34, cad-46, cad-47, cad-48.
-- After 19: 18d (thumbnails).
+- **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
+- **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48.
 - Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
   production (`gh workflow run ci.yml ... -f address=...`).
 
@@ -109,7 +109,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-59 (cad-
   far away.
 - **To tell the owner at the end:** opening a starter or a file makes a new build while Undo still goes back; the View
   button opens a panel; printing from a phone was not verified; the history bar shows icons, not pictures; some findings
-  have no one-click fix; the Concorde's name was not checked as a trademark; 12 parts have no LDraw file; mechanisms
+  have no one-click fix; the Concorde's name was not checked as a trademark; 19 parts have no LDraw file; mechanisms
   beyond one hinge are unproven; a browser without Web Locks keeps no library; slopes give no grip.
 
 ## How this session works

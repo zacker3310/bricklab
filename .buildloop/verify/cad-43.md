@@ -66,4 +66,5 @@ No way to lose or change a piece in a build that is in order. Fixed before relea
 ## Joined
 
 The lane was built on the pictures of builds (cad-18d) and lands before them. The two differ in one place, `scene.js`: the pictures'
-own functions are left out here, and so is the test that a card looks the same with either camera, which comes back with them.
+own functions are left out here, and so is the test that a card looks the same with either camera. Both are
+back since the pictures joined (0.12.41).

@@ -357,7 +357,7 @@ async function projects(shared) {
 
 // A studio in a tab, from its first line on. `opened` settles when the start of the studio has nothing more to wait
 // for. A test lets time go by with `later`: the studio only ever waits for the library, and never where it answers.
-function tab(shared, { gravity = false, openStore = async () => shared.store } = {}) {
+function tab(shared, { gravity = false, openStore = async () => shared.store, ...hooks } = {}) {
   const model = new Model({ gravity }),
     said = [],
     status = [],
@@ -373,6 +373,7 @@ function tab(shared, { gravity = false, openStore = async () => shared.store } =
     now: shared.now,
     id: shared.id,
     wait: (ms) => new Promise((resolve) => waits.push({ ms, resolve })),
+    ...hooks,
   });
   const opened = keeper.open();
   const later = (ms) => {
@@ -4609,4 +4610,92 @@ test('coming back to a tab: an edit made while the library is read is not replac
   });
   assert.equal(await one.keeper.lookAgain(), null);
   assert.deepEqual(one.doc(), mine);
+});
+
+// --- A build that is left is told of ---
+
+test('whoever takes pictures hears of a build before it leaves the plate, and nothing that goes wrong there matters', async () => {
+  const shared = browser(),
+    left = [];
+  const leaves = () => {
+    left.push([studio.keeper.project, studio.model.bricks.length]);
+    throw new Error('No picture.');
+  };
+  const studio = await visit(shared, { leaves });
+  edit(studio);
+  await studio.keeper.flush();
+  const house = studio.keeper.project;
+  await studio.keeper.openNew(build('Tower', 3));
+  assert.deepEqual(left.splice(0), [[house, 1]]);
+  const tower = studio.keeper.project;
+  await studio.keeper.openProject(house);
+  assert.deepEqual(left.splice(0), [[tower, 3]]);
+  assert.equal(await studio.keeper.remove(house), true);
+  assert.deepEqual(left.splice(0), [[house, 1]]);
+  assert.equal(studio.model.bricks.length, 0);
+  const version = (await studio.keeper.openProject(tower)) && (await studio.keeper.saveVersion('One'));
+  left.length = 0;
+  edit(studio);
+  await studio.keeper.restoreVersion(version.id);
+  assert.deepEqual(left, [], 'a version is a state of the same build');
+});
+
+// --- A save that pictures were in the way of ---
+
+// A library that refuses while `full`, and a studio that is told of it as persist.js does: once a visit something is
+// thrown away meanwhile, and then the save is asked for again.
+async function crowdedOut(shared, makesRoom) {
+  const real = shared.store,
+    disk = { full: false, tried: 0 };
+  let thrown = false;
+  shared.store = {
+    ...real,
+    batch: async (ops) => {
+      if (!disk.full) return real.batch(ops);
+      disk.tried++;
+      if (!thrown) {
+        thrown = true;
+        if (makesRoom) disk.full = false;
+        studio.keeper.again();
+      }
+      throw FULL_DISK;
+    },
+  };
+  const studio = await visit(shared);
+  edit(studio);
+  await studio.keeper.flush();
+  disk.full = true;
+  return { studio, disk };
+}
+const settled = async () => {
+  for (let i = 0; i < 50; i++) await new Promise(setImmediate);
+};
+
+test('saving: once there is room the refused save is taken without another edit, and nothing counts as a failure', async () => {
+  const shared = browser(),
+    { studio } = await crowdedOut(shared, true);
+  edit(studio);
+  studio.keeper.autosave();
+  await settled();
+  assert.deepEqual((await projects(shared))[0].doc, studio.doc());
+  assert.deepEqual([studio.keeper.state, studio.keeper.failures], ['ready', 0]);
+  assert.deepEqual(studio.said, []);
+});
+
+test('saving: a library that goes on refusing is given up after as many edits as without pictures, and that is said once', async () => {
+  const { studio, disk } = await crowdedOut(browser(), false),
+    seen = [];
+  for (let i = 0; i < 4; i++) {
+    edit(studio);
+    studio.keeper.autosave();
+    await settled();
+    seen.push([studio.keeper.failures, studio.keeper.state, studio.said.length]);
+  }
+  assert.deepEqual(seen, [
+    [1, 'ready', 0],
+    [2, 'ready', 0],
+    [3, 'unavailable', 1],
+    [3, 'unavailable', 1],
+  ]);
+  assert.ok(disk.tried >= 4, 'the first save was tried twice');
 });

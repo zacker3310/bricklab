@@ -1,12 +1,17 @@
 // What the scene takes from the width of the ground a build stands on, as plain numbers. It knows no renderer and no page,
 // so it runs in Node.
 import { DEFAULT_PLATE, UNIT } from './model.js';
+import { namedView } from './view.js';
 
 // Half the height of the camera's picture at one stud's distance. The camera sees 38 degrees from top to bottom.
 export const FOV = 38;
+// How wide a build's picture is for its height.
+export const PICTURE_SHAPE = 4 / 3;
 const HALF = Math.tan((FOV * Math.PI) / 360),
   // How much of that half a build which has to be framed may fill. The rest is for the bars above and below it.
   FILLED = 0.8,
+  // The same for a build's picture, which has no bars.
+  PICTURED = 0.88,
   WIDE = 1.5;
 
 // Everything for a ground `side` studs across. It is all worked out for the default plate, and `K` times as large on a
@@ -78,4 +83,28 @@ export function framed(view, box, flat = false) {
     away = Math.max(away, out(from) / (FILLED * HALF) - (flat ? 0 : dot(from, look)));
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
+}
+// Where a build's picture is taken from: the side the studio opens with, and as far away as it takes to have the whole of
+// the box round the build in it. Without a build it is of the ground, `side` studs across. The answer is a view with `K`,
+// for spaceRig(K * DEFAULT_PLATE), so that the fog keeps off the build.
+export function pictureView(box, side) {
+  const b = box ?? { x: -side / 2, y: 0, z: -side / 2, x2: side / 2, y2: 0, z2: side / 2 },
+    home = namedView('iso'),
+    target = [(b.x + b.x2) / 2, ((b.y + b.y2) / 2) * UNIT, (b.z + b.z2) / 2],
+    look = unit(sub(home.target, home.position)),
+    across = unit(cross(look, [0, 1, 0])),
+    up = cross(across, look);
+  let away = spaceRig(side).nearest;
+  for (const x of [b.x, b.x2])
+    for (const y of [b.y, b.y2])
+      for (const z of [b.z, b.z2]) {
+        const from = sub([x, y * UNIT, z], target),
+          out = Math.max(Math.abs(dot(from, up)), Math.abs(dot(from, across)) / PICTURE_SHAPE);
+        away = Math.max(away, out / (PICTURED * HALF) - dot(from, look));
+      }
+  return {
+    position: target.map((v, i) => v - look[i] * away),
+    target,
+    K: Math.max(1, away / Math.hypot(...sub(home.position, home.target))),
+  };
 }

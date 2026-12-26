@@ -8,7 +8,19 @@
 // measure here. Before the scene learned to send only what changed (commit fd61cd2) every drawn frame wrote every
 // part's buffers again whole, each with room for 2,000 pieces: 54 parts x 2,000 x 76 bytes = 8,208,000 bytes a frame.
 import { test, expect, project, UNIT, COLOR } from './support/studio.js';
-import { wall, still, quiet, watchUploads, takeUploads, total, screenColours, shows } from './support/render.js';
+import {
+  wall,
+  still,
+  quiet,
+  watchUploads,
+  hide,
+  markPictures,
+  holdPictures,
+  takeUploads,
+  total,
+  screenColours,
+  shows,
+} from './support/render.js';
 
 // One piece in its part's buffers: a 4 x 4 matrix and a colour, as 32-bit floats.
 const SLOT = (16 + 3) * 4;
@@ -77,6 +89,7 @@ async function outOfView(studio, seed) {
   const { page } = studio,
     middle = [15, 69 * UNIT, -15];
   await studio.open({ project: seed });
+  await holdPictures(page);
   let d = await quiet(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
 
@@ -126,6 +139,7 @@ async function dragOneStud(studio, target) {
 test('turning the camera around 2,000 pieces sends none of them again', async ({ studio, page }) => {
   await watchUploads(page);
   await studio.open({ project: wall(2000) });
+  await holdPictures(page);
   let d = await still(studio);
   expect(d.pieces).toBe(2000);
   record('loading 2,000 pieces', await takeUploads(page));
@@ -164,17 +178,28 @@ test('placing one piece on 1,999 sends that piece', async ({ studio, page }) => 
   let d = await still(studio);
   expect(d.pieces).toBe(1999);
 
+  // The build gets its first picture before anything is counted.
+  await studio.until((now) => now.pictures.stored === 1, 'the first picture');
+  await markPictures(page);
   // The top layer stops short of the near rows, so the layer under it is open there.
   await takeUploads(page);
   await studio.clickWorld(2, 45, 9);
   await studio.until((now) => now.pieces === 2000, 'the 2,000th piece');
   d = await still(studio);
-  const frames = await takeUploads(page);
+  expect(await hide(page)).toBe(1);
+  await studio.frames(3);
+  const all = await takeUploads(page),
+    frames = all.filter((frame) => !frame.picture),
+    pictures = all.filter((frame) => frame.picture);
   record('placing one piece on 1,999', frames);
 
   expect(d.pieces).toBe(2000);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeLessThan(FEW_KB);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeGreaterThanOrEqual(SLOT);
+  // When the page is hidden a picture of the build is taken, in a frame of its own that shows nothing. That drawing has another
+  // size than the screen, so the renderer makes every mesh ready anew and sends the part that changed whole, once.
+  expect(pictures.length).toBe(1);
+  expect(total(pictures, 'vertex'), 'vertex bytes for the picture').toBeLessThanOrEqual(2048 * SLOT);
 });
 
 test('one step of dragging one piece among 1,999 sends that piece', async ({ studio, page }) => {
@@ -182,6 +207,7 @@ test('one step of dragging one piece among 1,999 sends that piece', async ({ stu
   const seed = wall(1999),
     target = seed.bricks[1998];
   await studio.open({ project: seed });
+  await holdPictures(page);
   await still(studio);
   const frames = await dragOneStud(studio, target);
   record('one step of dragging one piece among 1,999', frames);
@@ -200,6 +226,7 @@ test('one step of dragging one piece of a part that has four sends that piece', 
   const seed = assortment(),
     target = seed.bricks[0];
   await studio.open({ project: seed });
+  await holdPictures(page);
   const d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
   record('loading 24 pieces of six parts', await takeUploads(page));
@@ -216,6 +243,7 @@ test('one step of dragging one piece of a part that has four sends that piece', 
 test('undoing the removal of 2,000 pieces sends each of them once', async ({ studio, page }) => {
   await watchUploads(page);
   await studio.open({ project: wall(2000) });
+  await holdPictures(page);
   await still(studio);
   await studio.click('tool:transform');
   await studio.press('Control+a');

@@ -165,6 +165,36 @@ export async function watchUploads(page) {
   });
 }
 
+// Has no picture of the build taken for My builds from here on, where a test is about what the screen alone sends or draws:
+// on a slow machine one falls between its steps, and it draws the pieces that the screen does not.
+export const holdPictures = (page) =>
+  page.evaluate(async () => {
+    (await import('./src/studio/persist.js')).pictures.off = true;
+  });
+
+// Tells the page that it is hidden, or in sight again: a browser that is driven never hides one. That is when a picture is
+// taken there and then, so nothing here waits for a pause. Answers how many were taken then.
+export const hide = (page) =>
+  page.evaluate(() => {
+    const taken = () => window.bricklabDiagnostics().pictures.taken,
+      was = taken();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+    return taken() - was;
+  });
+
+// Marks the records of the frames in which a picture of the build was taken for My builds.
+export const markPictures = (page) =>
+  page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js'),
+      { picture } = world;
+    world.picture = function () {
+      window.__uploads.now.picture = true;
+      return picture.apply(this, arguments);
+    };
+  });
+
 // The frames recorded since the last call, oldest first.
 export function takeUploads(page) {
   return page.evaluate(() => window.__uploads.frames.splice(0));

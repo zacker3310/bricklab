@@ -355,6 +355,7 @@ export class Keeper {
   #now;
   #id;
   #wait;
+  #leaves;
   #store = null;
   #library = null;
   // Whether the database was opened a second time in this visit.
@@ -402,7 +403,8 @@ export class Keeper {
   #kept = { raw: null, list: [] };
 
   // `storage` is localStorage or something like it, `openStore` gives the library's store, `say` shows a message and
-  // `status` says in the status line how the build is kept (null: as it said before).
+  // `status` says in the status line how the build is kept (null: as it said before). `leaves` is called just before
+  // another build takes the place of the one on the plate.
   constructor({
     model,
     storage,
@@ -414,6 +416,7 @@ export class Keeper {
     // A page that was not served securely has no such ids. It has no library either, so any id will do.
     id = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     wait = patiently,
+    leaves = () => {},
   }) {
     this.#model = model;
     this.#storage = storage;
@@ -424,6 +427,7 @@ export class Keeper {
     this.#now = now;
     this.#id = id;
     this.#wait = wait;
+    this.#leaves = leaves;
   }
 
   // The newest text nobody could open, or null, and how many of them are kept.
@@ -476,6 +480,16 @@ export class Keeper {
       this.#report(this.state !== 'unavailable');
     } else this.#status(null);
     this.#ask();
+  }
+
+  // What stood in the way of a save is gone, so what was refused is asked for again, once the rounds under way are over.
+  // That refusal does not count against the library: one that goes on refusing is given up after as many edits as ever.
+  again() {
+    return this.#queue.then(() => {
+      if (this.state !== 'ready' || !this.failures) return;
+      this.failures--;
+      this.autosave();
+    });
   }
 
   // Saves what is on the plate and answers whether the library has it. After five seconds without an answer it has not.
@@ -920,6 +934,12 @@ export class Keeper {
   // Puts a document on the plate as a step. Whoever else listens to the model may fail over it, and it is there then all
   // the same.
   #swap(doc, { label, build }) {
+    if (build !== this.#model.build)
+      try {
+        this.#leaves();
+      } catch (err) {
+        this.#log('Something failed over the build that is left', err);
+      }
     const { revision } = this.#model;
     try {
       this.#model.replace(doc, { label, build });
