@@ -196,6 +196,41 @@ for (const [renderer, name] of BOTH)
     expect(seen.grounds).toEqual([16, 32, 48, 64, 0].map((plate) => ({ plate, whole: fine, hidden: fine, alike: 0 })));
   });
 
+for (const [renderer, name] of BOTH)
+  test(`a picture taken in the same moment as an edit has the shadow of it, and so has the screen, on ${name}`, async ({
+    studio,
+    page,
+  }) => {
+    await studio.open({ renderer });
+    const off = await page.evaluate(async () => {
+      const { model, world } = await import('./src/studio/stage.js'),
+        canvas = document.querySelector('#world'),
+        copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d', { willReadFrequently: true }),
+        frame = () => new Promise(requestAnimationFrame),
+        screen = () => {
+          world.render(false);
+          copy.drawImage(canvas, 0, 0);
+          return copy.getImageData(0, 0, canvas.width, canvas.height).data;
+        },
+        differing = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 2), 0),
+        settle = async () => {
+          for (let i = 0; i < 6; i++) await frame();
+        };
+      model.add({ part: 'b24', x: 0, y: 0, z: 0, r: 0, color: '#ef6454' });
+      await settle();
+      // The map of this frame has been drawn when the edit comes.
+      screen();
+      model.add({ part: 'b24', x: 0, y: 3, z: 0, r: 0, color: '#ef6454' });
+      const { data: first } = await world.picture(),
+        shown = screen();
+      await settle();
+      world.recast();
+      await settle();
+      return [differing(first, (await world.picture()).data), differing(shown, screen())];
+    });
+    expect(off).toEqual([0, 0]);
+  });
+
 // --- When one is taken ---
 
 test('a picture is taken once nothing was built for a moment, and none of a build that looks as its picture does', async ({
