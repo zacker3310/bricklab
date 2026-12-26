@@ -92,11 +92,12 @@ export function modal(type) {
     s = this.s,
     touch = this.mode !== 'desktop';
   const mw = Math.min(w - 24, 620),
-    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room.
+    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room between the
+    // island and the home indicator: it stands in the middle of the screen, so the greater of the two counts twice.
     found = type === 'check' && touch ? findingCards(this, mw) : null,
     tall = found ? Math.max(576, 126 + Math.min(4, found.cards.length) * (found.height + 8)) : touch ? 576 : 560,
     mh = Math.min(
-      h - 32,
+      h - (found ? Math.max(32, 2 * this.safe.t, 2 * this.safe.b) : 32),
       type === 'help'
         ? 580
         : type === 'settings'
