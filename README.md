@@ -126,6 +126,10 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
 
+## Symmetry
+
+Press `Y` for live symmetry across X, then Z, then off, or use Symmetry in the Move tool or the palette. What you do on one side is done on the other in the same step. If a piece can't have an image, the studio says which one and why. Symmetry isn't saved with the build.
+
 ## Views
 
 Press **O**, or **Ortho** in the View panel, for a flat (orthographic) view, where everything is drawn at the same size and the front, back and sides are truly level. Save a view by name under **View**, **Views**: saved views are kept in the build, and come along in its file, copies, versions and links.
@@ -154,7 +158,7 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 ## Check, parts and steps
 
-**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date, unless you are editing the steps.
+**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date, unless you are editing the steps. Where a safe repair is known, Fix stands beside Show. It shows on the build what would move or be added, and nothing changes until you press Apply. One Undo takes it back.
 
 The order can be your own. Press **Edit** in Steps, or E, and pick pieces by click, tap or part card. **Earlier** and **Later** (`[` and `]`) move them, **Split** puts them in a new step, and steps can be joined, reordered or set back to automatic. A piece that nothing holds yet is pointed out and not refused. Every edit can be undone, and the printed pages and the LDraw export follow the same order.
 

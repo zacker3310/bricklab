@@ -212,6 +212,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   that this version cannot read is carried untouched, and only its own feature refuses to edit it.
 - **Colours.** Rows of `COLORS` may carry the file version they came with; `versionFor` writes 8 only for a build that has one of
   those. `Shelf.slots(n)` gives stable places, kept by their count under `slots` in `bricklab.catalog.v1`.
+- **Repairs and symmetry.** `repair.js` turns a finding into operations, tries them on a copy, and offers them only if the finding goes
+  and no new error comes. `symmetry.js` widens an edit to both sides and names what is left without an image. Both run without
+  the renderer. Edits that symmetry should follow go through `commit()` in `studio/commit.js`. `preview()` in `scene.js` takes a
+  list and draws up to 64 ghosts. `edit_brick_build` takes `mirror: {axis, at}`, and `check_brick_build` takes `repairs: true`.
 - **Looking inside.** `slice.js` cuts a part's mesh and closes it with real faces. Pieces cut alike share one instanced batch, named
   `part|finish|axis:way:constant` (`batchOf`). Cut shapes are shared by every finish (`cutIn`) and freed with the last batch.
   `letGo` deletes WebGL's vertex arrays with each mesh; it reaches into Three.js's `backend.vaoCache`, `backend._getVaoKey` and

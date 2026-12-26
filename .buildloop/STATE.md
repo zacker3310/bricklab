@@ -57,6 +57,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #48             | `a01651b`                               | cad-52: twelve more colours, clear and metal pieces, file version 8; shadows with X-ray on and in printed steps; a damaged picture is taken again | 0.12.43 |
 | #49             | `3baa0ee`                               | cad-49: a larger Concorde of 450 pieces on a plate of 64; wide builds whole on an upright screen                                                  | 0.12.44 |
 | #50             | `7300582`                               | cad-44: pictures at one, two and four times the size of the screen, with or without a background                                                  | 0.12.45 |
+| #51             | `9a60abc`                               | cad-45: a section plane with a closed cut, and an exploded view                                                                                   | 0.12.46 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -66,7 +67,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (12:06 on 2026-12-26)
+## In flight (13:58 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -75,7 +76,7 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-45** (0.12.46), branch `cad-45-land`: the section plane and the exploded view. Reviewed: ship. Its author mends four small findings first.
+Nothing waits to land.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 

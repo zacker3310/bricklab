@@ -3,7 +3,7 @@
 // consistent version and local edits show straight away. Each response also refreshes the offline copy. Offline, files
 // come from that copy. Installing a new version precaches the whole studio, so it opens offline from the first visit
 // after install. VERSION follows package.json and SHELL lists every file in dist/; tests/pwa.test.js checks both.
-const VERSION = '0.12.46';
+const VERSION = '0.12.47';
 const CACHE = `bricklab-${VERSION}`;
 const SHELL = [
   './',
@@ -37,6 +37,7 @@ const SHELL = [
   'src/hud/dialogs.js',
   'src/hud/edit.js',
   'src/hud/exchange.js',
+  'src/hud/fix.js',
   'src/hud/history.js',
   'src/hud/inside.js',
   'src/hud/panels.js',
@@ -47,6 +48,7 @@ const SHELL = [
   'src/hud/safe-area.js',
   'src/hud/sharing.js',
   'src/hud/steps.js',
+  'src/hud/symmetry.js',
   'src/hud/theme.js',
   'src/hud/versions.js',
   'src/hud/view.js',
@@ -68,6 +70,7 @@ const SHELL = [
   'src/pick-grid.js',
   'src/pictures-files.js',
   'src/pictures.js',
+  'src/repair.js',
   'src/scene.js',
   'src/shape.js',
   'src/share.js',
@@ -87,12 +90,14 @@ const SHELL = [
   'src/studio/catalog-actions.js',
   'src/studio/changes.js',
   'src/studio/command-list.js',
+  'src/studio/commit.js',
   'src/studio/design.js',
   'src/studio/diagnostics.js',
   'src/studio/drag.js',
   'src/studio/edit-actions.js',
   'src/studio/feedback.js',
   'src/studio/files.js',
+  'src/studio/fixes.js',
   'src/studio/history-bar.js',
   'src/studio/inside.js',
   'src/studio/interchange.js',
@@ -109,12 +114,14 @@ const SHELL = [
   'src/studio/stage.js',
   'src/studio/step-edit.js',
   'src/studio/steps-view.js',
+  'src/studio/symmetry.js',
   'src/studio/transform.js',
   'src/studio/versions.js',
   'src/studio/view-actions.js',
   'src/studio/visibility.js',
   'src/studio/webmcp.js',
   'src/studio/wheel-actions.js',
+  'src/symmetry.js',
   'src/timeline.js',
   'src/view.js',
   'src/wheel.js',
