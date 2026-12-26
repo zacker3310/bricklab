@@ -375,7 +375,7 @@ test('a long random session with every tool keeps the build its own image, or te
   test.setTimeout(60000 + STEPS * 2500);
   await studio.open({ project: PAIR });
   await mirrorOn(studio);
-  let seed = 11;
+  let seed = Number(process.env.SYMMETRY_SEED || 11);
   const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n,
     pick = (list) => list[rnd(list.length)],
     toasts = {};
