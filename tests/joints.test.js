@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
-import { HINGES, boxesOf, mate } from '../dist/src/joints.js';
+import { HINGES, boxesAt, boxesOf, mate } from '../dist/src/joints.js';
 import { heldOpen } from '../dist/src/hinge.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
@@ -984,16 +984,30 @@ test('a closed hinge whose mirror image is none is not mirrored, and the reason 
   assert.ok(n.hingeOf(['arm']));
 });
 test('the piece in the way is named by where it stands and not by its place in the list', () => {
-  const walls = [
-      at('w1', 'b11', 3, 3, -3),
-      at('w2', 't11', 3, 3, -2),
-      at('w3', 'p11', 2, 3, -2),
-      at('w4', 'p11', 3, 5, -2),
-    ],
-    said = new Set();
-  for (const list of [walls, [...walls].reverse(), [walls[2], walls[0], walls[3], walls[1]]])
-    said.add(turn(open([...GATE, ...list]), 450));
-  assert.deepEqual([...said], ['Blocked by Plate 1 × 1.'], 'the lowest, then the least x, then the least z');
+  const over = GATE.map((b) => ({ ...b, y: b.y && 6 })).concat(at('b2', 'b11', 0, 3, 0)),
+    // Each of them is in the way by itself, and they are listed as they are to be named.
+    walls = [
+      at('w1', 'b11', 3, 5, -2),
+      at('w2', 'p11', 2, 8, -2),
+      at('w3', 't11', 2, 8, -1),
+      at('w4', 'j22', 3, 8, -2),
+    ];
+  for (let k = 0; k < walls.length; k++) {
+    const name = `Blocked by ${model.fullName(part(walls[k].part))}.`,
+      left = walls.slice(k);
+    assert.equal(turn(open([...over, walls[k]]), 450), name);
+    for (const list of [left, [...left].reverse(), [...left.slice(1), left[0]]])
+      for (const all of [
+        [...over, ...list],
+        [...list, ...over],
+      ])
+        assert.equal(turn(open(all), 450), name);
+  }
+  // And of the turning side whichever piece meets it, first in the list or last.
+  const side = [{ ...ARM, assembly: 'leaf' }, at('t', 'b11', 4, 6, 0, 0, { assembly: 'leaf' })],
+    two = [at('low', 'p11', 2, 4, -2), at('high', 't11', 3, 7, -3)];
+  for (const list of [side, [...side].reverse()])
+    assert.equal(turn(open([BASE, POST, ...list, ...two], LEAF), 450), 'Blocked by Plate 1 × 1.');
   // A place that is taken is taken, whether or not the hinge needs it as well.
   const put = { part: 'b12', x: 4, y: 3, z: 0, r: 0, color: COLOR };
   for (const list of [
@@ -1093,6 +1107,32 @@ test('what may be put down beside a turned arm is what the file may be opened wi
     }
   assert.ok(yes > 500 && no > 50);
 });
+test('no piece is overlooked for standing in cells the turned one does not come to', () => {
+  // Side stud to side stud there are 8 twentieths between two walls. Asked again of every box of both, without the cells.
+  const arm = [BASE, POST, { ...ARM, assembly: 'leaf' }, at('n', 'n11a', 4, 6, 0, 0, { assembly: 'leaf' })],
+    boxes = (b) => boxesAt(model.bounds(b)),
+    turned = arm.slice(2).flatMap(boxes);
+  let near = 0;
+  for (let angle = 25; angle < 1800; angle += 35)
+    for (let x = -5; x < 7; x++)
+      for (let z = -6; z < 3; z++)
+        for (const off of [{}, { dx: 10 }, { dz: 10 }]) {
+          const wall = at('wall', 'n11a', x, 6, z, 0, off),
+            m = new Model();
+          try {
+            m.replace(doc([...arm, wall], LEAF));
+          } catch {
+            continue;
+          }
+          const meet = turned.some((p) =>
+              boxes(wall).some((q) => p.y < q.y2 && q.y < p.y2 && meets(p, q, 20, 0, angle)),
+            ),
+            why = turn(m, angle);
+          assert.equal(why, meet ? `Blocked by ${model.fullName(part('n11a'))}.` : null, `${angle}: ${x}, ${z}`);
+          near += meet;
+        }
+  assert.ok(near > 100);
+});
 test('opening the closed version of the same build closes the hinge, and undo opens it', () => {
   const m = open(),
     shut = m.serialize();
@@ -1174,6 +1214,26 @@ test('side studs may stand out over the edge of the plate, as they may on a clos
   assert.equal(turn(m, 900), null);
   assert.equal(m.batch({ update: moved(m.bricks, { z: -1 }) }), 'The turning side would go over the edge of the plate');
 });
+test('the corner that a part has not got may be over the edge', () => {
+  // A brick with a corner cut off goes where a whole one of its size would be past the edge of the plate.
+  const at45 = (part, r, z) =>
+      turn(
+        open(
+          [BASE, POST, { ...ARM, assembly: 'leaf' }, at('c', part, 4, 6, 0, r, { assembly: 'leaf' })].map((b) => ({
+            ...b,
+            z: b.z + z,
+          })),
+          LEAF,
+        ),
+        450,
+      ),
+    found = [0, 1, 2, 3].flatMap((r) =>
+      Array.from({ length: 6 }, (_, i) => -9 - i).filter(
+        (z) => at45('cb22', r, z) === null && at45('b22', r, z) !== null,
+      ),
+    );
+  assert.ok(found.length > 0);
+});
 test('a second pair on the same line has its own say about how far the side turns', () => {
   const side = { assembly: 'leaf' },
     // Above, the arm stands a quarter round from its post, which gives it a quarter each way.
@@ -1183,4 +1243,21 @@ test('a second pair on the same line has its own say about how far the side turn
   assert.ok(hi - lo === 1800 && lo !== 0 && hi !== 0, `${lo} to ${hi}`);
   refused(m, () => turn(m, 1350), HINGE.another);
   assert.equal(turn(m, 450), null);
+});
+test('a piece that a caller puts into the list itself is seen by the next question', () => {
+  const m = open([...SIDE.slice(0, 4), at('stay', 'b11', 9, 0, 9)], { ...LEAF, angle: 900 });
+  assert.equal(m.turned.size, 2);
+  const list = m.bricks;
+  m.transaction(() => m.bricks.push(at('new', 'b11', 2, 6, 0, 0, { assembly: 'leaf' })), 'By hand');
+  assert.equal(m.bricks, list, 'the very list');
+  assert.deepEqual([...m.turned], ['arm', 'top', 'new']);
+});
+test('a pattern in a turned file whose copies fall as it opens dissolves', () => {
+  const m = open([...GATE, at('src', 'b11', 9, 3, 9), at('low', 't11', 11, 0, 9)], { angle: 900 });
+  assert.equal(m.addPattern({ sources: ['src'], count: '2', x: '2', y: '0', z: '0' }), null);
+  const back = new Model({ gravity: true });
+  back.replace(m.serialize());
+  assert.deepEqual([back.closed, back.joints.length, back.features.length], [0, 1, 0]);
+  assert.ok(!back.bricks.some((b) => b.feature));
+  assert.deepEqual([back.piece('src').y, back.bricks.at(-1).y], [0, 1]);
 });

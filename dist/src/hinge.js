@@ -152,7 +152,7 @@ export function blocked(frame, index, plate, work = { asked: 0 }) {
     even = !(angle % (2 * QUARTER)) || (!(angle % QUARTER) && !((px - pz) % STUD));
   for (const t of side) {
     const a = bounds(t);
-    if (over(whole(a)) && boxesAt(a).some((box) => !box.stud && over(box)))
+    if (over(whole(a)) && boxesAt(a).some(over))
       return { error: `The turning side would go ${plate ? 'over the edge of the plate' : 'off the table'}` };
   }
   if (plate && !even && [...side].some((t) => t.y === 0)) return { error: HINGE.studs };

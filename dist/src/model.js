@@ -973,7 +973,7 @@ export class Model {
       }
       this.prune();
       // After a settle every piece is held. That is worth remembering only if none of them can be moved in place.
-      if (!this.gravity || this.joints.length) this.resting = this.cellIndex = null;
+      if (!this.gravity) this.resting = this.cellIndex = null;
       else if (!this.rests())
         this.resting = rested || found || this.bricks.every(Object.isFrozen) ? [...this.bricks] : null;
     } catch (err) {
@@ -1025,14 +1025,13 @@ export class Model {
   // The hinge that is open: its frame, whose pieces turn, and what of the rest is held, each worked out once for a build.
   hinge() {
     const c = this.hingeCache;
-    if (c && c.revision === this.revision && c.bricks === this.bricks && c.joints === this.joints) return c;
+    if (c && c.revision === this.revision && c.bricks === this.bricks) return c;
     const { revision, bricks, joints } = this,
       frame = frameOf(bricks, this.assemblies, joints[0]);
     let cover = null;
     return (this.hingeCache = {
       revision,
       bricks,
-      joints,
       frame,
       ...sides(bricks, frame, this),
       get cover() {
