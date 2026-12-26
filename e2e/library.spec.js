@@ -553,9 +553,9 @@ test('two cards pressed one straight after the other: the last one opens, once, 
   await openShelf(studio);
   await studio.zone(`lib:open:${boat}`);
   const release = await holdLibrary(page.context());
-  await studio.click(`lib:open:${castle}`);
-  await studio.click(`lib:open:${castle}`);
-  await studio.click(`lib:open:${boat}`);
+  // All in one breath: where a frame takes a second, clicks that wait for one keep the library longer than the studio
+  // waits for it, and it says so instead of opening anything.
+  await studio.clickInTurn(`lib:open:${castle}`, `lib:open:${castle}`, `lib:open:${boat}`);
   await release();
   const { history } = await onPlate(studio, 'Boat');
   expect(history.undo).toBe(1);

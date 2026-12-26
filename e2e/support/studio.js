@@ -302,6 +302,19 @@ export class Studio {
     await Promise.all(events.map(([method, event]) => this.input.send(method, event)));
   }
 
+  // Clicks these spots one straight after the other, without waiting for a frame in between.
+  async clickInTurn(...ids) {
+    const spots = [];
+    for (const id of ids) spots.push(await this.zone(id));
+    await this.sendInput(
+      ...spots.flatMap((zone) => {
+        const at = { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 };
+        return ['mouseMoved', 'mousePressed', 'mouseReleased'].map((type) => mouseEvent(type, at, 'left'));
+      }),
+    );
+    await this.frames();
+  }
+
   // Drags the mouse between two screen points in small steps, the way a hand does.
   //
   // A drag is a press that moves at once, and the studio opens a piece's wheel when a press rests on the piece for 450 ms.
