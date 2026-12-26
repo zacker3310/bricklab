@@ -1,5 +1,5 @@
 // The Design panel: adding, changing and removing parameters, and editing a linked pattern.
-import { changeDesign, inUse } from '../params.js';
+import { changeDesign, inUse, isKind } from '../params.js';
 import { askFields, inlineInput } from '../commands.js';
 import { model, hud } from './stage.js';
 import { toast } from './feedback.js';
@@ -44,21 +44,40 @@ export function removeParameter(i) {
   const err = changeDesign(model, { parameters }, `Remove ${p.name}`);
   if (err) toast(`${p.name} can't be removed: ${err}`);
 }
+// The fields of the form for a pattern, by its kind. A pattern that goes in steps has no kind.
+const COUNT = { name: 'count', label: 'How many in total' };
+const FIELDS = {
+  circular: [
+    { ...COUNT, label: 'How many in total: 2 or 4' },
+    { name: 'cx', label: 'Centre in X (studs)' },
+    { name: 'cz', label: 'Centre in Z (studs)' },
+  ],
+  mirror: [
+    {
+      name: 'axis',
+      label: 'Mirror in',
+      options: [
+        ['x', 'X'],
+        ['z', 'Z'],
+      ],
+    },
+    { name: 'at', label: 'Plane at (studs)' },
+  ],
+};
+const STEPS = [
+  COUNT,
+  { name: 'x', label: 'Step in X (studs)' },
+  { name: 'y', label: 'Step in Y (plates)' },
+  { name: 'z', label: 'Step in Z (studs)' },
+];
+export const patternFields = (f) =>
+  (isKind(f.kind) ? FIELDS[f.kind] : STEPS).map((field) => ({ ...field, value: f[field.name] }));
 export function editPattern(i) {
   const f = model.features[i];
   if (!f) return;
-  askFields(
-    f.name,
-    [
-      { name: 'count', label: 'How many in total', value: f.count },
-      { name: 'x', label: 'Step in X (studs)', value: f.x },
-      { name: 'y', label: 'Step in Y (plates)', value: f.y },
-      { name: 'z', label: 'Step in Z (studs)', value: f.z },
-    ],
-    ({ count, x, y, z }) => {
-      if (!model.features.some((o) => o.id === f.id)) return 'That pattern is gone';
-      const features = model.features.map((o) => (o.id === f.id ? { ...o, count, x, y, z } : o));
-      return changeDesign(model, { features }, `Edit ${f.name}`, f.id);
-    },
-  );
+  askFields(f.name, patternFields(f), (values) => {
+    if (!model.features.some((o) => o.id === f.id)) return 'That pattern is gone';
+    const features = model.features.map((o) => (o.id === f.id ? { ...o, ...values } : o));
+    return changeDesign(model, { features }, `Edit ${f.name}`, f.id);
+  });
 }
