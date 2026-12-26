@@ -1,12 +1,12 @@
 // Part E of the identity test: project files, opened, saved and asked about, and refused where they are refused.
 //
-// The files are every one in tests/fixtures/ but those of FIELDS, LATER, PLATED and HALVED and the refused ones of version
-// 4, whose fields, parts, plates and halves the copies do not know, the starters, and the builds that ship in
-// dist/builds/. The sound ones
+// The files are every one in tests/fixtures/ but those of FIELDS, LATER, PLATED, HALVED and LINKED and the refused ones of
+// versions 4 and 6, whose fields, parts, plates, halves and patterns the copies do not know, the starters, and the builds
+// that ship in dist/builds/. The sound ones
 // are also broken, one thing at a time, in every way the loader has a reason for, and given fields that no studio of
 // today knows. A version 3 file is not among the inputs: today it is refused, and slice 3 is what will open it.
 import { readFileSync, readdirSync } from 'node:fs';
-import { FIELDS, HALVED, LATER, PLATED, REFUSED } from '../fixtures/index.js';
+import { FIELDS, HALVED, LATER, LINKED, PLATED, REFUSED } from '../fixtures/index.js';
 import { Findings, outcome, shared } from './compare.js';
 import { random } from './random.js';
 import { owned, ids, clock } from './sides.js';
@@ -21,9 +21,14 @@ const texts = (folders) =>
       .filter(
         (file) =>
           file.endsWith('.bricklab') &&
-          ![...FIELDS, ...LATER, ...PLATED, ...HALVED, ...REFUSED.filter((entry) => entry.file.includes('-v4'))].some(
-            (entry) => entry.file === file,
-          ),
+          ![
+            ...FIELDS,
+            ...LATER,
+            ...PLATED,
+            ...HALVED,
+            ...LINKED,
+            ...REFUSED.filter(({ file }) => /-v[46]/.test(file)),
+          ].some((entry) => entry.file === file),
       )
       .sort()
       .map((file) => [file, readFileSync(new URL(folder + file, import.meta.url), 'utf8')]),

@@ -15,7 +15,7 @@ import {
   HALF,
 } from '../model.js';
 import { diagnose } from '../check.js';
-import { resolve } from '../params.js';
+import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
 import { unheld } from '../step-plan.js';
@@ -57,6 +57,60 @@ function badGroups({ rename = [], regroup = [], add, update, remove, cameras, pl
   if (!lists.every((l) => l === undefined || (Array.isArray(l) && l.every((id) => typeof id === 'string'))))
     return 'Supply pieces and groups as lists of ids';
   return [...rename, ...regroup].every((o) => o && typeof o === 'object') ? null : 'Supply rename and regroup as lists';
+}
+
+// --- Patterns ---
+
+const NUMBER = { type: ['number', 'string'] },
+  KINDS = ['linear', 'circular', 'mirror'],
+  LIST = 'Supply patterns as a list of at least one pattern';
+// The list of patterns that an edit asks for, as the model takes it: { features, ids } with the id of each pattern named or
+// made, { gone } with those to dissolve, or { error }.
+function patternEdit(input) {
+  const { patterns } = input,
+    refuse = (error) => ({ error }),
+    other = Object.keys(input).filter((key) => !['patterns', 'label', 'dry_run'].includes(key));
+  if (other.length) return refuse(`Patterns take an edit of their own. Supply ${other.join(', ')} in another.`);
+  if (!Array.isArray(patterns) || !patterns.length || !patterns.every((p) => p && typeof p === 'object'))
+    return refuse(LIST);
+  const named = patterns.filter((p) => p.id !== undefined).map((p) => p.id);
+  if (new Set(named).size < named.length) return refuse('Name a pattern once');
+  if (!named.every((id) => model.features.some((f) => f.id === id))) return refuse('That pattern is gone');
+  if (patterns.some((p) => p.dissolve !== undefined)) {
+    if (!patterns.every((p) => p.dissolve === true && p.id !== undefined && Object.keys(p).length === 2))
+      return refuse('Dissolving patterns is an edit of its own: a list of {id, dissolve: true}');
+    return { gone: named };
+  }
+  let features = model.features;
+  const ids = [];
+  for (const p of patterns) {
+    const old = features.find((f) => f.id === p.id && p.id !== undefined),
+      kind = old ? old.kind : p.kind === 'linear' ? undefined : p.kind;
+    if (p.kind !== undefined && !KINDS.includes(p.kind)) return refuse('Supply kind as linear, circular or mirror');
+    if (old && p.kind !== undefined && (p.kind === 'linear' ? isKind(kind) : p.kind !== kind))
+      return refuse('A pattern keeps its kind');
+    const texts = patternTexts({ kind }),
+      own = kind === 'mirror' ? ['axis', ...texts] : texts,
+      wrong = foreign([p], [...(old ? ['id', 'kind'] : ['kind', 'name', 'sources']), ...own]);
+    if (wrong) return refuse(wrong);
+    for (const key of texts)
+      if (!(old && p[key] === undefined) && typeof p[key] !== 'string' && !Number.isFinite(p[key]))
+        return refuse(`Supply ${key} as a number or an expression`);
+    if (old) {
+      const patch = Object.fromEntries(own.filter((key) => p[key] !== undefined).map((key) => [key, String(p[key])]));
+      features = features.map((f) => (f === old ? { ...f, ...patch } : f));
+      ids.push(old.id);
+      continue;
+    }
+    if (!Array.isArray(p.sources) || !p.sources.length || !p.sources.every((id) => typeof id === 'string'))
+      return refuse('Supply sources as a list of the ids of pieces');
+    if (p.name !== undefined && (typeof p.name !== 'string' || !p.name.trim())) return refuse('A pattern needs a name');
+    const { feature, error } = model.draftPattern({ ...p, kind, name: p.name ?? `Pattern ${features.length + 1}` });
+    if (error) return refuse(error);
+    features = [...features, feature];
+    ids.push(feature.id);
+  }
+  return { features, ids };
 }
 
 // --- Finishes, locks, saved views and steps ---
@@ -533,7 +587,8 @@ export function registerTools() {
       description:
         'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, and dx and dz: 10 for half a stud further along x or z, where a piece cannot stand on a build plate, and 0 to take that back. So one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
-        'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
+        'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
+        'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -607,6 +662,30 @@ export function registerTools() {
               additionalProperties: false,
             },
           },
+          patterns: {
+            type: 'array',
+            minItems: 1,
+            maxItems: LIMIT,
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                dissolve: { type: 'boolean' },
+                kind: { type: 'string', enum: KINDS },
+                name: { type: 'string', maxLength: 60 },
+                sources: { type: 'array', minItems: 1, maxItems: LIMIT, items: { type: 'string' } },
+                count: NUMBER,
+                x: NUMBER,
+                y: NUMBER,
+                z: NUMBER,
+                cx: NUMBER,
+                cz: NUMBER,
+                axis: { type: 'string', enum: ['x', 'z'] },
+                at: NUMBER,
+              },
+              additionalProperties: false,
+            },
+          },
           cameras: VIEWS,
           plate: { type: 'integer', enum: PLATES },
         },
@@ -615,10 +694,29 @@ export function registerTools() {
       execute: (input) => {
         const unknown = foreign(
           [input],
-          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'plate', 'rename', 'regroup'],
+          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'plate', 'rename', 'regroup', 'patterns'],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
         if (unknown) return { ok: false, refused: unknown };
+        if (input?.patterns !== undefined) {
+          const label = String(input.label || 'Assistant edit').slice(0, 80),
+            { error, features, ids = [], gone } = patternEdit(input),
+            refuse = error || (features && changeDesign(model, { features }, label, ids, true));
+          if (input.dry_run) return { ok: !refuse, refused: refuse || null };
+          if (refuse) throw Error(refuse);
+          if (gone) model.dissolvePattern(gone, label);
+          else {
+            const err = changeDesign(model, { features }, label, ids);
+            if (err) throw Error(err);
+          }
+          hud.dirty = true;
+          // One whose copies fell is no pattern any more.
+          return {
+            ok: true,
+            pieces: model.bricks.length,
+            patterns: ids.filter((id) => model.features.some((f) => f.id === id)),
+          };
+        }
         if (input?.rename !== undefined || input?.regroup !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
             bad = badGroups(input) || arranged(model, input).error || null;

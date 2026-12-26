@@ -15,6 +15,7 @@ const SIZES = {
   s22: [2, 2, 3],
   j12: [2, 1, 1],
   j22: [2, 2, 1],
+  wr23: [2, 3, 1],
 };
 // A press within 12 px of a gizmo handle grabs the handle (dist/src/main.js). Clicks meant for a piece or for the
 // ground keep this far from every handle, so there is room to spare.

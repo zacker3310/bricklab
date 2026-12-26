@@ -95,11 +95,12 @@ export function view(camera) {
 export const form = (page) => page.locator('dialog.bl-dialog:not(.bl-palette)');
 export const formError = (page) => form(page).locator('p.bl-error');
 
-// Types into the form's named fields; a boolean ticks or clears a checkbox.
+// Types into the form's named fields. A boolean ticks or clears a checkbox, and of a list the value is chosen.
 export async function fillForm(page, values) {
   for (const [name, value] of Object.entries(values)) {
-    const input = form(page).locator(`input[name="${name}"]`);
+    const input = form(page).locator(`[name="${name}"]`);
     if (typeof value === 'boolean') await input.setChecked(value);
+    else if (await input.evaluate((field) => field.tagName === 'SELECT')) await input.selectOption(value);
     else await input.fill(value);
   }
 }
@@ -109,7 +110,7 @@ export async function formValues(page) {
   await expect(form(page)).toHaveCount(1);
   return form(page).evaluate((dialog) =>
     Object.fromEntries(
-      [...dialog.querySelectorAll('input')].map((input) => [
+      [...dialog.querySelectorAll('input, select')].map((input) => [
         input.name,
         input.type === 'checkbox' ? input.checked : input.value,
       ]),

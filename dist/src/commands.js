@@ -75,18 +75,28 @@ export function inlineInput(rect, value, commit) {
 }
 // A small form. Resolves with {name:string} or null if cancelled; `check` returns an error to show and keep it open. `done`
 // is what its yellow button says. `about` is a sentence under the title, and with no fields the form is a question.
+// A field with `options`, a list of [value, label], is a choice of these. One with `follows`, which is given what the form
+// holds, takes a new value from it when a choice changes, for as long as nobody has typed over the last.
 export function askFields(title, fields, check = () => null, done = 'Apply', about = '') {
   return new Promise((resolve) => {
     const inputs = fields.map((f) => {
         const input =
           f.type === 'checkbox'
             ? el('input', { name: f.name, type: 'checkbox', checked: !!f.value })
-            : el('input', {
-                name: f.name,
-                value: String(f.value),
-                autocomplete: 'off',
-                inputMode: f.inputMode || 'text',
-              });
+            : f.options
+              ? el(
+                  'select',
+                  { name: f.name },
+                  ...f.options.map(([value, textContent]) =>
+                    el('option', { value, textContent, selected: value === f.value }),
+                  ),
+                )
+              : el('input', {
+                  name: f.name,
+                  value: String(f.value),
+                  autocomplete: 'off',
+                  inputMode: f.inputMode || 'text',
+                });
         // A name needs more room than a number, and more than the row leaves it on a narrow phone.
         if (f.wide) Object.assign(input.style, { flex: '1', minWidth: '0', width: 'auto' });
         if (f.maxLength) input.maxLength = f.maxLength;
@@ -109,11 +119,16 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
       ),
       dialog = el('dialog', { className: 'bl-dialog' }, form);
     let result = null;
+    const read = () =>
+      Object.fromEntries(inputs.map((i) => [i.f.name, i.f.type === 'checkbox' ? i.input.checked : i.input.value]));
+    for (const { input } of inputs.filter((i) => i.f.options))
+      input.addEventListener('change', () => {
+        for (const i of inputs.filter((o) => o.f.follows && o.input.value === (o.given ?? String(o.f.value))))
+          i.given = i.input.value = String(i.f.follows(read()));
+      });
     form.querySelector('button[type=button]').addEventListener('click', () => dialog.close());
     form.addEventListener('submit', (e) => {
-      const values = Object.fromEntries(
-          inputs.map((i) => [i.f.name, i.f.type === 'checkbox' ? i.input.checked : i.input.value]),
-        ),
+      const values = read(),
         err = check(values);
       if (err) {
         e.preventDefault();
