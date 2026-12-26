@@ -357,7 +357,7 @@ async function projects(shared) {
 
 // A studio in a tab, from its first line on. `opened` settles when the start of the studio has nothing more to wait
 // for. A test lets time go by with `later`: the studio only ever waits for the library, and never where it answers.
-function tab(shared, { gravity = false, openStore = async () => shared.store } = {}) {
+function tab(shared, { gravity = false, openStore = async () => shared.store, ...hooks } = {}) {
   const model = new Model({ gravity }),
     said = [],
     status = [],
@@ -373,6 +373,7 @@ function tab(shared, { gravity = false, openStore = async () => shared.store } =
     now: shared.now,
     id: shared.id,
     wait: (ms) => new Promise((resolve) => waits.push({ ms, resolve })),
+    ...hooks,
   });
   const opened = keeper.open();
   const later = (ms) => {
@@ -4609,4 +4610,155 @@ test('coming back to a tab: an edit made while the library is read is not replac
   });
   assert.equal(await one.keeper.lookAgain(), null);
   assert.deepEqual(one.doc(), mine);
+});
+
+// --- Pictures give way, and a build that is left is told of ---
+
+// A store that has no room for a project until `room` is given, and what every save tried to write.
+function crowded(store = memoryStore()) {
+  const disk = { full: false, tried: [] };
+  return {
+    disk,
+    store: {
+      ...store,
+      batch: async (ops) => {
+        if (ops.some((op) => op.put === 'projects')) {
+          disk.tried.push(ops.find((op) => op.put === 'projects').value.pieces);
+          if (disk.full) throw FULL_DISK;
+        }
+        return store.batch(ops);
+      },
+    },
+  };
+}
+
+test('saving: where the device has no room the pictures go, and the very same save is tried once more', async () => {
+  const { disk, store } = crowded(),
+    shared = browser({ store });
+  let asked = 0;
+  const freeRoom = async () => {
+    asked++;
+    disk.full = false;
+    return true;
+  };
+  const studio = await visit(shared, { freeRoom });
+  edit(studio);
+  assert.equal(await studio.keeper.flush(), true);
+  assert.equal(asked, 0, 'nobody is asked while there is room');
+  disk.full = true;
+  disk.tried.length = 0;
+  edit(studio);
+  assert.equal(await studio.keeper.flush(), true);
+  assert.equal(asked, 1);
+  assert.deepEqual(disk.tried, [2, 2]);
+  assert.deepEqual((await projects(shared))[0].doc, studio.doc());
+  assert.equal(studio.keeper.failures, 0);
+  assert.deepEqual(studio.said, []);
+});
+
+test('saving: where no picture is left to throw away, or that fails, the save fails as it always did', async () => {
+  for (const freeRoom of [
+    async () => false,
+    async () => {
+      throw new Error('No pictures.');
+    },
+    undefined,
+  ]) {
+    const { disk, store } = crowded(),
+      shared = browser({ store }),
+      studio = await visit(shared, { freeRoom });
+    edit(studio);
+    await studio.keeper.flush();
+    disk.full = true;
+    disk.tried.length = 0;
+    edit(studio);
+    assert.equal(await studio.keeper.flush(), false);
+    assert.deepEqual(disk.tried, [2], 'it is tried once');
+    assert.equal(studio.keeper.failures, 1);
+    assert.equal((await projects(shared))[0].pieces, 1);
+    assert.equal(mirror(shared).bricks.length, 2, 'the device has it all the same');
+  }
+});
+
+test('saving: another failure than a full device costs no picture', async () => {
+  const { disk, store } = crowded(),
+    broken = { ...store, batch: (ops) => (disk.broken ? Promise.reject(new Error('Broken.')) : store.batch(ops)) },
+    shared = browser({ store: broken });
+  let asked = 0;
+  const studio = await visit(shared, { freeRoom: async () => ++asked > 0 });
+  disk.broken = true;
+  edit(studio);
+  assert.equal(await studio.keeper.flush(), false);
+  assert.equal(asked, 0);
+});
+
+// The pictures take their time to go. What is built meanwhile here, and what another tab wants to save meanwhile, comes
+// after the save that waits, so that one cannot write an older state over a newer one.
+test('saving: nothing newer can be saved before the save that waits for room, by this tab or by another', async () => {
+  const { disk, store } = crowded(),
+    shared = browser({ store });
+  let go, waiting;
+  const asked = new Promise((resolve) => (waiting = resolve));
+  const freeRoom = () =>
+    new Promise((resolve) => {
+      go = () => {
+        disk.full = false;
+        resolve(true);
+      };
+      waiting();
+    });
+  const studio = await visit(shared, { freeRoom });
+  edit(studio);
+  await studio.keeper.flush();
+  const { id } = (await projects(shared))[0];
+  disk.full = true;
+  disk.tried.length = 0;
+  edit(studio);
+  const first = studio.keeper.flush();
+  await asked;
+  // A third piece here, and another tab that saves five pieces.
+  edit(studio);
+  const second = studio.keeper.flush(),
+    other = new Library(store, { now: shared.now, id: shared.id }).save(id, build('Other', 5));
+  for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+  assert.deepEqual(disk.tried, [2], 'both wait');
+  go();
+  await Promise.all([first, second, other]);
+  assert.deepEqual(disk.tried.slice(0, 3), [2, 2, 5], 'the save that waited, and then the newer ones');
+  await studio.keeper.flush();
+  const all = await projects(shared);
+  assert.deepEqual(all.find((project) => project.id === id).doc, studio.doc(), 'the newest of this tab is on top');
+  const kept = await Promise.all(
+    (await shared.library.versions(id)).map((version) => shared.library.version(version.id)),
+  );
+  assert.ok(
+    kept.some(({ doc }) => doc.bricks.length === 5),
+    'and what the other tab had is in Versions',
+  );
+});
+
+test('whoever takes pictures hears of a build before it leaves the plate, and nothing that goes wrong there matters', async () => {
+  const shared = browser(),
+    left = [];
+  const leaves = () => {
+    left.push([studio.keeper.project, studio.model.bricks.length]);
+    throw new Error('No picture.');
+  };
+  const studio = await visit(shared, { leaves });
+  edit(studio);
+  await studio.keeper.flush();
+  const house = studio.keeper.project;
+  await studio.keeper.openNew(build('Tower', 3));
+  assert.deepEqual(left.splice(0), [[house, 1]]);
+  const tower = studio.keeper.project;
+  await studio.keeper.openProject(house);
+  assert.deepEqual(left.splice(0), [[tower, 3]]);
+  assert.equal(await studio.keeper.remove(house), true);
+  assert.deepEqual(left.splice(0), [[house, 1]]);
+  assert.equal(studio.model.bricks.length, 0);
+  const version = (await studio.keeper.openProject(tower)) && (await studio.keeper.saveVersion('One'));
+  left.length = 0;
+  edit(studio);
+  await studio.keeper.restoreVersion(version.id);
+  assert.deepEqual(left, [], 'a version is a state of the same build');
 });
