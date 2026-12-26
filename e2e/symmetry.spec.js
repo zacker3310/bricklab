@@ -253,6 +253,8 @@ test('nudged past the mirror spot of another piece, a piece goes on alone, and a
   await studio.page.keyboard.press('ArrowRight');
   let d = await studio.until((now) => xOf(now).mine === -5, 'two nudges');
   expect([xOf(d), d.history.undo, d.undoLabel]).toEqual([{ mine: -5, other: 4 }, 1, 'Move 1 piece']);
+  // What was said of the spot is true no longer.
+  expect((await textShown(studio)).join(' ')).not.toContain('They move together');
   const nudged = d.project.bricks;
   await studio.press('ControlOrMeta+z');
   await steps(studio, 0);
@@ -368,6 +370,117 @@ test('with both halves picked a turn is that of the half picked first, by key an
   expect(await said(studio)).not.toContain('Centre it on the plane');
 });
 
+test('an edit that changes nothing tells of no mirror image, and says nothing of the edit before', async ({
+  studio,
+}) => {
+  const project = structuredClone(PAIR);
+  project.bricks.push(piece('one', 'b22', 8, 0, -9, COLOR.coral));
+  await studio.open({ project });
+  await mirrorOn(studio);
+  await studio.press('v');
+  const paint = async (x, z, color) => {
+    await studio.clickWorld(x, 3, z);
+    await studio.until((d) => d.wheel, 'the wheel');
+    await forget(studio);
+    await studio.press('p');
+    await studio.click(`wheelcolor:${color}`);
+    return studio.until((d) => !d.wheel, 'the colour');
+  };
+  expect((await paint(5, 1, COLOR.coral)).history.undo).toBe(0);
+  await expect.poll(() => said(studio)).toContain('Painted Coral');
+  expect(await said(studio)).not.toContain('mirror image');
+  expect((await paint(9, -8, COLOR.azure)).history.undo).toBe(1);
+  await expect.poll(() => said(studio)).toContain('Brick 2 × 2 changed alone. It has no mirror image.');
+  expect((await paint(9, -8, COLOR.azure)).history.undo).toBe(1);
+  // The message of the edit before may still have been up when the wheel opened, so this is what the screen says now.
+  const now = async () => (await textShown(studio)).join(' ');
+  await expect.poll(now).toContain('Painted Azure');
+  expect(await now()).not.toContain('changed alone');
+});
+
+test('a ghost is judged and drawn again after an edit and after a move of the plane', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({ project: PAIR });
+  await studio.click('part:b22');
+  await mirrorOn(studio);
+  const at = await studio.screen(9, 0, -6);
+  await studio.page.mouse.move(at.x, at.y);
+  const first = (await studio.until((d) => d.ghosts.length === 2, 'both ghosts')).ghosts;
+  // The other axis, with the pointer where it was.
+  await studio.press('y');
+  let d = await studio.until((now) => now.symmetry.axis === 'z', 'the other axis');
+  expect(d.ghosts[0]).toEqual(first[0]);
+  expect([d.ghosts[1].x, d.ghosts[1].z]).toEqual([first[0].x, -first[0].z - 2]);
+  await studio.press('y');
+  await studio.press('y');
+  await studio.until((now) => now.symmetry?.axis === 'x' && now.ghosts[1]?.x === first[1].x, 'the first axis');
+  // Something comes to stand where the image would.
+  const { x, z } = first[1];
+  await call(studio, 'edit_brick_build', { add: [{ part: 'b11', color: COLOR.leaf, x, y: 0, z, r: 0 }] });
+  await studio.page.mouse.move(at.x + 1, at.y);
+  d = await studio.until((now) => /occupied/.test(now.snapWhy), 'the reason');
+  expect(d.ghosts[0]).toEqual(first[0]);
+});
+
+test('the plane stays put in a drag, stays on the plate, ends Steps, and leaves out what is not seen selected', async ({
+  studio,
+}) => {
+  const project = structuredClone(PAIR);
+  // Without the one that a small plate has no room for.
+  project.bricks.pop();
+  project.bricks.push(piece('edge', 'b11', 15, 0, 6, COLOR.leaf));
+  await studio.open({ project });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  await hold(studio, await arrowDrag(studio, 'x', 2));
+  await studio.press('y');
+  expect((await studio.diag()).symmetry).toEqual(X0);
+  await release(studio);
+  expect(xOf(await steps(studio, 1))).toMatchObject({ l: -8, r: 6 });
+  // The selection is still there, but Build does not show it.
+  await studio.press('b');
+  await studio.press('y');
+  await studio.press('y');
+  await studio.until((d) => !d.symmetry, 'symmetry to be off');
+  expect((await mirrorOn(studio)).symmetry).toEqual(X0);
+  await studio.press('y');
+  await studio.press('y');
+  await studio.press('w');
+  await studio.press('Escape');
+  await studio.clickWorld(15.5, 3, 6.5);
+  await studio.until((d) => d.sel.join() === 'edge', 'the piece at the edge to be selected');
+  expect((await mirrorOn(studio)).symmetry).toEqual({ axis: 'x', at: 15.5 });
+  await studio.click('sym:more');
+  const d = await studio.diag();
+  expect([d.symmetry.at, d.zones.find((zone) => zone.id === 'sym:more').disabled]).toEqual([16, true]);
+  // On a smaller plate the next press brings it back onto that.
+  await studio.press('Delete');
+  await studio.click('plate');
+  await studio.click('plate:16');
+  await studio.until((now) => now.plate === 16, 'the small plate');
+  await studio.press('Escape');
+  await studio.click('sym:less');
+  expect((await studio.diag()).symmetry.at).toBe(8);
+  await studio.press('y');
+  await studio.press('y');
+  await studio.click('steps:open');
+  await studio.until((now) => now.steps, 'Steps');
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Symmetry across X');
+  await studio.page.keyboard.press('Enter');
+  expect((await studio.until((now) => now.symmetry, 'symmetry')).steps).toBeNull();
+});
+
+test('a move of the plane is no edit that left pieces alone', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await mirrorOn(studio);
+  await studio.click('sym:more');
+  await studio.until((d) => d.symmetry.at === 0.5, 'the plane to move');
+  expect(await said(studio)).not.toContain('no mirror image');
+});
+
 test('what is left alone is told in words, and a locked image refuses and changes nothing', async ({ studio }) => {
   const LOCKED = structuredClone(PAIR);
   LOCKED.version = 2;
@@ -480,6 +593,14 @@ test('an image that goes behind the section plane is told, and pulls no group ap
   await studio.clickWorld(12, 0, -7);
   d = await studio.until((now) => now.pieces === 6, 'the copies');
   expect(await said(studio)).toContain('Copy placed. Its mirror image went behind the section plane');
+  // It is behind the plane already when the piece is painted, so that is no news.
+  await studio.press('v');
+  await studio.clickWorld(x('r') + 1, 3, 1);
+  await studio.until((now) => now.wheel, 'the wheel');
+  await forget(studio);
+  await studio.press('p');
+  await studio.click(`wheelcolor:${COLOR.azure}`);
+  await expect.poll(() => said(studio)).toContain('Painted Azure, and its mirror image');
 });
 
 test('what is left alone is told together with what went behind the section plane', async ({ studio }) => {

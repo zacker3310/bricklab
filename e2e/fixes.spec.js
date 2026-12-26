@@ -327,6 +327,42 @@ test('a key with Ctrl or Alt edits nothing under a fix, and an open wheel makes 
   expect(d.wheel).toBeNull();
 });
 
+test('Enter held down from the palette only shows the fix, and what it added is selected', async ({ studio }) => {
+  await studio.open({ project: ARM });
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('fix what');
+  // Down three times without letting go: the second and the third are repeats.
+  for (let i = 0; i < 3; i++) await studio.page.keyboard.down('Enter');
+  await studio.page.keyboard.up('Enter');
+  let d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.pieces, d.history.undo]).toEqual([2, 0]);
+  await studio.press('Enter');
+  d = await studio.until((now) => !now.fix, 'the fix to be made');
+  expect(d.pieces).toBe(3);
+  expect([d.tool, d.sel]).toEqual(['transform', [d.project.bricks[2].id]]);
+});
+
+test('with the Move tool a wheel and a piece in hand make way for a fix as well', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await studio.press('w');
+  const { x, y } = await studio.screen(2, 3, 1),
+    wheel = async () => {
+      await studio.page.mouse.click(x, y, { button: 'right' });
+      return studio.until((d) => d.wheel, 'the wheel');
+    };
+  await wheel();
+  await command(studio, 'fix what');
+  let d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.wheel, d.carry]).toEqual([null, null]);
+  await studio.press('Escape');
+  await wheel();
+  await studio.press('m');
+  await studio.until((now) => now.carry, 'the piece in hand');
+  await command(studio, 'fix what');
+  d = await studio.until((now) => now.fix, 'the fix');
+  expect([d.tool, d.wheel, d.carry]).toEqual(['transform', null, null]);
+});
+
 test('Apply pressed twice in a row, and Enter with it, makes one fix and one step', async ({ studio }) => {
   await studio.open({ project: FLOATING });
   await askFix(studio);
