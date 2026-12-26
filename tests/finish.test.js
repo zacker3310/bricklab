@@ -219,7 +219,7 @@ test('the parts list counts a clear piece apart from a solid one, and says so on
   assert.deepEqual(partsList(mixed), partsList([...mixed].reverse()));
   assert.equal(
     partsCsv([piece('a', 0, { finish: 'transparent' })]),
-    `part,name,colour,hex,quantity\r\nb22,Brick 2 × 2,"${NAME}, transparent",${RED},1\r\n`,
+    `part,name,colour,hex,quantity\r\nb22,Brick 2 × 2,"${NAME}, clear",${RED},1\r\n`,
   );
 });
 
