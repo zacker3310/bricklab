@@ -2,7 +2,7 @@
 // that ends up without its mirror image. All of it without a renderer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLORS, LIMIT, LIMIT_REACHED, Model, PARTS } from '../dist/src/model.js';
+import { COLORS, LIMIT, LIMIT_REACHED, Model, PARTS, fullName, part } from '../dist/src/model.js';
 import { arrayed, mirrored, moved, pivotAt, recoloured, replacedPart, rotated } from '../dist/src/cad.js';
 import { blockedSlots, tweak } from '../dist/src/wheel.js';
 import {
@@ -15,6 +15,7 @@ import {
   pairing,
   refusal,
   sourcesOf,
+  UNLIKE,
 } from '../dist/src/symmetry.js';
 import { odd } from './support/mirror.js';
 
@@ -328,6 +329,19 @@ test('pairing agrees with a look at the build that owes nothing to it, over rand
   }
 });
 
+// Which pieces a message has to be about, by a look at the build that owes nothing to the code: those without an image that
+// had one before, are new or were asked for. The message gives their number, or the name of the one there is.
+function truthful(words, m, sym, { unpaired, asked }, where) {
+  const left = odd(m.bricks, sym, { looks: false }).filter((b) => asked.has(b.id) || !unpaired.has(b.id)),
+    names = left.map((b) => fullName(part(b.part)));
+  if (!left.length) assert.ok(words === null || words === UNLIKE, `${where}: ${words}`);
+  else if (words?.startsWith(names[0]) && left.length === 1)
+    assert.match(words.slice(names[0].length), /^ (left the plane|changed alone)/, where);
+  else {
+    const [, fell, n] = /^(?:(\d+) pieces? fell\. )?(\d+) pieces? ha(?:s|ve) no mirror image now/.exec(words) ?? [];
+    assert.deepEqual([Number(n), Number(fell ?? 0)], [left.length, m.fallen], `${where}: ${words}`);
+  }
+}
 // SYMMETRY_RUNS=20 goes on for longer.
 test('through 500 random edits of every kind each piece keeps its image, or the builder is told', () => {
   const RUNS = Number(process.env.SYMMETRY_RUNS || 1),
@@ -384,6 +398,7 @@ test('through 500 random edits of every kind each piece keeps its image, or the 
         bricks = m.bricks.map((b) => ({ ...b })),
         was = pairing(m.bricks, sym),
         had = new Set(odd(bricks, sym).map((b) => b.id)),
+        unpaired = new Set(odd(bricks, sym, { looks: false }).map((b) => b.id)),
         steps = m.past.length,
         ops = kind === 'pattern' ? null : ways[kind](),
         where = `run ${run} step ${step} ${kind}`;
@@ -404,6 +419,7 @@ test('through 500 random edits of every kind each piece keeps its image, or the 
         words = leftAlone(was, m, sym, asked),
         // A piece that had its image in every way and has not any more, or a new one without.
         lost = odd(m.bricks, sym).filter((b) => !had.has(b.id));
+      truthful(words, m, sym, { unpaired, asked }, where);
       if (words) told[kind] = (told[kind] || 0) + 1;
       else {
         assert.deepEqual(lost, [], where);
