@@ -26,6 +26,8 @@ Browser tests: `e2e/ghosts.spec.js` (G), `e2e/fixes.spec.js` (F), `e2e/phone-fix
 - 44 px on every phone: PF (two).
 - A drop may bring warnings, and then the bar says for how many pieces before Apply, and the tool gives it as `brings`: R "a drop that
   brings warnings ...", "over random builds ..."; F "the bar says before Apply ...". A fix for a warning brings none: R.
+- The number in the label is that of the pieces that are moved, swapped or added, copies among them, in the bar, the message, the undo
+  label and the tool: R in every repair, "the number in the label ..."; F "the bar, the message, Undo ...".
 - Cancel and Esc give back the hidden pieces, the section plane, the tool, the selection and the step that was shown: F "Cancel and Esc
   give back ...", "Cancel goes back to the step ...". Apply, an edit or another command does not. The camera stays, and an exploded view,
   a wheel or a piece in hand is not taken up again.
