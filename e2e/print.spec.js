@@ -68,20 +68,23 @@ for (const [renderer, name] of BOTH)
 for (const [renderer, name] of BOTH)
   for (const ratio of [1, 2, 3])
     test.describe(`on a screen of pixel ratio ${ratio}`, () => {
-      test.use({ deviceScaleFactor: ratio });
-      test(`the studio is exactly as it was after a picture of either size, in both cameras, on ${name}`, async ({
-        studio,
-        page,
-      }) => {
-        await studio.open({ project: KIT, renderer });
-        await skipWithout(studio, renderer);
-        await studio.click('tool:transform');
-        await studio.clickWorld(-6, 6, -1);
-        await studio.until((d) => d.sel.length === 1, 'a brick to be selected');
-        // Below the messages.
-        const seen = () => page.screenshot({ clip: { x: 0, y: 200, width: 1440, height: 700 } });
-        for (const camera of ['usual', 'flat']) {
-          for (const size of ['png:1', 'png:2']) {
+      // Small, and one camera at a time, because a machine that draws in software takes minutes over more.
+      test.use({ deviceScaleFactor: ratio, viewport: { width: 1000, height: 620 } });
+      for (const flat of [false, true])
+        test(`the studio is exactly as it was after a picture, in the ${flat ? 'flat' : 'usual'} camera, on ${name}`, async ({
+          studio,
+          page,
+        }) => {
+          await studio.open({ project: KIT, renderer });
+          await skipWithout(studio, renderer);
+          await studio.click('tool:transform');
+          await studio.clickWorld(-6, 6, -1);
+          await studio.until((d) => d.sel.length === 1, 'a brick to be selected');
+          if (flat) await studio.press('o');
+          // Below the messages.
+          const seen = () => page.screenshot({ clip: { x: 0, y: 200, width: 1000, height: 420 } });
+          // One of the size of the view is drawn without tiles, whatever the screen.
+          for (const size of ratio === 1 ? ['png:1', 'png:2'] : ['png:2']) {
             await choose(studio, [size]);
             await studio.press('Escape');
             await studio.pointerAway();
@@ -90,14 +93,12 @@ for (const [renderer, name] of BOTH)
               screen = await seen(),
               { width } = await shoot(studio, () => command(studio, 'png'));
             expect(width).toBe(before.canvas[0] * +size.slice(-1));
-            expect(await scene(page), `${camera}, ${size}`).toEqual(before);
+            expect(await scene(page), size).toEqual(before);
             await studio.pointerAway();
             await quiet(studio);
-            expect((await seen()).equals(screen), `the screen, ${camera}, ${size}`).toBe(true);
+            expect((await seen()).equals(screen), `the screen, ${size}`).toBe(true);
           }
-          await studio.press('o');
-        }
-      });
+        });
     });
 
 test('hidden pieces, X-ray and a step are in the picture only as the dialog says', async ({ studio, page }) => {

@@ -13,7 +13,7 @@ Browser tests are in `e2e/print.spec.js` (P), `e2e/print-clear.spec.js` (C) and 
 
 ## The studio afterwards
 
-- Size, pixel ratio of 1, 2 and 3, both cameras, hidden and selected pieces: P "the studio is exactly as it was ..." (six).
+- Size, pixel ratio of 1, 2 and 3, both cameras, hidden and selected pieces: P "the studio is exactly as it was after a picture, ..." (twelve).
 - A piece in hand, a drag, a copy in hand, the turntable, an edit just before: P "a piece in hand ...", "in the middle of a drag ...",
   "a copy in hand ...", "the turntable stops for it, ...", "a snapshot straight after an edit ...".
 - No tile is ever on screen: P "the screen shows the studio, and no tile of the picture, ..." (twice).
