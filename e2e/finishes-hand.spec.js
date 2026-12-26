@@ -145,3 +145,28 @@ test('Move carries a clear piece as a clear one, and a copy of it is clear', asy
     expect(d.project.bricks.map((b) => b.finish)).toEqual(Array(n).fill('transparent'));
   }
 });
+
+test('a copy that a pattern makes takes no finish of its own, and all of them take that of their source', async ({
+  studio,
+}) => {
+  const source = piece('a', -8, COLOR.coral);
+  await studio.open({ project: build([source]) });
+  await studio.press('w');
+  await clickPiece(studio, source);
+  await studio.click('xf:around');
+  await studio.page.locator('.form button[type="submit"], form button[type="submit"]').click();
+  const { project } = await studio.until((d) => d.pieces === 4, 'three copies');
+  await studio.press('Escape');
+  const copy = project.bricks.find((b) => b.id !== 'a');
+  await clickPiece(studio, copy);
+  await studio.until((d) => d.sel.length === 1 && d.sel[0] === copy.id, 'the copy alone');
+  await command(studio, 'Finish: metal');
+  const d = await studio.diag();
+  expect(d.toast).toBe('This piece comes from a pattern. Edit its source, or dissolve the pattern first.');
+  expect(d.project).toEqual(project);
+  await clickPiece(studio, source);
+  await studio.until((now) => now.sel[0] === 'a', 'the source');
+  await command(studio, 'Finish: metal');
+  await studio.until((now) => now.history.undo === 2, 'the finish');
+  expect(await finishes(studio)).toEqual(Array(4).fill('metallic'));
+});
