@@ -296,6 +296,17 @@ test('pictures give way at once: all go, and none that was on its way stays', as
   assert.equal(slow.held.size, 0);
 });
 
+test('pictures that another tab wrote after they had gone go too, as often as it takes', async () => {
+  const db = database(),
+    [mine, other] = [album(db), album(db)];
+  await mine.put('a', 'one', async () => bytes('a'));
+  assert.equal(await mine.giveWay(), true);
+  await other.put('b', 'one', async () => bytes('b'));
+  assert.equal(await mine.giveWay(), true);
+  assert.equal(db.held.size, 0);
+  assert.equal(await mine.giveWay(), false, 'and no more room is promised than there is');
+});
+
 test('a picture of what the kept one shows is not written again', async () => {
   const db = database(),
     pictures = album(db);

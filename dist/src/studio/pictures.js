@@ -81,8 +81,9 @@ export function pictureBefore(id) {
 // that was left gets no second chance of a picture until somebody opens it.
 async function saved() {
   for (let tries = 0; tries < 20; tries++) {
+    // One that refuses is not asked for the sake of a picture: it would count against it, and it is given up after a few.
+    if (keeper.state !== 'ready' || keeper.failures) return false;
     if (await keeper.flush()) return true;
-    if (keeper.state !== 'ready' || keeper.failures) break;
   }
   return false;
 }

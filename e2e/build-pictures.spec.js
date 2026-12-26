@@ -1272,6 +1272,37 @@ test('no picture is written before the library has the build, and none where it 
   expect((await kept(page))[house]).toEqual(before);
 });
 
+test('a picture asks no library that has just refused, so two refused edits count as two', async ({ studio, page }) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  // A refusal that has nothing to do with room.
+  await page.evaluate(() => {
+    const { transaction } = IDBDatabase.prototype;
+    window.e2eBroken = true;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      if (window.e2eBroken && mode === 'readwrite') throw new DOMException('Broken.', 'DataError');
+      return transaction.apply(this, arguments);
+    };
+  });
+  const seen = [];
+  for (const x of [0, -4]) {
+    await piece(page, x);
+    await studio.until((d) => d.library.failures > seen.length, 'the save to be refused');
+    await hide(page);
+    await page.waitForTimeout(PAUSE);
+    const { library } = await studio.diag();
+    seen.push([library.failures, library.state]);
+  }
+  expect(seen).toEqual([
+    [1, 'ready'],
+    [2, 'ready'],
+  ]);
+  await page.evaluate(() => (window.e2eBroken = false));
+  await piece(page, -8);
+  await inLibrary(page, house, 5);
+  expect((await studio.diag()).library.state).toBe('ready');
+});
+
 test('another tab can throw the pictures away or be writing one, and neither waits', async ({ studio, page }) => {
   const { house } = await twoBuilds(studio, page);
   await stored(studio, 1);

@@ -37,8 +37,6 @@ export class Pictures {
   #log;
   #now;
   #store = null;
-  // Whether all were thrown away.
-  #gone = false;
   // What is written, in the order it was asked for.
   #last = Promise.resolve();
   // Tells the pictures of one moment apart.
@@ -104,10 +102,10 @@ export class Pictures {
     return this.#ask((store) => store.drop(gone).then(() => gone.length), 0);
   }
   // Throws every picture away, because the device is full, and takes none after that. It goes before whatever else is under
-  // way. Whoever saves does not wait for it. Resolves to whether there is more room now: only the first call can make any.
+  // way. Whoever saves does not wait for it. Resolves to whether there is more room now.
+  // Another tab may have written one since the last time, so it is no matter how often this was asked.
   async giveWay() {
-    if (this.#gone) return false;
-    this.#gone = this.off = true;
+    this.off = true;
     return this.#ask(async (store) => {
       if (!(await store.keys()).length) return false;
       await store.clear();
