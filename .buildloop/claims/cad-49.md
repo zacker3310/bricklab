@@ -22,3 +22,9 @@ Tests are in `tests/marquee.test.js` where no file is named.
   `e2e/offline.spec.js`.
 - The one that shipped before is `tests/fixtures/concorde-v1.bricklab`, to the byte, and still opens and saves unchanged:
   `tests/fixtures.test.js` and `e2e/files.spec.js`, "concorde-v1.bricklab ...".
+- On an upright screen a build that is cut off is framed whole, in every named view, round and flat, on every plate and the table,
+  and never from nearer than before: `tests/stage.test.js`, "in an upright picture a build that is cut off is framed whole, ...",
+  "a small build at the edge of a large plate is not made smaller ...". A screen as wide as it is high or wider keeps every view
+  to the last bit: "a picture as wide as it is high or wider has the views it always had, ...".
+- So the Concorde opens whole at 390x844 and, by the home button and from above, at 320x568, clear of the top bar and the dock,
+  and at 844x390 as before: `e2e/phone-view.spec.js`, "the Concorde opens whole on an upright phone, ...".

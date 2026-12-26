@@ -36,6 +36,20 @@ The new one on the table opened in 14 ms on the phone, so the 409 ms are the stu
   Two pictures differ, as they must: `concorde-top` and `my-builds`. The last quarter of the suite ran before cad-51-land was
   merged, which changes `e2e/support/pick.js` only.
 
+## The view on an upright screen
+
+- Both new tests of `tests/stage.test.js` and the one of `e2e/phone-view.spec.js` failed before the change, the last with a corner
+  98 pixels off the left of the screen.
+- 300,000 random boxes in pictures as wide as they are high or wider, against the `framed()` before: not one number differs
+  (`cad6/lane-49/same.mjs`).
+- Looked at on both renderers at 390x844, 320x568 and 820x1180 with the Concorde, the house, the tower, a wall along the edge of the
+  64 plate and one brick (`cad6/lane-49/upright-webgl.png`, `upright-webgpu.png`). The tower and the brick are seen from where they
+  were, 60.8 studs. The Concorde is seen from 230 at 390x844.
+- `npm test`: 2,159 of 2,159. On Linux both phone projects: 422 of 424. The two that failed are of the piece wheel in
+  `e2e/phone-tools.spec.js`; they named the home view, and now name the camera before the finger came down, as does a third, and
+  one of the Move gizmo, that would have passed without looking. After that all of `phone-tools` and `phone-view` pass on this Mac.
+- On this Mac the desktop specs of views, plates, pictures, dialogs and other window sizes: 597 of 597. No picture changed.
+
 ## Not tested
 
 - A real phone or tablet, Safari and Firefox. The slowed processor says nothing about a phone's GPU.
