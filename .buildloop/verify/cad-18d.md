@@ -1,12 +1,76 @@
 # Verification
 
-- `npm test`: 2,032 pass and 1 fails, the service worker's list, which lacks the three new files under `dist/` (the integrator's).
+This part is about the mend after the second review, at 0.12.40. What was seen of the first delivery is below it, and holds where
+this part does not say otherwise.
+
+- `npm test`: 2,036 pass. `npm run check`: clean.
+- On this Mac, two at a time: `build-pictures`, `offline` (53 together), all `library` and `versions` specs (151 with `offline`), `render-cost`,
+  `shadow`, `visual` and `phone-visual`: all pass.
+- Seen to fail first on the code before the mend: the tests of a lost card, of two fingers, of a picture that failed and of a slow
+  one. The tests of the files, the full device, the library that goes first and the rare pictures came with the new store, so
+  mistakes were planted instead, 25 one at a time (`lane-18d/plant.py`), the reviewer's twelve among them. 23 were seen. One showed a line
+  that did nothing, which is gone; for the other, no picture when My builds opens, a test was written that sees it.
+
+## A device that is really full
+
+A volume of 120 MB, eight builds of about 1,200 pieces, then filled until 300,000 bytes are free, then an edit every 2.3 s
+(`lane-18d/m/s2b.mjs`, `s2c.mjs`; Chromium 161). "Without" is the same studio whose store for pictures is refused.
+
+|                                                          | with pictures, before | with pictures, now | without |
+| -------------------------------------------------------- | --------------------- | ------------------ | ------- |
+| 14 edits: the library took                               | 6, then no more       | 14                 | 14      |
+| 10 edits, then quit: the library and the next visit have | 1,213 of 1,217 pieces | 1,217              | 1,217   |
+| 10 edits, then killed: the library has                   | 1,213                 | 1,217              | 1,217   |
+| 18 new builds, each with its first picture               | not run               | 18                 | 18      |
+| 14 edits, the page hidden after each: the library took   | not run               | 13                 | 14      |
+
+- In the last but one the disk was full at the 14th picture. That write failed, all pictures went and gave 315,000 bytes back, and
+  the library did not notice.
+- The last one is the limit of it. A picture that is written anew needs about 1.5 kB more of the disk each time, for the browser's notes
+  of the files, so after 14 of them the library met the end of the disk one save earlier. The pictures went (98,000 bytes), but
+  Chromium needs more than that to open a database again that it closed over a full disk. Quit then, the next visit had the last edit from the
+  text beside the library. Killed then, it was without it.
+- Which store: files give their room back at once (159,744 bytes for ten pictures of 15 kB), and a refused write changes nothing
+  for the library. Cache Storage on the full disk refused to be written and then to be deleted, and gave nothing back; older service
+  workers would also delete any cache named `bricklab-...`. IndexedDB is what the review found at fault.
+- A browser killed in the middle of a write leaves `<id>.crswap`. The next sweep takes it, and the picture before is gone or whole.
+
+The browser's own quota, set to 420,000 bytes through the debugging protocol, at an edit every 14 s near its end (`s1d.mjs`): without
+pictures 13 saves; with pictures 11, the refused one among them, which was asked for again once the pictures had gone; with
+pictures that do not go 9. At an edit every 1.5 s Chromium lets the use run far over the quota before it refuses, and then the room of
+eight pictures is not enough (`s1c.mjs`: 19, 14 and 14, run before the refused save was asked for again).
+
+Slow files (`s11.mjs`, each delete takes 1.5 s): a refused save held the library for 1 ms after its refusal. The review had
+measured 2.0 s.
+
+## How often
+
+Taken when a build is left, saved by hand (a version or a download) or put back to a version, when the page is hidden and when My
+builds opens. After a pause of 1.5 s only for a build that has none or an old one from before, and then at most every five
+minutes. One that shows what the kept one shows is not written.
+
+## Looked at
+
+The page of a build at 1440x900, 844x390 and 320x568: the picture fills its place. Dark tones are lifted (`** 0.75`): an ink build on the
+bare table stands against it at 1.48 to 1, still not strong; a lift that would do more washes out the other colours.
+
+## Known and left
+
+- With pieces hidden, a picture goes through `sync()` twice and leaves the instances of a part in another order in their buffer.
+  Nothing on screen changes; the parts concerned are sent once more. To mend it the scene would have to draw hidden pieces
+  without a sync, which is more than this is worth while cad-43 changes the same file.
+- Safari before 26 has these files but does not let a page write them, so it shows bricks. Firefox (111 on) and Safari 26 have all
+  that is used, by MDN's tables. Neither was run: this machine has no browsers for the installed Playwright but Chromium.
+
+# The first delivery
+
+- `npm test` then: 2,032 pass and 1 fails, the service worker's list, which lacks the three new files under `dist/` (the integrator's).
 - `npm run check`: clean.
 - Seen to fail first: the view, the album and the keeper (`tests/picture-view.test.js`, `tests/pictures.test.js`, three of the five
   new tests in `tests/keep.test.js`; the other two hold what was so before). The browser tests were written after the code, so 22
   mistakes were planted one at a time (`lane-18d/plant.py`). 21 were seen at once. One, a picture without a frame of its own, was
   seen by no test until "a picture taken in the same moment as an edit ..." was written for it.
-- A reviewer who had not seen the work read the diff. Nothing wrong was found in the save that is tried again. Mended, each with a
+- A reviewer who had not seen the work read the diff. (The save that was tried again inside the library's turn is gone since.) Mended, each with a
   test but the last: a copy got a picture that did not show it; on WebGL the picture of a hidden page was not read before
   the page was in sight again; a copy's card stayed on the brick; a connection closed by the browser could hold up the pictures of
   a visit; undo could leave a build with a picture of an edit that was undone; a late answer about the stored picture could
@@ -33,9 +97,10 @@
 `e2e/render-cost.spec.js` counts what an edit sends to the graphics card. A picture taken after it, in a frame of its own, sends the
 buffer of the part that changed whole, once: its drawing has another size than the screen, so the renderer makes each mesh ready
 anew. "placing one piece on 1,999 sends that piece" keeps its limits for every frame but the picture's, and holds that one to a
-single buffer (131,072 bytes there). The other tests hold pictures off. No limit was changed.
+single buffer (131,072 bytes there). The other tests hold pictures off. No limit was changed. Since the mend the test
+hides the page to have that picture taken.
 
-## Looked at
+## What was looked at then
 
 1440x900, 390x844, 844x390, 320x568 and 820x1180, all but the first with touch, on WebGL 2: the grid and the page of one build.
 On WebGPU at 1440x900 and WebGL 2 at 390x844, a grid with the Concorde, 2,000 pieces, 3,990 on the table, an empty plate of 64 and
@@ -68,7 +133,6 @@ These are what the processor does. With the graphics card waited for, at 3,990 p
 
 ## Not tested
 
-- That none is taken on the turntable: it is in the code beside Steps and X-ray, and has no test of its own.
 - A page that is really hidden, or closed: a driven browser hides none, so the tests tell the page that it is and stop its frames. A
   page that is closed at once may not get its picture stored; it is then taken the next time the build is on the plate.
-- Safari, Firefox and a real phone. A device that is really full: the tests have the browser refuse.
+- Safari, Firefox and a real phone.
