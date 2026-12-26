@@ -103,12 +103,16 @@ export class Pictures {
     if (!gone.length) return 0;
     return this.#ask((store) => store.drop(gone).then(() => gone.length), 0);
   }
-  // Throws every picture away, because the device is full, and takes none after that. Whoever saves does not wait for it:
-  // the room is there for the next save. It goes before whatever else is under way.
-  giveWay() {
-    if (this.#gone) return;
+  // Throws every picture away, because the device is full, and takes none after that. It goes before whatever else is under
+  // way. Whoever saves does not wait for it. Resolves to whether there is more room now: only the first call can make any.
+  async giveWay() {
+    if (this.#gone) return false;
     this.#gone = this.off = true;
-    this.#ask((store) => store.clear());
+    return this.#ask(async (store) => {
+      if (!(await store.keys()).length) return false;
+      await store.clear();
+      return true;
+    }, false);
   }
 
   async #keep({ id, look, jpeg }) {

@@ -262,13 +262,15 @@ test('pictures give way at once: all go, and none that was on its way stays', as
   let ready;
   const made = pictures.put('b', 'one', () => new Promise((resolve) => (ready = () => resolve(bytes('b')))));
   await new Promise(setImmediate);
-  assert.equal(pictures.giveWay(), undefined, 'there is nothing to wait for');
+  const gone = pictures.giveWay();
   assert.equal(pictures.off, true);
-  await new Promise(setImmediate);
+  assert.equal(await gone, true);
   assert.equal(db.held.size, 0, 'also while another picture is being made');
   ready();
   assert.equal(await made, false);
   assert.equal(db.held.size, 0);
+  assert.equal(await pictures.giveWay(), false, 'there is no second time');
+  assert.equal(await album(database()).giveWay(), false, 'without a picture there is no more room than before');
 
   // One that is being written in that moment.
   const slow = database(),

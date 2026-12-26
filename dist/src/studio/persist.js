@@ -20,13 +20,13 @@ export let keeper;
 const log = (what, err) => console.warn('[Bricklab] ' + what, err);
 // The pictures on the cards of My builds. What takes and shows them is in pictures.js.
 export const pictures = new Pictures({ openStore: openPictures, log });
-// The library's store. A save that finds the device full fails as it does without pictures, and has them go meanwhile, so
-// that there is room for the next one.
+// The library's store. A save that finds the device full fails as it does without pictures and gives the library free, and
+// the pictures go meanwhile. Once they have, what is not saved is asked for again, in a turn of its own.
 const makingRoom = (store) => ({
   ...store,
   batch: (ops) =>
     store.batch(ops).catch((err) => {
-      if (isFull(err)) pictures.giveWay();
+      if (isFull(err)) pictures.giveWay().then((room) => room && keeper.autosave());
       throw err;
     }),
 });
