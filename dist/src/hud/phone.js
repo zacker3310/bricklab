@@ -5,7 +5,7 @@ import { COLORS, groundName, part, fullName } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
-import { solid, room, clearSpot, small } from './primitives.js';
+import { solid, room, clearSpot, pictureScale } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { historyShown } from './history.js';

@@ -5,7 +5,7 @@ import { groundName, part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
-import { evenLines, small } from './primitives.js';
+import { evenLines, pictureScale } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
 import { plateDialog, plateHeight } from './plate.js';

@@ -7,7 +7,7 @@ import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { displayName } from '../shelf.js';
 import { C, plural } from './theme.js';
-import { clip, evenLines, small } from './primitives.js';
+import { clip, evenLines, pictureScale } from './primitives.js';
 
 const PANEL = '#172330',
   SHEET = '#16212d';
