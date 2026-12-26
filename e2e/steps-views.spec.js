@@ -1,0 +1,176 @@
+// A view that is kept for a step: kept and let go in the editor, gone to when the step comes, and left again for where the
+// builder had the camera.
+import { expect } from './support/studio.js';
+import { test, printedPages, textSeen } from './support/panels.js';
+import { call, listenForTools } from './support/tools.js';
+import { run, stair } from './support/steps.js';
+
+const [LEFT, RIGHT, MIDDLE, CAP] = ['base-left', 'base-right', 'middle', 'cap'];
+const PLAIN = [{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE] }, { ids: [CAP] }];
+const AT = { position: [-20, 14, 30], target: [0, 1, 0] };
+const steps = async (studio) => (await studio.diag()).project.instructions?.steps ?? null;
+const camera = async (studio) => (await studio.settled()).camera;
+const near = (a, b, by = 0.002) =>
+  a.projection === b.projection &&
+  Math.hypot(...a.position.map((v, i) => v - b.position[i]), ...a.target.map((v, i) => v - b.target[i])) < by;
+const kept = (view) => ({ projection: 'perspective', ...view });
+const orbit = (studio, by = 160) => studio.drag({ x: 1100, y: 200 }, { x: 1100 - by, y: 230 });
+async function play(studio, project, { edit = false, ...options } = {}) {
+  await studio.open({ project, ...options });
+  await studio.click('steps:open');
+  await studio.until((d) => d.steps, 'Steps to open');
+  if (edit) await studio.click('steps:edit');
+}
+
+test('a view is kept for a step, gone to when the step comes, and left again for the builder’s own', async ({
+  studio,
+}) => {
+  await play(studio, stair(), { edit: true });
+  await orbit(studio);
+  const here = await camera(studio);
+  await studio.click('steps:view');
+  let d = await studio.settled();
+  expect(near(d.camera, here)).toBe(true);
+  expect(near(kept(d.project.instructions.steps[0].camera), here)).toBe(true);
+  expect(d.project.instructions.steps.slice(1)).toEqual(PLAIN.slice(1));
+  expect([d.history.undo, d.undoLabel, d.stepsView.kept]).toEqual([1, 'Keep view for step 1', true]);
+  expect((await textSeen(studio)).join(' ')).toContain('View kept for step 1');
+
+  // The next step has none, and the camera is the builder's.
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), here)).toBe(true);
+  await orbit(studio, -300);
+  const mine = await camera(studio);
+  await studio.press('ArrowLeft');
+  // At once, and without a glide after it.
+  expect(near((await studio.diag()).camera, here)).toBe(true);
+  expect(near(await camera(studio), here)).toBe(true);
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), mine)).toBe(true);
+  // Turning away from it on its step, coming back to it, and leaving from it.
+  await studio.press('ArrowLeft');
+  await orbit(studio, 90);
+  d = await studio.settled();
+  expect([near(d.camera, here), d.stepsView.kept]).toEqual([false, false]);
+  await studio.press('ArrowRight');
+  await studio.press('ArrowLeft');
+  expect(near(await camera(studio), here)).toBe(true);
+  await studio.press('Escape');
+  await studio.press('Escape');
+  expect((await studio.diag()).steps).toBeNull();
+  expect(near(await camera(studio), mine)).toBe(true);
+});
+
+test('the same button lets a view go, and keeps another once the camera was moved', async ({ studio }) => {
+  await play(studio, stair([{ ...PLAIN[0], camera: AT }, ...PLAIN.slice(1)]), { edit: true });
+  expect(near(await camera(studio), kept(AT))).toBe(true);
+  await orbit(studio);
+  const other = await camera(studio);
+  await run(studio, "Keep or free this step's view");
+  expect(near(kept((await steps(studio))[0].camera), other)).toBe(true);
+  expect(near(await camera(studio), other)).toBe(true);
+  await studio.click('steps:view');
+  expect(await steps(studio)).toEqual(PLAIN);
+  const d = await studio.settled();
+  expect([d.undoLabel, d.stepsView.kept, near(d.camera, other)]).toEqual(['Free view of step 1', false, true]);
+  expect((await textSeen(studio)).join(' ')).toContain('Step 1 follows your view again');
+  // Undo puts it back, and the camera with it. One more, and the first is there again.
+  await studio.press('ControlOrMeta+Z');
+  expect(near(await camera(studio), other)).toBe(true);
+  await studio.press('ControlOrMeta+Z');
+  expect(near(await camera(studio), kept(AT))).toBe(true);
+});
+
+test('two steps in a row with one view each show it, also after the camera was turned between them', async ({
+  studio,
+}) => {
+  await play(studio, stair([{ ...PLAIN[0], camera: AT }, { ...PLAIN[1], camera: AT }, PLAIN[2]]));
+  await orbit(studio);
+  expect(near(await camera(studio), kept(AT))).toBe(false);
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), kept(AT))).toBe(true);
+  // An edit on the step does not take the camera out of the builder's hand.
+  await studio.click('steps:edit');
+  await orbit(studio);
+  const turned = await camera(studio);
+  await studio.press('[');
+  expect((await studio.diag()).history.undo).toBe(1);
+  expect(near(await camera(studio), turned)).toBe(true);
+});
+
+for (const renderer of ['webgl', 'webgpu'])
+  test(`a flat view is kept as one, and the builder's own camera is as it was after it (${renderer})`, async ({
+    studio,
+  }) => {
+    await play(studio, stair([PLAIN[0], { ...PLAIN[1], camera: { ...AT, projection: 'orthographic' } }, PLAIN[2]]), {
+      renderer,
+    });
+    const before = await camera(studio);
+    await studio.press('ArrowRight');
+    let d = await studio.settled();
+    expect(d.camera.projection).toBe('orthographic');
+    expect(d.view.ortho).toBe(true);
+    expect(near(d.camera, { ...AT, projection: 'orthographic' })).toBe(true);
+    await studio.press('ArrowRight');
+    d = await studio.settled();
+    expect([near(d.camera, before), d.view.ortho]).toEqual([true, false]);
+  });
+
+test('a kept view of a sub-build goes before the one that would show all of it', async ({ studio }) => {
+  await play(
+    studio,
+    stair([PLAIN[0], { ...PLAIN[1], sub: 'a' }, { ...PLAIN[2], sub: 'a', camera: AT }, { attach: 'a', name: 'Post' }]),
+    { edit: true },
+  );
+  const before = await camera(studio);
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), before)).toBe(false);
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), kept(AT))).toBe(true);
+  // Let go, the camera stays, and the join has the builder's.
+  await studio.click('steps:view');
+  expect(near(await camera(studio), kept(AT))).toBe(true);
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), before)).toBe(true);
+});
+
+test('a step with a view of its own is printed from there, and the camera stays', async ({ studio }) => {
+  await studio.page.addInitScript(() => (window.print = () => {}));
+  const flat = { position: [9, 1, 40], target: [9, 1, 0], projection: 'orthographic' };
+  await play(studio, stair([PLAIN[0], { ...PLAIN[1], camera: flat }, PLAIN[2]]));
+  const before = await camera(studio);
+  await studio.press('ArrowRight');
+  // Its front, straight on and well to the left. From the builder's own side it is somewhere else.
+  const spot = await studio.screen(-1, 4.5, 1),
+    there = await camera(studio);
+  await studio.click('steps:print');
+  const pages = await printedPages(studio.page, [spot]);
+  const yellow = ([r, g, b]) => r > 120 && g > 90 && b < 110 && r > b + 60;
+  expect(there.projection).toBe('orthographic');
+  expect(yellow(pages[2].pictures[0].colours[0])).toBe(true);
+  expect(yellow(pages[3].pictures[0].colours[0])).toBe(false);
+  expect(near(await camera(studio), there)).toBe(true);
+  await studio.press('ArrowLeft');
+  expect(near(await camera(studio), before)).toBe(true);
+  expect((await studio.diag()).history.undo).toBe(0);
+});
+
+test('an assistant keeps the view it gives or the one on screen, and lets it go', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({ project: stair() });
+  const ask = (input) => call(studio, 'edit_brick_steps', { op: 'view', ...input }),
+    flat = { ...AT, projection: 'orthographic' };
+  expect(await ask({ step: 1, camera: flat, dry_run: true })).toMatchObject({ ok: true, step: 1 });
+  expect((await studio.diag()).project).toEqual(stair());
+  expect(await ask({ step: 1, camera: flat })).toMatchObject({ ok: true });
+  expect((await call(studio, 'list_brick_steps', {})).steps[0].camera).toEqual(flat);
+  const here = await camera(studio);
+  expect(await ask({ step: 2 })).toMatchObject({ ok: true });
+  expect(near(kept((await steps(studio))[1].camera), here)).toBe(true);
+  expect((await ask({ step: 2, camera: { position: [1, 2, 3] } })).threw).toBe('A view needs a position and a target');
+  expect((await ask({ step: 2, camera: { ...AT, lens: 3 } })).threw).toBeTruthy();
+  expect((await ask({ step: 2, camera: { ...AT, projection: 'fisheye' } })).threw).toBeTruthy();
+  expect((await ask({ step: 3, camera: null })).threw).toBe('This step has no view of its own');
+  for (const step of [1, 2]) expect(await ask({ step, camera: null })).toMatchObject({ ok: true });
+  expect(await steps(studio)).toEqual(PLAIN);
+});

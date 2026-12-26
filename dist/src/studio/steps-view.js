@@ -12,7 +12,8 @@ import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSectionBar, inSight, leaveExploded, shownBox } from './inside.js';
 import { boxOf } from '../cad.js';
-import { clearView } from '../space.js';
+import { frames } from '../view.js';
+import { clearView, keptView } from '../space.js';
 import { stepsEdges } from '../hud/steps.js';
 
 // How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
@@ -54,6 +55,8 @@ export function openSteps() {
     // What the camera was set for, or null while it is the builder's, and the view to go back to then: see aimCamera().
     held: null,
     free: null,
+    // Whether it is on the view that is kept for the step.
+    kept: false,
     // Where the piece is on screen that the note points at, and the box round all that is shown while there is one.
     spot: null,
     all: null,
@@ -63,6 +66,8 @@ export function openSteps() {
 export function goStep(i) {
   const st = state.steps;
   if (!st || i < 0 || i >= st.list.length) return;
+  // Another step with the same view shows it again, wherever the camera was turned meanwhile.
+  if (i !== st.i && st.held?.startsWith('view:')) st.held = 'left';
   st.i = i;
   st.page = 0;
   showStep();
@@ -73,6 +78,7 @@ function showStep() {
   aimCamera();
   Object.assign(state.steps, { spot: null, all: null });
   followNote();
+  followView();
   tell();
 }
 // Keeps the note of the step on the piece it points at, wherever the camera goes. There is no spot while that piece is out
@@ -108,10 +114,24 @@ function tell() {
   region.setAttribute('role', 'status');
   if (region.textContent !== words) region.textContent = words;
 }
-// What a step wants of the camera, as { key, view }, or null for nothing. A sub-build is built far from where it goes, so
+// What a step wants of the camera, as { key, view }, or null for nothing. The view that is kept for it goes first. A
+// sub-build is built far from where it goes, so
 // it is brought into the middle of the picture. `from` is the view that it is seen from the side of, and `edges` what is
 // covered of the picture.
-function wanted({ sub }, list, from, edges) {
+function wanted(step, list, from, edges) {
+  const { sub, camera } = step;
+  if (camera) {
+    const projection = camera.projection === 'orthographic' ? 'orthographic' : 'perspective',
+      boxes = () => frames(list, list.indexOf(step), model.bricks).flatMap((group) => group.boxes);
+    return {
+      key: `view:${JSON.stringify(camera)}`,
+      kept: { ...camera, projection },
+      view: () => ({
+        ...keptView(camera, boxes(), { flat: projection === 'orthographic', shape: world.camera.aspect }),
+        projection,
+      }),
+    };
+  }
   if (!sub) return null;
   const all = list
     .findLast((s) => s.attach === sub)
@@ -131,7 +151,7 @@ function wanted({ sub }, list, from, edges) {
 }
 // Sets the camera for the step that is showing, once for all the steps in a row that want the same, so that the builder can
 // turn it there. After them it goes back to where the builder had it.
-function aimCamera() {
+function aimCamera(again = false) {
   const st = state.steps,
     want = wanted(st.list[st.i], st.list, world.view(), stepsEdges(hud, st.edit));
   if ((want?.key ?? null) === st.held) return;
@@ -139,26 +159,47 @@ function aimCamera() {
     freeCamera();
     return;
   }
-  st.free ??= world.view();
+  const here = world.view();
+  st.free ??= here;
   st.held = want.key;
-  lookAt(want.view());
+  // Whoever has just kept a view is on it already.
+  if (again || !want.kept || !sameView(here, want.kept)) lookAt(want.view());
   st.landed = world.view();
 }
 // Sets it anew where the step still holds it and the builder has not turned it: another part of the screen is free now.
-export function aimAgain() {
+// A kept view does not go by the bars, only by the shape of the screen: `turned` says that this is another.
+export function aimAgain(turned = false) {
   const st = state.steps;
-  if (!st?.held || !sameView(world.view(), st.landed)) return;
+  if (!st?.held || !sameView(world.view(), st.landed) || (st.held.startsWith('view:') && !turned)) return;
   st.held = null;
-  aimCamera();
+  aimCamera(true);
+}
+// Whether the camera is on the view that is kept for the step.
+const onKept = ({ list, i, landed }) => !!list[i].camera && sameView(world.view(), landed);
+// Keeps the button of the editor that says so up to date.
+export function followView() {
+  const st = state.steps;
+  if (!st || st.kept === onKept(st)) return;
+  st.kept = !st.kept;
+  hud.dirty = true;
+}
+// Leaves the camera where it is when the step lets go of its view.
+export function keepCamera() {
+  const st = state.steps,
+    { sub } = st.list[st.i];
+  st.held = sub ? `sub:${sub}` : null;
+  if (!sub) st.free = null;
+  st.landed = world.view();
 }
 // A phone that is turned leaves other parts of the screen free. Called once, after the scene and the HUD follow the window.
 export function bindSteps() {
   window.addEventListener('resize', () => {
     hud.draw();
-    aimAgain();
+    aimAgain(true);
   });
 }
 const sameView = (a, b) =>
+  !!b &&
   a.projection === b.projection &&
   Math.hypot(...a.position.map((v, i) => v - b.position[i]), ...a.target.map((v, i) => v - b.target[i])) < 1e-3;
 // Goes back to the builder's own view, except that a camera that was changed from flat or to it meanwhile stays so.
@@ -207,8 +248,8 @@ const sameBuild = (pieces) =>
 // What diagnostics says of the step that is showing.
 export function stepsReport() {
   if (!state.steps) return null;
-  const { list, i, edit, pick, early, spot } = state.steps,
-    { ids, sub, attach, name, note, at, auto } = list[i],
+  const { list, i, edit, pick, early, spot, kept } = state.steps,
+    { ids, sub, attach, name, note, at, camera, auto } = list[i],
     kind = attach ? 'join' : sub ? 'sub' : 'step';
   return {
     edit,
@@ -226,6 +267,8 @@ export function stepsReport() {
     note,
     at,
     spot: spot && { x: spot.x, y: spot.y },
+    view: camera,
+    kept,
     // The box that the note is in, and the words of it that are there.
     ...(note && hud.noteTile),
   };
@@ -275,7 +318,7 @@ export function printSteps() {
     );
   });
   st.i = at;
-  if (st.held || st.list.some((s) => s.sub)) world.look(mine);
+  if (st.held || st.list.some((s) => s.sub || s.camera)) world.look(mine);
   world.flat = mine.projection === 'orthographic';
   world.section(state.view.section);
   applyHidden();

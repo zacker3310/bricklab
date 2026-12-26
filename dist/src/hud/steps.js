@@ -7,7 +7,7 @@ import { clearSpot, clip, leastSpot, room, solid } from './primitives.js';
 const BUTTON = 46;
 export const LEAST = 44;
 // How many buttons the strip has while the steps are edited.
-const STRIP = 9;
+const STRIP = 10;
 // The bar: in the middle of the screen, over the dock or beside the rail. In a narrow window it keeps off the catalog and
 // the buttons of the view.
 export function stepsBox({ mode, w, h, safe, dockY }) {
@@ -103,7 +103,7 @@ export function pickedOf({ steps, model }, entry) {
 // them, always in the same places.
 export function stepsStrip(hud, box, { pages }) {
   const { steps, model } = hud.s,
-    { edit, pick, i, list, early } = steps,
+    { edit, pick, i, list, early, kept } = steps,
     { sub, attach, note } = list[i],
     none = !pick.length,
     more = ['steps:cards', 'More', { aria: 'More parts of this step', disabled: pages < 2 }],
@@ -133,6 +133,11 @@ export function stepsStrip(hud, box, { pages }) {
             'steps:note',
             'Note',
             { active: !!note, aria: note ? 'Change the note on this step' : 'Write a note on this step' },
+          ],
+          [
+            'steps:view',
+            'View',
+            { active: kept, aria: kept ? 'Let this step follow your view again' : 'Keep this view for this step' },
           ],
           ['steps:auto', 'Auto', { disabled: !model.instructions, aria: 'Reset steps to the automatic order' }],
           more,

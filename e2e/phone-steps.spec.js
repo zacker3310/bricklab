@@ -235,3 +235,34 @@ test('a note that a very small screen cuts is read whole with a tap', async ({ s
   await form(studio.page).locator('button[type=submit]').click();
   expect((await studio.diag()).stepsView.edit).toBe(false);
 });
+
+test('a view is kept and let go with a tap, and one from a wide window shows what is new on every screen', async ({
+  studio,
+}) => {
+  test.slow();
+  // In a wide window the new brick is near the right edge.
+  const view = { position: [0, 26, 44], target: [0, 2.2, 0] },
+    far = [piece('first', 'b22', -1, 0, -1, COLOR.coral), piece('far', 'b22', 13, 0, -1, COLOR.leaf)];
+  await openSteps(
+    studio,
+    build('Far', far, { instructions: { steps: [{ ids: ['first'] }, { ids: ['far'], camera: view }] } }),
+  );
+  for (const size of screens(studio)) {
+    if (size) await turnTo(studio, size);
+    await studio.tap('steps:next');
+    const { stepsView, camera } = await studio.settled(),
+      { width } = studio.viewport(),
+      ends = [await studio.screen(13, 0, 1), await studio.screen(15, 3, 1), await studio.screen(15, 0, -1)];
+    expect.soft(stepsView.kept, `${size}`).toBe(true);
+    for (const end of ends) expect.soft(end.x > 0 && end.x < width, `${size}: ${end.x} of ${width}`).toBe(true);
+    // Where nothing is cut off it is the view itself.
+    if (isLandscape(studio)) camera.position.forEach((v, i) => expect.soft(v).toBeCloseTo(view.position[i], 2));
+    await studio.tap('steps:prev');
+  }
+  await studio.tap('steps:edit');
+  await studio.tap('steps:view');
+  expect((await studio.diag()).project.instructions.steps[0].camera).toBeDefined();
+  expect((await studio.diag()).stepsView.kept).toBe(true);
+  await studio.tap('steps:view');
+  expect((await studio.diag()).project.instructions.steps[0].camera).toBeUndefined();
+});

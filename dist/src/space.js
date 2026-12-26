@@ -126,6 +126,30 @@ export function clearView({ position, target }, box, { flat = false, shape, leas
   const to = middle.map((v, i) => v - ways.reduce((sum, [way, half, at]) => sum + way[i] * half * at * away, 0));
   return { position: to.map((v, i) => v - look[i] * away), target: to };
 }
+// A view that was kept for a step, as a picture `shape` times as wide as high shows it. One that is narrower than a
+// printed picture would cut off at its sides what is new in the step, the boxes in studs and plates. There the camera
+// stands further back along its line of sight, until all of that is in sight which a printed picture would show.
+// Where nothing is cut off it stays exactly where it was kept.
+export function keptView({ position, target }, boxes, { flat = false, shape }) {
+  if (shape >= PICTURE_SHAPE) return { position, target };
+  const long = Math.hypot(...sub(target, position)),
+    look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0]));
+  let back = 0,
+    cut = false;
+  for (const b of boxes)
+    for (const x of [b.x, b.x2])
+      for (const y of [b.y, b.y2])
+        for (const z of [b.z, b.z2]) {
+          const from = sub([x, y * UNIT, z], position),
+            deep = flat ? long : dot(from, look),
+            out = Math.abs(dot(from, across));
+          if (deep <= 0 || out > deep * HALF * PICTURE_SHAPE) continue;
+          cut ||= out > deep * HALF * shape;
+          back = Math.max(back, out / (HALF * shape * CLEAR) - deep);
+        }
+  return { position: cut ? position.map((v, i) => v - look[i] * back) : position, target };
+}
 // Where a build's picture is taken from: the side the studio opens with, and as far away as it takes to have the whole of
 // the box round the build in it. Without a build it is of the ground, `side` studs across. The answer is a view with `K`,
 // for spaceRig(K * DEFAULT_PLATE), so that the fog keeps off the build.

@@ -5,11 +5,11 @@ import { piecesIn } from '../outline.js';
 import { besideOrder, editSteps, placeOf, resolveSteps, shift, unheld } from '../step-plan.js';
 import { ofKind } from '../steps.js';
 import { askFields } from '../commands.js';
-import { model, state, hud } from './stage.js';
+import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { showSelection } from './selection.js';
 import { isCutAway } from './visibility.js';
-import { aimAgain, goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
+import { aimAgain, goStep, keepCamera, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
 // of the step to show then, the label of the undo step, the list as it then is, and in `removed` what goes with the edit
@@ -195,6 +195,18 @@ async function writeNote({ list, i, pick }) {
     at: typed.at ? (picked ?? at) : null,
   });
 }
+// Keeps what the camera shows for the step that is showing, or lets go of its view while the camera is on it.
+function keepView({ i, kept }) {
+  const op = { op: 'view', step: i, camera: kept ? null : world.view() },
+    { error } = stepEdit(op, { dryRun: true });
+  if (error) {
+    toast(error);
+    return;
+  }
+  if (kept) keepCamera();
+  change(op);
+  toast(kept ? `Step ${i + 1} follows your view again` : `View kept for step ${i + 1}`);
+}
 // What goes with the order when it is reset, in words.
 function losses({ notes, views, sub_builds: subs, other }) {
   const some = [
@@ -234,6 +246,7 @@ const EDITS = {
   sub: aside,
   name: rename,
   note: writeNote,
+  view: keepView,
   // The note itself, where it is shown.
   'note:text': writeNote,
 };

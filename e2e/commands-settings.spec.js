@@ -90,6 +90,7 @@ const COMMANDS = [
   ['Build this step or what is picked on its own, or in place', ''],
   ['Rename this sub-build…', ''],
   ['Note on this step…', ''],
+  ["Keep or free this step's view", ''],
   ['Reset steps to the automatic order', ''],
   ['More parts of this step', ''],
   ['Undo', 'MOD+Z'],

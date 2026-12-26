@@ -9,6 +9,7 @@ import {
   isStep,
   isText,
   isView,
+  rounded,
   typed,
   validInstructions,
   withinLimits,
@@ -248,7 +249,7 @@ function put(work, place, rec, behind) {
 // gives the words it refuses with, or the record of the step to show afterwards and the label of its undo step, which
 // may need the number that step then has. A step may be left without pieces: reading the records back drops it, and
 // with it the join of a sub-build that has no other.
-const EDITS = new Map(Object.entries({ move, split, join, order, sub, sub_build: subBuild, name, note }));
+const EDITS = new Map(Object.entries({ move, split, join, order, sub, sub_build: subBuild, name, note, view }));
 // Puts pieces in another step. They are built with what that step is a part of.
 function move(list, work, { ids, to }) {
   const target = stepAt(list, to);
@@ -411,6 +412,7 @@ function note(list, work, { step, text: asked, at }) {
   if (!s) return noStep(step);
   if (isGone(s)) return noStep();
   if (unread(s, 'note')) return 'This step has a note that this studio cannot read';
+  if (!typed(asked, STEP_LIMITS.note) && !s.note) return 'This step has no note';
   const words = typed(asked, STEP_LIMITS.note),
     points = words && at != null,
     { rec } = work[step];
@@ -420,6 +422,24 @@ function note(list, work, { step, text: asked, at }) {
   if (words) rec.note = words;
   if (points) rec.at = at;
   return { rec, label: () => (words ? `Note on step ${step + 1}` : `Remove note from step ${step + 1}`) };
+}
+// Keeps a view for a step, or with null lets go of the one it has. What else its record holds stays.
+function view(list, work, { step, camera }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  if (isGone(s)) return noStep();
+  if ((s.extra?.camera ?? '') !== '') return 'This step has a view that this studio cannot read';
+  const { rec } = work[step];
+  if (camera === null) {
+    if (!s.camera) return 'This step has no view of its own';
+    delete rec.camera;
+    return { rec, label: () => `Free view of step ${step + 1}` };
+  }
+  const { position, target, projection } = rounded(camera) ?? {};
+  if (!position) return 'A view needs a position and a target';
+  const { projection: _, ...rest } = s.camera ?? {};
+  rec.camera = { ...rest, position, target, ...(projection === 'orthographic' && { projection }) };
+  return { rec, label: () => `Keep view for step ${step + 1}` };
 }
 
 // An edit of the steps: { error } with the words to refuse it with, or what to store, the place of the step to show
