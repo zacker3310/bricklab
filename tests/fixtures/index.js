@@ -66,6 +66,12 @@ export const PLATED = [
   { file: 'table-v4.bricklab', version: 4, name: 'On the table', pieces: 5, plate: 0 },
 ];
 
+// Files with pieces half a stud off, which came with version 5: up on jumpers, and on the table.
+export const HALVED = [
+  { file: 'halves-v5.bricklab', version: 5, name: 'Between the studs', pieces: 9 },
+  { file: 'halves-table-v5.bricklab', version: 5, name: 'Beside the lines', pieces: 4 },
+];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 

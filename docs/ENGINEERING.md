@@ -99,7 +99,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Capability                                | Status                                                                                                        | Quality | Missing                                                                                | Next                                 |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- | ------------------------------------ |
 | Brick placement, stacking, side anchoring | Existing, extended                                                                                            | A       |                                                                                        | Preserve                             |
-| Coordinate system                         | Integer studs and plates, nominal mm for display and entry                                                    | B       | Sub-stud positions, free rotation, reference frames                                    | Needs oriented collision first       |
+| Coordinate system                         | Integer studs and plates, half studs by `dx` and `dz`, nominal mm                                             | B       | Quarter studs, free rotation, reference frames                                         | Needs oriented collision first       |
 | Connection data                           | Studs, anti-studs, side studs, side holes; all rigid and `nominal`                                            | B       | Axles, pins, clips, hinges, balls: the catalog has no such parts yet                   | Add with Technic parts               |
 | Connection graph                          | `graph()`, tested against connector matching                                                                  | A       | Incremental update                                                                     | Only if profiling asks               |
 | Snap solver                               | Keeps clear spots, finds slide, lift or turn, explains itself, Alt overrides                                  | A-      | Ranking by design intent, snap-candidate cycling                                       | Tab to cycle candidates              |
@@ -115,8 +115,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Parametric modelling                      | Parameters with expressions, loop detection, linked linear patterns, feature list, deterministic regeneration | B       | Circular and mirror features, conditional parts, configurations, editing feature order | Mirror features, then configurations |
 | Mechanisms and joints                     | None                                                                                                          |         | Catalog has no moving parts                                                            | Phase 3                              |
 | Physics                                   | Support and falling only                                                                                      | C       | Mass, torque, tipping                                                                  | After mechanisms                     |
-| Part library                              | 74 parametric parts, tabs                                                                                     | B       | Search, favourites, real part geometry (LDraw licensing to confirm)                    | Catalog search                       |
-| Interchange                               | `.bricklab` v1/v2, LDraw in and out, glTF out, CSV out, PNG, print                                            | B+      | LDraw for every part, share links                                                      | Share links                          |
+| Part library                              | 76 parametric parts, tabs                                                                                     | B       | Search, favourites, real part geometry (LDraw licensing to confirm)                    | Catalog search                       |
+| Interchange                               | `.bricklab` v1 to v5, LDraw in and out, glTF out, CSV out, PNG, print                                         | B+      | LDraw for every part, share links                                                      | Share links                          |
 | Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows                                                             | A-      | Ortho camera, section, X-ray, presentation mode                                        | Ortho and section                    |
 | Performance                               | 4,000 piece cap                                                                                               | B       | Partial buffer updates, higher cap                                                     | See below                            |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts, LDraw and glTF, list and edit the library   | B       | Plan and preview flow                                                                  | After parametrics                    |
@@ -139,15 +139,15 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 
 - **The lattice stays.** Integer positions make collision, support, serialization and undo exact and deterministic. Free
   rotation means oriented collision and a new support model, so it waits until a feature needs it.
-- **Half-stud positions: two optional integers on a brick, `dx` and `dz`** (decided before any code, for slice 3; not
-  built yet, and this entry changes as it lands). Jumper plates need positions between studs, and the reason is
+- **Half-stud positions: two optional integers on a brick, `dx` and `dz`** (decided before any code, built in
+  0.12.38). Jumper plates need positions between studs, and the reason is
   parity, not taste: measured in half studs, ordinary studs and sockets sit at (odd, odd), the tubes under a brick at
   (even, even), and the stud of a 1 x 2 jumper at (even, odd), so nothing on the whole lattice can take it. The
   decision: a brick may carry `dx` and `dz`, its offset toward +x and +z in twentieths of a stud. The only value
   accepted is 10, and zero is never stored. `x`, `y`, `z` and `r` keep their meaning, units and type, so every
   existing file, test and agent script reads as before. The engine converts to half studs in one place, all
   arithmetic stays integer, and a piece with an offset cannot stand on the plate, whose studs are where they always
-  were. A file that holds an offset is written as version 3, so an older studio refuses it instead of drawing it
+  were. A file that holds an offset is written as version 5, so an older studio refuses it instead of drawing it
   half a stud out. Rejected: doubling the lattice (it reinterprets every saved file); fractions such as `x: 1.5` (a
   reader that was not converted silently computes another piece's cell); a yes-or-no flag (it has no path to the
   four-twentieths steps a bracket wall would need, and a stud is twenty LDraw units, so twentieths export without a
@@ -164,7 +164,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   the library after it. So a page that closes has the build, an earlier version still opens it, and a library that is slow,
   refused or gone costs nothing but the library. A mark beside the text (`bricklab.library.v1`) says which project it is.
   Texts that cannot be read, and builds that wait for the library, are under `bricklab.kept.v1`.
-- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), and version 4 while it stands on anything but the plate of 32 studs.
+- **Files stay version 1 until they hold an assembly, a parameter or a pattern**, so older copies can still open them. A file is version 3 only while it holds a part that came with that version (`since` in the parts table), version 4 while it stands on anything but the plate of 32 studs, and version 5 while a piece is half a stud off (`dx`, `dz`). Below version 5 those two are unknown fields.
   Unknown fields pass through.
 - **The source is formatted by Prettier** (single quotes, 120 columns). The studio's files had lines of a thousand
   characters, where every parallel change conflicts and no review diff can be read. The format is proven to change
@@ -198,7 +198,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   starts as; opening, saving, undo and the test for a change all go by it, so that a field cannot leak from one build
   into the next. `locked`, `finish`, `cameras` and `instructions` are optional and do not raise the file version. A value
   that this version cannot read is carried untouched, and only its own feature refuses to edit it.
-- **A share link has a second form, `b2.`,** for a build with a lock, a finish or steps that name pieces. Every other build
+- **A share link has a second form, `b2.`,** for a build with a lock, a finish, a piece half a stud off or steps that name pieces. Every other build
   has the link it always had, and older versions say of a `b2.` link that a newer one made it.
 
 ## Measurements
@@ -219,7 +219,7 @@ review asked for.
 
 ## Known limitations
 
-- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there were no inverted slopes or wedge plates when it was built. There are no sub-stud offsets yet.
+- Marquee builds are limited by the plate and catalog. The Concorde is 31 studs long at 205 pieces, with a flat belly and stepped wing edges, because the plate is 32 studs and there were no inverted slopes or wedge plates when it was built.
 - The browser tests run in Chromium only, on WebGL 2 only. WebGPU is measured by the performance harness on one Mac and
   otherwise untested by a machine; Safari and Firefox are untested. Touch is emulated, not a real device.
 - On a page that stalls just as a drag begins, the hold timer can open the wheel and that drag is lost. A click is not
@@ -263,8 +263,8 @@ review asked for.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
 - LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
   is only the table.
-- LDraw: 12 of the 74 parts have no counterpart in the parts library. They are left out of a written file and named in its
-  report. An import takes only parts that stand upright on whole studs and says what it left out. Where the browser has no
+- LDraw: 12 of the 76 parts have no counterpart in the parts library. They are left out of a written file and named in its
+  report. An import takes only parts that stand upright on whole or half studs and says what it left out. Where the browser has no
   workers, the largest file holds the page for a second or two.
 - No LDraw program has opened a file Bricklab wrote. The glTF was read by the Khronos validator, which found no errors, and
   once by Three.js's own loader.

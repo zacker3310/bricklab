@@ -22,6 +22,8 @@ function dragPoint(handle, ray, o) {
   if (!p) return null;
   return handle === 'xz' ? p : Math.atan2(-(p.z - o.z), p.x - o.x);
 }
+// What turning `b` made of it, as a patch. An offset is named where it changed.
+const turnedTo = (b, { x, z, r, dx, dz }) => ({ x, z, r, ...(dx !== b.dx && { dx }), ...(dz !== b.dz && { dz }) });
 export function startDrag(handle, e) {
   const list = selBricks(),
     o = gizmoPoint(list);
@@ -65,16 +67,18 @@ export function moveDrag(e) {
   d.tap = null;
   const now = dragPoint(d.handle, world.rayAt(e.clientX, e.clientY), d.o);
   if (now === null || d.from === null) return;
+  // How far along the studs, in half studs: with half steps to the nearest one, and otherwise to the nearest whole stud.
+  const step = (by) => (state.half ? Math.round(2 * by) : 2 * Math.round(by));
   let patches = null,
     key = '',
     note = '';
   if (d.handle === 'xz') {
-    const dx = Math.round(now.x - d.from.x),
-      dz = Math.round(now.z - d.from.z);
-    key = `${dx},${dz}`;
-    if (dx || dz) {
-      patches = moved(d.list, { x: dx, z: dz });
-      note = `Move X ${dx}, Z ${dz} studs`;
+    const X = step(now.x - d.from.x),
+      Z = step(now.z - d.from.z);
+    key = `${X},${Z}`;
+    if (X || Z) {
+      patches = moved(d.list, { X, Z });
+      note = `Move X ${X / 2}, Z ${Z / 2} studs`;
     }
   } else if (d.handle === 'ring') {
     let turns = Math.round((now - d.from) / (Math.PI / 2)) % 4;
@@ -86,15 +90,17 @@ export function moveDrag(e) {
         const step = rotated(list, state.pivot);
         list = list.map((b, j) => ({ ...b, ...step[j].patch }));
       }
-      patches = list.map((b) => ({ id: b.id, patch: { x: b.x, z: b.z, r: b.r } }));
+      patches = list.map((b, i) => ({ id: b.id, patch: turnedTo(d.list[i], b) }));
       note = `Turn ${turns * 90}°`;
     }
   } else {
-    const by = Math.round((now - d.from) / (d.handle === 'y' ? UNIT : 1));
+    const up = d.handle === 'y',
+      n = up ? Math.round((now - d.from) / UNIT) : step(now - d.from),
+      by = up ? n : n / 2;
     key = String(by);
     if (by) {
-      patches = moved(d.list, { [d.handle]: by });
-      note = `Move ${d.handle.toUpperCase()} ${by > 0 ? '+' : ''}${by} ${d.handle === 'y' ? 'plates' : 'studs'}`;
+      patches = moved(d.list, { [up ? 'y' : d.handle.toUpperCase()]: n });
+      note = `Move ${d.handle.toUpperCase()} ${by > 0 ? '+' : ''}${by} ${up ? 'plates' : 'studs'}`;
     }
   }
   if (key === d.key) return;

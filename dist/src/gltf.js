@@ -1,4 +1,4 @@
-import { COLORS, UNIT, dims, fullName, part, validateProject } from './model.js';
+import { COLORS, UNIT, bounds, fullName, part, validateProject } from './model.js';
 import { linear, oneLine } from './ldraw.js';
 // glTF is the format most 3D programs open. This module writes a build as one binary glTF 2.0 file: a header, a chunk of
 // JSON that says what is where, and a chunk of numbers with the shapes. It draws nothing itself; it is handed the shape of
@@ -104,7 +104,7 @@ export function exportGlb(doc, geometries, { name } = {}) {
     return paints.get(hex);
   };
   for (const b of bricks) {
-    const d = dims(b),
+    const a = bounds(b),
       shape = shapeOf(b.part),
       key = `${b.part} ${b.color}`;
     // A mesh is a shape in a colour. The shape's numbers are stored once however many colours it comes in.
@@ -120,7 +120,7 @@ export function exportGlb(doc, geometries, { name } = {}) {
     nodes.push({
       name: fullName(part(b.part)),
       mesh: painted.get(key),
-      translation: [b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2],
+      translation: [(a.X + a.X2) / 4, b.y * UNIT, (a.Z + a.Z2) / 4],
       rotation: turned(b.r),
     });
   }

@@ -216,6 +216,11 @@ export function action(id, { keep = false, add = false } = {}) {
     state.sound = !state.sound;
     saveSettings();
     toast(state.sound ? 'Brick sounds on' : 'Brick sounds off');
+  } else if (id === 'half') {
+    state.half = !state.half;
+    saveSettings();
+    toast(state.half ? 'Half steps on' : 'Half steps off');
+    updatePreview();
   } else if (id === 'gravity') {
     model.setGravity(!model.gravity);
     carry(null);

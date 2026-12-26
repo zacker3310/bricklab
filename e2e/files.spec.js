@@ -23,7 +23,18 @@ import {
   decodePng,
 } from './support/files.js';
 import { library, keptTexts } from './support/library.js';
-import { FIELDS, LANDS_AT, LATER, PLATED, REFUSED, VALID, dataOf, pathOf, textOf } from '../tests/fixtures/index.js';
+import {
+  FIELDS,
+  HALVED,
+  LANDS_AT,
+  LATER,
+  PLATED,
+  REFUSED,
+  VALID,
+  dataOf,
+  pathOf,
+  textOf,
+} from '../tests/fixtures/index.js';
 
 // Two of the studio's lines.
 const SAVE_FAILED = 'Save failed. Export your work.';
@@ -126,7 +137,7 @@ test.describe('the copy saved on this device', () => {
     expect(await studio.saved()).toEqual(edited);
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
+  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED]) {
     test(`${file} left on this device by an earlier visit comes back whole`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open({ project: data });
@@ -427,7 +438,7 @@ test.describe('project files the studio is given', () => {
     expect(await written(studio)).not.toContainEqual(expect.stringMatching(/^(Could not open|Project opened)/));
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
+  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED]) {
     test(`Open project file loads ${file} exactly, as one step that Undo takes back`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open();

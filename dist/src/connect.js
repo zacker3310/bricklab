@@ -22,7 +22,7 @@ export function worldConnectors(b) {
   const a = bounds(b),
     { s } = a,
     out = [],
-    put = (type, [X, Z, y], dir) => out.push(meta(type, [a.x + X / 2, a.y + y, a.z + Z / 2], dir));
+    put = (type, [X, Z, y], dir) => out.push(meta(type, [(a.X + X) / 2, a.y + y, (a.Z + Z) / 2], dir));
   for (let x = 0; x < s.w; x++)
     for (let z = 0; z < s.d; z++) {
       const X = 2 * x + 1,
@@ -35,8 +35,11 @@ export function worldConnectors(b) {
     face = (list, type) => {
       for (const f of list) {
         if (f[0] === 'x')
-          for (let z = a.z; z < a.z2; z++) out.push(meta(type, [f[1] === '+' ? a.x2 : a.x, mid, z + 0.5], f));
-        else for (let x = a.x; x < a.x2; x++) out.push(meta(type, [x + 0.5, mid, f[1] === '+' ? a.z2 : a.z], f));
+          for (let Z = a.Z + 1; Z < a.Z2; Z += 2)
+            out.push(meta(type, [(f[1] === '+' ? a.X2 : a.X) / 2, mid, Z / 2], f));
+        else
+          for (let X = a.X + 1; X < a.X2; X += 2)
+            out.push(meta(type, [X / 2, mid, (f[1] === '+' ? a.Z2 : a.Z) / 2], f));
       }
     };
   face(s.sideStuds, 'sideStud');

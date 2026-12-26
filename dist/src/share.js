@@ -11,11 +11,14 @@
 //            for the variant digits, four to a byte, low bits first
 //
 // A build with a locked piece, a piece with a finish or an order of the steps that names its pieces has a text that
-// starts with "b2.", and its body is of a third kind. A studio that knows only "b1." says that such a link needs a
-// newer one. Every other build has the text it always had.
+// starts with "b2.", and its body is of a third kind. One with a piece half a stud off has a body of a fourth. A studio
+// that knows only "b1.", or only the third kind, says that such a link needs a newer one. Every other build has the text
+// it always had.
 //
 //            2  as 1, with a tenth column: 1 for a locked piece, and 2 more for a transparent one or 4 for a metallic one.
 //               In the head, the "ids" of a step and what its note points "at" name pieces by their place in the list.
+//            3  as 2, for a build of file version 5 or later with a piece off the whole studs: the tenth column has 8 more
+//               for a "dx" of 10 and 16 more for a "dz" of 10.
 //
 // Why this shape. A piece is about 110 characters of project file, and a third of that is its id: 122 random bits,
 // which no compressor can make smaller. So the ids stay outside the compressed block at their true size, 15 bytes and
@@ -54,8 +57,13 @@ const PREFIX = 'b1.',
   PLAIN = 0,
   PACKED = 1,
   EXTENDED = 2,
+  OFFSET = 3,
   // What the tenth column says of a finish, doubled. The order is the format's.
-  FINISHES = [undefined, 'transparent', 'metallic'];
+  FINISHES = [undefined, 'transparent', 'metallic'],
+  // What it says of a piece half a stud off along x and along z, and the file version that such pieces came with.
+  HALF_X = 8,
+  HALF_Z = 2 * HALF_X,
+  OFFSETS_SINCE = 5;
 // The most a link may hold, counted as a project file: far more than fits in an address, and little enough that a link
 // made to do harm does none. A body may not decompress into more, and a packed build may not unfold into more than the
 // plain form could have carried.
@@ -313,7 +321,7 @@ export async function encodeShare(doc) {
   const frame = joined([length, deflated, ids, [0, 0, 0, 0]]),
     end = frame.length - 4;
   new DataView(frame.buffer).setUint32(end, crc32(frame, end), true);
-  return toText(frame, body[0] === EXTENDED ? PREFIX_2 : PREFIX);
+  return toText(frame, body[0] === EXTENDED || body[0] === OFFSET ? PREFIX_2 : PREFIX);
 }
 
 // A list of the distinct values seen so far, and the place of each in it. A new value goes on the end.
@@ -332,8 +340,8 @@ function distinct() {
   };
 }
 // Whether a packed form has a place for everything this piece holds: exactly the fields the studio writes, whole
-// numbers in range, and nothing else.
-function packs(brick) {
+// numbers in range, and nothing else. In a file from before `offsets`, "dx" and "dz" are nothing the studio writes.
+function packs(brick, offsets) {
   if (!isObject(brick)) return false;
   const whole = (value, least) => Number.isInteger(value) && value >= least && value <= NUMBER_LIMIT;
   let fields = 7;
@@ -348,6 +356,11 @@ function packs(brick) {
   }
   if (Object.hasOwn(brick, 'finish')) {
     if (!FINISHES.includes(brick.finish)) return false;
+    fields++;
+  }
+  for (const key of offsets ? ['dx', 'dz'] : []) {
+    if (!Object.hasOwn(brick, key)) continue;
+    if (brick[key] !== 10) return false;
     fields++;
   }
   return (
@@ -371,7 +384,8 @@ function uuidBytes(uuids) {
   });
   return out;
 }
-const looks = (brick) => (brick.locked ? 1 : 0) + 2 * FINISHES.indexOf(brick.finish);
+const looks = (brick) =>
+  (brick.locked ? 1 : 0) + 2 * FINISHES.indexOf(brick.finish) + (brick.dx ? HALF_X : 0) + (brick.dz ? HALF_Z : 0);
 // Every place in a doc where its order of the steps names a piece: a list or a record, and the key in it.
 function* namesIn(top) {
   const steps = top.instructions?.steps;
@@ -389,7 +403,7 @@ function pack(doc) {
     features = Array.isArray(top.features) ? top.features : [],
     // A source that is a number already would be read back as a place.
     numbered = (feature) => Array.isArray(feature?.sources) && feature.sources.some((s) => typeof s === 'number');
-  if (!bricks.every(packs) || features.some(numbered)) return null;
+  if (!bricks.every((b) => packs(b, top.version >= OFFSETS_SINCE)) || features.some(numbered)) return null;
   const names = [...namesIn(top)],
     known = new Set(names.length ? bricks.map((b) => b.id) : []),
     // As with a source, a number here would be read back as a place.
@@ -437,7 +451,7 @@ function pack(doc) {
   if (extended) for (const [list, key] of names) list[key] = firstWithId.get(list[key]) ?? list[key];
   const at = Object.keys(doc).indexOf('bricks'),
     head = utf8.encode(JSON.stringify([top, at, parts.list, colors.list, groups.list, patterns.list, texts])),
-    start = [extended ? EXTENDED : PACKED],
+    start = [bricks.some((b) => looks(b) >= HALF_X) ? OFFSET : extended ? EXTENDED : PACKED],
     count = [];
   pushVarint(start, head.length);
   pushVarint(count, bricks.length);
@@ -475,8 +489,8 @@ async function decode(text) {
   if (length > end - cursor.at) throw damaged('it is shorter than it says');
   const ids = frame.subarray(cursor.at + length, end),
     body = await inflate(frame.subarray(cursor.at, cursor.at + length));
-  // Under "b2." this version writes one form. Another one there is a later version's.
-  if (second && body[0] !== EXTENDED) throw tooNew();
+  // Under "b2." this version writes two forms. Another one there is a later version's.
+  if (second && body[0] !== EXTENDED && body[0] !== OFFSET) throw tooNew();
   if (body[0] === PACKED || second) return unpack(body, ids);
   if (body[0] !== PLAIN) throw damaged('it is in a form this version does not know');
   if (ids.length) throw damaged('it has ids it has no use for');
@@ -486,7 +500,8 @@ async function decode(text) {
 }
 
 function unpack(body, ids) {
-  const extended = body[0] === EXTENDED,
+  const offsets = body[0] === OFFSET,
+    extended = offsets || body[0] === EXTENDED,
     cursor = { bytes: body, at: 1, end: body.length },
     headLength = varint(cursor);
   if (headLength > cursor.end - cursor.at) throw damaged('it is shorter than it says');
@@ -513,7 +528,13 @@ function unpack(body, ids) {
     z = column(cursor, n, NUMBER_LIMIT, true),
     group = column(cursor, n, groups.length),
     pattern = column(cursor, n, patterns.length),
-    look = extended ? column(cursor, n, 2 * FINISHES.length - 1) : new Int32Array(n);
+    most = 2 * FINISHES.length - 1,
+    said = extended ? column(cursor, n, most + (offsets ? HALF_X + HALF_Z : 0)) : new Int32Array(n),
+    // What is said of the look of a piece, and what of its place.
+    look = said.map((v) => v & (HALF_X - 1)),
+    off = said.map((v) => v & (HALF_X | HALF_Z));
+  if (look.some((v) => v > most)) throw damaged('a number is out of range');
+  if (offsets && !off.some(Boolean)) throw damaged('it is in a form it has no use for');
   // Which uuid, text id or copy each piece takes: they are stored in the order the pieces come.
   const slot = new Int32Array(n),
     used = [0, 0, 0];
@@ -562,6 +583,8 @@ function unpack(body, ids) {
     // ,"finish": and its value, and ,"locked":true
     if (look[i] > 1) bytes += 12 + FINISHES[look[i] >> 1].length;
     if (look[i] & 1) bytes += 14;
+    // ,"dx":10 and ,"dz":10
+    bytes += (off[i] & HALF_X ? 8 : 0) + (off[i] & HALF_Z ? 8 : 0);
   }
   for (const [list, key] of names) bytes += idBytes(list[key]) - digits(list[key]);
   for (const sources of sourceLists)
@@ -588,6 +611,8 @@ function unpack(body, ids) {
     if (pattern[i]) brick.feature = patterns[pattern[i] - 1];
     if (look[i] > 1) brick.finish = FINISHES[look[i] >> 1];
     if (look[i] & 1) brick.locked = true;
+    if (off[i] & HALF_X) brick.dx = 10;
+    if (off[i] & HALF_Z) brick.dz = 10;
     return brick;
   });
   for (const feature of features)

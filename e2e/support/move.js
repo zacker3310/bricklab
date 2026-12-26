@@ -6,7 +6,16 @@ import { project, UNIT } from './studio.js';
 const FOV = 38;
 // Footprint and height of the parts these tests use, as [studs along x, studs along z, plates] before any turn.
 // Mirrors PARTS in dist/src/model.js.
-const SIZES = { b24: [4, 2, 3], b22: [2, 2, 3], b12: [2, 1, 3], b11: [1, 1, 3], p22: [2, 2, 1], s22: [2, 2, 3] };
+const SIZES = {
+  b24: [4, 2, 3],
+  b22: [2, 2, 3],
+  b12: [2, 1, 3],
+  b11: [1, 1, 3],
+  p22: [2, 2, 1],
+  s22: [2, 2, 3],
+  j12: [2, 1, 1],
+  j22: [2, 2, 1],
+};
 // A press within 12 px of a gizmo handle grabs the handle (dist/src/main.js). Clicks meant for a piece or for the
 // ground keep this far from every handle, so there is room to spare.
 const GIZMO_REACH = 18;
@@ -22,7 +31,10 @@ export function boxOf(b) {
   if (!SIZES[b.part]) throw new Error(`No size listed for part "${b.part}": add it to SIZES in e2e/support/move.js`);
   const [w, d, h] = SIZES[b.part];
   const [across, deep] = b.r % 2 ? [d, w] : [w, d];
-  return { x: b.x, y: b.y, z: b.z, x2: b.x + across, y2: b.y + h, z2: b.z + deep };
+  // A piece with an offset stands half a stud on.
+  const x = b.x + (b.dx ? 0.5 : 0);
+  const z = b.z + (b.dz ? 0.5 : 0);
+  return { x, y: b.y, z, x2: x + across, y2: b.y + h, z2: z + deep };
 }
 
 // The middle of the box around some pieces. The Move gizmo sits here, and box selection goes by a piece's own middle.

@@ -10,7 +10,7 @@ import { shelfState } from './builds.js';
 
 export const model = new Model();
 // Workshop settings are device preferences, kept apart from the project so exported files never carry them.
-export const settings = { gravity: DEFAULT_GRAVITY, sound: true, coach: true };
+export const settings = { gravity: DEFAULT_GRAVITY, sound: true, coach: true, half: false };
 // Variables that more than one module writes. An imported binding can only be read, so these are properties of one
 // object instead: any module may set them.
 export const session = {
@@ -105,6 +105,8 @@ export function makeState() {
     ...greeting(),
     toastUntil: performance.now() + 5000,
     sound: settings.sound,
+    // Half steps: pieces that are moved or placed by hand go by half a stud.
+    half: settings.half,
   };
 }
 export function openStage() {

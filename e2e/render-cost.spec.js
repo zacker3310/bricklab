@@ -16,7 +16,7 @@ const SLOT = (16 + 3) * 4;
 const FEW_KB = 4096;
 // A frame where only the camera moved still tells every mesh in the scene where the camera is: one 4 x 4 matrix, 64
 // bytes, written into that mesh's own uniform block. That is the whole allowance, and it does not grow with the build:
-// the scene has 79 meshes whatever it holds (the 74 parts, the ground, the base plate, its studs, its grid and the
+// the scene has 81 meshes whatever it holds (the 76 parts, the ground, the base plate, its studs, its grid and the
 // markers that show where a piece will connect), and MESHES leaves room for a few more. A part's matrices in a uniform
 // block would be one write of 4,096 bytes or more, as the markers' were on every frame before.
 const MATRIX = 64;

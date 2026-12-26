@@ -1099,6 +1099,55 @@ test('random builds with locks, finishes, views and steps come back exactly, and
     [before, after] = await Promise.all([bare, steps].map(async (doc) => (await encodeShare(doc)).length));
   assert.ok(after - before < 200 * 6, `${after - before} characters for 200 steps`);
 });
+// Form 3 is form 2 with 8 more in the tenth column for a piece half a stud along x and 16 more for one along z. It is for
+// builds of file version 5, which is the first that has such pieces.
+test('a build with a piece half a stud off has form 3 of a "b2." text, read and written as put together by hand', async () => {
+  const doc = dressedDoc(),
+    top = { ...HAND_2.top, version: 5 },
+    look = HAND_2.look.map((v, i) => v + [8, 16, 24, 0][i]);
+  doc.version = 5;
+  Object.assign(doc.bricks[0], { dx: 10 });
+  Object.assign(doc.bricks[1], { dz: 10 });
+  Object.assign(doc.bricks[2], { dx: 10, dz: 10 });
+  const hand = { ...HAND_2, top, look, form: 3 };
+  assert.deepEqual(await decodeShare(byHand(hand)), doc);
+  const text = await encodeShare(doc),
+    sent = opened(text);
+  assert.ok(text.startsWith('b2.'));
+  assert.equal(sent.form, 3);
+  assert.deepEqual(sent.body, bodyOf(hand));
+  for (const [what, change] of Object.entries({
+    'no piece that is off': { look: HAND_2.look },
+    'a finish that does not exist': { look: [6, 8, 0, 0] },
+    'a finish that does not exist, and an offset': { look: [14, 8, 0, 0] },
+    'a look far out of range': { look: [32, 0, 0, 0] },
+    'nine columns': { look: null },
+    'an offset in form 2': { form: 2 },
+  }))
+    await refuses(decodeShare(byHand({ ...hand, ...change })), 'malformed', what);
+  // A form after it is a later studio's.
+  assert.equal((await refuses(decodeShare(byHand({ ...hand, form: 4 })), 'malformed')).newer, true);
+});
+test('"dx" and "dz" in a file from before version 5, or with another value, go as they always went: in the plain form', async () => {
+  const build = (version, more) => ({
+    format: 'bricklab',
+    version,
+    name: 'N',
+    bricks: [{ id: 'a', part: 'b11', x: 0, y: 3, z: 0, r: 0, color: '#f4c747', ...more }],
+  });
+  for (const [doc, form] of [
+    [build(1, { dx: 10 }), 0],
+    [build(2, { dz: 10 }), 0],
+    [build(5, { dx: 0 }), 0],
+    [build(5, { dx: '10' }), 0],
+    [build(5, { dx: 10 }), 3],
+    [build(5, {}), 1],
+  ]) {
+    const text = await encodeShare(doc);
+    assert.equal(opened(text).form, form, JSON.stringify(doc));
+    assert.equal(JSON.stringify(await decodeShare(text)), JSON.stringify(doc));
+  }
+});
 test('a well-formed "b2." link around the wrong shapes is refused', async () => {
   const top = HAND_2.top,
     steps = (...list) => ({ top: { ...top, instructions: { steps: list } } });
@@ -1160,12 +1209,16 @@ test('a "b2." link may unfold into 2,000,000 bytes and not one more, counted to 
       copies: [1, 0],
       uuids: [HAND.uuids[0]],
     }),
-    size = (doc) => Buffer.byteLength(JSON.stringify(doc)),
-    bare = size(await decodeShare(byHand(make(0))));
-  assert.ok(bare > 1_600_000);
-  const doc = await decodeShare(byHand(make(1_999_999 - bare)));
-  assert.equal(size(doc), 1_999_999);
-  await refuses(decodeShare(byHand(make(2_000_000 - bare))), 'too-large');
+    size = (doc) => Buffer.byteLength(JSON.stringify(doc));
+  // The fourth form has offsets with that: along x, along z, and along both.
+  for (const more of [{}, { form: 3, look: [9, 19, 28] }]) {
+    const read = (pad) => decodeShare(byHand({ ...make(pad), ...more })),
+      bare = size(await read(0));
+    assert.ok(bare > 1_600_000);
+    const doc = await read(1_999_999 - bare);
+    assert.equal(size(doc), 1_999_999);
+    await refuses(read(2_000_000 - bare), 'too-large');
+  }
 });
 
 // --- Hostile links ---

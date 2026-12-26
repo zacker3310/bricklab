@@ -1,0 +1,48 @@
+{
+  "format": "bricklab",
+  "version": 5,
+  "name": "Beside the lines",
+  "bricks": [
+    {
+      "id": "whole-01",
+      "part": "b24",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#2895a6"
+    },
+    {
+      "id": "half-01",
+      "part": "b22",
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#ed9db5",
+      "dx": 10,
+      "dz": 10
+    },
+    {
+      "id": "half-02",
+      "part": "b12",
+      "x": -5,
+      "y": 0,
+      "z": 0,
+      "r": 1,
+      "color": "#ac83d0",
+      "dz": 10
+    },
+    {
+      "id": "half-03",
+      "part": "b12",
+      "x": -5,
+      "y": 3,
+      "z": 0,
+      "r": 1,
+      "color": "#85593f",
+      "dz": 10
+    }
+  ],
+  "plate": 0
+}

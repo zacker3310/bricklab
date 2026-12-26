@@ -91,7 +91,7 @@ test('the menu matches its picture', async ({ studio }) => {
     ...['Share', 'A link that holds this build'],
     ...['Export', 'Download the project or a picture'],
     ...['Snapshot', 'Save a picture of the build'],
-    ...['Workshop settings', 'Gravity and sounds'],
+    ...['Workshop settings', 'Gravity, sounds and half steps'],
     ...['Help', 'Gestures and shortcuts'],
     ...['Check the build', 'Floating, loose and weak pieces'],
     ...['Parts list', 'Counts by part and colour'],

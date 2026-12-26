@@ -206,7 +206,7 @@ export function menu() {
     ['lib:share', 'Share', 'A link that holds this build'],
     ['export', 'Export', 'Download the project or a picture'],
     ['photo', 'Snapshot', 'Save a picture of the build'],
-    ['settings', 'Workshop settings', 'Gravity and sounds'],
+    ['settings', 'Workshop settings', 'Gravity, sounds and half steps'],
     ['help', 'Help', 'Gestures and shortcuts'],
     ['check', 'Check the build', 'Floating, loose and weak pieces'],
     ['parts', 'Parts list', 'Counts by part and colour'],

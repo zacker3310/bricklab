@@ -12,6 +12,7 @@ import {
   reach,
   starter,
   validateProject,
+  HALF,
 } from '../model.js';
 import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
@@ -37,7 +38,7 @@ import { stepsNow } from './steps-view.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
-const PIECE = ['part', 'x', 'y', 'z', 'r', 'color', 'finish', 'locked'];
+const PIECE = ['part', 'x', 'y', 'z', 'dx', 'dz', 'r', 'color', 'finish', 'locked'];
 function foreign(items, allowed) {
   for (const item of items)
     for (const key of Object.keys(item || {}))
@@ -61,8 +62,9 @@ function badGroups({ rename = [], regroup = [], add, update, remove, cameras, pl
 // --- Finishes, locks, saved views and steps ---
 
 const FINISHES = ['solid', 'transparent', 'metallic'],
-  // What a piece may have beside its place and colour, for the schemas.
-  LOOKS = { finish: { type: 'string', enum: FINISHES }, locked: { type: 'boolean' } },
+  // What a piece may have beside its whole studs and its colour, for the schemas.
+  OFF = { type: 'integer', enum: [0, HALF] },
+  MORE = { dx: OFF, dz: OFF, finish: { type: 'string', enum: FINISHES }, locked: { type: 'boolean' } },
   POINT = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' } },
   VIEW = ['id', 'name', 'position', 'target', 'projection'],
   VIEWS = {
@@ -441,7 +443,7 @@ export function registerTools() {
     register({
       name: 'add_build_bricks',
       description:
-        'Place up to 100 bricks atomically on the current build plate. Coordinates are integer studs, height is in plates. When gravity is on (off by default; see inspect_brick_build), every brick must be held up: resting on the plate or another piece, or hanging beneath a held piece by its own studs. Tiles and slopes have smooth tops, so nothing can hang beneath them. Bricks in the same batch may hold each other up. A finish is solid unless it is given. With dry_run the bricks are only judged.',
+        'Place up to 100 bricks atomically on the current build plate. Coordinates are integer studs, height is in plates. dx or dz of 10 puts a brick half a stud further along x or z, as on the stud of a jumper plate; it cannot stand on a build plate so, only on a bare table. When gravity is on (off by default; see inspect_brick_build), every brick must be held up: resting on the plate or another piece, or hanging beneath a held piece by its own studs. Tiles and slopes have smooth tops, so nothing can hang beneath them. Bricks in the same batch may hold each other up. A finish is solid unless it is given. With dry_run the bricks are only judged.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -458,7 +460,7 @@ export function registerTools() {
                 y: { type: 'integer' },
                 z: { type: 'integer' },
                 r: { type: 'integer', minimum: 0, maximum: 3 },
-                ...LOOKS,
+                ...MORE,
               },
               required: ['part', 'color', 'x', 'y', 'z', 'r'],
               additionalProperties: false,
@@ -529,7 +531,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_build',
       description:
-        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, so one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
+        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, and dx and dz: 10 for half a stud further along x or z, where a piece cannot stand on a build plate, and 0 to take that back. So one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
       inputSchema: {
@@ -549,7 +551,7 @@ export function registerTools() {
                 y: { type: 'integer' },
                 z: { type: 'integer' },
                 r: { type: 'integer', minimum: 0, maximum: 3 },
-                ...LOOKS,
+                ...MORE,
               },
               required: ['part', 'color', 'x', 'y', 'z', 'r'],
               additionalProperties: false,
@@ -571,7 +573,7 @@ export function registerTools() {
                     z: { type: 'integer' },
                     r: { type: 'integer', minimum: 0, maximum: 3 },
                     color: { type: 'string' },
-                    ...LOOKS,
+                    ...MORE,
                   },
                   additionalProperties: false,
                 },
@@ -710,7 +712,7 @@ export function registerTools() {
     register({
       name: 'import_ldraw_build',
       description:
-        'Open LDraw text (.ldr or .mpd) as a new build, in one undoable step. The build on the plate before it is kept in undo and in the library. The report counts what was placed, refused with a reason, an unknown part, or left because the build was full. Only upright parts on whole studs and plates are placed. With dry_run the text is only read and the report returned; it does not say what would fall with gravity on. Text that places nothing changes nothing.',
+        'Open LDraw text (.ldr or .mpd) as a new build, in one undoable step. The build on the plate before it is kept in undo and in the library. The report counts what was placed, refused with a reason, an unknown part, or left because the build was full. Only upright parts on whole or half studs and on whole plates are placed. With dry_run the text is only read and the report returned; it does not say what would fall with gravity on. Text that places nothing changes nothing.',
       inputSchema: {
         type: 'object',
         properties: {
