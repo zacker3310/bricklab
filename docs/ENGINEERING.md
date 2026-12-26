@@ -212,6 +212,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   that this version cannot read is carried untouched, and only its own feature refuses to edit it.
 - **Colours.** Rows of `COLORS` may carry the file version they came with; `versionFor` writes 8 only for a build that has one of
   those. `Shelf.slots(n)` gives stable places, kept by their count under `slots` in `bricklab.catalog.v1`.
+- **Pictures.** `Workshop.capture({ scale, clear })` draws a picture in tiles of the canvas's own size, in one task, then puts
+  everything back and draws the studio again before it waits for the file. The limits are `EDGE`, `AREA` and `HANDHELD` in `view.js`.
+  The last is for phones and was measured in Chromium on a Mac only.
 - **Finishes are drawn by `finishes.js`**, which holds the surfaces. A batch is named by its part, or `part|finish`, and is made on first
   use, so a build without finishes draws what it drew. Metal reflects a room drawn once through `PMREMGenerator`. If that fails a
   painted cube is used, then none, and the renderer's target is put back each time.
