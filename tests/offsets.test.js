@@ -8,14 +8,27 @@ import * as cad from '../dist/src/cad.js';
 import { diagnose } from '../dist/src/check.js';
 import { edgesOf, worldConnectors } from '../dist/src/connect.js';
 import { exportGlb } from '../dist/src/gltf.js';
-import { exportLdraw, importLdraw } from '../dist/src/ldraw.js';
+import { exportLdraw, importLdraw, workshop } from '../dist/src/ldraw.js';
 import { decodeShare, encodeShare } from '../dist/src/share.js';
 import { isNewer } from '../dist/src/shelf.js';
 import { solve } from '../dist/src/snap.js';
 import { alternatives } from '../dist/src/alternatives.js';
 import { dice } from './support/slow-shape.js';
 
-const { COLORS, Model, PARTS, STUD_CLASH, UNIT, bounds, columns, contacts, neighbours, settle, validateProject } = lib;
+const {
+  COLORS,
+  Model,
+  PARTS,
+  STUD_CLASH,
+  UNIT,
+  bounds,
+  columns,
+  contacts,
+  halfOn,
+  neighbours,
+  settle,
+  validateProject,
+} = lib;
 const HEX = COLORS[0][1],
   OFF_STUDS = 'Half a stud off, it cannot stand on the plate',
   X = { dx: 10 },
@@ -55,6 +68,15 @@ test('10 in dx or dz moves a piece half a stud, and it covers every whole cell i
   assert.deepEqual([b.x, b.x2, b.z, b.z2, b.X, b.X2, b.Z, b.Z2], [3, 5, -2, 1, 7, 9, -3, 1]);
   for (const dx of [0, 3, '10', null, undefined, true])
     assert.deepEqual(bounds(at('b12', 3, 0, -2, { dx })), bounds(at('b12', 3, 0, -2)), String(dx));
+});
+test('half a stud on from a piece that is off already is a whole stud on, along x and along z', () => {
+  const from = (more, X, Z) => halfOn(at('b11', 1, 0, -2, more), X, Z);
+  assert.deepEqual(from({}, 1, 1), { x: 1, z: -2, ...XZ });
+  assert.deepEqual(from({}, -1, -1), { x: 0, z: -3, ...XZ });
+  assert.deepEqual(from(X, 1, 0), { x: 2, z: -2 });
+  assert.deepEqual(from(Z, 0, 1), { x: 1, z: -1 });
+  assert.deepEqual(from(XZ, -1, -1), { x: 1, z: -2 });
+  assert.deepEqual(from(XZ, 0, 0), { x: 1, z: -2, ...XZ });
 });
 test('a piece half a stud off is found by whatever could touch it, and nothing else is', () => {
   const rng = dice(35),
@@ -206,15 +228,37 @@ test('a build with a piece between the studs is not put on a plate, and the reas
   assert.equal(m.serialize().version, 1);
 });
 test('the overhang of a piece half a stud off is measured from where it stands', () => {
+  // Along x, and the same along z.
   const far = (x, more) => {
-    const m = opened([at('t12', 0, 0, 0, {}, 0, 'post'), at('p16', x, 1, 0, more, 0, 'arm')]);
-    return diagnose(m.bricks, m).some((f) => f.code === 'cantilever');
+    const along = [
+      [at('t12', 0, 0, 0, {}, 0, 'post'), at('p16', x, 1, 0, more, 0, 'arm')],
+      [at('t12', 0, 0, 0, {}, 1, 'post'), at('p16', 0, 1, x, more.dx ? Z : {}, 1, 'arm')],
+    ].map((bricks) => {
+      const m = opened(bricks);
+      return diagnose(m.bricks, m).some((f) => f.code === 'cantilever');
+    });
+    assert.equal(along[0], along[1], `${x} ${more.dx}`);
+    return along[0];
   };
   // A 1 x 6 on a 1 x 2 tile reaches four studs past its last hold there. Half a stud on it is a quarter more, since the
   // hold is only half a stud wide, and half a stud back it is under four.
   assert.deepEqual([far(0, {}), far(0, X), far(-1, X), far(-1, {})], [true, true, false, false]);
   // The same to the other side.
   assert.deepEqual([far(-4, {}), far(-5, X), far(-4, X), far(-3, {})], [true, true, false, false]);
+  // On the one stud of a jumper that is off itself: three and a half studs past it to either side are no long reach, and
+  // four and a half are.
+  for (const [r, axis] of [
+    [0, 'x'],
+    [1, 'z'],
+  ])
+    assert.deepEqual(
+      [-4, -3, -1, 0].map((along) => {
+        const m = opened([at('j12', 0, 0, 0, XZ, r, 'post'), { ...at('p16', 0, 1, 0, XZ, r, 'arm'), [axis]: along }]);
+        return diagnose(m.bricks, m).some((f) => f.code === 'cantilever');
+      }),
+      [true, false, false, true],
+      axis,
+    );
 });
 
 // ---- What an edit stores
@@ -500,8 +544,31 @@ test('symmetry puts the image of a half where a mirror would, moves it along, an
   assert.equal(m.batch(move.ops), null);
   assert.deepEqual(exact(m.bricks[1]), [-8, -6, 0, 3, 1, 3]);
   assert.equal('dx' in m.bricks[1], false);
+  // A patch that names nothing but the offset along z goes to the other side as well.
+  const [c, d] = m.bricks,
+    alone = cad.symmetric(m.bricks, { update: [{ id: c.id, patch: { dz: 0 } }] }, sym);
+  assert.equal(alone.mirrored, 1);
+  assert.equal(m.batch(alone.ops), null);
+  assert.deepEqual(
+    [exact(m.piece(c.id)).slice(4), exact(m.piece(d.id)).slice(4)],
+    [
+      [0, 2],
+      [0, 2],
+    ],
+  );
+  // And one that brings a piece over the plane is told so. The plane is half a stud on, and so is the piece at first.
+  const near = [at('b12', 0, 0, 0, Z, 1, 'near')],
+    over = cad.symmetric(near, { update: [{ id: 'near', patch: { dz: 0 } }] }, { axis: 'z', at: 0.5 });
+  assert.match(over.error ?? '', /would overlap it/);
   // A whole piece where the image would be half a stud from it is no partner.
-  assert.equal(cad.partnerOf([at('b11', 2, 0, 0, X), at('b11', -3, 0, 0)], at('b11', 2, 0, 0, X), sym), null);
+  for (const [one, axis] of [
+    [at('b11', 2, 0, 0, X, 0, 'one'), 'x'],
+    [at('b11', 0, 0, 2, Z, 0, 'one'), 'z'],
+  ])
+    for (const beside of [-4, -3]) {
+      const other = { ...at('b11', 0, 0, 0, {}, 0, 'other'), [axis]: beside };
+      assert.equal(cad.partnerOf([one, other], one, { axis, at: 0 }), null, `${axis} ${beside}`);
+    }
 });
 test('Measure counts halves', () => {
   const said = cad.measure(at('b11', 0, 0, 0), at('b11', 3, 0, 0, X));
@@ -540,6 +607,21 @@ test('the copies of a pattern stand off as their source does, follow it, and com
     back = new Model();
   back.replace(saved);
   assert.equal(JSON.stringify(back.serialize()), JSON.stringify(saved));
+  // Something falls as a file opens. A pattern whose copies all are where it puts them stays, and one with a copy half a
+  // stud from there does not: the next edit would move that copy.
+  const { dz, ...whole } = saved.bricks.at(-1),
+    falling = at('b11', 8, 9, 8, {}, 0, 'loose'),
+    opening = (copy) => {
+      const read = validateProject(
+        { ...saved, bricks: [...saved.bricks.slice(0, -1), copy, falling] },
+        { gravity: true },
+      );
+      assert.equal(read.bricks.at(-1).y, 0);
+      return [read.features?.length ?? 0, read.bricks.filter((b) => b.feature).length, read.bricks.at(-2).dz];
+    };
+  assert.equal(dz, 10);
+  assert.deepEqual(opening(saved.bricks.at(-1)), [1, 2, 10]);
+  assert.deepEqual(opening(whole), [0, 0, undefined]);
   m.undo();
   assert.deepEqual(copies(), [
     [2, 10, 0],
@@ -613,6 +695,42 @@ test('LDraw: a piece half a stud off on the plate is refused with the reason, an
     ['Off the stud and plate lattice'],
   );
   assert.deepEqual(read(...base).report.refused, []);
+});
+test('LDraw: a build of another program with a half past the side of the plate is moved in, and loses nothing', () => {
+  // The last piece covers half a stud past the side, along x and along z.
+  for (const [more, r, axis] of [
+    [X, 0, 2],
+    [Z, 1, 4],
+  ]) {
+    const { text } = exportLdraw(doc([at('t22', 0, 0, 0), at('b12', 0, 1, 0, more, r)])),
+      far = text.replace(/^1 .*$/gm, (line) => {
+        const words = line.split(' ');
+        words[axis] = Number(words[axis]) + (axis === 2 ? 280 : -280);
+        return words.join(' ');
+      }),
+      { report, doc: read } = importLdraw(far);
+    assert.deepEqual([report.placed, report.refused], [2, []]);
+    validateProject(read);
+  }
+});
+test('LDraw: what is read is judged as the model judges it, against every piece it could touch, halves too', () => {
+  const rng = dice(9),
+    m = new Model(),
+    offs = [{}, X, Z, XZ],
+    judged = (one, two) => {
+      const shop = workshop(0);
+      shop.add(one);
+      assert.equal(shop.refusal(two), m.fits(two, null, [one]), JSON.stringify([one, two]));
+    };
+  m.plate = 0;
+  // A panel, whose plastic is all in the half cells at its side, and a piece that comes into the last of them.
+  judged(at('pn14', 0, 4, 0, XZ, 3), at('p24', 0, 6, 2, X, 3));
+  judged(at('pn14', 0, 4, 0, Z, 2), at('n22a', 3, 6, 1, XZ, 0));
+  for (let i = 0; i < 8000; i++)
+    judged(
+      at(rng.pick(PARTS).id, 0, 4, 0, rng.pick(offs), rng.int(4), 'one'),
+      at(rng.pick(PARTS).id, rng.int(9) - 4, rng.int(8), rng.int(9) - 4, rng.pick(offs), rng.int(4), 'two'),
+    );
 });
 test('LDraw: a piece that fell half a stud off onto the plate comes back where it lies, alone or not', () => {
   for (const beside of [[], [at('b11', 5, 0, 5, {}, 0, 'beside')]]) {
@@ -746,6 +864,17 @@ test('a place on whole studs that is free is taken, though a jumper or a piece h
     whole = onto(on, 'j', 'b22', 1, 1);
   assert.deepEqual([whole.spot, whole.snapped], [{ x: 0, y: 1, z: 0, r: 0 }, false]);
 });
+test('a half is looked for beside a piece pointed at and over any under the footprint, off itself or with a stud between', () => {
+  // A brick half a stud off along z: what goes on it goes along.
+  const off = opened([at('b22', 3, 0, 1, Z, 0, 'b')]);
+  assert.deepEqual(onto(off, 'b', 'b12', 3, 1.75, { r: 1 }).spot, { x: 3, y: 3, z: 0, r: 1, dz: 10 });
+  // The ground is pointed at, and the piece is in the way there.
+  const under = opened([at('p12', 2, 0, 0, XZ, 1, 'p')]);
+  assert.deepEqual(ask(under, 'b12', 3.25, 2, { r: 1 }).spot, { x: 2, y: 1, z: 0, r: 1, ...XZ });
+  // The piece that is pointed at is not under the footprint, only its stud is in the way.
+  const side = opened([at('n11o', 3, 0, 3, X, 1, 'n')], { plate: 0 });
+  assert.deepEqual(onto(side, 'n', 'b12', 4.5, 2.5, { r: 2 }).spot, { x: 3, y: 0, z: 1, r: 2, ...XZ });
+});
 test('no half is tried where nothing is off the cells: a refused spot is slid by whole studs', () => {
   const m = opened([at('b24', 0, 0, 0, {}, 0, 'b'), at('b24', 0, 3, 0, {}, 0, 'top')]);
   for (let x = -1; x <= 5; x += 0.35)
@@ -773,6 +902,20 @@ test('with half steps the place nearest to the pointer that fits is taken, half 
   assert.deepEqual(ask(m, 'b11', 8, 8, { half: true }).spot, { x: 7, y: 0, z: 7, r: 0, dx: 10, dz: 10 });
   const plate = ask(opened([]), 'b11', 8, 8, { half: true });
   assert.deepEqual([plate.spot, plate.ok], [{ x: 8, y: 0, z: 8, r: 0 }, true]);
+  // Where the whole place is refused: without snapping, and raised, the nearest half that fits is taken in its stead.
+  const j = opened([at('j12', 0, 0, 0, {}, 0, 'j')]),
+    exactly = onto(j, 'j', 'b11', 1.1, 0.5, { half: true, raw: true });
+  assert.deepEqual([exactly.spot, exactly.ok], [{ x: 0, y: 1, z: 0, r: 0, dx: 10 }, true]);
+  assert.equal(onto(j, 'j', 'b11', 1.1, 0.5, { raw: true }).ok, false);
+  const n = opened([at('n14o', 1, 0, 0, {}, 1, 'n')]),
+    raised = ask(n, 'b11', 2.75, 2.75, { target: n.bricks[0], half: true, offset: 1 });
+  assert.deepEqual([raised.ok, 'dx' in raised.spot || 'dz' in raised.spot], [true, true]);
+  // With snapping the search goes on from there, and a place that grips is worth more than the nearest.
+  const s = opened([at('n12o', 2, 0, 0, XZ, 2, 'n')]);
+  assert.deepEqual(onto(s, 'n', 'b22', 3, 0.75, { r: 1, half: true }).spot, { x: 2, y: 3, z: -1, r: 1, ...XZ });
+  // A half that is free is taken as it is: a brick with holes is not turned away from it to find a stud to hold.
+  const holes = opened([at('n12o', 2, 0, 2, {}, 1, 'n')], { plate: 0 });
+  assert.deepEqual(onto(holes, 'n', 'h14o', 0.75, 3.25, { r: 1, half: true }).spot, { x: 0, y: 0, z: 1, r: 1, dx: 10 });
   // Studs in the way of a half leave the whole.
   const b = opened([at('b24', 0, 0, 0, {}, 0, 'b')]);
   assert.deepEqual(onto(b, 'b', 'b11', 1.02, 0.5, { half: true }).spot, { x: 1, y: 3, z: 0, r: 0 });
@@ -786,6 +929,16 @@ test('Tab goes round the places half a stud off as well, and each of them can be
   assert.equal(new Set(keys).size, keys.length);
   for (const { spot, ok } of list)
     assert.ok(ok && !m.valid({ part: 'b12', color: HEX, ...spot }), JSON.stringify(spot));
+  // Of two that are as near and touch the same, the whole one stands for the place.
+  const tile = opened([at('t11', 0, 0, 0, Z, 0, 't')]),
+    tie = { part: 'b22', r: 3, color: HEX, target: tile.bricks[0], point: { x: 0.75, y: UNIT, z: 2.25 }, half: true };
+  assert.deepEqual(
+    alternatives(tile, tie, Infinity).map((found) => found.spot),
+    [
+      { x: 0, y: 0, z: 2, r: 3 },
+      { x: 0, y: 1, z: 1, r: 3 },
+    ],
+  );
 });
 
 // ---- Falling
