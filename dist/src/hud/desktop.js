@@ -10,6 +10,7 @@ import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 import { slotsFor } from './colours.js';
 import { editRow, outlinePanel, treeShown } from './edit.js';
+import { symmetryTool } from './symmetry.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
   const s = this.s,
@@ -129,11 +130,18 @@ function controls() {
     disabled: !!(s.steps || s.view.explode),
     aria: 'View panel',
   });
+  // Symmetry goes with every tool, so its button stays, but not where nothing is edited. While nothing is selected Move has
+  // a row with a wider one.
+  const row = s.tool === 'transform' && !s.sel.length && !s.wheel && !s.steps && !s.view.explode && !panel;
+  if (!row && !s.steps && !s.view.explode) {
+    const [id, label, options] = symmetryTool(s, 'Sym');
+    this.button(id, label, w - 62, 384, 42, 34, { small: true, ...options });
+  }
   // With a selection the inspector stands here and has a button of its own for it. The wheel, Steps and the View panel
   // take its place.
   if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || s.view.explode || panel)
     showAll(this, w - 142, 343, 72, 34);
-  if (s.tool === 'transform' && !s.sel.length && !s.wheel && !s.steps && !s.view.explode && !panel) editRow(this);
+  if (row) editRow(this);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
   const tools = [
       ['build', 'Build', 'B'],

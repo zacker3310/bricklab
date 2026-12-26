@@ -57,6 +57,29 @@ test('Y goes from off to X to Z to off, the chip moves the plane, and another bu
   expect((await studio.diag()).symmetry).toBeNull();
 });
 
+test('there is one Symmetry button on the desktop whatever the tool and whatever is selected', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  const buttons = async () => (await studio.diag()).zones.filter((z) => z.id === 'edit:sym');
+  for (const tool of ['b', 'v', 'w', 'm']) {
+    await studio.press(tool);
+    expect(await buttons(), tool).toHaveLength(1);
+  }
+  await studio.press('w');
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  expect(await buttons()).toHaveLength(1);
+  // It goes through the middle of what is selected, as with the key.
+  await studio.click('edit:sym');
+  expect((await studio.until((d) => d.symmetry, 'symmetry')).symmetry).toEqual({ axis: 'x', at: 5 });
+  await studio.press('b');
+  await studio.click('edit:sym');
+  expect((await studio.until((d) => d.symmetry.axis === 'z', 'the other axis')).symmetry.axis).toBe('z');
+  await studio.click('edit:sym');
+  await studio.until((d) => !d.symmetry, 'symmetry to be off');
+  await studio.click('steps:open');
+  expect(await buttons()).toEqual([]);
+});
+
 test('Build shows a ghost on each side and places both as one step, or one on the plane, or neither', async ({
   studio,
 }) => {
