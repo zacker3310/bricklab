@@ -210,6 +210,100 @@ test('a drag is drawn on both sides before it is let go, and a typed place and a
   await expect(form(studio.page)).toBeVisible();
 });
 
+const ONTO = 'Brick 2 × 2 has a mirror image now. They move together.';
+const xOf = (d) => Object.fromEntries(d.project.bricks.map((b) => [b.id, b.x]));
+test('nudged past the mirror spot of another piece, a piece goes on alone, and a stop there is told', async ({
+  studio,
+}) => {
+  const start = build('Past', [
+    piece('mine', 'b22', -7, 0, 0, COLOR.coral),
+    piece('other', 'b22', 4, 0, 0, COLOR.coral),
+  ]);
+  await studio.open({ project: start });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(-6, 3, 1);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  await forget(studio);
+  // The first lands on the spot and the second leaves it. They are one step when they come within 1.2 s, so nothing waits.
+  await studio.page.keyboard.press('ArrowRight');
+  await studio.page.keyboard.press('ArrowRight');
+  let d = await studio.until((now) => xOf(now).mine === -5, 'two nudges');
+  expect([xOf(d), d.history.undo, d.undoLabel]).toEqual([{ mine: -5, other: 4 }, 1, 'Move 1 piece']);
+  const nudged = d.project.bricks;
+  await studio.press('ControlOrMeta+z');
+  await steps(studio, 0);
+  await studio.click('field:x');
+  await studio.page.keyboard.press('ControlOrMeta+a');
+  await studio.page.keyboard.type('-5');
+  await studio.page.keyboard.press('Enter');
+  d = await steps(studio, 1);
+  expect(d.project.bricks).toEqual(nudged);
+  // On the spot itself it is told, and the next move of its own takes the other along.
+  await forget(studio);
+  await studio.page.keyboard.press('ArrowLeft');
+  d = await studio.until((now) => xOf(now).mine === -6, 'a nudge back');
+  expect(xOf(d).other).toBe(4);
+  await expect.poll(() => said(studio)).toContain(ONTO);
+  await studio.click('field:x');
+  await studio.page.keyboard.press('ControlOrMeta+a');
+  await studio.page.keyboard.type('-7');
+  await studio.page.keyboard.press('Enter');
+  d = await studio.until((now) => xOf(now).mine === -7, 'the typed place');
+  expect([xOf(d).other, d.undoLabel]).toEqual([5, 'Move 1 piece and its mirror image']);
+});
+
+test('the wheel raises and lowers a piece past the mirror spot of another without taking it along', async ({
+  studio,
+}) => {
+  await studio.open({
+    project: build('Past', [piece('mine', 'b22', -6, 2, 0, COLOR.coral), piece('other', 'b22', 4, 1, 0, COLOR.coral)]),
+  });
+  await studio.press('v');
+  await mirrorOn(studio);
+  await studio.clickWorld(-5, 5, 1);
+  await studio.until((d) => d.wheel, 'the wheel');
+  await studio.page.keyboard.press('[');
+  await studio.page.keyboard.press('[');
+  const d = await studio.until((now) => now.project.bricks.find((b) => b.id === 'mine').y === 0, 'two presses');
+  expect(d.project.bricks.find((b) => b.id === 'other').y).toBe(1);
+  expect([d.history.undo, d.undoLabel]).toEqual([2, 'Lower Brick 2 × 2']);
+});
+
+test('nudges on both sides of a moved plane are two steps', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  await studio.page.keyboard.press('ArrowRight');
+  await studio.click('sym:more');
+  await studio.page.keyboard.press('ArrowRight');
+  const d = await studio.until((now) => xOf(now).r === 6, 'both nudges');
+  // The image of the first belongs to the plane at 0, and the second has none across the plane at half a stud.
+  expect([xOf(d).l, d.history.undo, d.undoLabel]).toEqual([-7, 2, 'Move 1 piece']);
+});
+
+test('a deleted piece leaves an image that a pattern is made from', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.clickWorld(5, 3, 1);
+  await studio.click('xf:array');
+  await fillForm(studio.page, { count: '3', x: '0', z: '-4' });
+  await form(studio.page).locator('input[type=checkbox]').check();
+  await applyForm(studio.page);
+  let d = await steps(studio, 1);
+  expect(d.pieces).toBe(5);
+  await studio.press('Escape');
+  await mirrorOn(studio);
+  await studio.clickWorld(-5, 3, 1);
+  await studio.until((now) => now.sel.join() === 'l', 'the left one to be selected');
+  await studio.press('Delete');
+  d = await steps(studio, 2);
+  expect([d.pieces, d.project.features.length, d.undoLabel]).toEqual([4, 1, 'Delete 1 piece']);
+  await expect.poll(() => said(studio)).toContain('1 piece has no mirror image now. A pattern is made from it.');
+});
+
 test('what is left alone is told in words, and a locked image refuses and changes nothing', async ({ studio }) => {
   const LOCKED = structuredClone(PAIR);
   LOCKED.version = 2;

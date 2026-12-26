@@ -5,7 +5,17 @@ import assert from 'node:assert/strict';
 import { COLORS, LIMIT, LIMIT_REACHED, Model, PARTS } from '../dist/src/model.js';
 import { arrayed, mirrored, moved, pivotAt, recoloured, replacedPart, rotated } from '../dist/src/cad.js';
 import { blockedSlots, tweak } from '../dist/src/wheel.js';
-import { across, bothSides, leading, leftAlone, planeOf, pairing, refusal } from '../dist/src/symmetry.js';
+import {
+  across,
+  bothSides,
+  joined,
+  leading,
+  leftAlone,
+  planeOf,
+  pairing,
+  refusal,
+  sourcesOf,
+} from '../dist/src/symmetry.js';
 import { odd } from './support/mirror.js';
 
 const C = COLORS.map((c) => c[1]),
@@ -171,6 +181,98 @@ test('an image that is so already is not counted, and one of another colour is t
   const now = pairing(m.bricks, X0);
   assert.equal(make(m, { update: [{ id: 'one', patch: { z: 9 } }] }), null);
   assert.equal(leftAlone(now, m, X0, new Set(['one'])), null, 'said once');
+});
+
+test('a nudged trip past the mirror spot of another piece ends as one typed move does, and does not take it along', () => {
+  const bricks = [at('mine', 'b22', -9, 0, 0), at('other', 'b22', 4, 0, 0)],
+    typed = open(bricks),
+    trip = open(bricks);
+  assert.equal(make(typed, { update: moved([typed.piece('mine')], { x: 6 }) }), null);
+  const held = bothSides(trip.bricks, { update: moved([trip.piece('mine')], { x: 1 }) }, X0).pairs;
+  assert.deepEqual([...held], [['mine', null]]);
+  for (let i = 0; i < 6; i++) {
+    const both = bothSides(trip.bricks, { update: moved([trip.piece('mine')], { x: 1 }) }, X0, { held });
+    assert.equal(both.also, 0, `press ${i + 1}`);
+    assert.equal(trip.batch(both.ops), null);
+  }
+  assert.deepEqual(trip.serialize().bricks, typed.serialize().bricks);
+  assert.deepEqual(xs(trip), [-3, 4]);
+  // A separate move that begins on the spot takes it along.
+  const there = open([at('mine', 'b22', -6, 0, 0), at('other', 'b22', 4, 0, 0)]);
+  assert.equal(make(there, { update: moved([there.piece('mine')], { x: 1 }) }), null);
+  assert.deepEqual(xs(there), [-5, 3]);
+});
+
+test('a pair stays one to the end of a run, and is one no more once something took its image away', () => {
+  const m = open([at('l', 'b22', -6, 0, 0), at('r', 'b22', 4, 0, 0)]),
+    held = new Map([['l', 'r']]);
+  const also = () => bothSides(m.bricks, { update: moved([m.piece('l')], { z: 1 }) }, X0, { held }).also;
+  assert.equal(also(), 1);
+  m.batch({ update: [{ id: 'r', patch: { z: 5 } }] });
+  assert.equal(also(), 0);
+});
+
+test('a move that ends on the mirror spot of a piece it was no pair with is told of', () => {
+  const say = (more, patch = { x: -6 }) => {
+    const m = open([at('mine', 'b22', -9, 0, 0), at('other', 'b22', 4, 0, 0, more)]),
+      both = bothSides(m.bricks, { update: [{ id: 'mine', patch }] }, X0);
+    assert.equal(m.batch(both.ops), null);
+    return joined(m.bricks, X0, both.pairs);
+  };
+  assert.equal(say(), 'Brick 2 × 2 has a mirror image now. They move together.');
+  assert.equal(say({ locked: true }), 'Brick 2 × 2 has a mirror image now, and it is locked.');
+  assert.equal(
+    say({ color: C[3] }),
+    'Brick 2 × 2 has a mirror image now, in another colour or finish. They move together.',
+  );
+  assert.equal(say({}, { x: -7 }), null);
+  const m = open([
+      at('a', 'b11', -9, 0, 0),
+      at('b', 'b11', -9, 0, 4),
+      at('c', 'b11', 5, 0, 0),
+      at('d', 'b11', 5, 0, 4),
+    ]),
+    both = bothSides(m.bricks, { update: moved([m.piece('a'), m.piece('b')], { x: 3 }) }, X0);
+  assert.equal(m.batch(both.ops), null);
+  assert.equal(joined(m.bricks, X0, both.pairs), '2 pieces have a mirror image now. They move together.');
+  // A pair that goes on being one is nothing new.
+  const pair = bothSides(m.bricks, { update: moved([m.piece('a')], { z: 1 }) }, X0);
+  assert.equal(m.batch(pair.ops), null);
+  assert.equal(joined(m.bricks, X0, pair.pairs), null);
+});
+
+test('a delete leaves an image that a pattern is made from, with its copies, and says so', () => {
+  const start = () => {
+    const m = open([at('l', 'b11', -6, 0, 0), at('r', 'b11', 5, 0, 0)]),
+      { feature } = m.draftPattern({ sources: ['r'], count: 4, x: 0, y: 0, z: 3 });
+    assert.equal(m.batch({ features: [feature] }), null);
+    return m;
+  };
+  let m = start();
+  const was = pairing(m.bricks, X0),
+    both = bothSides(m.bricks, { remove: ['l'] }, X0, { keep: sourcesOf(m) });
+  assert.deepEqual([both.also, both.kept, both.ops.remove], [0, 1, ['l']]);
+  assert.equal(m.batch(both.ops), null);
+  assert.deepEqual([m.bricks.length, m.features.length], [4, 1]);
+  assert.equal(
+    leftAlone(was, m, X0, new Set(['l']), undefined, both.kept),
+    '1 piece has no mirror image now. A pattern is made from it.',
+  );
+  // Asked for by name it goes, and one on the side that was picked goes with its pattern, as without symmetry.
+  for (const remove of [['l', 'r'], ['r']]) {
+    m = start();
+    const ops = bothSides(m.bricks, { remove }, X0, { keep: sourcesOf(m) });
+    assert.equal(ops.kept, 0);
+    assert.equal(m.batch(ops.ops), null);
+    assert.equal(m.bricks.length, 0);
+  }
+  // It stays, so a lock on it is no reason to refuse.
+  m = start();
+  assert.equal(m.batch({ update: [{ id: 'r', patch: { locked: true } }] }), null);
+  assert.equal(bothSides(m.bricks, { remove: ['l'] }, X0, { keep: sourcesOf(m) }).kept, 1);
+  // A move takes it along, with its pattern.
+  m = start();
+  assert.equal(bothSides(m.bricks, { update: [{ id: 'l', patch: { z: 1 } }] }, X0, { keep: sourcesOf(m) }).also, 1);
 });
 
 test('linked copies and what falls are told of too', () => {

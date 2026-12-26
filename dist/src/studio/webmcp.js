@@ -16,7 +16,7 @@ import {
 } from '../model.js';
 import { diagnose } from '../check.js';
 import { repair } from '../repair.js';
-import { bothSides } from '../symmetry.js';
+import { bothSides, sourcesOf } from '../symmetry.js';
 import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
@@ -61,7 +61,7 @@ function wrongMirror({ mirror, ...input }) {
 // An edit on both sides. One that names no pieces as it should is for the model to refuse.
 function mirroredEdit(ops, sym) {
   try {
-    return bothSides(model.bricks, ops, sym);
+    return bothSides(model.bricks, ops, sym, { keep: sourcesOf(model) });
   } catch {
     return { error: model.check(ops) || 'That edit cannot be mirrored' };
   }
@@ -623,7 +623,7 @@ export function registerTools() {
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
         'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay. ' +
-        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone.',
+        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone, and a mirror image that a pattern is made from is not removed.',
       inputSchema: {
         type: 'object',
         properties: {
