@@ -698,6 +698,8 @@ test('a library that takes no more saves is said once, and the copy on this devi
 }) => {
   await studio.open({ project: HOUSE });
   await inLibrary(studio);
+  // Storing its picture saves the build first. At the moment of an edit that would be a second refusal for one brick.
+  await studio.until((d) => d.pictures.stored === 1, 'the picture of the build to be stored');
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = () => {
       throw new DOMException('Not now.', 'UnknownError');
