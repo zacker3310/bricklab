@@ -8,7 +8,17 @@
 // measure here. Before the scene learned to send only what changed (commit fd61cd2) every drawn frame wrote every
 // part's buffers again whole, each with room for 2,000 pieces: 54 parts x 2,000 x 76 bytes = 8,208,000 bytes a frame.
 import { test, expect, project, UNIT, COLOR } from './support/studio.js';
-import { wall, still, quiet, watchUploads, takeUploads, total, screenColours, shows } from './support/render.js';
+import {
+  wall,
+  still,
+  quiet,
+  watchUploads,
+  markPictures,
+  takeUploads,
+  total,
+  screenColours,
+  shows,
+} from './support/render.js';
 
 // One piece in its part's buffers: a 4 x 4 matrix and a colour, as 32-bit floats.
 const SLOT = (16 + 3) * 4;
@@ -164,17 +174,24 @@ test('placing one piece on 1,999 sends that piece', async ({ studio, page }) => 
   let d = await still(studio);
   expect(d.pieces).toBe(1999);
 
+  await markPictures(page);
   // The top layer stops short of the near rows, so the layer under it is open there.
   await takeUploads(page);
   await studio.clickWorld(2, 45, 9);
   await studio.until((now) => now.pieces === 2000, 'the 2,000th piece');
   d = await still(studio);
-  const frames = await takeUploads(page);
+  const all = await takeUploads(page),
+    frames = all.filter((frame) => !frame.picture),
+    pictures = all.filter((frame) => frame.picture);
   record('placing one piece on 1,999', frames);
 
   expect(d.pieces).toBe(2000);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeLessThan(FEW_KB);
   expect(total(frames, 'vertex'), 'vertex bytes from the click to rest').toBeGreaterThanOrEqual(SLOT);
+  // Once the build is at rest a picture of it is taken, in a frame of its own that shows nothing. That drawing has another
+  // size than the screen, so the renderer makes every mesh ready anew and sends the part that changed whole, once.
+  expect(pictures.length).toBe(1);
+  expect(total(pictures, 'vertex'), 'vertex bytes for the picture').toBeLessThanOrEqual(2048 * SLOT);
 });
 
 test('one step of dragging one piece among 1,999 sends that piece', async ({ studio, page }) => {

@@ -165,6 +165,17 @@ export async function watchUploads(page) {
   });
 }
 
+// Marks the records of the frames in which a picture of the build was taken for My builds.
+export const markPictures = (page) =>
+  page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js'),
+      { picture } = world;
+    world.picture = function () {
+      window.__uploads.now.picture = true;
+      return picture.apply(this, arguments);
+    };
+  });
+
 // The frames recorded since the last call, oldest first.
 export function takeUploads(page) {
   return page.evaluate(() => window.__uploads.frames.splice(0));
