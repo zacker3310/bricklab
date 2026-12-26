@@ -54,7 +54,6 @@ function exportLayout(hud, mw) {
   const { model } = hud.s,
     touch = hud.mode !== 'desktop',
     left = missingParts(model.bricks).reduce((n, m) => n + m.count, 0),
-    wide = columns(hud) > 1,
     bh = touch ? 44 : 46,
     size = small(hud),
     step = Math.ceil(size * 1.3),
@@ -87,22 +86,25 @@ function exportLayout(hud, mw) {
     credit = hud.lines(CREDIT, inner, size),
     saves = 'Your work also saves automatically in this browser.',
     room = hud.h - 32;
-  // Puts everything in its place, counted from the top of the first button.
-  const lay = (about, words) => {
+  // Puts everything in its place, counted from the top of the first button. `about` has each download say what it is good
+  // for; without it only a warning is left, and with `bare` not even that.
+  const lay = (words, { wide = false, about = false, bare = false } = {}) => {
     const buttons = [],
       texts = [];
     let y = 0;
     const file = ([id, label, brief, note, color = C.muted], x, w) => {
         buttons.push({ id, label: wide ? brief : label, aria: label, x, y, w, h: bh });
-        const lines = !about ? [] : wide ? hud.lines(note, w, size) : [note];
-        if (about) texts.push({ lines, x, y: y + bh + 12, w, color });
-        return about ? 28 + (lines.length - 1) * step : GAP;
+        const said = about || (color !== C.muted && !bare),
+          lines = wide ? hud.lines(note, w, size) : [note];
+        if (said) texts.push({ lines, x, y: y + bh + 12, w, color });
+        return said ? 28 + (lines.length - 1) * step : GAP;
       },
       photo = () => {
-        const w = wide ? (inner - 12) / 2 : inner;
-        buttons.push({ id: 'photo', label: 'Save image (.png)', x: 0, y, w, h: bh });
+        // Beside each other the sizes get what a finger needs of them first.
+        const w = wide ? Math.max((inner - 12) / 2, 230) : inner;
+        buttons.push({ id: 'photo', label: 'Save image (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
         if (!wide) y += bh + GAP;
-        sizes(wide ? w + 12 : 0, y, w);
+        sizes(inner - w, y, w);
         y += bh;
         texts.push({ lines: words, x: 0, y: y + 12, w: inner, color: C.text });
         y += words.length * step + (about ? 16 : 6);
@@ -148,9 +150,16 @@ function exportLayout(hud, mw) {
     return { buttons, texts, under: y, high: y + heightOf(credit, size) + 14 };
   };
   const full = hud.lines(says, inner, size),
-    // The last way has the words on the picture on one line, however small.
-    ways = [lay(true, full), lay(false, full), lay(false, [says])],
-    way = ways.find((l) => 60 + l.high <= room) ?? ways[2],
+    // The last of them has the words on the picture on one line, however small.
+    ways = (wide) => [
+      lay(full, { wide, about: true }),
+      lay(full, { wide }),
+      lay([says], { wide }),
+      lay([says], { wide, bare: true }),
+    ],
+    // A low window that is not as wide as a phone on its side has them beside each other only where nothing else fits.
+    tries = columns(hud) > 1 ? ways(true) : [...ways(false), ...(inner >= 400 ? ways(true) : [])],
+    way = tries.find((l) => 60 + l.high <= room) ?? tries.at(-1),
     named = 92 + way.high <= room,
     top = named ? 92 : Math.max(52, Math.min(60, room - way.high)),
     saved = top + way.high + 20 <= room;

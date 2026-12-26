@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
 import { Model } from '../dist/src/model.js';
+import { missingParts } from '../dist/src/exchange.js';
+import { PARTS } from '../dist/src/model.js';
 
 const SCREENS = [
   [1440, 900, false],
@@ -14,6 +16,8 @@ const SCREENS = [
   [320, 568, true],
   [568, 320, true],
   [568, 264, true],
+  [533, 320, true],
+  [480, 320, true],
   [820, 1180, true],
   [1180, 820, true],
 ];
@@ -35,9 +39,17 @@ const words = (hud) =>
     .map((it) => it.str)
     .join(' ');
 
-for (const [w, h, coarse] of SCREENS)
-  test(`on ${w} by ${h} every control is there, large enough and clear of the others`, () => {
-    const model = new Model(),
+// One piece that LDraw has no part for.
+const lacking = () => {
+  const model = new Model(),
+    { id } = PARTS.find((p) => missingParts([{ part: p.id }]).length);
+  model.add({ part: id, x: 0, y: 0, z: 0, r: 0, color: '#ef6454' });
+  return model;
+};
+
+for (const [w, h, coarse, warned] of SCREENS.flatMap((one) => [[...one], [...one, true]]))
+  test(`on ${w} by ${h} every control is there, large enough and clear of the others${warned ? ', with a warning too' : ''}`, () => {
+    const model = warned ? lacking() : new Model(),
       hud = open(w, h, coarse, { view: { xray: true, clear: true, png: 4 }, state: { model, visOff: new Set() } }),
       ids = hud.zones.map((z) => z.id),
       frame = hud.items.find((it) => it.kind === 'tile' && it.w === Math.min(w - 24, 620) && it.r === 22);
@@ -63,6 +75,17 @@ for (const [w, h, coarse] of SCREENS)
       for (const z of hud.zones.filter((z) => z.id !== 'close'))
         assert.ok(bottom <= z.y || top >= z.y + z.h || it.x >= z.x + z.w || it.x < z.x, `“${it.str}” lies on ${z.id}`);
     }
+  });
+
+for (const [w, h] of [
+  [568, 320],
+  [320, 568],
+  [390, 844],
+])
+  test(`on ${w} by ${h} the pieces an LDraw file would leave out are named beside it, whatever else there is to say`, () => {
+    const model = lacking(),
+      hud = open(w, h, true, { view: { xray: true, clear: true, png: 4 }, state: { model } });
+    assert.match(words(hud), /1 piece has no LDraw part/);
   });
 
 test('the size that is chosen is lit, one that is too large cannot be pressed, and the largest there is is lit for it', () => {

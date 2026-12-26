@@ -155,7 +155,6 @@ test('X-ray lets it through as well, and the shadows of the studio are as before
   await says(studio, 'Snapshot downloaded: 1440 × 900, transparent, X-ray on');
   await studio.press('x');
   // An edit and the picture in one task: the sun's map is drawn while the plate is away.
-  await studio.click('png:clear').catch(() => {});
   const view = { x: 0, y: 200, width: 1440, height: 700 },
     coming = page.waitForEvent('download');
   await page.evaluate(async () => {

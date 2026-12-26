@@ -1015,10 +1015,19 @@ export class Workshop {
   // `clear` one has the pieces alone: no ground, plate, grid or background, and so no shadow under the build either.
   //
   // A large one is drawn in tiles of the canvas's own size, so that the graphics card needs no more memory for it than for
-  // the screen. All of them are drawn on the canvas in one go and everything is put back before anything is waited for, so
-  // no edit comes between two of them and the screen never shows one: whatever it draws next covers them. It throws where
-  // the graphics card is gone, or where the browser has no canvas that large.
-  async capture({ scale = 1, clear = false } = {}) {
+  // the screen. All of them are drawn on the canvas in one go, and everything is put back and the studio drawn again before
+  // anything is waited for, so no edit comes between two of them and the screen never shows one. It throws where the
+  // graphics card is gone, or where the browser has no canvas that large.
+  async capture(options) {
+    const sheet = document.createElement('canvas');
+    try {
+      return await this.captureOn(sheet, options);
+    } finally {
+      // Its memory is wanted back now, not when the page is next tidied up.
+      sheet.width = sheet.height = 0;
+    }
+  }
+  async captureOn(sheet, { scale = 1, clear = false } = {}) {
     const { renderer: r, camera, lens, scene, sun, hidden, overrides } = this,
       { aspect } = camera,
       { background, fog } = scene,
@@ -1026,9 +1035,8 @@ export class Workshop {
       [w, h] = this.bufferSize,
       width = w * scale,
       height = h * scale,
-      sheet = Object.assign(document.createElement('canvas'), { width, height }),
       // Kept off the graphics card, which would have to hold all of it.
-      paper = sheet.getContext('2d', { willReadFrequently: true }),
+      paper = Object.assign(sheet, { width, height }).getContext('2d', { willReadFrequently: true }),
       moved = hidden != null || overrides.size > 0;
     // One past its limit is null, or takes every call and stays empty.
     paper?.fillRect(width - 1, height - 1, 1, 1);
@@ -1075,12 +1083,11 @@ export class Workshop {
         this.sync();
       }
       this.dirty = true;
+      if (!this.lost) this.render();
     }
     // What was drawn on a card that went meanwhile is nothing, and no error. WebGPU only tells of it later.
     const gone = this.lost,
       blob = !gone && (await new Promise((resolve) => sheet.toBlob(resolve, 'image/png')));
-    // Its memory is wanted back now, not when the page is next tidied up.
-    sheet.width = sheet.height = 0;
     if (gone || (await Promise.race([r.backend.device?.lost, null])))
       throw new Error('The graphics card went while a picture was drawn');
     if (!blob) throw new Error('The browser made no file of the picture');

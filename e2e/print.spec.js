@@ -189,6 +189,36 @@ test('the turntable stops for it, and the picture is of the view it stopped at',
   expect((await scene(page)).controls[2]).toBe(false);
 });
 
+for (const [renderer, name] of BOTH)
+  test(`the screen shows the studio, and no tile of the picture, as soon as it is drawn, on ${name}`, async ({
+    studio,
+    page,
+  }) => {
+    await studio.open({ project: KIT, renderer });
+    test.skip(renderer === 'webgpu' && (await studio.diag()).backend !== 'WebGPU', 'This machine has no WebGPU.');
+    await choose(studio, ['png:2', 'png:clear']);
+    // The file is made in the task the tiles were drawn in, before the browser shows anything of it.
+    await page.evaluate(() => {
+      const { toBlob } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.toBlob = function (...args) {
+        // The pictures for My builds come this way as well.
+        if (this.width !== 2880) return toBlob.apply(this, args);
+        const small = Object.assign(document.createElement('canvas'), { width: 144, height: 90 }),
+          paper = small.getContext('2d');
+        paper.drawImage(document.querySelector('#world'), 0, 0, 144, 90);
+        const { data } = paper.getImageData(0, 0, 144, 90);
+        window.shown = data.filter((v, i) => i % 4 === 3 && v < 255).length;
+        // The yellow button of the tool in hand, which is drawn with the studio only.
+        window.lit = [...paper.getImageData(48, 80, 4, 4).data].slice(0, 3);
+        toBlob.apply(this, args);
+      };
+    });
+    await shoot(studio);
+    expect(await page.evaluate(() => window.shown)).toBe(0);
+    const [r, , b] = await page.evaluate(() => window.lit);
+    expect(r - b, 'the interface is there').toBeGreaterThan(80);
+  });
+
 test('a second press while one is being made makes no second one', async ({ studio, page }) => {
   await studio.open({ project: KIT });
   await choose(studio, ['png:2']);
