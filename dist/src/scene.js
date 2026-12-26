@@ -5,11 +5,22 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
-import { batchOf, finishIn, lightRoom, materialOf, partIn, rankOf } from './finishes.js';
+import { batchOf, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { slice } from './slice.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
-import { namedView, pictureTiles, BEHIND, LIGHTS } from './view.js';
+import {
+  explodedBox,
+  keptBox,
+  lifted,
+  namedView,
+  planeThrough,
+  sectionSide,
+  pictureTiles,
+  BEHIND,
+  LIGHTS,
+} from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
@@ -161,6 +172,8 @@ export class Workshop {
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
+    // The shapes of the batches whose pieces are cut by the section plane, by the name of the batch.
+    this.cuts = new Map();
     // One mesh for each part draws every solid piece of that part, and one for each part and finish, made when the first
     // such piece comes, the others. Everything about them goes by the name of the batch: see batchOf(). The table says
     // which piece is in which slot of it.
@@ -204,9 +217,21 @@ export class Workshop {
     this.selectedIds = [];
     this.overrides = new Map();
     this.hiddenSet = new Set();
-    // What sync() went by the last time: the list of pieces as it was then and the ids in it, and what was hidden, in hand
-    // and dragged.
-    this.synced = { bricks: [], ids: new Set(), hidden: null, hiddenSet: this.hiddenSet, overrides: this.overrides };
+    // The section plane that the build is cut at, or null: see section() and ../view.js.
+    this.cut = null;
+    // How far the exploded view pulls the courses apart: see explode().
+    this.spread = 0;
+    // What sync() went by the last time: the list of pieces as it was then and the ids in it, and what was hidden, in hand,
+    // dragged and cut away.
+    this.synced = {
+      bricks: [],
+      ids: new Set(),
+      hidden: null,
+      hiddenSet: this.hiddenSet,
+      overrides: this.overrides,
+      cut: null,
+      spread: 0,
+    };
     this.buildOverlays();
     this.ray = new T.Raycaster();
     this.plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -436,6 +461,20 @@ export class Workshop {
     this.hiddenSet = set;
     this.sync();
   }
+  // Cuts the build at a section plane, as ../view.js has one, or at none with null. What is behind it is neither drawn nor
+  // picked and casts no shadow, and a piece that it goes through is drawn, picked and lit as what is left of it, closed
+  // where it was cut. A piece that is being dragged is drawn whole wherever it goes, and so is every one while the build
+  // is pulled apart.
+  section(plane) {
+    this.cut = plane;
+    this.sync();
+    this.select(this.selectedIds, this.outlineWarn);
+  }
+  // Draws every piece higher by `spread` times its height above the ground, or where it is with 0.
+  explode(spread) {
+    this.spread = spread;
+    this.sync();
+  }
   // Live positions for pieces being dragged, drawn in place of the document's until the drag ends.
   setOverrides(map) {
     this.overrides = map;
@@ -488,7 +527,7 @@ export class Workshop {
   // Both buffers are there from the start. The renderer settles a mesh's pipeline the first time it draws it, so a
   // colour buffer that only appeared with the part's first piece would be ignored and that piece would draw white.
   batch(name, matrices, colors, usage) {
-    const mesh = new T.InstancedMesh(this.geometries.get(partIn(name)), this.brickMaterial(finishIn(name)), 0);
+    const mesh = new T.InstancedMesh(this.shapeOf(name), this.brickMaterial(finishIn(name)), 0);
     mesh.instanceMatrix = new T.InstancedBufferAttribute(matrices, 16).setUsage(usage);
     // The renderer reads this count for one thing: matrices few enough for the card's uniform block limit (256 on some
     // cards, 1,024 on others) it keeps in a uniform block, which it sends whole every time it draws the mesh, and more
@@ -501,6 +540,37 @@ export class Workshop {
     mesh.userData.part = name;
     this.scene.add(mesh);
     return mesh;
+  }
+  // The shape of a batch's pieces: the part's, or what a section plane leaves of it.
+  shapeOf(name) {
+    const whole = this.geometries.get(partIn(name)),
+      plane = planeIn(name);
+    if (!plane) return whole;
+    if (!this.cuts.has(name)) this.cuts.set(name, slice(T, whole, plane.normal, plane.constant));
+    return this.cuts.get(name);
+  }
+  // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
+  dropCut(name) {
+    // WebGL keeps what it noted of a mesh's buffers for good, by their numbers, and with it the buffers' memory. No other
+    // mesh has this shape's.
+    const { backend } = this.renderer,
+      shape = this.cuts.get(name),
+      of = backend.vaoCache && new Set(Object.values(shape.attributes).map((a) => `${backend.get(a).id}`));
+    for (const key of of ? Object.keys(backend.vaoCache) : []) {
+      if (!key.split(':').some((id) => of.has(id))) continue;
+      backend.gl.deleteVertexArray(backend.vaoCache[key]);
+      delete backend.vaoCache[key];
+    }
+    for (const mesh of [this.batches.get(name), this.standIns.get(name)]) {
+      if (!mesh) continue;
+      this.scene.remove(mesh);
+      mesh.dispose();
+      this.fresh.delete(mesh);
+    }
+    for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
+    this.table.forget(name);
+    shape.dispose();
+    this.cuts.delete(name);
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
   // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
@@ -645,7 +715,7 @@ export class Workshop {
   // ones the meshes draw.
   sync() {
     this.setStage(this.model.plate, this.model.width);
-    const { hidden, hiddenSet, overrides, synced } = this,
+    const { hidden, hiddenSet, overrides, cut, spread, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);
     // An edit can give a piece the id of another, and the list then has more pieces than ids. The last piece with an id
@@ -656,9 +726,15 @@ export class Workshop {
       for (const b of gone) ids.delete(b.id);
       for (const b of come) ids.add(b.id);
     }
-    this.synced = { bricks, ids, hidden, hiddenSet, overrides };
-    // Another set of hidden pieces may show or hide any of them, so all are looked at then too.
-    const all = twins || ids.size < bricks.length || hiddenSet !== synced.hiddenSet,
+    this.synced = { bricks, ids, hidden, hiddenSet, overrides, cut, spread };
+    // Another set of hidden pieces, another plane or another spread may change how any of them is drawn, so all are looked
+    // at then too.
+    const all =
+        twins ||
+        ids.size < bricks.length ||
+        hiddenSet !== synced.hiddenSet ||
+        cut !== synced.cut ||
+        spread !== synced.spread,
       out = new Set(gone.map((b) => b.id)),
       look = new Map(come.map((b) => [b.id, b]));
     // The document does not say which piece is in hand or where a drag has one, so those are looked at each time, and
@@ -669,10 +745,16 @@ export class Workshop {
     for (const [id, stored] of all ? bricks.map((b) => [b.id, b]) : look) {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
+      const over = overrides.get(id);
+      const side = cut && !over ? sectionSide(stored, cut, this.extents) : 1;
+      if (side < 0) continue;
       out.delete(id);
-      const over = overrides.get(id),
-        b = over ? { ...stored, ...over } : stored;
-      wanted.push({ id, batch: batchOf(b), x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
+      const b = over ? { ...stored, ...over } : stored;
+      const x = exact(b.x, b.dx),
+        y = spread ? lifted(b.y, spread) : b.y,
+        z = exact(b.z, b.dz),
+        plane = side || spread ? null : planeThrough(b, cut);
+      wanted.push({ id, batch: batchOf(b, plane), x, y, z, r: b.r, color: b.color });
     }
     // X-ray has the renderer make every mesh ready anew, for the sun's pass and for the camera's, when that pass draws it
     // next, and it takes a change that waits by then to be on the card. So both draw once before the first change.
@@ -691,8 +773,7 @@ export class Workshop {
         mesh = this.remesh(name, room);
         made.add(name);
       }
-      const d = dims({ part: partIn(name), r: b.r });
-      dummy.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
+      dummy.position.set(...this.footOf({ ...b, part: partIn(name) }));
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -706,6 +787,11 @@ export class Workshop {
     const changed = this.table.sync(wanted, write, (id) => this.pickGrid.remove(id), all ? null : out);
     for (const [part, batch] of changed) {
       const mesh = this.batches.get(part);
+      if (!batch.count && planeIn(part)) {
+        this.dropCut(part);
+        this.recast();
+        continue;
+      }
       mesh.count = batch.count;
       // A finish that no piece has any more costs nothing.
       if (finishIn(part)) mesh.visible = batch.count > 0;
@@ -718,6 +804,11 @@ export class Workshop {
       this.recast();
     }
     this.dirty = true;
+  }
+  // The middle of a piece's foot, which its shape is made round.
+  footOf(b) {
+    const d = dims(b);
+    return [b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2];
   }
   resize() {
     const w = innerWidth,
@@ -792,15 +883,13 @@ export class Workshop {
       if (!wanted.has(stored.id)) continue;
       const over = this.overrides.get(stored.id),
         b = over ? { ...stored, ...over } : stored,
-        d = dims(b),
-        x = exact(b.x, b.dx),
-        z = exact(b.z, b.dz),
-        x0 = x - 0.04,
-        x1 = x + d.w + 0.04,
-        y0 = b.y * UNIT - 0.04,
-        y1 = (b.y + d.h) * UNIT + 0.2,
-        z0 = z - 0.04,
-        z1 = z + d.d + 0.04;
+        q = keptBox(b, over ? null : this.cut),
+        x0 = q.x - 0.04,
+        x1 = q.x2 + 0.04,
+        y0 = q.y * UNIT - 0.04,
+        y1 = q.y2 * UNIT + 0.2,
+        z0 = q.z - 0.04,
+        z1 = q.z2 + 0.04;
       out.push(
         x0,
         y0,
@@ -886,11 +975,9 @@ export class Workshop {
   }
   // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
   screenOf(b) {
-    const d = dims(b);
+    const q = keptBox(b, this.cut);
     this.camera.updateMatrixWorld();
-    const v = new T.Vector3(exact(b.x, b.dx) + d.w / 2, (b.y + d.h) * UNIT, exact(b.z, b.dz) + d.d / 2).project(
-      this.eye,
-    );
+    const v = new T.Vector3((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2).project(this.eye);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   // Ends what is left of a turn or a pan of the camera, or of the turntable, so that it does not carry the view past the
@@ -906,7 +993,8 @@ export class Workshop {
     const { K } = this.rig,
       own = namedView(view, K, this.flat),
       { bricks } = this.model,
-      seen = framed(own, bricks.length ? boxOf(bricks) : null, this.flat, this.camera.aspect),
+      box = bricks.length ? (this.spread ? explodedBox(bricks, this.spread) : boxOf(bricks)) : null,
+      seen = framed(own, box, this.flat, this.camera.aspect),
       { position, target } = seen;
     this.controls.target.set(...target);
     this.camera.position.set(...position);
@@ -1109,19 +1197,19 @@ export class Workshop {
     return blob;
   }
   // A picture of the build for its card, `width` pixels wide, as { width, height, data } with four bytes to a pixel from
-  // the top left. It has every piece, the hidden ones too, where the document has it, on its ground and in the light of a
+  // the top left. It has every piece, those too that are hidden or cut away, where the document has it, on its ground and in the light of a
   // new studio, and nothing that is only laid over the build. It is drawn into a target of its own, so the screen keeps
   // what it shows, and everything is as it was when this returns: only the pixels are waited for. They come from the same
   // passes as the screen's, at the same samples and in the same format, or the renderer would make every mesh ready a
   // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
   // done, for a page that is on its way out of sight.
   async picture({ width = 320, now = false } = {}) {
-    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, dirty } = this,
+    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, cut, spread, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
       place = [camera.position.clone(), camera.quaternion.clone()],
       height = width / PICTURE_SHAPE,
-      whole = hidden == null && !hiddenSet.size && !overrides.size,
+      whole = hidden == null && !hiddenSet.size && !overrides.size && !cut && !spread,
       workshop = lit === LIGHTS.workshop,
       fogged = [fog.near, fog.far];
     if (this.snap?.width !== width) {
@@ -1129,7 +1217,7 @@ export class Workshop {
       this.snap = new T.RenderTarget(width, height, { depthBuffer: false });
     }
     if (!whole) {
-      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map() });
+      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map(), cut: null, spread: 0 });
       this.sync();
     }
     if (!workshop) this.light(LIGHTS.workshop);
@@ -1167,7 +1255,7 @@ export class Workshop {
       this.flat = flat;
       if (!workshop) this.light(lit);
       if (!whole) {
-        Object.assign(this, { hidden, hiddenSet, overrides });
+        Object.assign(this, { hidden, hiddenSet, overrides, cut, spread });
         this.sync();
       }
       this.dirty = dirty || !whole || !workshop;

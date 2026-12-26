@@ -10,6 +10,7 @@ import { action } from './actions.js';
 import { updatePreview, clickWorld } from './build-tool.js';
 import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
 import { dragHistory, grabHistory, wheelHistory } from './history-bar.js';
+import { dragSection, grabSection } from './inside.js';
 import { dropLasso, endLasso, moveLasso, startLasso } from './lasso.js';
 import { bindDragKeys, startDrag, moveDrag, endDrag, endBox } from './drag.js';
 import { lookOnly, picking } from './view-actions.js';
@@ -96,6 +97,8 @@ export function bindPointer() {
         // The rows of the hierarchy panel, or the marks of the history bar, when the press is on them.
         rows: grabTree(e),
         marks: grabHistory(e),
+        // Whether the press holds the section plane by its track.
+        plane: e.button === 0 && grabSection(zone, e),
         button: e.button,
         brick,
         // Begun when the build was only there to be looked at, a press does nothing to it when it ends either.
@@ -162,6 +165,7 @@ export function bindPointer() {
     const dist = session.start ? Math.hypot(e.clientX - session.start.x, e.clientY - session.start.y) : 0;
     if (session.start?.rows && dist > 6) dragTree(session.start.rows, e);
     if (session.start?.marks && dist > 6) dragHistory(session.start.marks, e);
+    if (session.start?.plane) dragSection(e);
     if (dist > 10) {
       clearTimeout(pressTimer);
       session.start.holdable = false;

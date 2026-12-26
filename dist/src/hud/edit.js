@@ -5,6 +5,7 @@ import { fullName, lockedIds, part } from '../model.js';
 import { colourName } from '../bom.js';
 import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
+import { outOfSight } from '../view.js';
 import { displayName } from '../shelf.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines, pictureScale } from './primitives.js';
@@ -30,16 +31,17 @@ export const treeRows = (s) => rowsFor(s, s.model, s.model.revision, s.tree.open
 const selectedFor = remembered((s) => new Set(s.sel));
 const selection = (s) => selectedFor(s, s.sel);
 const sharedFor = remembered((s) =>
-  sharedGroup(s.model, { sel: s.sel, exact: s.exact, picked: s.picked, hidden: s.visOff }),
+  sharedGroup(s.model, { sel: s.sel, exact: s.exact, picked: s.picked, hidden: outOfSight(s) }),
 );
 // The group that Ungroup would dissolve, or null.
 export const groupInHand = (s) =>
-  sharedFor(s, s.model, s.model.revision, s.sel, s.exact, s.picked, s.visOff, s.visOff.size);
+  sharedFor(s, s.model, s.model.revision, s.sel, s.exact, s.picked, s.visOff, s.visOff.size, s.behind);
 // Whether a row stands for what is selected, leaving out what is hidden, which cannot be.
 function isPicked(s, row) {
   if (s.tool !== 'transform' || !s.sel.length || row.hidden === 'all') return false;
-  const on = selection(s);
-  return row.ids.length > 0 && row.ids.every((id) => on.has(id) || s.visOff.has(id));
+  const on = selection(s),
+    unseen = outOfSight(s);
+  return row.ids.some((id) => on.has(id)) && row.ids.every((id) => on.has(id) || unseen.has(id));
 }
 // Whether the panel is up. It gives way to instruction playback, which shows the build as it was at a step.
 export const treeShown = (s) => s.sheet === 'tree' && !s.steps && !s.view?.turntable;

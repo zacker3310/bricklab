@@ -3,6 +3,7 @@
 import { LIMIT, LIMIT_REACHED } from '../model.js';
 import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
+import { outOfSight, sectionSide } from '../view.js';
 import { model, session, state, hud, world } from './stage.js';
 import { armed } from '../wheel.js';
 import { toast, clickSound } from './feedback.js';
@@ -11,6 +12,7 @@ import { openWheel, applySticky } from './wheel-actions.js';
 import { aimOrPlace } from './aim.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
+import { orBehind } from './inside.js';
 import { closeViewPanel, lookOnly, picking } from './view-actions.js';
 import { pickStep } from './step-edit.js';
 import { pressArmed } from './edit-actions.js';
@@ -18,6 +20,7 @@ import { chosen } from './spots.js';
 import { used } from './catalog-actions.js';
 
 let lastSolve = null;
+const added = () => model.lastAdded.at(-1);
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
 function dropCarried() {
   const c = state.carry;
@@ -31,7 +34,12 @@ function dropCarried() {
   }
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
-  toast(withFallen(c.mode === 'move' ? 'Moved' : 'Copy placed'), 'undo');
+  toast(
+    c.mode === 'move'
+      ? orBehind(c.id, withFallen('Moved'), 'Moved')
+      : orBehind(added(), withFallen('Copy placed'), 'Copied'),
+    'undo',
+  );
   updatePreview();
 }
 // Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
@@ -57,7 +65,7 @@ export function makeCandidate(x, y) {
       point: hit.point,
       dir: hit.dir,
       eye: ray.origin,
-      unseen: state.visOff,
+      unseen: outOfSight(state),
       frameOnly: hit.frameOnly,
       ignore,
       offset: session.heightOffset,
@@ -70,6 +78,7 @@ export function makeCandidate(x, y) {
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }
+const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
 export function updatePreview() {
   if (state.aim) {
     world.preview(state.modal || state.wheel ? null : state.aim, state.aim.ok);
@@ -106,7 +115,9 @@ export function updatePreview() {
       ? LIMIT_REACHED
       : session.pick
         ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
-        : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
+        : (behind(session.candidate) ? 'Behind the section plane. ' : '') +
+          (lastSolve.snapped ? 'Snapped: ' : '') +
+          lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     state.spots = !!session.pick;
@@ -169,7 +180,8 @@ export function clickWorld(x, y, touch = false, mods = {}) {
       else {
         clickSound();
         used({ part: session.candidate.part, colour: session.candidate.color });
-        if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
+        if (state.behind.has(added())) toast(orBehind(added(), '', 'Placed'), 'undo');
+        else if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
         updatePreview();
       }
     }
