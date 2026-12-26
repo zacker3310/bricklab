@@ -16,6 +16,8 @@ const keyOf = (asked, found) => {
 // The spots there are now. A full build takes no new piece anywhere, and the piece that was pointed at may be gone.
 function find(asked) {
   if (model.bricks.length >= LIMIT && !asked.ignore) return [];
+  // Pointed at nothing but a frame, it has no other place to go.
+  if (asked.frameOnly) return [];
   const target = (asked.target && model.piece(asked.target.id)) || null;
   return alternatives(model, { ...asked, target }).filter((found) => found.ok);
 }

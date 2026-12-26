@@ -613,8 +613,11 @@ export class Workshop {
   // Draws the pieces see-through, or as they are. They cast the shadows they always did, so the sun's map stands.
   xray(on) {
     // A part that changed since the last drawing would be drawn as it was, once it is made ready anew for another way of
-    // taking shadows.
-    if (this.changed.size) this.render(false);
+    // taking shadows. Where the renderer has drawn in this frame already the sun's map would wait for the next one.
+    if (this.changed.size) {
+      this.anotherFrame();
+      this.render(false);
+    }
     this.seeThrough = on;
     // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
     for (const mesh of [...this.batches.values(), ...this.standIns.values()]) mesh.receiveShadow = !on;

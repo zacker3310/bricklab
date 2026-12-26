@@ -167,3 +167,76 @@ test('a pane and a leaf go into the frames that the pointer looks through, turne
     await studio.until((now) => now.pieces === before.length + 1, 'redo');
   }
 });
+
+// Windows with a pane in hand to click at them. `put` clicks at a place in the world and tells where the pane went, or
+// null, and takes it back.
+async function windows(studio, frames, cameras = []) {
+  const { page } = studio,
+    bricks = frames.map(([id, z]) => ({ id, part: 'wf43', x: -2, y: 0, z, r: 0, color: COLORS[0][1] })),
+    views = cameras.map(([name, z]) => ({ id: name, name, position: [0.3, 2, z], target: [0.3, 1.8, 0] })),
+    project = { format: 'bricklab', version: 7, name: 'House', plate: 32, bricks, cameras: views };
+  await studio.open({ project, settings: { gravity: true } });
+  await studio.click('category:Walls');
+  await studio.click('part:wp43');
+  return {
+    async command(name) {
+      await studio.press('ControlOrMeta+K');
+      await page.keyboard.type(name);
+      await page.keyboard.press('Enter');
+      await studio.settled();
+    },
+    async put(...spot) {
+      const { pieces } = await studio.diag();
+      await studio.hoverWorld(...spot);
+      await studio.clickWorld(...spot);
+      await studio.frames(3);
+      if ((await studio.diag()).pieces === pieces) return null;
+      const { x, y, z } = (await studio.bricks()).at(-1);
+      await studio.press('ControlOrMeta+z');
+      return [x, y, z];
+    },
+  };
+}
+test('of two windows in a row a pane goes into the one in front, and with nothing behind it as well', async ({
+  studio,
+}) => {
+  const { command, put } = await windows(
+    studio,
+    [
+      ['front', 4],
+      ['back', -4],
+    ],
+    [['Before', 30]],
+  );
+  await command('View: Before');
+  for (const y of [2, 4.5, 7]) expect(await put(0.3, y, 4.5), `pointed ${y} plates up`).toEqual([-2, 1, 4]);
+  // The flat camera looks level here, so its ray meets no ground.
+  await studio.press('o');
+  await command('Front view');
+  expect(await put(0.3, 4.5, 4.5)).toEqual([-2, 1, 4]);
+  expect(await put(9, 9, 4.5), 'beside the window there is nothing').toBeNull();
+});
+test('a window at the back of whoever looks is not meant', async ({ studio }) => {
+  const { command, put } = await windows(
+    studio,
+    [
+      ['back', -4],
+      ['behind', 14],
+    ],
+    [['Between', 13.5]],
+  );
+  await command('View: Between');
+  expect(await put(0.3, 4.5, -3.5)).toEqual([-2, 1, -4]);
+});
+test('a pane goes into no window that is hidden', async ({ studio }) => {
+  const { command, put } = await windows(studio, [['front', 4]]);
+  expect((await put(0.3, 0, 5.6))[1], 'close to it, while it is there').toBe(1);
+  await studio.press('w');
+  await studio.clickWorld(0, 9, 4.5);
+  await command('Hide selection');
+  expect((await studio.diag()).hiddenByHand).toBe(1);
+  await studio.press('b');
+  await studio.click('part:wp43');
+  const lies = await put(0.3, 0, 5.6);
+  expect(lies?.[1]).not.toBe(1);
+});

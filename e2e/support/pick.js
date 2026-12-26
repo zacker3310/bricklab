@@ -3,7 +3,7 @@
 // ray against every piece of every mesh that draws one. It is built in the page from the scene as it stands, so it
 // knows nothing of how the studio finds its own answer.
 import { test, expect, project, UNIT } from './studio.js';
-import { part as partOf } from '../../dist/src/model.js';
+import { PARTS } from '../../dist/src/parts.js';
 import { CATALOG } from './build.js';
 
 // Whether this machine can start WebGPU. A browser offers it only to a page with an address of its own, so this asks from
@@ -308,37 +308,43 @@ export async function areaOf(studio, box, margin = 4) {
 }
 
 // Every piece of the catalog in each of its four turns, one layer over another, set apart so that nothing touches. A
-// turn takes as many layers as it needs. Only a workshop with gravity off leaves the upper layers where they are. A
-// piece's id is its part and its turn, and `w` and `d` are how wide and deep it lies, for the test's own use.
+// turn takes as many layers of nine plates as it needs. The few pieces that are higher share the top layer in all of
+// their turns, since a build may only be so high. Only a workshop with gravity off leaves the upper layers where they
+// are. A piece's id is its part and its turn, and `w` and `d` are how wide and deep it lies, for the test's own use.
 export function everyPart() {
-  const bricks = [];
-  // Each layer starts above the tallest piece of the one below.
-  let y = 0,
-    tallest = 0;
-  for (let r = 0; r < 4; r++) {
-    y += tallest;
-    tallest = 0;
+  const bricks = [],
+    turns = [0, 1, 2, 3],
+    high = ([part]) => PARTS.find((p) => p.id === part).h > 9,
+    parts = Object.values(CATALOG).flat(),
+    turned = (list, r) => list.map(([part, , w, d]) => ({ part, r, w: r % 2 ? d : w, d: r % 2 ? w : d }));
+  let y = -9;
+  for (const layers of [
+    ...turns.map((r) =>
+      turned(
+        parts.filter((p) => !high(p)),
+        r,
+      ),
+    ),
+    turns.flatMap((r) => turned(parts.filter(high), r)),
+  ]) {
+    y += 9;
     let x = -16,
       z = -16,
       deepest = 0;
-    for (const [part, , w, d] of Object.values(CATALOG).flat()) {
-      const across = r % 2 ? d : w,
-        deep = r % 2 ? w : d;
-      if (x + across > 16) {
+    for (const { part, r, w, d } of layers) {
+      if (x + w > 16) {
         x = -16;
         z += deepest + 1;
         deepest = 0;
       }
-      if (z + deep > 16) {
+      if (z + d > 16) {
         x = z = -16;
         deepest = 0;
-        y += tallest;
-        tallest = 0;
+        y += 9;
       }
-      tallest = Math.max(tallest, partOf(part).h);
-      bricks.push({ id: `${part}-${r}`, part, x, y, z, r, color: '#ef6454', w: across, d: deep });
-      x += across + 1;
-      deepest = Math.max(deepest, deep);
+      bricks.push({ id: `${part}-${r}`, part, x, y, z, r, color: '#ef6454', w, d });
+      x += w + 1;
+      deepest = Math.max(deepest, d);
     }
   }
   return { format: 'bricklab', version: 3, name: 'Every piece, every way round', bricks };

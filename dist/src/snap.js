@@ -44,7 +44,8 @@ function explain(c, edges, { bricks, plate }) {
     );
   for (const e of rails) out.push(`${e.dir === 'below' ? 'Stands in' : 'Takes'} ${named(e)}`);
   if (out.length) return out.join(', ');
-  if (edges.some((e) => e.type === 'rest')) return 'Rests on a smooth top, with nothing gripping it';
+  if (edges.some((e) => e.type === 'rest'))
+    return `Rests on ${bounds(c).s.footing ? 'a smooth top' : 'it'}, with nothing gripping it`;
   return c.y === 0 ? `On the ${groundName(plate)}` : 'Floating: nothing holds it';
 }
 // Where the ray that hit a part at `point`, going along `dir`, says the piece should go. On a part that fills its box that is
@@ -88,14 +89,14 @@ export function askedSpot({ plate, width }, { part: id, r, target = null, point,
   return { ...spot, x: within(spot.x, a.x2 - a.x, width / 2), z: within(spot.z, a.z2 - a.z, width / 2) };
 }
 // The frames that a pane or a leaf may be meant for, the likeliest first: the one that is pointed at, then those the
-// pointer looks through on its way to `point`, from there back to the `eye`, and then those close by. Whoever points at the
+// pointer looks through on its way from the `eye` to `point`, as it comes to them, and then those close by. Whoever points at the
 // opening of a window points at what is behind it. Only a frame with an opening `high` plates high is meant: over a sheet
 // that fills it are the lintel and under it the sill, a plate each.
-function framesFor(bricks, high, { target, point, dir, eye }) {
+function framesFor(bricks, high, { target, point, dir, eye, unseen }) {
   const far = dir && eye ? Math.hypot(point.x - eye.x, point.y - eye.y, point.z - eye.z) : Infinity,
     found = [];
   for (const o of bricks) {
-    if (!shapeOf(o).rails.length || part(o.part).h !== high + 2) continue;
+    if (!shapeOf(o).rails.length || part(o.part).h !== high + 2 || unseen?.has(o.id)) continue;
     const a = bounds(o),
       box = [
         [a.X / 2, a.X2 / 2, point.x, dir?.x],
@@ -115,7 +116,7 @@ function framesFor(bricks, high, { target, point, dir, eye }) {
     }
     const [x, y, z] = box.map(([low, high, p]) => Math.max(low - p, 0, p - high));
     if (o === target) found.push({ o, order: 0, away: 0 });
-    else if (from <= to) found.push({ o, order: 1, away: from });
+    else if (from <= to) found.push({ o, order: 1, away: -from });
     else if (y < UNIT && Math.max(x, z) <= SLIDE)
       found.push({ o, order: 2, away: Math.hypot((a.X + a.X2) / 4 - point.x, (a.Z + a.Z2) / 4 - point.z) });
   }
@@ -134,7 +135,8 @@ const AROUND = [-1, 0, 1].flatMap((X) => [-1, 0, 1].map((Z) => [X, Z])).filter((
 // Where a piece goes. The place on whole studs comes first. The eight half a stud from it are looked at where that one is
 // refused and a piece there may hold one so; with `half`, the workshop's half steps, they always are, and the nearest to the
 // pointer that fits is taken. `at` is the corner of the box for whoever knows it, in place of the pointer's. `eye` is where
-// the ray along `dir` comes from. A pane or a leaf goes into a frame before anywhere else.
+// the ray along `dir` comes from. A pane or a leaf goes into a frame before anywhere else, unless that is one of the `unseen`.
+// With `frameOnly` it goes there or nowhere, and then the answer is null.
 export function solve(
   model,
   {
@@ -150,6 +152,8 @@ export function solve(
     raw = false,
     half = false,
     at = null,
+    unseen = null,
+    frameOnly = false,
   },
 ) {
   const p = part(id),
@@ -196,12 +200,13 @@ export function solve(
       first = free.reduce((best, j) => (far(j) < far(best) - 1e-9 ? j : best), free[0] ?? first);
   }
   const sided = p.sideStuds || p.sideHoles;
+  if (frameOnly && (raw || offset)) return null;
   if (raw || offset) {
     const final = first.err ? first : { ...first, err: model.valid(first.c, ignore) };
     return done(final, final.err || explain(final.c, final.edges, model), false, false);
   }
   if (shapeOf({ part: id, r }).grooves.length)
-    for (const o of framesFor(model.bricks, p.h, { target, point, dir, eye })) {
+    for (const o of framesFor(model.bricks, p.h, { target, point, dir, eye, unseen })) {
       const { w, d, rails } = shapeOf(o),
         turn = [r, (r + 1) % 4].find((t) => {
           const s = shapeOf({ part: id, r: t });
@@ -211,6 +216,7 @@ export function solve(
       const j = judge({ x: o.x, y: o.y + rails[0][2], z: o.z, r: turn, ...offsetsOf(o) });
       if (!j.err && !model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, turn !== r);
     }
+  if (frameOnly) return null;
   const drop = hangs(shapeOf({ part: id, r }));
   if (drop && target && !grips(first.edges ?? [])) {
     // Half a stud on as well, where the target may hold it so. Whole studs come first on a tie.
