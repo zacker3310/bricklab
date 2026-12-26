@@ -109,6 +109,24 @@ test('a tile is drawn as the plate it would be, and the bar says how many the fi
   expect(after.findings).toContain('loose');
 });
 
+test('the bar says before Apply that a drop brings a warning, and an assistant is told as well', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({
+    project: build('Onto', [
+      piece('tile', 't22', 0, 0, 0, COLOR.stone),
+      piece('over', 'b22', 0, 9, 0, COLOR.coral),
+      { ...piece('shut', 'b22', 8, 9, 0, COLOR.coral), locked: true },
+    ]),
+  });
+  const { findings } = await call(studio, 'check_brick_build', { repairs: true });
+  expect(findings[0].repair).toMatchObject({ fixed: 1, of: 2, brings: 1 });
+  const d = await askFix(studio);
+  expect(d.fix.label).toBe('Drop 1 piece');
+  expect(await textShown(studio)).toContain('Fixes 1 of 2, but 1 piece gets a warning');
+  await studio.click('fix:apply');
+  expect((await studio.until((now) => !now.fix, 'the drop')).findings).toContain('loose');
+});
+
 test('a finding with no safe fix says what to do by hand, and one that never has any offers none', async ({
   studio,
 }) => {

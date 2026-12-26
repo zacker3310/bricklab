@@ -1,6 +1,8 @@
 // What Check can put right by itself, with no renderer in it. A repair is worked out for one finding, tried on the build,
-// and offered only where it helps: pieces the finding named are named no longer, and nothing new is wrong. What needs
-// the builder's own idea of the build (a load on one stud, parts that stand apart, a parameter) has none.
+// and offered only where it helps: pieces the finding named are named no longer, and there is no new error. One for a warning
+// brings no other warning either. A drop may, since a piece that lies loose is better than one in the air, and says for how
+// many pieces. What needs the builder's own idea of the build (a load on one stud, parts that stand apart, a parameter) has
+// none.
 import { PARTS, bounds, columns, contacts, dims, finishOf, neighbours, offsetsOf, settle } from './model.js';
 import { components, graph } from './connect.js';
 import { diagnose, reaches, tooFar } from './check.js';
@@ -126,8 +128,9 @@ function together(units) {
   };
 }
 const key = (code, id) => `${code} ${id}`;
-// The repair of a finding: { label, ops, fixed, of, bricks }, or null. `ops` is what makeRepair() takes, `fixed` how many of
-// the `of` pieces that the finding names it mends, and `bricks` the pieces as they would be. The build is not touched.
+// The repair of a finding: { label, ops, fixed, of, brings, bricks }, or null. `ops` is what makeRepair() takes, `fixed` how many of
+// the `of` pieces that the finding names it mends, `brings` how many pieces get a warning that they did not have, and
+// `bricks` the pieces as they would be. The build is not touched.
 export function repair(model, finding) {
   if (!repairable(finding)) return null;
   const { bricks, features } = model,
@@ -151,7 +154,8 @@ export function repair(model, finding) {
     }
     const after = diagnose(plan.after, { ...model, features: plan.features ?? features }),
       still = new Set(after.filter((f) => f.code === code).flatMap((f) => f.ids)),
-      wrong = new Set(after.filter(judge).flatMap((f) => f.ids.filter((id) => !named.has(key(f.code, id))))),
+      fresh = (which) => new Set(after.filter(which).flatMap((f) => f.ids.filter((id) => !named.has(key(f.code, id))))),
+      wrong = fresh(judge),
       made = new Map(plan.added.map((b, i) => [b.id, from[i]])),
       bad = new Set([...wrong].map((id) => made.get(id))),
       good = units.filter(
@@ -167,7 +171,8 @@ export function repair(model, finding) {
     // A piece that is wrong now and that no unit speaks for, as a neighbour can be.
     if (wrong.size) return null;
     const fixed = ids.filter((id) => !still.has(id)).length;
-    return { label: LABELS[code]({ ops, fixed }), ops, fixed, of: ids.length, bricks: plan.after };
+    const brings = fresh((f) => f.severity === 'warning').size;
+    return { label: LABELS[code]({ ops, fixed }), ops, fixed, of: ids.length, brings, bricks: plan.after };
   }
   return null;
 }
@@ -187,6 +192,7 @@ function dissolving(model, { message, ids }) {
     ops: { patterns: gone.map(({ id }) => ({ id, dissolve: true })) },
     fixed: ids.length,
     of: ids.length,
+    brings: 0,
     bricks: model.bricks,
   };
 }

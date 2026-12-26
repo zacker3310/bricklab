@@ -566,7 +566,7 @@ export function registerTools() {
     register({
       name: 'check_brick_build',
       description:
-        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact. With repairs each finding also has repair: null, or { label, ops, fixed, of } with ops that edit_brick_build takes as they are and how many of the pieces named they put right. Try them one at a time: making one can change what the others need.',
+        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact. With repairs each finding also has repair: null, or { label, ops, fixed, of, brings } with ops that edit_brick_build takes as they are, how many of the pieces named they put right and how many pieces get a warning they did not have. Try them one at a time: making one can change what the others need.',
       inputSchema: { type: 'object', properties: { repairs: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {

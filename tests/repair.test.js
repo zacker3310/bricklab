@@ -234,6 +234,25 @@ test('a pattern that cannot regenerate is dissolved, and its pieces stay where t
   assert.equal(found(m, 'pattern'), undefined);
 });
 
+test('a drop that brings warnings is offered and says for how many pieces', () => {
+  // One lands on a tile, and one on the bare ground.
+  const m = open([
+      at('tile', 't22', 0, 0, 0),
+      at('over', 'b22', 0, 9, 0),
+      at('on', 'b22', 0, 12, 0),
+      at('free', 'b22', 8, 9, 0),
+    ]),
+    was = diagnose(m.bricks, m).flatMap((f) => f.ids.map((id) => f.code + id)),
+    fix = mend(m, 'floating'),
+    warned = diagnose(m.bricks, m)
+      .filter((f) => f.severity === 'warning')
+      .flatMap((f) => f.ids.filter((id) => !was.includes(f.code + id)));
+  assert.deepEqual([...new Set(warned)].sort(), ['on', 'over']);
+  assert.equal(fix.brings, 2);
+  const clean = open([at('a', 'b24', 0, 9, 0)]);
+  assert.equal(mend(clean, 'floating').brings, 0);
+});
+
 test('a finding that no longer holds has no repair', () => {
   const m = open([at('a', 'b24', 0, 9, 0), at('b', 'b24', 8, 0, 0)]),
     was = found(m, 'floating');
@@ -248,6 +267,7 @@ test('over random builds a repair that is offered works, names no piece it mende
   const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n,
     offered = {},
     asked = {};
+  let bringing = 0;
   for (let run = 0; run < 400; run++) {
     const m = open([], { plate: [0, 32, 48][run % 3], version: 4 });
     for (let i = 0; i < 14; i++) {
@@ -283,9 +303,15 @@ test('over random builds a repair that is offered works, names no piece it mende
         .filter((o) => o.severity === 'error' || (o.severity === 'warning' && f.severity === 'warning'))
         .flatMap((o) => o.ids.filter((id) => !named.has(o.code + id)).map((id) => `${o.code} ${id}`));
       assert.deepEqual(worse, [], `run ${run} ${f.code}`);
+      const warned = now
+        .filter((o) => o.severity === 'warning')
+        .flatMap((o) => o.ids.filter((id) => !named.has(o.code + id)));
+      assert.equal(fix.brings, new Set(warned).size, `run ${run} ${f.code}`);
+      if (fix.brings) bringing++;
       m.undo();
     }
   }
+  assert.ok(bringing > 10, `${bringing} that bring a warning`);
   assert.ok(offered.floating > 50 && offered.loose > 10 && offered.cantilever > 5, JSON.stringify({ asked, offered }));
 });
 
