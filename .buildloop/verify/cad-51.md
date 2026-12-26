@@ -75,3 +75,13 @@ is a heavier build. Mended, each with a test that failed first:
 
 Left for the last round: at 320x568 the two columns of the help run into each other, so the line about brackets cannot be read
 there; long names run under Turn on an upright phone; the refusal of a pane on the bare plate does not mention a frame.
+
+## An older fault mended on the way
+
+"an edit and X in one breath both arrive, ..." failed once on GitHub for the branch before this one, and in 4 of 92 runs here on
+0.12.40. An edit and X between two frames drew the build once with the sun's map of before the edit. The next frame drew over it, so nobody saw it. Now
+that drawing counts as a frame of its own: 120 of 120 runs pass under the same load, and "an edit and X right after a frame was
+drawn ..." failed every time without the change.
+
+On WebGPU "snapshots straight after an edit, ..." of `shadow.spec.js` failed once in a run of 62 tests with four browsers, and the message was not
+kept. It passed in 36 runs after that, and in 36 on 0.12.40. The cause is not known.
