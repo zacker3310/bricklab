@@ -13,15 +13,16 @@ const RENDERERS = [
   ['webgl', 'WebGL 2'],
   ['webgpu', 'WebGPU'],
 ];
-async function open(studio) {
+async function command(studio, text, name) {
   await studio.press('ControlOrMeta+K');
   await expect(paletteInput(studio.page)).toBeFocused();
-  await studio.page.keyboard.type('section');
-  await expect(highlighted(studio.page)).toHaveText(['Section plane']);
+  await studio.page.keyboard.type(text);
+  await expect(highlighted(studio.page)).toHaveText([name]);
   await studio.page.keyboard.press('Enter');
   await expect(palette(studio.page)).toHaveCount(0);
   await studio.frames();
 }
+const open = (studio) => command(studio, 'section', 'Section plane');
 // Where points in the scene are on the screen, in studs and plates, and what colour each is there.
 async function spots(studio, points) {
   const d = await studio.settled();
@@ -154,6 +155,59 @@ for (const [renderer, name] of RENDERERS)
     await expectAsForced(studio, 'moving the plane through pieces', 5);
     expect(await held()).toEqual(before);
   });
+
+test('WebGL notes no more after many moves of the plane, or of hiding and showing, than after the first', async ({
+  studio,
+  page,
+}) => {
+  const bricks = ['transparent', 'metallic'].flatMap((finish, i) => [
+    { ...piece(`near${i}`, 'b22', -4, 0, 4 * i, coral), finish },
+    { ...piece(`far${i}`, 'b24', 2, 0, 4 * i, azure), finish },
+  ]);
+  await openOn(studio, 'webgl', { project: build('Finishes', bricks, { version: 7 }) });
+  const notes = async () => {
+    await studio.settled();
+    return page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js');
+      const { backend } = world.renderer,
+        shapes = [...world.geometries.values(), ...world.cuts.values()],
+        ids = new Set(shapes.flatMap((g) => Object.values(g.attributes).map((a) => `${backend.get(a).id}`)));
+      // Those of the pieces. The outline round what is selected has its own.
+      return Object.keys(backend.vaoCache).filter((key) => key.split(':').some((id) => ids.has(id))).length;
+    });
+  };
+  // From one end of the build to the other and back, so that every batch is emptied and filled again.
+  const sweep = async () => {
+    for (const key of ['Shift+ArrowRight', 'Shift+ArrowLeft'])
+      for (let i = 0; i < 3; i++) {
+        await studio.press(key);
+        await studio.frames();
+      }
+  };
+  await open(studio);
+  for (let i = 0; i < 2; i++) await sweep();
+  const swept = await notes();
+  for (let i = 0; i < 4; i++) await sweep();
+  expect(await notes()).toBe(swept);
+  await studio.click('section:off');
+  await studio.press('w');
+  const blink = async () => {
+    await studio.press('ControlOrMeta+A');
+    await studio.press('h');
+    await studio.frames();
+    await command(studio, 'unhide', 'Show all pieces');
+  };
+  await blink();
+  const shown = await notes();
+  for (let i = 0; i < 3; i++) await blink();
+  expect(await notes()).toBe(shown);
+  // X-ray has the renderer make every mesh ready anew.
+  await studio.press('x');
+  await blink();
+  const clear = await notes();
+  for (let i = 0; i < 3; i++) await blink();
+  expect(await notes()).toBe(clear);
+});
 
 test('the shadow of a cut piece goes with it when it is deleted', async ({ studio }) => {
   // The only one of its shape, so its mesh goes along.

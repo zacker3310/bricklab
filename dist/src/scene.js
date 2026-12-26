@@ -551,37 +551,32 @@ export class Workshop {
   }
   // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
   dropCut(name) {
-    // WebGL keeps what it noted of a mesh's buffers for good, by their numbers, and with it the buffers' memory. No other
-    // mesh has this shape's.
-    const { backend } = this.renderer,
-      shape = this.cuts.get(name),
-      of = backend.vaoCache && new Set(Object.values(shape.attributes).map((a) => `${backend.get(a).id}`));
-    for (const key of of ? Object.keys(backend.vaoCache) : []) {
-      if (!key.split(':').some((id) => of.has(id))) continue;
-      backend.gl.deleteVertexArray(backend.vaoCache[key]);
-      delete backend.vaoCache[key];
-    }
-    for (const mesh of [this.batches.get(name), this.standIns.get(name)]) {
-      if (!mesh) continue;
-      this.scene.remove(mesh);
-      mesh.dispose();
-      this.fresh.delete(mesh);
-    }
+    for (const mesh of [this.batches.get(name), this.standIns.get(name)]) if (mesh) this.letGo(mesh);
     for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
     this.table.forget(name);
-    shape.dispose();
+    this.cuts.get(name).dispose();
     this.cuts.delete(name);
+  }
+  // Takes a mesh away for good. WebGL keeps what it noted of a mesh's buffers for ever, and with it the buffers' memory,
+  // so that is deleted here: a note for each way the renderer draws the mesh.
+  letGo(mesh) {
+    const { backend, _objects } = this.renderer;
+    if (backend.vaoCache)
+      for (const { object, attributes } of _objects._renderObjects) {
+        if (object !== mesh || !attributes) continue;
+        const key = backend._getVaoKey(attributes);
+        backend.gl.deleteVertexArray(backend.vaoCache[key] ?? null);
+        delete backend.vaoCache[key];
+      }
+    this.scene.remove(mesh);
+    mesh.dispose();
+    this.fresh.delete(mesh);
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
   // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
   // Nothing is carried over: the table writes every slot of a part that grew.
   remesh(part, room) {
-    for (const old of [this.batches.get(part), this.standIns.get(part)]) {
-      if (!old) continue;
-      this.scene.remove(old);
-      old.dispose();
-      this.fresh.delete(old);
-    }
+    for (const old of [this.batches.get(part), this.standIns.get(part)]) if (old) this.letGo(old);
     this.standIns.delete(part);
     const mesh = this.batch(part, new Float32Array(room * 16), new Float32Array(room * 3), T.StaticDrawUsage);
     // Not culled until it has been drawn once: see render().
