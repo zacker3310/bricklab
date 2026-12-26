@@ -51,17 +51,17 @@ the one that was gone. With both open at once, both went on saving with no failu
 
 Medians in ms on this Mac, before (`a351d82`) and after in turns, load 9 to 13, which is not low:
 
-| 3,990 pieces | WebGL 2 before | after | WebGPU before | after |
-|---|---|---|---|---|
-| an edit | 0.5 | 0.4 | 0.5 | 0.4 |
-| the frame after it | 1.4 | 1.3 | 1.4 | 1.3 |
-| a frame with nothing changed | 0.6 | 0.6 | 0.6 | 0.6 |
+| 3,990 pieces                 | WebGL 2 before | after | WebGPU before | after |
+| ---------------------------- | -------------- | ----- | ------------- | ----- |
+| an edit                      | 0.5            | 0.4   | 0.5           | 0.4   |
+| the frame after it           | 1.4            | 1.3   | 1.4           | 1.3   |
+| a frame with nothing changed | 0.6            | 0.6   | 0.6           | 0.6   |
 
-| a picture | WebGL 2, 2,000 | 3,990 | WebGPU, 2,000 | 3,990 |
-|---|---|---|---|---|
-| the page is held up for | 1.1 (most 8.4) | 1.4 (7.0) | 1.0 (3.9) | 1.1 (4.0) |
-| until its pixels are there | 16.8 | 16.8 | 5.1 | 8.0 |
-| the first of a visit holds it up for | 8 to 18 | 15 to 18 | 14 | 14 to 15 |
+| a picture                            | WebGL 2, 2,000 | 3,990     | WebGPU, 2,000 | 3,990     |
+| ------------------------------------ | -------------- | --------- | ------------- | --------- |
+| the page is held up for              | 1.1 (most 8.4) | 1.4 (7.0) | 1.0 (3.9)     | 1.1 (4.0) |
+| until its pixels are there           | 16.8           | 16.8      | 5.1           | 8.0       |
+| the first of a visit holds it up for | 8 to 18        | 15 to 18  | 14            | 14 to 15  |
 
 These are what the processor does. With the graphics card waited for, at 3,990 pieces and a load of 26: a picture 9.3 on WebGL 2 and
 8.7 on WebGPU, a frame of the screen 13.8 and 9.7, and the frame after a picture 14.1 and 10.1. The look of 3,990 pieces takes 0.4.

@@ -84,7 +84,7 @@ Touch has no hover, so a finger places pieces in two taps: the first aims (the g
 
 Every build is saved on this device half a second after an edit, and when the page is left. It goes to two places: a copy of the build on the plate, under the same key and in the same form as every version since the first, and a library of named builds in the browser's database. Opening a starter or a file makes a new build; the one that was on the plate stays in the library, and Undo still goes back to it.
 
-**My builds** shows them all. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built. If both were changed, the plate stays as it is and the other tab's copy is kept in the build's versions.
+**My builds** shows them all, each with a picture, taken when you pause, leave or save. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built. If both were changed, the plate stays as it is and the other tab's copy is kept in the build's versions.
 
 **Versions** on a build's page lists what was kept of it: the build as you found it when you started, one about every ten minutes while it changes, one before a restore unless that state is in the list already, and any you save yourself under a name. Named versions stay; of the others the last 20 do. Restore one as a single Undo step, or open it as a copy.
 
