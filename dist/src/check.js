@@ -73,14 +73,20 @@ export function diagnose(bricks, { parameters = [], features = [], plate = DEFAU
     loose = components(bricks, g)
       .filter((s) => ![...s].some((id) => byId.get(id).y === 0 || float.has(id)))
       .flatMap((s) => [...s]);
+  // A part with no socket at its foot can rest on studs too, so it is no use to put studs under it.
+  const footless = loose.some((id) => !bounds(byId.get(id)).s.footing);
   if (loose.length)
     out.push({
       severity: 'warning',
       code: 'loose',
       ids: loose,
       message: `${plural(loose.length, 'piece')} only resting`,
-      why: 'They sit on a smooth top with no studs gripping them, so they lift off.',
-      fix: 'Swap the piece beneath for one with studs, or join them to something gripped.',
+      why: footless
+        ? 'They only lie on what is under them and nothing grips them, so they lift off.'
+        : 'They sit on a smooth top with no studs gripping them, so they lift off.',
+      fix: footless
+        ? 'Move them to where studs hold them, or join them to something gripped.'
+        : 'Swap the piece beneath for one with studs, or join them to something gripped.',
       estimate: true,
     });
   const weak = [],

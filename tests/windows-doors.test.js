@@ -187,7 +187,7 @@ for (const [FRAME, SHEET, HIGH] of PAIRS) {
       1,
       'an offset is from where it was asked for',
     );
-    // Of two in a row the nearer to what is pointed at, and the other one when that is taken.
+    // Of two in a row the one the pointer comes to first, and the other one when that is taken.
     const two = opened([frame, at(FRAME, 0, 0, 3, 0, 'front')]),
       spots = [];
     for (let i = 0; i < 2; i++) {
@@ -196,8 +196,28 @@ for (const [FRAME, SHEET, HIGH] of PAIRS) {
       spots.push(got.spot.z);
       assert.equal(two.add({ part: SHEET, color: HEX, ...got.spot }), null);
     }
-    assert.deepEqual(spots, [0, 3]);
+    assert.deepEqual(spots, [3, 0]);
     assert.equal(ask(two, 0, through, { dir }).ok, false, 'nowhere is left for it on a plate');
+    // One that is looked through comes before one that is only close by, as far off as it is.
+    const aside = opened([frame, at(FRAME, 6, 0, -4, 0, 'aside')]);
+    aside.setPlate(0);
+    assert.equal(ask(aside, 0, { x: 5.5, y: 0, z: -3.5 }, { dir: { x: 0.6, y: -0.5, z: -0.62 } }).spot.x, 0);
+    // Close by is within two studs, and at the height of its foot.
+    const alongside = (x, y = 0) => ask(m, 0, { x, y, z: 0.5 }).spot;
+    assert.deepEqual([alongside(5.9).y, alongside(6.4).y], [1, 0]);
+    const raised = opened([at(FRAME, 0, 6, 0, 0, 'raised')], false);
+    raised.setPlate(0);
+    assert.equal(ask(raised, 0, { x: 2, y: 0, z: 1.5 }).spot.y, 0);
+    // A frame that cannot be seen is not meant.
+    const unseen = new Set(['frame']);
+    assert.equal(ask(m, 0, { x: 2, y: 0, z: 1.5 }, { unseen }).spot.y, 0);
+    assert.equal(ask(two, 0, through, { dir, unseen: new Set(['front']) }).ok, false);
+    // With nothing at all behind the opening, a frame is asked for and nothing else.
+    const sky = { x: 2 - 0, y: 2, z: -900 },
+      level = { x: 0, y: 0, z: -1 };
+    assert.equal(ask(m, 0, sky, { dir: level, frameOnly: true }).spot.y, 1);
+    assert.equal(ask(m, 0, { ...sky, x: 9 }, { dir: level, frameOnly: true }), null);
+    assert.equal(ask(m, 0, sky, { dir: level, frameOnly: true, raw: true }), null);
     // Pointed at through the empty one before it, the far one is the one that is meant.
     const pointed = opened([frame, at(FRAME, 0, 0, 3, 0, 'front')]),
       straight = { x: 0, y: 0, z: -1 },
@@ -641,4 +661,18 @@ test('what a fall leaves opens again, from every height, on studs, on smooth top
         pressed += diagnose(m.bricks).some((f) => f.code === 'pressed');
       }
   assert.ok(pressed > 100, `${pressed} pressed`);
+});
+
+test('a bracket down that only rests is not said to be on a smooth top, and Check gives advice that helps', () => {
+  const m = opened([at('b24', 0, 0, 0, 0, 'brick'), at('kd12', 1, 3, 0, 0, 'bracket')]),
+    solved = solve(opened([at('b24', 0, 0, 0, 0, 'brick')]), {
+      ...{ part: 'kd12', r: 0, color: HEX, raw: true },
+      ...{ at: { x: 1, y: 3, z: 0 }, point: { x: 2, y: 1.2, z: 1 } },
+    });
+  assert.equal(solved.why, 'Rests on it, with nothing gripping it');
+  const loose = diagnose(m.bricks).find(({ code }) => code === 'loose');
+  assert.deepEqual(loose.ids, ['bracket']);
+  assert.doesNotMatch(loose.why + loose.fix, /smooth|one with studs/);
+  const tile = diagnose(opened([at('t24', 0, 0, 0, 0, 'tile'), at('b22', 0, 1, 0, 0, 'top')]).bricks);
+  assert.match(tile.find(({ code }) => code === 'loose').why, /smooth top/);
 });
