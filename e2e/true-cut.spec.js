@@ -253,3 +253,37 @@ test('a piece with nothing left on the kept side of its place is gone, and canno
   expect(picks.drawn).toBe(1);
   expect((await studio.diag()).view.cut).toBe(1);
 });
+
+for (const [renderer, name] of RENDERERS)
+  test(`on ${name} X-ray shows the cut and the spread as they are drawn without having been anything else`, async ({
+    studio,
+    page,
+  }) => {
+    await openOn(studio, renderer, { project: LONG() });
+    const drawn = async () => {
+      await studio.settled();
+      return page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js'),
+          canvas = document.querySelector('#world'),
+          copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+        world.anotherFrame();
+        world.render(false);
+        copy.drawImage(canvas, 0, 0);
+        return [...copy.getImageData(0, 0, canvas.width, canvas.height).data];
+      });
+    };
+    const off = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 8), 0);
+    // The plane, then X-ray.
+    await open(studio);
+    await studio.press('ArrowRight');
+    await studio.press('x');
+    const first = await drawn();
+    // X-ray first, and the plane moved away and back.
+    await studio.press('ArrowRight');
+    await studio.press('ArrowLeft');
+    expect(off(first, await drawn())).toBeLessThan(60);
+    await studio.click('section:flip');
+    expect(off(first, await drawn())).toBeGreaterThan(1000);
+    await studio.click('section:flip');
+    expect(off(first, await drawn())).toBeLessThan(60);
+  });

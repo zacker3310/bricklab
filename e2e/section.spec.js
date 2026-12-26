@@ -426,16 +426,18 @@ test('printed steps have the whole build, and the cut is back after them', async
   await studio.click('steps:open');
   await page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js'),
-      { render } = world;
+      canvas = document.querySelector('#world'),
+      { toDataURL } = canvas;
     window.e2ePrinted = [];
-    world.render = function (withUI = true) {
-      if (!withUI) window.e2ePrinted.push([...world.batches.values()].reduce((n, mesh) => n + mesh.count, 0));
-      return render.apply(this, arguments);
+    // What the scene holds when the picture of a page is taken off the canvas.
+    canvas.toDataURL = function (...args) {
+      window.e2ePrinted.push([...world.batches.values()].reduce((n, mesh) => n + mesh.count, 0));
+      return toDataURL.apply(this, args);
     };
   });
   await studio.click('steps:print');
   const printed = await page.evaluate(() => window.e2ePrinted);
-  expect(printed.at(-1)).toBe(2);
+  expect(printed).toEqual([2]);
   await studio.press('Escape');
   expect(await drawnPieces(page)).toBe(1);
   expect((await studio.diag()).view.cut).toBe(1);

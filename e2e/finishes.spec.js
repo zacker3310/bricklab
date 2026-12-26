@@ -87,6 +87,44 @@ for (const [renderer, name] of BOTH) {
     await still(studio);
     expect(await faces(studio)).toEqual(before);
   });
+
+  // Looking every shadow up on every clear face costs a build that is all clear a third of its frames.
+  test(`a clear piece takes no shadow, before X-ray and after, and a solid one does, on ${name}`, async ({
+    studio,
+  }) => {
+    const rows = [
+        ['transparent', true],
+        ['transparent', false],
+        [undefined, true],
+        [undefined, false],
+      ],
+      bricks = rows.flatMap(([finish, tower], i) => [
+        brick(`row-${i}`, -4, 0, -13 + 8 * i, COLOR.coral, finish),
+        ...(tower ? [0, 1, 2, 3, 4] : []).map((n) => ({
+          ...brick(`tower-${i}-${n}`, -6, 3 * n, -13 + 8 * i, COLOR.snow),
+          part: 'b22',
+        })),
+      ]);
+    await open(studio, renderer, name, { project: build(bricks) });
+    // Between the studs next to the tower.
+    const tops = async () => {
+      await still(studio);
+      const { camera } = await studio.diag();
+      return screenColours(
+        studio.page,
+        rows.map((_, i) => onScreen(camera, studio.viewport(), [-3, 3 * UNIT, -12 + 8 * i])),
+      );
+    };
+    for (const when of ['at first', 'after X-ray']) {
+      const [clear, clearAlone, solid, solidAlone] = await tops();
+      expect(apart(solid, solidAlone), `solid in the shade ${when}`).toBeGreaterThan(20);
+      // The plate that is seen through it is in the shade still. With a shadow on the piece as well it is over 40.
+      expect(apart(clear, clearAlone), `clear in the shade ${when}`).toBeLessThan(30);
+      await studio.press('x');
+      await quiet(studio);
+      await studio.press('x');
+    }
+  });
 }
 
 // A card may give up in the middle of drawing the room, with the drawing turned away from the screen.

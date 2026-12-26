@@ -191,3 +191,21 @@ test('a command for the selection leaves the steps editor, which does not show i
   expect(d.steps).toBeFalsy();
   expect(await finishes(studio)).toEqual(['metallic', undefined]);
 });
+
+test('the buttons on the page are for the piece in hand, also while pieces are selected', async ({ studio }) => {
+  const project = build([piece('a', -8, COLOR.coral), piece('b', 4, COLOR.azure)]);
+  await studio.open({ project });
+  await studio.press('w');
+  await clickPiece(studio, project.bricks[0]);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  await studio.click('colours');
+  await studio.click('finish:metallic');
+  let d = await studio.diag();
+  expect([d.hand.finish, d.history.undo, d.sel]).toEqual(['metallic', 0, ['a']]);
+  expect(d.project).toEqual(project);
+  // With the page closed the command is for what is selected.
+  await studio.press('Escape');
+  await command(studio, 'Finish: clear');
+  d = await studio.until((now) => now.history.undo === 1, 'the finish');
+  expect([d.hand.finish, ...d.project.bricks.map((b) => b.finish)]).toEqual(['metallic', 'transparent', undefined]);
+});

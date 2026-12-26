@@ -159,12 +159,12 @@ async function fetchPicture(id) {
     image = await createImageBitmap(new Blob([record.jpeg], { type: 'image/jpeg' }));
   } catch {
     if (asked.get(id) !== mine) return;
-    // It is no image, so it is none. The build gets another one the next time it is on the plate.
-    if (known?.id === id) {
-      known = null;
-      due = true;
-    }
-    pictures.drop(id, record.key);
+    // It is no image, so it is none. The build gets another one the next time it is on the plate. Only once it is dropped:
+    // who asks before that is told its look, and takes it for a picture that is right.
+    await pictures.drop(id, record.key);
+    if (keeper.project !== id) return;
+    known = { id: null };
+    due = true;
     return;
   }
   // The card has gone meanwhile, or its picture was asked for again.
