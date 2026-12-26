@@ -65,8 +65,17 @@ export function makeState() {
     measure: [],
     steps: null,
     // Ways of looking, set in the View panel: see view-actions.js. And of a picture of it: how many times the size of the
-    // view, and how large the canvas is that it is drawn on, in pixels.
-    view: { panel: false, light: 'workshop', xray: false, ortho: false, turntable: false, png: 1, buffer: [0, 0] },
+    // view, whether it has the pieces alone, and how large the canvas is that it is drawn on, in pixels.
+    view: {
+      panel: false,
+      light: 'workshop',
+      xray: false,
+      ortho: false,
+      turntable: false,
+      png: 1,
+      clear: false,
+      buffer: [0, 0],
+    },
     findings: [],
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,

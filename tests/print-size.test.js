@@ -35,15 +35,19 @@ test('its tiles lie side by side, row by row, and cover all of it once', () => {
   for (const [x, y] of tiles) assert.ok(x % 7 === 0 && x < 28 && y % 5 === 0 && y < 20, `${x}, ${y}`);
 });
 
-test('whatever a device kept, what comes out is a size', () => {
-  for (const raw of [null, undefined, 3, 'x', [], {}, { png: 3 }, { png: '2' }, { png: 'toString' }])
-    assert.deepEqual(picturePrefs(raw), { png: 1 }, JSON.stringify(raw));
-  assert.deepEqual(picturePrefs({ light: 'flat', png: 2 }), { png: 2 });
+test('whatever a device kept, what comes out is a size and a yes or no', () => {
+  for (const raw of [null, undefined, 3, 'x', [], {}, { png: 3 }, { png: '2' }, { png: 'toString' }, { clear: 1 }])
+    assert.deepEqual(picturePrefs(raw), { png: 1, clear: false }, JSON.stringify(raw));
+  assert.deepEqual(picturePrefs({ light: 'flat', png: 2, clear: true }), { png: 2, clear: true });
 });
 
-const plain = { scale: 1, width: 1440, height: 900, xray: false, hidden: 0, step: null };
+const plain = { scale: 1, width: 1440, height: 900, clear: false, xray: false, hidden: 0, step: null };
 test('the dialog says how large the picture is and everything about the view that is in it', () => {
   assert.equal(pictureWords(plain), '1440 × 900 pixels, your view as it is now.');
+  assert.equal(
+    pictureWords({ ...plain, clear: true }),
+    '1440 × 900 pixels, only the pieces, with nothing behind them.',
+  );
   assert.equal(
     pictureWords({ ...plain, xray: true, hidden: 1, step: [2, 7] }),
     '1440 × 900 pixels, your view as it is now. It shows step 2 of 7. X-ray is on. 1 hidden piece is left out.',
@@ -55,8 +59,8 @@ test('the message after it names whatever is not as usual, and nothing else', ()
   assert.equal(pictureNotes(plain), '');
   assert.equal(pictureNotes({ ...plain, scale: 2, width: 2880, height: 1800 }), ': 2880 × 1800');
   assert.equal(
-    pictureNotes({ ...plain, scale: 4, xray: true, hidden: 2, step: [1, 3] }),
-    ': 1440 × 900, step 1 of 3, X-ray on, 2 pieces hidden',
+    pictureNotes({ ...plain, clear: true, xray: true, hidden: 2, step: [1, 3] }),
+    ': 1440 × 900, transparent, step 1 of 3, X-ray on, 2 pieces hidden',
   );
   assert.equal(pictureNotes({ ...plain, hidden: 1 }), ': 1 piece hidden');
 });

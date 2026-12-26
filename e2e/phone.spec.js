@@ -935,7 +935,7 @@ test.describe('menu and dialogs', () => {
       entry: 'export',
       name: 'Export',
       zones: (landscape) => {
-        const picture = ['photo', 'png:1', 'png:2', 'png:4'],
+        const picture = ['photo', 'png:1', 'png:2', 'png:4', 'png:clear'],
           others = ['ldraw:export', 'gltf:export'];
         return ['close', 'download', ...(landscape ? [...others, ...picture] : [...picture, ...others])];
       },

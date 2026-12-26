@@ -108,7 +108,8 @@ function exportLayout(hud, mw) {
         y += words.length * step + (about ? 16 : 6);
       },
       sizes = (x, y, w) => {
-        const across = (w - (SCALES.length - 1) * 4) / SCALES.length;
+        // Transparent takes about twice the room of a size.
+        const across = (w - SCALES.length * 4) / (SCALES.length + 1.9);
         SCALES.forEach((n, i) =>
           buttons.push({
             id: `png:${n}`,
@@ -122,6 +123,18 @@ function exportLayout(hud, mw) {
             disabled: pictureSize(hud.s.view.buffer, n, hud.coarse).scale !== n,
           }),
         );
+        const from = SCALES.length * (across + 4);
+        buttons.push({
+          id: 'png:clear',
+          label: 'Transparent',
+          aria: `Transparent picture, with only the pieces: ${picture.clear ? 'on' : 'off'}`,
+          x: x + from,
+          y,
+          w: w - from,
+          h: bh,
+          active: picture.clear,
+          small: true,
+        });
       };
     if (wide) {
       const w = (inner - 24) / 3;
@@ -147,8 +160,8 @@ function exportDialog(hud, l, { x, y, mw }) {
   const left = x + 24,
     top = y + l.top;
   if (l.named) hud.text(hud.s.model.name, left, y + 74, hud.fit(hud.s.model.name, mw - 48, 16, 400), C.muted);
-  for (const { id, label, aria, active, disabled, ...at } of l.buttons)
-    hud.button(id, label, left + at.x, top + at.y, at.w, at.h, { aria, active, disabled });
+  for (const { id, label, aria, active, disabled, small, ...at } of l.buttons)
+    hud.button(id, label, left + at.x, top + at.y, at.w, at.h, { aria, active, disabled, small });
   for (const { lines, color, w, ...at } of l.texts)
     lines.forEach((line, i) =>
       hud.text(line, left + at.x, top + at.y + i * Math.ceil(l.size * 1.3), hud.fit(line, w, l.size, 400), color),

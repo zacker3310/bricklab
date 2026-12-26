@@ -45,6 +45,10 @@ const verbs = {
     toast(world.flat ? 'Orthographic camera' : 'Perspective camera');
   },
   turntable: () => (state.view.turntable ? stopTurntable() : startTurntable()),
+  'png:clear'() {
+    state.view.clear = !state.view.clear;
+    saveViewPrefs();
+  },
   ...Object.fromEntries(
     SCALES.map((scale) => [
       `png:${scale}`,
@@ -136,9 +140,9 @@ export function applyViewPrefs() {
 }
 // Where the device has no room they last until the studio is closed. No build gives way for it.
 function saveViewPrefs() {
-  const { light, png } = state.view;
+  const { light, png, clear } = state.view;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ light, ...(png !== 1 && { png }) }));
+    localStorage.setItem(KEY, JSON.stringify({ light, ...(png !== 1 && { png }), ...(clear && { clear }) }));
   } catch (err) {
     console.warn('[Bricklab] View settings could not be saved', err);
   }

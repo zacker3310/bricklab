@@ -41,7 +41,7 @@ export async function photo() {
     }
     const picture = pictureOf(state, hud.coarse),
       name = safeName();
-    download(await world.capture(picture.scale), name + '.png');
+    download(await world.capture(picture), name + '.png');
     toast('Snapshot downloaded' + pictureNotes(picture));
   } catch (err) {
     console.warn('[Bricklab] The picture could not be made', err);

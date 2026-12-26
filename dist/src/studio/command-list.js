@@ -104,7 +104,7 @@ export function defineCommands() {
     ['ldraw:export', 'Export as LDraw', '', 'ldr download'],
     ['gltf:export', 'Export as a 3D model', '', 'gltf glb download'],
     ['photo', 'Save a snapshot', '', 'image png'],
-    ['export', 'Export options', '', 'picture size'],
+    ['export', 'Export options', '', 'picture size background'],
     ...(keptText() === null
       ? []
       : [['kept:download', 'Download the build that could not be opened', '', 'recover damaged text']]),

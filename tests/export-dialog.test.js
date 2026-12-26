@@ -17,10 +17,18 @@ const SCREENS = [
   [820, 1180, true],
   [1180, 820, true],
 ];
-const view = { panel: false, light: 'workshop', xray: false, turntable: false, buffer: [1000, 700], png: 1 };
+const view = {
+  panel: false,
+  light: 'workshop',
+  xray: false,
+  turntable: false,
+  buffer: [1000, 700],
+  png: 1,
+  clear: false,
+};
 const open = (w, h, coarse, more = {}) =>
   drawn(w, h, { coarse, modal: 'export', view: { ...view, ...more.view }, ...(more.state ?? {}) });
-const PICTURE = ['photo', 'png:1', 'png:2', 'png:4'];
+const PICTURE = ['photo', 'png:1', 'png:2', 'png:4', 'png:clear'];
 const words = (hud) =>
   hud.items
     .filter((it) => it.kind === 'text')
@@ -30,7 +38,7 @@ const words = (hud) =>
 for (const [w, h, coarse] of SCREENS)
   test(`on ${w} by ${h} every control is there, large enough and clear of the others`, () => {
     const model = new Model(),
-      hud = open(w, h, coarse, { view: { xray: true, png: 4 }, state: { model, visOff: new Set() } }),
+      hud = open(w, h, coarse, { view: { xray: true, clear: true, png: 4 }, state: { model, visOff: new Set() } }),
       ids = hud.zones.map((z) => z.id),
       frame = hud.items.find((it) => it.kind === 'tile' && it.w === Math.min(w - 24, 620) && it.r === 22);
     assert.deepEqual([...ids].sort(), ['close', 'download', 'gltf:export', 'ldraw:export', ...PICTURE].sort());
@@ -46,7 +54,7 @@ for (const [w, h, coarse] of SCREENS)
       }),
     );
     // Every line of text inside the frame, and none on a control but its own label.
-    assert.match(words(hud), /4000 × 2800 pixels, your view as it is now\. X-ray is on\./);
+    assert.match(words(hud), /4000 × 2800 pixels, only the pieces, with nothing behind them\. X-ray is on\./);
     const inFront = hud.items.slice(hud.items.findLastIndex((it) => it.kind === 'scrim'));
     for (const it of inFront.filter((it) => it.kind === 'text' && it.align === 'left')) {
       const top = it.y - it.size * 0.5,
@@ -65,6 +73,7 @@ test('the size that is chosen is lit, one that is too large cannot be pressed, a
   };
   const hud = open(1440, 900, false, { view: { png: 2 } });
   assert.notEqual(fill(hud, 'png:2'), fill(hud, 'png:1'));
+  assert.equal(fill(hud, 'png:clear'), fill(hud, 'png:1'));
   const large = open(1440, 900, false, { view: { png: 4, buffer: [2520, 1575] } });
   assert.equal(large.zones.find((z) => z.id === 'png:4').disabled, true);
   assert.equal(fill(large, 'png:2'), fill(hud, 'png:2'));

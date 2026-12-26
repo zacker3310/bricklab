@@ -1011,15 +1011,18 @@ export class Workshop {
     return [width, height];
   }
   // A picture of the view as a PNG, `scale` times as large as the screen shows it each way. A piece that is in hand or being
-  // dragged is where the document has it, hidden ones stay hidden, and nothing that is laid over the build is in it.
+  // dragged is where the document has it, hidden ones stay hidden, and nothing that is laid over the build is in it. A
+  // `clear` one has the pieces alone: no ground, plate, grid or background, and so no shadow under the build either.
   //
   // A large one is drawn in tiles of the canvas's own size, so that the graphics card needs no more memory for it than for
   // the screen. All of them are drawn on the canvas in one go and everything is put back before anything is waited for, so
   // no edit comes between two of them and the screen never shows one: whatever it draws next covers them. It throws where
   // the graphics card is gone, or where the browser has no canvas that large.
-  async capture(scale = 1) {
-    const { renderer: r, camera, lens, hidden, overrides } = this,
+  async capture({ scale = 1, clear = false } = {}) {
+    const { renderer: r, camera, lens, scene, sun, hidden, overrides } = this,
       { aspect } = camera,
+      { background, fog } = scene,
+      { near, far } = fog,
       [w, h] = this.bufferSize,
       width = w * scale,
       height = h * scale,
@@ -1036,9 +1039,16 @@ export class Workshop {
       Object.assign(this, { hidden: null, overrides: new Map() });
       this.sync();
     }
-    const over = this.laidOver();
+    const over = this.laidOver(),
+      due = sun.shadow.needsUpdate;
+    if (clear) over.push(...[this.ground, this.base, this.studs, this.grid].filter((o) => o.visible));
     try {
       for (const o of over) o.visible = false;
+      if (clear) {
+        scene.background = null;
+        // Out of reach and not away: without it every material would be another one.
+        Object.assign(fog, { near: 1e6, far: 2e6 });
+      }
       // In a frame of its own the sun's map is drawn for it where one is due.
       this.anotherFrame();
       for (const [x, y] of pictureTiles([w, h], scale)) {
@@ -1054,6 +1064,10 @@ export class Workshop {
     } finally {
       this.anotherFrame();
       for (const o of over) o.visible = true;
+      scene.background = background;
+      Object.assign(fog, { near, far });
+      // A map that was drawn while the plate was away has not got its shadow.
+      if (clear && due) this.recast();
       for (const c of [camera, lens]) c.view = null;
       camera.updateProjectionMatrix();
       if (moved) {
@@ -1172,12 +1186,15 @@ export class Workshop {
     const { camera, controls, eye, scene } = this,
       { background, fog } = scene,
       { near, far } = fog,
-      sky = background.getHex(),
+      sky = fog.color.getHex(),
       place = camera.position.clone(),
       matrices = [camera.projectionMatrix.clone(), camera.projectionMatrixInverse.clone()];
-    [fog.near, fog.far] = flatLens(place.distanceTo(controls.target), this.seen).fog;
-    background.set(BEHIND.get(this.lit));
-    fog.color.set(BEHIND.get(this.lit));
+    // A picture with nothing behind the build has no background, and its fog is out of reach.
+    if (background) {
+      [fog.near, fog.far] = flatLens(place.distanceTo(controls.target), this.seen).fog;
+      background.set(BEHIND.get(this.lit));
+      fog.color.set(BEHIND.get(this.lit));
+    }
     camera.position.copy(eye.position);
     camera.projectionMatrix.copy(eye.projectionMatrix);
     camera.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
@@ -1188,7 +1205,7 @@ export class Workshop {
       camera.projectionMatrix.copy(matrices[0]);
       camera.projectionMatrixInverse.copy(matrices[1]);
       camera.updateMatrixWorld();
-      background.setHex(sky);
+      background?.setHex(sky);
       fog.color.setHex(sky);
       Object.assign(fog, { near, far });
     }
