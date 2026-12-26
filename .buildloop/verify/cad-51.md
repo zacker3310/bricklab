@@ -85,3 +85,11 @@ drawn ..." failed every time without the change.
 
 On WebGPU "snapshots straight after an edit, ..." of `shadow.spec.js` failed once in a run of 62 tests with four browsers, and the message was not
 kept. It passed in 36 runs after that, and in 36 on 0.12.40. The cause is not known.
+
+## What GitHub found and the runs here had missed
+
+`e2e/pick.spec.js`, "every piece of the catalog, every way round", failed on WebGL 2 in the first run of the pull request, and fails every
+time here on both renderers. Its helper lays the catalog out in layers of nine plates. A window or door frame that is higher reached into the layer
+above, so the studio refused the test's build with "Space is occupied", as it should. The frames now share the top layer. What the
+test asserts is as it was, and it now covers all 332: 83 pieces in four turns. That spec had not been run after the new pieces were in
+the catalog.
