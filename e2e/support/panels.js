@@ -11,7 +11,7 @@ import { decodePng } from './files.js';
 // passed straight on. A frame's labels are measured in one go, so a new list starts whenever the last one has ended.
 // The recorders in files.js, move.js and wheel.js listen to the printing instead, which the studio does once for each
 // text; this one hears a label every time it is drawn, so it can say what is on screen now and what no longer is.
-function listenForText() {
+export function listenForText() {
   const measure = CanvasRenderingContext2D.prototype.measureText;
   let measuring = false;
   window.textShown = [];

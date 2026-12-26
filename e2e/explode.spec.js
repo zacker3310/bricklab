@@ -2,7 +2,7 @@
 import { expect, COLOR, UNIT, project } from './support/studio.js';
 import { openOn } from './support/pick.js';
 import { piece, build } from './support/phone.js';
-import { test, palette, paletteInput, highlighted, textShown } from './support/panels.js';
+import { test, palette, paletteInput, highlighted, textShown, textSeen } from './support/panels.js';
 import { screenColours, shows, watchUploads, takeUploads, total, quiet, holdPictures } from './support/render.js';
 import { shoot } from './support/print.js';
 import { holdToForced, expectAsForced } from './support/shadow.js';
@@ -206,7 +206,7 @@ test('the ways of looking work in it, the turntable too, and the View panel says
   await command(studio, 'view panel', 'View panel');
   d = await studio.diag();
   expect(d.view.panel).toBe(false);
-  expect(d.toast).toBe('Leave the exploded view to open the View panel');
+  expect(await textSeen(studio)).toContain('Leave the exploded view to open the View panel');
   await studio.click('turntable');
   expect((await studio.diag()).view).toMatchObject({ turntable: true, explode: { spread: 0.5 } });
   await studio.click('turntable');
@@ -230,7 +230,7 @@ test('an empty plate has nothing to explode, and another build comes together', 
   await open(studio);
   let d = await studio.diag();
   expect(d.view.explode).toBeNull();
-  expect(d.toast).toBe('There is nothing to explode yet');
+  expect(await textSeen(studio)).toContain('There is nothing to explode yet');
   await studio.click('part:b22');
   await studio.clickWorld(1, 0, 1);
   await open(studio);
@@ -255,7 +255,7 @@ for (const [renderer, name] of RENDERERS)
       at = project(d.camera, studio.viewport(), [1, 6.5 * UNIT, 2]),
       shot = await shoot(studio);
     expect(shows(shot.at(Math.round(at.x), Math.round(at.y)), coral)).toBe(true);
-    expect((await studio.diag()).toast).toBe('Snapshot downloaded: exploded');
+    expect(await textSeen(studio)).toContain('Snapshot downloaded: exploded');
     await studio.click('export');
     expect((await textShown(studio)).join(' ')).toContain('The build is pulled apart.');
     await studio.press('Escape');
@@ -300,7 +300,7 @@ test('saving a view waits until the build is together again, and what was looked
   await open(studio);
   await command(studio, 'save this view', 'Save this view');
   let d = await studio.diag();
-  expect(d.toast).toBe('Leave the exploded view to change the saved views');
+  expect(await textSeen(studio)).toContain('Leave the exploded view to change the saved views');
   expect(d.history).toEqual({ undo: 0, redo: 0 });
   expect(d.view.explode).not.toBeNull();
   // Somebody who has looked elsewhere meanwhile stays there. What was high up comes down with the build.
