@@ -55,6 +55,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #45             | `8877135`                               | cad-18d: pictures of builds in My builds, kept as files                                                                                           | 0.12.41 |
 | #47             | `25acba9`                               | cad-51: windows, doors and brackets, file version 7; the shadow of an edit and X between two frames                                               | 0.12.42 |
 | #48             | `a01651b`                               | cad-52: twelve more colours, clear and metal pieces, file version 8; shadows with X-ray on and in printed steps; a damaged picture is taken again | 0.12.43 |
+| #49             | `3baa0ee`                               | cad-49: a larger Concorde of 450 pieces on a plate of 64; wide builds whole on an upright screen                                                  | 0.12.44 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -64,7 +65,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (09:37 on 2026-12-26)
+## In flight (11:12 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -73,8 +74,7 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-49** (0.12.44), branch `cad-49-land`: a larger Concorde; wide builds whole on an upright screen. Its checks are running.
-2. **cad-44** (0.12.45), branch `cad-44-land`: pictures at print size, with or without a background. Reviewed.
+1. **cad-44** (0.12.45), branch `cad-44-land`: pictures at print size, with or without a background. Reviewed. Its checks are running.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 

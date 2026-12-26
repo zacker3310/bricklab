@@ -182,7 +182,8 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 export const isPng = (bytes) => bytes.subarray(0, 8).equals(PNG_SIGNATURE);
 
 // Reads a PNG the way a browser writes one (8 bits a channel, RGB or RGBA, not interlaced) into its size and pixels.
-// `at(x, y)` gives [red, green, blue] for the pixel that far from the top left corner.
+// `at(x, y)` gives [red, green, blue] for the pixel that far from the top left corner, and `weight(x, y)` how much it
+// covers, from 0 to 255.
 export function decodePng(bytes) {
   if (!isPng(bytes)) throw new Error('Not a PNG: the file does not start with the PNG signature');
   let header = null;
@@ -230,5 +231,6 @@ export function decodePng(bytes) {
     }
   }
   const at = (x, y) => [...pixels.subarray((y * width + x) * channels, (y * width + x) * channels + 3)];
-  return { width, height, at };
+  const weight = (x, y) => (channels === 4 ? pixels[(y * width + x) * channels + 3] : 255);
+  return { width, height, at, weight };
 }
