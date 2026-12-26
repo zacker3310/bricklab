@@ -49,15 +49,15 @@ Chromium on a Mac, 1440 by 900, load 2.1 to 3.4 (`lane-45/measure.mjs`). Median 
 before the merge; after it, 4,000 pieces against cad-44-land at load 3.5 to 3.8 gave the same frame (1.2 and 1.1) and edit (0.6 and 0.9
 against 1.1).
 
-| | WebGL 2, 2,000 | WebGL 2, 4,000 | WebGPU, 2,000 | WebGPU, 4,000 |
-|---|---|---|---|---|
-| A frame before / now, neither open | 1.2 / 1.2 | 1.3 / 1.3 | 1.1 / 1.0 | 1.1 / 1.1 |
-| An edit before / now, neither open | 0.5 / 0.4 | 0.6 / 0.7 | 0.6 / 0.6 | 1.0 / 0.9 |
-| A frame, cut open | 1.1 | 1.1 | 0.9 | 0.8 |
-| Opening the section | 17 | 18 | 17 | 18 |
-| A step of the plane, and the frame after it | 4.7 + 15 | 2.1 + 5.5 | 4.4 + 15 | 2.4 + 5.2 |
-| A frame, pulled apart | 1.7 | 1.7 | 1.1 | 1.1 |
-| A step of the spread | 6.4 | 8.5 | 6.8 | 9.4 |
+|                                             | WebGL 2, 2,000 | WebGL 2, 4,000 | WebGPU, 2,000 | WebGPU, 4,000 |
+| ------------------------------------------- | -------------- | -------------- | ------------- | ------------- |
+| A frame before / now, neither open          | 1.2 / 1.2      | 1.3 / 1.3      | 1.1 / 1.0     | 1.1 / 1.1     |
+| An edit before / now, neither open          | 0.5 / 0.4      | 0.6 / 0.7      | 0.6 / 0.6     | 1.0 / 0.9     |
+| A frame, cut open                           | 1.1            | 1.1            | 0.9           | 0.8           |
+| Opening the section                         | 17             | 18             | 17            | 18            |
+| A step of the plane, and the frame after it | 4.7 + 15       | 2.1 + 5.5      | 4.4 + 15      | 2.4 + 5.2     |
+| A frame, pulled apart                       | 1.7            | 1.7            | 1.1           | 1.1           |
+| A step of the spread                        | 6.4            | 8.5            | 6.8           | 9.4           |
 
 Frames came every 16.7 ms in these builds, which are all of 2 by 2 bricks. They do not in a varied one, see below. The frame after a step of the plane takes up to 31 ms on WebGL 2, because its meshes are new. On
 WebGL 2 the first second after either mode has a frame at 1.7 to 2.0 ms; the same frame is back at 1.3 after that, with the same calls.
@@ -65,12 +65,12 @@ WebGL 2 the first second after either mode has a frame at 1.7 to 2.0 ms; the sam
 A varied build, by the second reviewer's script: ten parts in three finishes, 2,000 pieces, 40 steps for each axis, at load 3.5 to 4.8.
 Median and p95 in ms, before and after pieces of every finish shared a cut shape. "Drawn" is from the step to the second frame after it.
 
-| | WebGL 2, before | WebGL 2, after | WebGPU, before | WebGPU, after |
-|---|---|---|---|---|
-| Step across X | 11, 28 | 4, 12 | 10, 27 | 4, 11 |
-| Step across Y | 24, 27 | 9, 11 | 22, 27 | 9, 13 |
-| Step across Z | 19, 42 | 8, 17 | 18, 43 | 7, 17 |
-| Drawn, across Y, median and worst | 126, 137 | 119, 126 | 120, 129 | 114, 139 |
+|                                   | WebGL 2, before | WebGL 2, after | WebGPU, before | WebGPU, after |
+| --------------------------------- | --------------- | -------------- | -------------- | ------------- |
+| Step across X                     | 11, 28          | 4, 12          | 10, 27         | 4, 11         |
+| Step across Y                     | 24, 27          | 9, 11          | 22, 27         | 9, 13         |
+| Step across Z                     | 19, 42          | 8, 17          | 18, 43         | 7, 17         |
+| Drawn, across Y, median and worst | 126, 137        | 119, 126       | 120, 129       | 114, 139      |
 
 So a step costs less than half of what it did, but what is seen of it hardly changes: most of the time goes to the renderer, which makes
 every new mesh ready. Frames are dropped while the plane moves through such a build.
@@ -93,3 +93,9 @@ every new mesh ready. Frames are dropped while the plane moves through such a bu
 - How much memory a long session of moving the plane takes. The meshes and the shapes were counted, and all go. WebGL's notes stay
   level, see below.
 - A build in which hundreds of different shapes are cut at once. The Concorde is the most varied one that was tried.
+
+## Independent review
+
+Verdict: ship. No build changed or lost in 1,061 random edits over 83 parts on both renderers, no wrong pick at 35,991 points, and cut faces
+closed over about 408,000 rays. Its four findings and the two mistakes that the tests had missed are mended above. Left as they are: a group that
+already lies partly behind the plane moves only by its visible pieces, and a build of many kinds of part drops frames while the plane is dragged.
