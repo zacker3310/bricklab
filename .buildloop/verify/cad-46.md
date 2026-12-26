@@ -12,8 +12,9 @@
 
 - Symmetry on, then every tool at random, with a checker that shares no code with the studio (`tests/support/mirror.js`) after each step.
   In Node: 20 sessions of 500 edits on Linux, 6 in the suite. In the browser, on macOS: 500 steps with seed 77, 384 made and 116
-  refused, and on the code with 0.12.46 merged 500 more with seed 4242, 387 made and 113 refused. Both passed. The suite runs 30.
-- The same 500 steps on Linux did not come to their end: the time of the test, 22 minutes, ran out. No step before that failed.
+  refused, and on the code with 0.12.46 merged 500 more with seed 4242, 387 made and 113 refused. Both passed. The suite runs 15.
+- The same 500 steps on Linux did not come to their end: the time of the test, 22 minutes, ran out. No step before that failed. A step
+  takes some 5 s there, evenly, by a run that wrote down the time of each of 30 (run 51998512053, passed): it is slow drawing and not a stall.
 - An undo that makes a fix needless, two fixes at once, a pattern, a group, a locked and a hidden piece, the cap reached by the image
   only, and a piece across the plane: each has a test, see the claims.
 - A reviewer who had not seen the work read the diff and ran it: some 103,000 random builds, 77,800 repairs offered, every one a single
@@ -36,7 +37,18 @@ things failed, and each part that a change touched was run again:
 
 One picture changed: `render-growth.spec.js/one-thirty`, on the desktop. The row of the Move tool has one more button, "Symmetry".
 
-@@LINUX@@
+## Browser tests on Linux, WebGL 2 only
+
+All 1,809 planned tests in twenty parts: 1,716 pass, 84 are skipped for want of WebGPU or for another shape of screen, 9 fail. Six parts
+ran on 17d9eca (run 51983949073, whose other machines were cut off after 45 minutes) and fourteen on the code after it (runs 51991046813
+and 51991046661), by the same lists. The nine:
+
+- The 5 of `e2e/offline.spec.js`, as on macOS.
+- `render-growth.spec.js/one-thirty`, whose Linux picture has to be made anew. No other picture changed.
+- Three of `e2e/symmetry.spec.js` that counted on a fast machine: two on nudges less than 1.2 s apart, and the random session on 3.5 s a
+  step. They no longer do, and the whole file passes there with
+  2 workers, 15 of 15 (run 51999033302). This lane's other files, with `phone`, `linked` and `commands-settings`, passed in run
+  51995095243, but for the tests about messages and the catalog, which were left out of it.
 
 ## Looked at
 

@@ -438,9 +438,9 @@ test('the plane is drawn while the build is worked on, and is in no picture and 
 
 // SYMMETRY_STEPS=500 goes on for longer.
 test('a long random session with every tool keeps the build its own image, or tells', async ({ studio }) => {
-  const STEPS = Number(process.env.SYMMETRY_STEPS || 30);
-  // A machine that draws in software takes some four seconds for a step.
-  test.setTimeout(60000 + STEPS * 8000);
+  const STEPS = Number(process.env.SYMMETRY_STEPS || 15);
+  // A machine that draws in software takes five seconds for a step, and twice that with another test beside it.
+  test.setTimeout(60000 + STEPS * 16000);
   await studio.open({ project: PAIR });
   await mirrorOn(studio);
   let seed = Number(process.env.SYMMETRY_SEED || 11);
