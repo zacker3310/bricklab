@@ -14,7 +14,7 @@ import { fixReport } from './fixes.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.46';
+const VERSION = '0.12.47';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
