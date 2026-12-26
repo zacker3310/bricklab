@@ -11,6 +11,7 @@ import { toast } from './feedback.js';
 import { applyHidden } from './visibility.js';
 import { about, during, expect, follow, keepForGood, once, onPlate } from './builds.js';
 import { putDown, refuse, show, showOpened, tell } from './builds.js';
+import { pictureSoon } from './pictures.js';
 
 const PLATE = 'plate';
 export const versionsState = () => ({ versions: null, unread: null, version: null });
@@ -89,6 +90,7 @@ async function saveVersion() {
     await onPlate();
     const { label } = await during('Saving a version...', keeper.saveVersion(typed.label));
     keepForGood();
+    pictureSoon();
     tell(label === null ? 'Version saved' : `Version saved as ${displayName(label)}`);
   } catch (err) {
     refuseVersion(err);

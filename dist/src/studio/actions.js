@@ -9,6 +9,7 @@ import { toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { download, safeName, photo } from './files.js';
+import { pictureBefore, pictureSoon } from './pictures.js';
 import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
@@ -197,6 +198,7 @@ export function action(id, { keep = false, add = false } = {}) {
       { hidden } = world;
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
+    pictureBefore(id);
     if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
     else if (hidden) world.sync();
     carry(null);
@@ -239,6 +241,7 @@ export function action(id, { keep = false, add = false } = {}) {
       new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),
       safeName() + '.bricklab',
     );
+    pictureSoon();
     toast('Project downloaded');
   } else if (id === 'photo') photo();
   else if (id === 'import') document.querySelector('#file').click();

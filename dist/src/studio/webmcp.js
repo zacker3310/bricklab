@@ -33,6 +33,7 @@ import { SHARE_LIMIT } from '../share.js';
 import { NOTHING, docOf, linkOf } from './sharing.js';
 import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
+import { duplicateBuild, pictureSoon } from './pictures.js';
 import { stepEdit } from './step-edit.js';
 import { stepsNow } from './steps-view.js';
 
@@ -330,7 +331,7 @@ const edits = {
     return { ...(await pieces(id)), name: called };
   },
   async duplicate(id) {
-    const copy = await keeper.duplicate(id ?? (await onPlate()));
+    const copy = await duplicateBuild(id ?? (await onPlate()));
     toast(`Duplicated as ${displayName(copy.name)}`);
     return copy;
   },
@@ -350,6 +351,7 @@ const edits = {
   async save_version(_, { label }) {
     await onPlate();
     const version = await keeper.saveVersion(label);
+    pictureSoon();
     toast('Version saved');
     return { ...(await pieces()), version: version.id };
   },
