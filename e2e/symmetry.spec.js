@@ -3,7 +3,7 @@
 import { expect, COLOR } from './support/studio.js';
 import { build, piece } from './support/phone.js';
 import { applyForm, fillForm, form, formError, test, textSeen, textShown } from './support/panels.js';
-import { arrowDrag, hold, release } from './support/move.js';
+import { arrowDrag, hold, release, ringDrag } from './support/move.js';
 import { call, listenForTools } from './support/tools.js';
 import { odd } from '../tests/support/mirror.js';
 
@@ -302,6 +302,47 @@ test('a deleted piece leaves an image that a pattern is made from', async ({ stu
   d = await steps(studio, 2);
   expect([d.pieces, d.project.features.length, d.undoLabel]).toEqual([4, 1, 'Delete 1 piece']);
   await expect.poll(() => said(studio)).toContain('1 piece has no mirror image now. A pattern is made from it.');
+});
+
+test('with both halves picked a turn is that of the half picked first, by key and by the ring', async ({ studio }) => {
+  await studio.open({
+    project: build('Beams', [
+      piece('l', 'b24', -9, 0, 0, COLOR.coral),
+      piece('r', 'b24', 5, 0, 0, COLOR.coral),
+      { ...piece('over', 'b24', -1, 0, 8, COLOR.leaf), r: 1 },
+      piece('by', 'b11', 2, 0, 8, COLOR.leaf),
+    ]),
+  });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(7, 3, 1);
+  await studio.clickWorld(-7, 3, 1, { modifiers: ['Shift'] });
+  await studio.until((now) => now.sel.length === 2, 'both halves to be selected');
+  const turned = (d) => [d.undoLabel, d.sel, ...d.project.bricks.slice(0, 2).map((b) => b.r % 2)],
+    wanted = ['Turn 1 piece and its mirror image', ['r', 'l'], 1, 1];
+  await studio.press('r');
+  let d = await steps(studio, 1);
+  expect(turned(d)).toEqual(wanted);
+  const bricks = d.project.bricks;
+  expect(odd(bricks.slice(0, 2), X0)).toEqual([]);
+  await studio.press('ControlOrMeta+z');
+  await steps(studio, 0);
+  await hold(studio, await ringDrag(studio, 1));
+  await release(studio);
+  d = await steps(studio, 1);
+  expect(turned(d)).toEqual(wanted);
+  expect(d.project.bricks).toEqual(bricks);
+  // Where that cannot be, the words are about the pieces that were picked.
+  await studio.press('Escape');
+  await studio.clickWorld(0, 3, 9);
+  await studio.clickWorld(2.5, 3, 8.5, { modifiers: ['Shift'] });
+  await studio.until((now) => now.sel.length === 2, 'the two to be selected');
+  await studio.press('r');
+  await expect
+    .poll(() => said(studio))
+    .toContain('The pieces would run into their mirror images. Turn symmetry off to turn them.');
+  expect((await studio.diag()).project.bricks).toEqual(bricks);
+  expect(await said(studio)).not.toContain('Centre it on the plane');
 });
 
 test('what is left alone is told in words, and a locked image refuses and changes nothing', async ({ studio }) => {
