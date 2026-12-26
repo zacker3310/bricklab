@@ -219,6 +219,25 @@ test('a pattern that cannot regenerate is dissolved from Check', async ({ studio
   expect([d.project.features, d.pieces, d.toast]).toEqual([undefined, 2, 'Dissolved Pattern']);
 });
 
+test('a key with Ctrl or Alt edits nothing under a fix, and an open wheel makes way for it', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  const before = await studio.diag();
+  await askFix(studio);
+  for (const key of ['ControlOrMeta+d', 'ControlOrMeta+ArrowRight', 'Alt+Delete', 'ControlOrMeta+a', 'ControlOrMeta+g'])
+    await studio.press(key);
+  let d = await studio.diag();
+  expect([d.fix?.label, d.revision, d.sel]).toEqual(['Drop 2 pieces', before.revision, ['air-low', 'air-high']]);
+  await studio.press('Escape');
+  await studio.press('v');
+  await studio.clickWorld(2, 3, 1);
+  await studio.until((now) => now.wheel, 'the wheel');
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Fix what');
+  await studio.page.keyboard.press('Enter');
+  d = await studio.until((now) => now.fix, 'the fix');
+  expect(d.wheel).toBeNull();
+});
+
 test('Apply pressed twice in a row, and Enter with it, makes one fix and one step', async ({ studio }) => {
   await studio.open({ project: FLOATING });
   await askFix(studio);

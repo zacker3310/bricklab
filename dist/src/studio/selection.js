@@ -102,8 +102,10 @@ export function followPivot() {
 export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // Selects these pieces, each with the whole of its topmost group. `exact` takes just these, as the hierarchy panel picks
 // them, and `picked` are the ids of the rows that were picked there.
-export function setSel(ids, { exact = false, picked = [] } = {}) {
-  const list = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids);
+export function setSel(ids, { exact = false, picked = [], first = null } = {}) {
+  const whole = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids),
+    // The piece that was pointed at goes before the rest of its group: with symmetry on, the side of the first one leads.
+    list = whole.has(first) ? new Set([first, ...whole]) : whole;
   const unseen = outOfSight(state);
   state.sel = [...list].filter((id) => !unseen.has(id));
   state.exact = exact && state.sel.length > 0;
@@ -112,10 +114,14 @@ export function setSel(ids, { exact = false, picked = [] } = {}) {
   hud.dirty = true;
 }
 // Adds pieces that were picked on the build, with their groups. What was picked in the panel before stays as it is.
-export function addSel(ids) {
+export function addSel(ids, first = null) {
   const more = withGroups(model.bricks, model.assemblies, ids),
     { groups } = state.exact ? unitsOf(model, { sel: more }) : { groups: [] };
-  setSel([...state.sel, ...more], { exact: state.exact, picked: [...state.picked, ...groups] });
+  setSel([...state.sel, ...more], {
+    exact: state.exact,
+    picked: [...state.picked, ...groups],
+    first: state.sel[0] ?? first,
+  });
 }
 // Selects many pieces that nobody pointed at one by one, such as all of them or those in a box, and leaves locked ones
 // out, so that what is selected can be moved. With `add` they join the selection, which keeps a locked piece it had.

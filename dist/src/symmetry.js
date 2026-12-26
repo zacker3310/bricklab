@@ -1,7 +1,7 @@
 // Live symmetry as the studio uses it, with no renderer in it: where the plane goes, an edit made on both sides of it, and
 // what to say of a piece that ends up without its mirror image. The rule for the images themselves is symmetric() in
 // cad.js. A plane is { axis: 'x' | 'z', at } in studs, on a whole or a half stud, and null for symmetry off.
-import { fullName, part } from './model.js';
+import { finishOf, fullName, part } from './model.js';
 import { exactBox, fresh, imageOf, partnerOf, boxIndex, putAt, sideOf, standing, symmetric } from './cad.js';
 
 // The plane through the middle of some pieces, as near to it as a plane can be, or through the middle of the plate.
@@ -12,14 +12,19 @@ export function planeOf(list, axis) {
 }
 // A piece as its image across the plane.
 export const across = (b, sym) => imageOf(b, sym);
+// Whether a patch makes a piece another one. No offset, no lock and a solid finish are the same as none being named.
+const plain = (v) => (v === 'solid' ? undefined : v || undefined),
+  differs = (b, patch) => Object.keys(patch).some((k) => plain(b[k]) !== plain(patch[k]));
 // An edit made on both sides: { ops, also } with `also` the number of pieces it reaches besides those that were asked for,
 // or { error }.
 export function bothSides(bricks, ops, sym) {
   const both = symmetric(bricks, ops, sym);
   if (both.error) return both;
-  const asked = new Set([...(ops.update ?? []).map((u) => u.id), ...(ops.remove ?? [])]),
-    reached = [...both.ops.update.map((u) => u.id), ...both.ops.remove].filter((id) => !asked.has(id));
-  return { ops: both.ops, also: reached.length + both.ops.add.length - (ops.add ?? []).length };
+  const byId = new Map(bricks.map((b) => [b.id, b])),
+    asked = new Set([...(ops.update ?? []).map((u) => u.id), ...(ops.remove ?? [])]),
+    changed = both.ops.update.filter(({ id, patch }) => !asked.has(id) && differs(byId.get(id), patch)),
+    gone = both.ops.remove.filter((id) => !asked.has(id));
+  return { ops: both.ops, also: changed.length + gone.length + both.ops.add.length - (ops.add ?? []).length };
 }
 // The pieces to copy when both halves of something are to be copied. The side of the first piece that has one leads, as it
 // does for a move, and the copies on the other side are the images of its copies.
@@ -47,23 +52,28 @@ export function landing(model, b, ignore, sym) {
     ghosts: alone || standing(image) === standing(b) ? [b] : [b, image],
   };
 }
-// Which pieces of a build have no image in it, and which are their own, standing on the plane.
+// Which pieces of a build have no image in it, which are their own, standing on the plane, and which have one of another
+// colour or finish.
 export function pairing(bricks, sym) {
-  const there = new Set(bricks.map(standing)),
+  const looks = (b) => `${b.color}${finishOf(b) ?? ''}`,
+    there = new Map(bricks.map((b) => [standing(b), looks(b)])),
     alone = new Set(),
-    onPlane = new Set();
+    onPlane = new Set(),
+    unlike = new Set();
   for (const b of bricks) {
     const image = standing(imageOf(b, sym));
     if (!there.has(image)) alone.add(b.id);
     else if (image === standing(b)) onPlane.add(b.id);
+    else if (there.get(image) !== looks(b)) unlike.add(b.id);
   }
-  return { alone, onPlane };
+  return { alone, onPlane, unlike };
 }
 // What to say after an edit of the pieces that have no mirror image now, or null: those that had one before, new ones, and
 // those that were `asked` for by id. `was` is the pairing before it.
 export function leftAlone(was, { bricks, fallen }, sym, asked = new Set(), now = pairing(bricks, sym)) {
   const list = bricks.filter((b) => now.alone.has(b.id) && (asked.has(b.id) || !was.alone.has(b.id)));
-  if (!list.length) return null;
+  if (!list.length)
+    return [...now.unlike].some((id) => !was.unlike.has(id)) ? 'A mirror image has another colour or finish' : null;
   const [b] = list,
     fell = fallen ? `${fallen} piece${fallen === 1 ? '' : 's'} fell. ` : '',
     copies = list.some((o) => o.feature !== undefined);

@@ -258,6 +258,45 @@ test('paint, finish, replace and the lock reach a hidden image too, and a sticky
   expect(d.hiddenByHand).toBe(1);
 });
 
+test('a group across the plane is led by the piece that was clicked, and typed places are those of that side', async ({
+  studio,
+}) => {
+  const GROUP = structuredClone(PAIR);
+  Object.assign(GROUP, { version: 2, assemblies: [{ id: 'g', name: 'G' }] });
+  for (const b of GROUP.bricks.slice(0, 2)) b.assembly = 'g';
+  await studio.open({ project: GROUP });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.click('xf:nudge:x:1');
+  let d = await steps(studio, 1);
+  const x = (id) => d.project.bricks.find((b) => b.id === id).x;
+  expect([x('r'), x('l')]).toEqual([5, -7]);
+  expect(await textShown(studio)).toContain('5');
+  await studio.click('field:x');
+  await studio.page.keyboard.press('ControlOrMeta+a');
+  await studio.page.keyboard.type('8');
+  await studio.page.keyboard.press('Enter');
+  d = await steps(studio, 2);
+  expect([x('r'), x('l')]).toEqual([8, -10]);
+  whole(d);
+});
+
+test('gravity and undo say what they leave without an image', async ({ studio }) => {
+  await studio.open({
+    project: build('Fall', [
+      piece('foot', 'b22', -6, 0, 0, COLOR.coral),
+      piece('l', 'b22', -6, 3, 0, COLOR.coral),
+      piece('r', 'b22', 4, 3, 0, COLOR.coral),
+    ]),
+  });
+  await mirrorOn(studio);
+  await studio.click('settings');
+  await studio.click('gravity');
+  let d = await studio.until((now) => /Gravity on/.test(now.toast ?? ''), 'the message');
+  expect(d.toast).toMatch(/^Gravity on\. 1 piece fell\. .*no mirror image now\.$/);
+});
+
 test('linked copies follow their own pattern, and that is said', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.press('w');

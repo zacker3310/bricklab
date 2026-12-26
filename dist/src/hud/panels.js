@@ -4,6 +4,7 @@
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
+import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
@@ -72,6 +73,8 @@ export function inspector() {
     list = this.selected();
   if (!list.length) return;
   const box = exactBox(list),
+    // With both halves of something selected, the numbers are those of the half that goes where it is sent.
+    from = s.sym ? exactBox(leading(s.model.bricks, list, s.sym)) : box,
     w = this.w,
     pw = 212,
     x = w - pw - 72,
@@ -98,9 +101,9 @@ export function inspector() {
   this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
   let y = top + 56;
   [
-    ['x', 'X', box.x, 'studs'],
-    ['y', 'Y', box.y, 'plates'],
-    ['z', 'Z', box.z, 'studs'],
+    ['x', 'X', from.x, 'studs'],
+    ['y', 'Y', from.y, 'plates'],
+    ['z', 'Z', from.z, 'studs'],
   ].forEach(([a, label, v, unit]) => {
     const by = s.half && a !== 'y' ? 'half a stud' : 'one';
     this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);

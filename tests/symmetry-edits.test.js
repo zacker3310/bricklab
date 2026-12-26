@@ -159,6 +159,20 @@ test('a piece that ends up alone is named, with the reason, and one that has its
   );
 });
 
+test('an image that is so already is not counted, and one of another colour is told of', () => {
+  const m = open([at('l', 'b22', -6, 0, 0, { color: C[1] }), at('r', 'b22', 4, 0, 0), at('one', 'b11', 6, 0, 8)]);
+  assert.equal(bothSides(m.bricks, { update: [{ id: 'r', patch: { color: C[1] } }] }, X0).also, 0);
+  assert.equal(bothSides(m.bricks, { update: [{ id: 'r', patch: { locked: false, finish: 'solid' } }] }, X0).also, 0);
+  assert.equal(bothSides(m.bricks, { update: [{ id: 'r', patch: { locked: true } }] }, X0).also, 1);
+  const was = pairing(m.bricks, X0);
+  assert.equal(make(m, { add: [at(undefined, 'b11', -7, 0, 8, { color: C[2] })] }), null);
+  assert.equal(m.bricks.length, 4);
+  assert.equal(leftAlone(was, m, X0), 'A mirror image has another colour or finish');
+  const now = pairing(m.bricks, X0);
+  assert.equal(make(m, { update: [{ id: 'one', patch: { z: 9 } }] }), null);
+  assert.equal(leftAlone(now, m, X0, new Set(['one'])), null, 'said once');
+});
+
 test('linked copies and what falls are told of too', () => {
   const m = open([at('l', 'b11', -6, 0, 0), at('r', 'b11', 5, 0, 0), at('r2', 'b11', 5, 0, 4)]),
     { feature } = m.draftPattern({ sources: ['l'], count: 2, x: 0, y: 0, z: 4 });

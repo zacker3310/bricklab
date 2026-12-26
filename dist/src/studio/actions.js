@@ -26,6 +26,7 @@ import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { symmetryAction } from './symmetry.js';
+import { leftOut } from './commit.js';
 import { closeHistory, historyAction } from './history-bar.js';
 import { closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
@@ -233,7 +234,12 @@ export function action(id, { keep = false, add = false } = {}) {
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
     pictureBefore(id);
-    if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
+    if (model[id]())
+      toast(
+        leftOut()
+          ? `${id === 'undo' ? 'Undone' : 'Redone'}. ${leftOut()}`
+          : `${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`,
+      );
     else if (hidden) world.sync();
     carry(null);
   } else if (id === 'home') {
@@ -263,13 +269,15 @@ export function action(id, { keep = false, add = false } = {}) {
     model.setGravity(!model.gravity);
     carry(null);
     toast(
-      !model.gravity
-        ? 'Gravity off. Pieces stay where you put them.'
-        : model.fallen === 1
-          ? 'Gravity on. 1 piece fell. Undo to bring it back.'
-          : model.fallen
-            ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
-            : 'Gravity on',
+      leftOut()
+        ? `Gravity ${model.gravity ? 'on' : 'off'}. ${leftOut()}`
+        : !model.gravity
+          ? 'Gravity off. Pieces stay where you put them.'
+          : model.fallen === 1
+            ? 'Gravity on. 1 piece fell. Undo to bring it back.'
+            : model.fallen
+              ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
+              : 'Gravity on',
     );
   } else if (id === 'kept:download') download(new Blob([keptText()], { type: 'text/plain' }), 'bricklab-kept.txt');
   else if (id === 'download') {

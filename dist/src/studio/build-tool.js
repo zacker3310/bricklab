@@ -174,8 +174,8 @@ export function clickWorld(x, y, touch = false, mods = {}) {
           state.sel.filter((o) => !gone.has(o)),
           { exact, picked },
         );
-      } else addSel(group);
-    } else setSel(group);
+      } else addSel(group, id);
+    } else setSel(group, { first: id });
     if (state.sel.length) closeViewPanel();
     return;
   }

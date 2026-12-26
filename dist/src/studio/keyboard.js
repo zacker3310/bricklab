@@ -190,9 +190,11 @@ export function bindKeyboard() {
       return;
     }
     // So does a fix that is shown and not made yet.
-    if (!state.modal && !e.ctrlKey && !e.metaKey && !e.altKey && fixKey(key, e.repeat)) {
-      e.preventDefault();
-      return;
+    if (!state.modal && state.fix) {
+      const own = e.ctrlKey || e.metaKey || e.altKey;
+      // The browser keeps its function keys. Its own Select all would take the page.
+      if (own ? key === 'a' : key.length < 2 || !/^f\d/.test(key)) e.preventDefault();
+      if (own || fixKey(key, e.repeat)) return;
     }
     // So does the exploded view, but for the keys that look at the build another way.
     if (

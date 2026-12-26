@@ -5,7 +5,9 @@ import { makeRepair, repair, repairable } from '../repair.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { lastCheck, runCheck } from './changes.js';
-import { brickOf, setSel, showSelection } from './selection.js';
+import { brickOf, carry, setSel, showSelection } from './selection.js';
+import { closeWheel } from './wheel-actions.js';
+import { setAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 
@@ -45,6 +47,10 @@ function preview(finding, found, show) {
   const changed = found.bricks.filter((b) => brickOf(b.id) && !same(b, brickOf(b.id))),
     ghosts = found.bricks.filter((b) => !brickOf(b.id)),
     ids = changed.length ? changed.map((b) => b.id) : finding.ids;
+  // Nothing else that waits for a press stays up beside the bar.
+  closeWheel();
+  carry(null);
+  setAim(null);
   show(ids);
   state.fix = { code: finding.code, found, changed, ghosts };
   world.setOverrides(new Map(changed.map((b) => [b.id, b])));

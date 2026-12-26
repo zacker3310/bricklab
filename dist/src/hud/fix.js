@@ -4,9 +4,11 @@ import { stepsBox } from './steps.js';
 import { C } from './theme.js';
 import { evenLines } from './primitives.js';
 
+// As many as the scene draws: see preview() in ../scene.js.
+const GHOSTS = 64;
 export const fixShown = (s) => !!s.fix && !s.modal;
 export function fixBar(hud) {
-  const { code, found } = hud.s.fix,
+  const { code, found, ghosts } = hud.s.fix,
     box = stepsBox(hud),
     narrow = box.w < 440,
     h = narrow ? 120 : 84,
@@ -18,11 +20,14 @@ export function fixBar(hud) {
     size = 14,
     label = evenLines(hud, found.label, Math.min(2, hud.lines(found.label, room, size, 700).length), size, 700, room),
     note =
-      found.fixed < found.of
-        ? `Fixes ${found.fixed} of ${found.of}`
-        : code === 'pattern'
-          ? 'Its pieces stay where they are'
-          : 'Not done yet',
+      // No more than that many are drawn at once.
+      ghosts.length > GHOSTS
+        ? `The first ${GHOSTS} are drawn`
+        : found.fixed < found.of
+          ? `Fixes ${found.fixed} of ${found.of}`
+          : code === 'pattern'
+            ? 'Its pieces stay where they are'
+            : 'Not done yet',
     top = narrow ? y + 20 : y + h / 2 - (label.length * 18) / 2;
   hud.rr(box.x, y, box.w, h, 18, '#172330f7', null);
   label.forEach((line, i) => hud.text(line, box.x + 14, top + i * 18, hud.fit(line, room, size, 700), C.text, 700));

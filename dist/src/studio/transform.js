@@ -184,7 +184,7 @@ export function typeField(axis) {
   const list = need(),
     zone = hud.zones.find((z) => z.id === 'field:' + axis);
   if (!list || !zone) return;
-  const now = exactBox(list)[axis];
+  const now = exactBox(toCopy(list))[axis];
   inlineInput(zone, now, (text) => {
     let to;
     try {
@@ -205,7 +205,7 @@ export function typeField(axis) {
 async function positionDialog(by = false) {
   const list = need();
   if (!list) return;
-  const now = by ? { x: 0, y: 0, z: 0 } : exactBox(list),
+  const now = by ? { x: 0, y: 0, z: 0 } : exactBox(toCopy(list)),
     read = (v) =>
       typed(
         Object.fromEntries(
@@ -274,7 +274,7 @@ export function transformAction(how) {
     if (list) lockPieces(list, verb === 'lock');
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
-    if (!err) setSel(state.sel);
+    if (!err) setSel(state.sel, { first: state.sel[0] });
     toast(err || 'Grouped. They now select and move as one.');
   } else if (verb === 'ungroup') {
     const r = groupInHand(state);
