@@ -19,8 +19,6 @@ let run = null;
 const RUN = 1200;
 const going = (key) =>
   key && run?.key === key && run.revision === model.revision && performance.now() - run.at < RUN ? run : null;
-// The toast with what was last said here.
-let spoken = null;
 // The run that a piece is in while its wheel raises and lowers it.
 const byWheel = (id) => `wheel:${id}`;
 export const heldBy = (id) => (state.sym && going(`${byWheel(id)}:${state.sym.axis}${state.sym.at}`)?.held) || null;
@@ -120,9 +118,6 @@ export function followSymmetry(behind = null) {
   pairs = now;
   last = { revision: model.revision, also: 0, words, added: null };
   if (words) toast(words);
-  // Words of the step before, which are true no longer: the piece went on past the spot.
-  else if (making && spoken && state.toast === spoken) state.toast = null;
-  spoken = words && state.toast;
 }
 export function planeChanged() {
   pairs = null;
