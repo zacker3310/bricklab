@@ -84,7 +84,7 @@ async function checkSays(studio, codes) {
 }
 
 // The findings on the page of Check that is showing: the title of each and the lines under it. Every finding ends
-// with its Show button.
+// with its Show button, and after that its Fix where it may have one.
 async function findingsListed(studio) {
   const findings = [];
   let lines = [];
@@ -92,7 +92,7 @@ async function findingsListed(studio) {
     if (label === 'Show') {
       findings.push(lines);
       lines = [];
-    } else lines.push(label);
+    } else if (label !== 'Fix') lines.push(label);
   }
   return findings;
 }
@@ -211,7 +211,7 @@ test('Check reports pieces floating in mid-air and lights its button', async ({ 
 
   await studio.click('check');
   const open = await studio.until((d) => d.modal === 'check', 'Check to open');
-  expect(zoneIds(open)).toEqual(['close', 'check:show:0', 'check:show:1']);
+  expect(zoneIds(open)).toEqual(['close', 'check:show:0', 'check:fix:0', 'check:show:1']);
   expect(await findingsListed(studio)).toEqual([
     [
       '2 pieces floating',

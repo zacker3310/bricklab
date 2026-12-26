@@ -60,6 +60,7 @@ export function defineCommands() {
     ['aim:next', 'Next spot for the piece in hand', 'Tab', 'cycle alternative'],
     ['design', 'Parameters and patterns', '', 'design parametric linked feature history timeline'],
     ['check', 'Check the build', '', 'validate diagnostics floating weak'],
+    ['check:fix', 'Fix what Check finds', '', 'repair support drop'],
     ['parts', 'Parts list', '', 'bom bill of materials count'],
     ['parts:csv', 'Download parts list as CSV', '', 'bom export'],
     ['steps:open', 'Step through instructions', '', 'build order assembly playback'],

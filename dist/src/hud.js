@@ -10,6 +10,7 @@ import { hint, selected, inspector, transformBar, measurePanel, stepsBar, design
 import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
 import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
+import { fixBar, fixShown } from './hud/fix.js';
 import { explodeBar, explodeBarShown, sectionBar, sectionBarShown } from './hud/inside.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
@@ -104,8 +105,10 @@ export class HUD {
     const alone =
       // The exploded view is only looked at.
       !!s.view.explode ||
+      !!s.fix ||
       (historyShown(s, touch) && !historyBar(this)) ||
       (sectionBarShown(s, touch) && (!sectionBar(this) || touch));
+    if (fixShown(s)) fixBar(this);
     if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
     if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);

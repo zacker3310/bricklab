@@ -50,7 +50,7 @@ export function showSelection() {
       ? [state.selected]
       : state.steps
         ? stepSelection(state.steps)
-        : onMove
+        : onMove || state.fix
           ? state.sel
           : state.tool === 'measure'
             ? state.measure

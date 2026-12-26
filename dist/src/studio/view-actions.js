@@ -93,8 +93,9 @@ export function resetView() {
 
 // --- The turntable ---
 
-// Whether the build is only there to be looked at: the camera works, and a press on a piece or on the plate does nothing.
-export const lookOnly = () => !!(state.steps || state.view.turntable || state.view.explode);
+// Whether the build is only there to be looked at: the camera works, and a press on a piece or on the plate does nothing. So it is while a
+// fix is shown and not made.
+export const lookOnly = () => !!(state.steps || state.fix || state.view.turntable || state.view.explode);
 // While the steps are edited a press picks a piece for them. It still does nothing to the piece.
 export const picking = () => !!state.steps?.edit && !state.view.turntable;
 // Circles whatever is drawn, or the middle of an empty plate, with every control but Stop put away.

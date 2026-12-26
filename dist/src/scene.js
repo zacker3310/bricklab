@@ -212,6 +212,7 @@ export class Workshop {
     this.scene.add(this.ghost);
     // The ghosts beside the first: see preview().
     this.moreGhosts = [];
+    this.previewed = [];
     this.outlineOk = new T.Color('#ffe085');
     this.outlineBad = new T.Color('#ff485d');
     this.outline = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: this.outlineOk }));
@@ -871,6 +872,7 @@ export class Workshop {
     const list = Array.isArray(pieces) ? pieces : pieces ? [pieces] : [],
       [first, ...others] = list,
       shownIn = (b) => (valid ? b.color : '#ff485d');
+    this.previewed = list.slice(0, GHOSTS);
     this.ghost.visible = !!first;
     if (first) {
       const material = this.ghostMaterial(finishOf(first));
@@ -892,6 +894,18 @@ export class Workshop {
       this.ghostAt(mesh, b, like ? this.ghost.material : this.ghostMaterial(finishOf(b), shownIn(b)));
     });
     this.dirty = true;
+  }
+  // Where the ghosts are, for diagnostics.
+  ghostSpots() {
+    return this.previewed.map(({ part, x, y, z, r, dx, dz }) => ({
+      part,
+      x,
+      y,
+      z,
+      r,
+      ...(dx === HALF && { dx }),
+      ...(dz === HALF && { dz }),
+    }));
   }
   ghostAt(mesh, b, material) {
     const d = dims(b);

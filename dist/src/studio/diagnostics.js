@@ -10,6 +10,7 @@ import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
 import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
+import { fixReport } from './fixes.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
@@ -70,6 +71,10 @@ export function exposeDiagnostics() {
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),
     check: { ...lastCheck },
+    // The fix that is shown on the build, and the pieces that are drawn as it would have them.
+    ...fixReport(),
+    // Every piece that is drawn where it would go: the one in hand, or what a fix would add.
+    ghosts: world.ghostSpots(),
     library: libraryReport(),
     pictures: picturesReport(),
     exchange: interchangeReport(),

@@ -17,6 +17,7 @@ import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
 import { updatePreview } from './build-tool.js';
 import { forgetEdits } from './edit-actions.js';
+import { closeFix } from './fixes.js';
 
 let saveTimer;
 export function saveOnChange() {
@@ -34,6 +35,7 @@ export function watchModel() {
       resetView();
     }
     if (state.drag) endDrag(false);
+    closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
     if (model.fallen)
       toast(

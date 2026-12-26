@@ -29,6 +29,7 @@ export function hint() {
     halves = s.half ? '  ·  Half steps on' : '';
   if (s.drag?.note) return s.drag.note;
   if (s.view.explode) return 'Exploded view. Look around, then Done to keep building.';
+  if (s.fix) return 'This is what the fix would do  ·  Enter applies it  ·  Esc cancels';
   if (s.steps?.edit) return 'Click pieces to pick them  ·  [ and ] move them a step  ·  Esc stops editing';
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';

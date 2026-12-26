@@ -74,6 +74,7 @@ const COMMANDS = [
   ['Next spot for the piece in hand', 'Tab'],
   ['Parameters and patterns', ''],
   ['Check the build', ''],
+  ['Fix what Check finds', ''],
   ['Parts list', ''],
   ['Download parts list as CSV', ''],
   ['Step through instructions', ''],

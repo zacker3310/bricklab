@@ -16,6 +16,7 @@ import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
 import { explodeKey, sectionKey } from './inside.js';
+import { fixKey } from './fixes.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -186,6 +187,11 @@ export function bindKeyboard() {
     if ((e.ctrlKey || e.metaKey) && key === 's') {
       e.preventDefault();
       action('download');
+      return;
+    }
+    // So does a fix that is shown and not made yet.
+    if (!state.modal && !e.ctrlKey && !e.metaKey && !e.altKey && fixKey(key, e.repeat)) {
+      e.preventDefault();
       return;
     }
     // So does the exploded view, but for the keys that look at the build another way.

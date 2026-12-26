@@ -80,6 +80,10 @@ export function makeCandidate(x, y) {
 }
 const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
 export function updatePreview() {
+  if (state.fix) {
+    world.preview(state.fix.ghosts, true);
+    return;
+  }
   if (state.aim) {
     world.preview(state.modal || state.wheel ? null : state.aim, state.aim.ok);
     return;

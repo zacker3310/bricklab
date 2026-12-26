@@ -15,6 +15,7 @@ import {
   HALF,
 } from '../model.js';
 import { diagnose } from '../check.js';
+import { repair } from '../repair.js';
 import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
@@ -546,10 +547,21 @@ export function registerTools() {
     register({
       name: 'check_brick_build',
       description:
-        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact.',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact. With repairs each finding also has repair: null, or { label, ops, fixed, of } with ops that edit_brick_build takes as they are and how many of the pieces named they put right. Try them one at a time: making one can change what the others need.',
+      inputSchema: { type: 'object', properties: { repairs: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
-      execute: () => ({ findings: diagnose(model.bricks, model) }),
+      execute: (input) => {
+        const unknown = foreign([input], ['repairs']);
+        if (unknown) throw Error(unknown);
+        const findings = diagnose(model.bricks, model);
+        if (input?.repairs !== true) return { findings };
+        return {
+          findings: findings.map((f) => {
+            const { bricks, ...found } = repair(model, f) ?? {};
+            return { ...f, repair: bricks ? found : null };
+          }),
+        };
+      },
     });
     register({
       name: 'set_brick_parameters',

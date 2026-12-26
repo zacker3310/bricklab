@@ -85,6 +85,8 @@ export function makeState() {
       buffer: [0, 0],
     },
     findings: [],
+    // The fix that is shown on the build and not made yet, or null: see fixes.js.
+    fix: null,
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
     page: 0,

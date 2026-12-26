@@ -26,6 +26,7 @@ import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { closeHistory, historyAction } from './history-bar.js';
+import { closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
@@ -54,8 +55,12 @@ const onSelection = (id) =>
 // What edits the build, chooses pieces of it or takes up something to build with. None of that is done in the exploded
 // view, so it is left first.
 const WORK =
-  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:show|plate:|param:|pattern:|gravity$|half$)/;
+  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
+// What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
+const BESIDE_FIX =
+  /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
+  if (state.fix && !BESIDE_FIX.test(id)) closeFix();
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();
   if (id !== 'turntable') stopTurntable();
@@ -110,6 +115,7 @@ export function action(id, { keep = false, add = false } = {}) {
     closeWheel();
     world.preview(null);
   } else if (id.startsWith('check:show:')) showPieces(state.findings[+id.slice(11)].ids);
+  else if (fixAction(id, showPieces));
   else if (id === 'plate') openPlates();
   else if (id === 'plate:show') showPieces(model.misfits(state.plateAsked));
   else if (id.startsWith('plate:')) choosePlate(+id.slice(6));

@@ -16,9 +16,9 @@ export function timeline({ past, future, build }) {
 // The studio begins the label of a step with what was done.
 const KINDS = new Map(
   Object.entries({
-    build: ['Place', 'Replace', 'Add'],
+    build: ['Place', 'Replace', 'Add', 'Swap'],
     copy: ['Copy', 'Array'],
-    move: ['Move', 'Raise', 'Lower'],
+    move: ['Move', 'Raise', 'Lower', 'Drop'],
     rotate: ['Rotate', 'Turn', 'Mirror'],
     paint: ['Paint', 'Change the finish'],
     delete: ['Delete'],
