@@ -88,11 +88,35 @@ test('the button for the next spot counts the spots half a stud off as well', as
         .slice(1)
         .map(Number),
     [, n] = await which(),
-    seen = [];
+    seen = [],
+    ghosts = [];
   expect(n).toBeGreaterThan(2);
   for (let i = 0; i < n; i++) {
     seen.push((await which())[0]);
+    const { aim } = await studio.diag();
+    expect(aim.ok, JSON.stringify(aim)).toBe(true);
+    ghosts.push(place(aim).join());
     await studio.tap('aim:next');
   }
   expect(new Set(seen).size, `${seen}`).toBe(n);
+  // Each is a place of its own, and nothing of the last half stays with the next.
+  expect(new Set(ghosts).size, `${ghosts.join(' ')}`).toBe(n);
+});
+test('a tap on a ghost half a stud off is on it where it is drawn, and just beside it is not', async ({ studio }) => {
+  await studio.open({ project: JUMPER });
+  await studio.tap('sheet:toggle');
+  await studio.tap('part:b11');
+  const aimed = async () => {
+    await studio.tapWorld(0.8, 1, 0.4);
+    const { aim } = await studio.until((d) => d.aim, 'the ghost');
+    expect(aim).toMatchObject({ x: 0, dx: 10, ok: true });
+  };
+  await aimed();
+  // The ghost goes from 0.5 to 1.5. The plate behind its far side is seen past it.
+  await studio.tapWorld(0.3, 4, 0.2);
+  expect((await studio.diag()).pieces).toBe(1);
+  await aimed();
+  await studio.tapWorld(1.4, 4, 0.8);
+  await studio.until((d) => d.pieces === 2, 'the piece to be placed');
+  expect(await last(studio)).toEqual([0, 1, 0, 10, 0]);
 });
