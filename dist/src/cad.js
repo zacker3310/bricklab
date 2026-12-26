@@ -149,7 +149,12 @@ export function mirrored(list, axis, { plane = null } = {}) {
 }
 // Live symmetry. `sym` is { axis: 'x' | 'z', at }: the plane x = at or z = at, in studs, on a whole or a half stud.
 // Adding 0 makes a plane at -0 one at 0, which would otherwise reach a piece's position.
-const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at + 0 })[0].patch });
+export const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at + 0 })[0].patch });
+// Which side of the plane the middle of a piece is on: -1, 1, or 0 for on it.
+export function sideOf(b, sym) {
+  const a = bounds(b);
+  return Math.sign((sym.axis === 'x' ? a.X + a.X2 : a.Z + a.Z2) - 4 * sym.at);
+}
 // Where a piece stands and what it looks like there, as text. Two pieces with the same text can't be told apart by shape,
 // whatever turn each is written with.
 export const standing = (b) => {
@@ -202,15 +207,11 @@ export function symmetric(bricks, ops, sym) {
     named = [...new Set([...update.keys(), ...remove])]
       .map((id) => byId.get(id))
       .filter((b) => b && b.feature === undefined),
-    sideOf = (b) => {
-      const a = bounds(b);
-      return Math.sign((sym.axis === 'x' ? a.X + a.X2 : a.Z + a.Z2) - 4 * sym.at);
-    },
-    lead = named.map(sideOf).find((s) => s !== 0),
+    lead = named.map((b) => sideOf(b, sym)).find((s) => s !== 0),
     images = new Map();
   for (const b of named) {
     const p = partnerOf(bricks, b, sym, index);
-    if (p && (update.has(p.id) || remove.has(p.id)) && sideOf(b) !== lead) continue;
+    if (p && (update.has(p.id) || remove.has(p.id)) && sideOf(b, sym) !== lead) continue;
     let patch = null;
     if (!remove.has(b.id)) {
       const next = { ...b, ...update.get(b.id) };
