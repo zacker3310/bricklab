@@ -12,14 +12,17 @@ import {
   fullName,
   heldBy,
   contacts,
+  deepFrozen,
   fell,
   overlap,
   part,
   reach as groundReach,
+  sameSpot,
   unheld,
 } from './model.js';
+import { mirrored } from './cad.js';
 import { OUT, boxesAt, isHinge, linesOf, mate } from './joints.js';
-import { QUARTER, STUD, meets, reach, within } from './pose.js';
+import { PLATE, QUARTER, STUD, meets, reach, within } from './pose.js';
 
 export const CLOSED = Object.freeze([]);
 // What is said, by what it is said of.
@@ -30,6 +33,9 @@ export const HINGE = {
   other: 'This hinge turns its other side. Set it to 0 first.',
   together: 'Both sides of this hinge are in one group. Ungroup them first.',
   another: 'Another hinge holds this side where it is.',
+  bad: 'Invalid joint',
+  copy: 'A copy of a pattern does not turn. Dissolve the pattern first.',
+  mirror: 'The mirror image of this hinge would not turn, so it cannot be mirrored.',
   foreign: 'This file keeps something else under "joints", so no hinge can be turned in it',
   apart: 'This would pull a turned hinge apart. Set the hinge to 0 first.',
   way: 'A turned hinge is in the way.',
@@ -94,6 +100,8 @@ export function frameOf(bricks, assemblies, { a: stands, b: turns, angle }, inde
   const side = sideOf(bricks, assemblies, b),
     links = [];
   if (side.has(a)) return { error: HINGE.together };
+  // A pattern numbers its copies again when its sources change, so no record can go by the id of one.
+  if (a.feature || [...side].some((o) => o.feature)) return { error: HINGE.copy };
   for (const o of side) {
     if (!isHinge(o)) continue;
     for (const p of hingedTo(o, index)) {
@@ -111,76 +119,128 @@ export function frameOf(bricks, assemblies, { a: stands, b: turns, angle }, inde
 
 const high = (p, q) => p.y < q.y2 && q.y < p.y2,
   hit = (turned, standing, { px, pz, angle }) =>
-    turned.some((m) => standing.some((w) => high(m, w) && meets(m, w, px, pz, angle)));
+    turned.some((m) => standing.some((w) => high(m, w) && meets(m, w, px, pz, angle))),
+  // Studs come up one plate over the top of a piece. `a` and `o` are bounds.
+  level = (a, o) => o.y <= a.y2 && a.y <= o.y2,
+  // The box of a whole piece in twentieths. Side studs reach out of it, and the cells round it are taken with room for those
+  // of both pieces.
+  whole = (a) => ({ x: (a.X * STUD) / 2, z: (a.Z * STUD) / 2, x2: (a.X2 * STUD) / 2, z2: (a.Z2 * STUD) / 2 }),
+  around = (a, { px, pz, angle }) => reach(whole(a), px, pz, angle, 2 * OUT),
+  // Of two pieces in the way the lower one is named, then the one with the lesser x, then z. Two that share a corner, as a
+  // pane and its frame do, go by their part.
+  before = (a, b, p, q) => a.y - b.y || a.X - b.X || a.Z - b.Z || (p.part < q.part ? -1 : 1);
 // Why the turning side cannot stand where the frame has it, or null: { error } or { by } with the piece it meets. Its closed
-// place is not asked here. `work` counts the pairs of pieces that are looked at.
-export function blocked(frame, index, plate, work = { pairs: 0 }) {
+// place is not asked here. `work.asked` counts how often a piece is looked at.
+export function blocked(frame, index, plate, work = { asked: 0 }) {
   const { side, px, pz, angle } = frame,
-    boxes = new Map(),
-    ofPiece = (o) => {
-      if (!boxes.has(o)) boxes.set(o, boxesAt(bounds(o)));
-      return boxes.get(o);
+    // The pieces that stand, by the cell, for the cells the turning side comes to. Its own columns are gone through once.
+    others = new Map(),
+    standing = (k) => {
+      if (!others.has(k)) {
+        const list = index.get(k) || [];
+        work.asked += list.length;
+        others.set(
+          k,
+          list.filter((o) => !side.has(o)).map((o) => ({ o, a: bounds(o) })),
+        );
+      }
+      return others.get(k);
     },
+    far = groundReach(plate),
+    over = (box) => !within(box, px, pz, angle, far),
     // On the plate a piece can only stand where the studs of the plate are under its sockets again.
     even = !(angle % (2 * QUARTER)) || (!(angle % QUARTER) && !((px - pz) % STUD));
   for (const t of side) {
-    const own = ofPiece(t);
-    if (!own.every((box) => box.stud || within(box, px, pz, angle, groundReach(plate))))
+    const a = bounds(t);
+    if (over(whole(a)) && boxesAt(a).some((box) => !box.stud && over(box)))
       return { error: `The turning side would go ${plate ? 'over the edge of the plate' : 'off the table'}` };
-    if (plate && t.y === 0 && !even) return { error: HINGE.studs };
   }
+  if (plate && !even && [...side].some((t) => t.y === 0)) return { error: HINGE.studs };
+  let first = null;
   for (const t of side) {
-    const own = ofPiece(t),
-      a = bounds(t),
+    const a = bounds(t),
+      cells = around(a, frame),
       seen = new Set();
-    for (const box of own) {
-      const cells = reach(box, px, pz, angle, OUT);
-      for (let x = cells.x; x < cells.x2; x++)
-        for (let z = cells.z; z < cells.z2; z++)
-          for (const o of index.get(cell(x, z)) || []) {
-            // Studs come up one plate over the top of a piece.
-            if (seen.has(o) || o.y > a.y2 || o.y + part(o.part).h < a.y || side.has(o)) continue;
-            seen.add(o);
-            work.pairs++;
-            if (hit(own, ofPiece(o), frame)) return { by: o };
-          }
-    }
-  }
-  return null;
-}
-// The boxes of the turning side by the cells they can touch, for asking about one standing piece after another.
-export function coverOf({ side, px, pz, angle }) {
-  const cover = new Map();
-  for (const t of side)
-    for (const box of boxesAt(bounds(t))) {
-      const cells = reach(box, px, pz, angle, OUT);
-      for (let x = cells.x; x < cells.x2; x++)
-        for (let z = cells.z; z < cells.z2; z++) {
-          const k = cell(x, z);
-          if (!cover.has(k)) cover.set(k, []);
-          cover.get(k).push(box);
+    let own = null;
+    for (let x = cells.x; x < cells.x2; x++)
+      for (let z = cells.z; z < cells.z2; z++)
+        for (const s of standing(cell(x, z))) {
+          work.asked++;
+          if (seen.has(s.o) || !level(a, s.a)) continue;
+          seen.add(s.o);
+          if (first && before(first.a, s.a, first.o, s.o) < 0) continue;
+          if (hit((own ??= boxesAt(a)), boxesAt(s.a), frame)) first = s;
         }
-    }
+  }
+  return first && { by: first.o };
+}
+// The pieces of the turning side by the cells they can touch, for asking about one standing piece after another.
+export function coverOf(frame) {
+  const cover = new Map();
+  for (const t of frame.side) {
+    const a = bounds(t),
+      piece = { a, boxes: null },
+      cells = around(a, frame);
+    for (let x = cells.x; x < cells.x2; x++)
+      for (let z = cells.z; z < cells.z2; z++) {
+        const k = cell(x, z);
+        if (!cover.has(k)) cover.set(k, []);
+        cover.get(k).push(piece);
+      }
+  }
   return cover;
 }
 // Whether a standing piece meets the turning side, or would on its way down to where it is from `above` plates higher.
 export function inSwing(b, frame, cover, above = 0) {
   const a = bounds(b),
-    boxes = boxesAt(a).map((box) => ({ ...box, y2: box.y2 + 8 * above }));
+    way = { y: a.y, y2: a.y2 + above },
+    seen = new Set();
+  let boxes = null;
   for (let x = a.x; x < a.x2; x++)
-    for (let z = a.z; z < a.z2; z++) {
-      const turned = cover.get(cell(x, z));
-      if (turned && hit(turned, boxes, frame)) return true;
-    }
+    for (let z = a.z; z < a.z2; z++)
+      for (const t of cover.get(cell(x, z)) || []) {
+        if (seen.has(t) || !level(way, t.a)) continue;
+        seen.add(t);
+        boxes ??= boxesAt(a).map((box) => ({ ...box, y2: box.y2 + PLATE * above }));
+        if (hit((t.boxes ??= boxesAt(t.a)), boxes, frame)) return true;
+      }
   return false;
 }
 
 // ---- What is held
 
+// The pieces by the cells they cover, as columns() has them, and by height as well: near(b) is an index for asking about b,
+// with only what comes near its height in it. A dense build has a hundred pieces over one cell, and b touches two.
+const BAND = 8;
+function byHeight(bricks) {
+  const index = new Map(),
+    bands = (b) => [Math.floor(b.y / BAND), Math.floor((b.y + part(b.part).h) / BAND)];
+  for (const b of bricks) {
+    const a = bounds(b),
+      [low, high] = bands(b);
+    for (let n = low; n <= high; n++) {
+      if (!index.has(n)) index.set(n, new Map());
+      const cells = index.get(n);
+      for (let x = a.x; x < a.x2; x++)
+        for (let z = a.z; z < a.z2; z++) {
+          const k = cell(x, z);
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push(b);
+        }
+    }
+  }
+  return (b) => {
+    const [low, high] = bands(b);
+    if (low === high) return index.get(low);
+    const levels = Array.from({ length: high - low + 1 }, (_, i) => index.get(low + i));
+    return { get: (k) => levels.flatMap((cells) => cells.get(k) || []) };
+  };
+}
 // The pieces a chain of holders joins to the ground. Inside each side the lattice says who holds whom. Across, only the hinge
 // does, and it holds both ways, as it does when it is closed.
-export function heldOpen(bricks, index, { side, links }) {
+export function heldOpen(bricks, { side, links }) {
   const out = new Set(),
+    near = byHeight(bricks),
     queue = bricks.filter((b) => b.y === 0),
     across = new Map();
   for (const [p, o] of links)
@@ -193,7 +253,7 @@ export function heldOpen(bricks, index, { side, links }) {
   while (queue.length) {
     const b = queue.pop(),
       turns = side.has(b),
-      next = heldBy(contacts(b, index)).filter((o) => side.has(o) === turns);
+      next = heldBy(contacts(b, near(b))).filter((o) => side.has(o) === turns);
     for (const o of [...next, ...(across.get(b) || [])])
       if (!out.has(o)) {
         out.add(o);
@@ -203,12 +263,19 @@ export function heldOpen(bricks, index, { side, links }) {
   return out;
 }
 
-// What an edit has to know of the hinge that was open before it: whose pieces turned, and how the two parts stood.
-export const sides = (bricks, frame) => ({
-  all: new Set(bricks.map((b) => b.id)),
+// What an edit has to know of the hinge that was open before it: which pieces there were, whose turned, how the two parts
+// stood, and on what.
+export const sides = (bricks, frame, { plate, gravity }) => ({
+  all: new Map(bricks.map((b) => [b.id, b])),
   turned: new Set([...frame.side].map((b) => b.id)),
-  off: frame.off,
+  ...{ off: frame.off, angle: frame.angle, plate, gravity },
 });
+// Whether each of these pieces was there before, where it is now.
+export const unmoved = ({ all }, bricks) =>
+  bricks.every((b) => {
+    const o = all.get(b.id);
+    return o === b || (o && sameSpot(o, b));
+  });
 // The joints a build keeps when an edit leaves it with these pieces: the record, none when the turning side went as a whole,
 // or { error }.
 export function carriedOn(joints, was, bricks) {
@@ -224,7 +291,7 @@ export function carriedOn(joints, was, bricks) {
 // edit is refused for if nothing holds them, and `turning` says that the angle is what the edit sets.
 export function judged(
   { bricks, assemblies, joints, plate, gravity },
-  { index = columns(bricks), was = null, changed = [], turning = false, work } = {},
+  { index = columns(bricks), was = null, changed = [], turning = false, work = { asked: 0, walked: 0 } } = {},
 ) {
   const frame = frameOf(bricks, assemblies, joints[0], index),
     { error, side } = frame;
@@ -234,10 +301,15 @@ export function judged(
     for (const b of bricks)
       if (was.all.has(b.id) && was.turned.has(b.id) !== side.has(b)) return { error: HINGE.apart };
   }
-  const stop = blocked(frame, index, plate, work);
+  // Where nothing has moved and nothing has come, nothing has come into the way unless the angle or the plate is another,
+  // and what was held is held still, at any angle, unless something has gone.
+  const still = !!was && unmoved(was, bricks),
+    clear = still && was.angle === joints[0].angle && was.plate === plate,
+    stop = clear ? null : blocked(frame, index, plate, work);
   if (stop) return { error: stop.error ?? (turning ? `Blocked by ${fullName(part(stop.by.part))}.` : HINGE.way) };
-  if (!gravity) return { bricks, joints, fallen: 0 };
-  const held = heldOpen(bricks, index, frame);
+  if (!gravity || (still && was.gravity && was.all.size === bricks.length)) return { bricks, joints, fallen: 0 };
+  work.walked = bricks.length;
+  const held = heldOpen(bricks, frame);
   if (held.size === bricks.length) return { bricks, joints, fallen: 0 };
   if (changed.some((b) => !held.has(b))) return { error: unheld(plate) };
   if (!held.has(frame.a) || [...side].some((b) => !held.has(b))) return { error: turning ? HINGE.hangs : HINGE.falls };
@@ -262,11 +334,35 @@ export function judged(
   if ([...landed.keys()].some(isHinge) && frameOf(after, assemblies, joints[0]).error) return { error: HINGE.falls };
   return { bricks: after, joints, fallen: fell(bricks, after) };
 }
-// The joints of a file, or null when they cannot be read.
+// Why the image of these pieces across a plane is not to be had, or null: two of them are a closed hinge, and their images
+// are none. `images` are the pieces as they would stand, in the same order. An edit that parts them in any other way moves
+// two pieces, which nobody has to be kept from.
+export function partsHinge(list, images) {
+  if (list.filter(isHinge).length < 2) return null;
+  const index = columns(list),
+    image = new Map(list.map((b, i) => [b, images[i]])),
+    // How one of two pieces stands from the other.
+    from = (a, b) => {
+      const [p, q] = [a, b].map(bounds);
+      return [a.part, b.part, a.r, b.r, q.X - p.X, q.y - p.y, q.Z - p.Z].join();
+    };
+  for (const b of list)
+    if (isHinge(b))
+      for (const a of hingedTo(b, index)) {
+        const [p, q] = [image.get(a), image.get(b)];
+        if (mateOf(p, q)) continue;
+        const mirror = (axis) => mirrored([a, b], axis).map(({ patch }, i) => ({ ...[a, b][i], ...patch }));
+        if (['x', 'z'].some((axis) => from(...mirror(axis)) === from(p, q))) return HINGE.mirror;
+      }
+  return null;
+}
+const plain = (o) => typeof o === 'object' && o !== null && !Array.isArray(o);
+export const isList = (joints) => Array.isArray(joints) && Array.from(joints).every(plain);
+// The joints of a file, or null when they cannot be read. A record keeps whatever else it holds.
 export function readJoints(raw) {
-  if (!Array.isArray(raw) || raw.length > 1) return null;
+  if (!isList(raw) || raw.length > 1) return null;
   const [rec] = raw;
-  if (raw.length && !(rec && typeof rec.a === 'string' && typeof rec.b === 'string' && Number.isInteger(rec.angle)))
+  if (raw.length && !(typeof rec.a === 'string' && typeof rec.b === 'string' && Number.isInteger(rec.angle)))
     return null;
-  return raw.length ? Object.freeze([Object.freeze({ a: rec.a, b: rec.b, angle: rec.angle })]) : CLOSED;
+  return raw.length ? Object.freeze([deepFrozen({ ...rec })]) : CLOSED;
 }

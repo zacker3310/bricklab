@@ -187,7 +187,7 @@ function sound(m) {
       }
   }
   if (held.size !== m.bricks.length) return `${m.bricks.length - held.size} pieces hang`;
-  return heldOpen(m.bricks, index, frame).size === held.size ? null : 'the walk of the model finds others held';
+  return heldOpen(m.bricks, frame).size === held.size ? null : 'the walk of the model finds others held';
 }
 // A gate to begin with: a post, an arm and now and then something on the arm in one group with it.
 function gate(r) {

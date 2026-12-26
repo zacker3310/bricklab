@@ -28,7 +28,7 @@ export function diagnose(
   if (!bricks.length) return [];
   const index = columns(bricks),
     open = joints.length ? frameOf(bricks, assemblies, joints[0], index) : null,
-    holding = open ? heldOpen(bricks, index, open) : heldSet(bricks, index),
+    holding = open ? heldOpen(bricks, open) : heldSet(bricks, index),
     g = graph(bricks, open),
     byId = new Map(bricks.map((b) => [b.id, b])),
     out = [];

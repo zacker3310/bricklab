@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
 import { HINGES, boxesOf, mate } from '../dist/src/joints.js';
+import { heldOpen } from '../dist/src/hinge.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
 import { answer, createChecker } from '../dist/src/checker.js';
@@ -842,4 +843,344 @@ test('a post that would fall to where a turned arm hinges on it as well is not l
     );
   refused(m, () => m.batch({ remove: ['mid'] }), HINGE.falls);
   assert.equal(m.batch({ remove: ['mid', 'post2'] }), null);
+});
+
+// ---- What the review of gate 1 found
+
+// A dense side: plates of 4 x 4 in bond on the arm, `side` studs square, and all the rest far off.
+function dense(all, turned, side) {
+  const out = [BASE, POST, { ...ARM, assembly: 'leaf' }];
+  for (let y = 6, n = 0; n < turned; y++)
+    for (let x = 1 + (y % 2) * 2; x + 4 <= side + 3 && n < turned; x += 4)
+      for (let z = 2 - side + (y % 2) * 2; z + 4 <= 4 && n < turned; z += 4, n++)
+        out.push(at(`t${n}`, 'p44', x, y, z, 0, { assembly: 'leaf' }));
+  for (let y = 0; out.length < all; y++)
+    for (let x = -62; x + 4 <= -10 && out.length < all; x += 4)
+      for (let z = -60; z < 60 && out.length < all; z += 4) out.push(at(`s${out.length}`, 'p44', x, y, z));
+  return out;
+}
+test('a turn asks for collision once for each cell a piece fills, however high and dense the turning side is', () => {
+  for (const [all, turned, side] of [
+    [2000, 1800, 20],
+    [4000, 3600, 28],
+  ]) {
+    const m = open(dense(all, turned, side), { ...LEAF, plate: 0, gravity: true }),
+      asked = (edit) => {
+        const before = m.poseAsked;
+        assert.equal(edit() ?? null, null);
+        return m.poseAsked - before;
+      };
+    // Each is 4 x 4 studs, and is found once for each of those.
+    const spent = asked(() => turn(m, 300));
+    assert.ok(spent > 0 && spent <= 16 * all, `${spent} for ${all}`);
+    assert.ok(asked(() => m.update(`s${all - 1}`, { x: -6, y: 0 })) <= 16 * all);
+    // What moves nothing and joins nothing asks nothing, and walks nothing.
+    const walks = m.supportPasses;
+    assert.ok(asked(() => turn(m, 450)) > 0, 'another angle is asked about, and what is held is held at any');
+    assert.equal(
+      asked(() => turn(m, 450)),
+      0,
+    );
+    assert.equal(
+      asked(() => m.update('base', { color: '#ef6454' })),
+      0,
+    );
+    assert.equal(
+      asked(() => m.batch({ update: m.bricks.map((b) => ({ id: b.id, patch: { color: '#2895a6' } })) })),
+      0,
+    );
+    assert.equal(
+      asked(() => void m.transaction(() => (m.name = 'Other'), 'Rename')),
+      0,
+    );
+    assert.equal(
+      asked(() => m.update(`s${all - 2}`, { locked: true })),
+      0,
+    );
+    assert.equal(m.supportPasses, walks);
+    assert.equal(
+      asked(() => m.remove(`s${all - 1}`)),
+      0,
+      'what goes joins nothing either',
+    );
+    assert.equal(m.joints[0].angle, 450);
+    assert.equal(m.supportPasses, walks + 1);
+    // What an open hinge holds, a closed one holds.
+    assert.equal(
+      asked(() => turn(m, 0)),
+      0,
+    );
+    assert.equal(m.supportPasses, walks + 1);
+    assert.equal(m.fallen, 0);
+  }
+});
+test('the walk of an open build finds held what a walk without its index by height finds', () => {
+  const bricks = dense(400, 300, 12).concat(at('air', 'b22', 40, 9, 40), at('air2', 'n11a', 40, 12, 40));
+  assert.deepEqual(
+    [...heldOpen(bricks, { side: new Set(), links: [] })].map((b) => b.id).sort(),
+    [...model.heldSet(bricks, model.columns(bricks))].map((b) => b.id).sort(),
+  );
+});
+test('when the whole turning side goes, what only it held comes down', () => {
+  const m = open([POST, { ...ARM, assembly: 'leaf' }, at('leg', 'b11', 4, 0, 0, 0, { assembly: 'leaf' })], {
+    ...LEAF,
+    plate: 0,
+    gravity: true,
+    angle: 450,
+  });
+  assert.equal(m.batch({ remove: ['arm', 'leg'] }), null);
+  assert.deepEqual([m.piece('post').y, m.fallen, m.joints.length], [0, 1, 0]);
+  m.undo();
+  assert.equal(m.batch({ remove: ['arm', 'leg'], update: [{ id: 'post', patch: { x: 5 } }] }), unheld(0));
+});
+test('a copy of a pattern does not turn, and none turns on one', () => {
+  const m = open([at('loose', 'b11', -9, 0, -9), at('post', 'hp11', -9, 3, 0), at('arm', 'ha14', -8, 3, 0)]);
+  assert.equal(m.addPattern({ sources: ['loose', 'post', 'arm'], count: '2', x: '9', y: '0', z: '0' }), null);
+  const [post, arm] = ['hp11', 'ha14'].map((id) => m.bricks.find((b) => b.feature && b.part === id).id);
+  refused(m, () => turn(m, 450, post, arm), HINGE.copy);
+  refused(m, () => m.check({ joints: [{ a: post, b: arm, angle: 450 }] }), HINGE.copy);
+  refused(m, () => turn(m, -450, arm, post), HINGE.copy);
+  assert.equal(m.hingeOf([arm]), null);
+  // A file that says so is not opened either.
+  const file = { ...m.serialize(), joints: [{ a: post, b: arm, angle: 450 }] };
+  assert.throws(() => validateProject(file), /^Error: Invalid joint$/);
+  assert.equal(m.dissolvePattern(m.features[0].id), null);
+  assert.equal(turn(m, 450, post, arm), null);
+});
+test('an arm of its own on a post that is a copy does not turn, nor one whose side has a copy in it', () => {
+  const m = open([at('p', 'hp11', -9, 3, 0), at('arm', 'ha14', 1, 3, 0)]);
+  assert.equal(m.addPattern({ sources: ['p'], count: '2', x: '9', y: '0', z: '0' }), null);
+  refused(m, () => turn(m, 450, m.bricks.at(-1).id, 'arm'), HINGE.copy);
+  const file = open([POST, { ...ARM, assembly: 'leaf' }, at('b', 'b11', 9, 0, 9)], LEAF).serialize();
+  file.features = [{ id: 'f', name: 'P', sources: ['b'], count: '2', x: '3', y: '0', z: '0' }];
+  file.bricks.push(at('f/1/0', 'b11', 12, 0, 9, 0, { feature: 'f', assembly: 'leaf' }));
+  const n = new Model();
+  n.replace(file);
+  refused(n, () => turn(n, 450), HINGE.copy);
+});
+test('a hinge is not closed by giving its arm another id', () => {
+  const m = open(GATE, { angle: 450 });
+  refused(m, () => m.batch({ update: [{ id: 'arm', patch: { id: 'other' } }] }), HINGE.apart);
+  refused(m, () => m.batch({ update: [{ id: 'post', patch: { id: 'other' } }] }), HINGE.apart);
+});
+test('a closed hinge whose mirror image is none is not mirrored, and the reason is given', () => {
+  for (const gravity of [false, true]) {
+    const m = open(GATE, { gravity });
+    refused(m, () => m.batch({ update: mirrored(m.bricks, 'x') }), HINGE.mirror);
+    refused(m, () => m.check({ update: mirrored(m.bricks, 'x') }), HINGE.mirror);
+    refused(
+      m,
+      () => m.addPattern({ kind: 'mirror', axis: 'x', at: '-3', sources: ['base', 'post', 'arm'] }),
+      HINGE.mirror,
+    );
+    assert.equal(m.batch({ update: rotated(m.bricks) }), null);
+    assert.ok(m.hingeOf(['arm']));
+  }
+  // The arm alone is moved away, as it always could be, and one across the line it can be mirrored on stays a hinge.
+  const m = open([POST, ARM]);
+  assert.equal(m.batch({ update: moved([ARM], { x: 3 }) }), null);
+  const n = open([POST, ARM]);
+  assert.equal(n.batch({ update: mirrored(n.bricks, 'z') }), null);
+  assert.ok(n.hingeOf(['arm']));
+});
+test('the piece in the way is named by where it stands and not by its place in the list', () => {
+  const walls = [
+      at('w1', 'b11', 3, 3, -3),
+      at('w2', 't11', 3, 3, -2),
+      at('w3', 'p11', 2, 3, -2),
+      at('w4', 'p11', 3, 5, -2),
+    ],
+    said = new Set();
+  for (const list of [walls, [...walls].reverse(), [walls[2], walls[0], walls[3], walls[1]]])
+    said.add(turn(open([...GATE, ...list]), 450));
+  assert.deepEqual([...said], ['Blocked by Plate 1 × 1.'], 'the lowest, then the least x, then the least z');
+  // A place that is taken is taken, whether or not the hinge needs it as well.
+  const put = { part: 'b12', x: 4, y: 3, z: 0, r: 0, color: COLOR };
+  for (const list of [
+    [...GATE, at('w', 'b11', 5, 3, 0)],
+    [at('w', 'b11', 5, 3, 0), ...GATE],
+  ])
+    refused(open(list, { angle: 900 }), (m) => m.valid(put), 'Space is occupied');
+});
+test('what a record of a hinge holds beside its own fields is carried', () => {
+  const data = { ...open(GATE, { angle: 450 }).serialize() };
+  data.joints = [{ note: { by: ['them'] }, a: 'post', b: 'arm', angle: 450, spring: 3 }];
+  const m = new Model();
+  m.replace(structuredClone(data));
+  assert.equal(file(m), JSON.stringify(data));
+  data.joints[0].note.by.push('later');
+  assert.deepEqual(m.serialize().joints[0].note, { by: ['them'] }, 'a copy of its own');
+  data.joints[0].note.by.pop();
+  assert.equal(turn(m, 600), null);
+  assert.deepEqual(m.serialize().joints, [{ ...data.joints[0], angle: 600 }]);
+  assert.equal(JSON.stringify(m.serialize().joints), JSON.stringify([{ ...data.joints[0], angle: 600 }]));
+  m.undo();
+  assert.equal(file(m), JSON.stringify(data));
+});
+test('a list of joints that is none is refused with a reason and throws nothing', () => {
+  const m = open(GATE, { angle: 450 }),
+    shut = open();
+  for (const joints of [null, [null], {}, 'x', 7, [[]], ['x'], new Array(1), [undefined]])
+    for (const by of [m, shut]) {
+      refused(by, () => by.batch({ joints }), HINGE.bad);
+      refused(by, () => by.check({ joints }), HINGE.bad);
+    }
+  refused(shut, () => shut.batch({ joints: [{}] }), HINGE.none);
+  refused(shut, () => turn(shut, 450n), HINGE.angle);
+});
+test('how many hinges an opening closed is said of that step only', () => {
+  const air = open([POST, ARM], { angle: 450 }).serialize(),
+    opened = () => {
+      const m = new Model({ gravity: true });
+      m.replace(structuredClone(air));
+      assert.equal(m.closed, 1);
+      return m;
+    };
+  const undone = opened();
+  undone.undo();
+  assert.equal(undone.closed, 0);
+  const edited = opened();
+  assert.equal(edited.update('post', { x: 99 }) === null, false);
+  assert.equal(edited.closed, 1, 'a refused edit is no step');
+  assert.throws(() =>
+    edited.transaction(() => {
+      throw Error('no');
+    }),
+  );
+  assert.equal(edited.closed, 1);
+  assert.equal(edited.update('post', { color: '#ef6454' }), null);
+  assert.equal(edited.closed, 0);
+});
+
+test('a hinge holds both ways: an arm on a leg of its own holds a post in the air', () => {
+  const m = open([POST, { ...ARM, assembly: 'leaf' }, at('leg', 'b11', 4, 0, 0, 0, { assembly: 'leaf' })], {
+    ...LEAF,
+    plate: 0,
+    gravity: true,
+  });
+  assert.equal(turn(m, 450), null);
+  assert.deepEqual([m.piece('post').y, m.fallen], [3, 0]);
+  assert.deepEqual(
+    diagnose(m.bricks, m).filter((f) => f.code === 'floating'),
+    [],
+  );
+});
+test('what may be put down beside a turned arm is what the file may be opened with', () => {
+  // Side studs reach out of the cells their brick stands in, on either side of the question.
+  const arms = [GATE, [BASE, POST, { ...ARM, assembly: 'leaf' }, at('n', 'n11a', 4, 6, 0, 0, { assembly: 'leaf' })]];
+  let [yes, no] = [0, 0];
+  for (const bricks of arms)
+    for (const angle of [200, 450, 900, 1370]) {
+      const m = open(bricks, { ...LEAF, assemblies: bricks === GATE ? [] : LEAF.assemblies, angle }),
+        data = m.serialize();
+      for (const y of [3, 6])
+        for (let x = -5; x < 7; x++)
+          for (let z = -7; z < 4; z++)
+            for (const dx of [0, 10]) {
+              const b = { part: 'n11a', x, y, z, r: 0, color: COLOR, ...(dx && { dx }) };
+              if (m.fits(b)) continue;
+              const why = m.valid(b);
+              let opens = true;
+              try {
+                validateProject({ ...data, bricks: [...data.bricks, { ...b, id: 'new' }] });
+              } catch {
+                opens = false;
+              }
+              assert.equal(why, opens ? null : HINGE.way, `${angle}: ${x}, ${y}, ${z}, ${dx}`);
+              if (opens) yes++;
+              else no++;
+            }
+    }
+  assert.ok(yes > 500 && no > 50);
+});
+test('opening the closed version of the same build closes the hinge, and undo opens it', () => {
+  const m = open(),
+    shut = m.serialize();
+  assert.equal(turn(m, 450), null);
+  const wide = file(m);
+  m.replace(structuredClone(shut));
+  assert.equal(m.joints.length, 0);
+  assert.equal(file(m), JSON.stringify(shut));
+  m.undo();
+  assert.equal(file(m), wide);
+});
+test('a piece of the turning side that is asked about in another place is still one of its group', () => {
+  const m = leaf(),
+    place = (x, z = 0) => ({ part: 'b11', x, y: 6, z, r: 0, color: COLOR });
+  assert.equal(m.valid(place(2), 'top'), null);
+  assert.equal(m.update('top', place(2)), null);
+  const wall = open([...SIDE, at('wall', 'b11', 1, 7, -2)], { ...LEAF, angle: 900 });
+  refused(wall, () => wall.valid(place(2), 'top'), HINGE.way);
+  refused(wall, () => wall.update('top', { x: 2 }), HINGE.way);
+});
+test('a stud is a block of 12 by 12 and a plate, and a side stud one of 10 by 10 that reaches out 4', () => {
+  const studs = (part, r = 0) => boxesOf(model.shapeOf({ part, r })).filter((o) => o.stud);
+  assert.deepEqual(studs('b11'), [{ x: 4, z: 4, x2: 16, z2: 16, y: 24, y2: 32, stud: true }]);
+  assert.deepEqual(
+    studs('n11o')
+      .slice(1)
+      .map(({ x, x2, z, z2, y, y2 }) => [x, x2, z, z2, y, y2]),
+    [
+      [-4, 0, 5, 15, 7, 17],
+      [20, 24, 5, 15, 7, 17],
+    ],
+  );
+});
+test('a pattern whose copies fall when the hinge opens dissolves, and what is left opens again', () => {
+  // The source comes down to the ground, and its copy on a tile that lies there.
+  const up = [at('b2', 'b11', 0, 3, 0), ...GATE.slice(1).map((b) => ({ ...b, y: 6 }))],
+    on = [at('p1', 'p11', 4, 9, 0), at('src', 'b11', 4, 10, 0), at('p2', 'p11', 2, 9, 0), at('low', 't11', 2, 0, 0)],
+    m = open([BASE, ...up, ...on], { gravity: true, plate: 0 });
+  assert.equal(m.addPattern({ sources: ['src'], count: '2', x: '-2', y: '0', z: '0' }), null);
+  const before = file(m);
+  assert.equal(turn(m, 1800), null);
+  assert.deepEqual([m.dissolved, m.features.length, m.bricks.some((b) => b.feature)], [1, 0, false]);
+  const back = new Model({ gravity: true });
+  back.replace(JSON.parse(file(m)));
+  assert.equal(file(back), file(m));
+  m.undo();
+  assert.equal(file(m), before);
+});
+test('the solver does not lean on what is turned away', () => {
+  const bricks = [...GATE, at('t0', 'b11', 5, 0, 0), at('t1', 'b11', 5, 3, 0)],
+    ask = (m) => solve(m, { part: 'b12', r: 0, color: COLOR, target: m.piece('t1'), point: { x: 5, y: 2.4, z: 0.5 } }),
+    shut = ask(open(bricks)),
+    wide = ask(open(bricks, { angle: 900 }));
+  assert.deepEqual(shut.spot, wide.spot);
+  assert.deepEqual([shut.spot.x, shut.spot.y, shut.ok, wide.ok], [4, 6, true, true]);
+  assert.deepEqual([shut.why, wide.why], ['Locks 2 studs onto 2 pieces', 'Locks 1 stud onto Brick 1 × 1']);
+});
+test('an edit that brings groups of its own is judged by those', () => {
+  // As one group with the brick on it the arm is stopped, and alone it is not.
+  const m = open([...SIDE, at('high', 'b11', 1, 6, -4)], LEAF),
+    joints = [{ a: 'post', b: 'arm', angle: 890 }];
+  refused(m, () => m.batch({ joints: [{ a: 'post', b: 'arm', angle: 890 }] }), 'Blocked by Brick 1 × 1.');
+  assert.equal(m.check({ joints, assemblies: [] }), 'Blocked by Brick 1 × 1.', 'the arm has studs');
+  const n = open([...SIDE, at('high', 'b11', 1, 7, -4)], LEAF);
+  refused(n, () => n.batch({ joints }), 'Blocked by Brick 1 × 1.');
+  assert.equal(n.batch({ joints, assemblies: [] }), null);
+  assert.deepEqual([...n.turned], ['arm']);
+  const wide = leaf();
+  refused(wide, () => wide.batch({ assemblies: [] }), HINGE.apart);
+});
+test('side studs may stand out over the edge of the plate, as they may on a closed build', () => {
+  const m = open(
+    [BASE, POST, { ...ARM, assembly: 'leaf' }, at('n', 'n11a', 4, 6, 0, 0, { assembly: 'leaf' })].map((b) => ({
+      ...b,
+      z: b.z - 12,
+    })),
+    { ...LEAF },
+  );
+  assert.equal(turn(m, 900), null);
+  assert.equal(m.batch({ update: moved(m.bricks, { z: -1 }) }), 'The turning side would go over the edge of the plate');
+});
+test('a second pair on the same line has its own say about how far the side turns', () => {
+  const side = { assembly: 'leaf' },
+    // Above, the arm stands a quarter round from its post, which gives it a quarter each way.
+    upper = [at('mid', 'b11', 0, 6, 0), at('post2', 'hp11', 0, 9, -1, 3), at('arm2', 'ha14', 1, 9, 0, 0, side)],
+    m = open([BASE, POST, { ...ARM, ...side }, ...upper], LEAF);
+  const { lo, hi } = m.hingeOf(['post2']);
+  assert.ok(hi - lo === 1800 && lo !== 0 && hi !== 0, `${lo} to ${hi}`);
+  refused(m, () => turn(m, 1350), HINGE.another);
+  assert.equal(turn(m, 450), null);
 });
