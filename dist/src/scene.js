@@ -56,6 +56,8 @@ function send(attribute, batch) {
   } else for (const range of batch.ranges) attribute.addUpdateRange(range.start * size, range.count * size);
   attribute.needsUpdate = true;
 }
+// How many pieces that are not in the build yet are drawn at once.
+const GHOSTS = 64;
 // What mould.js makes the parts with.
 const kit = { ...T, mergeGeometries, RoundedBoxGeometry };
 // The pieces that went out of a list and the ones that came into it, in the order of the lists: { gone, come }. The model
@@ -208,6 +210,8 @@ export class Workshop {
     this.ghost.visible = false;
     this.ghost.renderOrder = 5;
     this.scene.add(this.ghost);
+    // The ghosts beside the first: see preview().
+    this.moreGhosts = [];
     this.outlineOk = new T.Color('#ffe085');
     this.outlineBad = new T.Color('#ff485d');
     this.outline = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: this.outlineOk }));
@@ -488,7 +492,8 @@ export class Workshop {
   }
   // The room is as light as the sky that is set.
   dim() {
-    for (const material of [this.brickMaterials.get('metallic')?.material, this.ghosts.get('metallic')])
+    const ghosts = [...this.ghosts].filter(([key]) => key?.startsWith('metallic')).map(([, material]) => material);
+    for (const material of [this.brickMaterials.get('metallic')?.material, ...ghosts])
       if (material) material.envMapIntensity = this.lit.hemi / LIGHTS.workshop.hemi;
   }
   // The material that pieces of a finish are drawn in.
@@ -504,20 +509,22 @@ export class Workshop {
     }
     return known.material;
   }
-  // That of the piece in hand, which always shows what is behind it: a clear one more of it, and metal less.
-  ghostMaterial(finish) {
-    let material = this.ghosts.get(finish);
+  // That of the piece in hand, which always shows what is behind it: a clear one more of it, and metal less. The colour is
+  // set by who asks. With `color` it is one that keeps that colour, for a ghost beside others.
+  ghostMaterial(finish, color = null) {
+    const key = color ? `${finish ?? ''}|${color}` : finish;
+    let material = this.ghosts.get(key);
     if (!material) {
       const opacity = { transparent: 0.35, metallic: 0.7 }[finish] ?? 0.55;
       material = materialOf(T, finish, () => this.shine(), {
         ...(!finish && { roughness: 1, metalness: 0 }),
-        color: '#f4c747',
+        color: color ?? '#f4c747',
         transparent: true,
         opacity,
         depthWrite: false,
         side: T.FrontSide,
       });
-      this.ghosts.set(finish, material);
+      this.ghosts.set(key, material);
       this.dim();
     }
     return material;
@@ -857,20 +864,41 @@ export class Workshop {
     for (const hit of hits) if (!first || hit.distance < first.distance) first = hit;
     return first && { part, slot, distance: first.distance, point: first.point };
   }
-  preview(b, valid) {
-    if (!b) {
-      this.ghost.visible = false;
-      this.dirty = true;
-      return;
+  // Draws a piece that is not in the build yet where it would go, or none with null: red where it is refused. Given a list
+  // it draws up to GHOSTS of them. The first is drawn by a mesh that is always there, and the others by meshes that are
+  // made when so many are first asked for.
+  preview(pieces, valid) {
+    const list = Array.isArray(pieces) ? pieces : pieces ? [pieces] : [],
+      [first, ...others] = list,
+      shownIn = (b) => (valid ? b.color : '#ff485d');
+    this.ghost.visible = !!first;
+    if (first) {
+      const material = this.ghostMaterial(finishOf(first));
+      material.color.set(shownIn(first));
+      this.ghostAt(this.ghost, first, material);
     }
-    const d = dims(b);
-    this.ghost.geometry = this.geometries.get(b.part);
-    this.ghost.position.set(exact(b.x, b.dx) + d.w / 2, b.y * UNIT, exact(b.z, b.dz) + d.d / 2);
-    this.ghost.rotation.y = (b.r * Math.PI) / 2;
-    this.ghost.material = this.ghostMaterial(finishOf(b));
-    this.ghost.material.color.set(valid ? b.color : '#ff485d');
-    this.ghost.visible = true;
+    const n = Math.min(others.length, GHOSTS - 1);
+    while (this.moreGhosts.length < n) {
+      const mesh = new T.Mesh(this.ghost.geometry, this.ghost.material);
+      mesh.renderOrder = this.ghost.renderOrder;
+      this.scene.add(mesh);
+      this.moreGhosts.push(mesh);
+    }
+    this.moreGhosts.forEach((mesh, i) => {
+      mesh.visible = i < n;
+      if (!mesh.visible) return;
+      const b = others[i],
+        like = shownIn(b) === shownIn(first) && finishOf(b) === finishOf(first);
+      this.ghostAt(mesh, b, like ? this.ghost.material : this.ghostMaterial(finishOf(b), shownIn(b)));
+    });
     this.dirty = true;
+  }
+  ghostAt(mesh, b, material) {
+    const d = dims(b);
+    mesh.geometry = this.geometries.get(b.part);
+    mesh.position.set(exact(b.x, b.dx) + d.w / 2, b.y * UNIT, exact(b.z, b.dz) + d.d / 2);
+    mesh.rotation.y = (b.r * Math.PI) / 2;
+    mesh.material = material;
   }
   // Outlines any number of pieces with one line object; `warn` turns it red for a drag that would be refused.
   select(ids, warn = false) {
