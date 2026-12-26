@@ -148,7 +148,7 @@ In Array, turn on **Keep linked** and any field can use a parameter. The copies 
 
 ## Half studs
 
-Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. Paint the pane with the clear finish to see through it. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
+Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. Give the pane the clear finish to see through it. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
 
 The two jumper plates have one stud in the middle, between the studs of what is under them. A piece brought near it snaps there. To put pieces half a stud on by hand, turn on **Half steps** in Workshop settings: the arrow keys, the steppers and the phone's Move bar then go by half a stud. X and Z also take 3.5 or +0.5, and **Move selection by…** in the Commands moves in all directions at once. Half a stud off, a piece cannot stand on a plate, whose studs are where they are, but it can on the bare table. Such a build is saved as version 5, which older copies of the studio refuse to open.
 
