@@ -378,8 +378,9 @@ function inPlace(list, work, step) {
   pull(work, step);
   return { rec, label: () => `Build ${s.name} in place` };
 }
-// Makes a sub-build of pieces, which joins the build after the step that had the last of them. When nothing
-// but whole steps is picked they go into it as they are. Out of the middle of steps the pieces come in the order that they have as a build of their own.
+// Makes a sub-build of pieces, which joins the build after the step that had the last of them. When nothing but whole
+// steps is picked they go into it as they are. Otherwise the pieces come in the order that they have as a build of their
+// own.
 function subBuild(list, work, { ids, name }, bricks) {
   const { pieces, from } = lift(list, work, ids);
   if (pieces.length < 2) return 'Pick at least two pieces to build on their own';
