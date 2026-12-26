@@ -77,6 +77,9 @@ test('an edit of the building steps is a plain dot, because it moves and places 
     'New step 4',
     'Replace steps',
     'Automatic steps',
+    'Rename sub-build',
+    'Note on step 2',
+    'Keep view for step 2',
   ])
     assert.equal(kindOf(label), null, label);
 });

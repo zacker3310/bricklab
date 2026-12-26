@@ -628,18 +628,24 @@ export class Workshop {
     this.cuts.delete(key);
   }
   // Takes a mesh away for good. WebGL keeps what it noted of a mesh's buffers for ever, and with it the buffers' memory,
-  // so that is deleted here: a note for each way the renderer draws the mesh.
+  // so that is deleted here: a note for each way the renderer draws the mesh. The renderer itself frees the buffers of a
+  // shape and not those that a mesh alone has, with a place and a colour for each piece.
   letGo(mesh) {
-    const { backend, _objects } = this.renderer;
-    if (backend.vaoCache)
-      for (const { object, attributes } of _objects._renderObjects) {
-        if (object !== mesh || !attributes) continue;
+    const { backend, _objects, _attributes } = this.renderer,
+      shape = new Set(Object.values(mesh.geometry.attributes)),
+      own = new Set();
+    for (const { object, attributes } of _objects._renderObjects) {
+      if (object !== mesh || !attributes) continue;
+      for (const attribute of attributes) if (!shape.has(attribute)) own.add(attribute);
+      if (backend.vaoCache) {
         const key = backend._getVaoKey(attributes);
         backend.gl.deleteVertexArray(backend.vaoCache[key] ?? null);
         delete backend.vaoCache[key];
       }
+    }
     this.scene.remove(mesh);
     mesh.dispose();
+    for (const attribute of own) _attributes.delete(attribute);
     this.fresh.delete(mesh);
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a

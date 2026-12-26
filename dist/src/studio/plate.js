@@ -3,6 +3,7 @@ import { plateName } from '../model.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
 import { closeWheel } from './wheel-actions.js';
+import { movedHome } from './steps-view.js';
 
 // The plate that was asked for last stays in state while the dialog is open, and is refused there if pieces are off it.
 export function openPlates() {
@@ -18,6 +19,7 @@ export function choosePlate(plate) {
       return;
     }
     world.home();
+    movedHome();
     toast(`Now on ${plate ? 'a' : 'the'} ${plateName(plate)}`, 'undo');
   }
   state.modal = null;

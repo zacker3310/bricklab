@@ -9,7 +9,7 @@ import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { showSelection } from './selection.js';
 import { isCutAway } from './visibility.js';
-import { aimAgain, goStep, keepCamera, openSteps, stepsNow, turnCards } from './steps-view.js';
+import { aimAgain, goStep, keepCamera, onKept, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
 // of the step to show then, the label of the undo step, the list as it then is, and in `removed` what goes with the edit
@@ -145,6 +145,16 @@ const groupOf = (ids) =>
     const inside = new Set(piecesIn(model, [id]));
     return inside.size === ids.length && ids.every((one) => inside.has(one));
   });
+// Where a step is after a form about it was open, or -1 when it is not there any more or another build is on the plate.
+// The assistant may have changed anything meanwhile.
+function placeAfter(step, i, build) {
+  const list = stepsNow(),
+    at = build === model.build && list.length ? placeOf(list, step, i) : -1,
+    there = list[at],
+    same = there && (step.attach ? there.attach === step.attach : there.ids.some((id) => step.ids.includes(id)));
+  if (!same) toast('That step is not there any more, so nothing was changed');
+  return same ? at : -1;
+}
 async function rename({ list, i }) {
   const { sub, attach, name } = list[i],
     key = sub ?? attach;
@@ -152,19 +162,18 @@ async function rename({ list, i }) {
     toast('This step is not part of a sub-build');
     return;
   }
-  const typed = await askFields('Name this sub-build', [
+  const { build } = model,
+    typed = await askFields('Name this sub-build', [
       { name: 'name', label: 'Name', value: name, wide: true, maxLength: STEP_LIMITS.name },
     ]),
-    // The steps may have changed meanwhile.
-    step = typed ? stepsNow().findIndex((s) => (s.sub ?? s.attach) === key) : -1;
-  if (step < 0) return;
-  const here = state.steps?.list[state.steps.i];
-  change({ op: 'name', step: (here?.sub ?? here?.attach) === key ? state.steps.i : step, name: typed.name });
+    at = typed ? placeAfter(list[i], i, build) : -1;
+  if (at >= 0) change({ op: 'name', step: at, name: typed.name });
 }
 // Asks for the note of the step that is showing. It points at the first picked piece that the step places, or where it
 // pointed before.
 async function writeNote({ list, i, pick }) {
   const step = list[i],
+    { build } = model,
     { note, at, ids } = step,
     picked = pick.find((id) => ids.includes(id)),
     typed = await askFields(
@@ -187,16 +196,21 @@ async function writeNote({ list, i, pick }) {
       picked || at ? '' : 'Pick a piece of this step first to have the note point at it.',
     );
   if (!typed) return;
-  // The steps may have changed meanwhile, and the note is for the one that was asked about.
-  change({
-    op: 'note',
-    step: placeOf(stepsNow(), step, i),
-    text: typed.note,
-    at: typed.at ? (picked ?? at) : null,
-  });
+  // The field drops the line ends that a note from a file may have. Applied as it was, it is the same note, and no edit
+  // unless it points elsewhere now.
+  const same = typed.note === (note ?? '').replace(/[\r\n]/g, ''),
+    words = same ? (note ?? '') : typed.note,
+    points = typed.at ? (picked ?? at) : null;
+  if (same && points === (at ?? null)) return;
+  const place = placeAfter(step, i, build);
+  if (place >= 0) change({ op: 'note', step: place, text: words, at: points });
 }
 // Keeps what the camera shows for the step that is showing, or lets go of its view while the camera is on it.
-function keepView({ i, kept }) {
+function keepView(steps) {
+  const { i } = steps,
+    kept = onKept(steps);
+  // What is left of a turn would take the camera on from the view that is kept.
+  world.settle();
   const op = { op: 'view', step: i, camera: kept ? null : world.view() },
     { error } = stepEdit(op, { dryRun: true });
   if (error) {
@@ -269,10 +283,12 @@ export function stepAction(id) {
   else if (what === 'note:text' && steps && !steps.edit)
     askFields(`Note on step ${steps.i + 1}`, [], undefined, 'Done', steps.list[steps.i].note);
   else if (what in EDITS) {
+    const { i } = steps ?? {};
     if (!steps?.edit) startEditing();
     if (!state.steps?.edit) return true;
-    // From outside Steps nobody has seen yet which step it is about.
-    if (!steps && !state.steps.pick.length) toast('Go to a step or pick pieces, then do that again');
+    // From outside Steps nobody has seen yet which step it is about. The picked pieces are known, but a view is of a step.
+    if (what === 'view' ? i !== state.steps.i : !steps && !state.steps.pick.length)
+      toast('Go to a step or pick pieces, then do that again');
     else EDITS[what](state.steps);
   } else return false;
   return true;

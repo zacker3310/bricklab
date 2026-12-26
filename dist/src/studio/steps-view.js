@@ -31,6 +31,8 @@ export function openSteps() {
     toast('There is nothing to build yet');
     return;
   }
+  // From the palette they can be opened while they are open. They begin again then, with the camera given back first.
+  closeSteps();
   closeWheel();
   if (armed(state.sticky)) stopSticky();
   carry(null);
@@ -67,7 +69,8 @@ export function goStep(i) {
   const st = state.steps;
   if (!st || i < 0 || i >= st.list.length) return;
   // Another step with the same view shows it again, wherever the camera was turned meanwhile.
-  if (i !== st.i && st.held?.startsWith('view:')) st.held = 'left';
+  // One that let go of its view is left as well.
+  if (i !== st.i && /^(view|freed)/.test(st.held)) st.held = 'left';
   st.i = i;
   st.page = 0;
   showStep();
@@ -153,8 +156,9 @@ function wanted(step, list, from, edges) {
 // turn it there. After them it goes back to where the builder had it.
 function aimCamera(again = false) {
   const st = state.steps,
-    want = wanted(st.list[st.i], st.list, world.view(), stepsEdges(hud, st.edit));
-  if ((want?.key ?? null) === st.held) return;
+    // The step before may have a view of its own, and a sub-build is seen from the side that the builder is on.
+    want = wanted(st.list[st.i], st.list, st.free ?? world.view(), stepsEdges(hud, st.edit));
+  if ((want?.key ?? null) === st.held || (!want && st.held === 'freed')) return;
   if (!want) {
     freeCamera();
     return;
@@ -164,6 +168,7 @@ function aimCamera(again = false) {
   st.held = want.key;
   // Whoever has just kept a view is on it already.
   if (again || !want.kept || !sameView(here, want.kept)) lookAt(want.view());
+  else world.settle();
   st.landed = world.view();
 }
 // Sets it anew where the step still holds it and the builder has not turned it: another part of the screen is free now.
@@ -175,7 +180,7 @@ export function aimAgain(turned = false) {
   aimCamera(true);
 }
 // Whether the camera is on the view that is kept for the step.
-const onKept = ({ list, i, landed }) => !!list[i].camera && sameView(world.view(), landed);
+export const onKept = ({ list, i, landed }) => !!list[i].camera && sameView(world.view(), landed);
 // Keeps the button of the editor that says so up to date.
 export function followView() {
   const st = state.steps;
@@ -183,13 +188,17 @@ export function followView() {
   st.kept = !st.kept;
   hud.dirty = true;
 }
-// Leaves the camera where it is when the step lets go of its view.
+// Leaves the camera where it is when the step lets go of its view. The next step, or the end of Steps, still gives the
+// builder their own back.
 export function keepCamera() {
   const st = state.steps,
     { sub } = st.list[st.i];
-  st.held = sub ? `sub:${sub}` : null;
-  if (!sub) st.free = null;
+  st.held = sub ? `sub:${sub}` : 'freed';
   st.landed = world.view();
+}
+// The camera has gone home for another plate, and from there the builder's own view goes on.
+export function movedHome() {
+  if (state.steps?.free) state.steps.free = world.view();
 }
 // A phone that is turned leaves other parts of the screen free. Called once, after the scene and the HUD follow the window.
 export function bindSteps() {

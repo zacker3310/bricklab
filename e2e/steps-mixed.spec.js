@@ -90,7 +90,11 @@ test('with symmetry on the steps are edited as without it, and its line is not s
   await run(studio, 'Live symmetry');
   const on = await studio.diag();
   expect(on.symmetry ?? on.sym).toBeTruthy();
+  const line = () =>
+    studio.page.evaluate(async () => (await import('./src/studio/stage.js')).world.symmetryLine?.visible ?? false);
+  expect(await line()).toBe(true);
   await studio.click('steps:open');
+  expect(await line()).toBe(false);
   await studio.press('ArrowRight');
   await studio.click('steps:edit');
   await studio.clickWorld(...ON[MIDDLE]);

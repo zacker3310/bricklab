@@ -1,5 +1,6 @@
 // Where the bar of Steps stands, which of a step's parts it has room for, and the strip of controls over it. Plain
 // functions that are given the HUD, not methods of it. The bar itself is stepsBar() in panels.js.
+import { STEP_LIMITS, typed } from '../instructions.js';
 import { ofKind } from '../steps.js';
 import { C, plural } from './theme.js';
 import { clearSpot, clip, leastSpot, room, solid } from './primitives.js';
@@ -174,8 +175,11 @@ const RTL =
 // shows the rest, and while the steps are edited a press opens it for a change.
 export function stepNote(hud, bar) {
   const { list, i, edit, spot } = hud.s.steps,
-    { note } = list[i];
-  if (!note) return;
+    { note: full } = list[i];
+  if (!full) return;
+  // A file may hold a longer one than can be written here. Its beginning is shown, and a press opens all of it.
+  const long = full.length > STEP_LIMITS.note,
+    note = long ? `${typed(full, STEP_LIMITS.note)}…` : full;
   const touch = hud.mode !== 'desktop',
     frame = room(hud, touch ? 8 : 16),
     taken = solid(hud),
@@ -230,7 +234,7 @@ export function stepNote(hud, bar) {
     if (rtl) hud.items.at(-1).rtl = true;
   });
   hud.noteTile = { tile: { x, y, w, h }, words: rows.join(' ') };
-  if (edit || at.part)
+  if (edit || at.part || long)
     hud.zones.push({
       id: 'steps:note:text',
       label: `Note: ${note}. Press to ${edit ? 'change' : 'read all of'} it.`,

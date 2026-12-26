@@ -169,3 +169,35 @@ test('the frames are on paper and in no photo', async ({ studio }) => {
   // The next step frames another piece, and this one no more.
   expect(second.pictures[0].colours.some(warm)).toBe(false);
 });
+
+for (const renderer of ['webgl', 'webgpu'])
+  test(`going through the steps leaves nothing behind on the graphics card (${renderer})`, async ({ studio }) => {
+    await studio.open({ project: stair(), renderer });
+    await studio.click('steps:open');
+    const held = () =>
+      studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return world.renderer.info.memory.attributes;
+      });
+    const there = async () => {
+      await studio.press('ArrowRight');
+      await studio.press('ArrowLeft');
+      await studio.frames(3);
+    };
+    for (let i = 0; i < 3; i++) await there();
+    const before = await held();
+    for (let i = 0; i < 10; i++) await there();
+    expect(await held()).toBe(before);
+    await studio.press('Escape');
+    await studio.frames(3);
+    expect(await held()).toBeLessThan(before);
+  });
+
+test('the turntable shows the build and no frame', async ({ studio }) => {
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  expect(await framed(studio)).toEqual({ step: 2, pick: 0, join: 0 });
+  await run(studio, 'Turntable');
+  expect((await studio.diag()).view.turntable).toBe(true);
+  expect(await framed(studio)).toEqual({ step: 0, pick: 0, join: 0 });
+});

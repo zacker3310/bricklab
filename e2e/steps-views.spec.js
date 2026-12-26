@@ -174,3 +174,77 @@ test('an assistant keeps the view it gives or the one on screen, and lets it go'
   for (const step of [1, 2]) expect(await ask({ step, camera: null })).toMatchObject({ ok: true });
   expect(await steps(studio)).toEqual(PLAIN);
 });
+
+const FLAT = { ...AT, projection: 'orthographic' };
+test('Steps opened again from the palette, and a view that was let go, still give the builder their own camera back', async ({
+  studio,
+}) => {
+  await play(studio, stair([PLAIN[0], { ...PLAIN[1], camera: FLAT }, PLAIN[2]]));
+  const before = await studio.settled();
+  const same = async () => {
+    const d = await studio.settled();
+    expect(near(d.camera, before.camera)).toBe(true);
+    expect(d.view).toEqual(before.view);
+  };
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), FLAT)).toBe(true);
+  await run(studio, 'Step through instructions');
+  expect((await studio.diag()).steps.i).toBe(0);
+  await same();
+  // Let go on its step, where the camera stays until the next step or the end of Steps.
+  await studio.press('ArrowRight');
+  await studio.click('steps:edit');
+  await studio.click('steps:view');
+  expect(near(await camera(studio), FLAT)).toBe(true);
+  await studio.click('steps:close');
+  await same();
+});
+
+test('a sub-build is seen from the side the builder is on, whichever step comes before it', async ({ studio }) => {
+  await play(
+    studio,
+    stair([{ ...PLAIN[0], camera: FLAT }, { ...PLAIN[1], sub: 'a' }, { attach: 'a', name: 'Post' }, PLAIN[2]]),
+  );
+  await studio.press('ArrowRight');
+  const after = await camera(studio);
+  expect(after.projection).toBe('perspective');
+  await studio.press('ArrowRight');
+  await studio.press('ArrowLeft');
+  expect(near(await camera(studio), after)).toBe(true);
+});
+
+test('the command does nothing to a view that nobody has seen yet', async ({ studio }) => {
+  await studio.open({ project: stair([PLAIN[0], { ...PLAIN[1], camera: AT }, PLAIN[2]]) });
+  await studio.click('tool:transform');
+  await studio.clickWorld(-1, 4.5, 1);
+  expect((await studio.diag()).sel).toEqual([MIDDLE]);
+  await run(studio, "Keep or free this step's view");
+  const d = await studio.diag();
+  expect([d.steps.i, d.history.undo]).toEqual([1, 0]);
+  expect(d.stepsView.view).toEqual(AT);
+  expect((await textSeen(studio)).join(' ')).toContain('Go to a step');
+});
+
+test('a view that is kept while the camera still glides is the one it stays on', async ({ studio }) => {
+  await play(studio, stair(), { edit: true });
+  const view = await studio.zone('steps:view'),
+    { mouse } = studio.page;
+  await mouse.move(1100, 200);
+  await mouse.down();
+  await mouse.move(1000, 215);
+  await mouse.move(860, 235);
+  await mouse.up();
+  await mouse.click(view.cx, view.cy);
+  const d = await studio.settled();
+  expect(near(kept(d.project.instructions.steps[0].camera), d.camera)).toBe(true);
+  expect(d.stepsView.kept).toBe(true);
+});
+
+test('another plate chosen at a kept view is what the camera goes back to', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await play(studio, stair([{ ...PLAIN[0], camera: AT }, PLAIN[1], PLAIN[2]]));
+  await call(studio, 'edit_brick_build', { plate: 64 });
+  const home = await camera(studio);
+  if ((await studio.diag()).steps) await studio.press('Escape');
+  expect(near(await camera(studio), home)).toBe(true);
+});

@@ -32,7 +32,8 @@ const KINDS = new Map(
 export function kindOf(label) {
   if (/^Mirror copy /.test(label)) return 'copy';
   // An edit of the building steps moves and places no piece.
-  if (/^(Move \d+ pieces? (earlier|later|to step \d+)|Move step .*|Replace steps)$/.test(label)) return null;
+  if (/^(Move \d+ pieces? (earlier|later|to step \d+)|Move step .*|Replace steps|Rename sub-build)$/.test(label))
+    return null;
   if (/^Move \d+ pieces? (to|out of) /.test(label)) return 'group';
   if (/^(Change to a .* plate|Take the plate away)$/.test(label)) return 'grid';
   if (/^(Save|Rename|Replace|Delete) view$/.test(label)) return 'camera';

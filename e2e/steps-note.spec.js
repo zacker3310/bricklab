@@ -175,3 +175,84 @@ test('an assistant writes and removes a note, and is told why one does not fit',
   expect(await ask({ step: 2, text: '' })).toMatchObject({ ok: true });
   expect(await steps(studio)).toEqual(PLAIN);
 });
+
+test('a form whose step has gone meanwhile writes nothing, and one of another build neither', async ({ studio }) => {
+  await listenForTools(studio.page);
+  const joined = [
+    { ids: [LEFT, RIGHT] },
+    { ids: [MIDDLE], sub: 'sub-1' },
+    { attach: 'sub-1', name: 'Post' },
+    { ids: [CAP] },
+  ];
+  await play(studio, stair(joined), { edit: true });
+  // The join is dissolved under the form.
+  for (let i = 0; i < 2; i++) await studio.press('ArrowRight');
+  await studio.click('steps:note');
+  await call(studio, 'edit_brick_steps', { op: 'sub', step: 3, on: false });
+  await fillForm(studio.page, { note: 'For the join' });
+  await applyForm(studio.page);
+  await expect(form(studio.page)).toHaveCount(0);
+  expect(JSON.stringify(await steps(studio))).not.toContain('For the join');
+  expect((await textSeen(studio)).join(' ')).toContain('That step is not there any more');
+  // The piece of the step goes.
+  await studio.press('ArrowRight');
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).stepsView.ids).toEqual([CAP]);
+  await studio.click('steps:note');
+  await call(studio, 'edit_brick_build', { remove: [CAP] });
+  await fillForm(studio.page, { note: 'For the cap' });
+  await applyForm(studio.page);
+  await expect(form(studio.page)).toHaveCount(0);
+  expect(JSON.stringify((await studio.diag()).project)).not.toContain('For the cap');
+});
+
+for (const [what, zone, field] of [
+  ['note', 'steps:note', 'note'],
+  ['name', 'steps:name', 'name'],
+])
+  test(`a ${what} that was asked for one build is not written into another`, async ({ studio }) => {
+    await listenForTools(studio.page);
+    const project = stair([{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE], sub: 'sub-1' }, { attach: 'sub-1', name: 'Post' }]);
+    await play(studio, project, { edit: true });
+    await studio.press('ArrowRight');
+    await studio.click(zone);
+    // The same pieces and steps, as another build.
+    await studio.page.evaluate(async (doc) => {
+      const { model } = await import('./src/studio/stage.js');
+      model.replace(doc, { build: {} });
+    }, project);
+    await fillForm(studio.page, { [field]: 'FOR THE OTHER' });
+    await applyForm(studio.page);
+    await expect(form(studio.page)).toHaveCount(0);
+    expect(JSON.stringify((await studio.diag()).project)).not.toContain('FOR THE OTHER');
+  });
+
+test('a note of any length from a file is shown to its first 140 characters, read whole, and kept whole', async ({
+  studio,
+}) => {
+  const note = 'W'.repeat(6000);
+  await play(studio, noted(note, LEFT));
+  const { words } = (await studio.diag()).stepsView;
+  expect(words.replace(/\s/g, '')).toBe(`${'W'.repeat(140)}…`);
+  const ms = await studio.page.evaluate(async () => {
+    const { hud } = await import('./src/studio/stage.js');
+    const t = performance.now();
+    for (let i = 0; i < 20; i++) {
+      hud.dirty = true;
+      hud.draw();
+    }
+    return (performance.now() - t) / 20;
+  });
+  // It took minutes when all of it was wrapped anew in every draw.
+  expect(ms).toBeLessThan(60);
+  await studio.click('steps:note:text');
+  await expect(form(studio.page).locator('p').first()).toHaveText(note);
+  await studio.page.keyboard.press('Escape');
+  // Applied as it is, nothing is cut and nothing is recorded.
+  await studio.click('steps:edit');
+  await studio.click('steps:note');
+  await applyForm(studio.page);
+  await expect(form(studio.page)).toHaveCount(0);
+  const d = await studio.diag();
+  expect([d.history.undo, d.project.instructions.steps[0].note.length]).toEqual([0, 6000]);
+});

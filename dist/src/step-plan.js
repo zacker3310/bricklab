@@ -378,8 +378,8 @@ function inPlace(list, work, step) {
   pull(work, step);
   return { rec, label: () => `Build ${s.name} in place` };
 }
-// Makes a sub-build of pieces, which joins the build after the step that had the last of them. Whole steps go into it as
-// they are. Out of the middle of steps the pieces come in the order that they have as a build of their own.
+// Makes a sub-build of pieces, which joins the build after the step that had the last of them. When nothing
+// but whole steps is picked they go into it as they are. Out of the middle of steps the pieces come in the order that they have as a build of their own.
 function subBuild(list, work, { ids, name }, bricks) {
   const { pieces, from } = lift(list, work, ids);
   if (pieces.length < 2) return 'Pick at least two pieces to build on their own';
@@ -412,10 +412,11 @@ function note(list, work, { step, text: asked, at }) {
   if (!s) return noStep(step);
   if (isGone(s)) return noStep();
   if (unread(s, 'note')) return 'This step has a note that this studio cannot read';
-  if (!typed(asked, STEP_LIMITS.note) && !s.note) return 'This step has no note';
-  const words = typed(asked, STEP_LIMITS.note),
+  // One from a file may be longer than an edit takes. As it is it stays whole.
+  const words = asked === s.note ? asked : typed(asked, STEP_LIMITS.note),
     points = words && at != null,
     { rec } = work[step];
+  if (!words && !s.note) return 'This step has no note';
   if (points && !s.ids.includes(at)) return 'That piece is not placed in this step';
   delete rec.note;
   delete rec.at;

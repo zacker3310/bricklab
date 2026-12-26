@@ -39,9 +39,14 @@ export function frameStep({ list, i, pick }, section = state.view.section) {
   const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
     groups = frames(list, i, model.bricks, { pick, section, unseen: new Set([...state.visOff, ...cut]) });
   world.highlight(groups.map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })));
-  framed = { step: 0, pick: 0, join: 0, ...Object.fromEntries(groups.map((g) => [g.kind, g.boxes.length])) };
+  framed = { ...NONE, ...Object.fromEntries(groups.map((g) => [g.kind, g.boxes.length])) };
 }
-export let framed = null;
+const NONE = { step: 0, pick: 0, join: 0 };
+export let framed = NONE;
+function noFrames() {
+  world.highlight(null);
+  framed = NONE;
+}
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
@@ -49,14 +54,15 @@ export function showSelection() {
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
   // The turntable and the exploded view show the build and nothing about it.
   world.symmetryAt(lookOnly() ? null : state.sym);
-  if (state.steps) frameStep(state.steps);
-  else world.highlight(null);
   if (state.view.turntable || state.view.explode) {
+    noFrames();
     world.select([]);
     world.gizmo(null);
     world.line(null);
     return;
   }
+  if (state.steps) frameStep(state.steps);
+  else noFrames();
   const onMove = state.tool === 'transform' && !state.wheel && !lookOnly(),
     list = onMove ? selBricks() : [];
   world.select(

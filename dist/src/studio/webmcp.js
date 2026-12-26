@@ -37,7 +37,7 @@ import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
 import { duplicateBuild, pictureSoon } from './pictures.js';
 import { stepEdit } from './step-edit.js';
-import { stepsNow } from './steps-view.js';
+import { movedHome, stepsNow } from './steps-view.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -849,7 +849,10 @@ export function registerTools() {
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
         // Another ground is seen from its own place, as when a person chooses it.
-        if (model.plate !== from) world.home();
+        if (model.plate !== from) {
+          world.home();
+          movedHome();
+        }
         hud.dirty = true;
         return {
           ok: true,
