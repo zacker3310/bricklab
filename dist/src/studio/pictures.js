@@ -5,7 +5,7 @@
 // A picture is taken when a build is left, when it is saved by hand, when the page is hidden, and else once nothing was
 // built for a moment. The one that is kept says what the build looked like, so none is taken of a build that looks as its
 // picture does. One that another tab or an older studio has built on shows its old picture until it is on the plate again.
-import { lookOf } from '../pictures.js';
+import { lookOf, lookOfDoc } from '../pictures.js';
 import { pictured } from '../hud/builds.js';
 import { model, session, state, hud, world } from './stage.js';
 import { keeper, pictures } from './persist.js';
@@ -53,14 +53,21 @@ export function tendPictures(time) {
 async function ask(id) {
   if (asking) return;
   asking = true;
-  const look = await pictures.look(id);
+  const before = known,
+    look = await pictures.look(id);
   asking = false;
-  known = { id, look };
+  // Unless a picture was taken meanwhile.
+  if (known === before) known = { id, look };
 }
 // Takes it there and then, whatever is on screen, if there is a picture to be taken at all.
 export function pictureNow() {
   const id = keeper.project;
   if (due && id !== null && !pictures.off && !atWork() && !looksOtherwise()) take(id);
+}
+// Undo and Redo may leave the build on the plate too, with its last edits undone before anybody took a picture of that.
+export function pictureBefore(id) {
+  const step = (id === 'undo' ? model.past : model.future).at(-1);
+  if (step && step.state.build !== model.build) pictureNow();
 }
 function take(id) {
   const look = lookOf(model);
@@ -68,7 +75,7 @@ function take(id) {
   if (known?.id === id && known.look === look) return;
   known = { id, look };
   counts.taken++;
-  const shot = world.picture();
+  const shot = world.picture({ now: document.visibilityState === 'hidden' });
   // Another one can be on its way to the store before this is waited for.
   shot.catch(() => {});
   pictures
@@ -144,7 +151,9 @@ export const sweepPictures = () =>
 export async function duplicateBuild(id) {
   if (id === keeper.project) pictureNow();
   const copy = await keeper.duplicate(id);
-  pictures.copy(id, copy.id);
+  pictures
+    .copy(id, copy.id, async () => lookOfDoc((await keeper.read(copy.id)).doc))
+    .then((kept) => kept && lookAtPictures([copy.id]));
   return copy;
 }
 

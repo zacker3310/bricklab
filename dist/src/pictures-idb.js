@@ -46,16 +46,27 @@ export async function openPictures(name = 'bricklab.pictures') {
     return opened;
   };
   await connected();
-  const read = async (ask) => done(ask((await connected()).transaction(STORE).objectStore(STORE)));
-  // Settles once it is kept, or refused, as where the device is full.
-  const write = async (ask) => {
-    const transaction = (await connected()).transaction(STORE, 'readwrite');
+  // Of what is under way on a connection that the browser closes nothing more may be heard, so that is refused then, as
+  // in library-idb.js.
+  const whileOpen = async (work) => {
+    const db = await connected();
+    let lost;
     return new Promise((resolve, reject) => {
+      lost = () => reject(new DOMException('The browser closed the database.', 'AbortError'));
+      db.addEventListener('close', lost);
+      work(db, resolve, reject);
+    }).finally(() => db.removeEventListener('close', lost));
+  };
+  const read = (ask) =>
+    whileOpen((db, resolve, reject) => done(ask(db.transaction(STORE).objectStore(STORE))).then(resolve, reject));
+  // Settles once it is kept, or refused, as where the device is full.
+  const write = (ask) =>
+    whileOpen((db, resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error ?? new Error('The change was abandoned.'));
       ask(transaction.objectStore(STORE));
     });
-  };
   return {
     get: (id) => read((store) => store.get(id)),
     keys: () => read((store) => store.getAllKeys()),

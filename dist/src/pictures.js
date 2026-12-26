@@ -6,16 +6,19 @@
 // A picture is { id, look, time, jpeg }: the id of its project, what the build looked like (see lookOf), when it was
 // taken, and the bytes of the image. Whoever has the build at hand tells by the look whether the picture is still right.
 import { hashOf } from './keep.js';
+import { DEFAULT_PLATE, validateProject } from './model.js';
 
 // A picture of 320 by 240 has about 15,000 bytes. One that is larger than this is something else.
 const LARGEST = 200_000;
 
 // What a build looks like: two builds with the same look have the same picture. Its name, its groups and its steps are not
 // to be seen.
-export const lookOf = ({ plate, bricks }) =>
+export const lookOf = ({ plate = DEFAULT_PLATE, bricks }) =>
   hashOf(
     JSON.stringify([plate, bricks.map(({ part, x, y, z, r, color, dx, dz }) => [part, x, y, z, r, color, dx, dz])]),
   );
+// What a document will look like on the plate, as long as nothing falls there.
+export const lookOfDoc = (doc) => lookOf(validateProject(doc, { gravity: false }));
 
 const isPicture = (record) =>
   typeof record?.look === 'string' && record.jpeg instanceof ArrayBuffer && record.jpeg.byteLength > 0;
@@ -59,11 +62,13 @@ export class Pictures {
       return this.#keep({ id, look, jpeg });
     });
   }
-  // Gives a copy of a build the picture the build has.
-  copy(from, to) {
+  // Gives a copy of a build the picture the build has, if that is what the copy looks like, which `look` resolves to: the
+  // build may have gone on since its picture was taken. Answers whether it did.
+  copy(from, to, look) {
     return this.#inTurn(async () => {
       const record = await this.get(from);
-      return !!record && !this.off && this.#keep({ id: to, look: record.look, jpeg: record.jpeg });
+      if (!record || this.off || record.look !== (await look())) return false;
+      return this.#keep({ id: to, look: record.look, jpeg: record.jpeg });
     });
   }
   // Drops the picture of one project, which turned out to be none.

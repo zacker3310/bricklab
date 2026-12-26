@@ -314,6 +314,58 @@ test('none is taken in Steps or in X-ray, and leaving them has it taken', async 
   }
 });
 
+for (const [renderer, name] of BOTH)
+  test(`the picture of a page that is hidden is kept though the page gets no more frames, on ${name}`, async ({
+    studio,
+    page,
+  }) => {
+    const { house } = await twoBuilds(studio, page, { renderer });
+    await stored(studio, 1);
+    const { look } = (await kept(page))[house];
+    await placeBrick(studio, 0, 8);
+    await page.evaluate(() => {
+      window.e2eFrame = window.requestAnimationFrame;
+      window.requestAnimationFrame = () => 0;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect
+      .poll(async () => (await kept(page))[house].look, { message: 'the picture of the edit' })
+      .not.toBe(look);
+    expect((await kept(page))[house].size).toEqual([320, 240]);
+    // It is the picture that a page in sight gets: only the readback differs.
+    const off = await page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        { data: hidden } = await world.picture({ now: true });
+      delete document.visibilityState;
+      window.requestAnimationFrame = window.e2eFrame;
+      const { data } = await world.picture();
+      return data.reduce((n, v, i) => n + (v !== hidden[i]), 0);
+    });
+    expect(off).toBe(0);
+  });
+
+test('undoing an edit and then the opening leaves the build with a picture that has not got the edit', async ({
+  studio,
+  page,
+}) => {
+  const { castle } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  await openShelf(studio);
+  await press(studio, `lib:open:${castle}`);
+  await studio.until((d) => d.project.name === 'Castle', 'Castle to open');
+  await stored(studio, 2);
+  const { look } = (await kept(page))[castle];
+  await placeBrick(studio, 0, 8);
+  await stored(studio, 3);
+  expect((await kept(page))[castle].look).not.toBe(look);
+  // Both in one go, long before the pause is over.
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await studio.until((d) => d.project.name === 'House', 'House to come back');
+  await until(async () => (await kept(page))[castle].look, 'a picture without the brick').toBe(look);
+});
+
 test('a build that is saved by hand, and a page that is hidden, need not wait for the pause', async ({
   studio,
   page,
@@ -540,6 +592,39 @@ test('a copy has the picture from the start, the trash keeps it, and what is del
   await press(studio, 'lib:empty:yes');
   await says(studio, '1 build deleted for good');
   await until(async () => Object.keys(await kept(page)), 'only the picture of House').toEqual([house]);
+});
+
+test('a copy of a build that its picture does not show has none, and one made in the moment of an edit has the new one', async ({
+  studio,
+  page,
+}) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const { look } = (await kept(page))[house];
+  // In X-ray no picture is taken of what is built.
+  await run(studio, 'X-ray');
+  await placeBrick(studio, 0, 8);
+  const duplicate = async (name) => {
+    await openShelf(studio);
+    await press(studio, 'lib:more:plate');
+    await press(studio, 'lib:duplicate:plate');
+    await says(studio, `Duplicated as ${name}`);
+  };
+  await duplicate('House copy');
+  await page.waitForTimeout(600);
+  const pictures = await kept(page);
+  expect(Object.keys(pictures)).toEqual([house]);
+  expect(pictures[house].look).toBe(look);
+  await closeShelf(studio);
+  await run(studio, 'X-ray');
+  await placeBrick(studio, -8, 8);
+  await duplicate('House copy 2');
+  // Both cards show it without My builds being opened again.
+  await studio.until((d) => d.pictures.textures === 2, 'the pictures of the build and its copy');
+  const looks = Object.values(await kept(page)).map((picture) => picture.look);
+  expect(looks.length).toBe(2);
+  expect(looks[0]).toBe(looks[1]);
+  expect(looks[0]).not.toBe(look);
 });
 
 test('a version that is put back ends with a picture of that state', async ({ studio, page }) => {

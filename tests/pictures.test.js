@@ -2,7 +2,8 @@
 // picture goes with its build and with no other. The browser's database behind it is in e2e/build-pictures.spec.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Pictures, lookOf } from '../dist/src/pictures.js';
+import { Pictures, lookOf, lookOfDoc } from '../dist/src/pictures.js';
+import { openPictures } from '../dist/src/pictures-idb.js';
 import { Model } from '../dist/src/model.js';
 
 const FULL = new DOMException('The disk is full.', 'QuotaExceededError');
@@ -89,7 +90,7 @@ test('pictures are stored in the order they were taken, however long each takes 
   let ready;
   const slow = pictures.put('a', 'one', () => new Promise((resolve) => (ready = () => resolve(bytes('first'))))),
     fast = pictures.put('a', 'two', async () => bytes('second')),
-    copied = pictures.copy('a', 'b');
+    copied = pictures.copy('a', 'b', async () => 'two');
   await new Promise(setImmediate);
   ready();
   await Promise.all([slow, fast, copied]);
@@ -124,14 +125,38 @@ test('a picture that is too large, empty or could not be made is not kept, and t
   assert.equal(await pictures.put('a', 'two', async () => bytes('second')), true, 'the next one is kept');
 });
 
-test('a copy has the picture of the build it was made of, or none', async () => {
-  const pictures = album(database());
+test('a copy has the picture of the build it was made of where that shows the copy, or else none', async () => {
+  const pictures = album(database()),
+    looks = (look) => async () => look;
   await pictures.put('a', 'one', async () => bytes('first'));
-  await pictures.copy('a', 'b');
-  await pictures.copy('none', 'c');
+  assert.equal(await pictures.copy('a', 'b', looks('one')), true);
   const { id, look, jpeg } = await pictures.get('b');
   assert.deepEqual([id, look, textOf({ jpeg })], ['b', 'one', 'first']);
-  assert.equal(await pictures.get('c'), null);
+  assert.equal(await pictures.copy('none', 'c', looks('one')), false);
+  // The build went on since its picture was taken.
+  assert.equal(await pictures.copy('a', 'd', looks('two')), false);
+  const lost = async () => {
+    throw new Error('The copy cannot be read.');
+  };
+  assert.equal(await pictures.copy('a', 'e', lost), false);
+  for (const id of ['c', 'd', 'e']) assert.equal(await pictures.get(id), null, id);
+});
+
+test('a document looks as the build does that is made of it, whatever version it was saved in', () => {
+  const model = new Model({ gravity: false }),
+    doc = {
+      format: 'bricklab',
+      version: 1,
+      name: 'T',
+      bricks: [{ id: 'a', part: 'b24', x: 0, y: 0, z: 0, r: 1, color: '#f4c747' }],
+    };
+  model.replace(doc);
+  const look = lookOf(model);
+  assert.equal(lookOfDoc(doc), look);
+  assert.equal(lookOfDoc(model.serialize()), look);
+  assert.equal(model.setPlate(48), null);
+  assert.notEqual(lookOfDoc(model.serialize()), look);
+  assert.equal(lookOfDoc(model.serialize()), lookOf(model));
 });
 
 test('the pictures of builds that are gone are swept, and those of the others stay', async () => {
@@ -190,7 +215,7 @@ test('without a database, with one that fails and with one that never opens noth
   assert.equal(await none.put('a', 'one', async () => bytes('a')), false);
   assert.equal(await none.sweep(living()), 0);
   assert.equal(await none.clear(), false);
-  await none.copy('a', 'b');
+  assert.equal(await none.copy('a', 'b', async () => 'one'), false);
   assert.equal(none.off, true);
   assert.equal(db.asked.open, 1, 'it is not asked again and again');
   assert.equal(log.length, 1);
@@ -232,4 +257,38 @@ test('pictures make room once: all go, none that was on its way comes after, and
   assert.equal(await coming, false);
   assert.equal(db.held.size, 0);
   assert.equal(await pictures.clear(), false, 'nothing is left to throw away');
+});
+
+// A browser that closes a database, as Chromium does on a full disk, may never answer what was under way on it.
+test('what was asked of a database that the browser closes is refused, and the next call opens it again', async (t) => {
+  const opened = [];
+  class Connection extends EventTarget {
+    close() {}
+    transaction() {
+      return { objectStore: () => ({ get: () => ({}), put: () => ({}) }) };
+    }
+  }
+  t.after(() => delete globalThis.indexedDB);
+  globalThis.indexedDB = {
+    open() {
+      const request = { result: new Connection() };
+      opened.push(request.result);
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    },
+  };
+  const store = await openPictures(),
+    under = [store.get('a'), store.put({ id: 'a' })].map((call) =>
+      call.then(
+        () => 'done',
+        (err) => err.name,
+      ),
+    );
+  await new Promise(setImmediate);
+  opened[0].onclose();
+  opened[0].dispatchEvent(new Event('close'));
+  assert.deepEqual(await Promise.all(under), ['AbortError', 'AbortError']);
+  store.get('a').catch(() => {});
+  await new Promise(setImmediate);
+  assert.equal(opened.length, 2);
 });

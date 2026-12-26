@@ -823,8 +823,19 @@ export class Workshop {
     this.controls.update();
     this.dirty = true;
   }
-  // Draws the build, then the studio UI over it without clearing colour. Snapshots pass false to capture the build alone.
+  // Draws a frame of the screen: the build, then the studio UI over it without clearing colour. Snapshots pass false to
+  // capture the build alone.
   render(withUI = true) {
+    const r = this.renderer;
+    this.drawBuild();
+    if (withUI && this.ui) {
+      r.autoClearColor = false;
+      r.render(this.ui.scene, this.ui.camera);
+      r.autoClearColor = true;
+    }
+  }
+  // Draws the build as the camera has it, on the screen or into the target that is set.
+  drawBuild() {
     const r = this.renderer,
       again = this.drawn === r.info.frame;
     // The renderer passes a mesh's changed ranges on to the card once in each of its frames, the first time it draws
@@ -856,11 +867,6 @@ export class Workshop {
       this.fresh.delete(mesh);
     }
     for (const part of this.late) this.standIn(part, false);
-    if (withUI && this.ui) {
-      r.autoClearColor = false;
-      r.render(this.ui.scene, this.ui.camera);
-      r.autoClearColor = true;
-    }
   }
   // Has the renderer count what it draws next as another frame. It does so by itself before every frame of the screen.
   anotherFrame() {
@@ -873,8 +879,9 @@ export class Workshop {
   // new studio, and nothing that is only laid over the build. It is drawn into a target of its own, so the screen keeps
   // what it shows, and everything is as it was when this returns: only the pixels are waited for. They come from the same
   // passes as the screen's, at the same samples and in the same format, or the renderer would make every mesh ready a
-  // second time and keep a second note of what the card holds of it.
-  async picture(width = 320) {
+  // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
+  // done, for a page that is on its way out of sight.
+  async picture({ width = 320, now = false } = {}) {
     const { renderer: r, camera, model, ground, lit, hidden, hiddenSet, overrides, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
@@ -908,8 +915,11 @@ export class Workshop {
       // In a frame of its own the sun's map is drawn for it where one is due.
       this.anotherFrame();
       r.setOutputRenderTarget(this.snap);
-      this.render(false);
-      pixels = r.readRenderTargetPixelsAsync(this.snap, 0, 0, width, height);
+      this.drawBuild();
+      pixels =
+        now && this.backend !== 'WebGPU'
+          ? this.readNow(this.snap)
+          : r.readRenderTargetPixelsAsync(this.snap, 0, 0, width, height);
     } finally {
       r.setRenderTarget(null);
       r.setOutputRenderTarget(null);
@@ -938,6 +948,20 @@ export class Workshop {
     }
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
     return { width, height, data };
+  }
+  // Reads a target on WebGL and waits for the card. The renderer looks in the frames after this one whether the card is
+  // done, and a page that is out of sight gets no frames.
+  readNow({ texture, width, height }) {
+    const { gl, state } = this.renderer.backend,
+      { textureGPU } = this.renderer.backend.get(texture),
+      from = gl.createFramebuffer(),
+      pixels = new Uint8Array(width * height * 4);
+    state.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textureGPU, 0);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.deleteFramebuffer(from);
+    return pixels;
   }
   // A page that was not drawing for a while goes on from where it was, so a step is never long.
   tick(time) {
