@@ -186,3 +186,31 @@ test('all over a large build that is cut, what is picked is what is drawn, in bo
     }
   }
 });
+
+for (const [renderer, name] of RENDERERS)
+  test(`on ${name} a graphics card that goes with the build cut open or pulled apart costs no piece and stops nothing`, async ({
+    studio,
+    page,
+  }) => {
+    studio.allowErrors(/Device Lost/);
+    await openOn(studio, renderer, { project: LONG() });
+    await open(studio);
+    await page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        { backend } = world.renderer;
+      if (backend.gl) backend.gl.getExtension('WEBGL_lose_context').loseContext();
+      else backend.device.destroy();
+    });
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) await studio.press(key);
+    expect((await studio.diag()).view.section.at).toBe(5);
+    await page.evaluate(async () => {
+      const { action } = await import('./src/studio/actions.js');
+      for (const id of ['section:y', 'explode', 'explode:more', 'explode:done', 'section:off']) action(id);
+    });
+    await studio.reload();
+    const d = await studio.diag();
+    expect(d.project.bricks).toEqual(LONG().bricks);
+    expect(d.view).toMatchObject({ section: null, explode: null });
+    const [front] = await colours(studio, [[6, 1.5, 1]]);
+    expect(shows(front, coral)).toBe(true);
+  });
