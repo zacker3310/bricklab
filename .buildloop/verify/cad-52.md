@@ -1,6 +1,6 @@
 # Verification
 
-- `npm test`: 2,180 pass, with `cad-51-land` merged, 1 fails: the service worker's file list, which waits for `src/finishes.js` and `src/hud/colours.js`.
+- `npm test`: 2,182 pass, with `cad-52-land` merged.
   `npm run check`: clean.
 - Mistakes planted one at a time in the table of colours, the version, the slots, the page, the exports, the materials and the
   pictures (`lane-52/mutants.mjs`): 28, of which 6 were unseen at first. All are seen after tests were added.
@@ -36,18 +36,44 @@ still, turned, one edit, undone, X-ray on and off. Identical. Turned: 88 `buffer
 ## Random edits on the screen
 
 250 random edits of finish, colour and pieces with undo and redo, twice, on WebGL 2 and on WebGPU (`lane-52/attack.mjs`): the
-picture afterwards against that of the same document opened anew. No pixel differs.
+picture afterwards against that of the same document opened anew. No pixel differed in those runs. That does
+not hold for every build with clear pieces: see "Known limit".
+
+## Known limit: the order of clear pieces
+
+Two clear walls, one behind the other, can be drawn in the wrong order, so that the one behind tints the one in front
+(`review-52/shots/sheet-walls.png`). Nothing sorts by depth: clear pieces of one part are drawn in the order of their slots, and
+parts one after another. The slots depend on what was edited, so a build with clear pieces may also look different after it is opened
+again. An earlier version of this page said that the order looks right. That was wrong. It gets a step of its own.
 
 ## Looked at
 
 - WebGL 2 and WebGPU: every finish, clear on solid, clear touching clear, a clear pane before metal, evening light, X-ray, flat
-  camera, Steps, snapshot, printed steps, card, parts list. The order of tints looks right. Nothing is sorted.
+  camera, Steps, snapshot, printed steps, card, parts list.
 - Catalog, page and ring in each finish at 1440x900, 1024x600, 390x844, 844x390, 320x568, 568x320 and 820x1180 with touch on
   WebGL 2; four of these on WebGPU.
 - macOS pictures that changed: 20. In 19 of them only the last place for a colour did. The catalog of a phone on its side shows
   eight places in one row.
 
+## After the review
+
+- A clear or metal piece drawn where another one had stood, after X-ray. The cause is wider than X-ray and finishes: when the
+  renderer makes a mesh ready anew, a change that waits is taken to be on the card. Ways into it were compared with the
+  document opened anew (`lane-52/routes.mjs`). Of 13 on WebGL 2, five differed before, by 1,468 to 7,388 pixels, and the
+  reviewer's mend left one, X and an edit before the next frame (7,388). Now none of 16 differs, on both renderers.
+- Printed steps had the shadows of the first drawing in the frame, with X-ray and without: 666 pixels of the second step on WebGL 2
+  and 687 on WebGPU (`lane-52/printed.mjs`). Now none.
+- Clear pieces take no shadow. 2,000 clear pieces, camera turning, 2880x1800: WebGL 2 from 36 to 47 frames a second, WebGPU from 52
+  and 53 to 60 (load 2.7 to 3.9, `lane-52/bare.mjs`). Looked at on both renderers in workshop and evening light: clear pieces are
+  brighter and more of their inside is seen. The studs on a white one are fainter, and no shadow of a neighbour falls across one.
+- Drawings and bytes of 2,000 solid pieces: still identical to the commit it began from.
+- Eleven mistakes planted, all seen: each of the four parts of the mend left out, the light on metal, a first finish in X-ray, the finish of an aimed copy, the page's buttons
+  with a selection, the colours of cards, and shadows on clear pieces in either of the two places.
+- Browser tests on Linux, sixteen lists: 1,585 passed, 1 failed, in `e2e/view-press.spec.js`: the mend drew one frame see-through
+  after steps were printed with X-ray on. Mended in `printSteps()`. The first eight lists, with that test, ran before this. On macOS
+  that file, the steps, the parts and `e2e/as-opened.spec.js` pass with it. No picture changed on either system.
+
 ## Not tested
 
 A real phone or tablet, Safari and Firefox, a card that truly cannot draw the room for metal (the failure was made up), a loss of the
-card with finishes on the plate, the frame time of a build with thousands of clear pieces, and the glTF file in another program.
+card with finishes on the plate, and the glTF file in another program.

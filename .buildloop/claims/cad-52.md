@@ -29,5 +29,12 @@
 - A card that cannot draw the room for metal goes on drawing: "metal has a painted room ...", "metal is still metal ...".
 - Exports: `tests/finishes.test.js` "a glTF file has a material for each colour in each finish ...", "an LDraw file has pieces with a
   finish as solid ones, ...". Pictures on cards: "a finish counts in what a build looks like, ...".
-- The hand: `e2e/finishes-hand.spec.js`, all 6: chosen on the page and gone after a reload; from the ring for that piece; by
+- The hand: `e2e/finishes-hand.spec.js`, the first 6: chosen on the page and gone after a reload; from the ring for that piece; by
   command for a selection, in one step or refused; a pattern's copy; Move and Copy; the steps editor.
+- What is on screen after X-ray, finishes and edits is the document opened anew: `e2e/as-opened.spec.js`, on both renderers. It holds
+  for clear pieces only where none is in front of another: nothing sorts them by depth.
+- Each printed step has the shadows of its own pieces: "each printed step has ..." there.
+- A clear piece takes no shadow: `e2e/finishes.spec.js` "a clear piece takes no shadow, ...".
+- An aimed copy has the finish of its piece: `e2e/locked.spec.js` "the ghost of an aimed copy ...". The buttons on the page are for
+  the piece in hand: `e2e/finishes-hand.spec.js` "the buttons on the page are for ...".
+- The card of an older build keeps its colour: `tests/colours.test.js` "a build with no picture has the colour ...".
