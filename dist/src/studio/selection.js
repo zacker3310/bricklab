@@ -4,7 +4,7 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
-import { keptBox, outOfSight } from '../view.js';
+import { frames, keptBox, outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -26,12 +26,22 @@ export function select(id) {
   hud.dirty = true;
 }
 // In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
-function stepSelection({ list, i, pick }) {
+export function stepSelection({ list, i, pick }) {
   const seen = (id) => !isCutAway(id);
   if (!pick.length) return list[i].ids.filter(seen);
   const shown = shownAt(list, i);
   return pick.filter((id) => shown.has(id) && seen(id));
 }
+// Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
+// there are of each kind.
+const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
+export function frameStep({ list, i, pick }, section = state.view.section) {
+  const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
+    groups = frames(list, i, model.bricks, { pick, section, unseen: new Set([...state.visOff, ...cut]) });
+  world.highlight(groups.map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })));
+  framed = { step: 0, pick: 0, join: 0, ...Object.fromEntries(groups.map((g) => [g.kind, g.boxes.length])) };
+}
+export let framed = null;
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
@@ -39,6 +49,8 @@ export function showSelection() {
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
   // The turntable and the exploded view show the build and nothing about it.
   world.symmetryAt(lookOnly() ? null : state.sym);
+  if (state.steps) frameStep(state.steps);
+  else world.highlight(null);
   if (state.view.turntable || state.view.explode) {
     world.select([]);
     world.gizmo(null);
@@ -51,7 +63,7 @@ export function showSelection() {
     state.selected
       ? [state.selected]
       : state.steps
-        ? stepSelection(state.steps)
+        ? []
         : onMove || state.fix
           ? state.sel
           : state.tool === 'measure'

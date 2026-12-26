@@ -56,6 +56,26 @@ function send(attribute, batch) {
   } else for (const range of batch.ranges) attribute.addUpdateRange(range.start * size, range.count * size);
   attribute.needsUpdate = true;
 }
+// The bars of a frame: how many it has, the numbers that place each, how thick the thinnest is, by how much each next
+// thickness is more, and how many of those there are. The dark one is BAR_EDGE times as thick as the bright one.
+const BARS = 12,
+  MATRIX = 4 * 4,
+  BAR = 0.08,
+  BAR_STEP = 1.5,
+  BAR_STEPS = 2,
+  BAR_EDGE = 1.9;
+// One bar along x with its dark one. Of that only the far side is drawn, so it shows round the bright one and never over
+// it.
+function frameBar() {
+  const bar = (wide, shade) => {
+      const shape = new T.BoxGeometry(1, wide, wide),
+        { count } = shape.attributes.position;
+      return shape.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(count * 3).fill(shade), 3));
+    },
+    dark = bar(BAR_EDGE, 0.012);
+  dark.index.array.reverse();
+  return mergeGeometries([dark, bar(1, 1)]);
+}
 // How many pieces that are not in the build yet are drawn at once.
 const GHOSTS = 64;
 // What mould.js makes the parts with.
@@ -220,6 +240,11 @@ export class Workshop {
     this.outline.frustumCulled = false;
     this.scene.add(this.outline);
     this.selectedIds = [];
+    // What has frames, and what they are drawn with: see highlight().
+    this.framed = [];
+    this.framedKey = null;
+    this.frameMeshes = [];
+    this.barStep = 0;
     this.overrides = new Map();
     this.hiddenSet = new Set();
     this.lowered = new Map();
@@ -1045,6 +1070,74 @@ export class Workshop {
     }
     this.dirty = true;
   }
+  // Frames round any number of lattice boxes, given as [{ boxes, color }], or none with null: twelve bars to a box, a
+  // bright one inside a dark one, so that one of the two stands out from a piece of any colour. What is behind something
+  // shows faintly through it. However many there are, it is two draws. Nothing is made before the first is asked for.
+  highlight(groups) {
+    const key = groups?.length ? JSON.stringify(groups) : null;
+    if (key === this.framedKey) return;
+    this.framedKey = key;
+    this.framed = key ? groups : [];
+    this.layFrames();
+  }
+  // How thick the bars are, in studs: a pixel or two wherever the camera is, but thin beside a plate, or a
+  // step of plates would be all frame. It goes in steps, since a change is every bar's.
+  barWidth() {
+    const tall =
+        2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.controls.target),
+      wanted = Math.log(tall / innerHeight / BAR) / Math.log(BAR_STEP);
+    if (Math.abs(wanted - this.barStep) > 0.6) this.barStep = Math.max(0, Math.min(BAR_STEPS, Math.round(wanted)));
+    return BAR * BAR_STEP ** this.barStep;
+  }
+  layFrames() {
+    for (const mesh of this.frameMeshes) this.letGo(mesh);
+    this.frameMeshes = [];
+    this.dirty = true;
+    const boxes = this.framed.flatMap(({ boxes, color }) => {
+      const { r, g, b } = new T.Color(color);
+      return boxes.map((q) => [q, r, g, b]);
+    });
+    if (!boxes.length) return;
+    this.barDrawn = this.barWidth();
+    const t = this.barDrawn,
+      matrices = new Float32Array(boxes.length * BARS * MATRIX),
+      colors = new Float32Array(boxes.length * BARS * 3);
+    let n = 0;
+    for (const [q, ...rgb] of boxes) {
+      const low = [q.x - 0.05, q.y * UNIT - 0.05, q.z - 0.05],
+        high = [q.x2 + 0.05, q.y2 * UNIT + 0.2, q.z2 + 0.05];
+      for (let axis = 0; axis < 3; axis++)
+        for (let k = 0; k < 4; k++, n++) {
+          const at = n * MATRIX;
+          // The bar's own three axes go to this one and the two after it.
+          for (let j = 0; j < 3; j++) {
+            const i = (axis + j) % 3,
+              far = j === 1 ? k & 1 : k & 2;
+            matrices[at + j * 4 + i] = j ? t : high[i] - low[i] + t;
+            matrices[at + 12 + i] = j ? (far ? high[i] : low[i]) : (low[i] + high[i]) / 2;
+          }
+          matrices[at + 15] = 1;
+          colors.set(rgb, n * 3);
+        }
+    }
+    this.barShape ??= frameBar();
+    this.barLooks ??= [{ opacity: 0.35, depthTest: false, depthWrite: false }, { depthTest: true }].map(
+      (look) => new T.MeshBasicMaterial({ vertexColors: true, transparent: true, ...look }),
+    );
+    // Every change makes them anew: a mesh that has been drawn cannot be given other buffers.
+    this.frameMeshes = this.barLooks.map((look, i) => {
+      const mesh = new T.InstancedMesh(this.barShape, look, 0);
+      mesh.instanceMatrix = new T.InstancedBufferAttribute(matrices, MATRIX);
+      // Kept in a vertex buffer, however few there are: see batch().
+      mesh.instanceMatrix.count = Infinity;
+      mesh.instanceColor = new T.InstancedBufferAttribute(colors, 3);
+      mesh.count = n;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 3 + i;
+      this.scene.add(mesh);
+      return mesh;
+    });
+  }
   // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
   screenOf(b) {
     const { x, y } = this.topOf(this.boxDrawn(b));
@@ -1144,6 +1237,7 @@ export class Workshop {
   // capture the build alone.
   render(withUI = true) {
     const r = this.renderer;
+    if (this.frameMeshes.length && this.barWidth() !== this.barDrawn) this.layFrames();
     this.drawBuild();
     if (withUI && this.ui) {
       r.autoClearColor = false;

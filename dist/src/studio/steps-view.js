@@ -5,7 +5,7 @@ import { placeOf, resolveSteps, shownAt, unheld } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, showSelection } from './selection.js';
+import { carry, frameStep, framed, showSelection, stepSelection } from './selection.js';
 import { applyHidden, isCutAway } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
@@ -220,7 +220,8 @@ export function stepsReport() {
     shown: shownAt(list, i).size,
     // How many pieces stand on the plate for as long as they are built by themselves.
     lowered: world.lowered.size,
-    outlined: world.selectedIds,
+    outlined: stepSelection(state.steps),
+    framed,
     early: early[i]?.length ?? 0,
     note,
     at,
@@ -258,7 +259,7 @@ export function printSteps() {
   st.list.forEach((step, n) => {
     st.i = n;
     applyHidden();
-    world.select(step.ids);
+    frameStep({ ...st, pick: [] }, null);
     const want = wanted(step, st.list, free);
     if (looking !== (want?.key ?? null)) world.look(want ? want.view() : free);
     looking = want?.key ?? null;
