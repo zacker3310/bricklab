@@ -51,3 +51,16 @@ picture afterwards against that of the same document opened anew. No pixel diffe
 
 A real phone or tablet, Safari and Firefox, a card that truly cannot draw the room for metal (the failure was made up), a loss of the
 card with finishes on the plate, the frame time of a build with thousands of clear pieces, and the glTF file in another program.
+
+## After the independent review
+
+Verdict: ship after one fix. Mended, each with a test that failed before (`e2e/as-opened.spec.js`, `e2e/finishes.spec.js`):
+
+- A piece given a finish after X-ray was drawn in the place of another. The document was right.
+- With X-ray on, a solid piece added or removed left a wrong shadow, and printed steps had wrong shadows. Both are in 0.12.42 too.
+
+Corrected: clear pieces are not sorted by depth, so of two clear walls the far one can be drawn over the near one, and the picture of
+a build with clear pieces can depend on the order they were made in. That gets a step of its own.
+
+Speed of 2,000 pieces all clear on WebGL 2, in orbit: 30 to 36 frames a second, and 47 in the reviewer's trial without shadows on clear
+pieces, which is what ships. Half clear or fewer: 60. The target of 60 is not met for a build that is all clear.
