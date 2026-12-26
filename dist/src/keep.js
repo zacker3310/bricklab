@@ -482,6 +482,16 @@ export class Keeper {
     this.#ask();
   }
 
+  // What stood in the way of a save is gone, so what was refused is asked for again, once the rounds under way are over.
+  // That refusal does not count against the library: one that goes on refusing is given up after as many edits as ever.
+  again() {
+    return this.#queue.then(() => {
+      if (this.state !== 'ready' || !this.failures) return;
+      this.failures--;
+      this.autosave();
+    });
+  }
+
   // Saves what is on the plate and answers whether the library has it. After five seconds without an answer it has not.
   async flush() {
     this.autosave();

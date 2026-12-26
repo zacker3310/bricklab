@@ -26,7 +26,7 @@ const makingRoom = (store) => ({
   ...store,
   batch: (ops) =>
     store.batch(ops).catch((err) => {
-      if (isFull(err)) pictures.giveWay().then((room) => room && keeper.autosave());
+      if (isFull(err)) pictures.giveWay().then((room) => room && keeper.again());
       throw err;
     }),
 });

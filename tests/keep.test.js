@@ -4639,3 +4639,63 @@ test('whoever takes pictures hears of a build before it leaves the plate, and no
   await studio.keeper.restoreVersion(version.id);
   assert.deepEqual(left, [], 'a version is a state of the same build');
 });
+
+// --- A save that pictures were in the way of ---
+
+// A library that refuses while `full`, and a studio that is told of it as persist.js does: once a visit something is
+// thrown away meanwhile, and then the save is asked for again.
+async function crowdedOut(shared, makesRoom) {
+  const real = shared.store,
+    disk = { full: false, tried: 0 };
+  let thrown = false;
+  shared.store = {
+    ...real,
+    batch: async (ops) => {
+      if (!disk.full) return real.batch(ops);
+      disk.tried++;
+      if (!thrown) {
+        thrown = true;
+        if (makesRoom) disk.full = false;
+        studio.keeper.again();
+      }
+      throw FULL_DISK;
+    },
+  };
+  const studio = await visit(shared);
+  edit(studio);
+  await studio.keeper.flush();
+  disk.full = true;
+  return { studio, disk };
+}
+const settled = async () => {
+  for (let i = 0; i < 50; i++) await new Promise(setImmediate);
+};
+
+test('saving: once there is room the refused save is taken without another edit, and nothing counts as a failure', async () => {
+  const shared = browser(),
+    { studio } = await crowdedOut(shared, true);
+  edit(studio);
+  studio.keeper.autosave();
+  await settled();
+  assert.deepEqual((await projects(shared))[0].doc, studio.doc());
+  assert.deepEqual([studio.keeper.state, studio.keeper.failures], ['ready', 0]);
+  assert.deepEqual(studio.said, []);
+});
+
+test('saving: a library that goes on refusing is given up after as many edits as without pictures, and that is said once', async () => {
+  const { studio, disk } = await crowdedOut(browser(), false),
+    seen = [];
+  for (let i = 0; i < 4; i++) {
+    edit(studio);
+    studio.keeper.autosave();
+    await settled();
+    seen.push([studio.keeper.failures, studio.keeper.state, studio.said.length]);
+  }
+  assert.deepEqual(seen, [
+    [1, 'ready', 0],
+    [2, 'ready', 0],
+    [3, 'unavailable', 1],
+    [3, 'unavailable', 1],
+  ]);
+  assert.ok(disk.tried >= 4, 'the first save was tried twice');
+});
