@@ -116,33 +116,21 @@ const SHELL = [
   'vendor/RoundedBoxGeometry.js',
   'vendor/THREE-LICENSE.txt',
   'vendor/three.core.js',
-  'vendor/three.webgpu.js',
+  'vendor/three.webgpu.js'
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
-  );
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 // Older versions' copies go once this one is in charge.
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((key) => key.startsWith('bricklab-') && key !== CACHE).map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key.startsWith('bricklab-') && key !== CACHE).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith(fromNetwork(event));
@@ -154,15 +142,14 @@ async function fromNetwork(event) {
     const response = await fetch(request);
     if (response.ok && response.type === 'basic') {
       const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+      event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)));
     }
     return response;
   } catch (err) {
     // Query strings such as ?renderer=webgl pick options, not files, so they don't change which copy answers.
     const cache = await caches.open(CACHE);
-    const copy =
-      (await cache.match(request, { ignoreSearch: true })) ??
-      (request.mode === 'navigate' ? await cache.match('./') : undefined);
+    const copy = await cache.match(request, {ignoreSearch: true})
+      ?? (request.mode === 'navigate' ? await cache.match('./') : undefined);
     if (copy) return copy;
     throw err;
   }
