@@ -74,13 +74,34 @@ const [RADIUS, SIDE] = [6, 5];
 export const OUT = 4;
 const HALF = STUD / 2,
   BOXES = new WeakMap();
-// The boxes a shape is made of, from its corner: { x, z, x2, z2, y, y2 } in twentieths, and `stud` where it is one.
+// The boxes a shape is made of, from its corner: { x, z, x2, z2, y, y2 } in twentieths, and `stud` where it
+// is one, or a rail, and not the body of the part.
 export function boxesOf(s) {
   if (!BOXES.has(s)) BOXES.set(s, made(s));
   return BOXES.get(s);
 }
+// The plastic: half cells side by side whose columns are alike are taken together, as wide as they go and then as deep.
+function body({ w, d, vol, runs }) {
+  const out = [],
+    [W, D] = [2 * w, 2 * d],
+    done = new Set(),
+    like = (i, mask) => vol[i] === mask && !done.has(i);
+  for (let Z = 0; Z < D; Z++)
+    for (let X = 0; X < W; X++) {
+      const mask = vol[Z * W + X];
+      if (!mask || done.has(Z * W + X)) continue;
+      let [X2, Z2] = [X + 1, Z + 1];
+      while (X2 < W && like(Z * W + X2, mask)) X2++;
+      const alike = (z) => Array.from({ length: X2 - X }, (_, i) => z * W + X + i).every((i) => like(i, mask));
+      while (Z2 < D && alike(Z2)) Z2++;
+      for (let z = Z; z < Z2; z++) for (let x = X; x < X2; x++) done.add(z * W + x);
+      for (const [y, y2] of runs[Z * W + X])
+        out.push({ x: X * HALF, z: Z * HALF, x2: X2 * HALF, z2: Z2 * HALF, y: y * PLATE, y2: y2 * PLATE });
+    }
+  return out;
+}
 function made(s) {
-  const out = [{ x: 0, z: 0, x2: STUD * s.w, z2: STUD * s.d, y: 0, y2: PLATE * s.h }],
+  const out = body(s),
     round = (x, z, y) => ({
       x: x - RADIUS,
       z: z - RADIUS,
@@ -91,6 +112,12 @@ function made(s) {
       stud: true,
     });
   for (const [X, Z, y] of s.studs) out.push(round(X * HALF, Z * HALF, y * PLATE));
+  // A rail counts as a block over the whole cell, which is more than it is.
+  for (const [X, Z, y] of s.rails)
+    out.push({
+      ...{ x: (X - 1) * HALF, z: (Z - 1) * HALF, x2: (X + 1) * HALF, z2: (Z + 1) * HALF },
+      ...{ y: y * PLATE, y2: (y + 1) * PLATE, stud: true },
+    });
   for (const face of s.sideStuds) {
     const along = face[0] === 'x' ? s.d : s.w,
       wall = face[1] === '-' ? -OUT : STUD * (face[0] === 'x' ? s.w : s.d),

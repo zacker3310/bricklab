@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
+import { HINGES, boxesOf } from '../dist/src/joints.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
 import { answer, createChecker } from '../dist/src/checker.js';
@@ -649,4 +650,102 @@ test('a dry run and the edit agree, and what a caller does in a transaction of i
 test('no floating point is asked for by the module of the joints either', () => {
   const text = readFileSync(new URL('../dist/src/joints.js', import.meta.url), 'utf8');
   assert.ok(!/Math\.(sin|cos|tan|sqrt|hypot|PI|atan2)|radians/.test(text));
+});
+
+// ---- Shapes that are no box, turned
+
+test('the boxes a turned piece is made of are its plastic, half cell by half cell, for every part and quarter turn', () => {
+  for (const { id } of [...PARTS, ...HINGES])
+    for (let r = 0; r < 4; r++) {
+      const s = model.shapeOf({ part: id, r }),
+        body = boxesOf(s).filter((o) => !o.stud);
+      for (let Z = 0; Z < 2 * s.d; Z++)
+        for (let X = 0; X < 2 * s.w; X++)
+          for (let y = 0; y < s.h; y++) {
+            const [x, z, h] = [10 * X, 10 * Z, 8 * y],
+              times = body.filter(
+                (o) => o.x < x + 10 && x < o.x2 && o.z < z + 10 && z < o.z2 && o.y < h + 8 && h < o.y2,
+              );
+            assert.equal(times.length, (s.vol[Z * 2 * s.w + X] >> y) & 1, `${id} ${r}: ${X}, ${Z}, ${y}`);
+            for (const o of times)
+              assert.ok(o.x <= x && o.x2 >= x + 10 && o.z <= z && o.z2 >= z + 10 && o.y <= h && o.y2 >= h + 8);
+          }
+      assert.equal(
+        boxesOf(s).length - body.length,
+        s.studs.length + s.rails.length + s.sideStuds.reduce((n, f) => n + (f[0] === 'x' ? s.d : s.w), 0),
+      );
+      if (s.full) assert.equal(body.length, 1, 'a box stays one');
+    }
+});
+test('a turned arm goes through a door frame, a window and an arch, and is stopped by what is in them', () => {
+  const at90 = (...more) => turn(open([...GATE, ...more]), 900);
+  assert.equal(at90(at('door', 'df46', 0, 0, -3)), null);
+  assert.equal(at90(at('door', 'df46', 1, 0, -3)), 'Blocked by Door frame 1 × 4 × 6.', 'the post of the frame');
+  assert.equal(at90(at('door', 'df46', 0, 3, -3)), 'Blocked by Door frame 1 × 4 × 6.', 'its sill');
+  assert.equal(at90(at('door', 'df46', 0, 2, -3)), 'Blocked by Door frame 1 × 4 × 6.', 'and the rail on that');
+  assert.equal(at90(at('door', 'df46', 0, 1, -3)), null);
+  assert.equal(at90(at('window', 'wf43', 0, 0, -3)), null);
+  assert.equal(at90(at('window', 'wf43', 0, 0, -3), at('pane', 'wp43', 0, 1, -3)), 'Blocked by Window pane 1 × 4 × 3.');
+  // Under the crown of the arch there is room for the arm and its studs, and half a stud to the side only for the arm.
+  assert.equal(at90(at('arch', 'a162', -2, 3, -3, 0, { dx: 10 })), null);
+  assert.equal(at90(at('arch', 'a162', -1, 3, -3)), 'Blocked by Arch 1 × 6 × 2.');
+  assert.equal(at90(at('brick', 'b16', -2, 3, -3, 0, { dx: 10 })), 'Blocked by Brick 1 × 6.');
+});
+test('a door frame lets the arm through a span of angles, and an arm lies free of an arch it goes over', () => {
+  const m = open([...GATE, at('door', 'df46', 0, 0, -3)]),
+    free = [];
+  for (let a = 600; a <= 1200; a++) if (!m.check({ joints: [{ a: 'post', b: 'arm', angle: a }] })) free.push(a);
+  assert.ok(free.includes(900) && free.length > 50 && free.length < 600);
+  assert.equal(free.at(-1) - free[0] + 1, free.length, 'one span');
+  assert.equal(
+    turn(open([...GATE, at('arch', 'a14', 1, 0, -4, 1)]), 900),
+    'Blocked by Arch 1 × 4.',
+    'its studs reach the arm',
+  );
+  const high = GATE.map((b) => (b.y ? { ...b, y: 4 } : b));
+  assert.equal(turn(open([...high, at('arch', 'a14', 1, 0, -4, 1)]), 900), null);
+});
+test('an arch, a frame and a bracket on the turning side turn as what they are', () => {
+  const side = { assembly: 'leaf' },
+    turning = (piece, ...more) =>
+      turn(open([BASE, POST, { ...ARM, ...side }, { ...piece, ...side }, ...more], LEAF), 900);
+  // The arch comes round to stand from z -8 to -4, over a brick in the middle of its opening.
+  const arch = at('arch', 'a142', 5, 3, 0);
+  assert.equal(turning(arch, at('under', 'b11', 1, 3, -7, 0, { dz: 10 })), null);
+  assert.equal(turning(arch, at('under', 'b11', 1, 3, -7)), 'Blocked by Brick 1 × 1.');
+  assert.equal(turning(at('door', 'df46', 5, 3, 0), at('under', 'b11', 1, 5, -7)), null);
+  assert.equal(turning(at('door', 'df46', 5, 3, 0), at('under', 'b11', 1, 3, -7)), 'Blocked by Brick 1 × 1.');
+});
+test('beside a bracket there is room for a turned arm where the bracket has none of its plastic', () => {
+  const s = model.shapeOf({ part: 'ku12', r: 0 }),
+    // The arm at 90 degrees fills x 1 to 2. The bracket stands across its end, wall away from it or towards it.
+    end = (y, r) => turn(open([...GATE, at('bracket', 'ku12', 1, y, -5, r)]), 900),
+    solid = (y, r) => {
+      const t = model.shapeOf({ part: 'ku12', r });
+      // Its half cells in the last stud of the arm, plates 3 to 7 of the world with the studs of the arm.
+      return [0, 1].some((X) => [2, 3].some((Z) => (t.vol[Z * 2 * t.w + X] << y) & 0b111000));
+    };
+  assert.ok(!s.full);
+  let free = 0;
+  for (let r = 0; r < 4; r++)
+    for (let y = 0; y < 8; y++) {
+      const said = end(y, r);
+      if (solid(y, r)) assert.equal(said, 'Blocked by Bracket 1 × 2, up.', `${y} ${r}`);
+      else if (said === null) free++;
+    }
+  assert.ok(free > 4);
+});
+test('no fall is let through a frame that has been turned into the way', () => {
+  // The fall is asked of the whole way down, so what would stop inside an opening is not let in from above.
+  const m = open(
+    [
+      BASE,
+      POST,
+      { ...ARM, assembly: 'leaf' },
+      at('door', 'df46', 5, 3, 0, 0, { assembly: 'leaf' }),
+      at('s', 'b11', 1, 22, -7),
+    ],
+    { ...LEAF, angle: 900 },
+  );
+  refused(m, () => m.setGravity(true), HINGE.gravity);
 });
