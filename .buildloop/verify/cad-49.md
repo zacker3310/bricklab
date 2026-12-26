@@ -56,3 +56,9 @@ The new one on the table opened in 14 ms on the phone, so the 409 ms are the stu
 - Saving a version of it and going back to one; `e2e/versions.spec.js` does that with other builds.
 - The pages on paper. The LDraw file in another program.
 - No second reader saw the change: it is a build file, its generator and tests, and no code of the studio but one number.
+
+## After the join
+
+- "the Concorde opens whole on an upright phone, ..." failed once on GitHub's Linux and in 4 of 16 runs here under load. It
+  tapped Home before the studio had moved its buttons for the smaller window. The test now waits for that: 60 of 60 pass.
+- The other 104 tests of that run (`visual`, `phone-visual`, `phone-tools`, `phone-view`) passed on Linux, and its two new pictures were looked at.

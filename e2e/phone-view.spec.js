@@ -172,7 +172,9 @@ test('the Concorde opens whole on an upright phone, clear of the bars, and as ev
     return;
   }
   await clearOfTheBars(studio, 'opened');
-  await studio.page.setViewportSize({ width: 320, height: 568 });
+  const small = { width: 320, height: 568 };
+  await studio.page.setViewportSize(small);
+  await studio.until((d) => !offScreen(d.zones, small).length, 'the buttons to move to their places on the small one');
   await studio.tap('home');
   await clearOfTheBars(studio, 'on a small phone');
   await studio.tap('topview');
