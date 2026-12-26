@@ -25,6 +25,7 @@ export function openWheel(id, flick = null) {
 export function closeWheel() {
   if (!state.wheel) return;
   state.wheel = null;
+  state.palette = null;
   select(null);
 }
 // Keeps the wheel on its piece as the camera moves, and closes it if the piece is gone (deleted, undone).

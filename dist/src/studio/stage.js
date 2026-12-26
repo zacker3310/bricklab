@@ -91,6 +91,8 @@ export function makeState() {
     // The starred pieces, and the pieces of the open tab where that is Recent or Starred: see catalog-actions.js.
     starred: [],
     shelved: [],
+    // The page with all the colours while it is open: `wheel` where it is about the piece on the paint ring, and its page.
+    palette: null,
     rotation: 0,
     tool: 'build',
     selected: null,

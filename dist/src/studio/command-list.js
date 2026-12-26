@@ -52,6 +52,7 @@ export function defineCommands() {
     ['pieces', 'Search pieces…', '/', 'find catalog brick'],
     ['catalog:recent', 'Recent pieces', '', 'last used placed'],
     ['catalog:starred', 'Starred pieces', '', 'favourites'],
+    ['colours', 'All colours…', '', 'color palette swatch paint'],
     ['star', `${state.starred.includes(state.part) ? 'Unstar' : 'Star'} this piece`, '', 'favourite'],
     ['aim:next', 'Next spot for the piece in hand', 'Tab', 'cycle alternative'],
     ['design', 'Parameters and patterns', '', 'design parametric linked feature history timeline'],

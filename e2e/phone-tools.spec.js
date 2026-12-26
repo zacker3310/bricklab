@@ -1,6 +1,6 @@
 // What a finger does with the tools on a phone: the piece wheel, the Move tool, Steps, Undo and Redo, and the camera.
 // Like phone.spec.js, every test here runs in both phone projects, upright and on its side.
-import { shape, project, UNIT, COLOR, SLOTS, GLIDE } from './support/studio.js';
+import { shape, project, UNIT, COLOR, RING, SLOTS, GLIDE } from './support/studio.js';
 // The `studio` of the files tests also records the words the studio writes, which diagnostics does not report.
 import { test, expect, says, labelOn } from './support/files.js';
 import {
@@ -206,7 +206,7 @@ test.describe('piece wheel', () => {
     await holdWorld(studio, 2, 3, 1);
     await studio.tapSlot('paint');
     const ring = await viewWhen(studio, (d) => d.wheel?.ring && withPrefix(d, 'wheelcolor:').length > 0, 'the ring');
-    expect(withPrefix(ring, 'wheelcolor:')).toEqual(Object.values(COLOR).map((color) => `wheelcolor:${color}`));
+    expect(withPrefix(ring, 'wheelcolor:')).toEqual(RING);
     expect(ring.project.bricks).toEqual(TRIO.bricks);
 
     await studio.tap(`wheelcolor:${COLOR.leaf}`);

@@ -246,6 +246,90 @@ export function sheetLayout({ w, h, safe, land, tabs, pieces, colours, nameWidth
   };
 }
 
+// How many places there are for colours beside the pieces, the last of them for the page with all the colours: two rows of
+// six where there is room, and one where that would shrink the desktop panel or put the twelve pieces of a full tab onto
+// pages. On a phone on its side they are one row of as many as fit. It does not depend on the tab that is open, so no
+// colour moves from tab to tab.
+export function colourSlots({ kind, h, tabs, ...rest }) {
+  if (kind === 'desktop') return h - 200 < 640 + 34 * (Math.ceil(tabs / 4) - 2) ? 6 : 12;
+  const layout = (colours) =>
+    sheetLayout({ ...rest, h, tabs, pieces: 12, colours, land: kind === 'landscape', nameWidth: rest.nameWidth });
+  if (kind === 'portrait') return layout(12).pages === 1 ? 12 : 6;
+  for (let n = 12; n > 3; n--) {
+    const { colours } = layout(n);
+    if (colours.every((c) => c.y === colours[0].y && c.page === undefined)) return n;
+  }
+  return 6;
+}
+
+// The page with all the colours. On a phone it is a sheet where the catalog's stands, with everything a finger wide. On
+// the desktop it is a panel beside the catalog. From the top: the title with the way back, the colours in rows, each with
+// its name under it, and `finishes` buttons in a row.
+//
+// There are as many colours to a row as fit with their names, fewer where that makes the last row full. Where the screen
+// is too low for the names they go, and where it is too low for the colours as well, they go onto pages.
+const NAMED = 52;
+export function paletteLayout({ kind, w, h, safe, colours, finishes = 0 }) {
+  const desk = kind === 'desktop',
+    land = kind === 'landscape',
+    wide = desk ? 348 : Math.min(600, land ? w - safe.l - safe.r - 102 : w),
+    x = desk ? 268 : land ? safe.l + 88 : (w - wide) / 2,
+    left = Math.ceil(Math.max(x, safe.l)) + 12,
+    inner = Math.floor(Math.min(x + wide, w - safe.r)) - 12 - left,
+    button = desk ? 34 : TARGET,
+    dot = desk ? 32 : TARGET,
+    gap = 8,
+    // Everything but the colours: the title, the finishes, and the space round them.
+    around = gap + button + gap + (finishes ? button + gap : 0) + (desk ? 4 : 0),
+    room = (desk ? h - 134 : h - safe.t - safe.b - (land ? 0 : 62)) - around,
+    ways = (least, high) =>
+      Array.from({ length: Math.min(12, abreast(inner, least, 0)) }, (_, i) => i + 1)
+        .filter((n) => Math.ceil(colours / n) * high <= room)
+        .sort((a, b) => (colours % a ? 1 : 0) - (colours % b ? 1 : 0) || b - a),
+    named = dot + 18,
+    bare = dot + (desk ? 6 : 4),
+    across = desk ? 6 : (ways(NAMED, named)[0] ?? ways(bare, bare)[0]),
+    withNames = desk || ways(NAMED, named).length > 0,
+    pitch = withNames ? named : bare,
+    rows = across ? Math.ceil(colours / across) : Infinity,
+    whole = rows * pitch <= room,
+    n = across ?? abreast(inner, bare, 0),
+    // On pages a row of buttons that turn them stands under the colours.
+    onPage = whole ? rows : Math.max(1, Math.floor((room - button - gap) / pitch)),
+    end = around + onPage * pitch + (whole ? 0 : button + gap),
+    top = desk ? 90 : land ? safe.t : h - safe.b - end,
+    body = top + gap + button + gap,
+    step = inner / n,
+    turnTop = body + onPage * pitch,
+    turn = (at) => (whole ? null : { x: at, y: turnTop, w: 70, h: button }),
+    foot = turnTop + (whole ? 0 : button + gap),
+    each = (inner + gap) / (finishes || 1);
+  return {
+    panel: { x, y: desk ? top : land ? 0 : top, w: wide, h: desk ? end : h - (land ? 0 : top) },
+    back: { x: left + inner - 84, y: top + gap, w: 84, h: button },
+    title: { x: left, y: top + gap, w: inner - 92, h: button },
+    named: withNames,
+    dot,
+    colours: grid(
+      colours,
+      n,
+      {
+        x: left + (withNames ? 0 : (step - dot) / 2),
+        y: body,
+        w: withNames ? step : dot,
+        h: pitch - 4,
+        dx: step,
+        dy: pitch,
+      },
+      whole ? 0 : n * onPage,
+    ),
+    finishes: grid(finishes, finishes, { x: left, y: foot, w: each - gap, h: button, dx: each, dy: 0 }),
+    pages: whole ? 1 : Math.ceil(colours / (n * onPage)),
+    prev: turn(left),
+    next: turn(left + inner - 70),
+  };
+}
+
 // The page a piece is on, by its place in the tab. A piece that is not in the tab has none, and gets the first.
 export const pageOf = (layout, index) => layout.pieces[index]?.page ?? 0;
 
@@ -288,6 +372,7 @@ export function searchParts(query = '', parts = PARTS) {
 
 // The shelf: the pieces a builder has starred, and the pieces and colours used last. It is a preference of this device,
 // kept under KEY as { version, starred, recent, recentColours }, lists of ids and colours, and never part of a project.
+// Beside them `slots` says which colours stand where in the catalog, by how many places there are.
 //
 // The text there can be from a studio newer than this one, or from no studio at all. An id this one does not know keeps
 // its place in its list and is never shown, a field it does not know goes back as it came, and a text that is no shelf is
@@ -343,6 +428,17 @@ function putFirst(entries, id, known, newer) {
   return [id, ...rest];
 }
 
+// Gives every colour used lately a place. One that has none takes that of the colour used longest ago, or of the last that
+// was never used, and the others stay where they are. `recent` has the newest first.
+function settle(places, recent) {
+  const slots = [...places],
+    age = (colour) => (recent.includes(colour) ? recent.indexOf(colour) : recent.length);
+  for (const colour of recent.slice(0, slots.length).reverse())
+    if (!slots.includes(colour)) slots[oldest(slots, age)] = colour;
+  return slots;
+}
+const oldest = (slots, age) => slots.reduce((at, colour, i) => (age(colour) >= age(slots[at]) ? i : at), 0);
+
 // `storage` is anything with the getItem and setItem of localStorage, `parts` the ids and `colours` the colours that this
 // studio knows. A store that cannot be read or written is no error: the shelf then works for as long as it lives. Where a
 // page may not store anything the very word localStorage throws, so a page gives it two functions around that word.
@@ -354,10 +450,15 @@ export class Shelf {
   #lists = { starred: [], recent: [], recentColours: [] };
   // The changes the store has not taken, in order: for each list and id the last one, { list, id, make, turn }.
   #waiting = new Map();
+  // The colours in their table's order, and the places of them that the store has not taken, by how many there are. A
+  // number is there from when it was first asked about.
+  #table;
+  #slots = new Map();
 
   constructor(storage, parts, colours) {
     const pieces = new Set(parts);
     this.#storage = storage;
+    this.#table = colours;
     this.#known = { starred: pieces, recent: pieces, recentColours: new Set(colours) };
   }
 
@@ -370,6 +471,24 @@ export class Shelf {
   }
   recentColours() {
     return this.#shown('recentColours');
+  }
+
+  // The colours for `n` places in the catalog, the last of which is not for a colour. `hand` is the colour in hand, which
+  // stands in the place it will get once it is used.
+  slots(n, hand) {
+    const recent = this.recentColours();
+    if (!this.#slots.has(n)) this.#slots.set(n, null);
+    const slots = settle(this.#places(n), recent);
+    return this.#known.recentColours.has(hand) ? settle(slots, [hand, ...takeOut(recent, hand)]) : slots;
+  }
+  #places(n) {
+    const kept = this.#held.slots?.[n],
+      sound =
+        Array.isArray(kept) &&
+        kept.length === n - 1 &&
+        new Set(kept).size === n - 1 &&
+        kept.every((colour) => this.#known.recentColours.has(colour));
+    return this.#slots.get(n) ?? (sound ? kept : this.#table.slice(0, n - 1));
   }
 
   star(id) {
@@ -444,7 +563,12 @@ export class Shelf {
     return (Array.isArray(turns) && turns.find((entry) => entry?.[0] === id)?.[1]) || 0;
   }
   #change(changes) {
-    if (this.#read(changes)) this.#write();
+    const writable = this.#read(changes);
+    if (changes.some(([list]) => list === 'recentColours')) {
+      const recent = [...new Set(this.#lists.recentColours)].filter((colour) => this.#known.recentColours.has(colour));
+      for (const n of this.#slots.keys()) this.#slots.set(n, settle(this.#places(n), recent));
+    }
+    if (writable) this.#write();
   }
   #write() {
     const held = { version: VERSION, ...this.#held },
@@ -458,6 +582,10 @@ export class Shelf {
           const others = Array.isArray(held.turns) ? held.turns.filter((entry) => entry?.[0] !== id) : [];
           held.turns = [...others, [id, this.#turn(id) + 1]];
         }
+    const slots = [...this.#slots].filter(([, places]) => places),
+      kept = held.slots && typeof held.slots === 'object' && !Array.isArray(held.slots);
+    const taking = slots.length && (kept || held.slots === undefined || !(held.version > VERSION));
+    if (taking) held.slots = { ...(kept && held.slots), ...Object.fromEntries(slots) };
     try {
       const text = JSON.stringify(held);
       if (text.length > LONGEST) return;
@@ -467,6 +595,7 @@ export class Shelf {
       return;
     }
     this.#held = held;
+    if (taking) for (const [n] of slots) this.#slots.set(n, null);
     for (const [name] of taken) this.#waiting.delete(name);
   }
   // Some stores refuse without a word. One that took a text and then cannot be read has it all the same.

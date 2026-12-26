@@ -206,13 +206,13 @@ for (const [group, pieces] of Object.entries(CATALOG)) {
   });
 }
 
-test('each of the twelve colours is the colour of the next piece placed', async ({ studio }) => {
-  // Twelve picks and twelve placements.
+test('each of the colours beside the pieces is the colour of the next piece placed', async ({ studio }) => {
+  // Eleven picks and as many placements. The page behind the twelfth place has all the colours: colours.spec.js.
   test.slow();
   await studio.open();
   const { zones } = await studio.diag();
   const swatches = zones.filter((zone) => zone.id.startsWith('color:')).map((zone) => zone.id.slice('color:'.length));
-  expect(swatches).toEqual(Object.values(COLOR));
+  expect(swatches).toEqual(Object.values(COLOR).slice(0, 11));
   for (const [index, colour] of swatches.entries()) {
     const [x, z] = SPOTS[index];
     await studio.click(`color:${colour}`);

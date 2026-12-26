@@ -199,7 +199,7 @@ for (const groups of [10, 12, 13])
     });
   });
 
-test('all pieces, colours and tabs of a catalog on pages are found by turning them', () => {
+test('all pieces, tabs and places for colours of a catalog on pages are found by turning them', () => {
   grown({ groups: 13, pieces: 30 }, () =>
     grownColours(26, () => {
       for (const [w, h, more] of [
@@ -220,7 +220,7 @@ test('all pieces, colours and tabs of a catalog on pages are found by turning th
           for (const id of [
             ...GROUPS.map((g) => `category:${g}`),
             ...PARTS.filter((p) => p.group === category).map((p) => `part:${p.id}`),
-            ...COLORS.map(([, hex]) => `color:${hex}`),
+            'colours',
           ])
             assert.ok(seen.has(id), `${w} by ${h}, ${category}: ${id} is on no page`);
         }
@@ -230,9 +230,9 @@ test('all pieces, colours and tabs of a catalog on pages are found by turning th
 
 test('the catalog opens on the page of the piece in hand, and on the first where that is in another tab', () => {
   const page = (part, more) => drawn(1024, 600, { part, ...more }).catalogPage;
-  assert.deepEqual(page('b26'), { page: 3, pages: 4 });
-  assert.deepEqual(page('b11'), { page: 0, pages: 4 });
-  assert.deepEqual(page('p66'), { page: 0, pages: 4 });
+  assert.deepEqual(page('b26'), { page: 1, pages: 2 });
+  assert.deepEqual(page('b11'), { page: 0, pages: 2 });
+  assert.deepEqual(page('p66'), { page: 0, pages: 2 });
   // A page that a taller window does not have any more is the last one it has.
   assert.deepEqual(drawn(1024, 900, { leaf: 1 }).catalogPage, { page: 0, pages: 1 });
 });
