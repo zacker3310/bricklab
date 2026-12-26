@@ -51,8 +51,6 @@ test('the help says that nobody builds sideways yet, on every screen', async ({ 
   await menu(studio, 'help');
   for (const screen of [null, ...SCREENS, ...shortScreens(studio)]) {
     if (screen) await turnTo(studio, screen);
-    expect((await textShown(studio)).join(' ')).toContain(
-      'Building sideways on their side studs is not in the studio yet',
-    );
+    expect((await textShown(studio)).join(' ')).toContain('Building sideways is not in the studio yet');
   }
 });
