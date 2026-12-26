@@ -51,46 +51,4 @@ export const ROWS = [
   // Frames: a post at each end, a sill or a threshold one plate high and a lintel. The two that take a pane or a leaf have
   // posts half a stud thick, given by the half cell. A pane or a leaf has the box of its frame, so it goes in where the
   // frame stands. It claims what the frame leaves free, between the posts, and its groove holds it on the rail.
-  {
-    id: 'wf22',
-    name: '1 × 2 × 2, window',
-    full: 'Window frame 1 × 2 × 2',
-    group: 'Walls',
-    w: 2,
-    d: 1,
-    h: 6,
-    since: 7,
-    frame: 'window',
-  },
-  {
-    id: 'df46',
-    name: '1 × 4 × 6, door',
-    full: 'Door frame 1 × 4 × 6',
-    group: 'Walls',
-    w: 4,
-    d: 1,
-    h: 18,
-    since: 7,
-    frame: 'door',
-    vol: [
-      262143, 131073, 131073, 131073, 131073, 131073, 131073, 262143, 262143, 131073, 131073, 131073, 131073, 131073,
-      131073, 262143,
-    ],
-    top: [0, 1, 1, 0],
-    rail: [0, 1, 1, 0],
-  },
-  {
-    id: 'dl46',
-    name: '1 × 4 × 6, leaf',
-    full: 'Door leaf 1 × 4 × 6',
-    group: 'Walls',
-    w: 4,
-    d: 1,
-    h: 16,
-    since: 7,
-    sheet: true,
-    vol: [0, 65535, 65535, 65535, 65535, 65535, 65535, 0, 0, 65535, 65535, 65535, 65535, 65535, 65535, 0],
-    top: [0, 0, 0, 0],
-    bot: [0, 3, 3, 0],
-  },
 ];

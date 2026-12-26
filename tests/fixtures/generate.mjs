@@ -511,6 +511,23 @@ function windows() {
   return saved(m);
 }
 
+// A door with its leaf between two walls with small windows, a second door across them, and a window that stands by itself.
+function doors() {
+  const m = workshop('Way in');
+  put(m, 'frame-01', 'df46', -4, 0, -1, 0, colour.snow);
+  put(m, 'leaf-01', 'dl46', -4, 1, -1, 0, colour.coral);
+  put(m, 'wall-01', 'b12', 0, 0, -1, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 0, 3, -1, 0, colour.stone);
+  put(m, 'window-01', 'wf22', 0, 6, -1, 0, colour.azure);
+  put(m, 'wall-03', 'b12', 0, 12, -1, 0, colour.stone);
+  put(m, 'wall-04', 'b12', 0, 15, -1, 0, colour.stone);
+  put(m, 'roof-01', 'b16', -4, 18, -1, 0, colour.sunflower);
+  put(m, 'frame-02', 'df46', 4, 0, -2, 1, colour.leaf);
+  put(m, 'leaf-02', 'dl46', 4, 1, -2, 1, colour.cocoa);
+  put(m, 'window-02', 'wf22', -3, 0, 3, 3, colour.lilac);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -539,6 +556,7 @@ const files = {
   'turret-v6.bricklab': opens(turret()),
   'linked-halves-v6.bricklab': opens(roundTable()),
   'windows-v7.bricklab': opens(windows()),
+  'doors-v7.bricklab': opens(doors()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },

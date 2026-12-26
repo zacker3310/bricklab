@@ -227,7 +227,7 @@ test('open studs and pins, rails and grooves are connectors of their own kind, a
     ...PARTS.map((p) => p.id),
     ...['j12', 'j22', 'wf43', 'wp43', 'b12', 'b14'].flatMap((id) => [id, id, id, id]),
   ];
-  for (let build = 0; build < 300; build++) {
+  for (let build = 0; build < 600; build++) {
     const m = new Model({ gravity: false });
     if (build % 3 === 0) m.addMany([at('wf43', 0, 0), at('wp43', 0, 1)]);
     for (let i = 0; i < 24; i++)

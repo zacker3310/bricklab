@@ -56,6 +56,7 @@ export const LATER = [
   },
   { file: 'panels-v3.bricklab', version: 3, name: 'Low walls', pieces: 10, parts: ['pn12', 'pn14', 'pn122'] },
   { file: 'windows-v7.bricklab', version: 7, name: 'Behind glass', pieces: 13, parts: ['wf43', 'wp43'] },
+  { file: 'doors-v7.bricklab', version: 7, name: 'Way in', pieces: 11, parts: ['wf22', 'df46', 'dl46'] },
 ];
 
 // Files of builds that stand on another plate than the one of 32 studs, or on the bare table, which came with version 4.

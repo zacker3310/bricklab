@@ -246,7 +246,7 @@ test('random builds of every part: the studs and sockets that meet are the edges
   const rng = dice(2700),
     jumper = [at('j22', 0, 0, 0, 0, 'jumper'), at('b22', 0, 1, 0, 0, 'on it')],
     count = { stud: 0, tube: 0, pin: 0, side: 0, rest: 0 };
-  for (let build = 0; build < 150; build++) {
+  for (let build = 0; build < 450; build++) {
     const bricks = settle(scatter(rng, 24, build % 5 ? [] : jumper)).bricks,
       g = connect.graph(bricks),
       world = bricks.map((b) => connect.worldConnectors(b));

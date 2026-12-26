@@ -41,8 +41,11 @@ const UNMAPPED = [
   'l12s',
   'l14s',
   'l22g',
+  'wf22',
   'wf43',
   'wp43',
+  'df46',
+  'dl46',
 ];
 // Each part with its library file, then the names that file had before and its second numbers.
 const FILES = [

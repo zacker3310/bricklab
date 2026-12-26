@@ -973,7 +973,28 @@ test('a piece is found by its size, both ways round and however it is typed', ()
 test('a piece is found by the whole of a size with a height in it, typed as one word', () => {
   for (const size of ['1x4x2', '1×4×2', '1X4X2']) assert.deepEqual(found(size), ['a142'], size);
   assert.deepEqual(found('arch 1x6x2'), ['a162']);
-  assert.deepEqual(found('1x2x2'), ['pn122']);
+  assert.deepEqual(found('1x2x2'), ['pn122', 'wf22']);
+  assert.deepEqual(found('panel 1x2x2'), ['pn122']);
+  assert.deepEqual(found('1x4x3'), ['wf43', 'wp43']);
+  assert.deepEqual(found('1x4x6'), ['df46', 'dl46']);
+});
+test('windows and doors are found by what people call them, and glass by the pane', () => {
+  for (const [words, ids] of [
+    ['window', ['wf22', 'wf43', 'wp43']],
+    ['windows', ['wf22', 'wf43', 'wp43']],
+    ['window frame', ['wf22', 'wf43']],
+    ['glass', ['wp43']],
+    // The word is also the start of another one.
+    ['pane', ['pn12', 'pn14', 'pn122', 'wp43']],
+    ['window pane', ['wp43']],
+    ['door', ['df46', 'dl46']],
+    ['doors', ['df46', 'dl46']],
+    ['door frame', ['df46']],
+    ['leaf', ['dl46']],
+    ['frame', ['wf22', 'wf43', 'df46']],
+    ['walls', those((p) => p.group === 'Walls')],
+  ])
+    assert.deepEqual(found(words), ids, words);
 });
 
 test('a slope that hangs over is found by what people call it, and more than one of a kind by their plural', () => {

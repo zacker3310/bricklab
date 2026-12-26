@@ -59,6 +59,8 @@ const DIGITS = /toString\(16\)|parseInt\([^;]*, 16\)|>>>? ?(16|32)|clz32/,
 const SPELLED = {
   // The sizes themselves, and the squares the table is laid out in.
   'model.js': ['export const PLATES = [16, 32, 48, 64, 0],', 'DEFAULT_PLATE = 32,', 'CEILING = 96;', 'SQUARE = 16,'],
+  // How high the leaf of a door is.
+  'parts.js': ['h: 16,'],
   // A colour code, the formula of a colour, and how deep a file may be nested.
   'ldraw.js': [
     "[32, '#000000'],",

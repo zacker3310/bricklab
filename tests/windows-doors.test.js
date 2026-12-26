@@ -44,7 +44,10 @@ const copyOf = (m) => JSON.parse(JSON.stringify(m.serialize()));
 const spot = ({ part, x, y, z, r, dx = 0, dz = 0 }) => [part, x, y, z, r, dx, dz].join(' ');
 
 // Each frame, what goes into it, and how high its opening is.
-const PAIRS = [['wf43', 'wp43', 7]];
+const PAIRS = [
+  ['wf43', 'wp43', 7],
+  ['df46', 'dl46', 16],
+];
 for (const [FRAME, SHEET, HIGH] of PAIRS) {
   const { h: TOP } = part(FRAME),
     name = fullName(part(FRAME)),
@@ -337,9 +340,26 @@ for (const [FRAME, SHEET, HIGH] of PAIRS) {
   });
 }
 
+test('the small window is one box, stands on two sockets and takes a door leaf nowhere', () => {
+  const frame = at('wf22', 0, 1, 0, 0, 'frame');
+  assert.deepEqual(held(frame, at('p12', 0, 0, 0, 0, 'plate')), { plate: 2 });
+  assert.deepEqual(held(at('b12', 0, 7), frame), { frame: 2 });
+  for (const id of ['wp43', 'dl46', 'p11']) assert.equal(fits(at(id, 0, 2), frame), OCCUPIED, id);
+});
+test('a pane does not go into a door nor a leaf into a window: neither fits, and neither is offered', () => {
+  const door = at('df46', 0, 0, 0, 0, 'frame'),
+    window = at('wf43', 0, 0, 0, 0, 'frame');
+  assert.equal(fits(at('dl46', 0, 1), window), OCCUPIED, 'a leaf is higher than a window');
+  // A pane stands on the threshold and is held there: that much the parts allow, with air above it.
+  assert.equal(fits(at('wp43', 0, 1), door), null);
+  const asked = { part: 'dl46', r: 0, color: HEX, target: window, point: { x: 2, y: 4 * UNIT, z: 0.9 } },
+    got = solve(opened([window]), asked);
+  assert.ok(!got.ok || got.spot.y >= 9, got.why);
+});
+
 // ---- Files, links and other programs
 
-const SEVENTH = ['wf43', 'wp43'];
+const SEVENTH = ['wf22', 'wf43', 'wp43', 'df46', 'dl46'];
 
 test('a build is written as version 7 while it has one of these parts, whatever else it has, and as before without one', () => {
   for (const id of SEVENTH) {
