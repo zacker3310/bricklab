@@ -37,6 +37,11 @@ const verbs = {
     world.xray(state.view.xray);
     toast(state.view.xray ? 'X-ray on' : 'X-ray off');
   },
+  ortho() {
+    world.setProjection(world.flat ? 'perspective' : 'orthographic');
+    state.view.ortho = world.flat;
+    toast(world.flat ? 'Orthographic camera' : 'Perspective camera');
+  },
   turntable: () => (state.view.turntable ? stopTurntable() : startTurntable()),
 };
 // Opens the panel in front of whatever has its place, and answers whether it is open. Steps keeps its own.

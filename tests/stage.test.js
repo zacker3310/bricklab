@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { starter } from '../dist/src/model.js';
 import { boxOf } from '../dist/src/cad.js';
-import { framed, spaceRig } from '../dist/src/space.js';
+import { flatLens, framed, spaceRig } from '../dist/src/space.js';
 import { LIGHTS, namedView } from '../dist/src/view.js';
 
 const SIDES = [16, 32, 48, 64, 80, 96, 112, 128],
@@ -133,4 +133,66 @@ test('a build too tall for a view is framed whole from the same side, on every p
     }
   // The one that started this: 96 plates in the middle of the 32 plate are cut off in the view the studio opens with.
   assert.notEqual(framed(namedView('iso'), { x: -1, x2: 1, z: -1, z2: 1, y: 0, y2: 96 }), namedView('iso'));
+});
+
+// --- The flat camera ---
+
+// Where a point is in the flat picture, up and to the side, both counted in half its height.
+function flatSpot({ position, target }, point, high) {
+  const look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    from = sub(point, target);
+  return { x: dot(from, across) / (high / 2), y: dot(from, cross(across, look)) / (high / 2), deep: dot(from, look) };
+}
+
+test('what is looked at is as large in the flat camera as in the round one, from any distance', () => {
+  for (const away of [13, 60, 90, 360]) {
+    const view = { position: [0, 0, away], target: [0, 0, 0] },
+      { high } = flatLens(away, 1);
+    // Everything in the plane through the middle of the picture is where it was.
+    for (const y of [1, -3.5]) assert.ok(Math.abs(flatSpot(view, [0, y, 0], high).y - height(view, [0, y, 0])) < 1e-12);
+  }
+});
+
+test('the flat camera draws all of the ground from where it stands, and its fog begins where the other’s does', () => {
+  for (const side of SIDES) {
+    const rig = spaceRig(side),
+      half = side / 2;
+    for (const away of [rig.nearest, rig.furthest]) {
+      const { back, far, fog } = flatLens(away, rig.K);
+      // Any corner of the space, seen from any side, with something else at the edge of the plate in the middle.
+      const reach = 2 * Math.hypot(half, half, 96 * 0.4);
+      assert.ok(back > reach && far - back > reach, `${side}: ${reach} each way of ${back}`);
+      assert.deepEqual(
+        fog.map((v) => Math.round((v - back) * 1e6) / 1e6),
+        rig.fog.map((v) => v - away),
+        `${side}`,
+      );
+    }
+  }
+});
+
+test('the flat camera frames a build too tall for its view, and leaves the view alone for one that fits', () => {
+  for (const side of SIDES)
+    for (const name of NAMES) {
+      const own = namedView(name, spaceRig(side).K, true),
+        low = { x: -2, x2: 2, z: -2, z2: 2, y: 0, y2: 3 };
+      assert.equal(framed(own, low, true), own, `${side} ${name}`);
+      assert.equal(framed(own, null, true), own);
+      const tall = { ...low, y2: 96 },
+        seen = framed(own, tall, true),
+        spots = (view) => {
+          const { high } = flatLens(Math.hypot(...sub(view.position, view.target)), 1);
+          return corners(tall).map((p) => flatSpot(view, p, high).y);
+        },
+        cut = spots(own).some((y) => y > 1);
+      if (!cut) assert.equal(seen, own, `${side} ${name}: it fits`);
+      else for (const y of spots(seen)) assert.ok(Math.abs(y) <= 0.8 + 1e-9, `${side} ${name}: ${y}`);
+      const way = ({ position, target }) => unit(sub(position, target));
+      for (const [i, v] of way(seen).entries()) assert.ok(Math.abs(v - way(own)[i]) < 1e-9, `${side} ${name}`);
+    }
+  // From above a tower does not lean out of a flat picture, however high it is.
+  const top = namedView('top', 1, true);
+  assert.equal(framed(top, { x: 12, x2: 14, z: 12, z2: 14, y: 0, y2: 96 }, true), top);
+  assert.notEqual(framed(namedView('front', 1, true), { x: 0, x2: 2, z: 0, z2: 2, y: 0, y2: 96 }, true).position[2], 0);
 });

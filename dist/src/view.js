@@ -11,11 +11,46 @@ const TARGET = [0, 2.2, 0],
     ['back', [0, 16, -51]],
     ['left', [-51, 16, 0]],
     ['right', [51, 16, 0]],
-  ]);
-export const namedView = (name, K = 1) => ({
-  position: (VIEWS.get(name) ?? VIEWS.get('iso')).map((v) => v * K),
-  target: TARGET.map((v) => v * K),
+  ]),
+  SIDES = new Set(['front', 'back', 'left', 'right']);
+// In the flat camera the four sides are level, so that nothing of a build's top or of the plate is seen from there.
+export function namedView(name, K = 1, flat = false) {
+  const target = TARGET.map((v) => v * K),
+    position = (VIEWS.get(name) ?? VIEWS.get('iso')).map((v) => v * K);
+  if (flat && SIDES.has(name)) {
+    const [x, , z] = position,
+      by = Math.hypot(x, position[1] - target[1], z) / Math.hypot(x, z);
+    return { position: [x * by, target[1], z * by], target };
+  }
+  return { position, target };
+}
+
+// --- Saved views ---
+//
+// What a build keeps of one is { id, name, position, target, projection? }: see camerasProblem() in model.js. The
+// projection is there for the flat camera alone. A view here is what the scene's view() answers. These make a list for
+// the document to take, and change none.
+
+// Near enough that a view from straight above still knows which way round it was.
+const PLACES = 8,
+  near = (v) => Number(v.toFixed(PLACES)) || 0;
+export const cameraOf = ({ position, target, projection }, name) => ({
+  name,
+  position: position.map(near),
+  target: target.map(near),
+  ...(projection === 'orthographic' && { projection }),
 });
+export function nextViewName(cameras) {
+  const taken = new Set(cameras.map(({ name }) => name));
+  let n = 1;
+  while (taken.has(`View ${n}`)) n++;
+  return `View ${n}`;
+}
+const changed = (cameras, id, change) => cameras.map((c) => (c.id === id ? change(c) : c));
+export const viewRenamed = (cameras, id, name) => changed(cameras, id, (c) => ({ ...c, name: name.trim() }));
+export const viewReplaced = (cameras, id, view) =>
+  changed(cameras, id, ({ projection, ...rest }) => ({ ...rest, ...cameraOf(view, rest.name) }));
+export const viewRemoved = (cameras, id) => cameras.filter((c) => c.id !== id);
 
 // The lights, in the order the View panel goes through them. `sky` and `ground` light everything from above and below with
 // the strength `hemi`, the sun stands at `sunAt` and casts the shadows, `shade` is how far above and below the middle of the

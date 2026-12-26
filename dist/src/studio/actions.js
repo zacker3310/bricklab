@@ -21,6 +21,7 @@ import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
+import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { closeHistory, historyAction } from './history-bar.js';
 import { openPlates, choosePlate } from './plate.js';
@@ -102,6 +103,7 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'steps:print') printSteps();
   else if (stepAction(id));
   else if (viewAction(id));
+  else if (cameraAction(id));
   else if (id.startsWith('view:')) {
     world.home(id.slice(5));
     toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');

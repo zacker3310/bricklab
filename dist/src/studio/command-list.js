@@ -2,7 +2,7 @@
 import { shortcut } from '../commands.js';
 
 // The list is computed, and a studio module only declares, so the entry builds it by calling defineCommands(). It has
-// no value until then. One command is there only while there is something for it to download, and one is named
+// no value until then. One command is there only while there is something for it to download, there is one for each saved view, and one is named
 // after what it would do now, so the list is built again when the studio keeps a text it could not open and whenever the
 // palette opens.
 import { keptText } from './persist.js';
@@ -77,9 +77,13 @@ export function defineCommands() {
     ['view:left', 'Left view'],
     ['view:right', 'Right view'],
     ['view', 'View panel', '', 'camera look'],
+    ['ortho', 'Toggle orthographic camera', 'O', 'perspective projection parallel flat'],
     ['xray', 'Toggle X-ray', 'X', 'see through'],
     ['light', 'Lighting', '', 'lights sun daylight evening'],
     ['turntable', 'Turntable', '', 'spin present'],
+    ['cam:save', 'Save this view', '', 'camera keep'],
+    ['cams', 'Saved views', '', 'cameras'],
+    ...state.model.cameras.map(({ id, name }) => [`cam:go:${id}`, `View: ${name}`, '', 'camera look']),
     ['grid', 'Toggle grid'],
     ['plate', 'Build plate…', '', 'baseplate size table ground studs large none'],
     ['projects', 'My builds', '', 'open starter'],

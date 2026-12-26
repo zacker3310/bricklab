@@ -7,11 +7,16 @@ import { boxOf } from './cad.js';
 import { mould } from './mould.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
-import { FOV, framed, spaceRig } from './space.js';
+import { FOV, flatLens, framed, spaceRig } from './space.js';
 import { namedView, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
+// How far over the camera may be turned: to just above the plate, and to level with it in the flat camera.
+const LOWEST = Math.PI * 0.47,
+  LEVEL = Math.PI / 2;
+// What is behind everything in the flat view: what the ground looks like in the light of the workshop.
+const FLAT_SKY = '#384550';
 // How long the turntable takes to go round once.
 const TURN_SECONDS = 24;
 // The colours of the grid: its two middle lines, and the others.
@@ -103,11 +108,15 @@ export class Workshop {
     this.renderer.shadowMap.type = T.PCFShadowMap; // Tone mapping applies to the whole frame, studio UI included, so it's Khronos Neutral: it keeps designed colours true and only rolls off highlights.
     this.renderer.toneMapping = T.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
+    // The controls move this one, whichever way the build is drawn. In the flat view `lens` draws what it looks at, and
+    // `eye` is the one that draws.
     this.camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight);
+    this.flat = false;
+    this.lens = new T.OrthographicCamera();
     this.controls = new OrbitControls(this.camera, input);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
-    this.controls.maxPolarAngle = Math.PI * 0.47;
+    this.controls.maxPolarAngle = LOWEST;
     this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
     this.controls.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
     this.sky = new T.HemisphereLight();
@@ -267,10 +276,50 @@ export class Workshop {
     this.scene.add(this.measureLine);
     this.controls.addEventListener('change', () => this.scaleGizmo());
   }
+  // The camera that draws: the one the controls move, or for the flat view the lens, put where it shows as much of the
+  // plane through the middle of the picture as the other would.
+  get eye() {
+    const { camera, controls, flat, lens } = this;
+    if (!flat) return camera;
+    const away = camera.position.distanceTo(controls.target),
+      { high, back, far } = flatLens(away, this.seen),
+      top = high / 2,
+      right = top * camera.aspect;
+    lens.position
+      .copy(camera.position)
+      .sub(controls.target)
+      .multiplyScalar(back / away)
+      .add(controls.target);
+    lens.quaternion.copy(camera.quaternion);
+    Object.assign(lens, { left: -right, right, top, bottom: -top, near: 0, far });
+    lens.coordinateSystem = camera.coordinateSystem;
+    lens.updateProjectionMatrix();
+    lens.updateMatrixWorld();
+    return lens;
+  }
+  get projection() {
+    return this.flat ? 'orthographic' : 'perspective';
+  }
+  // Draws the build flat ('orthographic'), with everything as large as what is in the middle of the picture, or as the
+  // eye sees it. What is looked at stays where it is and as large as it was.
+  setProjection(projection) {
+    this.flat = projection === 'orthographic';
+    this.controls.maxPolarAngle = this.flat ? LEVEL : LOWEST;
+    this.scaleGizmo();
+    this.dirty = true;
+  }
+  // Whether a handle of the gizmo can be moved with. In the flat view an arrow may point straight at the viewer, and the
+  // square and the ring may be seen edge on.
+  movable(id) {
+    if (!this.flat) return true;
+    const look = this.camera.position.clone().sub(this.controls.target).normalize();
+    return id in look ? Math.abs(look[id]) < 0.995 : look.y > 0.05;
+  }
   // Keeps the gizmo the same size on screen, about 110 px to an arrow tip, wherever the camera goes.
   scaleGizmo() {
     if (!this.gizmoAt) return;
-    const dist = this.camera.position.distanceTo(this.gizmoAt),
+    for (const [id, { material }] of Object.entries(this.handleMeshes)) material.visible = this.movable(id);
+    const dist = this.camera.position.distanceTo(this.flat ? this.controls.target : this.gizmoAt),
       s = (dist * Math.tan((this.camera.fov * Math.PI) / 360) * 2 * 110) / innerHeight;
     this.gizmoScale = s;
     this.gizmoRoot.scale.setScalar(s);
@@ -294,7 +343,7 @@ export class Workshop {
     this.dirty = true;
   }
   project(x, y, z) {
-    const v = new T.Vector3(x, y, z).project(this.camera);
+    const v = new T.Vector3(x, y, z).project(this.eye);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
   // Each handle as a screen-space polyline, for picking by distance.
@@ -329,11 +378,11 @@ export class Workshop {
       line('z', 0, 0, 1),
       { id: 'xz', points: square },
       { id: 'ring', points: circle },
-    ];
+    ].filter(({ id }) => this.movable(id));
   }
   // The view ray under a screen point, as plain numbers.
   rayAt(x, y) {
-    this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.camera);
+    this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.eye);
     const { origin: o, direction: d } = this.ray.ray;
     return { origin: { x: o.x, y: o.y, z: o.z }, dir: { x: d.x, y: d.y, z: d.z } };
   }
@@ -486,7 +535,8 @@ export class Workshop {
     this.ground.geometry.dispose();
     this.ground.geometry = new T.PlaneGeometry(rig.ground, rig.ground);
     this.light(this.lit);
-    this.seeAsFar(Math.max(rig.K, Math.min(this.seen ?? 0, this.awayInHomes())));
+    this.usual = Math.max(rig.K, Math.min(this.seen ?? 0, this.awayInHomes()));
+    this.seeAsFar(this.usual);
   }
   // How far the camera is from what it looks at, counted in the distance that the default plate is first seen from.
   awayInHomes() {
@@ -627,7 +677,7 @@ export class Workshop {
   // those one by one, until one has been met nearer than the next can be. The answer is the one Three would give for
   // all the meshes at once, which is how it used to be asked.
   hit(x, y) {
-    this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.camera);
+    this.ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), this.eye);
     const { origin, direction } = this.ray.ray,
       dir = { x: direction.x, y: direction.y, z: direction.z };
     let best = null;
@@ -637,6 +687,8 @@ export class Workshop {
       if (hit && (!best || nearer(hit, best))) best = hit;
     }
     if (best) return { point: best.point, id: this.table.idAt(best.part, best.slot), dir };
+    // Seen level, the ground is a line. A ray that is off by the last digit would meet it a long way away.
+    if (this.flat && Math.abs(dir.y) < 1e-4) return null;
     const point = new T.Vector3();
     return this.ray.ray.intersectPlane(this.plane, point) ? { point, id: null, dir } : null;
   }
@@ -777,7 +829,7 @@ export class Workshop {
     const d = dims(b);
     this.camera.updateMatrixWorld();
     const v = new T.Vector3(exact(b.x, b.dx) + d.w / 2, (b.y + d.h) * UNIT, exact(b.z, b.dz) + d.d / 2).project(
-      this.camera,
+      this.eye,
     );
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   }
@@ -792,16 +844,37 @@ export class Workshop {
   home(view = 'iso') {
     this.settle();
     const { K } = this.rig,
-      own = namedView(view, K),
+      own = namedView(view, K, this.flat),
       { bricks } = this.model,
-      seen = framed(own, bricks.length ? boxOf(bricks) : null),
+      seen = framed(own, bricks.length ? boxOf(bricks) : null, this.flat),
       { position, target } = seen;
     this.controls.target.set(...target);
     this.camera.position.set(...position);
     // A build so tall that the camera had to go further back is to be as clear from there as any.
-    this.seeAsFar(seen === own ? K : Math.max(K, this.awayInHomes()));
+    this.usual = seen === own ? K : Math.max(K, this.awayInHomes());
+    this.seeAsFar(this.usual);
     this.controls.update();
     this.dirty = true;
+  }
+  // The view there is now, as { position, target, projection }, for look() to go back to. In the flat view the position is
+  // where the other camera would stand.
+  view() {
+    const { camera, controls, projection } = this;
+    return { position: camera.position.toArray(), target: controls.target.toArray(), projection };
+  }
+  // Goes to a view. One from further off than the build on the plate asks for is as clear from there as any.
+  look({ position, target, projection }) {
+    this.settle();
+    this.controls.target.set(...target);
+    this.camera.position.set(...position);
+    const away = this.awayInHomes();
+    this.seeAsFar(
+      this.camera.position.distanceTo(this.controls.target) > spaceRig(this.usual * DEFAULT_PLATE).furthest * 1.001
+        ? away
+        : this.usual,
+    );
+    this.setProjection(projection);
+    this.controls.update();
   }
   // Circles the camera round the middle of a lattice box, from where it is, until it is called without one. The view then
   // stays where it is. No shadow changes, so the sun's map stands.
@@ -843,7 +916,8 @@ export class Workshop {
     const { shadow } = this.sun,
       due = shadow.needsUpdate;
     if (again) shadow.needsUpdate = false;
-    r.render(this.scene, this.camera);
+    if (this.flat) this.drawFlat();
+    else r.render(this.scene, this.camera);
     if (again) shadow.needsUpdate = due;
     // The sun's pass and the camera's each keep their own note of how new a mesh's matrices on the card are, begun
     // the first time that pass draws the mesh, and a pass that begins its note while ranges are waiting takes the card
@@ -860,6 +934,36 @@ export class Workshop {
       r.autoClearColor = false;
       r.render(this.ui.scene, this.ui.camera);
       r.autoClearColor = true;
+    }
+  }
+  // Draws the scene as the lens sees it, with the fog where it is for the other camera, and what is beyond the edge of the
+  // ground as light as the ground. Seen nearly level the ground ends in the picture, below as well as above, and seen level
+  // there is nothing else behind a build, where a dark piece would be lost.
+  // The camera takes the place and the matrices of the lens while it is drawn. To the renderer a second camera would be
+  // another picture altogether, with shaders and a note of what the card holds of each mesh of its own.
+  drawFlat() {
+    const { camera, controls, eye, scene } = this,
+      { background, fog } = scene,
+      { near, far } = fog,
+      sky = background.getHex(),
+      place = camera.position.clone(),
+      matrices = [camera.projectionMatrix.clone(), camera.projectionMatrixInverse.clone()];
+    [fog.near, fog.far] = flatLens(place.distanceTo(controls.target), this.seen).fog;
+    background.set(FLAT_SKY);
+    fog.color.set(FLAT_SKY);
+    camera.position.copy(eye.position);
+    camera.projectionMatrix.copy(eye.projectionMatrix);
+    camera.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
+    try {
+      this.renderer.render(scene, camera);
+    } finally {
+      camera.position.copy(place);
+      camera.projectionMatrix.copy(matrices[0]);
+      camera.projectionMatrixInverse.copy(matrices[1]);
+      camera.updateMatrixWorld();
+      background.setHex(sky);
+      fog.color.setHex(sky);
+      Object.assign(fog, { near, far });
     }
   }
   // A page that was not drawing for a while goes on from where it was, so a step is never long.
