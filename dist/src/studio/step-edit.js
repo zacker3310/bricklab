@@ -105,8 +105,11 @@ function pickCard(k) {
     ids = ofKind(
       list[i].ids.map((id) => model.piece(id)),
       list[i].parts[k],
-    ).map((b) => b.id),
+    )
+      .map((b) => b.id)
+      .filter((id) => !state.behind.has(id)),
     next = ids.find((id) => !pick.includes(id));
+  if (!ids.length) toast('These pieces are behind the section plane');
   setPick(next ? [...pick, next] : pick.filter((id) => !ids.includes(id)));
 }
 

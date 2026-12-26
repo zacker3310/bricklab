@@ -10,6 +10,8 @@ import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { followSteps } from './steps-view.js';
+import { followExploded, followSection } from './inside.js';
+import { resetView } from './view-actions.js';
 import { ignoreId } from './aim.js';
 import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
@@ -27,7 +29,10 @@ export function saveOnChange() {
 export function watchModel() {
   // Undo and redo can flip gravity back, so the saved setting follows the model.
   model.onChange((left) => {
-    if (left) forgetEdits();
+    if (left) {
+      forgetEdits();
+      resetView();
+    }
     if (state.drag) endDrag(false);
     if (model.gravity !== settings.gravity) saveSettings();
     if (model.fallen)
@@ -47,6 +52,8 @@ export function watchModel() {
     followPivot();
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
+    followSection();
+    followExploded();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.
     if (session.pick) updatePreview();

@@ -9,6 +9,7 @@ import { setAim } from './aim.js';
 import { closeWheel } from './wheel-actions.js';
 import { closeSteps } from './steps-view.js';
 import { closeViewPanel } from './view-actions.js';
+import { closeSectionBar } from './inside.js';
 import { endDrag } from './drag.js';
 
 const shown = () => historyShown(state, hud.mode !== 'desktop');
@@ -30,6 +31,7 @@ function openHistory() {
   }
   closeSteps();
   closeViewPanel();
+  closeSectionBar();
   closeWheel();
   carry(null);
   setAim(null);

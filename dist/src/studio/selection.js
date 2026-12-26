@@ -4,6 +4,7 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
+import { keptBox, outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -25,17 +26,18 @@ export function select(id) {
 }
 // In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
 function stepSelection({ list, i, pick }) {
-  if (!pick.length) return list[i].ids;
+  const seen = (id) => !state.behind.has(id);
+  if (!pick.length) return list[i].ids.filter(seen);
   const shown = shownAt(list, i);
-  return pick.filter((id) => shown.has(id));
+  return pick.filter((id) => shown.has(id) && seen(id));
 }
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
-  // The turntable shows the build and nothing about it.
-  if (state.view.turntable) {
+  // The turntable and the exploded view show the build and nothing about it.
+  if (state.view.turntable || state.view.explode) {
     world.select([]);
     world.gizmo(null);
     world.line(null);
@@ -61,7 +63,7 @@ export function showSelection() {
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
-      const q = exactBox([o]);
+      const q = keptBox(o, state.view.section);
       return { x: (q.x + q.x2) / 2, y: ((q.y + q.y2) / 2) * UNIT, z: (q.z + q.z2) / 2 };
     };
     world.line(mid(a), mid(c));
@@ -101,7 +103,8 @@ export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // them, and `picked` are the ids of the rows that were picked there.
 export function setSel(ids, { exact = false, picked = [] } = {}) {
   const list = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids);
-  state.sel = [...list].filter((id) => !state.visOff.has(id));
+  const unseen = outOfSight(state);
+  state.sel = [...list].filter((id) => !unseen.has(id));
   state.exact = exact && state.sel.length > 0;
   state.picked = state.exact ? picked : [];
   showSelection();
@@ -119,7 +122,8 @@ export function selectFree(ids, { add = false } = {}) {
   const before = add ? state.sel : [],
     had = new Set(before),
     locked = lockedIds(model),
-    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !state.visOff.has(id)),
+    unseen = outOfSight(state),
+    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !unseen.has(id)),
     free = asked.filter((id) => !locked.has(id)),
     left = asked.length - free.length;
   // A group whose locked pieces stay behind is not whole, and must not become so with the next piece that is added.

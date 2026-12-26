@@ -10,6 +10,7 @@ import { hint, selected, inspector, transformBar, measurePanel, stepsBar, design
 import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
 import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
+import { explodeBar, explodeBarShown, sectionBar, sectionBarShown } from './hud/inside.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
@@ -99,7 +100,12 @@ export class HUD {
     // Before the bubble of an aimed ghost, which keeps off what is already there.
     const panel = viewPanelShown(s, touch);
     if (panel) this.viewPanel(touch);
-    const alone = historyShown(s, touch) && !historyBar(this);
+    if (explodeBarShown(s, touch)) explodeBar(this);
+    const alone =
+      // The exploded view is only looked at.
+      !!s.view.explode ||
+      (historyShown(s, touch) && !historyBar(this)) ||
+      (sectionBarShown(s, touch) && (!sectionBar(this) || touch));
     if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
     if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);

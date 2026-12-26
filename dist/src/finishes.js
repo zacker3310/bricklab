@@ -12,9 +12,28 @@ const KINDS = Object.keys(SURFACES),
   FACE = 64,
   // The order of the parts' meshes.
   ORDER = PARTS.map((p) => p.id);
-export const batchOf = (b) => (finishOf(b) ? `${b.part}|${b.finish}` : b.part);
+// Pieces that a section plane cuts to the same shape have a batch of their own, `part|finish|axis:way:constant` with the
+// plane as they see it: see planeFor() in ./view.js.
+export const batchOf = (b, plane = null) => {
+  const finish = finishOf(b);
+  if (!plane) return finish ? `${b.part}|${b.finish}` : b.part;
+  const k = plane.normal.findIndex((v) => v);
+  return `${b.part}|${finish ? b.finish : ''}|${k}:${plane.normal[k]}:${plane.constant.toFixed(4)}`;
+};
 export const partIn = (batch) => batch.split('|')[0];
-export const finishIn = (batch) => batch.split('|')[1];
+export const finishIn = (batch) => batch.split('|')[1] || undefined;
+// The plane that a batch's shape is cut by, or null.
+export const planeIn = (batch) => {
+  const cut = batch.split('|')[2];
+  if (!cut) return null;
+  const [k, way, constant] = cut.split(':').map(Number);
+  return { normal: [0, 1, 2].map((i) => (i === k ? way : 0)), constant };
+};
+// The name of that shape, which the batches of every finish share, or null.
+export const cutIn = (batch) => {
+  const [part, , cut] = batch.split('|');
+  return cut ? `${part}|${cut}` : null;
+};
 // Settles which piece is hit when a ray meets two of different batches at the same point.
 export const rankOf = (batch) =>
   ORDER.indexOf(partIn(batch)) * KINDS.length + KINDS.indexOf(finishIn(batch) ?? 'solid');

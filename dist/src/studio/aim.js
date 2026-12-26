@@ -8,6 +8,7 @@ import { makeCandidate, updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { dropCoach } from './persist.js';
 import { lastAsked, nextUnderPointer, spotReport, spotsFor } from './spots.js';
+import { orBehind } from './inside.js';
 import { used } from './catalog-actions.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
@@ -118,7 +119,8 @@ export function placeAim() {
   } catch {}
   if (c && !(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   setAim(null);
-  toast(withFallen(c?.mode === 'move' ? 'Moved' : 'Placed'), 'undo');
+  const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [model.lastAdded.at(-1), 'Placed'];
+  toast(orBehind(id, withFallen(did), did), 'undo');
 }
 // Adjusts the aimed ghost from its bubble. Turning also turns the piece in hand, so the next aim keeps the rotation.
 export function adjustAim(how) {
