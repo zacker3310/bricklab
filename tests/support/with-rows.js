@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const MODULES = [
   ...['params', 'parts', 'shape', 'instructions', 'model', 'connect', 'snap', 'check', 'steps'],
-  ...['cad', 'step-plan', 'alternatives', 'ldraw'],
+  ...['cad', 'step-plan', 'alternatives', 'ldraw', 'pose', 'joints', 'hinge'],
 ];
 export async function withRows(rows) {
   const folder = mkdtempSync(join(tmpdir(), 'bricklab-rows-'));

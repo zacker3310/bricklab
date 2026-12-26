@@ -1,4 +1,4 @@
-import { LIMIT, LIMIT_REACHED, bounds, finishOf, isHalf, offsetsOf } from './model.js';
+import { LIMIT, LIMIT_REACHED, Refused, bounds, finishOf, isHalf, offsetsOf } from './model.js';
 import { circled, mirrored, standing } from './cad.js';
 // Named numbers and patterns built from them. Expressions go through this small parser, never eval, so a project file can only
 // do arithmetic. Parameters carry an optional unit as a label; there is no unit arithmetic.
@@ -350,6 +350,7 @@ export function changeDesign(model, next, label, about = null, dry = false) {
       model.features = plan.features;
     }, label);
   } catch (err) {
+    if (err instanceof Refused) return err.message;
     if (err !== STOP) throw err;
   }
   return refused ?? null;

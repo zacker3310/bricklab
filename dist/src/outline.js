@@ -167,7 +167,7 @@ export function arrange(model, asked, label) {
       return was.name === o.name && was.parent === o.parent ? was : Object.freeze(o);
     });
   };
-  model.transaction(() => {
+  return model.guarded(() => {
     model.assemblies = kept(assemblies, model.assemblies);
     model.features = kept(features, model.features);
     model.bricks = model.bricks.map((b) => {
@@ -177,7 +177,6 @@ export function arrange(model, asked, label) {
       return Object.freeze(to === null ? rest : { ...b, assembly: to });
     });
   }, label);
-  return null;
 }
 
 // Which rows of a list are in sight: from `first` up to `last`, with the list scrolled `at` rows down, at most `most`.

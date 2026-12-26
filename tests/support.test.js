@@ -857,7 +857,7 @@ async function roomy() {
   for (const [from, to, times] of [
     ['LIMIT = 4000', 'LIMIT = 1e9', 1],
     ['(plate || TABLE) / 2', '128', 1],
-    ...['params', 'parts', 'shape', 'instructions'].map((name) => [
+    ...['params', 'parts', 'shape', 'instructions', 'joints', 'hinge'].map((name) => [
       `'./${name}.js'`,
       JSON.stringify(new URL(`./${name}.js`, file).href),
       1,
