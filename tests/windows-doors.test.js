@@ -517,10 +517,12 @@ test('a bracket down goes over the edge of what stands half a stud off, of a jum
     ]);
   }
   // The tube between its two sockets takes the stud in the middle of a jumper.
-  assert.deepEqual(pointed([at('j12', 0, 3, 0, 0, 'base')], 0, { x: 1, y: 4, z: 0.5 }), [
-    { x: 0, y: 2, z: -1, r: 0 },
-    'Locks 1 stud onto Jumper plate 1 × 2',
-  ]);
+  // As far from there as from half a stud on, where a socket takes it, whole studs win.
+  for (const x of [1, 0.75, 1.25])
+    assert.deepEqual(pointed([at('j12', 0, 3, 0, 0, 'base')], 0, { x, y: 4, z: 0.5 }), [
+      { x: 0, y: 2, z: -1, r: 0 },
+      'Locks 1 stud onto Jumper plate 1 × 2',
+    ]);
   // The studs of a bracket up are lower than its wall.
   assert.deepEqual(pointed([at('ku12', 0, 9, 0, 0, 'base')], 2, { x: 1, y: 10, z: 1.5 }), [
     { x: 0, y: 8, z: 1, r: 2 },
