@@ -198,6 +198,11 @@ for (const [FRAME, SHEET, HIGH] of PAIRS) {
     }
     assert.deepEqual(spots, [0, 3]);
     assert.equal(ask(two, 0, through, { dir }).ok, false, 'nowhere is left for it on a plate');
+    // Pointed at through the empty one before it, the far one is the one that is meant.
+    const pointed = opened([frame, at(FRAME, 0, 0, 3, 0, 'front')]),
+      straight = { x: 0, y: 0, z: -1 },
+      post = { x: 0.3, y: 4, z: 0.98 };
+    assert.equal(ask(pointed, 0, post, { target: pointed.bricks[0], dir: straight }).spot.z, 0);
     // One that is moved may go back where it was.
     const full = opened(pair(0)),
       [, sheet] = full.bricks;
@@ -353,6 +358,13 @@ test('a pane does not go into a door nor a leaf into a window: neither fits, and
   assert.equal(fits(at('dl46', 0, 1), window), OCCUPIED, 'a leaf is higher than a window');
   // A pane stands on the threshold and is held there: that much the parts allow, with air above it.
   assert.equal(fits(at('wp43', 0, 1), door), null);
+  const near = opened([door]);
+  near.setPlate(0);
+  assert.equal(
+    solve(near, { part: 'wp43', r: 0, color: HEX, point: { x: 2, y: 0, z: 1.6 } }).spot.y,
+    0,
+    'but it is not drawn into one',
+  );
   const asked = { part: 'dl46', r: 0, color: HEX, target: window, point: { x: 2, y: 4 * UNIT, z: 0.9 } },
     got = solve(opened([window]), asked);
   assert.ok(!got.ok || got.spot.y >= 9, got.why);

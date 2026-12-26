@@ -89,12 +89,13 @@ export function askedSpot({ plate, width }, { part: id, r, target = null, point,
 }
 // The frames that a pane or a leaf may be meant for, the likeliest first: the one that is pointed at, then those the
 // pointer looks through on its way to `point`, from there back to the `eye`, and then those close by. Whoever points at the
-// opening of a window points at what is behind it.
-function framesFor(bricks, { ignore, target, point, dir, eye }) {
+// opening of a window points at what is behind it. Only a frame with an opening `high` plates high is meant: over a sheet
+// that fills it are the lintel and under it the sill, a plate each.
+function framesFor(bricks, high, { target, point, dir, eye }) {
   const far = dir && eye ? Math.hypot(point.x - eye.x, point.y - eye.y, point.z - eye.z) : Infinity,
     found = [];
   for (const o of bricks) {
-    if (o.id === ignore || !shapeOf(o).rails.length) continue;
+    if (!shapeOf(o).rails.length || part(o.part).h !== high + 2) continue;
     const a = bounds(o),
       box = [
         [a.X / 2, a.X2 / 2, point.x, dir?.x],
@@ -200,7 +201,7 @@ export function solve(
     return done(final, final.err || explain(final.c, final.edges, model), false, false);
   }
   if (shapeOf({ part: id, r }).grooves.length)
-    for (const o of framesFor(model.bricks, { ignore, target, point, dir, eye })) {
+    for (const o of framesFor(model.bricks, p.h, { target, point, dir, eye })) {
       const { w, d, rails } = shapeOf(o),
         turn = [r, (r + 1) % 4].find((t) => {
           const s = shapeOf({ part: id, r: t });
@@ -208,8 +209,7 @@ export function solve(
         });
       if (turn === undefined) continue;
       const j = judge({ x: o.x, y: o.y + rails[0][2], z: o.z, r: turn, ...offsetsOf(o) });
-      if (!j.err && j.edges.some((e) => e.type === 'rail') && !model.valid(j.c, ignore))
-        return done(j, explain(j.c, j.edges, model), true, turn !== r);
+      if (!j.err && !model.valid(j.c, ignore)) return done(j, explain(j.c, j.edges, model), true, turn !== r);
     }
   const drop = hangs(shapeOf({ part: id, r }));
   if (drop && !grips(first.edges ?? [])) {
