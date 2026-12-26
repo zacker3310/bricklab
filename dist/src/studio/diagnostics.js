@@ -12,7 +12,7 @@ import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.40';
+const VERSION = '0.12.41';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
