@@ -3,9 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, COLOR, UNIT, project } from './support/studio.js';
 import { piece, build } from './support/phone.js';
+import { hold, release } from './support/move.js';
 import { openOn, compare } from './support/pick.js';
 import { test, palette, paletteInput, highlighted } from './support/panels.js';
-import { screenColours, shows } from './support/render.js';
+import { screenColours, shows, holdPictures } from './support/render.js';
 import { holdToForced, expectAsForced } from './support/shadow.js';
 
 const { coral, azure, leaf } = COLOR;
@@ -13,15 +14,16 @@ const RENDERERS = [
   ['webgl', 'WebGL 2'],
   ['webgpu', 'WebGPU'],
 ];
-async function open(studio) {
+async function command(studio, text, name) {
   await studio.press('ControlOrMeta+K');
   await expect(paletteInput(studio.page)).toBeFocused();
-  await studio.page.keyboard.type('section');
-  await expect(highlighted(studio.page)).toHaveText(['Section plane']);
+  await studio.page.keyboard.type(text);
+  await expect(highlighted(studio.page)).toHaveText([name]);
   await studio.page.keyboard.press('Enter');
   await expect(palette(studio.page)).toHaveCount(0);
   await studio.frames();
 }
+const open = (studio) => command(studio, 'section', 'Section plane');
 // Where points in the scene are on the screen, in studs and plates, and what colour each is there.
 async function spots(studio, points) {
   const d = await studio.settled();
@@ -155,6 +157,107 @@ for (const [renderer, name] of RENDERERS)
     expect(await held()).toEqual(before);
   });
 
+test('WebGL notes no more after many moves of the plane, or of hiding and showing, than after the first', async ({
+  studio,
+  page,
+}) => {
+  const bricks = ['transparent', 'metallic'].flatMap((finish, i) => [
+    { ...piece(`near${i}`, 'b22', -4, 0, 4 * i, coral), finish },
+    { ...piece(`far${i}`, 'b24', 2, 0, 4 * i, azure), finish },
+  ]);
+  await openOn(studio, 'webgl', { project: build('Finishes', bricks, { version: 7 }) });
+  const notes = async () => {
+    await studio.settled();
+    return page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js');
+      const { backend } = world.renderer,
+        shapes = [...world.geometries.values(), ...world.cuts.values()],
+        ids = new Set(shapes.flatMap((g) => Object.values(g.attributes).map((a) => `${backend.get(a).id}`)));
+      // Those of the pieces. The outline round what is selected has its own.
+      return Object.keys(backend.vaoCache).filter((key) => key.split(':').some((id) => ids.has(id))).length;
+    });
+  };
+  // From one end of the build to the other and back, so that every batch is emptied and filled again.
+  const sweep = async () => {
+    for (const key of ['Shift+ArrowRight', 'Shift+ArrowLeft'])
+      for (let i = 0; i < 3; i++) {
+        await studio.press(key);
+        await studio.frames();
+      }
+  };
+  await open(studio);
+  for (let i = 0; i < 2; i++) await sweep();
+  const swept = await notes();
+  for (let i = 0; i < 4; i++) await sweep();
+  expect(await notes()).toBe(swept);
+  await studio.click('section:off');
+  await studio.press('w');
+  const blink = async () => {
+    await studio.press('ControlOrMeta+A');
+    await studio.press('h');
+    await studio.frames();
+    await command(studio, 'unhide', 'Show all pieces');
+  };
+  await blink();
+  const shown = await notes();
+  for (let i = 0; i < 3; i++) await blink();
+  expect(await notes()).toBe(shown);
+  // X-ray has the renderer make every mesh ready anew.
+  await studio.press('x');
+  await blink();
+  const clear = await notes();
+  for (let i = 0; i < 3; i++) await blink();
+  expect(await notes()).toBe(clear);
+});
+
+test('pieces that differ only in finish share one cut shape, which stays until the last of them is gone', async ({
+  studio,
+  page,
+}) => {
+  const bricks = [undefined, 'transparent', 'metallic'].map((finish, i) => ({
+    ...piece(`p${i}`, 'b18', 0, 0, 3 * i, coral),
+    ...(finish && { finish }),
+  }));
+  await studio.open({ project: build('Finishes', bricks, { version: 7 }) });
+  // The picture of a build for its card is of all of it, so the cut shapes go for that and are made again.
+  await holdPictures(page);
+  const shapes = () =>
+    page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        cut = [...world.batches.values()].filter((mesh) => mesh.count);
+      return {
+        drawn: cut.length,
+        shapes: new Set(cut.map((mesh) => mesh.geometry)).size,
+        kept: world.cuts.size,
+        freed: window.e2eFreed ?? 0,
+      };
+    });
+  await open(studio);
+  await studio.click('section:done');
+  await studio.settled();
+  expect(await shapes()).toEqual({ drawn: 3, shapes: 1, kept: 1, freed: 0 });
+  await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    for (const shape of world.cuts.values())
+      shape.addEventListener('dispose', () => (window.e2eFreed = (window.e2eFreed ?? 0) + 1));
+  });
+  await studio.press('w');
+  // The nearest is taken first, so that no other is in front of it.
+  for (const [i, left] of [
+    [2, 2],
+    [1, 1],
+  ]) {
+    await studio.clickWorld(2, 1.5, 3 * i + 1);
+    expect((await studio.diag()).sel).toEqual([`p${i}`]);
+    await studio.press('Delete');
+    await studio.settled();
+    expect(await shapes()).toEqual({ drawn: left, shapes: 1, kept: 1, freed: 0 });
+  }
+  await command(studio, 'unhide', 'Show all pieces');
+  await studio.settled();
+  expect(await shapes()).toMatchObject({ kept: 0, freed: 1 });
+});
+
 test('the shadow of a cut piece goes with it when it is deleted', async ({ studio }) => {
   // The only one of its shape, so its mesh goes along.
   await studio.open({
@@ -187,6 +290,57 @@ test('a cut piece that is moved is cut again where it lands, and one edit does i
   await studio.press('ControlOrMeta+Z');
   d = await studio.diag();
   expect(d.project.bricks).toEqual(LONG().bricks);
+});
+
+test('the loop and the box go by the middle of what is left of a piece, and the outline goes round that', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: LONG() });
+  await open(studio);
+  expect((await studio.diag()).view.section).toEqual({ axis: 'x', at: 4, flip: false });
+  await studio.click('section:done');
+  await studio.press('w');
+  // The middle of the half that is left, and that of the whole brick, which is on the cut.
+  const [left, whole] = await spots(studio, [
+    [2, 1.5, 0.5],
+    [4, 1.5, 0.5],
+  ]);
+  const R = 16;
+  expect(Math.hypot(left.x - whole.x, left.y - whole.y)).toBeGreaterThan(2 * R);
+  const round = ({ x, y }) => [
+    { x: x - R, y: y - R },
+    { x: x + R, y: y - R },
+    { x: x + R, y: y + R },
+    { x: x - R, y: y + R },
+    { x: x - R, y: y - R + 4 },
+  ];
+  const sel = async () => (await studio.diag()).sel;
+  await studio.press('j');
+  await hold(studio, round(whole));
+  await release(studio);
+  expect(await sel()).toEqual([]);
+  await hold(studio, round(left));
+  await release(studio);
+  expect(await sel()).toEqual(['long']);
+  // From the least to the greatest x of the lines round it.
+  const outlined = await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js'),
+      { array } = world.outline.geometry.attributes.position,
+      xs = array.filter((v, i) => i % 3 === 0);
+    return { visible: world.outline.visible, from: Math.min(...xs), to: Math.max(...xs) };
+  });
+  expect(outlined.visible).toBe(true);
+  expect(outlined.from).toBeCloseTo(0, 1);
+  expect(outlined.to).toBeCloseTo(4, 1);
+  await studio.press('Escape');
+  await studio.press('Escape');
+  expect(await sel()).toEqual([]);
+  const box = ({ x, y }) => studio.drag({ x: x - R, y: y - R }, { x: x + R, y: y + R }, { modifiers: ['Shift'] });
+  await box(whole);
+  expect(await sel()).toEqual([]);
+  await box(left);
+  expect(await sel()).toEqual(['long']);
 });
 
 test('all over a large build that is cut, what is picked is what is drawn, in both projections', async ({ studio }) => {

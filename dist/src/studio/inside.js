@@ -3,6 +3,7 @@
 // and lifts what is pulled apart by itself.
 import { UNIT } from '../model.js';
 import { boxOf } from '../cad.js';
+import { withGroups } from '../outline.js';
 import {
   SPREAD_START,
   cutAway,
@@ -17,7 +18,7 @@ import { framed } from '../space.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, select, selBricks, showSelection } from './selection.js';
+import { carry, select, selBricks, showSelection } from './selection.js';
 import { updatePreview } from './build-tool.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeHistory } from './history-bar.js';
@@ -108,28 +109,42 @@ function setSection(section) {
   updatePreview();
   hud.dirty = true;
 }
-// Works out which pieces are cut away, and lets go of the ones that were selected, measured or had the wheel open.
-// Answers which of them were not cut away before.
+// Works out which pieces are cut away, and lets go of the ones that were selected, measured or had the wheel open. One that
+// was selected takes the whole of its group along, or the next move would pull the group apart. Answers which pieces were
+// not cut away before, and how many that are still in sight were let go with their group.
 function lookBehind() {
   const before = state.behind;
   state.behind = new Set(cutAway(model.bricks, state.view.section, world.extents));
   state.view.cut = state.behind.size;
   const seen = (id) => !state.behind.has(id),
     gone = [...state.behind].filter((id) => !before.has(id));
-  if (!gone.length) return gone;
-  state.sel = state.sel.filter(seen);
+  if (!gone.length) return { gone, along: 0 };
+  const lost = withGroups(
+      model.bricks,
+      model.assemblies,
+      state.sel.filter((id) => !seen(id)),
+    ),
+    along = state.sel.filter((id) => lost.has(id) && seen(id)).length;
+  state.sel = state.sel.filter((id) => !lost.has(id) && seen(id));
   if (state.sticky?.id === 'regroup' && !state.sel.length) stopSticky();
   state.measure = state.measure.filter(seen);
   if (state.wheel && !seen(state.wheel.id)) closeWheel();
   if (state.selected && !seen(state.selected)) select(null);
   showSelection();
-  return gone;
+  return { gone, along };
 }
 // Called after every change of the document. What an edit put behind the plane is out of sight at once, so it is told.
 export function followSection() {
   if (!state.view.section) return;
-  const gone = lookBehind().filter((id) => brickOf(id) && id !== state.carry?.id);
-  if (gone.length && !model.fallen) toast(`${plural(gone.length)} went behind the section plane`);
+  // With the last piece there is nothing to cut, and nothing to move the plane by.
+  if (!model.bricks.length) {
+    sectionOff();
+    return;
+  }
+  const { gone, along } = lookBehind(),
+    count = gone.filter((id) => id !== state.carry?.id).length;
+  if (count && !model.fallen)
+    toast(`${plural(count)} went behind the section plane${along ? ', the rest of the group was let go' : ''}`);
 }
 // What to say of a piece that was placed or moved: nothing special where it can be seen.
 export const orBehind = (id, words, did) => (state.behind.has(id) ? `${did} behind the section plane` : words);

@@ -213,9 +213,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **Colours.** Rows of `COLORS` may carry the file version they came with; `versionFor` writes 8 only for a build that has one of
   those. `Shelf.slots(n)` gives stable places, kept by their count under `slots` in `bricklab.catalog.v1`.
 - **Looking inside.** `slice.js` cuts a part's mesh and closes it with real faces. Pieces cut alike share one instanced batch, named
-  `part|finish|axis:way:constant` (`batchOf`). `dropCut` frees the batch, its shape and WebGL's vertex arrays; it reaches into
-  Three.js's `backend.vaoCache`, so check it when Three.js is updated. `state.view.section` and `state.view.explode` are never
-  saved, and `picture()` and `printSteps()` put them aside.
+  `part|finish|axis:way:constant` (`batchOf`). Cut shapes are shared by every finish (`cutIn`) and freed with the last batch.
+  `letGo` deletes WebGL's vertex arrays with each mesh; it reaches into Three.js's `backend.vaoCache`, `backend._getVaoKey` and
+  `_objects._renderObjects`, so check it when Three.js is updated. `state.view.section` and `state.view.explode` are never saved,
+  and `picture()` and `printSteps()` put them aside.
 - **Pictures.** `Workshop.capture({ scale, clear })` draws a picture in tiles of the canvas's own size, in one task, then puts
   everything back and draws the studio again before it waits for the file. The limits are `EDGE`, `AREA` and `HANDHELD` in `view.js`.
   The last is for phones and was measured in Chromium on a Mac only.

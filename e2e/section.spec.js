@@ -227,6 +227,45 @@ test('moving a selection behind the plane says so and lets go of it', async ({ s
   expect((await studio.diag()).view.cut).toBe(1);
 });
 
+test('a group of which one brick goes behind the plane is let go whole, and a loose piece stays selected', async ({
+  studio,
+}) => {
+  const bricks = [
+    { ...piece('a', 'b22', 0, 0, 0, coral), assembly: 'g' },
+    { ...piece('b', 'b22', 2, 0, 0, leaf), assembly: 'g' },
+    piece('loose', 'b22', 0, 0, 6, coral),
+    piece('far', 'b22', 8, 0, 0, azure),
+  ];
+  await studio.open({ project: build('Group', bricks, { version: 2, assemblies: [{ id: 'g', name: 'Two' }] }) });
+  await open(studio);
+  expect((await studio.diag()).view).toMatchObject({ section: { axis: 'x', at: 5 }, cut: 1 });
+  await studio.click('section:done');
+  await studio.press('w');
+  await studio.clickWorld(1, 1.5, 2);
+  await studio.clickWorld(1, 1.5, 8, { modifiers: ['Shift'] });
+  expect((await studio.diag()).sel.toSorted()).toEqual(['a', 'b', 'loose']);
+  for (let i = 0; i < 3; i++) await studio.click('xf:nudge:x:1');
+  let d = await studio.diag();
+  expect(d.view.cut).toBe(2);
+  expect(d.sel).toEqual(['loose']);
+  expect(d.toast).toBe('1 piece went behind the section plane, the rest of the group was let go');
+  await studio.click('xf:nudge:y:1');
+  d = await studio.diag();
+  const at = (id) => d.project.bricks.find((b) => b.id === id);
+  expect([at('a').x, at('a').y, at('b').x, at('b').y]).toEqual([3, 0, 5, 0]);
+  // The plane itself lets go of a group in the same way.
+  await studio.press('ControlOrMeta+Z');
+  for (let i = 0; i < 3; i++) await studio.press('ControlOrMeta+Z');
+  await studio.press('Escape');
+  await studio.clickWorld(1, 1.5, 2);
+  expect((await studio.diag()).sel.toSorted()).toEqual(['a', 'b']);
+  await open(studio);
+  for (let i = 0; i < 3; i++) await studio.click('section:less');
+  d = await studio.diag();
+  expect(d.view).toMatchObject({ section: { at: 2 }, cut: 2 });
+  expect(d.sel).toEqual([]);
+});
+
 test('Undo of a delete behind the plane brings the piece back unseen, and it is there once the plane is off', async ({
   studio,
 }) => {
@@ -248,6 +287,37 @@ test('Undo of a delete behind the plane brings the piece back unseen, and it is 
   expect((await studio.diag()).view).toMatchObject({ section: null, bar: null, cut: 0 });
   await studio.clickWorld(7, 1.5, 2);
   expect((await studio.diag()).sel).toEqual(['right']);
+});
+
+test('the plane goes with the last piece, so a new brick is seen and Undo brings back all of the build', async ({
+  studio,
+}) => {
+  await studio.open({ project: build('One', [PAIR.bricks[0]]) });
+  await open(studio);
+  expect((await studio.diag()).view).toMatchObject({ section: { axis: 'x', at: 1 }, bar: 'section' });
+  await studio.press('w');
+  await studio.clickWorld(0.5, 1.5, 2);
+  await studio.press('Delete');
+  let d = await studio.diag();
+  expect(d.pieces).toBe(0);
+  expect(d.view).toMatchObject({ section: null, bar: null, cut: 0 });
+  // Where the plane would have hidden it.
+  await studio.click('part:b22');
+  await studio.clickWorld(5, 0, 5);
+  d = await studio.diag();
+  expect(d.pieces).toBe(1);
+  expect(d.toast).not.toContain('section plane');
+  await studio.press('v');
+  await studio.clickWorld(d.project.bricks[0].x + 1, 1.5, d.project.bricks[0].z + 2);
+  expect((await studio.diag()).wheel?.id).toBe(d.project.bricks[0].id);
+  await studio.press('Escape');
+  await studio.press('ControlOrMeta+Z');
+  await studio.press('ControlOrMeta+Z');
+  d = await studio.diag();
+  expect(d.project.bricks).toEqual([PAIR.bricks[0]]);
+  expect(d.view).toMatchObject({ section: null, cut: 0 });
+  await open(studio);
+  expect((await studio.diag()).view.bar).toBe('section');
 });
 
 test('the plane moves with a piece in hand, and the piece goes back where it was', async ({ studio }) => {
