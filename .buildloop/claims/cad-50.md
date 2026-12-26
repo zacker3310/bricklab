@@ -38,6 +38,10 @@ One hinge in the document, domain only. Tests are in `tests/joints.test.js` unle
   mirror image is none is not mirrored, and the reason is given`, `a second pair is not mirrored apart while the first is open, and
   the reason is the one it has closed`. Halves can still be moved apart: `two halves that are moved apart in one edit go apart, as
   they always could`.
+- No piece changes its id while a hinge is open, and a broken batch entry is refused or does nothing: `while a hinge is open no piece is
+  given another id, or none`, `an entry without a patch changes nothing, and hides no mirrored pair`, `a half that is no sound piece
+  after the edit is an invalid brick, whatever else the edit patches`.
+- Both walks stay near the pieces they ask about: `no more pieces are looked at than are near, counted from outside in both walks`.
 - What is in the way has one name, whatever the order of the list: `the piece in the way is named by where it stands and not by its
   place in the list`.
 - Unknown fields of a joint are kept, and a list that is none is refused: `what a record of a hinge holds beside its own fields is

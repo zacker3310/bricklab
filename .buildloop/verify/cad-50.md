@@ -202,3 +202,19 @@ is mirrored into one that is no hinge. `params.js` loads `hinge.js` for that.
 - Studs and side studs are blocks a little larger than they are, so an angle can be refused that would just go.
 - Slopes and rounds are boxes, as everywhere. The thin leaf of a door (J7) is not made.
 - LDraw, glTF and the measure tool give the closed build.
+
+## After the second review
+
+A second independent review read `ae07105` and confirmed gate 1 on the branch, with three small bugs in the new batch code. Each was
+mended at `42326aa` with a test that failed first. An update entry without a patch threw, or hid a mirrored pair. A half patched to an
+unsound piece (a bad `r` or part) threw where it had to be "Invalid brick". `id: null` or `id: undefined` closed an open hinge in
+silence and left a file that did not open. While a hinge is open, or is opened by the same edit, no piece changes its id now. With
+every hinge closed ids can be patched as before, because the lattice tests of main hold that.
+
+The review also put whole columns back into the walks, and no test noticed. The looks are now counted from outside the code, on the
+dense builds: `heldOpen()` looks at 116 pieces for each piece at 2,000 (927 with whole columns; the test allows 200), and `blocked()`
+reads at most 16 (`no more pieces are looked at than are near, counted from outside in both walks`).
+
+Run again at `42326aa`: `npm test` 2,257 of 2,258, only the list of files of the service worker; `npm run check` 0; the gate harness
+short and in full, 5 of 5, no difference, with the same counts of steps as above; 65 planted mistakes, all caught; the dense builds
+within ruling 10, load 4.41. The reviewer's `family.mjs`, `fam2.mjs` and `fam3.mjs` throw nothing and leave no file that does not open.
