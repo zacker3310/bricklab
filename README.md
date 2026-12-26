@@ -181,7 +181,7 @@ A project file can hold four more things about a build. The studio opens, keeps,
 - **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it for as long as the pattern is there. A copy of your own has the finish and not the lock.
 - **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio draws `transparent` as Clear and `metallic` as Metal.
 - **Saved views** (`cameras`), 24 at most.
-- **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it. It does not show notes and views yet.
+- **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it, with sub-builds that are built on the plate and then joined, a note of up to 140 characters on a step, and a view kept for a step. New pieces have a frame.
 
 A value this version does not know is kept as it is. An older version opens such a file, keeps the fields and takes no notice of them. An assistant uses `edit_brick_build` for the first three, `list_brick_steps` and `edit_brick_steps` for the steps, all with `dry_run`.
 
