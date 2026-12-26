@@ -310,6 +310,7 @@ test('nudges on both sides of a moved plane are two steps', async ({ studio }) =
 });
 
 test('a deleted piece leaves an image that a pattern is made from', async ({ studio }) => {
+  await listenForTools(studio.page);
   await studio.open({ project: PAIR });
   await studio.press('w');
   await studio.clickWorld(5, 3, 1);
@@ -320,6 +321,10 @@ test('a deleted piece leaves an image that a pattern is made from', async ({ stu
   let d = await steps(studio, 1);
   expect(d.pieces).toBe(5);
   await studio.press('Escape');
+  expect(await call(studio, 'edit_brick_build', { dry_run: true, remove: ['l'], mirror: X0 })).toMatchObject({
+    ok: true,
+    mirrored: 0,
+  });
   await mirrorOn(studio);
   await studio.clickWorld(-5, 3, 1);
   await studio.until((now) => now.sel.join() === 'l', 'the left one to be selected');
