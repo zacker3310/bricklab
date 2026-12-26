@@ -203,6 +203,10 @@ for (const [FRAME, SHEET, HIGH] of PAIRS) {
       straight = { x: 0, y: 0, z: -1 },
       post = { x: 0.3, y: 4, z: 0.98 };
     assert.equal(ask(pointed, 0, post, { target: pointed.bricks[0], dir: straight }).spot.z, 0);
+    // The frame may come second, round what hangs there already.
+    const alone = opened([at(SHEET, 0, 1, 0, 0, 'sheet')]),
+      round = solve(alone, { part: FRAME, r: 0, color: HEX, point: { x: 2, y: 0, z: 0.5 } });
+    assert.deepEqual([round.ok, round.spot.y, round.why], [true, 0, `Takes ${fullName(part(SHEET))}`]);
     // One that is moved may go back where it was.
     const full = opened(pair(0)),
       [, sheet] = full.bricks;
