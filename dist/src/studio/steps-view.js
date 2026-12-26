@@ -11,6 +11,8 @@ import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSectionBar, leaveExploded } from './inside.js';
+import { boxOf } from '../cad.js';
+import { around } from '../space.js';
 
 // How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
 // or edits them, and never because a piece was placed.
@@ -48,17 +50,65 @@ export function openSteps() {
     pick: [],
     early: [],
     began: false,
+    // What the camera was set for, or null while it is the builder's, and the view to go back to then: see aimCamera().
+    held: null,
+    free: null,
   };
-  applyHidden();
-  showSelection();
+  showStep();
 }
 export function goStep(i) {
   const st = state.steps;
   if (!st || i < 0 || i >= st.list.length) return;
   st.i = i;
   st.page = 0;
+  showStep();
+}
+function showStep() {
   applyHidden();
   showSelection();
+  aimCamera();
+}
+// What a step wants of the camera, as { key, view }, or null for nothing. A sub-build is built far from where it goes, so
+// it is brought into the middle of the picture. `from` is the view that it is seen from the side of.
+function wanted({ sub }, list, from) {
+  if (!sub) return null;
+  const all = list
+    .findLast((s) => s.attach === sub)
+    .ids.map((id) => ({ ...model.piece(id), ...world.lowered.get(id) }));
+  return {
+    key: `sub:${sub}`,
+    view: () => ({
+      ...around(from, boxOf(all), from.projection === 'orthographic', world.camera.aspect, world.controls.minDistance),
+      projection: from.projection,
+    }),
+  };
+}
+// Sets the camera for the step that is showing, once for all the steps in a row that want the same, so that the builder can
+// turn it there. After them it goes back to where the builder had it.
+function aimCamera() {
+  const st = state.steps,
+    want = wanted(st.list[st.i], st.list, world.view());
+  if ((want?.key ?? null) === st.held) return;
+  if (!want) {
+    freeCamera();
+    return;
+  }
+  st.free ??= world.view();
+  st.held = want.key;
+  lookAt(want.view());
+  st.landed = world.view();
+}
+// Goes back to the builder's own view, except that a camera that was changed from flat or to it meanwhile stays so.
+function freeCamera() {
+  const { free, landed } = state.steps,
+    { projection } = world.view();
+  if (!free) return;
+  Object.assign(state.steps, { free: null, held: null });
+  lookAt({ ...free, projection: projection === landed.projection ? free.projection : projection });
+}
+function lookAt(view) {
+  world.look(view);
+  state.view.ortho = world.flat;
 }
 // Turns to the next of a step's parts, where the bar has no room for all of them, and after the last to the first.
 export function turnCards() {
@@ -84,7 +134,7 @@ export function followSteps(left) {
   st.pieces = [...model.bricks];
   st.pick = st.pick.filter((id) => model.piece(id));
   st.early = st.edit ? unheld(st.list, model.bricks) : [];
-  applyHidden();
+  showStep();
 }
 // An untouched piece is the same object after any edit and after undo. One that was put back may be another that says the
 // same.
@@ -105,12 +155,15 @@ export function stepsReport() {
     auto,
     ids,
     shown: shownAt(list, i).size,
+    // How many pieces stand on the plate for as long as they are built by themselves.
+    lowered: world.lowered.size,
     outlined: world.selectedIds,
     early: early[i]?.length ?? 0,
   };
 }
 export function closeSteps() {
   if (!state.steps) return;
+  freeCamera();
   state.steps = null;
   applyHidden();
   showSelection();
@@ -120,18 +173,26 @@ export function printSteps() {
   const st = state.steps,
     canvas = document.querySelector('#world'),
     at = st.i,
-    { flat } = world,
+    mine = world.view(),
+    // Where the builder looks from when no step says otherwise.
+    free = { ...(st.free ?? mine), projection: 'perspective' },
     pages = [];
+  let looking = st.held;
   world.gizmo(null);
   world.xray(false);
   // Nothing that was only set for looking is on paper.
   world.section(null);
   // From where the builder looks, but on paper a build is always drawn as the eye sees it.
+  if (looking) world.look(free);
   world.flat = false;
+  looking = null;
   st.list.forEach((step, n) => {
     st.i = n;
     applyHidden();
     world.select(step.ids);
+    const want = wanted(step, st.list, free);
+    if (looking !== (want?.key ?? null)) world.look(want ? want.view() : free);
+    looking = want?.key ?? null;
     // The sun's map is drawn once in a frame, and each step has its own shadows.
     world.anotherFrame();
     world.render(false);
@@ -144,7 +205,8 @@ export function printSteps() {
     );
   });
   st.i = at;
-  world.flat = flat;
+  if (st.held || st.list.some((s) => s.sub)) world.look(mine);
+  world.flat = mine.projection === 'orthographic';
   world.section(state.view.section);
   applyHidden();
   world.xray(state.view.xray);

@@ -3,8 +3,8 @@
 import { ofKind } from '../steps.js';
 import { C, plural } from './theme.js';
 
-const BUTTON = 46,
-  LEAST = 44;
+const BUTTON = 46;
+export const LEAST = 44;
 // The bar: in the middle of the screen, over the dock or beside the rail. In a narrow window it keeps off the catalog and
 // the buttons of the view.
 export function stepsBox({ mode, w, h, safe, dockY }) {
@@ -87,6 +87,7 @@ export function pickedOf({ steps, model }, entry) {
 export function stepsStrip(hud, box, { pages }) {
   const { steps, model } = hud.s,
     { edit, pick, i, list, early } = steps,
+    { sub, attach } = list[i],
     none = !pick.length,
     more = ['steps:cards', 'More', { aria: 'More parts of this step', disabled: pages < 2 }],
     what = none ? 'this step' : 'the picked pieces',
@@ -97,6 +98,20 @@ export function stepsStrip(hud, box, { pages }) {
           ['steps:shift:1', 'Later', { disabled: none && i === list.length - 1, aria: `Move ${what} later` }],
           ['steps:split', 'Split', { disabled: none, aria: 'Put the picked pieces in a new step' }],
           ['steps:join', 'Join', { disabled: !i, aria: 'Join this step with the one before' }],
+          [
+            'steps:sub',
+            'Sub',
+            {
+              active: none && !!(sub || attach),
+              aria: none
+                ? sub
+                  ? 'Build this step in place'
+                  : attach
+                    ? 'Build this sub-build in place'
+                    : 'Build this step on its own'
+                : 'Build the picked pieces on their own',
+            },
+          ],
           ['steps:auto', 'Auto', { disabled: !model.instructions, aria: 'Reset steps to the automatic order' }],
           more,
         ]

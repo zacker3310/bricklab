@@ -9,6 +9,7 @@ import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
 import { lookOnly } from './view-actions.js';
+import { isCutAway } from './visibility.js';
 
 export const brickOf = (id) => model.piece(id);
 // Sets or clears the piece in hand; a piece being moved is hidden from the scene until it's dropped or put back.
@@ -26,7 +27,7 @@ export function select(id) {
 }
 // In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
 function stepSelection({ list, i, pick }) {
-  const seen = (id) => !state.behind.has(id);
+  const seen = (id) => !isCutAway(id);
   if (!pick.length) return list[i].ids.filter(seen);
   const shown = shownAt(list, i);
   return pick.filter((id) => shown.has(id) && seen(id));

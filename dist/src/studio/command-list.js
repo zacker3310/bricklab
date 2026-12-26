@@ -73,6 +73,13 @@ export function defineCommands() {
     ['steps:to', 'Move picked pieces to a step…'],
     ['steps:split', 'Put picked pieces in a new step'],
     ['steps:join', 'Join this step with the one before'],
+    [
+      'steps:sub',
+      'Build this step or what is picked on its own, or in place',
+      '',
+      'sub-build subassembly aside selection',
+    ],
+    ['steps:name', 'Rename this sub-build…', '', 'subassembly'],
     ['steps:auto', 'Reset steps to the automatic order'],
     ['steps:cards', 'More parts of this step'],
     ['undo', 'Undo', shortcut('Z')],

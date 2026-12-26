@@ -15,20 +15,23 @@ test('the bar stands in the middle of a wide window, and beside the catalog in a
 });
 
 const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-test('seven buttons over the bar are a fingertip each, on one row where that fits, and off what stands beside them', () => {
+test('the buttons over the bar are a fingertip each, on one row where that fits, and off what stands beside them', () => {
+  for (const n of [7, 8, 9, 10]) stripFits(n);
+});
+function stripFits(n) {
   for (const [mode, w, h, rows, taken] of [
-    ['portrait', 390, 844, 1],
-    ['portrait', 360, 640, 1],
+    ['portrait', 390, 844, n < 8 ? 1 : 2],
+    ['portrait', 360, 640, n < 8 ? 1 : 2],
     ['portrait', 320, 568, 2],
     // The buttons of the view stand at the right, and a window that is mostly the browser's own bars is this low.
     ['portrait', 320, 454, 2, { x: 264, y: 128, w: 44, h: 44 }],
-    ['landscape', 568, 264, 1, { x: 512, y: 116, w: 44, h: 44 }],
+    ['landscape', 568, 264, n < 9 ? 1 : 2, { x: 512, y: 116, w: 44, h: 44 }],
     ['landscape', 844, 390, 1],
     ['desktop', 1440, 900, 1],
   ]) {
-    const at = `${w} by ${h}`,
-      strip = stripLayout(box(mode, w, h), 7, taken ? [taken] : []);
-    assert.equal(strip.cells.length, 7, at);
+    const at = `${n} on ${w} by ${h}`,
+      strip = stripLayout(box(mode, w, h), n, taken ? [taken] : []);
+    assert.equal(strip.cells.length, n, at);
     assert.equal(new Set(strip.cells.map((c) => c.y)).size, rows, at);
     for (const cell of strip.cells) {
       assert.ok(cell.w >= 44 && cell.h >= 44, `${at}: ${cell.w} by ${cell.h}`);
@@ -38,4 +41,4 @@ test('seven buttons over the bar are a fingertip each, on one row where that fit
     }
     if (taken) assert.ok(!over(strip, taken), at);
   }
-});
+}

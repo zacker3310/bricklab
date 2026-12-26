@@ -222,6 +222,7 @@ export class Workshop {
     this.selectedIds = [];
     this.overrides = new Map();
     this.hiddenSet = new Set();
+    this.lowered = new Map();
     // The section plane that the build is cut at, or null: see section() and ../view.js.
     this.cut = null;
     // How far the exploded view pulls the courses apart: see explode().
@@ -483,10 +484,21 @@ export class Workshop {
     this.hidden = id;
     this.sync();
   }
-  // Pieces left out of the drawing and of picking: hidden by hand, or not reached yet in instruction playback.
-  setHidden(set) {
+  // Pieces left out of the drawing and of picking: hidden by hand, or not reached yet in instruction playback. `lowered`
+  // has those that a sub-build puts on the plate while it is built, as { y } by id. A plane does not cut them.
+  setHidden(set, lowered = new Map()) {
     this.hiddenSet = set;
+    this.lowered = lowered;
     this.sync();
+  }
+  // What stands in for a piece's place in the document, or undefined.
+  placed(id) {
+    return this.overrides.get(id) ?? this.lowered.get(id);
+  }
+  // The box of a piece as it is drawn, which is that of what a plane leaves of it.
+  boxDrawn(b) {
+    const over = this.placed(b.id);
+    return over ? keptBox({ ...b, ...over }, null) : keptBox(b, this.cut);
   }
   // Cuts the build at a section plane, as ../view.js has one, or at none with null. What is behind it is neither drawn nor
   // picked and casts no shadow, and a piece that it goes through is drawn, picked and lit as what is left of it, closed
@@ -773,7 +785,7 @@ export class Workshop {
     for (const [id, stored] of all ? bricks.map((b) => [b.id, b]) : look) {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
-      const over = overrides.get(id);
+      const over = this.placed(id);
       const side = cut && !over ? sectionSide(stored, cut, this.extents) : 1;
       if (side < 0) continue;
       out.delete(id);
@@ -943,9 +955,7 @@ export class Workshop {
       out = [];
     for (const stored of this.model.bricks) {
       if (!wanted.has(stored.id)) continue;
-      const over = this.overrides.get(stored.id),
-        b = over ? { ...stored, ...over } : stored,
-        q = keptBox(b, over ? null : this.cut),
+      const q = this.boxDrawn(stored),
         x0 = q.x - 0.04,
         x1 = q.x2 + 0.04,
         y0 = q.y * UNIT - 0.04,
@@ -1037,7 +1047,7 @@ export class Workshop {
   }
   // Where a piece's top centre lands on screen, in CSS pixels; the piece wheel sits there and follows it.
   screenOf(b) {
-    const q = keptBox(b, this.cut);
+    const q = this.boxDrawn(b);
     this.camera.updateMatrixWorld();
     const v = new T.Vector3((q.x + q.x2) / 2, q.y2 * UNIT, (q.z + q.z2) / 2).project(this.eye);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
@@ -1266,12 +1276,12 @@ export class Workshop {
   // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
   // done, for a page that is on its way out of sight.
   async picture({ width = 320, now = false } = {}) {
-    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, cut, spread, dirty } = this,
+    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, lowered, overrides, cut, spread, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
       place = [camera.position.clone(), camera.quaternion.clone()],
       height = width / PICTURE_SHAPE,
-      whole = hidden == null && !hiddenSet.size && !overrides.size && !cut && !spread,
+      whole = hidden == null && !hiddenSet.size && !lowered.size && !overrides.size && !cut && !spread,
       workshop = lit === LIGHTS.workshop,
       fogged = [fog.near, fog.far];
     if (this.snap?.width !== width) {
@@ -1279,7 +1289,14 @@ export class Workshop {
       this.snap = new T.RenderTarget(width, height, { depthBuffer: false });
     }
     if (!whole) {
-      Object.assign(this, { hidden: null, hiddenSet: new Set(), overrides: new Map(), cut: null, spread: 0 });
+      Object.assign(this, {
+        hidden: null,
+        hiddenSet: new Set(),
+        lowered: new Map(),
+        overrides: new Map(),
+        cut: null,
+        spread: 0,
+      });
       this.sync();
     }
     if (!workshop) this.light(LIGHTS.workshop);
@@ -1317,7 +1334,7 @@ export class Workshop {
       this.flat = flat;
       if (!workshop) this.light(lit);
       if (!whole) {
-        Object.assign(this, { hidden, hiddenSet, overrides, cut, spread });
+        Object.assign(this, { hidden, hiddenSet, lowered, overrides, cut, spread });
         this.sync();
       }
       this.dirty = dirty || !whole || !workshop;

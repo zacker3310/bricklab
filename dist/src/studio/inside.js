@@ -1,20 +1,10 @@
 // Looking inside a build: the section plane with the pieces it cuts away, and the exploded view. None of it touches the
 // document. The rules are in ../view.js, the bars are drawn by ../hud/inside.js, and the scene leaves out what is cut away
 // and lifts what is pulled apart by itself.
-import { UNIT } from '../model.js';
 import { boxOf } from '../cad.js';
 import { withGroups } from '../outline.js';
-import {
-  SPREAD_START,
-  cutAway,
-  defaultSection,
-  explodedBox,
-  outOfSight,
-  sectionAt,
-  stepSection,
-  stepSpread,
-} from '../view.js';
-import { framed } from '../space.js';
+import { SPREAD_START, cutAway, defaultSection, explodedBox, sectionAt, stepSection, stepSpread } from '../view.js';
+import { around } from '../space.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -24,7 +14,7 @@ import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeHistory } from './history-bar.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSteps } from './steps-view.js';
-import { notBuiltYet } from './visibility.js';
+import { isCutAway, notBuiltYet } from './visibility.js';
 import { setAim } from './aim.js';
 import { plural } from './transform.js';
 
@@ -179,12 +169,14 @@ export function dragSection(e) {
 
 // The pieces that are drawn.
 export function inSight() {
-  const unseen = outOfSight(state),
-    waiting = new Set(notBuiltYet());
-  return model.bricks.filter((b) => !unseen.has(b.id) && !waiting.has(b.id));
+  const waiting = new Set(notBuiltYet());
+  return model.bricks.filter((b) => !state.visOff.has(b.id) && !isCutAway(b.id) && !waiting.has(b.id));
 }
 // The box round pieces as they are drawn.
-export const shownBox = (list) => (state.view.explode ? explodedBox(list, state.view.explode.spread) : boxOf(list));
+export const shownBox = (list) =>
+  state.view.explode
+    ? explodedBox(list, state.view.explode.spread)
+    : boxOf(list.map((b) => ({ ...b, ...world.lowered.get(b.id) })));
 // What the camera looked at before, how far away it was, and where in x and z it was turned to in here.
 let before = null;
 function explode() {
@@ -222,29 +214,16 @@ function spreadBy(steps) {
     next = stepSpread(spread, steps);
   if (next !== spread) pullApart(next);
 }
-// How much of the build's height is left free under it, for the bar and the tools at the foot of the screen.
-const FOOT = 0.27;
 // Has the camera look at the build as it is drawn, whole and clear of the bars, from the side it is on and from no nearer
 // than it is.
 function frame() {
   const seen = inSight();
   if (!seen.length) return;
-  const { position, target, projection } = world.view(),
-    box = shownBox(seen),
-    foot = box.y - (box.y2 - box.y) * FOOT,
-    mx = (box.x + box.x2) / 2,
-    mz = (box.z + box.z2) / 2,
-    // framed() takes a build to stand on the ground in the middle of the plate, and goes back as far as it has to. From
-    // here it always has to.
-    about = { x: box.x - mx, x2: box.x2 - mx, y: 0, y2: box.y2 - foot, z: box.z - mz, z2: box.z2 - mz },
-    way = position.map((v, i) => v - target[i]),
-    away = Math.hypot(...way),
-    near = { position: way.map((v) => v / away), target: [0, 0, 0] },
-    fits = framed(near, about, world.flat, world.camera.aspect),
-    to = [fits.target[0] + mx, fits.target[1] + foot * UNIT, fits.target[2] + mz],
-    back = Math.max(away, Math.hypot(...fits.position.map((v, i) => v - fits.target[i])));
-  Object.assign(before, { x: to[0], z: to[2] });
-  world.look({ position: to.map((v, i) => v + (way[i] / away) * back), target: to, projection });
+  const now = world.view(),
+    away = Math.hypot(...now.position.map((v, i) => v - now.target[i])),
+    { position, target } = around(now, shownBox(seen), world.flat, world.camera.aspect, away);
+  Object.assign(before, { x: target[0], z: target[2] });
+  world.look({ position, target, projection: now.projection });
 }
 // Puts every piece back where it is, and the camera as far from what it looked at as it was, on the side it is on now. One
 // that was turned to something else in here stays with that, which has come down with the build.

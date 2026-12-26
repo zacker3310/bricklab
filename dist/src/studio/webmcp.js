@@ -177,6 +177,9 @@ const STEP_EDITS = {
   split: ['ids', 'before'],
   join: ['step'],
   order: ['step', 'to'],
+  sub: ['step', 'on'],
+  sub_build: ['ids', 'name'],
+  name: ['step', 'name'],
   reset: [],
   replace: ['steps'],
 };
@@ -248,7 +251,7 @@ function listSteps(input) {
   };
 }
 function changeSteps(input) {
-  const { op, label, dry_run: dry, step, to, before, ids, steps } = input ?? {},
+  const { op, label, dry_run: dry, step, to, before, ids, steps, on, name } = input ?? {},
     known = Object.hasOwn(STEP_EDITS, op ?? '') ? STEP_EDITS[op] : null,
     // Steps count from 1 here and from 0 in the plan.
     place = (n) => (Number.isInteger(n) ? n - 1 : undefined);
@@ -258,10 +261,13 @@ function changeSteps(input) {
   if (!refused && 'instructions' in model.extra) refused = FOREIGN_STEPS;
   if (!refused && known.includes('ids')) refused = badIds(ids);
   if (!refused && known.includes('steps')) refused = badSteps(steps);
+  if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
+  if (!refused && known.includes('name') && !(typeof name === 'string' || (op === 'sub_build' && name === undefined)))
+    refused = 'Supply name as a text';
   let done = null;
   if (!refused) {
     done = stepEdit(
-      { op, ids, steps, step: place(step), to: place(to), before: place(before) },
+      { op, ids, steps, on, name, step: place(step), to: place(to), before: place(before) },
       { dryRun: !!dry, label: label && String(label).slice(0, 80) },
     );
     refused = done.error ?? null;
@@ -837,7 +843,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_steps',
       description:
-        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order, without its notes and views.',
+        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; sub with on true builds a step on its own, away from the build, and with on false in place again, which on a step with attach takes the whole sub-build back; sub_build makes a sub-build called name of ids, which joins the build after the step that had the last of them; name renames the sub-build that a step is of; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order, without its notes and views.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -845,6 +851,8 @@ export function registerTools() {
           step: { type: 'integer', minimum: 1 },
           to: { type: 'integer', minimum: 1 },
           before: { type: 'integer', minimum: 1 },
+          on: { type: 'boolean' },
+          name: { type: 'string', maxLength: STEP_LIMITS.name },
           ids: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
           steps: {
             type: 'array',

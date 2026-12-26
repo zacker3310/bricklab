@@ -242,6 +242,9 @@ test('a browser is told of every field the tools take', async ({ studio }) => {
     'split',
     'join',
     'order',
+    'sub',
+    'sub_build',
+    'name',
     'reset',
     'replace',
   ]);

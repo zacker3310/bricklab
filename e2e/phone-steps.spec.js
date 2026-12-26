@@ -10,6 +10,7 @@ import {
   shortScreens,
   turnTo,
 } from './support/phone.js';
+import { applyForm, fillForm, form } from './support/panels.js';
 import { labels } from './support/visual.js';
 import { KIT, ON, at, expectFits, quantities, stair, stored } from './support/steps.js';
 
@@ -99,4 +100,33 @@ test('a tap picks a piece and a second one lets it go, and Later moves it', asyn
   await studio.tap('undo');
   expect(await stored(studio)).toBeNull();
   expect((await studio.diag()).stepsView.edit).toBe(true);
+});
+
+test('a sub-build is made, named and put back with a finger, and is whole in the picture', async ({ studio }) => {
+  await openSteps(studio, stair());
+  await studio.tap('steps:edit');
+  await studio.tap('steps:next');
+  await studio.tap('steps:sub');
+  let d = await studio.settled();
+  expect(d.stepsView).toMatchObject({ kind: 'sub', name: 'Sub-build 1', lowered: 1 });
+  await expectFits(studio, 'on a sub-build');
+  // Every corner of the piece on the plate is on screen, above the strip.
+  const strip = Math.min(...d.zones.filter((zone) => zone.id.startsWith('steps:')).map((zone) => zone.y));
+  for (const x of [-2, 0])
+    for (const y of [0, 3])
+      for (const z of [-1, 1]) {
+        const spot = await studio.screen(x, y, z);
+        expect(spot.x).toBeGreaterThan(0);
+        expect(spot.x).toBeLessThan(studio.viewport().width);
+        expect(spot.y).toBeGreaterThan(0);
+        if (!isLandscape(studio)) expect(spot.y).toBeLessThan(strip);
+      }
+  await studio.tap('steps:name');
+  await expect(form(studio.page)).toHaveCount(1);
+  await fillForm(studio.page, { name: 'Roof' });
+  await applyForm(studio.page);
+  await expect.poll(async () => (await studio.diag()).stepsView.name).toBe('Roof');
+  await studio.tap('steps:sub');
+  d = await studio.diag();
+  expect([d.stepsView.kind, d.steps, d.history.undo]).toEqual(['step', { i: 1, n: 3 }, 3]);
 });

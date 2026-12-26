@@ -105,6 +105,8 @@ export function validInstructions(raw, bricks) {
 // A text cut to a length. A character that takes two units is left out rather than cut in half.
 const cut = (v, max) => (v.length > max ? v.slice(0, max).replace(/[\ud800-\udbff]$/, '') : v);
 const text = (v, max) => (isText(v) ? cut(v, max) : null);
+// What somebody typed for a name or a note as an edit stores it: one line, cut to a length, or null for nothing.
+export const typed = (v, max) => text(typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v, max);
 const places = (v) =>
   Array.isArray(v) ? v.map((n) => (typeof n === 'number' ? Math.round(n * 1e4) / 1e4 + 0 : n)) : v;
 function view(v) {

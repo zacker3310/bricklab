@@ -14,7 +14,9 @@ const HALF = Math.tan((FOV * Math.PI) / 360),
   PICTURED = 0.88,
   WIDE = 1.5,
   // In a picture higher than it is wide the bars take more of the height, and the sides are what a build runs into.
-  UPRIGHT = { high: 0.7, wide: 0.92 };
+  UPRIGHT = { high: 0.7, wide: 0.92 },
+  // How much of a box's height around() leaves free under it.
+  FOOT = 0.27;
 
 // Everything for a ground `side` studs across. It is all worked out for the default plate, and `K` times as large on a
 // larger one, so that a plate looks alike from its own views whatever its size. A smaller one keeps the numbers of the
@@ -94,6 +96,21 @@ export function framed(view, box, flat = false, shape = WIDE) {
     away = Math.max(away, out(from, wide) / (filled * HALF) - (flat ? 0 : dot(from, look)));
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
+}
+// A view that shows the whole of a box, clear of the bars at the foot of the screen, from the side that `view` is on and
+// from no nearer than `least`.
+export function around({ position, target }, box, flat, shape, least) {
+  const foot = box.y - (box.y2 - box.y) * FOOT,
+    mx = (box.x + box.x2) / 2,
+    mz = (box.z + box.z2) / 2,
+    // framed() takes a build to stand on the ground in the middle of the plate, and goes back as far as it has to. From
+    // here it always has to.
+    about = { x: box.x - mx, x2: box.x2 - mx, y: 0, y2: box.y2 - foot, z: box.z - mz, z2: box.z2 - mz },
+    way = unit(sub(position, target)),
+    fits = framed({ position: way, target: [0, 0, 0] }, about, flat, shape),
+    to = [fits.target[0] + mx, fits.target[1] + foot * UNIT, fits.target[2] + mz],
+    back = Math.max(least, Math.hypot(...sub(fits.position, fits.target)));
+  return { position: to.map((v, i) => v + way[i] * back), target: to };
 }
 // Where a build's picture is taken from: the side the studio opens with, and as far away as it takes to have the whole of
 // the box round the build in it. Without a build it is of the ground, `side` studs across. The answer is a view with `K`,

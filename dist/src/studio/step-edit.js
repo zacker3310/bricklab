@@ -1,12 +1,14 @@
 // Edits of the instruction steps. The strip over the Steps bar, the keys, the command palette and the assistant's tool all
 // come through here, so they do the same things and are refused in the same words.
-import { FOREIGN_STEPS } from '../instructions.js';
+import { FOREIGN_STEPS, STEP_LIMITS } from '../instructions.js';
+import { piecesIn } from '../outline.js';
 import { besideOrder, editSteps, resolveSteps, shift, unheld } from '../step-plan.js';
 import { ofKind } from '../steps.js';
 import { askFields } from '../commands.js';
 import { model, state, hud } from './stage.js';
 import { toast } from './feedback.js';
 import { showSelection } from './selection.js';
+import { isCutAway } from './visibility.js';
 import { goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
@@ -44,7 +46,7 @@ function change(op, coalesce = null) {
   if (done.error) toast(done.error);
   else if (op.op !== 'reset') {
     if (state.steps) goStep(done.i);
-    // Steps does not show notes and views, so nobody can see them go.
+    // They go with a step that is joined or emptied, which is easily missed.
     if (done.removed) toast(`Removed ${losses(done.removed)} from the steps. Undo brings it back.`, 'undo');
   }
   return done;
@@ -107,7 +109,7 @@ function pickCard(k) {
       list[i].parts[k],
     )
       .map((b) => b.id)
-      .filter((id) => !state.behind.has(id)),
+      .filter((id) => !isCutAway(id)),
     next = ids.find((id) => !pick.includes(id));
   if (!ids.length) toast('These pieces are behind the section plane');
   setPick(next ? [...pick, next] : pick.filter((id) => !ids.includes(id)));
@@ -128,6 +130,34 @@ async function moveTo() {
     'Move',
   );
   if (typed) change(opOf(typed.step));
+}
+// Builds the picked pieces on their own, called as their group is when they are one, or without any the step that is
+// showing. A step that is built so already goes back into the build, and so does the whole of what it joins.
+function aside({ pick, list, i }) {
+  const { sub, attach } = list[i];
+  if (!pick.length) change({ op: 'sub', step: i, on: !sub && !attach });
+  else if (!change({ op: 'sub_build', ids: pick, name: groupOf(pick)?.name }).error) setPick([]);
+}
+const groupOf = (ids) =>
+  model.assemblies.find(({ id }) => {
+    const inside = new Set(piecesIn(model, [id]));
+    return inside.size === ids.length && ids.every((one) => inside.has(one));
+  });
+async function rename({ list, i }) {
+  const { sub, attach, name } = list[i],
+    key = sub ?? attach;
+  if (!key) {
+    toast('This step is not part of a sub-build');
+    return;
+  }
+  const typed = await askFields('Name this sub-build', [
+      { name: 'name', label: 'Name', value: name, wide: true, maxLength: STEP_LIMITS.name },
+    ]),
+    // The steps may have changed meanwhile.
+    step = typed ? stepsNow().findIndex((s) => (s.sub ?? s.attach) === key) : -1;
+  if (step < 0) return;
+  const here = state.steps?.list[state.steps.i];
+  change({ op: 'name', step: (here?.sub ?? here?.attach) === key ? state.steps.i : step, name: typed.name });
 }
 // What goes with the order when it is reset, in words.
 function losses({ notes, views, sub_builds: subs, other }) {
@@ -165,6 +195,8 @@ const EDITS = {
   split: ({ pick, i }) => change({ op: 'split', ids: pick, before: i + 1 }),
   join: ({ i }) => change({ op: 'join', step: i }),
   to: moveTo,
+  sub: aside,
+  name: rename,
 };
 function shiftBy(way) {
   const { pick, list, i } = state.steps,
