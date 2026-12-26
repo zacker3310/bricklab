@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batchOf, finishIn, partIn, rankOf, SURFACES } from '../dist/src/finishes.js';
+import { batchOf, finishIn, materialOf, partIn, rankOf, SURFACES } from '../dist/src/finishes.js';
 import { InstanceTable } from '../dist/src/instances.js';
 import { COLORS, Model, PARTS } from '../dist/src/model.js';
 import { exportGlb } from '../dist/src/gltf.js';
@@ -71,6 +71,24 @@ test('the surfaces are those of the design, and a solid one is what it always wa
     depthWrite: false,
   });
   assert.deepEqual(SURFACES.metallic, { roughness: 0.28, metalness: 0.9 });
+});
+
+test('a clear piece shows its far sides, only metal asks for the room, and what is asked for on top wins', () => {
+  let asked = 0;
+  const T = {
+      DoubleSide: 'both',
+      MeshStandardMaterial: class {
+        constructor(o) {
+          Object.assign(this, o);
+        }
+      },
+    },
+    make = (finish, more) => ({ ...materialOf(T, finish, () => (asked++, 'room'), more) });
+  assert.deepEqual(make(undefined), SURFACES.solid);
+  assert.deepEqual(make('transparent'), { ...SURFACES.transparent, side: 'both' });
+  assert.equal(asked, 0);
+  assert.deepEqual(make('metallic', { roughness: 1 }), { ...SURFACES.metallic, envMap: 'room', roughness: 1 });
+  assert.equal(asked, 1);
 });
 
 test('a finish counts in what a build looks like, and a build without one looks as it did', () => {

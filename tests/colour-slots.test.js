@@ -105,6 +105,12 @@ test('the slots are there again at the next visit, and only sizes that were on s
   assert.deepEqual(shelfOn(store).slots(12), kept);
 });
 
+test('colours used before there were slots get one, the newest last of all', () => {
+  const store = storeOf(JSON.stringify({ version: 1, recentColours: [CHERRY, LIME] }));
+  // The older of the two comes first and takes the last slot, and the newer one the slot before it.
+  assert.deepEqual(shelfOn(store).slots(6), [...HEX.slice(0, 3), CHERRY, LIME]);
+});
+
 test('slots that no studio wrote are not believed, and what a newer one keeps there stays', () => {
   const good = HEX.slice(1, 6);
   for (const slots of [
@@ -113,6 +119,7 @@ test('slots that no studio wrote are not believed, and what a newer one keeps th
     [],
     { 6: 'x' },
     { 6: HEX.slice(0, 4) },
+    { 6: [...HEX.slice(1, 6), HEX[1]] },
     { 6: Array(5).fill(HEX[0]) },
     { 6: [...good.slice(1), '#123456'] },
   ]) {
@@ -144,6 +151,7 @@ test('two rows of six where there is room, one where there is not, and on a phon
       colourSlots({ kind: w > h ? 'landscape' : 'portrait', w, h, safe, tabs, nameWidth: 44 });
   assert.equal(phone(390, 844), 12);
   assert.equal(phone(820, 1180), 12);
+  assert.equal(phone(320, 480), 6, 'two rows would put the pieces onto pages');
   assert.ok([6, 12].includes(phone(320, 568)));
   for (const [w, h] of [
     [844, 390],
@@ -172,6 +180,13 @@ const SCREENS = [
     [h, w, true],
   ]),
 ];
+test('on a low phone the finishes stand beside the title only where that saves names or pages', () => {
+  const page = (w, h) =>
+    paletteLayout({ kind: 'landscape', w, h, safe: { t: 0, r: 0, b: 0, l: 0 }, colours: 24, finishes: 3 });
+  const beside = (l) => l.finishes[0].y === l.back.y;
+  assert.deepEqual([page(540, 250), page(540, 300), page(844, 390)].map(beside), [true, false, false]);
+});
+
 const over = (a, b) =>
   a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
 const island = (w, h) => (w > h ? { t: 0, r: 47, b: 21, l: 47 } : { t: 47, r: 0, b: 34, l: 0 });
