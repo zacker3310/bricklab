@@ -497,7 +497,7 @@ export class Workshop {
     mesh.instanceMatrix.count = Infinity;
     mesh.instanceColor = new T.InstancedBufferAttribute(colors, 3).setUsage(usage);
     mesh.castShadow = true;
-    mesh.receiveShadow = !this.seeThrough;
+    mesh.receiveShadow = !this.seeThrough && finishIn(name) !== 'transparent';
     mesh.userData.part = name;
     this.scene.add(mesh);
     return mesh;
@@ -618,9 +618,11 @@ export class Workshop {
       this.anotherFrame();
       this.render(false);
     }
+    this.turned ||= on !== this.seeThrough;
     this.seeThrough = on;
     // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
-    for (const mesh of [...this.batches.values(), ...this.standIns.values()]) mesh.receiveShadow = !on;
+    for (const mesh of [...this.batches.values(), ...this.standIns.values()])
+      mesh.receiveShadow = !on && finishIn(mesh.userData.part) !== 'transparent';
     for (const known of this.brickMaterials.values()) this.thin(known);
     this.dirty = true;
   }
@@ -672,10 +674,23 @@ export class Workshop {
         b = over ? { ...stored, ...over } : stored;
       wanted.push({ id, batch: batchOf(b), x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
     }
+    // X-ray has the renderer make every mesh ready anew, for the sun's pass and for the camera's, when that pass draws it
+    // next, and it takes a change that waits by then to be on the card. So both draw once before the first change.
+    if (this.turned && (wanted.length || out.size)) {
+      this.turned = false;
+      this.recast();
+      this.anotherFrame();
+      this.render(false);
+    }
+    const made = new Set();
     const write = (name, slot, b) => {
       let mesh = this.batches.get(name);
       const room = this.table.capacity(name);
-      if (!mesh || mesh.instanceColor.count < room) mesh = this.remesh(name, room);
+      // A batch that was left out while it was empty may have missed the same, so it begins anew.
+      if (!mesh || mesh.instanceColor.count < room || !mesh.visible) {
+        mesh = this.remesh(name, room);
+        made.add(name);
+      }
       const d = dims({ part: partIn(name), r: b.r });
       dummy.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
@@ -694,7 +709,7 @@ export class Workshop {
       mesh.count = batch.count;
       // A finish that no piece has any more costs nothing.
       if (finishIn(part)) mesh.visible = batch.count > 0;
-      if (!batch.grew && batch.ranges.length) {
+      if (!made.has(part) && batch.ranges.length) {
         send(mesh.instanceMatrix, batch);
         send(mesh.instanceColor, batch);
       }

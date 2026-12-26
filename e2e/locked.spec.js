@@ -88,4 +88,36 @@ test.describe('with a finger', () => {
     const d = await studio.until((d) => d.project.bricks.length === 3, 'the copy to be put down');
     expect(d.project.bricks[2].finish).toBe('metallic');
   });
+  test('the ghost of an aimed copy has the finish of its piece, whatever is in hand, and is placed in it', async ({
+    studio,
+  }) => {
+    const plain = { id: 'plain', part: 'b22', x: 6, y: 0, z: -6, r: 0, color: COLOR.azure };
+    await studio.open({ project: { ...project, bricks: [...project.bricks, plain] } });
+    await studio.tap('sheet:toggle');
+    await studio.tap('colours');
+    await studio.tap('finish:transparent');
+    await studio.tap('colours:back');
+    await studio.tap('sheet:handle');
+    const ghost = () =>
+      studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return [...world.ghosts].find(([, material]) => material === world.ghost.material)[0];
+      });
+    let pieces = 3;
+    for (const [id, on, finish] of [
+      ['a', [1, 6, 1], 'metallic'],
+      ['plain', [7, 3, -5], undefined],
+    ]) {
+      await studio.tap('tool:select');
+      await studio.tapWorld(...on);
+      await studio.until((d) => d.wheel?.id === id, 'the wheel to open');
+      await studio.tapSlot('copy');
+      await studio.tapWorld(-6, 0, id === 'a' ? 6 : 0);
+      await studio.until((d) => d.aim?.ok, 'the tap to aim');
+      expect(await ghost(), `the ghost of ${id}`).toBe(finish);
+      await studio.tap('aim:place');
+      const d = await studio.until((d) => d.pieces === pieces + 1, 'the copy to be put down');
+      expect(d.project.bricks[pieces++].finish).toBe(finish);
+    }
+  });
 });
