@@ -1261,3 +1261,10 @@ test('a pattern in a turned file whose copies fall as it opens dissolves', () =>
   assert.ok(!back.bricks.some((b) => b.feature));
   assert.deepEqual([back.piece('src').y, back.bricks.at(-1).y], [0, 1]);
 });
+test('an edit that patches and deletes the same half of a hinge deletes it, as it does with any piece', () => {
+  for (const id of ['post', 'arm']) {
+    const m = open([POST, ARM, at('b', 'b11', 9, 0, 9)]);
+    assert.equal(m.batch({ update: moved(m.bricks, { x: 1 }), remove: [id] }), null);
+    assert.equal(m.bricks.length, 2);
+  }
+});

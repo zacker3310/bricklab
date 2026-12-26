@@ -1411,15 +1411,9 @@ export class Model {
       };
       return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
     });
-    if (!this.joints.length && changed.length > 1) {
-      const from = [...patches.keys()].map((id) => byId.get(id)),
-        to = new Map(this.bricks.filter((b) => !gone.has(b.id)).map((b, i) => [b, after[i]])),
-        error =
-          from.filter(isHinge).length > 1 &&
-          partsHinge(
-            from,
-            from.map((b) => to.get(b)),
-          );
+    if (!this.joints.length && changed.filter(isHinge).length > 1) {
+      const from = this.bricks.filter((b) => patches.has(b.id) && !gone.has(b.id)),
+        error = partsHinge(from, changed);
       if (error) return { error };
     }
     after.push(...added);
