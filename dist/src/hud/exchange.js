@@ -2,6 +2,7 @@
 // while a file is read, and the report of what became of it. dialogs.js draws the frame and the title round them. They are
 // plain functions that are handed the HUD.
 import { missingParts, number } from '../exchange.js';
+import { SCALES, pictureOf, pictureSize, pictureWords } from '../view.js';
 import { C, plural } from './theme.js';
 
 // The credit the LDraw parts library asks for (README.md has it in full).
@@ -45,66 +46,117 @@ const heightOf = (lines, size) => lines.length * Math.ceil(size * 1.3);
 
 // --- Export ---
 
-// Where the screen is too low for all of it the name of the build goes first, then the word on saving, and then what each
-// download is good for. The credit stays.
+// The downloads and the picture with its sizes, one under the other. On a screen that is wide and low the downloads stand
+// beside each other, and the picture beside its sizes. Where there is no room for all of it the name of the build goes
+// first, then the word on saving, and then what each download is good for. The credit stays, and so does what will be in
+// the picture.
 function exportLayout(hud, mw) {
   const { model } = hud.s,
     touch = hud.mode !== 'desktop',
     left = missingParts(model.bricks).reduce((n, m) => n + m.count, 0),
-    cols = columns(hud),
+    wide = columns(hud) > 1,
     bh = touch ? 44 : 46,
     size = small(hud),
-    options = [
-      ['download', 'Download project (.bricklab)', 'Editable file • every brick, colour and position'],
-      ['photo', 'Save image (.png)', 'A clean picture of your current camera view'],
+    step = Math.ceil(size * 1.3),
+    inner = mw - 48,
+    files = [
+      [
+        'download',
+        'Download project (.bricklab)',
+        'Project (.bricklab)',
+        'Editable file • every brick, colour and position',
+      ],
       left
         ? [
             'ldraw:export',
             'Download LDraw (.ldr)',
+            'LDraw (.ldr)',
             `${plural(left, 'piece')} ${left === 1 ? 'has' : 'have'} no LDraw part`,
             C.yellow,
           ]
-        : ['ldraw:export', 'Download LDraw (.ldr)', 'For other brick programs, in the order of the steps'],
-      ['gltf:export', 'Download 3D model (.glb)', 'For 3D programs, 8 mm to a stud'],
+        : [
+            'ldraw:export',
+            'Download LDraw (.ldr)',
+            'LDraw (.ldr)',
+            'For other brick programs, in the order of the steps',
+          ],
+      ['gltf:export', 'Download 3D model (.glb)', '3D model (.glb)', 'For 3D programs, 8 mm to a stud'],
     ],
-    credit = hud.lines(CREDIT, mw - 48, size),
+    picture = pictureOf(hud.s, hud.coarse),
+    says = pictureWords(picture),
+    credit = hud.lines(CREDIT, inner, size),
     saves = 'Your work also saves automatically in this browser.',
-    room = hud.h - 32,
-    under = heightOf(credit, size) + 14,
-    about = 60 + (options.length / cols) * (bh + 28) + under <= room,
-    pitch = bh + (about ? 28 : GAP),
-    body = (options.length / cols) * pitch + under,
-    named = 92 + body <= room,
-    top = named ? 92 : 60,
-    saved = top + body + 20 <= room;
-  return {
-    options,
-    cols,
-    bh,
-    about,
-    pitch,
-    size,
-    credit,
-    saves,
-    named,
-    saved,
-    top,
-    height: top + body + (saved ? 20 : 0),
+    room = hud.h - 32;
+  // Puts everything in its place, counted from the top of the first button.
+  const lay = (about, words) => {
+    const buttons = [],
+      texts = [];
+    let y = 0;
+    const file = ([id, label, brief, note, color = C.muted], x, w) => {
+        buttons.push({ id, label: wide ? brief : label, aria: label, x, y, w, h: bh });
+        const lines = !about ? [] : wide ? hud.lines(note, w, size) : [note];
+        if (about) texts.push({ lines, x, y: y + bh + 12, w, color });
+        return about ? 28 + (lines.length - 1) * step : GAP;
+      },
+      photo = () => {
+        const w = wide ? (inner - 12) / 2 : inner;
+        buttons.push({ id: 'photo', label: 'Save image (.png)', x: 0, y, w, h: bh });
+        if (!wide) y += bh + GAP;
+        sizes(wide ? w + 12 : 0, y, w);
+        y += bh;
+        texts.push({ lines: words, x: 0, y: y + 12, w: inner, color: C.text });
+        y += words.length * step + (about ? 16 : 6);
+      },
+      sizes = (x, y, w) => {
+        const across = (w - (SCALES.length - 1) * 4) / SCALES.length;
+        SCALES.forEach((n, i) =>
+          buttons.push({
+            id: `png:${n}`,
+            label: `${n}×`,
+            aria: n === 1 ? 'Picture as large as the view' : `Picture ${n} times as large as the view`,
+            x: x + i * (across + 4),
+            y,
+            w: across,
+            h: bh,
+            active: picture.scale === n,
+            disabled: pictureSize(hud.s.view.buffer, n, hud.coarse).scale !== n,
+          }),
+        );
+      };
+    if (wide) {
+      const w = (inner - 24) / 3;
+      y += bh + Math.max(...files.map((one, i) => file(one, i * (w + 12), w)));
+      photo();
+    } else {
+      y += bh + file(files[0], 0, inner);
+      photo();
+      for (const one of files.slice(1)) y += bh + file(one, 0, inner);
+    }
+    return { buttons, texts, under: y, high: y + heightOf(credit, size) + 14 };
   };
+  const full = hud.lines(says, inner, size),
+    // The last way has the words on the picture on one line, however small.
+    ways = [lay(true, full), lay(false, full), lay(false, [says])],
+    way = ways.find((l) => 60 + l.high <= room) ?? ways[2],
+    named = 92 + way.high <= room,
+    top = named ? 92 : Math.max(52, Math.min(60, room - way.high)),
+    saved = top + way.high + 20 <= room;
+  return { ...way, size, credit, saves, named, saved, top, height: top + way.high + (saved ? 20 : 0) };
 }
 function exportDialog(hud, l, { x, y, mw }) {
-  const cw = (mw - 48 - (l.cols - 1) * 12) / l.cols;
-  if (l.named) hud.text(hud.s.model.name, x + 24, y + 74, hud.fit(hud.s.model.name, mw - 48, 16, 400), C.muted);
-  l.options.forEach(([id, label, about, color = C.muted], i) => {
-    const xx = x + 24 + (i % l.cols) * (cw + 12),
-      yy = y + l.top + Math.floor(i / l.cols) * l.pitch;
-    hud.button(id, label, xx, yy, cw, l.bh);
-    if (l.about) hud.text(about, xx, yy + l.bh + 12, hud.fit(about, cw, l.size, 400), color);
-  });
-  const under = y + l.top + (l.options.length / l.cols) * l.pitch + 8;
-  print(hud, l.credit, x + 24, under, l.size, C.muted);
+  const left = x + 24,
+    top = y + l.top;
+  if (l.named) hud.text(hud.s.model.name, left, y + 74, hud.fit(hud.s.model.name, mw - 48, 16, 400), C.muted);
+  for (const { id, label, aria, active, disabled, ...at } of l.buttons)
+    hud.button(id, label, left + at.x, top + at.y, at.w, at.h, { aria, active, disabled });
+  for (const { lines, color, w, ...at } of l.texts)
+    lines.forEach((line, i) =>
+      hud.text(line, left + at.x, top + at.y + i * Math.ceil(l.size * 1.3), hud.fit(line, w, l.size, 400), color),
+    );
+  const under = top + l.under + 8;
+  print(hud, l.credit, left, under, l.size, C.muted);
   if (l.saved)
-    hud.text(l.saves, x + 24, under + heightOf(l.credit, l.size) + 6, hud.fit(l.saves, mw - 48, l.size, 400), C.muted);
+    hud.text(l.saves, left, under + heightOf(l.credit, l.size) + 6, hud.fit(l.saves, mw - 48, l.size, 400), C.muted);
 }
 
 // --- What an LDraw file would leave out ---

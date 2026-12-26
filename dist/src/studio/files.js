@@ -3,9 +3,9 @@
 import { fileName } from '../shelf.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { showSelection } from './selection.js';
 import { closeWheel } from './wheel-actions.js';
 import { plural } from './transform.js';
+import { pictureNotes, pictureOf } from '../view.js';
 import { LARGEST, kindOf } from '../exchange.js';
 import { openLdraw } from './interchange.js';
 import { openNew, tell } from './builds.js';
@@ -21,23 +21,34 @@ export function download(blob, name) {
 export function safeName() {
   return fileName(model.name);
 }
+// Whether a picture is being made. A large one takes a moment and a lot of memory, so there is one at a time.
+let taking = false;
+// Saves a picture of the view, as large as was chosen in the Export dialog. The studio is afterwards as it was before.
 export async function photo() {
+  if (taking) {
+    toast('The last picture is still being made');
+    return;
+  }
+  taking = true;
   state.modal = null;
   closeWheel();
-  world.preview(null);
-  world.marks(null);
-  world.select(null);
-  world.gizmo(null);
-  world.line(null);
-  world.render(false);
-  document.querySelector('#world').toBlob((blob) => {
-    if (blob) {
-      download(blob, safeName() + '.png');
-      toast('Snapshot downloaded');
-    } else toast('Image export failed. Please try again.');
-    showSelection();
-  }, 'image/png');
   hud.dirty = true;
+  try {
+    if (pictureOf(state, hud.coarse).scale > 1) {
+      toast('Taking the picture…');
+      // Until that is on screen: nothing moves while a large one is drawn.
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    }
+    const picture = pictureOf(state, hud.coarse),
+      name = safeName();
+    download(await world.capture(picture.scale), name + '.png');
+    toast('Snapshot downloaded' + pictureNotes(picture));
+  } catch (err) {
+    console.warn('[Bricklab] The picture could not be made', err);
+    toast('Image export failed. Please try again.');
+  } finally {
+    taking = false;
+  }
 }
 // A showcase build is a project file like any other: it opens undoably, and a failed fetch leaves the current build alone.
 // The dialog stays up while it downloads; if the user closes it or edits meanwhile, they have moved on and it is dropped.

@@ -931,7 +931,15 @@ test.describe('menu and dialogs', () => {
       name: 'My builds',
       zones: () => ['close', 'lib:tab:builds', 'lib:tab:new', 'lib:tab:trash', 'lib:open:plate', 'lib:more:plate'],
     },
-    { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
+    {
+      entry: 'export',
+      name: 'Export',
+      zones: (landscape) => {
+        const picture = ['photo', 'png:1', 'png:2', 'png:4'],
+          others = ['ldraw:export', 'gltf:export'];
+        return ['close', 'download', ...(landscape ? [...others, ...picture] : [...picture, ...others])];
+      },
+    },
     { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
     { entry: 'help', name: 'Help', zones: () => ['close'] },
     {

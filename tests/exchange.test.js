@@ -388,6 +388,10 @@ test('each dialog fits every screen, with the longest names and counts there can
     notes: ['2,000 pieces fell, because gravity is on.', '2,000 pieces took the nearest colour there is.'],
   };
   const model = { name: 'x'.repeat(60), bricks: PARTS.map((p, i) => ({ id: `${i}`, part: p.id })) };
+  // Everything that can be said of a picture.
+  const view = { xray: true, png: 4, buffer: [1996, 1396] },
+    visOff = new Set(['1', '2']),
+    steps = { list: Array(120), i: 99 };
   for (const [w, h, mode] of [
     [1440, 900, 'desktop'],
     [390, 844, 'phone'],
@@ -397,7 +401,7 @@ test('each dialog fits every screen, with the longest names and counts there can
     [568, 264, 'phone'],
   ])
     for (const type of ['export', 'missing', 'reading', 'report']) {
-      const hud = { w, h, mode, ctx, lines, textWidth, s: { model, exchange } },
+      const hud = { w, h, mode, ctx, lines, textWidth, s: { model, exchange, view, visOff, steps } },
         high = exchangeHeight(hud, type, Math.min(w - 24, 620));
       assert.ok(high <= h - 32, `${type} is ${high} high on ${w} by ${h}`);
     }

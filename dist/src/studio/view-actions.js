@@ -1,6 +1,6 @@
 // Ways of looking at the build: what the View panel's own controls and commands do. None of them touches the document.
 import { boxOf } from '../cad.js';
-import { LIGHTS, nextLight, viewPrefs } from '../view.js';
+import { LIGHTS, SCALES, nextLight, picturePrefs, viewPrefs } from '../view.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { setAim } from './aim.js';
@@ -45,6 +45,15 @@ const verbs = {
     toast(world.flat ? 'Orthographic camera' : 'Perspective camera');
   },
   turntable: () => (state.view.turntable ? stopTurntable() : startTurntable()),
+  ...Object.fromEntries(
+    SCALES.map((scale) => [
+      `png:${scale}`,
+      () => {
+        state.view.png = scale;
+        saveViewPrefs();
+      },
+    ]),
+  ),
 };
 // Opens the panel in front of whatever has its place, and answers whether it is open. Steps keeps its own.
 function openViewPanel() {
@@ -107,7 +116,8 @@ export function stopTurntable() {
 
 // --- What the device keeps ---
 
-// The light is a taste of this device's, as the sound is, so no build carries it. It has a key of its own.
+// The light is a taste of this device's, as the sound is, and so is what a picture is saved as, so no build carries them.
+// They have a key of their own.
 const KEY = 'bricklab.view.v1';
 function setLight(id) {
   state.view.light = id;
@@ -122,11 +132,13 @@ export function applyViewPrefs() {
     console.warn('[Bricklab] Saved view settings could not be read', err);
   }
   setLight(viewPrefs(raw).light);
+  Object.assign(state.view, picturePrefs(raw), { buffer: world.bufferSize });
 }
-// Where the device has no room the light lasts until the studio is closed. No build gives way for it.
+// Where the device has no room they last until the studio is closed. No build gives way for it.
 function saveViewPrefs() {
+  const { light, png } = state.view;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ light: state.view.light }));
+    localStorage.setItem(KEY, JSON.stringify({ light, ...(png !== 1 && { png }) }));
   } catch (err) {
     console.warn('[Bricklab] View settings could not be saved', err);
   }

@@ -9,7 +9,7 @@ import { batchOf, finishIn, lightRoom, materialOf, partIn, rankOf } from './fini
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
-import { namedView, BEHIND, LIGHTS } from './view.js';
+import { namedView, pictureTiles, BEHIND, LIGHTS } from './view.js';
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
@@ -998,6 +998,80 @@ export class Workshop {
     _nodes.nodeFrame.update();
     info.frame = _nodes.nodeFrame.frameId;
   }
+  // What is drawn now that is neither the build, nor its ground, nor its light: the arrows, outlines, marks and the piece
+  // in hand.
+  laidOver() {
+    const { sky, sun, fill, ground, base, studs, grid, batches, standIns } = this,
+      belongs = new Set([sky, sun, fill, ground, base, studs, grid, ...batches.values(), ...standIns.values()]);
+    return this.scene.children.filter((o) => o.visible && !belongs.has(o));
+  }
+  // The size of the canvas in pixels, which is that of a picture of the view, and of each tile of a larger one.
+  get bufferSize() {
+    const { width, height } = this.renderer.domElement;
+    return [width, height];
+  }
+  // A picture of the view as a PNG, `scale` times as large as the screen shows it each way. A piece that is in hand or being
+  // dragged is where the document has it, hidden ones stay hidden, and nothing that is laid over the build is in it.
+  //
+  // A large one is drawn in tiles of the canvas's own size, so that the graphics card needs no more memory for it than for
+  // the screen. All of them are drawn on the canvas in one go and everything is put back before anything is waited for, so
+  // no edit comes between two of them and the screen never shows one: whatever it draws next covers them. It throws where
+  // the graphics card is gone, or where the browser has no canvas that large.
+  async capture(scale = 1) {
+    const { renderer: r, camera, lens, hidden, overrides } = this,
+      { aspect } = camera,
+      [w, h] = this.bufferSize,
+      width = w * scale,
+      height = h * scale,
+      sheet = Object.assign(document.createElement('canvas'), { width, height }),
+      // Kept off the graphics card, which would have to hold all of it.
+      paper = sheet.getContext('2d', { willReadFrequently: true }),
+      moved = hidden != null || overrides.size > 0;
+    // One past its limit is null, or takes every call and stays empty.
+    paper?.fillRect(width - 1, height - 1, 1, 1);
+    if (!paper?.getImageData(width - 1, height - 1, 1, 1).data[3])
+      throw new Error(`No canvas of ${width} by ${height}`);
+    paper.clearRect(width - 1, height - 1, 1, 1);
+    if (moved) {
+      Object.assign(this, { hidden: null, overrides: new Map() });
+      this.sync();
+    }
+    const over = this.laidOver();
+    try {
+      for (const o of over) o.visible = false;
+      // In a frame of its own the sun's map is drawn for it where one is due.
+      this.anotherFrame();
+      for (const [x, y] of pictureTiles([w, h], scale)) {
+        if (scale > 1) {
+          for (const c of [camera, lens]) c.setViewOffset(width, height, x, y, w, h);
+          // A canvas is a whole number of pixels, and the view's shape is that of the window.
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+        }
+        this.drawBuild();
+        paper.drawImage(r.domElement, x, y);
+      }
+    } finally {
+      this.anotherFrame();
+      for (const o of over) o.visible = true;
+      for (const c of [camera, lens]) c.view = null;
+      camera.updateProjectionMatrix();
+      if (moved) {
+        Object.assign(this, { hidden, overrides });
+        this.sync();
+      }
+      this.dirty = true;
+    }
+    // What was drawn on a card that went meanwhile is nothing, and no error. WebGPU only tells of it later.
+    const gone = this.lost,
+      blob = !gone && (await new Promise((resolve) => sheet.toBlob(resolve, 'image/png')));
+    // Its memory is wanted back now, not when the page is next tidied up.
+    sheet.width = sheet.height = 0;
+    if (gone || (await Promise.race([r.backend.device?.lost, null])))
+      throw new Error('The graphics card went while a picture was drawn');
+    if (!blob) throw new Error('The browser made no file of the picture');
+    return blob;
+  }
   // A picture of the build for its card, `width` pixels wide, as { width, height, data } with four bytes to a pixel from
   // the top left. It has every piece, the hidden ones too, where the document has it, on its ground and in the light of a
   // new studio, and nothing that is only laid over the build. It is drawn into a target of its own, so the screen keeps
@@ -1006,15 +1080,14 @@ export class Workshop {
   // second time and keep a second note of what the card holds of it. `now` has the pixels read before anything else is
   // done, for a page that is on its way out of sight.
   async picture({ width = 320, now = false } = {}) {
-    const { renderer: r, camera, flat, model, ground, lit, hidden, hiddenSet, overrides, dirty } = this,
+    const { renderer: r, camera, flat, model, lit, hidden, hiddenSet, overrides, dirty } = this,
       { fog } = this.scene,
       { near, far, aspect } = camera,
       place = [camera.position.clone(), camera.quaternion.clone()],
       height = width / PICTURE_SHAPE,
       whole = hidden == null && !hiddenSet.size && !overrides.size,
       workshop = lit === LIGHTS.workshop,
-      fogged = [fog.near, fog.far],
-      belongs = new Set([this.sky, this.sun, this.fill, ground, this.base, this.studs, this.grid]);
+      fogged = [fog.near, fog.far];
     if (this.snap?.width !== width) {
       this.snap?.dispose();
       this.snap = new T.RenderTarget(width, height, { depthBuffer: false });
@@ -1024,8 +1097,7 @@ export class Workshop {
       this.sync();
     }
     if (!workshop) this.light(LIGHTS.workshop);
-    for (const mesh of [...this.batches.values(), ...this.standIns.values()]) belongs.add(mesh);
-    const over = this.scene.children.filter((o) => o.visible && !belongs.has(o));
+    const over = this.laidOver();
     let pixels;
     this.flat = false;
     try {

@@ -118,3 +118,52 @@ const IDS = Object.keys(LIGHTS);
 export const nextLight = (id) => IDS[(IDS.indexOf(id) + 1) % IDS.length];
 // The view settings a device keeps, from whatever was read there.
 export const viewPrefs = (raw) => ({ light: IDS.includes(raw?.light) ? raw.light : IDS[0] });
+
+// --- Pictures ---
+
+// How many times the size of the view a picture may have, each way.
+export const SCALES = [1, 2, 4];
+// The largest canvas that every browser draws on: in pixels to an edge, and in all. That of a hand-held device holds less.
+const EDGE = 8192,
+  AREA = 33_500_000,
+  HANDHELD = 16_777_216;
+// How large a picture of the view comes out, given the size of the canvas it is drawn on: `scale` times that, or as much of
+// it as there can be. One of the size of the view can always be had.
+export function pictureSize([width, height], scale, handheld = false) {
+  const fits = (n) => Math.max(width, height) * n <= EDGE && width * height * n ** 2 <= (handheld ? HANDHELD : AREA),
+    most = SCALES.findLast((n) => n === 1 || (n <= scale && fits(n)));
+  return { scale: most, width: width * most, height: height * most };
+}
+// Where the tiles of a picture go, each as large as the canvas, row by row.
+export const pictureTiles = ([width, height], scale) =>
+  Array.from({ length: scale ** 2 }, (_, i) => [(i % scale) * width, Math.floor(i / scale) * height]);
+// What a device keeps of it, from whatever was read there.
+export const picturePrefs = (raw) => ({ png: SCALES.includes(raw?.png) ? raw.png : 1 });
+// What a picture of the view would be like now, from the studio's state, for the two that follow. `step` is [the step that
+// is shown, how many there are], or null.
+export const pictureOf = ({ view, visOff, model, steps }, handheld) => ({
+  ...pictureSize(view.buffer, view.png, handheld),
+  xray: view.xray,
+  hidden: model.bricks.filter((b) => visOff.has(b.id)).length,
+  step: steps && [steps.i + 1, steps.list.length],
+});
+// What will be in a picture, for the dialog: its size, and everything about the view that a person may have forgotten.
+export const pictureWords = ({ width, height, xray, hidden, step }) =>
+  [
+    `${width} × ${height} pixels, your view as it is now.`,
+    step && `It shows step ${step[0]} of ${step[1]}.`,
+    xray && 'X-ray is on.',
+    hidden && (hidden === 1 ? '1 hidden piece is left out.' : `${hidden} hidden pieces are left out.`),
+  ]
+    .filter(Boolean)
+    .join(' ');
+// The same for the message once it is made, where only what is not as usual is named.
+export function pictureNotes({ scale, width, height, xray, hidden, step }) {
+  const notes = [
+    scale > 1 && `${width} × ${height}`,
+    step && `step ${step[0]} of ${step[1]}`,
+    xray && 'X-ray on',
+    hidden && `${hidden} ${hidden === 1 ? 'piece' : 'pieces'} hidden`,
+  ].filter(Boolean);
+  return notes.length ? `: ${notes.join(', ')}` : '';
+}
