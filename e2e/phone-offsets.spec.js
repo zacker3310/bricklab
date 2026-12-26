@@ -2,6 +2,7 @@
 // bar, the form that moves by a typed way, and the settings that fit every screen.
 import { COLOR } from './support/studio.js';
 import { test, expect } from './support/files.js';
+import { spoken } from './support/catalog.js';
 import {
   SCREENS,
   TARGET,
@@ -66,4 +67,32 @@ test('the settings fit every screen, with switches a finger can hit and no card 
       for (const b of switches.slice(i + 1)) expect(a.x + a.w <= b.x || a.y + a.h <= b.y).toBe(true);
     }
   }
+});
+
+test('the button for the next spot counts the spots half a stud off as well', async ({ studio }) => {
+  const pair = build('Pair', [piece('a', 't11', 0, 0, 0, COLOR.sunflower), piece('b', 't11', 1, 0, 0, COLOR.coral)], {
+    version: 4,
+    plate: 0,
+  });
+  await studio.open({ project: pair });
+  await menu(studio, 'settings');
+  await studio.tap('half');
+  await studio.tap('close');
+  await studio.tap('sheet:toggle');
+  await studio.tap('part:b11');
+  await studio.tapWorld(1, 0.4, 0.5);
+  await studio.until((d) => d.aim, 'the ghost');
+  const which = async () =>
+      (await spoken(studio.page, 'aim:next'))
+        .match(/This is (\d+) of (\d+)/)
+        .slice(1)
+        .map(Number),
+    [, n] = await which(),
+    seen = [];
+  expect(n).toBeGreaterThan(2);
+  for (let i = 0; i < n; i++) {
+    seen.push((await which())[0]);
+    await studio.tap('aim:next');
+  }
+  expect(new Set(seen).size, `${seen}`).toBe(n);
 });

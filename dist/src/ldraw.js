@@ -381,8 +381,8 @@ export const oneLine = (s) =>
     .trim();
 // The line of our own that says what plate a build stands on, 0 for none.
 const PLATE_LINE = '!BRICKLAB PLATE',
-  // Said of a build with a piece that lies on the plate half a stud off, where nothing can be put but a fall can leave one.
-  HALVES_LINE = '!BRICKLAB HALVES ON PLATE';
+  // Said of a build with a piece that lies on the ground half a stud off: on the table, or where a fall left it on a plate.
+  HALVES_LINE = '!BRICKLAB HALVES';
 // Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
 function title(name) {
@@ -424,7 +424,7 @@ export function exportLdraw(doc, { name } = {}) {
   // Other programs pass over a command they do not know. This studio puts the build back on its own plate, and by it knows
   // which of the pieces are half a stud off, so a build with one always has the line.
   if (plate !== undefined || bricks.some(isHalf)) lines.push(`0 ${PLATE_LINE} ${plate ?? DEFAULT_PLATE}`);
-  if (plate !== 0 && bricks.some((b) => b.y === 0 && isHalf(b))) lines.push(`0 ${HALVES_LINE}`);
+  if (bricks.some((b) => b.y === 0 && isHalf(b))) lines.push(`0 ${HALVES_LINE}`);
   let written = 0;
   for (const step of resolveSteps(bricks, instructions)) {
     if (step.attach) continue;
@@ -666,14 +666,14 @@ function latticeOf(placed) {
 // That lattice may be the one of the pieces half a stud off, where they are many. On a plate the lowest ones cannot be, so
 // of the four lattices half a stud apart this is the one that has the most of those on whole studs; the first one, where
 // no other has more. A build that this studio wrote says so by its plate line, and its whole studs are ours, unless it
-// then had nothing but halves standing on that plate and does not say so (`halves`): somebody moved it.
+// now has nothing but halves on the ground and does not say so (`halves`): then somebody moved it.
 function wholeStuds(placed, offset, { plate, halves }) {
   const on = placed.filter((p) => onLattice(p.corner, offset, HALVES)),
     foot = on.reduce((low, p) => Math.min(low, p.corner[1]), Infinity),
     lowest = on.filter((p) => p.corner[1] - foot <= NEAR),
     ours = [0, 0, 0];
   if (plate !== undefined && onLattice(offset, ours, HALVES))
-    if (!plate || halves || Math.abs(foot) > NEAR || lowest.some((p) => onLattice(p.corner, ours))) return ours;
+    if (halves || Math.abs(foot) > NEAR || lowest.some((p) => onLattice(p.corner, ours))) return ours;
   const wrapped = (v, by) => (v + by > 10 ? v + by - 20 : v + by);
   let best = offset,
     most = -1;

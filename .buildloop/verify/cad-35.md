@@ -14,7 +14,7 @@
 
 - A reviewer who had not seen the work read the document side of the diff and found one fault: a build with a piece that fell half a
   stud off onto the plate lost that piece on the way through LDraw, or its half where nothing whole stood beside it. Mended with
-  a line of our own in such files, `0 !BRICKLAB HALVES ON PLATE`, and a test that failed before. Nothing wrong was found in files,
+  a line of our own in such files, `0 !BRICKLAB HALVES`, and a test that failed before. Nothing wrong was found in files,
   links and edits.
 
 ## Browsers
@@ -46,16 +46,16 @@ side with their switches over their names. The text of the third card while it i
 
 3,990 pieces, ms, before and after in turns, medians, load 2.5:
 
-| | before | after |
-|---|---|---|
-| paint | 0.118 | 0.116 |
-| add and undo | 0.126 | 0.129 |
-| raise all and undo | 26.8 | 26.2 |
-| solve, free | 0.534 | 0.558 |
-| solve, refused | 0.252 | 0.272 |
-| write the file | 0.145 | 0.153 |
-| open | 15.1 | 15.1 |
-| WebGL frame / shadows anew / edit | 18.9 to 21.1 / 19.5 to 19.9 / 20.4 to 20.8 | 19.0 to 19.7 / 19.5 to 19.9 / 20.3 to 21.3 |
+|                                    | before                                     | after                                      |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| paint                              | 0.118                                      | 0.116                                      |
+| add and undo                       | 0.126                                      | 0.129                                      |
+| raise all and undo                 | 26.8                                       | 26.2                                       |
+| solve, free                        | 0.534                                      | 0.558                                      |
+| solve, refused                     | 0.252                                      | 0.272                                      |
+| write the file                     | 0.145                                      | 0.153                                      |
+| open                               | 15.1                                       | 15.1                                       |
+| WebGL frame / shadows anew / edit  | 18.9 to 21.1 / 19.5 to 19.9 / 20.4 to 20.8 | 19.0 to 19.7 / 19.5 to 19.9 / 20.3 to 21.3 |
 | WebGPU frame / shadows anew / edit | 14.1 to 14.7 / 15.2 to 16.8 / 13.8 to 14.5 | 13.9 to 15.0 / 14.8 to 15.6 / 13.8 to 16.6 |
 
 The solver takes 0.02 ms more, 4 to 10 in a hundred. Writing took 2.4 times as long at first; that was found here and mended.
@@ -67,3 +67,17 @@ The solver takes 0.02 ms more, 4 to 10 in a hundred. Writing took 2.4 times as l
 - Live symmetry with halves by hand: it has no button yet, so it is held in Node only.
 - LDraw files with halves in another program. They are read back here only.
 - Whether Check finds an overhang of exactly four studs that lies half a stud off: a mistake there of half a stud is not seen.
+
+## The review of the joined branch, 25 December
+
+A fresh reviewer found no way to lose or overwrite a build: 62,132 builds without halves and about 805,000 edits of them were
+the same as before, and the geometry agreed with an independent slow model on 154,600 pairs. Mended, each with a test that
+failed first:
+
+- R in the Move tool could not turn a piece that stands on a 1 x 2 jumper. Pieces that all stand off alike now keep that.
+- The phone's button for the next spot gave the wrong number where two spots differ by a half alone.
+- A build on whole studs of the table that another program moved by half a stud came back half a stud off.
+- "half steps" in the Commands found the settings before the switch.
+
+Known and left: LDraw drops a piece that a fall left pressed on studs, and says so in the report (older, with side studs).
+At 3,990 pieces that all stand half a stud off, Check takes 101 ms on a busy Mac, against 33 without halves.

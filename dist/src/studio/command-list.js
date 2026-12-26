@@ -97,7 +97,7 @@ export function defineCommands() {
     ...(keptText() === null
       ? []
       : [['kept:download', 'Download the build that could not be opened', '', 'recover damaged text']]),
-    ['settings', 'Workshop settings', '', 'gravity sound half steps'],
+    ['settings', 'Workshop settings', '', 'gravity sound'],
     ['half', 'Half steps on or off', '', 'half stud offset jumper nudge'],
     ['help', 'Help', 'H'],
   ].map(([id, label, keys = '', search = '']) => ({ id, label, keys, search }));

@@ -63,9 +63,13 @@ const quarter = (b, px = 0, pz = 0) => {
 };
 // Turns a group a quarter turn in place. The box keeps its corner when its sides are the same parity, and otherwise moves by
 // the truncated half-difference, so the offsets of two turns cancel and four turns always come home with no drift.
+// Pieces that all stand off alike, as one on a jumper does, keep that, and so stay on the stud they are on.
 // With a pivot, as pivotAt gives them, the group swings about that point instead.
 export function rotated(list, pivot = null) {
   if (pivot) return list.map((b) => ({ id: b.id, patch: quarter(b, pivot.x, pivot.z) }));
+  const [{ dx, dz } = {}] = list;
+  if ((half(dx) || half(dz)) && list.every((b) => half(b.dx) === half(dx) && half(b.dz) === half(dz)))
+    return rotated(list.map(({ dx: _x, dz: _z, ...whole }) => whole));
   const box = boxOf(list),
     w = box.x2 - box.x,
     d = box.z2 - box.z,

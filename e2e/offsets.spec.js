@@ -266,3 +266,10 @@ test('an assistant adds, moves and takes back a half, and is told the reason on 
   expect(await last(studio)).not.toHaveProperty('dz');
   expect(await edit({ update: [{ id: 'far', patch: { dx: 5 } }], dry_run: true })).toMatchObject({ ok: false });
 });
+
+test('“half steps” in the Commands finds the switch first', async ({ studio, page }) => {
+  await studio.open({ project: null });
+  await studio.press('ControlOrMeta+K');
+  await page.keyboard.type('half steps');
+  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Half steps on or off');
+});

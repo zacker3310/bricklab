@@ -380,8 +380,10 @@ test('four turns bring a group with halves home, about itself and about a point,
     let now = list;
     for (let i = 0; i < 4; i++) {
       const next = after(now, cad.rotated(now, pivot));
-      const [a, b] = [now, next].map((l) => cad.boxOf(l));
-      assert.deepEqual([b.x2 - b.x, b.z2 - b.z], [a.z2 - a.z, a.x2 - a.x], 'whole studs across, and turned');
+      // How far the plastic goes, in half studs.
+      const across = (l, from, to) =>
+        Math.max(...l.map((b) => exact(b)[to])) - Math.min(...l.map((b) => exact(b)[from]));
+      assert.deepEqual([across(next, 0, 1), across(next, 4, 5)], [across(now, 4, 5), across(now, 0, 1)], 'turned');
       // About a point (px, pz) what was at (X, Z) goes to (px + Z - pz, pz + px - X).
       if (pivot)
         now.forEach((p, k) => {
@@ -393,6 +395,27 @@ test('four turns bring a group with halves home, about itself and about a point,
     }
     assert.deepEqual(now.map(place), list.map(place));
   }
+});
+test('a piece turned in place keeps to the stud it stands on, and four turns bring it home', () => {
+  for (const [jumper, more, parts] of [
+    ['j12', X, ['b11', 'p11', 'b22', 'b12']],
+    ['j22', XZ, ['b11', 'p11', 'b22', 'b12']],
+  ])
+    for (const r of [0, 1])
+      for (const part of parts) {
+        const off = r && jumper === 'j12' ? Z : more,
+          m = opened([at(jumper, 0, 0, 0, {}, r, 'j'), at(part, 0, 1, 0, off, 0, 'on')], { gravity: true }),
+          was = place(m.piece('on'));
+        for (let turn = 1; turn <= 4; turn++) {
+          assert.equal(
+            m.batch({ update: cad.rotated([m.piece('on')]) }, 'Turn'),
+            null,
+            `${part} on ${jumper}, ${turn}`,
+          );
+          assert.deepEqual([m.piece('on').dx, m.piece('on').dz], [off.dx, off.dz]);
+        }
+        assert.equal(place(m.piece('on')), was, `${part} on ${jumper}`);
+      }
 });
 test('a mirror is exact and undoes itself, with halves and without', () => {
   const rng = dice(5);
@@ -604,7 +627,8 @@ test('LDraw: a piece that fell half a stud off onto the plate comes back where i
   // Only a build that has such a piece says so.
   const said = (bricks, more) => /!BRICKLAB HALVES/.test(exportLdraw(doc(bricks, 5, more)).text);
   assert.ok(said([at('b11', 0, 0, 0, X)]));
-  assert.ok(!said([at('b11', 0, 0, 0, X)], { plate: 0 }));
+  assert.ok(said([at('b11', 0, 0, 0, X)], { plate: 0 }));
+  assert.ok(!said([at('b11', 0, 0, 0)], { plate: 0 }));
   assert.ok(!said([POST, CAP]));
 });
 test('LDraw: most of a build may be half a stud off, and it still comes back in place', () => {
@@ -618,6 +642,12 @@ test('LDraw: most of a build may be half a stud off, and it still comes back in 
     [[at('t22', 4, 0, 4, X, 0, 'low')], { plate: 0 }],
   ])
     assert.deepEqual(back(bricks, more).bricks.map(place).sort(), bricks.map(place).sort());
+  // A build on whole studs of a table that another program moved by half a stud is on whole studs still.
+  const table = [at('b22', 0, 0, 0), at('b22', 4, 0, 2)],
+    text = exportLdraw(doc(table, 4, { plate: 0 })).text,
+    aside = text.replace(/^1 (\d+) (-?\d+)/gm, (_, colour, x) => `1 ${colour} ${Number(x) + 10}`);
+  assert.notEqual(aside, text);
+  assert.ok(importLdraw(aside).doc.bricks.every((b) => b.dx === undefined && b.dz === undefined));
   // Another program leaves that line out. What stands on the ground is on whole studs then.
   const bare = exportLdraw(doc([foot, ...many])).text.replace(/0 !BRICKLAB.*\r\n/, ''),
     { doc: read, report } = importLdraw(bare);

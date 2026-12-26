@@ -412,7 +412,7 @@ export const MORE_BUTTON = MORE;
 export function nextButton(hud, x, y) {
   const { spots = [], ...aim } = hud.s.aim,
     n = spots.length,
-    i = spots.findIndex((s) => ['x', 'y', 'z', 'r'].every((k) => s[k] === aim[k])) + 1;
+    i = spots.findIndex((s) => ['x', 'y', 'z', 'r', 'dx', 'dz'].every((k) => (s[k] ?? 0) === (aim[k] ?? 0))) + 1;
   hud.button('aim:next', n > 1 ? `${i || '-'}/${n}` : '', x, y, 44, 44, {
     icon: 'folded',
     small: true,
