@@ -12,7 +12,8 @@ import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSectionBar, leaveExploded } from './inside.js';
 import { boxOf } from '../cad.js';
-import { around } from '../space.js';
+import { clearView } from '../space.js';
+import { stepsEdges } from '../hud/steps.js';
 
 // How often the order was worked out. In a large build that takes a while, so it is done when somebody looks at the steps
 // or edits them, and never because a piece was placed.
@@ -69,8 +70,9 @@ function showStep() {
   aimCamera();
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. A sub-build is built far from where it goes, so
-// it is brought into the middle of the picture. `from` is the view that it is seen from the side of.
-function wanted({ sub }, list, from) {
+// it is brought into the middle of the picture. `from` is the view that it is seen from the side of, and `edges` what is
+// covered of the picture.
+function wanted({ sub }, list, from, edges) {
   if (!sub) return null;
   const all = list
     .findLast((s) => s.attach === sub)
@@ -78,7 +80,12 @@ function wanted({ sub }, list, from) {
   return {
     key: `sub:${sub}`,
     view: () => ({
-      ...around(from, boxOf(all), from.projection === 'orthographic', world.camera.aspect, world.controls.minDistance),
+      ...clearView(from, boxOf(all), {
+        flat: from.projection === 'orthographic',
+        shape: world.camera.aspect,
+        least: world.controls.minDistance,
+        edges,
+      }),
       projection: from.projection,
     }),
   };
@@ -87,7 +94,7 @@ function wanted({ sub }, list, from) {
 // turn it there. After them it goes back to where the builder had it.
 function aimCamera() {
   const st = state.steps,
-    want = wanted(st.list[st.i], st.list, world.view());
+    want = wanted(st.list[st.i], st.list, world.view(), stepsEdges(hud, st.edit));
   if ((want?.key ?? null) === st.held) return;
   if (!want) {
     freeCamera();
@@ -98,6 +105,23 @@ function aimCamera() {
   lookAt(want.view());
   st.landed = world.view();
 }
+// Sets it anew where the step still holds it and the builder has not turned it: another part of the screen is free now.
+export function aimAgain() {
+  const st = state.steps;
+  if (!st?.held || !sameView(world.view(), st.landed)) return;
+  st.held = null;
+  aimCamera();
+}
+// A phone that is turned leaves other parts of the screen free. Called once, after the scene and the HUD follow the window.
+export function bindSteps() {
+  window.addEventListener('resize', () => {
+    hud.draw();
+    aimAgain();
+  });
+}
+const sameView = (a, b) =>
+  a.projection === b.projection &&
+  Math.hypot(...a.position.map((v, i) => v - b.position[i]), ...a.target.map((v, i) => v - b.target[i])) < 1e-3;
 // Goes back to the builder's own view, except that a camera that was changed from flat or to it meanwhile stays so.
 function freeCamera() {
   const { free, landed } = state.steps,

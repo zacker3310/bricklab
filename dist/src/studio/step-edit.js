@@ -9,7 +9,7 @@ import { model, state, hud } from './stage.js';
 import { toast } from './feedback.js';
 import { showSelection } from './selection.js';
 import { isCutAway } from './visibility.js';
-import { goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
+import { aimAgain, goStep, openSteps, stepsNow, turnCards } from './steps-view.js';
 
 // Does an edit as one undo step, or with `dryRun` only judges it. It gives { error } with why it is refused, or the place
 // of the step to show then, the label of the undo step, the list as it then is, and in `removed` what goes with the edit
@@ -75,10 +75,12 @@ function startEditing() {
     );
   }
   st.began = true;
+  aimAgain();
 }
 function stopEditing() {
   Object.assign(state.steps, { edit: false, pick: [], early: [] });
   showSelection();
+  aimAgain();
 }
 function setPick(ids) {
   state.steps.pick = ids;

@@ -1,11 +1,13 @@
 // Steps and its editor under a finger, on every phone and tablet, upright and on its side.
-import { expect } from './support/studio.js';
+import { COLOR, expect } from './support/studio.js';
 import {
   test,
   SCREENS,
+  build,
   isLandscape,
   menu,
   outsideSafeArea,
+  piece,
   setSafeAreas,
   shortScreens,
   turnTo,
@@ -102,25 +104,13 @@ test('a tap picks a piece and a second one lets it go, and Later moves it', asyn
   expect((await studio.diag()).stepsView.edit).toBe(true);
 });
 
-test('a sub-build is made, named and put back with a finger, and is whole in the picture', async ({ studio }) => {
+test('a sub-build is made, named and put back with a finger', async ({ studio }) => {
   await openSteps(studio, stair());
   await studio.tap('steps:edit');
   await studio.tap('steps:next');
   await studio.tap('steps:sub');
   let d = await studio.settled();
   expect(d.stepsView).toMatchObject({ kind: 'sub', name: 'Sub-build 1', lowered: 1 });
-  await expectFits(studio, 'on a sub-build');
-  // Every corner of the piece on the plate is on screen, above the strip.
-  const strip = Math.min(...d.zones.filter((zone) => zone.id.startsWith('steps:')).map((zone) => zone.y));
-  for (const x of [-2, 0])
-    for (const y of [0, 3])
-      for (const z of [-1, 1]) {
-        const spot = await studio.screen(x, y, z);
-        expect(spot.x).toBeGreaterThan(0);
-        expect(spot.x).toBeLessThan(studio.viewport().width);
-        expect(spot.y).toBeGreaterThan(0);
-        if (!isLandscape(studio)) expect(spot.y).toBeLessThan(strip);
-      }
   await studio.tap('steps:name');
   await expect(form(studio.page)).toHaveCount(1);
   await fillForm(studio.page, { name: 'Roof' });
@@ -129,4 +119,44 @@ test('a sub-build is made, named and put back with a finger, and is whole in the
   await studio.tap('steps:sub');
   d = await studio.diag();
   expect([d.stepsView.kind, d.steps, d.history.undo]).toEqual(['step', { i: 1, n: 3 }, 3]);
+});
+
+test('a sub-build is whole in what the bars leave free, on every screen and as the phone turns', async ({ studio }) => {
+  test.slow();
+  const wing = Array.from({ length: 6 }, (_, i) => piece(`w${i}`, 'p26', -14 + 2 * i, 20 + i, 6 - i, COLOR.azure));
+  await openSteps(
+    studio,
+    build('Wing', [piece('foot', 'b22', 8, 0, 8, COLOR.coral), ...wing], {
+      instructions: {
+        steps: [
+          { ids: ['foot'] },
+          { ids: ['w0', 'w1', 'w2'], sub: 'a' },
+          { ids: ['w3', 'w4', 'w5'], sub: 'a' },
+          { attach: 'a', name: 'Wing' },
+        ],
+      },
+    }),
+  );
+  await studio.tap('steps:next');
+  const free = async (where) => {
+    const { zones } = await studio.settled(),
+      top = Math.min(...zones.filter((zone) => /^steps:(edit|prev)$/.test(zone.id)).map((zone) => zone.y));
+    for (const x of [-14, 2])
+      for (const y of [0, 6])
+        for (const z of [1, 8]) {
+          const spot = await studio.screen(x, y, z);
+          expect.soft(spot.x, where).toBeGreaterThan(0);
+          expect.soft(spot.x, where).toBeLessThan(studio.viewport().width);
+          expect.soft(spot.y, where).toBeGreaterThan(0);
+          expect.soft(spot.y, where).toBeLessThan(top);
+        }
+  };
+  for (const size of screens(studio)) {
+    if (size) await turnTo(studio, size);
+    await free(`${size}, playing`);
+    await studio.tap('steps:edit');
+    await expectFits(studio, 'on a sub-build');
+    await free(`${size}, editing`);
+    await studio.tap('steps:edit');
+  }
 });

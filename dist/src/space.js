@@ -15,8 +15,8 @@ const HALF = Math.tan((FOV * Math.PI) / 360),
   WIDE = 1.5,
   // In a picture higher than it is wide the bars take more of the height, and the sides are what a build runs into.
   UPRIGHT = { high: 0.7, wide: 0.92 },
-  // How much of a box's height around() leaves free under it.
-  FOOT = 0.27;
+  // The same for clearView(), of what is free of the picture.
+  CLEAR = 0.88;
 
 // Everything for a ground `side` studs across. It is all worked out for the default plate, and `K` times as large on a
 // larger one, so that a plate looks alike from its own views whatever its size. A smaller one keeps the numbers of the
@@ -97,20 +97,34 @@ export function framed(view, box, flat = false, shape = WIDE) {
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
 }
-// A view that shows the whole of a box, clear of the bars at the foot of the screen, from the side that `view` is on and
-// from no nearer than `least`.
-export function around({ position, target }, box, flat, shape, least) {
-  const foot = box.y - (box.y2 - box.y) * FOOT,
-    mx = (box.x + box.x2) / 2,
-    mz = (box.z + box.z2) / 2,
-    // framed() takes a build to stand on the ground in the middle of the plate, and goes back as far as it has to. From
-    // here it always has to.
-    about = { x: box.x - mx, x2: box.x2 - mx, y: 0, y2: box.y2 - foot, z: box.z - mz, z2: box.z2 - mz },
-    way = unit(sub(position, target)),
-    fits = framed({ position: way, target: [0, 0, 0] }, about, flat, shape),
-    to = [fits.target[0] + mx, fits.target[1] + foot * UNIT, fits.target[2] + mz],
-    back = Math.max(least, Math.hypot(...sub(fits.position, fits.target)));
-  return { position: to.map((v, i) => v + way[i] * back), target: to };
+// A view that shows the whole of a box in what is free of a picture `shape` times as wide as high, from the side that
+// `view` is on and from no nearer than `least`. `edges` says how much is covered at the left, the right, the top and the
+// foot, as parts of the picture.
+export function clearView({ position, target }, box, { flat = false, shape, least = 0, edges = {} }) {
+  const { left = 0, right = 0, top = 0, foot = 0 } = edges,
+    look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    up = cross(across, look),
+    middle = [(box.x + box.x2) / 2, ((box.y + box.y2) / 2) * UNIT, (box.z + box.z2) / 2],
+    // Along each way of the picture: half of it at one stud's distance, and from the middle of it, as parts of that half,
+    // where the middle of what is free is and how far from there a corner may be.
+    ways = [
+      [across, HALF * shape, left - right, CLEAR * (1 - left - right)],
+      [up, HALF, foot - top, CLEAR * (1 - top - foot)],
+    ];
+  let away = least;
+  for (const x of [box.x, box.x2])
+    for (const y of [box.y, box.y2])
+      for (const z of [box.z, box.z2]) {
+        const from = sub([x, y * UNIT, z], middle),
+          deep = flat ? 0 : dot(from, look);
+        for (const [way, half, at, reach] of ways) {
+          const out = dot(from, way) / half;
+          away = Math.max(away, (out - (at + reach) * deep) / reach, ((at - reach) * deep - out) / reach);
+        }
+      }
+  const to = middle.map((v, i) => v - ways.reduce((sum, [way, half, at]) => sum + way[i] * half * at * away, 0));
+  return { position: to.map((v, i) => v - look[i] * away), target: to };
 }
 // Where a build's picture is taken from: the side the studio opens with, and as far away as it takes to have the whole of
 // the box round the build in it. Without a build it is of the ground, `side` studs across. The answer is a view with `K`,

@@ -5,6 +5,8 @@ import { C, plural } from './theme.js';
 
 const BUTTON = 46;
 export const LEAST = 44;
+// How many buttons the strip has while the steps are edited.
+const STRIP = 8;
 // The bar: in the middle of the screen, over the dock or beside the rail. In a narrow window it keeps off the catalog and
 // the buttons of the view.
 export function stepsBox({ mode, w, h, safe, dockY }) {
@@ -71,6 +73,20 @@ export function stripLayout(box, n, taken = [], width = null) {
     right = Math.min(...near.map((b) => b.x)) - 8;
   }
   return strip;
+}
+// How much of the screen the bars and buttons round Steps cover, as parts of its width and height. While the steps are
+// edited the strip may have two rows, and on a touch screen it is taken to have them: what stands beside it can narrow it.
+export function stepsEdges(hud, edit) {
+  const { mode, w, h } = hud,
+    desk = mode === 'desktop',
+    land = mode === 'landscape',
+    { y } = stripLayout(stepsBox(hud), edit ? (desk ? STRIP : 2 * STRIP) : 1);
+  return {
+    left: desk ? 264 / w : land ? 90 / w : 0,
+    right: desk ? 70 / w : land ? 60 / w : 0,
+    top: (desk ? 76 : land ? 8 : 60) / h,
+    foot: (h - y) / h,
+  };
 }
 // The controls that are already laid out at the right of the bar, which the strip has to leave alone.
 const beside = (hud, box) => hud.zones.filter((zone) => zone.x > box.x + box.w / 2);
