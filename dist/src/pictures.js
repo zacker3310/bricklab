@@ -1,7 +1,7 @@
 // The pictures of the builds, for their cards in My builds. A picture is only a likeness: it can be taken again, so
 // nothing here is ever waited for by a build or by a save, nothing of it is told to a person, and all of it may go when
-// the device needs the room. That is why the pictures have a database of their own (pictures-idb.js) and are no part of
-// the library. This module is the logic only and runs in Node.
+// the device needs the room. That is why the pictures are files (pictures-files.js) and no part of the library, nor in any
+// database. This module is the logic only and runs in Node.
 //
 // A picture is { id, look, time, jpeg }: the id of its project, what the build looked like (see lookOf), when it was
 // taken, and the bytes of the image. Whoever has the build at hand tells by the look whether the picture is still right.
@@ -20,29 +20,35 @@ export const lookOf = ({ plate = DEFAULT_PLATE, bricks }) =>
 // What a document will look like on the plate, as long as nothing falls there.
 export const lookOfDoc = (doc) => lookOf(validateProject(doc, { gravity: false }));
 
+// Whether this is what a browser says of a device that is full, itself or as the cause of something else. Chromium closes
+// the library's database then, and calls it by several names.
+export function isFull(err) {
+  for (; err; err = err.cause) if (['QuotaExceededError', 'UnknownError', 'AbortError'].includes(err.name)) return true;
+  return false;
+}
+
 const isPicture = (record) =>
   typeof record?.look === 'string' && record.jpeg instanceof ArrayBuffer && record.jpeg.byteLength > 0;
 
 export class Pictures {
-  // Whether pictures are taken no more in this visit: there is no database, or no room in it.
+  // Whether pictures are taken no more in this visit: there is no place for them, or one could not be written.
   off = false;
   #openStore;
   #log;
   #now;
-  #patience;
   #store = null;
+  // Whether all were thrown away.
+  #gone = false;
   // What is written, in the order it was asked for.
   #last = Promise.resolve();
   // Tells the pictures of one moment apart.
   #taken = 0;
 
-  // `openStore` resolves to { get(id), keys(), put(record), drop(ids), clear() }, each a promise. `patience` is how long a
-  // save waits for the pictures to make room, in milliseconds.
-  constructor({ openStore, log, now = Date.now, patience = 1000 }) {
+  // `openStore` resolves to { get(id), keys(), put(record), drop(ids), clear() }, each a promise.
+  constructor({ openStore, log, now = Date.now }) {
     this.#openStore = openStore;
     this.#log = log;
     this.#now = now;
-    this.#patience = patience;
   }
 
   // The picture of a project, with a `key` that no other picture has, or null.
@@ -55,8 +61,10 @@ export class Pictures {
     return (await this.get(id))?.look ?? null;
   }
   // Keeps a picture of the project in place of the one before. `make` gives its bytes, or null. Answers whether it is kept.
+  // One that shows the same is not written again.
   put(id, look, make) {
     return this.#inTurn(async () => {
+      if (!this.off && (await this.look(id)) === look) return true;
       const jpeg = await make();
       if (this.off || !jpeg?.byteLength || jpeg.byteLength > LARGEST) return false;
       return this.#keep({ id, look, jpeg });
@@ -71,9 +79,11 @@ export class Pictures {
       return this.#keep({ id: to, look: record.look, jpeg: record.jpeg });
     });
   }
-  // Drops the picture of one project, which turned out to be none.
-  drop(id) {
-    return this.#inTurn(() => this.#ask((store) => store.drop([id]).then(() => true), false));
+  // Drops the picture of a project that has this key, which turned out to be none.
+  drop(id, key) {
+    return this.#inTurn(
+      async () => (await this.get(id))?.key === key && this.#ask((store) => store.drop([id]).then(() => true), false),
+    );
   }
   // Drops the pictures of the projects that are no more, and answers how many those were. `living` resolves to the Set of the
   // ids of all there are, those in the trash too. Where it gives no such answer nothing is dropped. The pictures are looked
@@ -93,22 +103,30 @@ export class Pictures {
     if (!gone.length) return 0;
     return this.#ask((store) => store.drop(gone).then(() => gone.length), 0);
   }
-  // Throws every picture away to make room for a build, and takes none after that. Answers whether there were any: where
-  // there were none it is of no use to try the build again. Whoever saves is waiting for this, so it goes before whatever
-  // else is under way, and does not take long.
-  async clear() {
-    const cleared = this.#ask(async (store) => {
-      if (!(await store.keys()).length) return false;
-      this.off = true;
-      await store.clear();
-      return true;
-    }, false);
-    return Promise.race([cleared, new Promise((resolve) => setTimeout(resolve, this.#patience, false))]);
+  // Throws every picture away, because the device is full, and takes none after that. Whoever saves does not wait for it:
+  // the room is there for the next save. It goes before whatever else is under way.
+  giveWay() {
+    if (this.#gone) return;
+    this.#gone = this.off = true;
+    this.#ask((store) => store.clear());
   }
 
-  #keep({ id, look, jpeg }) {
+  async #keep({ id, look, jpeg }) {
     const time = `${this.#now()}.${this.#taken++}`;
-    return this.#ask((store) => store.put({ id, look, time, jpeg }).then(() => true), false);
+    const kept = await this.#ask(async (store) => {
+      try {
+        await store.put({ id, look, time, jpeg });
+      } catch (err) {
+        if (isFull(err)) this.giveWay();
+        this.off = true;
+        throw err;
+      }
+      return true;
+    }, false);
+    if (!kept || !this.off) return kept;
+    // It was on its way when the others went.
+    await this.#ask((store) => store.drop([id]));
+    return false;
   }
   #inTurn(work) {
     const result = this.#last.then(work).catch((err) => {
@@ -118,7 +136,7 @@ export class Pictures {
     this.#last = result;
     return result;
   }
-  // Asks the database for something, and gives `otherwise` where that fails.
+  // Asks for something where the pictures are kept, and gives `otherwise` where that fails.
   async #ask(work, otherwise) {
     this.#store ??= Promise.resolve().then(() => this.#openStore());
     let store;
@@ -132,8 +150,7 @@ export class Pictures {
     try {
       return await work(store);
     } catch (err) {
-      if (!this.off) this.#log('The pictures of builds could not be used', err);
-      if (err?.name === 'QuotaExceededError') this.off = true;
+      this.#log('The pictures of builds could not be used', err);
       return otherwise;
     }
   }

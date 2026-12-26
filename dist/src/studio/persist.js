@@ -4,8 +4,8 @@
 import { starter, validateProject } from '../model.js';
 import { Keeper } from '../keep.js';
 import { openStore } from '../library-idb.js';
-import { Pictures } from '../pictures.js';
-import { openPictures } from '../pictures-idb.js';
+import { Pictures, isFull } from '../pictures.js';
+import { openPictures } from '../pictures-files.js';
 import { model, settings, state, hud, welcome } from './stage.js';
 import { toast } from './feedback.js';
 import { defineCommands } from './command-list.js';
@@ -20,6 +20,16 @@ export let keeper;
 const log = (what, err) => console.warn('[Bricklab] ' + what, err);
 // The pictures on the cards of My builds. What takes and shows them is in pictures.js.
 export const pictures = new Pictures({ openStore: openPictures, log });
+// The library's store. A save that finds the device full fails as it does without pictures, and has them go meanwhile, so
+// that there is room for the next one.
+const makingRoom = (store) => ({
+  ...store,
+  batch: (ops) =>
+    store.batch(ops).catch((err) => {
+      if (isFull(err)) pictures.giveWay();
+      throw err;
+    }),
+});
 // Puts the build of the last visit on the plate. One that this device has at hand is there when this returns. Otherwise
 // the library is asked, and the promise settles when the plate is as it will be, after two seconds at most.
 export function restore() {
@@ -38,11 +48,10 @@ export function restore() {
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),
     },
-    openStore,
+    openStore: async () => makingRoom(await openStore()),
     say,
     status,
     log,
-    freeRoom: () => pictures.clear(),
     leaves: () => pictureNow(),
   });
   const opened = keeper.open();

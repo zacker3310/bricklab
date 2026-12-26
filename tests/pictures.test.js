@@ -1,15 +1,14 @@
 // The pictures of builds (dist/src/pictures.js): what makes two builds look alike, what is kept of a picture, and that a
-// picture goes with its build and with no other. The browser's database behind it is in e2e/build-pictures.spec.js.
+// picture goes with its build and with no other. The browser's files behind it are in e2e/build-pictures.spec.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Pictures, lookOf, lookOfDoc } from '../dist/src/pictures.js';
-import { openPictures } from '../dist/src/pictures-idb.js';
+import { Pictures, isFull, lookOf, lookOfDoc } from '../dist/src/pictures.js';
 import { Model } from '../dist/src/model.js';
 
 const FULL = new DOMException('The disk is full.', 'QuotaExceededError');
 const bytes = (text) => new TextEncoder().encode(text).buffer;
 const textOf = (record) => record && new TextDecoder().decode(record.jpeg);
-// A database in memory. `broken` is what every call of a kind fails with, and `asked` counts the calls.
+// Files in memory. `broken` is what every call of a kind fails with, and `asked` counts the calls.
 function database(rows = []) {
   const held = new Map(rows.map((row) => [row.id, row])),
     db = { held, broken: {}, asked: { open: 0 } };
@@ -78,8 +77,9 @@ test('a picture is kept with the look it shows, and a later one takes its place 
   const second = await pictures.get('a');
   assert.deepEqual([second.look, textOf(second)], ['two', 'second']);
   assert.notEqual(first.key, second.key);
-  // The same look, taken again, is another picture too.
-  await pictures.put('a', 'two', async () => bytes('third'));
+  // The same look, after another one, is another picture too.
+  await pictures.put('a', 'one', async () => bytes('third'));
+  await pictures.put('a', 'two', async () => bytes('fourth'));
   assert.notEqual((await pictures.get('a')).key, second.key);
   assert.equal(db.held.size, 1);
 });
@@ -210,7 +210,7 @@ test('a build that is on its way between the trash and the library, or was only 
   assert.deepEqual([...db.held.keys()], ['a', 'new']);
 });
 
-test('without a database, with one that fails and with one that never opens nothing is thrown and nothing waits', async () => {
+test('without a place for pictures, and with one that fails, nothing is thrown', async () => {
   const log = [],
     db = database();
   db.broken.open = new DOMException('No databases here.', 'SecurityError');
@@ -218,7 +218,7 @@ test('without a database, with one that fails and with one that never opens noth
   assert.deepEqual([await none.look('a'), await none.get('a')], [null, null]);
   assert.equal(await none.put('a', 'one', async () => bytes('a')), false);
   assert.equal(await none.sweep(living()), 0);
-  assert.equal(await none.clear(), false);
+  none.giveWay();
   assert.equal(await none.copy('a', 'b', async () => 'one'), false);
   assert.equal(none.off, true);
   assert.equal(db.asked.open, 1, 'it is not asked again and again');
@@ -230,69 +230,96 @@ test('without a database, with one that fails and with one that never opens noth
   assert.deepEqual([await failing.look('a'), await failing.get('a')], [null, null]);
   assert.equal(await failing.put('a', 'one', async () => bytes('a')), false);
   assert.equal(await failing.sweep(living()), 0);
-  assert.equal(await failing.clear(), false);
-
-  const silent = new Pictures({ openStore: () => new Promise(() => {}), log() {}, patience: 5 });
-  assert.equal(await silent.clear(), false, 'a save that waits for room goes on');
+  failing.giveWay();
+  await new Promise(setImmediate);
 });
 
-test('a device that is full takes no more pictures in this visit, and says nothing of it', async () => {
-  const db = database(),
-    log = [],
-    pictures = album(db, log);
-  await pictures.put('a', 'one', async () => bytes('a'));
-  db.broken.put = FULL;
-  assert.equal(await pictures.put('b', 'one', async () => bytes('b')), false);
-  assert.equal(pictures.off, true);
-  db.broken.put = null;
-  assert.equal(await pictures.put('b', 'one', async () => bytes('b')), false);
-  assert.equal(textOf(await pictures.get('a')), 'a', 'those there are can still be looked at');
+test('a picture that cannot be written ends the pictures of this visit, and a full device loses all of them', async () => {
+  for (const [why, left] of [
+    [new DOMException('Not now.', 'InvalidStateError'), ['a']],
+    [FULL, []],
+  ]) {
+    const db = database(),
+      pictures = album(db);
+    await pictures.put('a', 'one', async () => bytes('a'));
+    db.broken.put = why;
+    assert.equal(await pictures.put('b', 'one', async () => bytes('b')), false);
+    assert.equal(pictures.off, true);
+    delete db.broken.put;
+    assert.equal(await pictures.put('b', 'two', async () => bytes('b')), false);
+    assert.deepEqual([...db.held.keys()], left, why.name);
+    // A save that finds the device full later on still gets the room.
+    pictures.giveWay();
+    await new Promise(setImmediate);
+    assert.equal(db.held.size, 0);
+  }
 });
 
-test('pictures make room once: all go, none that was on its way comes after, and there is no second time', async () => {
+test('pictures give way at once: all go, and none that was on its way stays', async () => {
   const db = database(),
     pictures = album(db);
   await pictures.put('a', 'one', async () => bytes('a'));
   let ready;
-  const coming = pictures.put('b', 'one', () => new Promise((resolve) => (ready = () => resolve(bytes('b')))));
+  const made = pictures.put('b', 'one', () => new Promise((resolve) => (ready = () => resolve(bytes('b')))));
   await new Promise(setImmediate);
-  assert.equal(await pictures.clear(), true, 'also while another picture is being made');
+  assert.equal(pictures.giveWay(), undefined, 'there is nothing to wait for');
+  assert.equal(pictures.off, true);
+  await new Promise(setImmediate);
+  assert.equal(db.held.size, 0, 'also while another picture is being made');
   ready();
-  assert.equal(await coming, false);
+  assert.equal(await made, false);
   assert.equal(db.held.size, 0);
-  assert.equal(await pictures.clear(), false, 'nothing is left to throw away');
+
+  // One that is being written in that moment.
+  const slow = database(),
+    { open } = slow;
+  let written;
+  slow.open = async () => {
+    const store = await open();
+    return {
+      ...store,
+      put: async (row) => {
+        await new Promise((resolve) => (written = resolve));
+        return store.put(row);
+      },
+    };
+  };
+  const others = album(slow),
+    writing = others.put('a', 'one', async () => bytes('a'));
+  while (!written) await new Promise(setImmediate);
+  others.giveWay();
+  await new Promise(setImmediate);
+  written();
+  assert.equal(await writing, false);
+  assert.equal(slow.held.size, 0);
 });
 
-// A browser that closes a database, as Chromium does on a full disk, may never answer what was under way on it.
-test('what was asked of a database that the browser closes is refused, and the next call opens it again', async (t) => {
-  const opened = [];
-  class Connection extends EventTarget {
-    close() {}
-    transaction() {
-      return { objectStore: () => ({ get: () => ({}), put: () => ({}) }) };
-    }
-  }
-  t.after(() => delete globalThis.indexedDB);
-  globalThis.indexedDB = {
-    open() {
-      const request = { result: new Connection() };
-      opened.push(request.result);
-      queueMicrotask(() => request.onsuccess());
-      return request;
-    },
-  };
-  const store = await openPictures(),
-    under = [store.get('a'), store.put({ id: 'a' })].map((call) =>
-      call.then(
-        () => 'done',
-        (err) => err.name,
-      ),
-    );
-  await new Promise(setImmediate);
-  opened[0].onclose();
-  opened[0].dispatchEvent(new Event('close'));
-  assert.deepEqual(await Promise.all(under), ['AbortError', 'AbortError']);
-  store.get('a').catch(() => {});
-  await new Promise(setImmediate);
-  assert.equal(opened.length, 2);
+test('a picture of what the kept one shows is not written again', async () => {
+  const db = database(),
+    pictures = album(db);
+  await pictures.put('a', 'one', async () => bytes('a'));
+  assert.equal(await pictures.put('a', 'one', async () => assert.fail('It is not made either.')), true);
+  assert.equal(db.asked.put, 1);
+});
+
+test('only the picture that turned out to be none is dropped, and not one that came meanwhile', async () => {
+  const db = database(),
+    pictures = album(db);
+  await pictures.put('a', 'one', async () => bytes('no image'));
+  const { key } = await pictures.get('a');
+  await pictures.put('a', 'two', async () => bytes('a'));
+  await pictures.drop('a', key);
+  assert.equal(textOf(await pictures.get('a')), 'a');
+  await pictures.drop('a', (await pictures.get('a')).key);
+  assert.equal(await pictures.get('a'), null);
+});
+
+test('a full device is known by every name that a browser has for it', () => {
+  // What Chromium 161 said on a volume without room: to the write that found it, and to those after it.
+  const lost = new DOMException('Connection is closing because of: IO error: ... NO_SPACE', 'UnknownError'),
+    shut = new Error('The database could not be opened.', { cause: FULL });
+  for (const err of [FULL, lost, shut, new DOMException('The browser closed the database.', 'AbortError')])
+    assert.equal(isFull(err), true, err.message);
+  for (const err of [new Error('Broken.'), new DOMException('Closed.', 'InvalidStateError'), undefined])
+    assert.equal(isFull(err), false);
 });

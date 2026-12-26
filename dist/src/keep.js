@@ -355,7 +355,6 @@ export class Keeper {
   #now;
   #id;
   #wait;
-  #freeRoom;
   #leaves;
   #store = null;
   #library = null;
@@ -397,8 +396,6 @@ export class Keeper {
   #tired = false;
   // What a person asked for that is being done, while it is: whether its time is over, and whether it has begun to write.
   #turning = null;
-  // Whether this tab has the library to itself just now.
-  #alone = false;
   #told = new Set();
   // Tells what this tab wrote from what another did.
   #tab = Math.random().toString(36).slice(2, 10);
@@ -406,9 +403,8 @@ export class Keeper {
   #kept = { raw: null, list: [] };
 
   // `storage` is localStorage or something like it, `openStore` gives the library's store, `say` shows a message and
-  // `status` says in the status line how the build is kept (null: as it said before). `freeRoom` throws away what this
-  // device can do without, and resolves to whether there was any. `leaves` is called just before another build takes the
-  // place of the one on the plate.
+  // `status` says in the status line how the build is kept (null: as it said before). `leaves` is called just before
+  // another build takes the place of the one on the plate.
   constructor({
     model,
     storage,
@@ -420,7 +416,6 @@ export class Keeper {
     // A page that was not served securely has no such ids. It has no library either, so any id will do.
     id = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     wait = patiently,
-    freeRoom = async () => false,
     leaves = () => {},
   }) {
     this.#model = model;
@@ -432,7 +427,6 @@ export class Keeper {
     this.#now = now;
     this.#id = id;
     this.#wait = wait;
-    this.#freeRoom = freeRoom;
     this.#leaves = leaves;
   }
 
@@ -864,26 +858,13 @@ export class Keeper {
         const turn = this.#turning;
         inTime(turn);
         if (turn) turn.writes = true;
-        try {
-          return await store.batch(ops);
-        } catch (err) {
-          // What the device can do without goes before a build does, and then the very same is written once more. The
-          // library's turn is still this call's, so nobody can have written anything newer in between.
-          if (err?.name !== 'QuotaExceededError' || !this.#alone) throw err;
-          if (!(await this.#freeRoom().catch(() => false)) || turn?.over) throw err;
-          return store.batch(ops);
-        }
+        return store.batch(ops);
       },
       exclusive: (work) => {
         const turn = this.#turning;
         return store.exclusive(async () => {
           inTime(turn);
-          this.#alone = true;
-          try {
-            return await work();
-          } finally {
-            this.#alone = false;
-          }
+          return work();
         });
       },
     };
