@@ -7,7 +7,8 @@ import { Model, COLORS, validateProject } from '../dist/src/model.js';
 import { raised } from './identical/raised.js';
 const { model: oracle } = await raised('oracle', ['params.js', 'model.js']);
 
-const HEX = COLORS.map((c) => c[1]);
+// The colours the oracle knows.
+const HEX = COLORS.slice(0, 12).map((c) => c[1]);
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: HEX[0], ...more });
 
 // What a model holds and says, with the ids it made up replaced by the order they appear in.

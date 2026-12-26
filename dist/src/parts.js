@@ -12,6 +12,19 @@ export const COLORS = [
   ['Cocoa', '#85593f'],
   ['Lilac', '#ac83d0'],
   ['Rose', '#ed9db5'],
+  // These came later, with the file version that stands after them.
+  ['Cherry', '#c31826', 8],
+  ['Tangerine', '#f28c38', 8],
+  ['Lime', '#b3d571', 8],
+  ['Forest', '#2c6b4a', 8],
+  ['Mint', '#81d9a7', 8],
+  ['Sky', '#8ac6f0', 8],
+  ['Navy', '#22407c', 8],
+  ['Plum', '#74408f', 8],
+  ['Sand', '#d2b083', 8],
+  ['Walnut', '#55382a', 8],
+  ['Slate', '#5a6872', 8],
+  ['Fog', '#bcc7ce', 8],
 ];
 export const GROUPS = ['Bricks', 'Plates', 'Tiles', 'Slopes', 'Round', 'Studs', 'Holes', 'Links', 'Wedges', 'Walls'];
 // Side faces in the piece's own frame before rotation: x runs along its width, z along its depth.

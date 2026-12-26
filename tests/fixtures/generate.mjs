@@ -12,6 +12,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { COLORS, LIMIT, Model, starter, validateProject } from '../../dist/src/model.js';
 
 const colour = Object.fromEntries(COLORS.map(([name, hex]) => [name.toLowerCase(), hex]));
+// The colours that came with version 8.
+const LATER = COLORS.slice(12).map(([, hex]) => hex);
 
 // The starter builds under My builds: every piece of each, in the order the model adds them and without its id, which
 // is new every time. They are worked out here, before the model's ids are taken in hand below.
@@ -543,6 +545,22 @@ function brackets() {
   return saved(m);
 }
 
+// --- Version 8: twelve more colours ---
+
+// A brick of each of the later colours in two rows, some with a finish, and a window on jumpers across them.
+function market() {
+  const m = workshop('Autumn market');
+  LATER.forEach((color, i) =>
+    put(m, `stall-${String(i + 1).padStart(2, '0')}`, 'b22', 2 * (i % 6) - 6, 0, i < 6 ? 0 : 3, 0, color),
+  );
+  refuse(m.update('stall-05', { finish: 'transparent' }));
+  refuse(m.update('stall-11', { finish: 'metallic' }));
+  put(m, 'step-01', 'j12', -6, 3, 0, 0, colour.stone);
+  put(m, 'step-02', 'j12', -4, 3, 0, 0, colour.stone);
+  put(m, 'frame-01', 'wf22', -6, 4, 0, 0, LATER[3], { dx: 10 });
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -573,6 +591,7 @@ const files = {
   'windows-v7.bricklab': opens(windows()),
   'doors-v7.bricklab': opens(doors()),
   'brackets-v7.bricklab': opens(brackets()),
+  'colours-v8.bricklab': opens(market()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },

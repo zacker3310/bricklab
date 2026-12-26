@@ -363,6 +363,14 @@ export function writtenColours(colours = COLORS) {
 }
 
 const WRITTEN = writtenColours(),
+  // The colours that come out as another one to the eye, by name: those whose code stands for a colour further off than FAR_OFF.
+  FAR_OFF = 10,
+  UNLIKE = new Map(
+    COLORS.filter(([, hex]) => {
+      const code = LDRAW_COLOURS.find((c) => String(c.code) === WRITTEN.get(hex));
+      return code && colourDistance(code.value, hex) > FAR_OFF;
+    }).map(([name, hex]) => [hex, name]),
+  ),
   ROW = new Map(LDRAW_PARTS.map((r) => [r.part, r]));
 // LDraw measures in its own units, 20 to a stud and 8 to a plate, with -y up: its axes are ours after a half turn about
 // x, so nothing is mirrored. These are the cosine and sine of each quarter turn and the matrix LDraw writes for it.
@@ -420,7 +428,8 @@ export function exportLdraw(doc, { name } = {}) {
   const { name: build, bricks, instructions, plate } = validateProject(doc),
     byId = new Map(bricks.map((b) => [b.id, b])),
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
-    skipped = new Map();
+    skipped = new Map(),
+    unlike = new Map();
   // Other programs pass over a command they do not know. This studio puts the build back on its own plate, and by it knows
   // which of the pieces are half a stud off, so a build with one always has the line.
   if (plate !== undefined || bricks.some(isHalf)) lines.push(`0 ${PLATE_LINE} ${plate ?? DEFAULT_PLATE}`);
@@ -432,8 +441,11 @@ export function exportLdraw(doc, { name } = {}) {
     for (const id of step.ids) {
       const b = byId.get(id),
         row = ROW.get(b.part);
-      if (row) (lines.push(partLine(b, row)), written++);
-      else skipped.set(b.part, (skipped.get(b.part) || 0) + 1);
+      if (row) {
+        lines.push(partLine(b, row));
+        written++;
+        if (UNLIKE.has(b.color)) unlike.set(b.color, (unlike.get(b.color) || 0) + 1);
+      } else skipped.set(b.part, (skipped.get(b.part) || 0) + 1);
     }
     if (written > before) lines.push('0 STEP');
   }
@@ -444,6 +456,7 @@ export function exportLdraw(doc, { name } = {}) {
       skipped: [...skipped]
         .map(([id, count]) => ({ part: id, name: fullName(part(id)), count }))
         .sort((a, b) => b.count - a.count || a.part.localeCompare(b.part)),
+      ...(unlike.size && { far: [...unlike].map(([hex, count]) => ({ hex, name: UNLIKE.get(hex), count })) }),
     },
   };
 }

@@ -1623,14 +1623,15 @@ export class Model {
     return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
   }
 }
-// The version a file needs: 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for a piece half a
+// The version a file needs: 8 for a colour that came with it, 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for a piece half a
 // stud off, 4 for another plate than the default one, 3 for a part that came with that, 2 for groups, parameters and
 // patterns, and otherwise 1.
 export const PLATE_VERSION = 4,
   HALF_VERSION = 5,
   KIND_VERSION = 6;
+const LATER = new Map(COLORS.filter(([, , since]) => since).map(([, hex, since]) => [hex, since]));
 export function versionFor(bricks, held = false, plate = DEFAULT_PLATE, features = []) {
-  const since = bricks.reduce((most, b) => Math.max(most, part(b.part).since ?? 0), 0);
+  const since = bricks.reduce((most, b) => Math.max(most, part(b.part).since ?? 0, LATER.get(b.color) ?? 0), 0);
   if (since > KIND_VERSION) return since;
   if (features.some((f) => isKind(f.kind))) return KIND_VERSION;
   if (bricks.some(isHalf)) return HALF_VERSION;
@@ -1760,7 +1761,7 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7];
+export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 // What a file or an edit is told that asks for a plate there is not.
 const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
 // Whether a file of version 3 or later may say this of a piece. A finish nobody knows would not be honoured, and neither
