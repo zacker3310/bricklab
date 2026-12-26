@@ -1,4 +1,4 @@
-import { isKind, patternCopies, patternTexts, resolve } from './params.js';
+import { isKind, patternCopies, patternTexts, problems, resolve } from './params.js';
 import { PARTS, COLORS, GROUPS } from './parts.js';
 import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
 import { compile, facing, fall, grips, ground, overlap, placed, side as between, studClash, touch } from './shape.js';
@@ -1250,7 +1250,7 @@ export class Model {
         const sources = f.sources.map((id) => live.get(id)),
           { copies, error, idle } = patternCopies(f, sources, values),
           failure = error || (total + copies.length > LIMIT ? LIMIT_REACHED : null);
-        if (failure && (touching || this.couldFollow(f, values))) return { error: failure };
+        if (failure && (touching || this.couldFollow(f))) return { error: failure };
         // Only of a pattern that is new or changed. A source may come to stand where its copies would.
         if (idle && changing.has(f.id)) return { error: idle };
         if (failure) {
@@ -1322,10 +1322,8 @@ export class Model {
   // Whether a pattern whose copies cannot follow an edit could follow its sources until now. Where its copies go depends on
   // more than the numbers in a circular or a mirror one, so that edit is refused. A pattern that a file brought broken
   // keeps the copies it has, and so does any linear one.
-  couldFollow(f, values) {
-    if (!isKind(f.kind)) return false;
-    const sources = this.features.find((o) => o.id === f.id)?.sources.map((id) => this.piece(id));
-    return !!sources && !patternCopies(f, sources, values).error;
+  couldFollow(f) {
+    return isKind(f.kind) && !problems(this).features.has(f.id);
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {

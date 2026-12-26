@@ -15,7 +15,7 @@ import {
   HALF,
 } from '../model.js';
 import { diagnose } from '../check.js';
-import { isKind, patternTexts, resolve } from '../params.js';
+import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
 import { unheld } from '../step-plan.js';
@@ -701,12 +701,12 @@ export function registerTools() {
         if (input?.patterns !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
             { error, features, ids = [], gone } = patternEdit(input),
-            refuse = error || (features && model.check({ features }));
+            refuse = error || (features && changeDesign(model, { features }, label, ids, true));
           if (input.dry_run) return { ok: !refuse, refused: refuse || null };
           if (refuse) throw Error(refuse);
           if (gone) model.dissolvePattern(gone, label);
           else {
-            const err = model.batch({ features }, label);
+            const err = changeDesign(model, { features }, label, ids);
             if (err) throw Error(err);
           }
           hud.dirty = true;

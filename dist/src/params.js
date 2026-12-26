@@ -302,6 +302,8 @@ export function inUse(name, { parameters, features }) {
   };
   return parameters.some((p) => names(p.expr)) || features.some((f) => patternTexts(f).some((key) => names(f[key])));
 }
+// Thrown to have a transaction take back what it did.
+const STOP = Error('Not made');
 // Why the pattern with this id in a new list would make nothing, or null.
 function idle({ bricks, parameters }, features, id) {
   const f = features.find((o) => o.id === id);
@@ -310,22 +312,27 @@ function idle({ bricks, parameters }, features, id) {
   return patternCopies(f, sources, resolve(parameters).values).idle ?? null;
 }
 // One change in Design as one undo step. `next` is the new list, { parameters } or { features }, and `about` the name or id
-// in it that the change is about, if that is still there. Returns null, or why not, and then nothing has changed.
+// in it that the change is about, if that is still there, or a list of these. Returns null, or why not, and then nothing
+// has changed. With `dry` nothing changes either way.
 //
 // The model refuses a new list as long as anything in the build can't be worked out. A file may bring such a parameter or
 // pattern, and then it would stand in the way of every change, also of those that have nothing to do with it. So here a
 // change has to be sound itself and may not break anything that was, but what was broken before can stay that way: a
 // pattern then keeps its copies, as it does through every other edit.
-export function changeDesign(model, next, label, about = null) {
+export function changeDesign(model, next, label, about = null, dry = false) {
   const { bricks, parameters, features } = model,
     [list] = Object.keys(next),
     before = problems(model),
     after = problems({ bricks, parameters, features, ...next }),
     broken = Object.keys(after).flatMap((k) => [...after[k]].filter(([key]) => !before[k].has(key))),
-    why = after[list].get(about) || (list === 'features' && idle(model, next.features, about)) || broken[0]?.[1];
+    ours = [about].flat(),
+    why =
+      ours
+        .map((key) => after[list].get(key) || (list === 'features' && idle(model, next.features, key)))
+        .find(Boolean) || broken[0]?.[1];
   if (why) return why;
   // Nothing is left broken, so the model takes the list as it takes any other.
-  if (!after.parameters.size && !after.features.size) return model.batch(next, label);
+  if (!after.parameters.size && !after.features.size) return dry ? model.check(next) : model.batch(next, label);
   let refused = null;
   try {
     model.transaction(() => {
@@ -333,15 +340,15 @@ export function changeDesign(model, next, label, about = null) {
       model.parameters.forEach(Object.freeze);
       // With its lists in place, the model rebuilds the patterns it can and leaves the others alone.
       const plan = model.plan({});
-      if (plan.error) {
+      if (plan.error || dry) {
         refused = plan.error;
-        throw Error(refused);
+        throw STOP;
       }
       model.bricks = plan.after;
       model.features = plan.features;
     }, label);
   } catch (err) {
-    if (!refused) throw err;
+    if (err !== STOP) throw err;
   }
-  return refused;
+  return refused ?? null;
 }

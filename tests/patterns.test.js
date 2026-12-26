@@ -750,3 +750,61 @@ test('a stud with no room under an image is told as such', () => {
   const m = open([at('a', 'b11', 4, 3, 4, 0, { dx: 10 }), at('t', 'b22', -6, 0, 4)], { version: 5 });
   refuses(m, () => m.addPattern(across(['a'], 'x', 0)), STUD_CLASH);
 });
+
+test('a pattern that a file brings with more copies than a build may hold stands in the way of no other edit', () => {
+  const sources = Array.from({ length: 1100 }, (_, i) => ({
+      ...{
+        id: `s${i}`,
+        part: 'b11',
+        x: 1 + (i % 11),
+        y: 3 * Math.floor(i / 110),
+        z: 1 + (Math.floor(i / 11) % 10),
+        r: 0,
+      },
+      color: COLORS[0][1],
+    })),
+    lone = { id: 'lone', part: 'b11', x: 14, y: 0, z: 14, r: 0, color: COLORS[1][1] },
+    m = new Model({ gravity: false });
+  m.replace({
+    ...{ format: 'bricklab', version: 6, name: 'Crowd', bricks: [...sources, lone], plate: 32 },
+    features: [
+      { id: 'f', name: 'F', kind: 'circular', sources: sources.map((b) => b.id), count: '4', cx: '0', cz: '0' },
+    ],
+  });
+  assert.equal(m.update('lone', { x: 13 }), null);
+  assert.equal(m.update('lone', { color: COLORS[2][1] }), null);
+  assert.equal(m.update('s0', { color: COLORS[2][1] }), null);
+  assert.equal(m.setPlate(48), null);
+  m.remove('lone');
+  assert.equal(m.piece('lone'), undefined);
+  assert.equal(m.bricks.length, 1100);
+  assert.equal(m.editPattern('f', { cx: '1' }), LIMIT_REACHED);
+});
+test('a change in Design can be judged without making it, beside something broken as well', () => {
+  const m = new Model({ gravity: false }),
+    piece = (id, x) => ({ id, part: 'b22', x, y: 0, z: 5, r: 0, color: COLORS[0][1] });
+  m.replace({
+    ...{ format: 'bricklab', version: 6, name: 'Broken', bricks: [piece('a', 2), piece('b', 6)], plate: 32 },
+    features: [{ id: 'bad', name: 'Bad', kind: 'circular', sources: ['a'], count: '3', cx: '0', cz: '0' }],
+  });
+  const before = JSON.stringify(m.serialize()),
+    steps = m.past.length,
+    judged = (spec, dry) => {
+      const { feature } = m.draftPattern({ sources: ['b'], ...spec });
+      return changeDesign(m, { features: [...m.features, feature] }, 'Add', [feature.id], dry);
+    };
+  let heard = 0;
+  m.onChange(() => heard++);
+  for (const [spec, why] of [
+    [{ count: 2, x: 0, y: 0, z: 5 }, null],
+    [{ count: 2, x: 0, y: 0, z: 0 }, 'Space is occupied'],
+    [{ kind: 'circular', count: 4, cx: 7, cz: 6 }, 'Every copy would land on its source. Move the centre.'],
+    [{ kind: 'mirror', axis: 'x', at: 'ghost' }, 'ghost is not defined'],
+  ]) {
+    assert.equal(judged(spec, true), why);
+    assert.deepEqual([JSON.stringify(m.serialize()), m.past.length, heard], [before, steps, 0]);
+    if (why) assert.equal(judged(spec, false), why);
+  }
+  assert.equal(judged({ count: 2, x: 0, y: 0, z: 5 }, false), null);
+  assert.deepEqual([m.bricks.length, m.past.length, heard], [3, steps + 1, 1]);
+});

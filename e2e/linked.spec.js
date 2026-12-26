@@ -333,3 +333,19 @@ test('an assistant makes, changes and dissolves patterns, each with a dry run an
   expect(d.project.features).toBeUndefined();
   expect(d.history.undo).toBe(4);
 });
+
+test('an assistant makes a pattern beside one that a file brought broken, as Design does', async ({ studio }) => {
+  await listenForTools(studio.page);
+  const bad = { id: 'bad', name: 'Bad', kind: 'circular', sources: ['tower'], count: '3', cx: '0', cz: '0' };
+  await studio.open({
+    project: build([tower, piece('post', 'b11', 10, 0, 10, COLOR.leaf)], { version: 6, features: [bad], plate: 32 }),
+  });
+  const ask = (input) => call(studio, 'edit_brick_build', input),
+    make = { patterns: [{ sources: ['post'], count: 3, x: 0, y: 0, z: -2 }] };
+  expect(await ask({ ...make, dry_run: true })).toEqual({ ok: true, refused: null });
+  expect((await studio.diag()).history.undo).toBe(0);
+  expect(await ask(make)).toMatchObject({ ok: true, pieces: 4 });
+  const d = await studio.diag();
+  expect(d.history.undo).toBe(1);
+  expect(d.project.features[0]).toEqual(bad);
+});
