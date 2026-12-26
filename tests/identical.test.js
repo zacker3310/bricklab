@@ -121,7 +121,7 @@ test('D. sums, parameters and pattern copies come out as they did', () =>
 test('E. project files open, save and are refused as they were', (t) => {
   const found = E.files(oracle, live);
   same(t, found, E.REACHED);
-  assert.ok(found.count.files.includes('concorde.bricklab') && found.count.files.length >= 13);
+  assert.ok(found.count.files.includes('concorde-v1.bricklab') && found.count.files.length >= 13);
 });
 
 // The live side is the oracle until somebody changes it, so the tests above pass from the first day whether or not

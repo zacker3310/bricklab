@@ -7,6 +7,7 @@ import { starter } from '../dist/src/model.js';
 import { boxOf } from '../dist/src/cad.js';
 import { flatLens, framed, spaceRig } from '../dist/src/space.js';
 import { LIGHTS, namedView } from '../dist/src/view.js';
+import { dataOf } from './fixtures/index.js';
 
 const SIDES = [16, 32, 48, 64, 80, 96, 112, 128],
   NAMES = ['iso', 'top', 'front', 'back', 'left', 'right'];
@@ -81,10 +82,11 @@ test('at every width each view is inside the limits, and the far corners are bef
 
 const box = (bricks) => (bricks.length ? boxOf(bricks) : null);
 test('the builds there are keep the views of their plate, to the last bit', () => {
-  const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8'));
-  for (const { name, bricks } of [starter('blank'), starter('studio'), starter('tower'), concorde])
+  const concorde = JSON.parse(readFileSync(new URL('../dist/builds/concorde.bricklab', import.meta.url), 'utf8')),
+    before = dataOf('concorde-v1.bricklab');
+  for (const { name, bricks, plate = 32 } of [starter('blank'), starter('studio'), starter('tower'), before, concorde])
     for (const view of NAMES) {
-      const own = namedView(view);
+      const own = namedView(view, spaceRig(plate).K);
       assert.equal(framed(own, box(bricks)), own, `${name}, ${view}`);
     }
 });

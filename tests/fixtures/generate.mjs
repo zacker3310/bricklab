@@ -8,6 +8,8 @@
 // 0.12.0 puts on the plate, frozen. A file that is already here is never rewritten: this script only reports whether
 // today's model would still write the same thing. To add a fixture, add it below and to index.js, then run the script.
 // Never regenerate one to make a test pass.
+//
+// concorde-v1.bricklab is not among them. It is the showcase build as it shipped up to 0.12.42, and what made it is gone.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { COLORS, LIMIT, Model, starter, validateProject } from '../../dist/src/model.js';
 

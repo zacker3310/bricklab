@@ -15,6 +15,8 @@ export const VALID = [
   // As 0.12.0 could not save it but another program could: one piece more than a build held until 4,000 fitted.
   { file: 'crowded-v1.bricklab', version: 1, name: 'Refused', pieces: 2001 },
   { file: 'floating-v1.bricklab', version: 1, name: 'Floating pieces', pieces: 3 },
+  // The Concorde that came with every studio up to 0.12.42, to the byte. Builders who opened it have it in their library.
+  { file: 'concorde-v1.bricklab', version: 1, name: 'Concorde', pieces: 205 },
 ];
 
 // Files with the optional fields that came after 0.12.0: a lock and a finish on a piece, saved views, and the builder's
