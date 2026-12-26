@@ -289,6 +289,37 @@ test('Undo of a delete behind the plane brings the piece back unseen, and it is 
   expect((await studio.diag()).sel).toEqual(['right']);
 });
 
+test('the plane goes with the last piece, so a new brick is seen and Undo brings back all of the build', async ({
+  studio,
+}) => {
+  await studio.open({ project: build('One', [PAIR.bricks[0]]) });
+  await open(studio);
+  expect((await studio.diag()).view).toMatchObject({ section: { axis: 'x', at: 1 }, bar: 'section' });
+  await studio.press('w');
+  await studio.clickWorld(0.5, 1.5, 2);
+  await studio.press('Delete');
+  let d = await studio.diag();
+  expect(d.pieces).toBe(0);
+  expect(d.view).toMatchObject({ section: null, bar: null, cut: 0 });
+  // Where the plane would have hidden it.
+  await studio.click('part:b22');
+  await studio.clickWorld(5, 0, 5);
+  d = await studio.diag();
+  expect(d.pieces).toBe(1);
+  expect(d.toast).not.toContain('section plane');
+  await studio.press('v');
+  await studio.clickWorld(d.project.bricks[0].x + 1, 1.5, d.project.bricks[0].z + 2);
+  expect((await studio.diag()).wheel?.id).toBe(d.project.bricks[0].id);
+  await studio.press('Escape');
+  await studio.press('ControlOrMeta+Z');
+  await studio.press('ControlOrMeta+Z');
+  d = await studio.diag();
+  expect(d.project.bricks).toEqual([PAIR.bricks[0]]);
+  expect(d.view).toMatchObject({ section: null, cut: 0 });
+  await open(studio);
+  expect((await studio.diag()).view.bar).toBe('section');
+});
+
 test('the plane moves with a piece in hand, and the piece goes back where it was', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.press('v');

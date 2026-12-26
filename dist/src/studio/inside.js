@@ -136,6 +136,11 @@ function lookBehind() {
 // Called after every change of the document. What an edit put behind the plane is out of sight at once, so it is told.
 export function followSection() {
   if (!state.view.section) return;
+  // With the last piece there is nothing to cut, and nothing to move the plane by.
+  if (!model.bricks.length) {
+    sectionOff();
+    return;
+  }
   const { gone, along } = lookBehind(),
     count = gone.filter((id) => id !== state.carry?.id).length;
   if (count && !model.fallen)
