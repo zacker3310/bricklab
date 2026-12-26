@@ -48,3 +48,5 @@ Browser tests are in `e2e/flat.spec.js` (the flat camera) and `e2e/saved-views.s
 - A far view is gone to in full, and a glide stops at the view: "a view from far off ...", "a camera that still glides ...".
 - The ground has no edge in any light, the ghost is where a click puts the piece, and a drag or a loop keeps its camera:
   `e2e/flat.spec.js`, "seen from almost level, ...", "the ghost is where ...", "while a loop is drawn ...".
+- The picture on a card is in perspective and leaves the camera alone: `e2e/flat.spec.js`, "the picture on a card is the same
+  whichever camera the builder has".

@@ -6,6 +6,7 @@ import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
 import { toastSeen } from './feedback.js';
 import { stopTurntable } from './view-actions.js';
+import { showPictures, tendPictures } from './pictures.js';
 
 let lastHud = 0;
 export function loop(t) {
@@ -18,7 +19,9 @@ export function loop(t) {
     world.ui.update(hud.items);
     world.ui.version = hud.version;
     world.dirty = true;
+    showPictures();
   }
+  tendPictures(t);
   world.tick(t);
   toastSeen();
   if (!splashGone && world.ui && world.frames) hideSplash();

@@ -596,6 +596,23 @@ test('a Snapshot is as the screen shows the build, and the printed steps are as 
   expect((await shot()).equals(round)).toBe(true);
 });
 
+test('the picture on a card is the same whichever camera the builder has', async ({ studio, page }) => {
+  await studio.open({ project: KIT });
+  const card = () =>
+    page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        { width, height, data } = await world.picture();
+      return { width, height, sum: data.reduce((sum, v) => (Math.imul(sum, 31) + v) >>> 0, 7) };
+    });
+  const round = await card();
+  expect(round.width).toBe(320);
+  await studio.press('o');
+  const before = (await studio.settled()).camera;
+  expect(await card()).toEqual(round);
+  const { camera } = await studio.diag();
+  expect(camera).toEqual(before);
+});
+
 test('a copy in hand and a plate change keep the flat camera', async ({ studio }) => {
   await flatten(studio, PAIR);
   await copyInHand(studio);

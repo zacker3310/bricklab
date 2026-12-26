@@ -3,7 +3,7 @@
 // tests/share.test.js and tests/links.test.js. The contract is .buildloop/spec/cad-20.md, and the numbers are those of
 // its list.
 import { deflateRawSync } from 'node:zlib';
-import { expect, written, placeBrick, download } from './support/files.js';
+import { expect, written, placeBrick, download, recordText, says } from './support/files.js';
 import { hangLibrary, refuseLibrary } from './support/library.js';
 import { listenForTools, call, about } from './support/tools.js';
 import { applyForm, fillForm, form, palette } from './support/panels.js';
@@ -181,6 +181,8 @@ test('2: a link opened at the start of a visit is a build of its own, once, and 
   studio,
   page,
 }) => {
+  // The message can be gone before a slow machine looks, so what was said is kept.
+  await recordText(page);
   const [castle, house] = await earlierBuilds(page, [CASTLE, HOUSE]);
   await stepAside(page);
   const before = await everything(page),
@@ -188,7 +190,7 @@ test('2: a link opened at the start of a visit is a build of its own, once, and 
   await visit(studio, await fragment(fort));
   const d = await studio.until((d) => d.project.name === 'Fort', 'Fort to open');
   expect([d.project, d.undoLabel, d.modal]).toEqual([fort, 'Open link', null]);
-  await reads(studio, /Opened Fort from a link\. It is in My builds\./);
+  await says(studio, /Opened Fort from a link\. It is in My builds\./);
   expect(await address(page)).toBe('');
   expect(new URL(page.url()).search).toBe('?renderer=webgl');
   let held = await everything(page);
