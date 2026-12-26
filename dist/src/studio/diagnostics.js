@@ -4,6 +4,7 @@ import { model, state, hud, world } from './stage.js';
 import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
+import { stepsReport, worked } from './steps-view.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
@@ -11,7 +12,7 @@ import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.36';
+const VERSION = '0.12.37';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -58,6 +59,9 @@ export function exposeDiagnostics() {
     hiddenByHand: state.visOff.size,
     hiddenBySteps: notBuiltYet().length,
     steps: state.steps && { i: state.steps.i, n: state.steps.list.length },
+    // The step that is showing, and how often the studio has worked the order out since it was opened.
+    stepsView: stepsReport(),
+    stepsWorked: worked,
     view: { ...state.view },
     // How many pieces are held by a lock, with the copies of locked ones.
     locked: lockedIds(model).size,

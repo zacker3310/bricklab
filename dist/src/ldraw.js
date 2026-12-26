@@ -14,7 +14,7 @@ import {
   validateProject,
   versionFor,
 } from './model.js';
-import { buildSteps } from './steps.js';
+import { resolveSteps } from './step-plan.js';
 // LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
 // two tables of facts: which file of the LDraw parts library is which Bricklab part, and which official colour code is
 // which colour. Nothing of the library is copied here: a part is named, never drawn. Its file names belong in a written
@@ -403,17 +403,20 @@ function partLine(b, row) {
   return `1 ${WRITTEN.get(b.color)} ${20 * b.x + h.x} ${h.y - 8 * b.y} ${h.z - 20 * b.z} ${MATRIX[h.k]} ${row.file}`;
 }
 // A build as LDraw text: a title, the file's name, then the pieces in building order with a step line after each step.
+// The order is the one the build has stored, or the automatic one. The steps of a sub-build are written where they are
+// built, and the step that joins it to the build adds no piece, so nothing is written for it.
 // A piece whose part the library does not hold is left out and counted in the report; nothing stands in for it. `name`
 // is the file's name; the title is the build's own. The build is checked by the model first and refused in its words.
 export function exportLdraw(doc, { name } = {}) {
-  const { name: build, bricks, plate } = validateProject(doc),
+  const { name: build, bricks, instructions, plate } = validateProject(doc),
     byId = new Map(bricks.map((b) => [b.id, b])),
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
     skipped = new Map();
   // Other programs pass over a command they do not know. This studio puts the build back on its own plate.
   if (plate !== undefined) lines.push(`0 ${PLATE_LINE} ${plate}`);
   let written = 0;
-  for (const step of buildSteps(bricks)) {
+  for (const step of resolveSteps(bricks, instructions)) {
+    if (step.attach) continue;
     const before = written;
     for (const id of step.ids) {
       const b = byId.get(id),

@@ -49,6 +49,8 @@ function take(queue) {
 // What pieces are counted under, and the entry that counts them. Only a piece with a finish has one in its entry.
 const keyOf = (b) => (finishOf(b) ? `${b.finish} ` : '') + b.part + b.color,
   entryOf = (b) => ({ part: b.part, color: b.color, ...(finishOf(b) && { finish: b.finish }), qty: 0 });
+// The pieces that an entry of such a list stands for.
+export const ofKind = (pieces, entry) => pieces.filter((b) => keyOf(b) === keyOf(entry));
 // The parts to pick for a step: one entry for each part, colour and finish among its pieces, in the order they come, and how
 // many. buildSteps counts them in a loop of its own that says the same. Called there once a step, this would now and
 // then not be seen by the count of work in tests/steps-growth.test.js, because an engine may build a short function

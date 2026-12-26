@@ -74,8 +74,8 @@ export function inlineInput(rect, value, commit) {
   input.select();
 }
 // A small form. Resolves with {name:string} or null if cancelled; `check` returns an error to show and keep it open. `done`
-// is what its yellow button says.
-export function askFields(title, fields, check = () => null, done = 'Apply') {
+// is what its yellow button says. `about` is a sentence under the title, and with no fields the form is a question.
+export function askFields(title, fields, check = () => null, done = 'Apply', about = '') {
   return new Promise((resolve) => {
     const inputs = fields.map((f) => {
         const input =
@@ -97,6 +97,7 @@ export function askFields(title, fields, check = () => null, done = 'Apply') {
         'form',
         { method: 'dialog' },
         el('h2', { textContent: title }),
+        ...(about ? [el('p', { textContent: about })] : []),
         ...inputs.map((i) => i.row),
         error,
         el(
@@ -129,7 +130,7 @@ export function askFields(title, fields, check = () => null, done = 'Apply') {
     document.body.append(dialog);
     dropOpeningTap(dialog);
     dialog.showModal();
-    inputs[0].input.select?.();
+    inputs[0]?.input.select?.();
   });
 }
 // The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}.

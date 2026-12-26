@@ -120,6 +120,64 @@ export function shownAt(list, i) {
   return shown;
 }
 
+// Where a step is once the list has become another one: the step that has most of its pieces, the nearest to its old
+// place i when several have as many, and the end of the list where none has any. A join is only ever found as a join.
+export function placeOf(list, step, i) {
+  const had = new Set(step.ids);
+  let place = Math.min(i, list.length - 1),
+    most = 0;
+  list.forEach((s, at) => {
+    if (!s.attach !== !step.attach) return;
+    const n = s.ids.filter((id) => had.has(id)).length;
+    if (n > most || (n && n === most && Math.abs(at - i) < Math.abs(place - i))) {
+      place = at;
+      most = n;
+    }
+  });
+  return place;
+}
+// What Earlier (`way` -1) and Later (1) do at step i, as an edit for editSteps, or { error } with why there is nothing to
+// do. Picked pieces go to the nearest step that builds the same thing: joins and other sub-builds are passed over, because
+// where a piece belongs is not theirs to change. With nothing picked, or with exactly the pieces of one step, the step
+// itself moves one place. So the two take each other back.
+export function shift(list, picked, i, way) {
+  const on = new Set(picked),
+    from = list.flatMap((s, at) => (!s.attach && s.ids.some((id) => on.has(id)) ? [at] : []));
+  if (!from.length || (from.length === 1 && list[from[0]].ids.every((id) => on.has(id)))) {
+    const step = from[0] ?? i,
+      to = step + way;
+    if (!list[to]) return { error: `This is the ${way < 0 ? 'first' : 'last'} step already` };
+    return { op: 'order', step, to };
+  }
+  const { sub } = list[from[0]];
+  if (from.some((at) => list[at].sub !== sub)) return { error: 'These pieces are parts of different sub-builds' };
+  let to = way < 0 ? from[0] - 1 : from.at(-1) + 1;
+  while (list[to] && (list[to].attach || list[to].sub !== sub)) to += way;
+  if (!list[to]) return { error: `There is no ${way < 0 ? 'earlier' : 'later'} step to put these pieces in` };
+  return { op: 'move', ids: from.flatMap((at) => list[at].ids.filter((id) => on.has(id))), to };
+}
+
+// What a stored value says beside the order, which a reset takes away with it: how many notes, views and sub-builds, and
+// how many things this studio cannot read, such as a record of another kind.
+export function besideOrder(instructions) {
+  const { steps = [], ...rest } = instructions ?? {},
+    said = { notes: 0, views: 0, sub_builds: 0, other: Object.keys(rest).length },
+    subs = new Set();
+  for (const rec of steps) {
+    if (!isStep(rec) && !isJoin(rec)) {
+      said.other++;
+      continue;
+    }
+    if (isText(rec.note)) said.notes++;
+    if (isView(rec.camera)) said.views++;
+    if (isText(rec.sub) || isJoin(rec)) subs.add(isStep(rec) ? rec.sub : rec.attach);
+    said.other += Object.keys(rec).filter((key) => !READ.includes(key)).length;
+  }
+  said.sub_builds = subs.size;
+  return said;
+}
+const READ = ['ids', 'sub', 'attach', 'name', 'note', 'at', 'camera'];
+
 // The record that stores a step as it is shown.
 function recordOf(s) {
   const rec = s.attach ? { attach: s.attach } : { ids: s.ids };
