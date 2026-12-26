@@ -1,0 +1,427 @@
+// Live symmetry: what is done on one side of the plane is done on the other as well, as one step, with every tool. The
+// rules are tested in tests/symmetry.test.js and tests/symmetry-edits.test.js. Here each way to edit is worked by hand.
+import { expect, COLOR } from './support/studio.js';
+import { build, piece } from './support/phone.js';
+import { applyForm, fillForm, form, formError, test, textShown } from './support/panels.js';
+import { arrowDrag, hold, release } from './support/move.js';
+import { call, listenForTools } from './support/tools.js';
+import { odd } from '../tests/support/mirror.js';
+
+const X0 = { axis: 'x', at: 0 };
+const PAIR = build('Pair', [
+  piece('l', 'b22', -6, 0, 0, COLOR.coral),
+  piece('r', 'b22', 4, 0, 0, COLOR.coral),
+  piece('mid', 'b22', -1, 0, 8, COLOR.azure),
+]);
+const whole = (d) => expect(odd(d.project.bricks, d.symmetry ?? X0).map((b) => b.id)).toEqual([]);
+const mirrorOn = async (studio, times = 1) => {
+  for (let i = 0; i < times; i++) await studio.press('y');
+  return studio.until((d) => d.symmetry, 'symmetry to be on');
+};
+const steps = async (studio, n) => studio.until((d) => d.history.undo === n, `${n} steps to undo`);
+
+test('Y goes from off to X to Z to off, the chip moves the plane, and another build ends it', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  expect((await studio.diag()).symmetry).toBeNull();
+  let d = await mirrorOn(studio);
+  expect(d.symmetry).toEqual(X0);
+  expect(await textShown(studio)).toContain('Symmetry X at 0');
+  await studio.click('sym:more');
+  await studio.click('sym:more');
+  await studio.click('sym:more');
+  expect((await studio.diag()).symmetry).toEqual({ axis: 'x', at: 1.5 });
+  await studio.click('sym:less');
+  expect(await textShown(studio)).toContain('Symmetry X at 1');
+  await studio.press('y');
+  expect((await studio.diag()).symmetry).toEqual({ axis: 'z', at: 0 });
+  await studio.press('y');
+  expect((await studio.diag()).symmetry).toBeNull();
+  expect(await studio.hasZone('sym:off')).toBe(false);
+  await mirrorOn(studio);
+  await studio.click('sym:off');
+  d = await studio.diag();
+  expect([d.symmetry, d.history.undo, d.revision]).toEqual([null, 0, d.revision]);
+  // Through the middle of what is selected.
+  await studio.press('w');
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((now) => now.sel.length === 1, 'the piece to be selected');
+  expect((await mirrorOn(studio)).symmetry).toEqual({ axis: 'x', at: 5 });
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('New build');
+  await studio.page.keyboard.press('Enter');
+  await studio.until((now) => now.pieces === 0, 'an empty plate');
+  expect((await studio.diag()).symmetry).toBeNull();
+});
+
+test('Build shows a ghost on each side and places both as one step, or one on the plane, or neither', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.click('part:b22');
+  await studio.hoverWorld(8, 0, -6);
+  expect((await studio.until((d) => d.ghosts.length === 1, 'one ghost')).ghosts).toHaveLength(1);
+  await mirrorOn(studio);
+  await studio.hoverWorld(9, 0, -6);
+  let d = await studio.until((now) => now.ghosts.length === 2, 'two ghosts');
+  expect(d.ghosts[0].x + 2).toBe(-d.ghosts[1].x);
+  await studio.clickWorld(9, 0, -6);
+  d = await steps(studio, 1);
+  whole(d);
+  expect([d.pieces, d.undoLabel]).toEqual([5, 'Place Brick 2 × 2 and its mirror image']);
+  await studio.press('ControlOrMeta+z');
+  expect((await steps(studio, 0)).pieces).toBe(3);
+  // Across the plane, but not in the middle of it.
+  await studio.hoverWorld(1.1, 0, -6);
+  d = await studio.until((now) => now.ghosts[0]?.x === 0 || now.ghosts[0]?.x === -1, 'a ghost near the plane');
+  if (d.ghosts[0].x === -1) expect(d.ghosts).toHaveLength(1);
+  await studio.hoverWorld(0, 0, -6);
+  d = await studio.until((now) => now.ghosts[0]?.x === -1, 'a ghost on the plane');
+  expect(d.ghosts).toHaveLength(1);
+  await studio.clickWorld(0, 0, -6);
+  d = await steps(studio, 1);
+  expect([d.pieces, d.undoLabel]).toEqual([4, 'Place Brick 2 × 2']);
+  whole(d);
+  // One that reaches over it is refused, and says why.
+  await studio.click('part:b14');
+  await studio.hoverWorld(1, 0, -10);
+  d = await studio.until((now) => /mirror image would overlap/.test(now.snapWhy), 'the reason');
+  const { x, y } = await studio.screen(1, 0, -10);
+  await studio.mouseClick(x, y);
+  d = await studio.diag();
+  expect([d.pieces, d.history.undo]).toEqual([4, 1]);
+  expect(d.toast).toMatch(/mirror image would overlap/);
+});
+
+test('copy, then nudge: the side picked first leads, repeated arrows are one step, and both sides follow', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.clickWorld(-5, 3, 1, { modifiers: ['Shift'] });
+  let d = await studio.until((now) => now.sel.length === 2, 'both halves to be selected');
+  expect(d.sel).toEqual(['r', 'l']);
+  await studio.press('ControlOrMeta+d');
+  d = await steps(studio, 1);
+  whole(d);
+  expect([d.pieces, d.sel.length]).toEqual([5, 1]);
+  const [id] = d.sel,
+    at = () => d.project.bricks.find((b) => b.id === id);
+  expect(at().x).toBeGreaterThan(0);
+  const { x } = at();
+  await studio.click('xf:nudge:x:1');
+  await studio.click('xf:nudge:x:1');
+  d = await studio.until((now) => now.project.bricks.find((b) => b.id === id).x === x + 2, 'two nudges');
+  whole(d);
+  expect(d.history.undo).toBe(2);
+  await studio.press('ControlOrMeta+z');
+  d = await steps(studio, 1);
+  expect(at().x).toBe(x);
+});
+
+test('the wheel raises, turns, paints, moves, copies and deletes on both sides', async ({ studio }) => {
+  await studio.open({
+    project: build('Beams', [piece('l', 'b24', -9, 0, 0, COLOR.coral), piece('r', 'b24', 5, 0, 0, COLOR.coral)]),
+  });
+  await studio.press('v');
+  await mirrorOn(studio);
+  const open = async (x = 7, y = 3, z = 1) => {
+    await studio.clickWorld(x, y, z);
+    return studio.until((d) => d.wheel, 'the wheel');
+  };
+  await open();
+  await studio.press('r');
+  let d = await steps(studio, 1);
+  whole(d);
+  expect(d.project.bricks.map((b) => b.r % 2)).toEqual([1, 1]);
+  await studio.press('p');
+  await studio.until((now) => now.wheel?.ring, 'the ring');
+  await studio.click(`wheelcolor:${COLOR.azure}`);
+  d = await steps(studio, 2);
+  whole(d);
+  expect(d.project.bricks.map((b) => b.color)).toEqual([COLOR.azure, COLOR.azure]);
+  expect(d.undoLabel).toBe('Paint Brick 2 × 4 and its mirror image');
+  const middle = (b) => [b.x + 1, 3, b.z + 2];
+  await open(...middle(d.project.bricks[1]));
+  await studio.press('m');
+  await studio.hoverWorld(10, 0, 9);
+  d = await studio.until((now) => now.ghosts.length === 2, 'both ghosts');
+  await studio.clickWorld(10, 0, 9);
+  d = await steps(studio, 3);
+  whole(d);
+  expect(d.toast).toBe('Moved, and its mirror image');
+  const right = () => d.project.bricks.find((b) => b.x > 0);
+  await open(...middle(right()));
+  await studio.press('d');
+  await studio.clickWorld(10, 0, -9);
+  d = await steps(studio, 4);
+  whole(d);
+  expect(d.pieces).toBe(4);
+  await open(...middle(right()));
+  await studio.press('x');
+  d = await steps(studio, 5);
+  whole(d);
+  expect([d.pieces, d.toast]).toEqual([2, 'Brick 2 × 4 deleted, and its mirror image']);
+});
+
+test('a drag is drawn on both sides before it is let go, and a typed place and an array go to both', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.until((d) => d.sel.length === 1, 'the piece to be selected');
+  await hold(studio, await arrowDrag(studio, 'x', 2));
+  const drawn = await studio.page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    return [...world.overrides].map(([id, b]) => [id, b.x]).sort();
+  });
+  expect(drawn).toEqual([
+    ['l', -8],
+    ['r', 6],
+  ]);
+  await release(studio);
+  let d = await steps(studio, 1);
+  whole(d);
+  expect(d.undoLabel).toBe('Move 1 piece and its mirror image');
+  await studio.click('xf:array');
+  await fillForm(studio.page, { count: '3', x: '0', z: '-4' });
+  await applyForm(studio.page);
+  d = await steps(studio, 2);
+  whole(d);
+  expect([d.pieces, d.sel.length]).toEqual([7, 3]);
+  // A form refuses what the image could not do, and stays open with the reason.
+  await studio.press('Escape');
+  await studio.clickWorld(-7, 3, 1);
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Set position');
+  await studio.page.keyboard.press('Enter');
+  await fillForm(studio.page, { x: '-1.5' });
+  await applyForm(studio.page);
+  await expect(formError(studio.page)).toContainText('mirror image would overlap');
+  await expect(form(studio.page)).toBeVisible();
+});
+
+test('what is left alone is told in words, and a locked image refuses and changes nothing', async ({ studio }) => {
+  const LOCKED = structuredClone(PAIR);
+  LOCKED.version = 2;
+  LOCKED.bricks[0].locked = true;
+  LOCKED.bricks.push(piece('one', 'b11', 9, 0, 9, COLOR.leaf));
+  await studio.open({ project: LOCKED });
+  await studio.press('w');
+  await mirrorOn(studio);
+  const before = await studio.diag();
+  await studio.clickWorld(5, 3, 1);
+  await studio.press('Delete');
+  let d = await studio.until((now) => /locked/.test(now.toast ?? ''), 'the refusal');
+  expect(d.toast).toBe('Its mirror image is locked. Unlock it, or turn symmetry off.');
+  expect([d.project, d.history.undo, d.revision]).toEqual([before.project, 0, before.revision]);
+  await studio.press('Escape');
+  await studio.clickWorld(9.5, 3, 9.5);
+  await studio.click('xf:nudge:z:-1');
+  d = await steps(studio, 1);
+  expect(d.toast).toBe('Brick 1 × 1 changed alone. It has no mirror image.');
+  await studio.press('Escape');
+  await studio.clickWorld(0, 3, 9);
+  await studio.click('xf:nudge:x:1');
+  await studio.click('xf:nudge:x:1');
+  d = await steps(studio, 2);
+  expect(d.project.bricks.find((b) => b.id === 'mid').x).toBe(1);
+});
+
+test('paint, finish, replace and the lock reach a hidden image too, and a sticky paint goes on doing so', async ({
+  studio,
+}) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await studio.clickWorld(-5, 3, 1);
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Hide selection');
+  await studio.page.keyboard.press('Enter');
+  await studio.until((d) => d.hiddenByHand === 1, 'the left one to be hidden');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.press('l');
+  let d = await steps(studio, 1);
+  whole(d);
+  expect(d.locked).toBe(2);
+  await studio.press('l');
+  d = await steps(studio, 2);
+  expect(d.locked).toBe(0);
+  await studio.click('edit:replace');
+  await studio.click('edit:replace:part');
+  d = await steps(studio, 3);
+  whole(d);
+  expect(d.project.bricks.filter((b) => b.part === 'b24')).toHaveLength(2);
+  expect(d.hiddenByHand).toBe(1);
+});
+
+test('linked copies follow their own pattern, and that is said', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('w');
+  await mirrorOn(studio);
+  await studio.clickWorld(5, 3, 1);
+  await studio.click('xf:array');
+  await fillForm(studio.page, { count: '2', x: '0', z: '-4' });
+  await form(studio.page).locator('input[type=checkbox]').check();
+  await applyForm(studio.page);
+  let d = await steps(studio, 1);
+  expect(d.toast).toBe('1 piece has no mirror image now. Linked copies follow their pattern.');
+});
+
+test('an assistant mirrors an edit when it asks for it, judges it first, and never does by itself', async ({
+  studio,
+  page,
+}) => {
+  await listenForTools(page);
+  await studio.open({ project: PAIR });
+  const edit = (input) => call(studio, 'edit_brick_build', input),
+    b = { part: 'b11', color: COLOR.leaf, x: 6, y: 0, z: 6, r: 0 },
+    before = (await studio.diag()).project;
+  expect(await edit({ dry_run: true, add: [b], mirror: X0 })).toEqual({ ok: true, refused: null, mirrored: 1 });
+  expect((await studio.diag()).project).toEqual(before);
+  for (const mirror of [{ axis: 'y', at: 0 }, { axis: 'x', at: 0.25 }, { axis: 'x' }, { ...X0, more: 1 }, 'x', null])
+    expect(await edit({ dry_run: true, add: [b], mirror }), JSON.stringify(mirror)).toMatchObject({ ok: false });
+  expect(await edit({ dry_run: true, mirror: X0, rename: [{ id: 'g', name: 'G' }] })).toMatchObject({ ok: false });
+  expect(
+    await edit({ dry_run: true, mirror: X0, patterns: [{ sources: ['l'], count: 2, x: 0, y: 0, z: 4 }] }),
+  ).toMatchObject({
+    ok: false,
+  });
+  const straddling = { add: [{ ...b, part: 'b14', x: -1 }], mirror: X0 };
+  expect((await edit(straddling)).threw).toMatch(/mirror image would overlap/);
+  expect((await studio.diag()).project).toEqual(before);
+  const made = await edit({ add: [b], update: [{ id: 'l', patch: { z: 2 } }], mirror: X0, label: 'Both' });
+  expect(made).toMatchObject({ ok: true, pieces: 5, mirrored: 2 });
+  expect(made.added).toHaveLength(2);
+  let d = await steps(studio, 1);
+  whole(d);
+  // The symmetry of the person at the studio is not the assistant's.
+  await mirrorOn(studio);
+  await edit({ add: [{ ...b, z: 12 }] });
+  d = await steps(studio, 2);
+  expect(d.pieces).toBe(6);
+});
+
+test('the plane is drawn while the build is worked on, and is in no picture and no file', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  const line = () =>
+    studio.page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js');
+      return !!world.symmetryLine?.visible;
+    });
+  const before = (await studio.diag()).project,
+    picture = () =>
+      studio.page.evaluate(async () => {
+        const { world } = await import('./src/studio/stage.js');
+        return [...(await world.picture()).data].reduce((sum, v, i) => (sum * 31 + v + i) % 1000003, 7);
+      }),
+    plain = await picture();
+  expect(await line()).toBe(false);
+  await mirrorOn(studio);
+  expect([await line(), await picture(), (await studio.diag()).project]).toEqual([true, plain, before]);
+  await studio.click('steps:open');
+  expect([await line(), await studio.hasZone('sym:off')]).toEqual([false, false]);
+  await studio.press('Escape');
+  expect([await line(), await studio.hasZone('sym:off')]).toEqual([true, true]);
+  await studio.click('sym:off');
+  expect(await line()).toBe(false);
+});
+
+// SYMMETRY_STEPS=500 goes on for longer.
+test('a long random session with every tool keeps the build its own image, or tells', async ({ studio }) => {
+  const STEPS = Number(process.env.SYMMETRY_STEPS || 60);
+  test.setTimeout(60000 + STEPS * 2500);
+  await studio.open({ project: PAIR });
+  await mirrorOn(studio);
+  let seed = 11;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n,
+    pick = (list) => list[rnd(list.length)],
+    toasts = {};
+  let d = await studio.diag(),
+    had = new Set(),
+    refused = 0,
+    made = 0;
+  for (let i = 0; i < STEPS; i++) {
+    const kind = pick([
+        'place',
+        'place',
+        'place',
+        'move',
+        'copy',
+        'raise',
+        'rotate',
+        'paint',
+        'delete',
+        'nudge',
+        'dup',
+        'turn',
+        'mirror',
+        'twin',
+        'lock',
+        'finish',
+        'swap',
+        'undo',
+        'remove',
+      ]),
+      seen = d.project.bricks,
+      b = seen.length ? pick(seen) : null,
+      where = `step ${i} ${kind}`,
+      before = d;
+    if (kind === 'place') {
+      await studio.press('b');
+      await studio.click(`part:${pick(['b22', 'b24', 'b11', 'b12'])}`).catch(() => {});
+      const { x, y } = await studio.screen(rnd(24) - 12, 0, rnd(24) - 12);
+      await studio.mouseClick(x, y);
+    } else if (kind === 'undo') await studio.press('ControlOrMeta+z');
+    else if (b) {
+      const top = await studio.screen(b.x + 0.5, b.y + 3, b.z + 0.5),
+        wheel = { move: 'm', copy: 'd', raise: ']', rotate: 'r', delete: 'x' }[kind];
+      await studio.press(wheel || kind === 'paint' ? 'v' : 'w');
+      await studio.mouseClick(top.x, top.y);
+      if (wheel && (await studio.diag()).wheel) {
+        await studio.press(wheel);
+        if ((await studio.diag()).carry) {
+          const { x, y } = await studio.screen(rnd(24) - 12, 0, rnd(24) - 12);
+          await studio.mouseClick(x, y);
+        }
+      } else if (kind === 'paint' && (await studio.diag()).wheel) {
+        await studio.press('p');
+        const ring = (await studio.diag()).zones.filter((z) => /^wheelcolor:#/.test(z.id) && !z.disabled);
+        if (ring.length) await studio.click(pick(ring).id);
+      } else if ((await studio.diag()).sel.length) {
+        if (kind === 'nudge') await studio.click(`xf:nudge:${pick(['x', 'z'])}:${pick([-1, 1])}`);
+        else if (kind === 'dup') await studio.press('ControlOrMeta+d');
+        else if (kind === 'turn') await studio.click('xf:rotate');
+        else if (kind === 'mirror') await studio.click(`xf:mirror:${pick(['x', 'z'])}`);
+        else if (kind === 'twin') await studio.click(`xf:mirrorcopy:${pick(['x', 'z'])}`);
+        else if (kind === 'lock') await studio.press('l');
+        else if (kind === 'remove') await studio.press('Delete');
+        else if (kind === 'swap') {
+          await studio.click('edit:replace');
+          await studio.click('edit:replace:part');
+        } else if (kind === 'finish') await studio.click('edit:replace').then(() => studio.click('edit:replace:color'));
+      }
+    }
+    await studio.press('Escape');
+    await studio.press('Escape');
+    d = await studio.diag();
+    expect(d.symmetry, where).toEqual(X0);
+    const now = odd(d.project.bricks, X0).map((o) => o.id),
+      lost = now.filter((id) => !had.has(id));
+    if (JSON.stringify(d.project) === JSON.stringify(before.project)) refused++;
+    else {
+      made++;
+      if (kind !== 'undo') {
+        if (lost.length) expect(d.toast ?? '', where).toMatch(/no mirror image/);
+        expect(d.history.undo - before.history.undo, where).toBeLessThanOrEqual(1);
+      }
+    }
+    if (lost.length) toasts[d.toast] = (toasts[d.toast] ?? 0) + 1;
+    had = new Set(now);
+  }
+  if (process.env.SYMMETRY_STEPS) console.log(JSON.stringify({ made, refused, toasts, pieces: d.pieces }));
+  expect(made).toBeGreaterThan(STEPS / 4);
+});

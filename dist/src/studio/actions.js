@@ -25,6 +25,7 @@ import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
+import { symmetryAction } from './symmetry.js';
 import { closeHistory, historyAction } from './history-bar.js';
 import { closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
@@ -86,6 +87,7 @@ export function action(id, { keep = false, add = false } = {}) {
     openColours(!!state.wheel);
   } else if (libraryAction(id));
   else if (historyAction(id));
+  else if (symmetryAction(id));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';

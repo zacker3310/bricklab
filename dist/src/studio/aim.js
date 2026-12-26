@@ -1,10 +1,11 @@
 // Aiming by touch: the ghost that shows where a piece would go, the adjustments in its bubble, and putting it down.
 import { UNIT, bounds, offsetsOf } from '../model.js';
 import { putAt } from '../cad.js';
-import { model, state, hud, world } from './stage.js';
+import { state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry } from './selection.js';
-import { makeCandidate, updatePreview } from './build-tool.js';
+import { change, makeCandidate, place, updatePreview } from './build-tool.js';
+import { added, leftOut, spotFor } from './commit.js';
 import { withFallen } from './transform.js';
 import { dropCoach } from './persist.js';
 import { lastAsked, nextUnderPointer, spotReport, spotsFor } from './spots.js';
@@ -27,7 +28,7 @@ export function setAim(a) {
         y: a.y,
         z: a.z,
         ...offsetsOf(a),
-        ok: !model.valid(a, ignoreId()),
+        ok: !spotFor(a, ignoreId()).why,
         // What the solver was asked for this ghost, and the spots round it that the bubble's button goes through.
         asked: a.asked,
         ...(a.asked && spotsFor(a.asked, a)),
@@ -92,13 +93,13 @@ export function placeAim() {
     c = state.carry;
   if (!a) return;
   if (!a.ok) {
-    toast(model.valid(a, ignoreId()) || "It can't go there");
+    toast(spotFor(a, ignoreId()).why || "It can't go there");
     return;
   }
   const err =
     c?.mode === 'move'
-      ? model.update(c.id, putAt(brickOf(c.id), a))
-      : model.add({
+      ? change(brickOf(c.id), putAt(brickOf(c.id), a))
+      : place({
           part: a.part,
           color: a.color,
           ...(a.finish && { finish: a.finish }),
@@ -119,8 +120,8 @@ export function placeAim() {
   } catch {}
   if (c && !(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   setAim(null);
-  const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [model.lastAdded.at(-1), 'Placed'];
-  toast(orBehind(id, withFallen(did), did), 'undo');
+  const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [added().at(-1), 'Placed'];
+  toast(leftOut() ?? orBehind(id, withFallen(did), did), 'undo');
 }
 // Adjusts the aimed ghost from its bubble. Turning also turns the piece in hand, so the next aim keeps the rotation.
 export function adjustAim(how) {

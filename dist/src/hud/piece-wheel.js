@@ -18,7 +18,7 @@ export function wheel(b, mobile) {
     ring = Math.min(sizes.ring, Math.min(free.w, free.h) / 2 - swatch / 2),
     outer = Math.min(sizes.outer, ring - 28),
     p = part(b.part),
-    blocked = blockedSlots(s.model, b),
+    blocked = blockedSlots(s.model, b, s.sym),
     radius = s.wheel.ring ? ring + (mobile ? 22 : 18) : outer,
     box = { x: s.wheel.x - radius, y: s.wheel.y - radius, w: radius * 2, h: radius * 2 },
     spot = mobile && (clearSpot(box, free, solid(this), 4) || clearSpot(box, free, [])),

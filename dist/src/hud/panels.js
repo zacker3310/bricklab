@@ -48,7 +48,7 @@ export function hint() {
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
   }
   if (slot && b) {
-    const why = blockedSlots(s.model, b)[slot.id];
+    const why = blockedSlots(s.model, b, s.sym)[slot.id];
     if (why) return `${slot.label}: ${why}`;
   }
   if (s.wheel)

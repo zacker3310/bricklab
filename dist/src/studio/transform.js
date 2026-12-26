@@ -13,6 +13,7 @@ import { hideOthers, applyHidden } from './visibility.js';
 import { sectionOff } from './inside.js';
 import { patternFields } from './design.js';
 import { groupInHand } from '../hud/edit.js';
+import { added, commit, leftOut, onBothSides, toCopy, trial } from './commit.js';
 
 // The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
 export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
@@ -20,12 +21,13 @@ export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
 // with words of its own would write over that. Once pieces fell the edit itself gets only the word `did`: on a phone held
 // upright there is room for some 25 letters before the Undo beside them covers Home.
 export function withFallen(message, did = message) {
-  if (!model.fallen) return message;
+  if (leftOut()) return leftOut();
+  if (!model.fallen) return onBothSides(message);
   if (model.dissolved) return `${model.fallen} fell, pattern${model.dissolved === 1 ? '' : 's'} dissolved`;
   return `${did}. ${plural(model.fallen)} fell`;
 }
 export function edit(ops, label, coalesce = null) {
-  const err = model.batch(ops, label, coalesce);
+  const err = commit(ops, label, { coalesce });
   if (err) {
     toast(err);
     return false;
@@ -48,28 +50,30 @@ export function nudge(axis, by) {
   if (list) edit({ update: moved(list, step) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join());
 }
 function copySel() {
-  const list = need();
-  if (!list) return;
-  const b = exactBox(list),
+  const all = need();
+  if (!all) return;
+  const list = toCopy(all),
+    b = exactBox(list),
     steps = [{ x: Math.ceil(b.x2 - b.x) }, { z: Math.ceil(b.z2 - b.z) }, { y: b.y2 - b.y }],
-    add = steps.map((s) => arrayed(list, 2, s)).find((o) => !model.check({ add: o }));
+    add = steps.map((s) => arrayed(list, 2, s)).find((o) => !trial({ add: o }));
   if (!add) {
     toast('No room for a copy right beside it');
     return;
   }
-  if (edit({ add }, `Copy ${plural(list.length)}`)) setSel(model.lastAdded);
+  if (edit({ add }, `Copy ${plural(list.length)}`)) setSel(added());
 }
 function flip(axis) {
   const list = need();
   if (list) edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`);
 }
 function twin(axis) {
-  const list = need();
-  if (!list) return;
-  const b = exactBox(list),
+  const all = need();
+  if (!all) return;
+  const list = toCopy(all),
+    b = exactBox(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
     add = list.map((o, i) => ({ ...fresh(o), ...out[i].patch }));
-  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(model.lastAdded);
+  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(added());
 }
 // Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.
 async function arrayDialog() {
@@ -82,7 +86,7 @@ async function arrayDialog() {
       if (!Number.isInteger(n)) throw Error(`${v} has to come to a whole number`);
       return n;
     },
-    plan = (v) => arrayed(list, read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
+    plan = (v) => arrayed(toCopy(list), read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
     feature = (v) => ({
       id: 'new',
       name: 'Pattern',
@@ -105,7 +109,7 @@ async function arrayDialog() {
         try {
           if (read(v.count) < 2) return 'An array needs at least 2';
           if (v.link && list.some((o) => o.feature)) return COPY_LOCKED;
-          return v.link ? model.check({ features: [...model.features, feature(v)] }) : model.check({ add: plan(v) });
+          return v.link ? model.check({ features: [...model.features, feature(v)] }) : trial({ add: plan(v) });
         } catch (e) {
           return e.message;
         }
@@ -117,9 +121,9 @@ async function arrayDialog() {
     if (err) toast(err);
     else {
       clickSound();
-      toast('Linked. Change it any time in Design.');
+      toast(withFallen('Linked. Change it any time in Design.', 'Linked'));
     }
-  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(model.lastAdded);
+  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(added());
 }
 // Makes a linked pattern of the selection with what a form about it is answered: `offered` is its kind and what the fields
 // start with, and `follows` how one of them goes with a choice. The form makes the pattern itself, in one step, so it can
@@ -189,7 +193,7 @@ export function typeField(axis) {
       return e.message;
     }
     if (to === now) return null;
-    const err = model.batch({ update: moved(list, typed({ [axis]: to - now })) }, `Move ${plural(list.length)}`);
+    const err = commit({ update: moved(list, typed({ [axis]: to - now })) }, `Move ${plural(list.length)}`);
     if (err) return err;
     clickSound();
     return null;
@@ -217,7 +221,7 @@ async function positionDialog(by = false) {
       ],
       (v) => {
         try {
-          return model.check({ update: moved(list, read(v)) });
+          return trial({ update: moved(list, read(v)) });
         } catch (e) {
           return e.message;
         }
@@ -240,7 +244,7 @@ export function lockPieces(list, locked) {
       `${locked ? 'Lock' : 'Unlock'} ${plural(asked.length)}`,
     )
   )
-    toast(`${plural(asked.length)} ${locked ? '' : 'un'}locked`);
+    toast(withFallen(`${plural(asked.length)} ${locked ? '' : 'un'}locked`));
 }
 const selectWhere = (wanted) => {
   const unseen = outOfSight(state);

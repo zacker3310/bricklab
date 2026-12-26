@@ -37,6 +37,7 @@ export function showSelection() {
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
   // The turntable and the exploded view show the build and nothing about it.
+  world.symmetryAt(lookOnly() ? null : state.sym);
   if (state.view.turntable || state.view.explode) {
     world.select([]);
     world.gizmo(null);

@@ -436,6 +436,28 @@ export class Workshop {
     m.instanceMatrix.needsUpdate = true;
     this.dirty = true;
   }
+  // The line on the ground where the plane of live symmetry stands, or none with null. It is made when it is first asked
+  // for, and is as high as a stud, so that the studs of the plate do not hide it.
+  symmetryAt(sym) {
+    if (!sym && !this.symmetryLine) return;
+    const { side } = this.stage,
+      key = sym && `${sym.axis}${sym.at},${side}`;
+    if (key === this.symmetryKey) return;
+    if (!this.symmetryLine) {
+      this.symmetryLine = new T.Mesh(new T.BoxGeometry(1, 0.27, 1), new T.MeshBasicMaterial({ color: '#f4c747' }));
+      this.scene.add(this.symmetryLine);
+    }
+    const line = this.symmetryLine;
+    this.symmetryKey = key;
+    line.visible = !!sym;
+    if (sym) {
+      line.position.set(0, 0.135, 0);
+      line.position[sym.axis] = sym.at;
+      line.scale.set(side, 1, side);
+      line.scale[sym.axis] = 0.12;
+    }
+    this.dirty = true;
+  }
   line(a, b) {
     this.measureLine.visible = !!a;
     if (a) {

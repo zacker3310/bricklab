@@ -330,12 +330,13 @@ export function bindKeyboard() {
       l: 'edit:lock',
       i: 'edit:pick',
       k: 'edit:history',
+      y: 'edit:sym',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash and O have it jump, and L, I and K would do and undo by turns.
-      if (!'xolik'.includes(key) || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash and O have it jump, and L, I, K and Y would do and undo by turns.
+      if (!'xoliky'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

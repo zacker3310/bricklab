@@ -5,6 +5,7 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
 import { middlesOnScreen } from './lasso.js';
+import { commit as make, sides } from './commit.js';
 import { plural } from './transform.js';
 import { clickWorld } from './build-tool.js';
 import { closeViewPanel } from './view-actions.js';
@@ -106,14 +107,16 @@ export function moveDrag(e) {
   if (key === d.key) return;
   d.key = key;
   d.patches = patches;
-  const err = patches && model.check({ update: patches });
+  const both = patches && sides({ update: patches }),
+    err = both && (both.error ?? model.check(both.ops)),
+    // What the other side of the plane does is drawn as well.
+    patched = new Map((both?.ops?.update ?? patches ?? []).map((p) => [p.id, p.patch]));
   d.note = err ? `${note}: ${err}` : note;
   world.outlineWarn = !!err;
-  world.setOverrides(new Map((patches || []).map((p) => [p.id, p.patch])));
+  world.setOverrides(patched);
   world.select(state.sel, !!err);
   // Turned about a pivot the pieces go round the handles, and otherwise they take the handles along.
-  const patched = new Map((patches || []).map((p) => [p.id, p.patch])),
-    shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
+  const shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
   world.gizmo(gizmoPoint(shown, d.handle === 'ring' ? state.pivot : pivotMoved(d.list, shown)));
   hud.dirty = true;
 }
@@ -126,7 +129,7 @@ export function endDrag(commit) {
   session.start = null;
   const { revision } = model;
   if (commit && d.patches) {
-    const err = model.batch(
+    const err = make(
       { update: d.patches },
       d.handle === 'ring' ? `Turn ${plural(d.list.length)}` : `Move ${plural(d.list.length)}`,
     );

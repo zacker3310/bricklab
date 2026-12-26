@@ -16,6 +16,7 @@ import {
 } from '../model.js';
 import { diagnose } from '../check.js';
 import { repair } from '../repair.js';
+import { bothSides } from '../symmetry.js';
 import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
@@ -46,6 +47,24 @@ function foreign(items, allowed) {
     for (const key of Object.keys(item || {}))
       if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
   return null;
+}
+// What is wrong with the plane an edit is to be mirrored across, or null.
+function wrongMirror({ mirror, ...input }) {
+  if (['rename', 'regroup', 'patterns'].some((k) => input[k] !== undefined))
+    return 'mirror goes with add, update and remove only';
+  if (!mirror || typeof mirror !== 'object' || Array.isArray(mirror)) return 'mirror is { axis, at }';
+  if (!['x', 'z'].includes(mirror.axis)) return 'The axis of mirror is x or z';
+  if (!Number.isInteger(mirror.at * 2) || typeof mirror.at !== 'number' || Math.abs(mirror.at) > reach(model.plate))
+    return `at of mirror is a whole or half number from -${reach(model.plate)} to ${reach(model.plate)}`;
+  return foreign([mirror], ['axis', 'at']);
+}
+// An edit on both sides. One that names no pieces as it should is for the model to refuse.
+function mirroredEdit(ops, sym) {
+  try {
+    return bothSides(model.bricks, ops, sym);
+  } catch {
+    return { error: model.check(ops) || 'That edit cannot be mirrored' };
+  }
 }
 
 // What an edit of the groups asks for that cannot be read as one, or null. Names and ids are judged in ../outline.js.
@@ -603,7 +622,8 @@ export function registerTools() {
         'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, and dx and dz: 10 for half a stud further along x or z, where a piece cannot stand on a build plate, and 0 to take that back. So one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
-        'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay.',
+        'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay. ' +
+        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -703,16 +723,37 @@ export function registerTools() {
           },
           cameras: VIEWS,
           plate: { type: 'integer', enum: PLATES },
+          mirror: {
+            type: 'object',
+            properties: { axis: { type: 'string', enum: ['x', 'z'] }, at: { type: 'number', multipleOf: 0.5 } },
+            required: ['axis', 'at'],
+            additionalProperties: false,
+          },
         },
         additionalProperties: false,
       },
       execute: (input) => {
         const unknown = foreign(
           [input],
-          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'plate', 'rename', 'regroup', 'patterns'],
+          [
+            'label',
+            'dry_run',
+            'add',
+            'update',
+            'remove',
+            'cameras',
+            'plate',
+            'rename',
+            'regroup',
+            'patterns',
+            'mirror',
+          ],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
         if (unknown) return { ok: false, refused: unknown };
+        const unmirrored = input?.mirror === undefined ? null : wrongMirror(input);
+        if (unmirrored && !input.dry_run) throw Error(unmirrored);
+        if (unmirrored) return { ok: false, refused: unmirrored };
         if (input?.patterns !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
             { error, features, ids = [], gone } = patternEdit(input),
@@ -741,8 +782,8 @@ export function registerTools() {
           hud.dirty = true;
           return { ok: true, pieces: model.bricks.length, added: [] };
         }
-        const ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
-        const wrong =
+        let ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
+        let wrong =
           foreign(ops.add, PIECE) ||
           foreign(
             ops.update.map((u) => u?.patch),
@@ -752,10 +793,22 @@ export function registerTools() {
         if (input?.cameras !== undefined)
           ops.cameras = Array.isArray(input.cameras) ? savedViews(input.cameras) : input.cameras;
         if (input?.plate !== undefined) ops.plate = input.plate;
+        let mirrored;
+        if (input?.mirror && !wrong) {
+          const { axis, at } = input.mirror,
+            both = mirroredEdit(ops, { axis, at });
+          if (both.error) wrong = both.error;
+          else ({ ops, also: mirrored } = both);
+        }
         if (input?.dry_run) {
           const { error, ids: off } = wrong ? { error: wrong } : model.plan(ops, true);
           // A piece that is only planned has no id yet that anyone could use.
-          return { ok: !error, refused: error || null, ...(off && { off: off.filter((id) => model.piece(id)) }) };
+          return {
+            ok: !error,
+            refused: error || null,
+            ...(off && { off: off.filter((id) => model.piece(id)) }),
+            ...(!error && mirrored !== undefined && { mirrored }),
+          };
         }
         const from = model.plate;
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
@@ -767,6 +820,7 @@ export function registerTools() {
           ok: true,
           pieces: model.bricks.length,
           added: model.lastAdded,
+          ...(mirrored !== undefined && { mirrored }),
           ...(ops.plate !== undefined && { plate: model.plate }),
           ...(ops.cameras && { views: ops.cameras.length }),
         };

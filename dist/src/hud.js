@@ -11,6 +11,7 @@ import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } f
 import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
 import { fixBar, fixShown } from './hud/fix.js';
+import { symmetryChip, symmetryShown } from './hud/symmetry.js';
 import { explodeBar, explodeBarShown, sectionBar, sectionBarShown } from './hud/inside.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
@@ -87,6 +88,7 @@ export class HUD {
       over = touch && (sheet || s.menu),
       chip = s.sticky && !s.view.turntable && !(s.sticky.id === 'regroup' && treeShown(s));
     if (chip && !s.modal && !over) stopChip(this, touch);
+    if (symmetryShown(s, touch) && !over) symmetryChip(this, touch);
     if (s.lasso) lassoLine(this);
     if (s.box)
       this.rr(

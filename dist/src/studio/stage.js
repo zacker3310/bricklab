@@ -53,6 +53,8 @@ export function makeState() {
     tree: { open: new Set(), at: 0 },
     // The point that turns go about, as { x, z } in studs, or null for the middle of what is selected.
     pivot: null,
+    // The plane of live symmetry, as { axis: 'x' | 'z', at } in studs, or null while it is off: see symmetry.js.
+    sym: null,
     // The loop being drawn with the lasso: see lasso.js.
     lasso: null,
     // Whether the edit tools stand in place of the Move bar on a touch screen.

@@ -8,7 +8,8 @@ import { toast, clickSound } from './feedback.js';
 import { brickOf, carry, select, showSelection } from './selection.js';
 import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
-import { updatePreview } from './build-tool.js';
+import { change, updatePreview } from './build-tool.js';
+import { commit } from './commit.js';
 import { withFallen } from './transform.js';
 import { used } from './catalog-actions.js';
 
@@ -76,13 +77,13 @@ export function useSlot(slotId, id, keep = false) {
     slot = SLOTS.find((s) => s.id === slotId);
   if (!b || !slot) return;
   // The same reasons that dim a slot, so a key, a click and a flick are refused in the same words.
-  const why = blockedSlots(model, b)[slotId];
+  const why = blockedSlots(model, b, state.sym)[slotId];
   if (why) {
     toast(`${slot.label}: ${why}`);
     return;
   }
   if (slot.kind === 'tweak') {
-    const err = model.update(id, tweak(slotId, b));
+    const err = change(b, tweak(slotId, b));
     if (err) {
       toast(`${slot.label}: ${err}`);
       return;
@@ -96,7 +97,7 @@ export function useSlot(slotId, id, keep = false) {
     return;
   } else if (slot.kind === 'remove') {
     const name = fullName(part(b.part));
-    const err = model.remove(id);
+    const err = commit({ remove: [id] }, `Delete ${name}`, { plain: () => model.remove(id) });
     if (err) {
       toast(`${slot.label}: ${err}`);
       return;
@@ -131,7 +132,7 @@ export function useSlot(slotId, id, keep = false) {
 export function paintFromWheel(color, keep) {
   const w = state.wheel;
   if (!w) return;
-  const err = model.update(w.id, { color });
+  const err = change(brickOf(w.id), { color });
   if (err) {
     toast(err);
     return;
@@ -144,13 +145,13 @@ export function paintFromWheel(color, keep) {
     state.tool = 'select';
   }
   closeWheel();
-  toast(`Painted ${COLORS.find((c) => c[1] === color)[0]}`, 'undo');
+  toast(withFallen(`Painted ${COLORS.find((c) => c[1] === color)[0]}`, 'Painted'), 'undo');
 }
 // A click on a piece while a sticky mode is on applies that mode straight away.
 export function applySticky(id) {
   const st = state.sticky;
   if (st.id === 'paint') {
-    const err = model.update(id, { color: st.color });
+    const err = change(brickOf(id), { color: st.color });
     if (err) toast(err);
     else {
       used({ colour: st.color });

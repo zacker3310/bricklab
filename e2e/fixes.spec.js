@@ -218,3 +218,12 @@ test('a pattern that cannot regenerate is dissolved from Check', async ({ studio
   const d = await studio.until((now) => !now.fix, 'the pattern to go');
   expect([d.project.features, d.pieces, d.toast]).toEqual([undefined, 2, 'Dissolved Pattern']);
 });
+
+test('Apply pressed twice in a row, and Enter with it, makes one fix and one step', async ({ studio }) => {
+  await studio.open({ project: FLOATING });
+  await askFix(studio);
+  await studio.clickInTurn('fix:apply', 'fix:apply');
+  await studio.press('Enter');
+  const d = await studio.until((now) => !now.fix, 'the fix to be made');
+  expect([d.history.undo, d.pieces, d.project.bricks.map((b) => b.y)]).toEqual([1, 3, [0, 0, 3]]);
+});

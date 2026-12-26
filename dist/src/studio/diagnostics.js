@@ -120,6 +120,7 @@ export function exposeDiagnostics() {
     shelf: { starred: shelf.starred(), recent: shelf.recent(), recentColours: shelf.recentColours() },
     tree: treeReport(),
     pivot: state.pivot,
+    symmetry: state.sym && { ...state.sym },
     snap: spotReport(),
     lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
     timeline: historyReport(),
