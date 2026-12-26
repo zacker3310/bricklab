@@ -476,7 +476,7 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
+        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {
@@ -489,6 +489,7 @@ export function registerTools() {
           plate: model.plate,
           bounds: { x: across, y: [0, CEILING], z: across },
           gravity: model.gravity,
+          view: world.view(),
           build: { id: keeper.project, name: model.name, library: keeper.state },
           ...(input?.catalog === true && { catalog: catalog() }),
         };

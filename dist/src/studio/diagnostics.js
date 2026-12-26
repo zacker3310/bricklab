@@ -12,7 +12,7 @@ import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.39';
+const VERSION = '0.12.40';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -40,7 +40,7 @@ export function exposeDiagnostics() {
   // Read-only diagnostics describe the current visible workshop; no test-only mutations.
   window.bricklabDiagnostics = () => ({
     version: VERSION,
-    camera: { position: world.camera.position.toArray(), target: world.controls.target.toArray() },
+    camera: world.view(),
     zones: controls().map((z) => ({ id: z.id, x: z.x, y: z.y, w: z.w, h: z.h, disabled: !!z.disabled })),
     // The control with the focus ring, by its zone's id. The message and the hint are as the screen says them, and only
     // the desktop layout has a hint.

@@ -96,6 +96,37 @@ for (const [renderer, name] of [
       expect((await picks(studio, 'closer')).ids.length).toBeGreaterThan(50);
     });
 
+    // The same points asked about through the flat camera, whose rays are all one way and start far behind the build.
+    test('a town of 2,000 pieces through the flat camera: Home, Top, level, turned and closer', async ({
+      studio,
+      page,
+    }) => {
+      await openOn(studio, renderer, { project: scene(2000) });
+      await studio.press('o');
+      expect((await studio.diag()).camera.projection).toBe('orthographic');
+      const flat = await picks(studio, 'Home, flat');
+      expect(flat.ids.length).toBeGreaterThan(100);
+      expect(flat.ground).toBeGreaterThan(100);
+      await studio.press('t');
+      expect((await picks(studio, 'Top, flat')).ids.length).toBeGreaterThan(100);
+      await command(studio, 'Front view');
+      const level = await picks(studio, 'Front, flat');
+      expect(level.ids.length).toBeGreaterThan(30);
+      expect(level.nothing, 'points where nothing is behind the build').toBeGreaterThan(100);
+      expect(level.ground, 'the ground seen edge on').toBe(0);
+      await studio.press('f');
+      const from = await studio.worldPoint(24, 0, 0);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(from.x - 260, from.y - 160);
+      await page.mouse.up({ button: 'right' });
+      await studio.frames();
+      expect((await picks(studio, 'turned, flat')).ids.length).toBeGreaterThan(50);
+      await page.mouse.wheel(0, -400);
+      await studio.frames();
+      expect((await picks(studio, 'closer, flat')).ids.length).toBeGreaterThan(50);
+    });
+
     test('a town of 2,000 pieces, half of it not built yet in Steps, and all of it again after', async ({ studio }) => {
       await openOn(studio, renderer, { project: scene(2000) });
       await studio.click('steps:open');
@@ -307,10 +338,19 @@ for (const [renderer, name] of [
       // nothing else of the piece. Close up on four of the pieces that have them, a point every pixel or two.
       await page.keyboard.press('t');
       await studio.settled();
-      for (const id of ['n11a-3', 'n14o-3', 'l12e-3', 'l22g-3']) {
+      for (const [id, flat] of [
+        ['n11a-3', false],
+        ['n14o-3', false],
+        ['l12e-3', false],
+        ['l22g-3', false],
+        ['n11a-3', true],
+        ['l22g-3', true],
+      ]) {
+        if (flat !== ((await studio.diag()).camera.projection === 'orthographic')) await studio.press('o');
         const { x, y, z, w, d } = seed.bricks.find((brick) => brick.id === id),
           box = { x, x2: x + w, y, y2: y + 3, z, z2: z + d },
-          close = await picks(studio, `close to ${id}`, { area: await areaOf(studio, box, 8) });
+          what = `close to ${id}${flat ? ', flat' : ''}`,
+          close = await picks(studio, what, { area: await areaOf(studio, box, 8) });
         expect(close.ids).toContain(id);
         expect(close.ids.length + close.ground, `what is around ${id}`).toBeGreaterThan(1);
       }

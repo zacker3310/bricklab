@@ -9,6 +9,7 @@ import { evenLines } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
 import { plateDialog, plateHeight } from './plate.js';
+import { viewsDialog, viewsHeight, viewsTitle } from './cameras.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
 // Where the window is too low for them a card has its text under the switch, and in one that is wide the three stand beside
 // each other. The last way is without the text.
@@ -99,7 +100,9 @@ export function modal(type) {
             ? tall
             : type === 'plate'
               ? plateHeight(this, mw)
-              : exchangeHeight(this, type, mw),
+              : type === 'cams'
+                ? viewsHeight(this, mw)
+                : exchangeHeight(this, type, mw),
     ),
     x = (w - mw) / 2,
     y = (h - mh) / 2;
@@ -110,6 +113,7 @@ export function modal(type) {
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
+  const ts = this.w < 500 ? 19 : 24;
   const titles = {
     help: 'A little help. A lot of possibility.',
     new: 'Start fresh?',
@@ -118,13 +122,14 @@ export function modal(type) {
     parts: 'Parts list',
     design: 'Design',
     plate: 'Build plate',
+    cams: viewsTitle(this, mw - 84, ts),
   };
   const title = titles[type] || exchangeTitle(this, type) || type,
-    ts = this.w < 500 ? 19 : 24,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   exchangeDialog(this, type, x, y, mw, mh);
   if (type === 'plate') plateDialog(this, x, y, mw);
+  if (type === 'cams') viewsDialog(this, x, y, mw);
   if (type === 'help') {
     const rows = [
       ['Place a brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
@@ -135,7 +140,7 @@ export function modal(type) {
       ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
       ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick views', 'F reset view · T top view · X X-ray · K undo steps · Esc cancel'],
+      ['Quick views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
       ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
       ['Measure and search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
       ['Keep your work', 'Autosave is local to this browser and device'],

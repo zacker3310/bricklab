@@ -41,7 +41,7 @@ export function compare(studio, { area = null, across = 48, down = 30, press = [
         ray = new T.Raycaster(),
         plate = new T.Plane(new T.Vector3(0, 1, 0), 0);
       const slowly = (x, y) => {
-        ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.camera);
+        ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.eye);
         const hits = ray.intersectObjects(
             [...world.batches.values()].filter((mesh) => mesh.count),
             false,
@@ -49,6 +49,8 @@ export function compare(studio, { area = null, across = 48, down = 30, press = [
           [hit] = hits;
         if (hits.some((other) => other.distance === hit.distance && other.object !== hit.object)) found.tied++;
         if (hit) return { id: world.table.idAt(hit.object.userData.part, hit.instanceId), point: hit.point };
+        // The flat camera sees the ground edge on when it is level with it.
+        if (world.flat && Math.abs(ray.ray.direction.y) < 1e-4) return null;
         const point = new T.Vector3();
         return ray.ray.intersectPlane(plate, point) ? { id: null, point } : null;
       };
@@ -256,7 +258,7 @@ export function shuffle(studio, { seed, turns }) {
           const x = next() * innerWidth,
             y = next() * innerHeight,
             hit = world.hit(x, y);
-          ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.camera);
+          ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.eye);
           const [slow] = ray.intersectObjects(
               [...world.batches.values()].filter((mesh) => mesh.count),
               false,

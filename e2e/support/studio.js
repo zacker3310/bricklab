@@ -7,7 +7,7 @@ import { test as base, expect } from '@playwright/test';
 // One plate in world units (a stud pitch is 1). Mirrors UNIT in dist/src/model.js.
 export const UNIT = 0.4;
 // The build camera's vertical field of view in degrees, from dist/src/scene.js. The driver projects world points with
-// it; when the studio grows other cameras, diagnostics has to say which one is in use.
+// it, and with the flat camera where diagnostics says that one is in use.
 const FOV = 38;
 // The piece wheel's slots, clockwise from the top. Mirrors SLOTS in dist/src/wheel.js.
 export const SLOTS = ['raise', 'paint', 'rotate', 'copy', 'lower', 'delete', 'move', 'use'];
@@ -62,14 +62,15 @@ const unit = (a) => {
   return [a[0] / length, a[1] / length, a[2] / length];
 };
 
-// Where a world point lands on screen for a perspective camera looking from `position` at `target`, in CSS pixels.
-// Returns null for a point behind the camera.
+// Where a world point lands on screen for a camera looking from `position` at `target`, in CSS pixels. Returns null for a
+// point behind a perspective camera. An orthographic one shows everything as large as that one shows its target.
 export function project(camera, viewport, point) {
   const back = unit(sub(camera.position, camera.target));
   const right = unit(cross([0, 1, 0], back));
   const up = cross(back, right);
   const local = sub(point, camera.position);
-  const depth = -dot(local, back);
+  const flat = camera.projection === 'orthographic';
+  const depth = flat ? Math.hypot(...sub(camera.position, camera.target)) : -dot(local, back);
   if (depth <= 0) return null;
   const half = Math.tan((FOV * Math.PI) / 360);
   const x = dot(local, right) / (depth * half * (viewport.width / viewport.height));

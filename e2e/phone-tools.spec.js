@@ -49,7 +49,7 @@ const STACK = build('Stack', [
   piece('c', 'b24', 0, 6, 0, PAINT.lilac),
 ]);
 
-const HOME_VIEW = { position: [34, 30, 42], target: [0, 2.2, 0] };
+const HOME_VIEW = { position: [34, 30, 42], target: [0, 2.2, 0], projection: 'perspective' };
 // The transform bar on a phone, in the order it is laid out.
 const BAR = [
   'xf:nudge:x:-1',

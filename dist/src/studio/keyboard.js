@@ -172,6 +172,7 @@ export function bindKeyboard() {
         goStep(state.steps.i - 1);
       } else if (key === 'escape') closeSteps();
       else if (key === 'f') world.home();
+      else if (key === 'o' && !e.ctrlKey && !e.metaKey && !e.repeat) action('ortho');
       hud.dirty = true;
       return;
     }
@@ -204,6 +205,7 @@ export function bindKeyboard() {
       )
         setSel([]);
       else if (state.modal === 'projects' && state.library.view !== 'grid') action('lib:back');
+      else if (state.modal === 'cams' && state.viewOpen) action('cams');
       else if (state.modal) state.modal = null;
       else if (state.sheet && hud.mode !== 'desktop') state.sheet = false;
       else if (state.menu) state.menu = false;
@@ -294,6 +296,7 @@ export function bindKeyboard() {
       f: 'home',
       h: 'help',
       x: 'xray',
+      o: 'ortho',
       g: 'edit:tree',
       j: 'edit:lasso',
       n: 'edit:pivot',
@@ -304,11 +307,12 @@ export function bindKeyboard() {
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash, and L, I and K would do and undo by turns.
-      if (!'xlik'.includes(key) || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash and O have it jump, and L, I and K would do and undo by turns.
+      if (!'xolik'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');
+      updatePreview();
       toast('Top view');
     }
     // One plate for each bracket typed. Some keyboards need Shift to type one, so Shift is no bigger step here.
