@@ -1,4 +1,5 @@
-import { LIMIT, LIMIT_REACHED, finishOf, offsetsOf } from './model.js';
+import { LIMIT, LIMIT_REACHED, bounds, finishOf, isHalf, offsetsOf } from './model.js';
+import { circled, mirrored, standing } from './cad.js';
 // Named numbers and patterns built from them. Expressions go through this small parser, never eval, so a project file can only
 // do arithmetic. Parameters carry an optional unit as a label; there is no unit arithmetic.
 const FUNCTIONS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
@@ -158,43 +159,117 @@ export function resolve(parameters = []) {
   }
   return { values: { ...values }, errors: { ...errors } };
 }
-const whole = (field, text, values, errors) => {
+// What an expression of a pattern comes to, which has to be a whole number of `step`s: 1, or 0.5 where half a stud will do.
+const stepped = (field, text, values, errors, step, wanted) => {
   const e = parseExpression(text);
   for (const name of dependencies(e))
     if (Object.hasOwn(errors, name)) throw Error(`${field} (${text}) needs ${name}, which has a problem`);
-  const v = evaluate(e, values);
-  if (!Number.isFinite(v) || Math.abs(v - Math.round(v)) > 1e-9)
-    throw Error(`${field} (${text}) has to come to a whole number; it comes to ${v}`);
-  return Math.round(v);
+  const v = evaluate(e, values),
+    n = Math.round(v / step);
+  if (!Number.isFinite(v) || Math.abs(v / step - n) > 1e-9)
+    throw Error(`${field} (${text}) has to come to ${wanted}; it comes to ${v}`);
+  // Adding 0 makes a -0 a 0, which would otherwise reach a piece's position.
+  return n * step + 0;
 };
-// The copies a linear pattern makes of its sources. Ids come from the pattern, the step and the source's place, so regenerating always gives the same pieces.
+const whole = (field, text, values, errors) => stepped(field, text, values, errors, 1, 'a whole number'),
+  halves = (field, text, values, errors) => stepped(field, text, values, errors, 0.5, 'a whole or a half stud');
+function mayHold(copies) {
+  if (copies > LIMIT) throw Error(`That pattern goes past the ${LIMIT.toLocaleString('en-US')}-piece limit`);
+}
+// Whether a piece stands where another does and looks just like it there.
+const covers = (a, b) => {
+  const [p, q] = [bounds(a), bounds(b)];
+  return p.X === q.X && p.Z === q.Z && p.X2 === q.X2 && p.Z2 === q.Z2 && standing(a) === standing(b);
+};
+// The kinds of pattern beside the linear one, which is the one that names no kind. `texts` are the fields that hold an
+// expression, `rounds` gives the sources as they stand in each round of copies, `words` is what Design says of one, and
+// `move` what would help one whose copies all land on their sources.
+const KINDS = {
+  // Quarter turns about a point, 2 or 4 around.
+  circular: {
+    texts: ['count', 'cx', 'cz'],
+    words: (f) => `${f.count} around (${f.cx}, ${f.cz})`,
+    move: 'Move the centre.',
+    rounds(f, sources, values, errors) {
+      const count = whole('Count', f.count, values, errors);
+      if (count !== 2 && count !== 4) throw Error(`A circular pattern is 2 or 4 around; ${f.count} comes to ${count}`);
+      mayHold((count - 1) * sources.length);
+      const centre = {
+          x: halves('Centre X', f.cx, values, errors),
+          z: halves('Centre Z', f.cz, values, errors),
+        },
+        turned = circled(sources, count, centre),
+        rounds = Array.from({ length: count - 1 }, (_, i) => sources.map((_, k) => turned[k * (count - 1) + i]));
+      if (rounds.some((round) => round.some((c, k) => isHalf(c) && !isHalf(sources[k]))))
+        throw Error(
+          'The centre has to be a stud corner or the middle of a stud, or copies would stand between the studs',
+        );
+      return rounds;
+    },
+  },
+  // The image across a plane, x = at or z = at.
+  mirror: {
+    texts: ['at'],
+    words: (f) => `mirror ${f.axis.toUpperCase()} at ${f.at}`,
+    move: 'Move the plane.',
+    rounds(f, sources, values, errors) {
+      if (f.axis !== 'x' && f.axis !== 'z') throw Error('A mirror goes across X or Z');
+      const plane = halves('Plane', f.at, values, errors);
+      return [mirrored(sources, f.axis, { plane }).map(({ patch }, k) => ({ ...sources[k], ...patch }))];
+    },
+  },
+};
+const LINEAR = { texts: ['count', 'x', 'y', 'z'], words: (f) => `${f.count} × (${f.x}, ${f.y}, ${f.z})` };
+// Whether a kind is one of those beside the linear one.
+export const isKind = (kind) => typeof kind === 'string' && Object.hasOwn(KINDS, kind);
+// What there is to know of the kind of a pattern. What stands under `kind` in a file from before there were kinds is no
+// text once it is open (see NOT_KIND in model.js), and such a pattern is a linear one.
+function kindOfPattern({ kind }) {
+  if (isKind(kind)) return KINDS[kind];
+  if (typeof kind === 'string') throw Error('Invalid pattern');
+  return LINEAR;
+}
+// The fields of a pattern of that kind that hold an expression, and what Design says of it in a few words.
+export const patternTexts = (f) => kindOfPattern(f).texts;
+export const patternWords = (f) => kindOfPattern(f).words(f);
+// One copy of piece b, in round i for the source in place k.
+const copyOf = (f, i, k, b, x = b.x, y = b.y, z = b.z) => ({
+  id: `${f.id}/${i}/${k}`,
+  part: b.part,
+  x,
+  y,
+  z,
+  r: b.r,
+  color: b.color,
+  feature: f.id,
+  ...(finishOf(b) && { finish: b.finish }),
+  ...offsetsOf(b),
+});
+function stepsOf(f, sources, values, errors) {
+  const count = whole('Count', f.count, values, errors);
+  if (count < 1) throw Error(`A pattern needs at least 1 in total; ${f.count} comes to ${count}`);
+  mayHold((count - 1) * sources.length);
+  const x = whole('X step', f.x, values, errors),
+    y = whole('Y step', f.y, values, errors),
+    z = whole('Z step', f.z, values, errors),
+    copies = [];
+  for (let i = 1; i < count; i++)
+    sources.forEach((b, k) => copies.push(copyOf(f, i, k, b, b.x + x * i, b.y + y * i, b.z + z * i)));
+  return copies;
+}
+// The copies a pattern makes of its sources. Ids come from the pattern, the round and the source's place, so regenerating
+// always gives the same pieces. A turned or mirrored copy that would only cover its source is not made. `idle` says so
+// when that is all of them, which is no fault once the pattern is there: the source may go on.
 // Given the errors of resolve() too, it can tell a parameter that has a problem from one that isn't there.
 export function patternCopies(f, sources, values, errors = {}) {
   try {
-    const count = whole('Count', f.count, values, errors);
-    if (count < 1) throw Error(`A pattern needs at least 1 in total; ${f.count} comes to ${count}`);
-    if ((count - 1) * sources.length > LIMIT)
-      throw Error(`That pattern goes past the ${LIMIT.toLocaleString('en-US')}-piece limit`);
-    const x = whole('X step', f.x, values, errors),
-      y = whole('Y step', f.y, values, errors),
-      z = whole('Z step', f.z, values, errors),
-      copies = [];
-    for (let i = 1; i < count; i++)
-      sources.forEach((b, k) =>
-        copies.push({
-          id: `${f.id}/${i}/${k}`,
-          part: b.part,
-          x: b.x + x * i,
-          y: b.y + y * i,
-          z: b.z + z * i,
-          r: b.r,
-          color: b.color,
-          feature: f.id,
-          ...(finishOf(b) && { finish: b.finish }),
-          ...offsetsOf(b),
-        }),
-      );
-    return { copies, error: null };
+    const kind = kindOfPattern(f);
+    if (kind === LINEAR) return { copies: stepsOf(f, sources, values, errors), error: null };
+    const copies = kind
+      .rounds(f, sources, values, errors)
+      .flatMap((round, i) => round.flatMap((b, k) => (covers(b, sources[k]) ? [] : [copyOf(f, i + 1, k, b)])));
+    if (copies.length || !sources.length) return { copies, error: null };
+    return { copies, error: null, idle: `Every copy would land on its source. ${kind.move}` };
   } catch (err) {
     return { copies: [], error: err.message };
   }
@@ -225,7 +300,14 @@ export function inUse(name, { parameters, features }) {
       return false;
     }
   };
-  return parameters.some((p) => names(p.expr)) || features.some((f) => [f.count, f.x, f.y, f.z].some(names));
+  return parameters.some((p) => names(p.expr)) || features.some((f) => patternTexts(f).some((key) => names(f[key])));
+}
+// Why the pattern with this id in a new list would make nothing, or null.
+function idle({ bricks, parameters }, features, id) {
+  const f = features.find((o) => o.id === id);
+  if (!f) return null;
+  const sources = f.sources.map((source) => bricks.find((b) => b.id === source)).filter(Boolean);
+  return patternCopies(f, sources, resolve(parameters).values).idle ?? null;
 }
 // One change in Design as one undo step. `next` is the new list, { parameters } or { features }, and `about` the name or id
 // in it that the change is about, if that is still there. Returns null, or why not, and then nothing has changed.
@@ -240,7 +322,7 @@ export function changeDesign(model, next, label, about = null) {
     before = problems(model),
     after = problems({ bricks, parameters, features, ...next }),
     broken = Object.keys(after).flatMap((k) => [...after[k]].filter(([key]) => !before[k].has(key))),
-    why = after[list].get(about) || broken[0]?.[1];
+    why = after[list].get(about) || (list === 'features' && idle(model, next.features, about)) || broken[0]?.[1];
   if (why) return why;
   // Nothing is left broken, so the model takes the list as it takes any other.
   if (!after.parameters.size && !after.features.size) return model.batch(next, label);

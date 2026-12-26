@@ -152,7 +152,7 @@ export function mirrored(list, axis, { plane = null } = {}) {
 const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at + 0 })[0].patch });
 // Where a piece stands and what it looks like there, as text. Two pieces with the same text can't be told apart by shape,
 // whatever turn each is written with.
-const standing = (b) => {
+export const standing = (b) => {
   const a = bounds(b);
   return [b.part, a.X, a.y, a.Z, a.X2, a.Z2, look(part(b.part), b.r)].join('|');
 };
