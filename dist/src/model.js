@@ -1623,9 +1623,9 @@ export class Model {
     return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
   }
 }
-// The version a file needs: 8 for a colour that came with it, 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for a piece half a
-// stud off, 4 for another plate than the default one, 3 for a part that came with that, 2 for groups, parameters and
-// patterns, and otherwise 1.
+// The version a file needs: 8 for a colour or 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for
+// a piece half a stud off, 4 for another plate than the default one, 3 for a part that came with that, 2 for groups,
+// parameters and patterns, and otherwise 1.
 export const PLATE_VERSION = 4,
   HALF_VERSION = 5,
   KIND_VERSION = 6;

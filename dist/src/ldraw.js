@@ -16,6 +16,7 @@ import {
   reach,
   validateProject,
   versionFor,
+  finishOf,
 } from './model.js';
 import { resolveSteps } from './step-plan.js';
 // LDraw is the text format that brick CAD tools share. This module writes a build as LDraw and reads LDraw back, through
@@ -430,6 +431,7 @@ export function exportLdraw(doc, { name } = {}) {
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
     skipped = new Map(),
     unlike = new Map();
+  let finished = 0;
   // Other programs pass over a command they do not know. This studio puts the build back on its own plate, and by it knows
   // which of the pieces are half a stud off, so a build with one always has the line.
   if (plate !== undefined || bricks.some(isHalf)) lines.push(`0 ${PLATE_LINE} ${plate ?? DEFAULT_PLATE}`);
@@ -444,6 +446,7 @@ export function exportLdraw(doc, { name } = {}) {
       if (row) {
         lines.push(partLine(b, row));
         written++;
+        if (finishOf(b)) finished++;
         if (UNLIKE.has(b.color)) unlike.set(b.color, (unlike.get(b.color) || 0) + 1);
       } else skipped.set(b.part, (skipped.get(b.part) || 0) + 1);
     }
@@ -457,6 +460,8 @@ export function exportLdraw(doc, { name } = {}) {
         .map(([id, count]) => ({ part: id, name: fullName(part(id)), count }))
         .sort((a, b) => b.count - a.count || a.part.localeCompare(b.part)),
       ...(unlike.size && { far: [...unlike].map(([hex, count]) => ({ hex, name: UNLIKE.get(hex), count })) }),
+      // Pieces with a finish, which are written as solid ones.
+      ...(finished && { finished }),
     },
   };
 }

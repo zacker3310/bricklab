@@ -37,12 +37,13 @@ export function missingParts(bricks) {
 }
 // What there is to say of an LDraw file that was written, after the words that it was: the pieces it is without, and the
 // colours LDraw has nothing close to.
-export function outWords({ skipped, far = [] }) {
+export function outWords({ skipped, far = [], finished }) {
   const left = skipped.reduce((n, s) => n + s.count, 0),
     names = far.map((c) => c.name).join(' or ');
   return (
     (left ? `, without ${number(left)} ${left === 1 ? 'piece' : 'pieces'}` : '') +
-    (names && `. LDraw has no colour close to ${names}, so it will look different`)
+    (names && `. LDraw has no colour close to ${names}, so it will look different`) +
+    (finished ? '. Clear and metal pieces are solid in it' : '')
   );
 }
 export function base64(bytes) {

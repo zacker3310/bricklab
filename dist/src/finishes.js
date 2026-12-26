@@ -1,0 +1,89 @@
+// How a piece of each finish is drawn: what its surface is like, which batch it is drawn in, and the room that metal
+// reflects. A solid piece is drawn as it was before there were finishes, in the batch that has the name of its part.
+import { PARTS, finishOf } from './model.js';
+
+export const SURFACES = {
+  solid: { roughness: 0.3, metalness: 0.02 },
+  transparent: { roughness: 0.08, metalness: 0.02, transparent: true, opacity: 0.55, depthWrite: false },
+  metallic: { roughness: 0.28, metalness: 0.9 },
+};
+const KINDS = Object.keys(SURFACES),
+  // How many pixels a face of the painted room is across.
+  FACE = 64,
+  // The order of the parts' meshes.
+  ORDER = PARTS.map((p) => p.id);
+export const batchOf = (b) => (finishOf(b) ? `${b.part}|${b.finish}` : b.part);
+export const partIn = (batch) => batch.split('|')[0];
+export const finishIn = (batch) => batch.split('|')[1];
+// Settles which piece is hit when a ray meets two of different batches at the same point.
+export const rankOf = (batch) =>
+  ORDER.indexOf(partIn(batch)) * KINDS.length + KINDS.indexOf(finishIn(batch) ?? 'solid');
+
+// The material of a finish, for Three as `T`. `shine` gives the room that metal reflects, and is asked only for metal.
+// Both sides of a clear piece are drawn, so its far walls and its studs show through it.
+export const materialOf = (T, finish, shine, more = {}) =>
+  new T.MeshStandardMaterial({
+    ...SURFACES[finish ?? 'solid'],
+    ...(finish === 'transparent' && { side: T.DoubleSide }),
+    ...(finish === 'metallic' && { envMap: shine() }),
+    ...more,
+  });
+
+// The room round the plate, as boxes of light: a colour, how bright it is, a place and a size.
+const ROOM = [
+  // The walls, seen from inside, dark at the edges of a piece so that its shape is plain.
+  ['#a3b1bd', 0.75, [0, 0, 0], [40, 40, 40]],
+  // The floor.
+  ['#3a4a57', 1, [0, -14, 0], [38, 6, 38]],
+  // A wide lamp overhead, a window to one side, and a warmer and a smaller one across from it.
+  ['#ffffff', 9, [2, 17, 3], [18, 1, 14]],
+  ['#eaf4ff', 6, [-18, 6, 6], [1, 14, 17]],
+  ['#fff0d8', 5, [17, 4, -8], [1, 10, 9]],
+  ['#ffffff', 3.5, [4, 5, 18], [12, 9, 1]],
+];
+// Makes that room into what a material can reflect. Nothing is loaded: it is drawn here, once, out of a few boxes. A card
+// that cannot draw it gets six small painted squares instead.
+export function lightRoom(T, renderer) {
+  const room = new T.Scene(),
+    made = [],
+    box = new T.BoxGeometry();
+  for (const [color, power, at, size] of ROOM) {
+    const material = new T.MeshBasicMaterial({ side: made.length ? T.FrontSide : T.BackSide }),
+      mesh = new T.Mesh(box, material);
+    material.color.set(color).multiplyScalar(power);
+    mesh.position.set(...at);
+    mesh.scale.set(...size);
+    room.add(mesh);
+    made.push(material);
+  }
+  const generator = new T.PMREMGenerator(renderer);
+  try {
+    return generator.fromScene(room, 0.03).texture;
+  } catch (err) {
+    console.warn('[Bricklab] The room that metal reflects could not be drawn', err);
+    return paintedRoom(T);
+  } finally {
+    generator.dispose();
+    for (const material of made) material.dispose();
+    box.dispose();
+  }
+}
+// The same light, painted on the six faces of a small cube: the sides go from light above to dark below.
+export function paintedRoom(T) {
+  const face = (top, bottom) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = FACE;
+    const c = canvas.getContext('2d'),
+      fade = c.createLinearGradient(0, 0, 0, FACE);
+    fade.addColorStop(0, top);
+    fade.addColorStop(1, bottom);
+    c.fillStyle = fade;
+    c.fillRect(0, 0, FACE, FACE);
+    return canvas;
+  };
+  const side = () => face('#ffffff', '#3a4854'),
+    cube = new T.CubeTexture([side(), side(), face('#ffffff', '#ffffff'), face('#24323f', '#24323f'), side(), side()]);
+  cube.colorSpace = T.SRGBColorSpace;
+  cube.needsUpdate = true;
+  return cube;
+}
