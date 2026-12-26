@@ -126,7 +126,7 @@ test('a glTF file has a material for each colour in each finish: a clear one is 
     { materials, meshes, nodes } = jsonOf(exportGlb(doc, triangle));
   assert.deepEqual(
     materials.map((m) => m.name),
-    ['Coral', 'Coral, transparent', 'Coral, metallic'],
+    ['Coral', 'Coral, clear', 'Coral, metal'],
   );
   const [solid, clear, metal] = materials;
   assert.deepEqual(Object.keys(solid), ['name', 'pbrMetallicRoughness']);

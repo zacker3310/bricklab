@@ -1,7 +1,7 @@
 // The piece wheel: opening it on a piece and keeping it there, applying a slot or a paint colour, and the sticky modes
 // that keep one slot going from piece to piece.
 import { COLORS, part, finishOf, fullName } from '../model.js';
-import { colourName } from '../bom.js';
+import { colourName, finishName } from '../bom.js';
 import { SLOTS, armed, tweak, blockedSlots } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
@@ -68,7 +68,7 @@ export function takeInHand(b) {
     leaf: null,
   });
   hud.dirty = true;
-  return `${colourName(b.color)} ${fullName(part(b.part)).toLowerCase()}${state.finish ? `, ${state.finish}` : ''}`;
+  return `${colourName(b.color)} ${fullName(part(b.part)).toLowerCase()}${state.finish ? `, ${finishName(state.finish)}` : ''}`;
 }
 // Applies a wheel slot to a piece. `keep` makes it a sticky mode: later clicks on pieces apply it directly until Esc.
 export function useSlot(slotId, id, keep = false) {

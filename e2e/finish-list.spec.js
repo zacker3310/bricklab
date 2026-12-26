@@ -14,10 +14,10 @@ test('the parts list has a row for each finish, with the finish under the colour
   await listenForWords(studio);
   await studio.open({ project });
   await studio.click('parts');
-  await expect.poll(() => timesPrinted(studio, 'transparent')).toBeGreaterThan(0);
-  expect(await timesPrinted(studio, 'metallic')).toBeGreaterThan(0);
+  await expect.poll(() => timesPrinted(studio, 'clear')).toBeGreaterThan(0);
+  expect(await timesPrinted(studio, 'metal')).toBeGreaterThan(0);
   // On one line the two would run into the count beside them.
-  expect(await timesPrinted(studio, 'Sunflower, transparent')).toBe(0);
+  expect(await timesPrinted(studio, 'Sunflower, clear')).toBe(0);
   // Three pieces of one colour in three finishes are one colour.
   expect(await timesPrinted(studio, '3 pieces · 1 different part · 1 colour')).toBeGreaterThan(0);
 });

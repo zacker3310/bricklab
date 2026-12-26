@@ -202,8 +202,8 @@ test('the parts list counts a clear piece apart from a solid one, and says so on
       [NAME, RED, undefined, 2],
       ...[
         [COLORS[1][0], BLUE, undefined, 1],
-        [NAME + ', metallic', RED, 'metallic', 1],
-        [NAME + ', transparent', RED, 'transparent', 1],
+        [NAME + ', metal', RED, 'metallic', 1],
+        [NAME + ', clear', RED, 'transparent', 1],
       ].sort((a, b) => a[1].localeCompare(b[1])),
     ],
   );

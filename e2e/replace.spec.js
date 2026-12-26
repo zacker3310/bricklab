@@ -139,8 +139,8 @@ test('a finish is picked up and built with, and stays in hand when a colour of t
   await clickPiece(studio, A);
   let d = await studio.until((d) => !d.sticky, 'the piece to be picked up');
   expect(d.hand).toEqual({ part: 'b22', color: COLOR.coral, rotation: 1, finish: 'transparent' });
-  expect(d.toast).toBe('Picked up Coral brick 2 × 2, transparent');
-  expect(await textShown(studio)).toContain('Coral, transparent');
+  expect(d.toast).toBe('Picked up Coral brick 2 × 2, clear');
+  expect(await textShown(studio)).toContain('Coral, clear');
   await clickGround(studio, 1, 9);
   d = await studio.until((d) => d.pieces === 5, 'a piece to be placed');
   expect(d.project.bricks[4]).toMatchObject({ part: 'b22', color: COLOR.coral, finish: 'transparent' });

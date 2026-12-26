@@ -160,7 +160,7 @@ The order can be your own. Press **Edit** in Steps, or E, and pick pieces by cli
 
 ## Colours and finishes
 
-The colours you use keep their places beside the pieces, and **All colours** opens a page with all twenty-four. **Solid**, **Clear** and **Metal** stand under them, in the catalog and in the paint ring, and as commands (`Finish: clear`). A build that uses one of the twelve newer colours is saved as version 8, which older copies of the studio refuse to open. A finish alone needs no newer version. LDraw files get clear and metal pieces as solid ones, and the studio says so; glTF files carry both.
+The colours you use keep their places beside the pieces, and **All colours** opens a page with all twenty-four. **Solid**, **Clear** and **Metal** stand under them there. The paint ring opens the same page for the piece it is on, and there are commands too (`Finish: clear`). A build that uses one of the twelve newer colours is saved as version 8, which older copies of the studio refuse to open. A finish alone needs no newer version. LDraw files get clear and metal pieces as solid ones, and the studio says so; glTF files carry both.
 
 ## Locks, finishes, views and steps in the file
 
