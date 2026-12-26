@@ -1,6 +1,18 @@
 // The WebMCP tools: what an assistant in the browser may read and change. They are registered only where the browser
 // offers document.modelContext. What an assistant asks of My builds goes the way a person's presses do, through the keeper.
-import { COLORS, LIMIT, PARTS, VIEW_LIMIT, fullName, starter, validateProject } from '../model.js';
+import {
+  CEILING,
+  COLORS,
+  LIMIT,
+  PARTS,
+  PLATES,
+  TABLE,
+  VIEW_LIMIT,
+  fullName,
+  reach,
+  starter,
+  validateProject,
+} from '../model.js';
 import { diagnose } from '../check.js';
 import { resolve } from '../params.js';
 import { partsList } from '../bom.js';
@@ -11,7 +23,7 @@ import { isEmpty } from '../keep.js';
 import { arrange, arranged } from '../outline.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
-import { model, state, hud } from './stage.js';
+import { model, state, hud, world } from './stage.js';
 import { asGlb, asLdraw, openRead, readText } from './interchange.js';
 import { safeName } from './files.js';
 import { keeper } from './persist.js';
@@ -32,10 +44,10 @@ function foreign(items, allowed) {
 }
 
 // What an edit of the groups asks for that cannot be read as one, or null. Names and ids are judged in ../outline.js.
-function badGroups({ rename = [], regroup = [], add, update, remove, cameras }) {
+function badGroups({ rename = [], regroup = [], add, update, remove, cameras, plate }) {
   if (!Array.isArray(rename) || !Array.isArray(regroup)) return 'Supply rename and regroup as lists';
-  if ([add, update, remove].some((list) => list?.length) || cameras !== undefined)
-    return 'Renaming and regrouping is an edit of its own. Supply add, update, remove and cameras in another.';
+  if ([add, update, remove].some((list) => list?.length) || cameras !== undefined || plate !== undefined)
+    return 'Renaming and regrouping is an edit of its own. Supply add, update, remove, cameras and plate in another.';
   const wrong = foreign(rename, ['id', 'name']) || foreign(regroup, ['pieces', 'groups', 'to']);
   if (wrong) return wrong;
   const lists = regroup.flatMap((r) => [r?.pieces, r?.groups]);
@@ -412,15 +424,18 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the remaining capacity, whether gravity is on and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates.',
+        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {
         const err = foreign([input], ['catalog']);
         if (err) throw Error(err);
+        const across = [-reach(model.plate), reach(model.plate)];
         return {
           project: model.serialize(),
           capacity: LIMIT,
+          plate: model.plate,
+          bounds: { x: across, y: [0, CEILING], z: across },
           gravity: model.gravity,
           build: { id: keeper.project, name: model.name, library: keeper.state },
           ...(input?.catalog === true && { catalog: catalog() }),
@@ -518,7 +533,9 @@ export function registerTools() {
     register({
       name: 'edit_brick_build',
       description:
-        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, so one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
+        'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, so one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
+        `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
+        'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -593,13 +610,14 @@ export function registerTools() {
             },
           },
           cameras: VIEWS,
+          plate: { type: 'integer', enum: PLATES },
         },
         additionalProperties: false,
       },
       execute: (input) => {
         const unknown = foreign(
           [input],
-          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'rename', 'regroup'],
+          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'plate', 'rename', 'regroup'],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
         if (unknown) return { ok: false, refused: unknown };
@@ -622,17 +640,23 @@ export function registerTools() {
           (Array.isArray(input?.cameras) ? foreign(input.cameras, VIEW) : null);
         if (input?.cameras !== undefined)
           ops.cameras = Array.isArray(input.cameras) ? savedViews(input.cameras) : input.cameras;
+        if (input?.plate !== undefined) ops.plate = input.plate;
         if (input?.dry_run) {
-          const refused = wrong || model.check(ops);
-          return { ok: !refused, refused };
+          const { error, ids: off } = wrong ? { error: wrong } : model.plan(ops, true);
+          // A piece that is only planned has no id yet that anyone could use.
+          return { ok: !error, refused: error || null, ...(off && { off: off.filter((id) => model.piece(id)) }) };
         }
+        const from = model.plate;
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
+        // Another ground is seen from its own place, as when a person chooses it.
+        if (model.plate !== from) world.home();
         hud.dirty = true;
         return {
           ok: true,
           pieces: model.bricks.length,
           added: model.lastAdded,
+          ...(ops.plate !== undefined && { plate: model.plate }),
           ...(ops.cameras && { views: ops.cameras.length }),
         };
       },

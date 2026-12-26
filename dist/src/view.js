@@ -1,7 +1,8 @@
 // Ways of looking at a build, as plain numbers: where the named views stand, and the lights. It knows no renderer and no
 // page, so it runs in Node.
 
-// What the camera looks at in every named view, and where it stands for each. `iso` is the one the studio opens with.
+// What the camera looks at in every named view, and where it stands for each, on the default plate. `iso` is the one the
+// studio opens with. On a larger plate all of it is `K` times as far out, as spaceRig() in space.js has it.
 const TARGET = [0, 2.2, 0],
   VIEWS = new Map([
     ['iso', [34, 30, 42]],
@@ -11,12 +12,15 @@ const TARGET = [0, 2.2, 0],
     ['left', [-51, 16, 0]],
     ['right', [51, 16, 0]],
   ]);
-export const namedView = (name) => ({ position: VIEWS.get(name) ?? VIEWS.get('iso'), target: TARGET });
+export const namedView = (name, K = 1) => ({
+  position: (VIEWS.get(name) ?? VIEWS.get('iso')).map((v) => v * K),
+  target: TARGET.map((v) => v * K),
+});
 
 // The lights, in the order the View panel goes through them. `sky` and `ground` light everything from above and below with
-// the strength `hemi`, the sun stands at `sunAt` and casts the shadows, `shade` is how
-// far above and below the middle of the plate it draws them, and `fill` comes from the other side. Workshop is
-// the light a new studio has.
+// the strength `hemi`, the sun stands at `sunAt` and casts the shadows, `shade` is how far above and below the middle of the
+// plate it draws them, and `fill` comes from the other side. Both are for the default plate, and grow with a larger one.
+// Workshop is the light a new studio has.
 export const LIGHTS = {
   workshop: {
     name: 'Workshop',

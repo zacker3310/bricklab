@@ -30,7 +30,7 @@ const SOUND = build('Sound', [
 // What a brick left in mid-air beside SOUND is found to be: floating, and a second structure.
 const IN_AIR = ['floating', 'separate'];
 // The fields of the one message a check costs.
-const MESSAGE = ['bricks', 'features', 'job', 'parameters'];
+const MESSAGE = ['bricks', 'features', 'job', 'parameters', 'plate'];
 
 // Leaves the brick in hand a brick's height above bare plate at stud (x, z). Each ] raises where the next brick goes
 // by a plate, and gravity is off, so the brick stays up there.

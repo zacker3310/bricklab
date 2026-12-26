@@ -70,6 +70,7 @@ export function defineCommands() {
     ['light', 'Lighting', '', 'lights sun daylight evening'],
     ['turntable', 'Turntable', '', 'spin present'],
     ['grid', 'Toggle grid'],
+    ['plate', 'Build plate…', '', 'baseplate size table ground studs large none'],
     ['projects', 'My builds', '', 'open starter'],
     ['lib:new', 'New build', '', 'empty plate'],
     ['lib:rename', 'Rename build', '', 'name title'],

@@ -100,9 +100,18 @@ function controls() {
     h = this.h,
     panel = viewPanelShown(s, false);
   if (!panel && !(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)) {
-    this.rr(w - 160, 90, 140, 42, 12, '#172330e8');
-    this.text('32 × 32', w - 142, 111, 13, C.text, 650);
-    this.text('STUDS', w - 70, 111, 10, C.muted, 600);
+    const { plate } = s.model,
+      chip = { x: w - 160, y: 90, w: 140, h: 44 };
+    this.rr(chip.x, chip.y, chip.w, chip.h, 12, this.hover === 'plate' ? '#344454' : '#24323f', null, {
+      role: 'button',
+      id: 'plate',
+    });
+    if (plate) {
+      this.text(`${plate} × ${plate}`, w - 142, 112, 13, C.text, 650);
+      this.text('STUDS', w - 70, 112, 10, C.muted, 600);
+    } else this.text('Bare table', w - 90, 112, 13, C.text, 650, 'center');
+    const label = `Build plate: ${plate ? `${plate} × ${plate} studs` : 'none, the bare table'}. Change it`;
+    this.zones.push({ id: 'plate', label, ...chip });
   }
   ['home', 'plus', 'minus', 'grid'].forEach((v, i) =>
     this.button(v, '', w - 62, 150 + i * 47, 42, 40, {

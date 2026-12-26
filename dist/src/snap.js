@@ -1,4 +1,17 @@
-import { part, fullName, anchor, bounds, neighbours, overlap, cell, UNHELD, LOW, HIGH, UNIT } from './model.js';
+import {
+  part,
+  fullName,
+  anchor,
+  bounds,
+  dims,
+  neighbours,
+  overlap,
+  cell,
+  groundName,
+  reach,
+  unheld,
+  UNIT,
+} from './model.js';
 import { edgesOf } from './connect.js';
 // The snap solver: given where the pointer lands, find where the piece should go and say why. A spot that already works is
 // kept exactly, so snapping never argues with a clear placement. Only a refused spot (or a side-feature piece that could be
@@ -8,7 +21,7 @@ const SLIDE = 2,
   LIFTS = 4;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const grips = (edges) => edges.reduce((t, e) => t + (e.type === 'rest' ? 0 : e.count), 0);
-function explain(c, edges, bricks) {
+function explain(c, edges, { bricks, plate }) {
   const studs = edges.filter((e) => e.type !== 'rest' && e.type !== 'side'),
     onto = new Set(studs.map((e) => e.id)).size,
     sides = edges.filter((e) => e.type === 'side'),
@@ -27,7 +40,7 @@ function explain(c, edges, bricks) {
     );
   if (out.length) return out.join(', ');
   if (edges.some((e) => e.type === 'rest')) return 'Rests on a smooth top, with nothing gripping it';
-  return c.y === 0 ? 'On the plate' : 'Floating: nothing holds it';
+  return c.y === 0 ? `On the ${groundName(plate)}` : 'Floating: nothing holds it';
 }
 // Where the ray that hit a part at `point`, going along `dir`, says the piece should go. On a part that fills its box that is
 // what anchor() says. In another the ray may have gone into the box and hit what is inside it, a sill or the underside of an
@@ -57,14 +70,25 @@ export function anchorIn(target, point, dir, p, r) {
   }
   return first ?? anchor(target, point, p, r);
 }
-// `dir` is the direction of the ray that hit the target, for whoever knows it.
+// The nearest corner to v of something `size` studs long that is no further than `far` from the middle.
+const within = (v, size, far) => Math.max(-far, Math.min(far - size, v));
+// The corner of the box that the pointer asks for, before anything is judged. `dir` is the direction of the ray that hit the
+// target, for whoever knows it. The table goes on to the horizon, and a pointer near it means a place dozens of studs away.
+// So on the table it goes no further than the ground that is laid out, which grows with the build.
+export function askedSpot({ plate, width }, { part: id, r, target = null, point, dir = null }) {
+  const p = part(id),
+    spot = dir ? anchorIn(target, point, dir, p, r) : anchor(target, point, p, r);
+  if (plate || target) return spot;
+  const { w, d } = dims({ part: id, r });
+  return { ...spot, x: within(spot.x, w, width / 2), z: within(spot.z, d, width / 2) };
+}
 export function solve(
   model,
   { part: id, r, color, target = null, point, dir = null, ignore = null, offset = 0, raw = false },
 ) {
   const p = part(id),
     space = model.space(ignore),
-    spotAt = dir ? anchorIn(target, point, dir, p, r) : anchor(target, point, p, r),
+    spotAt = askedSpot(model, { part: id, r, target, point, dir }),
     base = { ...spotAt, y: Math.max(0, spotAt.y + offset), r };
   const judge = (spot) => {
     const c = { part: id, color, ...spot };
@@ -74,7 +98,7 @@ export function solve(
     if (err) return { c, err };
     const edges = edgesOf(c, space.index);
     if (model.gravity && c.y !== 0 && !edges.some((e) => holds(e) && space.holding.has(brick(e.id))))
-      return { c, err: UNHELD, edges };
+      return { c, err: unheld(model.plate), edges };
     return { c, err: null, edges };
   };
   const brick = (id) => byId().get(id);
@@ -95,10 +119,10 @@ export function solve(
     sided = p.sideStuds || p.sideHoles;
   if (raw || offset) {
     const final = first.err ? first : { ...first, err: model.valid(first.c, ignore) };
-    return done(final, final.err || explain(final.c, final.edges, model.bricks), false, false);
+    return done(final, final.err || explain(final.c, final.edges, model), false, false);
   }
   if (!first.err && !(sided && target && grips(first.edges) === 0))
-    return done(first, explain(first.c, first.edges, model.bricks), false, false);
+    return done(first, explain(first.c, first.edges, model), false, false);
   const centre = (c) => {
       const w = c.r % 2 ? p.d : p.w,
         d = c.r % 2 ? p.w : p.d;
@@ -128,7 +152,7 @@ export function solve(
         (side ? 1.5 : 0),
     });
   };
-  const clamp = (v, size) => Math.max(LOW, Math.min(HIGH - size, v)),
+  const clamp = (v, size) => within(v, size, reach(model.plate)),
     w = r % 2 ? p.d : p.w,
     d = r % 2 ? p.w : p.d,
     x0 = clamp(base.x, w),
@@ -177,10 +201,10 @@ export function solve(
       .filter((f) => f.turned && f.edges.some((e) => e.type === 'side'))
       .sort((a, b) => a.score - b.score)[0];
     if (better && !model.valid(better.c, ignore))
-      return done(better, explain(better.c, better.edges, model.bricks), true, true);
-    return done(first, explain(first.c, first.edges, model.bricks), false, false);
+      return done(better, explain(better.c, better.edges, model), true, true);
+    return done(first, explain(first.c, first.edges, model), false, false);
   }
   for (const f of found.sort((a, b) => a.score - b.score))
-    if (!model.valid(f.c, ignore)) return done(f, explain(f.c, f.edges, model.bricks), true, f.turned);
+    if (!model.valid(f.c, ignore)) return done(f, explain(f.c, f.edges, model), true, f.turned);
   return done(first, first.err, false, false);
 }

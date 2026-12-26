@@ -1,0 +1,62 @@
+{
+  "format": "bricklab",
+  "version": 4,
+  "name": "Large plate",
+  "bricks": [
+    {
+      "id": "corner-01",
+      "part": "b22",
+      "x": -32,
+      "y": 0,
+      "z": -32,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "corner-02",
+      "part": "b22",
+      "x": 30,
+      "y": 0,
+      "z": -32,
+      "r": 1,
+      "color": "#2895a6"
+    },
+    {
+      "id": "corner-03",
+      "part": "b22",
+      "x": 30,
+      "y": 0,
+      "z": 30,
+      "r": 2,
+      "color": "#65a45b"
+    },
+    {
+      "id": "corner-04",
+      "part": "b22",
+      "x": -32,
+      "y": 0,
+      "z": 30,
+      "r": 3,
+      "color": "#f4c747"
+    },
+    {
+      "id": "middle-01",
+      "part": "b24",
+      "x": -1,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8"
+    },
+    {
+      "id": "middle-02",
+      "part": "cb22",
+      "x": -1,
+      "y": 3,
+      "z": -2,
+      "r": 0,
+      "color": "#397bd6"
+    }
+  ],
+  "plate": 64
+}

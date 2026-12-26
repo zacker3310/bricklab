@@ -23,7 +23,7 @@ import {
   decodePng,
 } from './support/files.js';
 import { library, keptTexts } from './support/library.js';
-import { FIELDS, LANDS_AT, LATER, REFUSED, VALID, dataOf, pathOf, textOf } from '../tests/fixtures/index.js';
+import { FIELDS, LANDS_AT, LATER, PLATED, REFUSED, VALID, dataOf, pathOf, textOf } from '../tests/fixtures/index.js';
 
 // Two of the studio's lines.
 const SAVE_FAILED = 'Save failed. Export your work.';
@@ -126,7 +126,7 @@ test.describe('the copy saved on this device', () => {
     expect(await studio.saved()).toEqual(edited);
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER]) {
+  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
     test(`${file} left on this device by an earlier visit comes back whole`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open({ project: data });
@@ -427,7 +427,7 @@ test.describe('project files the studio is given', () => {
     expect(await written(studio)).not.toContainEqual(expect.stringMatching(/^(Could not open|Project opened)/));
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER]) {
+  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED]) {
     test(`Open project file loads ${file} exactly, as one step that Undo takes back`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open();
@@ -446,8 +446,11 @@ test.describe('project files the studio is given', () => {
       expect(loaded.history).toEqual({ undo: 2, redo: 0 });
       await says(studio, opened(pieces));
       await says(studio, name);
-      // The view goes back to where a visit starts, so the new build is in frame.
-      expect(await view(studio)).toEqual(home);
+      // The view goes back to where a visit starts, so the new build is in frame: as much further out on a larger plate as
+      // that is wider than the default one.
+      const far = Math.max(1, loaded.stage.side / 32),
+        seen = await view(studio);
+      home.forEach((v, i) => expect(seen[i]).toBeCloseTo(v * far, 4));
 
       // It is saved on this device as the file, and downloads again as the file.
       await studio.autosaved();

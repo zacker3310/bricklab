@@ -37,9 +37,7 @@ async function roomy() {
   let source = readFileSync(file, 'utf8');
   for (const [find, put, times] of [
     [/\bLIMIT = [\d_]+/g, 'LIMIT = 1e9', 1],
-    [/SIZE = 32/g, 'SIZE = 128', 1],
-    [/LOW = -SIZE \/ 2/g, 'LOW = -64', 1],
-    [/HIGH = SIZE \/ 2/g, 'HIGH = 64', 1],
+    [/\(plate \|\| TABLE\) \/ 2/g, '64', 1],
     [
       /'\.\/(params|parts|shape|instructions)\.js'/g,
       (all, name) => JSON.stringify(new URL(`./${name}.js`, file).href),

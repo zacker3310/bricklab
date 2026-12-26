@@ -87,6 +87,7 @@ test('the menu matches its picture', async ({ studio }) => {
   const d = await still(studio, [
     ...frame(studio),
     ...['My builds', 'Your builds, starters and files'],
+    ...['Build plate', 'Its size, or the bare table'],
     ...['Share', 'A link that holds this build'],
     ...['Export', 'Download the project or a picture'],
     ...['Snapshot', 'Save a picture of the build'],
@@ -107,6 +108,7 @@ test('the menu matches its picture', async ({ studio }) => {
   expect(entries).toEqual([
     'menu:close',
     'menu:projects',
+    'menu:plate',
     'menu:lib:share',
     'menu:export',
     'menu:photo',

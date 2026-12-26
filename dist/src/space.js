@@ -1,0 +1,67 @@
+// What the scene takes from the width of the ground a build stands on, as plain numbers. It knows no renderer and no page,
+// so it runs in Node.
+import { DEFAULT_PLATE, UNIT } from './model.js';
+
+// Half the height of the camera's picture at one stud's distance. The camera sees 38 degrees from top to bottom.
+export const FOV = 38;
+const HALF = Math.tan((FOV * Math.PI) / 360),
+  // How much of that half a build which has to be framed may fill. The rest is for the bars above and below it.
+  FILLED = 0.8,
+  WIDE = 1.5;
+
+// Everything for a ground `side` studs across. It is all worked out for the default plate, and `K` times as large on a
+// larger one, so that a plate looks alike from its own views whatever its size. A smaller one keeps the numbers of the
+// default, because a build on it may be just as tall.
+//   nearest, furthest   how near to what it looks at the camera may come, and how far from it
+//   near, far           what the camera draws
+//   fog                 where the fog begins and where nothing is seen for it
+//   sun                 the box that shadows are drawn in: `across` to each side, and from `near` to `far` away from the
+//                       sun. `bias` keeps a face out of its own shadow, and has to grow with the size of the map's dots.
+//   ground              how wide the floor under everything is
+//   grid                how high the grid lies, which has to clear the floor by more the further the camera is
+export function spaceRig(side) {
+  const K = Math.max(1, side / DEFAULT_PLATE);
+  return {
+    K,
+    nearest: 13,
+    furthest: 90 * K,
+    near: 0.1 * K,
+    far: 200 * K,
+    fog: [70 * K, 135 * K],
+    sun: { across: 24 * K, near: K, far: 100 * K, bias: 0.04 * K },
+    ground: 500 * K,
+    grid: 0.011 * K,
+  };
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  unit = (a) => a.map((v) => v / Math.hypot(...a));
+// A view that shows a build to its top, given the box round the build in studs and plates, or null for no build: the view
+// itself, { position, target }, when nothing of the box's top is cut off, and otherwise one from the same side, as far
+// away as it takes to see all of the box. From above, a tower also leans out to the left and the right of the picture,
+// which is taken to be WIDE times as wide as it is high.
+export function framed(view, box) {
+  if (!box) return view;
+  const { position, target } = view,
+    look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    up = cross(across, look),
+    above = look[1] < -0.9,
+    out = (from) => Math.max(Math.abs(dot(from, up)), above ? Math.abs(dot(from, across)) / WIDE : 0),
+    at = (y) => [box.x, box.x2].flatMap((x) => [box.z, box.z2].map((z) => [x, y * UNIT, z])),
+    cut = (p) => {
+      const from = sub(p, position),
+        deep = dot(from, look);
+      return deep <= 0 || out(from) > deep * HALF;
+    };
+  if (!at(box.y2).some(cut)) return view;
+  const middle = [0, (box.y2 * UNIT) / 2, 0];
+  let away = Math.hypot(...sub(position, target));
+  for (const p of [...at(box.y), ...at(box.y2)]) {
+    const from = sub(p, middle);
+    away = Math.max(away, out(from) / (FILLED * HALF) - dot(from, look));
+  }
+  return { position: middle.map((v, i) => v - look[i] * away), target: middle };
+}

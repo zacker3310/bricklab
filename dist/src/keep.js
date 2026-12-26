@@ -24,7 +24,7 @@
 // Where this device has no room for the mark, the library keeps it among its `meta`.
 import { Library, LibraryError, copyName } from './library.js';
 import { foreignSteps, validInstructions } from './instructions.js';
-import { Model, starter, validateProject } from './model.js';
+import { DEFAULT_PLATE, Model, PLATE_VERSION, starter, validateProject } from './model.js';
 import { buildName, isNewer } from './shelf.js';
 
 const MIRROR = 'bricklab.project.v1',
@@ -89,11 +89,15 @@ export function hashOf(text) {
 
 const isLeftOver = (steps) => !foreignSteps(steps) && !validInstructions(steps, []);
 // Whether a build has nothing in it that somebody made: no pieces, groups, parameters or patterns, and no field that a
-// later studio put there. A name alone is nothing. Such a build never becomes a project.
+// later studio put there. A name alone is nothing, and so is the plate that every build begins on. Such a build never
+// becomes a project.
 export function isEmpty(doc) {
   const none = (list) => !Array.isArray(doc[list]) || !doc[list].length;
   // Steps of pieces that are all gone are nothing either.
-  const left = (key) => !KNOWN.has(key) && !(key === 'instructions' && isLeftOver(doc.instructions));
+  const left = (key) =>
+    !KNOWN.has(key) &&
+    !(key === 'instructions' && isLeftOver(doc.instructions)) &&
+    !(key === 'plate' && doc.version >= PLATE_VERSION && doc.plate === DEFAULT_PLATE);
   return ['bricks', 'assemblies', 'parameters', 'features'].every(none) && !Object.keys(doc).some(left);
 }
 

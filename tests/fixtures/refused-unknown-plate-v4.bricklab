@@ -1,0 +1,53 @@
+{
+  "format": "bricklab",
+  "version": 4,
+  "name": "Refused",
+  "bricks": [
+    {
+      "id": "corner-01",
+      "part": "b22",
+      "x": -24,
+      "y": 0,
+      "z": -24,
+      "r": 0,
+      "color": "#ef6454"
+    },
+    {
+      "id": "corner-02",
+      "part": "b22",
+      "x": 22,
+      "y": 0,
+      "z": -24,
+      "r": 1,
+      "color": "#2895a6"
+    },
+    {
+      "id": "corner-03",
+      "part": "b22",
+      "x": 22,
+      "y": 0,
+      "z": 22,
+      "r": 2,
+      "color": "#65a45b"
+    },
+    {
+      "id": "corner-04",
+      "part": "b22",
+      "x": -24,
+      "y": 0,
+      "z": 22,
+      "r": 3,
+      "color": "#f4c747"
+    },
+    {
+      "id": "middle-01",
+      "part": "b24",
+      "x": -1,
+      "y": 0,
+      "z": -2,
+      "r": 0,
+      "color": "#f6f7f8"
+    }
+  ],
+  "plate": 40
+}

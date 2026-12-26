@@ -32,6 +32,7 @@ const KINDS = new Map(
 export function kindOf(label) {
   if (/^Mirror copy /.test(label)) return 'copy';
   if (/^Move \d+ pieces? (to|out of) /.test(label)) return 'group';
+  if (/^(Change to a .* plate|Take the plate away)$/.test(label)) return 'grid';
   return KINDS.get(label.match(/^(Change the finish|\S+)(?= )/)?.[0]) ?? null;
 }
 

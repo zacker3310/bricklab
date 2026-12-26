@@ -1,6 +1,6 @@
 // The two sets of domain modules the identity test holds against each other: the copies frozen in tests/oracle-1/
 // and the ones the studio ships. Each is a side: its eight modules under their names.
-import { raised } from './raised.js';
+import { OUT, raised } from './raised.js';
 import { compile } from '../../dist/src/shape.js';
 import * as liveModel from '../../dist/src/model.js';
 import * as liveParams from '../../dist/src/params.js';
@@ -11,7 +11,7 @@ import * as liveSteps from '../../dist/src/steps.js';
 import * as liveCad from '../../dist/src/cad.js';
 import * as liveBom from '../../dist/src/bom.js';
 
-// Five differences from the copies are meant. raised.js says the first, which is how many pieces a build holds, and half
+// Six differences from the copies are meant. raised.js says the first, which is how many pieces a build holds, and half
 // of the fourth.
 export const MODULES = ['model', 'params', 'connect', 'snap', 'check', 'steps', 'cad', 'bom'];
 const copies = await raised(
@@ -44,11 +44,20 @@ copied.snapshot = function () {
   const { bricks, ...held } = snapshot.call(this);
   return { ...held, cameras: [], instructions: null, bricks };
 };
+// WHAT CAD-34 CHANGED, the sixth. A build stands on a plate of one of several sizes or on none, so a step kept for undo
+// says on which, after the unknown fields; the size is no longer one number for all builds; and there is a file version
+// for it. Every build compared here stands on the plate of 32 that there was, and is answered as it was.
+const held = copied.snapshot;
+copied.snapshot = function () {
+  const { build, name, gravity, extra, ...rest } = held.call(this);
+  return { build, name, gravity, extra, plate: 32, ...rest };
+};
 // WHAT CAD-27 CHANGED, the third, and it is said here and nowhere else. Some answers say more than they did, and each
 // addition is given to the copies' answer below, worked out here and not asked of the live modules. So the live side is
 // held to exactly these additions and to every answer it gave before, in its place and its order.
 //   The number of a cell in the index has room for a larger space. The copies' own functions go on asking by theirs.
-const wide = (k) => (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
+const wide = (k) =>
+    k >= OUT ? k - OUT : (Math.floor(k / 32) - 16 + 128) * 256 + (k - 32 * Math.floor(k / 32) - 16) + 128,
   theirs = (index) => ({ get: (k) => index.get(wide(k)) }),
   asked = (fn) => (b, index) => fn(b, theirs(index));
 //   What touches a piece says beside that which pieces below grip it, and which above it grips, each with how many studs
@@ -101,7 +110,8 @@ export const oracle = {
   ...copies,
   model: {
     ...copies.model,
-    FILE_VERSIONS: [1, 2, 3],
+    FILE_VERSIONS: [1, 2, 3, 4],
+    SIZE: undefined,
     bounds(b) {
       const a = copies.model.bounds(b);
       return { ...a, X: 2 * a.x, Z: 2 * a.z, X2: 2 * a.x2, Z2: 2 * a.z2, s: SHAPES.get(b.part)[b.r] };

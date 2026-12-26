@@ -11,7 +11,7 @@ import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.35';
+const VERSION = '0.12.36';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -47,6 +47,9 @@ export function exposeDiagnostics() {
     toast: state.toast && performance.now() < state.toastUntil ? state.toast : null,
     hint: hud.mode === 'desktop' ? hud.hint() : null,
     grid: world.grid.visible,
+    // What the build stands on, 0 for the bare table, and what is drawn of it: how wide the ground is, and how many studs.
+    plate: model.plate,
+    stage: { side: world.stage.side, studs: world.studs.visible ? world.studs.count : 0 },
     gizmo: world.gizmoHandles(),
     modal: state.modal,
     sel: state.sel,
