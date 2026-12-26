@@ -1,6 +1,6 @@
 # Claims
 
-Node tests: `tests/repair.test.js` (R), `tests/symmetry.test.js` (Y), `tests/symmetry-edits.test.js` (YE).
+Node tests: `tests/repair.test.js` (R), `tests/symmetry-edits.test.js` (YE).
 Browser tests: `e2e/ghosts.spec.js` (G), `e2e/fixes.spec.js` (F), `e2e/phone-fixes.spec.js` (PF), `e2e/symmetry.spec.js` (S),
 `e2e/phone-symmetry.spec.js` (PS).
 
@@ -39,6 +39,8 @@ Browser tests: `e2e/ghosts.spec.js` (G), `e2e/fixes.spec.js` (F), `e2e/phone-fix
   raises, ...", "a drag is drawn on both sides ...", "paint, finish, replace and the lock ...".
 - A locked image refuses the whole edit and nothing changes: S "what is left alone ..."; YE "the wheel dims what its image could not do".
 - The cap refuses a pair of which only the image is too many: YE "a pair is refused whole ...".
+- An image that an edit puts behind the section plane is told, and its group is let go whole: S "an image that goes behind the section
+  plane ...", "what is left alone is told together with ...".
 - Off for another build, in no file and in no picture: S "Y goes from off to X ...", "the plane is drawn while ...".
 - `edit_brick_build` takes `mirror`, with a dry run, and refuses a wrong one: S "an assistant mirrors an edit ...".
 - 44 px on every phone, and a tap aims and places on both sides: PS (two).

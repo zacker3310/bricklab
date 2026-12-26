@@ -948,7 +948,8 @@ test.describe('menu and dialogs', () => {
       // A phone on its side is shorter, so a page of the dialog holds two findings where upright it holds four.
       zones: (landscape) => [
         'close',
-        ...range(landscape ? 2 : 4).map((i) => `check:show:${i}`),
+        // Every finding has a Show, and a Fix beside it where a repair may be had: all but the third here.
+        ...range(landscape ? 2 : 4).flatMap((i) => [`check:show:${i}`, ...(i === 2 ? [] : [`check:fix:${i}`])]),
         'page:prev',
         'page:next',
       ],
