@@ -89,6 +89,10 @@ test('a clear piece shows its far sides, only metal asks for the room, and what 
   assert.equal(asked, 0);
   assert.deepEqual(make('metallic', { roughness: 1 }), { ...SURFACES.metallic, envMap: 'room', roughness: 1 });
   assert.equal(asked, 1);
+  // Without a room it would be black.
+  const dull = { ...materialOf(T, 'metallic', () => null) };
+  assert.equal('envMap' in dull, false);
+  assert.ok(dull.metalness < 0.5);
 });
 
 test('a finish counts in what a build looks like, and a build without one looks as it did', () => {

@@ -20,14 +20,18 @@ export const rankOf = (batch) =>
   ORDER.indexOf(partIn(batch)) * KINDS.length + KINDS.indexOf(finishIn(batch) ?? 'solid');
 
 // The material of a finish, for Three as `T`. `shine` gives the room that metal reflects, and is asked only for metal.
-// Both sides of a clear piece are drawn, so its far walls and its studs show through it.
-export const materialOf = (T, finish, shine, more = {}) =>
-  new T.MeshStandardMaterial({
+// Both sides of a clear piece are drawn, so its far walls and its studs show through it. Metal with no room to reflect
+// would be black, so it is less of a metal then.
+const DULL = { metalness: 0.4 };
+export const materialOf = (T, finish, shine, more = {}) => {
+  const room = finish === 'metallic' && shine();
+  return new T.MeshStandardMaterial({
     ...SURFACES[finish ?? 'solid'],
     ...(finish === 'transparent' && { side: T.DoubleSide }),
-    ...(finish === 'metallic' && { envMap: shine() }),
+    ...(finish === 'metallic' && (room ? { envMap: room } : DULL)),
     ...more,
   });
+};
 
 // The room round the plate, as boxes of light: a colour, how bright it is, a place and a size.
 const ROOM = [
@@ -42,7 +46,7 @@ const ROOM = [
   ['#ffffff', 3.5, [4, 5, 18], [12, 9, 1]],
 ];
 // Makes that room into what a material can reflect. Nothing is loaded: it is drawn here, once, out of a few boxes. A card
-// that cannot draw it gets six small painted squares instead.
+// that cannot draw it gets six small painted squares instead, and one that cannot make those into a room either gets none.
 export function lightRoom(T, renderer) {
   const room = new T.Scene(),
     made = [],
@@ -56,12 +60,21 @@ export function lightRoom(T, renderer) {
     room.add(mesh);
     made.push(material);
   }
-  const generator = new T.PMREMGenerator(renderer);
+  const generator = new T.PMREMGenerator(renderer),
+    { autoClear } = renderer,
+    target = renderer.getRenderTarget();
   try {
-    return generator.fromScene(room, 0.03).texture;
-  } catch (err) {
-    console.warn('[Bricklab] The room that metal reflects could not be drawn', err);
-    return paintedRoom(T);
+    for (const draw of [() => generator.fromScene(room, 0.03), () => generator.fromCubemap(paintedRoom(T))]) {
+      try {
+        return draw().texture;
+      } catch (err) {
+        console.warn('[Bricklab] The room that metal reflects could not be drawn', err);
+        // It was given up half way, with the drawing turned away from the screen.
+        renderer.setRenderTarget(target);
+        renderer.autoClear = autoClear;
+      }
+    }
+    return null;
   } finally {
     generator.dispose();
     for (const material of made) material.dispose();
@@ -69,7 +82,7 @@ export function lightRoom(T, renderer) {
   }
 }
 // The same light, painted on the six faces of a small cube: the sides go from light above to dark below.
-export function paintedRoom(T) {
+function paintedRoom(T) {
   const face = (top, bottom) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = FACE;

@@ -43,7 +43,12 @@ function showPieces(ids) {
 // Whether an action changes what the Move tool has selected.
 const onSelection = (id) =>
   /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace))/.test(id) ||
-  (id === 'rotate' && state.tool === 'transform' && !state.wheel && !state.aim && state.sel.length > 0);
+  (/^(rotate$|finish:)/.test(id) &&
+    state.tool === 'transform' &&
+    !state.wheel &&
+    !state.palette &&
+    !state.aim &&
+    state.sel.length > 0);
 export function action(id, { keep = false, add = false } = {}) {
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
   if (state.steps && onSelection(id)) closeSteps();

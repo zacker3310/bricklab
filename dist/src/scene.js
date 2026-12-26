@@ -442,9 +442,10 @@ export class Workshop {
     this.sync();
     this.select(this.selectedIds, this.outlineWarn);
   }
-  // The room that metal reflects, made when the first piece of metal is drawn.
+  // The room that metal reflects, made when the first piece of metal is drawn. It is null where it cannot be made.
   shine() {
-    return (this.room ??= lightRoom(T, this.renderer));
+    if (this.room === undefined) this.room = lightRoom(T, this.renderer);
+    return this.room;
   }
   // The room is as light as the sky that is set.
   dim() {

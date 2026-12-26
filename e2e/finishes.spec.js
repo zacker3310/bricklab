@@ -89,24 +89,38 @@ for (const [renderer, name] of BOTH) {
   });
 }
 
-test('metal has a painted room to reflect where the drawn one cannot be made', async ({ studio, page }) => {
-  await listenForTools(page);
-  await studio.open({ project: build(ROW.map(({ finish, ...b }) => b)) });
-  await page.evaluate(async () => {
-    const T = await import('three');
-    T.PMREMGenerator.prototype.fromScene = () => {
-      throw new Error('No room');
-    };
+// A card may give up in the middle of drawing the room, with the drawing turned away from the screen.
+for (const [what, step, reflects] of [
+  ['has a painted room to reflect where the drawn one', '_sceneToCubeUV', true],
+  ['is still metal of its colour where no room at all', '_applyPMREM', false],
+])
+  test(`metal ${what} can be made, and the screen goes on`, async ({ studio, page }) => {
+    await listenForTools(page);
+    await studio.open({ project: build(ROW.map(({ finish, ...b }) => b)) });
+    await page.evaluate(async (name) => {
+      const { prototype } = (await import('three')).PMREMGenerator,
+        real = prototype[name];
+      prototype[name] = function (...args) {
+        real.apply(this, args);
+        this._renderer.autoClear = false;
+        throw new Error('No room');
+      };
+    }, step);
+    await still(studio);
+    const plastic = (await faces(studio))[2];
+    await call(studio, 'edit_brick_build', { update: [{ id: 'over-2', patch: { finish: 'metallic' } }] });
+    await still(studio);
+    const metal = (await faces(studio))[2];
+    expect(shows(metal, COLOR.coral), `metal ${metal}`).toBe(true);
+    expect(apart(plastic, metal), `${plastic} and ${metal}`).toBeGreaterThan(reflects ? 15 : 5);
+    expect(await world(page, ({ room, renderer }) => [!!room, renderer.getRenderTarget(), renderer.autoClear])).toEqual(
+      [reflects, null, true],
+    );
+    // What is drawn next is seen.
+    await studio.press('Control+z');
+    await still(studio);
+    expect(apart((await faces(studio))[2], plastic)).toBeLessThan(3);
   });
-  await still(studio);
-  const plastic = (await faces(studio))[2];
-  await call(studio, 'edit_brick_build', { update: [{ id: 'over-2', patch: { finish: 'metallic' } }] });
-  await still(studio);
-  const metal = (await faces(studio))[2];
-  expect(shows(metal, COLOR.coral), `metal ${metal}`).toBe(true);
-  expect(apart(plastic, metal), `${plastic} and ${metal}`).toBeGreaterThan(15);
-  expect(await world(page, (world) => world.room.isCubeTexture)).toBe(true);
-});
 
 test('a click meets a clear or a metal piece as it does a solid one', async ({ studio }) => {
   await studio.open({ project: build(ROW) });

@@ -170,3 +170,24 @@ test('a copy that a pattern makes takes no finish of its own, and all of them ta
   await studio.until((now) => now.history.undo === 2, 'the finish');
   expect(await finishes(studio)).toEqual(Array(4).fill('metallic'));
 });
+
+test('a command for the selection leaves the steps editor, which does not show it, and one for the hand does not', async ({
+  studio,
+}) => {
+  await studio.open({ project: build([piece('a', -8, COLOR.coral), piece('b', 4, COLOR.azure)]) });
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  await command(studio, 'Finish: clear');
+  expect((await studio.diag()).steps).toBeTruthy();
+  await command(studio, 'Finish: solid');
+  await studio.click('steps:edit');
+  await studio.click('steps:close');
+  await studio.press('w');
+  await clickPiece(studio, piece('a', -8, COLOR.coral));
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  await command(studio, 'Finish: metal');
+  const d = await studio.until((now) => now.history.undo === 1, 'the finish');
+  expect(d.steps).toBeFalsy();
+  expect(await finishes(studio)).toEqual(['metallic', undefined]);
+});
