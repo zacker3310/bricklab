@@ -165,6 +165,13 @@ export async function watchUploads(page) {
   });
 }
 
+// Has no picture of the build taken for My builds from here on, where a test is about what the screen alone sends or draws:
+// on a slow machine one falls between its steps, and it draws the pieces that the screen does not.
+export const holdPictures = (page) =>
+  page.evaluate(async () => {
+    (await import('./src/studio/persist.js')).pictures.off = true;
+  });
+
 // Marks the records of the frames in which a picture of the build was taken for My builds.
 export const markPictures = (page) =>
   page.evaluate(async () => {

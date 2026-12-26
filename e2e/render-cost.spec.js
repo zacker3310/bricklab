@@ -14,6 +14,7 @@ import {
   quiet,
   watchUploads,
   markPictures,
+  holdPictures,
   takeUploads,
   total,
   screenColours,
@@ -87,6 +88,7 @@ async function outOfView(studio, seed) {
   const { page } = studio,
     middle = [15, 69 * UNIT, -15];
   await studio.open({ project: seed });
+  await holdPictures(page);
   let d = await quiet(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
 
@@ -136,6 +138,7 @@ async function dragOneStud(studio, target) {
 test('turning the camera around 2,000 pieces sends none of them again', async ({ studio, page }) => {
   await watchUploads(page);
   await studio.open({ project: wall(2000) });
+  await holdPictures(page);
   let d = await still(studio);
   expect(d.pieces).toBe(2000);
   record('loading 2,000 pieces', await takeUploads(page));
@@ -199,6 +202,7 @@ test('one step of dragging one piece among 1,999 sends that piece', async ({ stu
   const seed = wall(1999),
     target = seed.bricks[1998];
   await studio.open({ project: seed });
+  await holdPictures(page);
   await still(studio);
   const frames = await dragOneStud(studio, target);
   record('one step of dragging one piece among 1,999', frames);
@@ -217,6 +221,7 @@ test('one step of dragging one piece of a part that has four sends that piece', 
   const seed = assortment(),
     target = seed.bricks[0];
   await studio.open({ project: seed });
+  await holdPictures(page);
   const d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
   record('loading 24 pieces of six parts', await takeUploads(page));
@@ -233,6 +238,7 @@ test('one step of dragging one piece of a part that has four sends that piece', 
 test('undoing the removal of 2,000 pieces sends each of them once', async ({ studio, page }) => {
   await watchUploads(page);
   await studio.open({ project: wall(2000) });
+  await holdPictures(page);
   await still(studio);
   await studio.click('tool:transform');
   await studio.press('Control+a');

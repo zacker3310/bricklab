@@ -77,6 +77,9 @@ const drawn = (page) =>
   });
 const inLibrary = (page, id, pieces) =>
   until(async () => recordOf(await everything(page), id)[1]?.doc.bricks.length, 'the library to have it').toBe(pieces);
+// Not every machine starts WebGPU, and the studio draws on WebGL 2 there, which has a test of its own.
+const skipWithout = async (studio, renderer) =>
+  test.skip(renderer === 'webgpu' && (await studio.diag()).renderer !== 'WebGPU', 'This machine has no WebGPU.');
 async function closeShelf(studio) {
   await press(studio, 'close');
   await studio.until((d) => d.modal === null, 'My builds to close');
@@ -90,6 +93,7 @@ for (const [renderer, name] of BOTH)
     page,
   }) => {
     await studio.open({ renderer });
+    await skipWithout(studio, renderer);
     const seen = await page.evaluate(async () => {
       const { model, world } = await import('./src/studio/stage.js'),
         frame = () => new Promise(requestAnimationFrame),
@@ -202,6 +206,7 @@ for (const [renderer, name] of BOTH)
     page,
   }) => {
     await studio.open({ renderer });
+    await skipWithout(studio, renderer);
     const off = await page.evaluate(async () => {
       const { model, world } = await import('./src/studio/stage.js'),
         canvas = document.querySelector('#world'),
@@ -320,6 +325,7 @@ for (const [renderer, name] of BOTH)
     page,
   }) => {
     const { house } = await twoBuilds(studio, page, { renderer });
+    await skipWithout(studio, renderer);
     await stored(studio, 1);
     const { look } = (await kept(page))[house];
     await placeBrick(studio, 0, 8);
