@@ -67,6 +67,11 @@ export function ray(camera, viewport, point) {
   const half = Math.tan((FOV * Math.PI) / 360);
   const x = ((point.x / viewport.width) * 2 - 1) * half * (viewport.width / viewport.height);
   const y = (1 - (point.y / viewport.height) * 2) * half;
+  if (camera.projection === 'orthographic') {
+    const reach = Math.hypot(...sub(camera.position, camera.target));
+    const origin = plus(plus(camera.position, scaled(right, x * reach)), scaled(up, y * reach));
+    return { origin, dir: scaled(back, -1) };
+  }
   return { origin: camera.position, dir: unit(plus(plus(scaled(right, x), scaled(up, y)), scaled(back, -1))) };
 }
 

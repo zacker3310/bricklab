@@ -4,6 +4,7 @@ import { LIGHTS, nextLight, viewPrefs } from '../view.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { setAim } from './aim.js';
+import { updatePreview } from './build-tool.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { armed } from '../wheel.js';
 import { carry, showSelection } from './selection.js';
@@ -16,7 +17,7 @@ import { viewPanelShown } from '../hud/view.js';
 export function viewAction(id) {
   const act = verbs[id];
   if (!act) return false;
-  if (!state.drag && !state.box) act();
+  if (!state.drag && !state.box && !state.lasso) act();
   return true;
 }
 const verbs = {
@@ -36,6 +37,12 @@ const verbs = {
     state.view.xray = !state.view.xray;
     world.xray(state.view.xray);
     toast(state.view.xray ? 'X-ray on' : 'X-ray off');
+  },
+  ortho() {
+    world.setProjection(world.flat ? 'perspective' : 'orthographic');
+    state.view.ortho = world.flat;
+    updatePreview();
+    toast(world.flat ? 'Orthographic camera' : 'Perspective camera');
   },
   turntable: () => (state.view.turntable ? stopTurntable() : startTurntable()),
 };

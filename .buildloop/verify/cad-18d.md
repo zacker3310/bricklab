@@ -1,6 +1,6 @@
 # Verification
 
-This part is about the mend after the second review, at 0.12.40. What was seen of the first delivery is below it, and holds where
+This part is about the mend after the second review, at 0.12.41. What was seen of the first delivery is below it, and holds where
 this part does not say otherwise.
 
 - `npm test`: 2,036 pass. `npm run check`: clean.
@@ -10,6 +10,20 @@ this part does not say otherwise.
   one. The tests of the files, the full device, the library that goes first and the rare pictures came with the new store, so
   mistakes were planted instead, 25 one at a time (`lane-18d/plant.py`), the reviewer's twelve among them. 23 were seen. One showed a line
   that did nothing, which is gone; for the other, no picture when My builds opens, a test was written that sees it.
+
+## The last look of the reviewer, at `a35feb9`
+
+The full disk of the first review holds now: 14 of 14 saves, and after 16 edits with the page hidden after each the library had
+what it has without pictures. Two faults were found with a simulated library and mended, each with a test that failed first:
+
+- A picture asked a library that had just refused to save once more, which counted against it, so it was given up an edit too
+  early: "a picture asks no library that has just refused, so two refused edits count as two".
+- A tab threw the pictures away once only, so those that another tab wrote after that could keep a full device full: "pictures
+  that another tab wrote after they had gone go too, as often as it takes".
+
+Left: where throwing pictures away takes seconds (2 s each in the simulation, milliseconds in truth) the library is given up
+though room comes; a foreign file with a broken name in the pictures' folder stops the sweep; five guards of small weight have
+no test.
 
 ## On slow machines
 

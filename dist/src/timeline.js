@@ -35,6 +35,7 @@ export function kindOf(label) {
   if (/^(Move \d+ pieces? (earlier|later|to step \d+)|Move step .*|Replace steps)$/.test(label)) return null;
   if (/^Move \d+ pieces? (to|out of) /.test(label)) return 'group';
   if (/^(Change to a .* plate|Take the plate away)$/.test(label)) return 'grid';
+  if (/^(Save|Rename|Replace|Delete) view$/.test(label)) return 'camera';
   return KINDS.get(label.match(/^(Change the finish|\S+)(?= )/)?.[0]) ?? null;
 }
 

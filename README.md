@@ -126,6 +126,10 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
 
+## Views
+
+Press **O**, or **Ortho** in the View panel, for a flat (orthographic) view, where everything is drawn at the same size and the front, back and sides are truly level. Save a view by name under **View**, **Views**: saved views are kept in the build, and come along in its file, copies, versions and links.
+
 ## The build plate
 
 The size at the top right, **Build plate** in the phone's menu or in the Commands, chooses what the build stands on: a plate of 16, 32, 48 or 64 studs a side, or a bare table 128 studs wide with no studs of its own. The change is one undo step. When pieces would be off the new plate it is refused, and **Show them** selects those pieces. A build on another ground than the plate of 32 is saved as version 4, which older copies of the studio refuse to open.

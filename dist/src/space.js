@@ -39,6 +39,20 @@ export function spaceRig(side) {
   };
 }
 
+// The flat camera, which draws everything as large as what it looks at, from `away` studs: how much it shows from top to
+// bottom, which is what the other camera shows of the plane through the middle of its picture. It draws what is before
+// that plane as well as what is behind it, wherever the other camera stands, so it stands `back` studs from it itself.
+// Its fog lies where the other's does.
+export function flatLens(away, K) {
+  const back = 250 * K;
+  return {
+    high: 2 * HALF * away,
+    back,
+    far: 2 * back,
+    fog: spaceRig(K * DEFAULT_PLATE).fog.map((v) => v + back - away),
+  };
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
@@ -46,8 +60,8 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
 // A view that shows a build to its top, given the box round the build in studs and plates, or null for no build: the view
 // itself, { position, target }, when nothing of the box's top is cut off, and otherwise one from the same side, as far
 // away as it takes to see all of the box. From above, a tower also leans out to the left and the right of the picture,
-// which is taken to be WIDE times as wide as it is high.
-export function framed(view, box) {
+// which is taken to be WIDE times as wide as it is high. A `flat` camera has everything as large as what it looks at.
+export function framed(view, box, flat = false) {
   if (!box) return view;
   const { position, target } = view,
     look = unit(sub(target, position)),
@@ -58,15 +72,15 @@ export function framed(view, box) {
     at = (y) => [box.x, box.x2].flatMap((x) => [box.z, box.z2].map((z) => [x, y * UNIT, z])),
     cut = (p) => {
       const from = sub(p, position),
-        deep = dot(from, look);
+        deep = flat ? away : dot(from, look);
       return deep <= 0 || out(from) > deep * HALF;
     };
+  let away = Math.hypot(...sub(position, target));
   if (!at(box.y2).some(cut)) return view;
   const middle = [0, (box.y2 * UNIT) / 2, 0];
-  let away = Math.hypot(...sub(position, target));
   for (const p of [...at(box.y), ...at(box.y2)]) {
     const from = sub(p, middle);
-    away = Math.max(away, out(from) / (FILLED * HALF) - dot(from, look));
+    away = Math.max(away, out(from) / (FILLED * HALF) - (flat ? 0 : dot(from, look)));
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
 }

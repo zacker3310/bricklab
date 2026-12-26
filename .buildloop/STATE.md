@@ -50,6 +50,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #41             | `c9719c2`                               | cad-34: plates of four sizes and a bare table, file version 4                                                 | 0.12.36 |
 | #42             | `9e209df`                               | cad-41: building steps in an order of your own                                                                | 0.12.37 |
 | #43             | `f8c0a20`                               | cad-35: half studs and jumper plates, file version 5                                                          | 0.12.38 |
+| #44             | `9599d73`                               | cad-36: circular and mirror patterns, file version 6                                                          | 0.12.39 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -59,7 +60,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (21:47 on 2026-12-25)
+## In flight (23:40 on 2026-12-25)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -68,14 +69,15 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-Nothing waits. Next is cad-18d (0.12.39), when its lane is done and reviewed.
+1. **cad-18d** (0.12.40), branch `cad-18d-land`: pictures of builds. **Held back**: on a nearly full disk they cost the library its room and the builder edits, because Chromium keeps both databases in one store. Its author moves the images out of IndexedDB; then a new review.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree                 | Step                                         | Owns  |
-| ------------------------ | -------------------------------------------- | ----- |
-| `cad-18d-build-pictures` | pictures of builds on their cards            | scene |
-| `cad-36-linked-patterns` | circular and mirror patterns, file version 6 | model |
+| Worktree               | Step                                            | Owns                  |
+| ---------------------- | ----------------------------------------------- | --------------------- |
+| `cad-18d-land`         | mending the pictures of builds after the review | saving path, pictures |
+| `cad-43-flat-camera`   | orthographic camera, saved views                | scene                 |
+| `cad-51-windows-doors` | windows, doors, brackets                        | parts, model          |
 
 ## Next
 

@@ -116,9 +116,12 @@ export function printSteps() {
   const st = state.steps,
     canvas = document.querySelector('#world'),
     at = st.i,
+    { flat } = world,
     pages = [];
   world.gizmo(null);
   world.xray(false);
+  // From where the builder looks, but on paper a build is always drawn as the eye sees it.
+  world.flat = false;
   st.list.forEach((step, n) => {
     st.i = n;
     applyHidden();
@@ -133,6 +136,7 @@ export function printSteps() {
     );
   });
   st.i = at;
+  world.flat = flat;
   world.xray(state.view.xray);
   applyHidden();
   showSelection();

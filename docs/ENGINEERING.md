@@ -118,7 +118,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Physics                                   | Support and falling only                                                                                                           | C       | Mass, torque, tipping                                                | After mechanisms               |
 | Part library                              | 76 parametric parts, tabs                                                                                                          | B       | Search, favourites, real part geometry (LDraw licensing to confirm)  | Catalog search                 |
 | Interchange                               | `.bricklab` v1 to v6, LDraw in and out, glTF out, CSV out, PNG, print                                                              | B+      | LDraw for every part, share links                                    | Share links                    |
-| Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows                                                                                  | A-      | Ortho camera, section, X-ray, presentation mode                      | Ortho and section              |
+| Rendering                                 | WebGPU with WebGL 2 fallback, instancing, shadows, a flat (orthographic) camera, X-ray, turntable                                  | A-      | Section, exploded view, large pictures                               | Large pictures                 |
 | Performance                               | 4,000 piece cap                                                                                                                    | B       | Partial buffer updates, higher cap                                   | See below                      |
 | AI interface                              | WebMCP tools: inspect, add, edit (atomic, dry run), check, parts, LDraw and glTF, list and edit the library                        | B       | Plan and preview flow                                                | After parametrics              |
 | Touch                                     | Dock, sheet, aim bubble, wheel, Move bar with finger-size controls                                                                 | B+      | Box select by touch                                                  | Box select by touch            |
@@ -132,7 +132,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 5. Done: support-ordered instructions.
 6. Done: parameters and linked linear patterns.
 7. Raise the piece cap. 4,000 since 0.12.25; WebGL 2 while the view turns is what holds it there.
-8. Orthographic camera and section views.
+8. Section views.
 9. Technic parts with real connector types and joints, then the kinematic solver.
 10. LDraw subset import and export. Done in 0.12.23.
 
@@ -156,6 +156,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   are `.buildloop/design/slice-3-geometry.md`, `slice-3-red-team.md` and `slice-3-rulings.md`.
 - **Plate height is now .4 of a stud pitch** (3.2 mm / 8 mm), up from .32. Bricks drew 20% too flat. Document data is unaffected:
   y is counted in plates. Studs still draw slightly short of nominal, which affects looks only.
+- **There is one camera.** In the flat projection `world.eye` is a lens derived from it, and `drawFlat` lends the lens's matrices to
+  the camera for the frame, since the renderer would treat a second camera as another picture with shaders of its own.
+  Whatever projects or picks uses `world.eye`. `world.view()` and `world.look()` read and set a view. Views that a builder
+  saves are the document's `cameras`, and saving one is an edit like any other.
 - **Pieces are values.** The model never writes to a piece: an edit puts a new frozen one in its place, so history shares
   every piece an edit left alone, and code that holds a piece across an edit holds the old one. With gravity on, an edit
   asks only the pieces it can have left without support (`loosened()` in `model.js`), through an index of the plate's

@@ -1,7 +1,17 @@
 // Ways of looking at a build, as plain numbers: where the named views stand, and the lights.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { namedView, LIGHTS, nextLight, viewPrefs } from '../dist/src/view.js';
+import {
+  LIGHTS,
+  cameraOf,
+  namedView,
+  nextLight,
+  nextViewName,
+  viewPrefs,
+  viewRemoved,
+  viewRenamed,
+  viewReplaced,
+} from '../dist/src/view.js';
 
 test('the six named views stand where they always did', () => {
   const at = {
@@ -84,4 +94,68 @@ test('kept view settings that are not valid are the ones a new studio has', () =
   ])
     assert.deepEqual(viewPrefs(raw), { light: 'workshop' }, JSON.stringify(raw));
   assert.deepEqual(viewPrefs({ light: 'evening', other: 1 }), { light: 'evening' });
+});
+
+// --- The flat camera ---
+
+test('in the flat camera the four sides are level with what they look at, as far away as ever, and Top and Home are the same', () => {
+  for (const K of [1, 1.5, 4]) {
+    for (const name of ['iso', 'top', 'below']) assert.deepEqual(namedView(name, K, true), namedView(name, K), name);
+    for (const name of ['front', 'back', 'left', 'right']) {
+      const round = namedView(name, K),
+        flat = namedView(name, K, true),
+        away = ({ position, target }) => Math.hypot(...position.map((v, i) => v - target[i]));
+      assert.deepEqual(flat.target, round.target, name);
+      assert.equal(flat.position[1], flat.target[1], `${name}: level`);
+      assert.ok(Math.abs(away(flat) - away(round)) < 1e-9, `${name}: ${away(flat)}`);
+      for (const i of [0, 2]) assert.equal(Math.sign(flat.position[i]), Math.sign(round.position[i]), `${name}: side`);
+    }
+  }
+  assert.ok(Math.abs(namedView('front', 1, true).position[2] - 52.8341) < 1e-4);
+});
+
+// --- Saved views ---
+
+const LOOK = { position: [34.123456789, -0, 42], target: [0, 2.2, 0], projection: 'perspective' };
+
+test('a saved view is a name, two points and, for the flat camera, a word', () => {
+  assert.deepEqual(cameraOf(LOOK, 'Door'), { name: 'Door', position: [34.12345679, 0, 42], target: [0, 2.2, 0] });
+  const flat = cameraOf({ ...LOOK, projection: 'orthographic' }, 'Plan');
+  assert.deepEqual(Object.keys(flat), ['name', 'position', 'target', 'projection']);
+  assert.equal(flat.projection, 'orthographic');
+  // What JSON makes of it is what it is, so that saving the same view again is no edit.
+  assert.deepEqual(JSON.parse(JSON.stringify(flat)), flat);
+  assert.ok(!Object.is(cameraOf(LOOK, 'x').position[1], -0));
+});
+
+test('from straight above, a saved view still knows which way round the build was', () => {
+  // As near to upright as the controls let the camera come: a millionth of a turn off it.
+  const turned = 2.1,
+    out = 60 * 1e-6,
+    { position } = cameraOf({ ...LOOK, position: [Math.sin(turned) * out, 62.2, Math.cos(turned) * out] }, 'Top');
+  assert.ok(Math.abs(Math.atan2(position[0], position[2]) - turned) < 1e-3);
+});
+
+test('a new view gets the first number that no other has', () => {
+  const named = (...names) => names.map((name) => ({ name }));
+  assert.equal(nextViewName([]), 'View 1');
+  assert.equal(nextViewName(named('View 1', 'Door', 'View 3')), 'View 2');
+  assert.equal(nextViewName(named('View 1', 'View 2', 'View 2')), 'View 3');
+});
+
+test('views are renamed, replaced and taken out by their id, and what a file said of one beyond that stays', () => {
+  const door = { id: 'a', name: 'Door', position: [1, 2, 3], target: [0, 0, 0], projection: 'orthographic', tag: 7 },
+    roof = { id: 'b', name: 'Roof', position: [0, 9, 0], target: [0, 0, 0] },
+    list = Object.freeze([Object.freeze(door), Object.freeze(roof)]);
+  assert.deepEqual(viewRenamed(list, 'a', '  Front door '), [{ ...door, name: 'Front door' }, roof]);
+  const { projection, ...rest } = door;
+  assert.equal(projection, 'orthographic');
+  assert.deepEqual(viewReplaced(list, 'a', LOOK), [
+    { ...rest, position: [34.12345679, 0, 42], target: [0, 2.2, 0] },
+    roof,
+  ]);
+  assert.deepEqual(viewReplaced(list, 'b', { ...LOOK, projection: 'orthographic' })[1].projection, 'orthographic');
+  assert.deepEqual(viewRemoved(list, 'a'), [roof]);
+  for (const same of [viewRenamed(list, 'c', 'x'), viewReplaced(list, 'c', LOOK), viewRemoved(list, 'c')])
+    assert.deepEqual(same, list);
 });

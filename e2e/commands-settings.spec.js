@@ -91,9 +91,12 @@ const COMMANDS = [
   ['Left view', ''],
   ['Right view', ''],
   ['View panel', ''],
+  ['Toggle orthographic camera', 'O'],
   ['Toggle X-ray', 'X'],
   ['Lighting', ''],
   ['Turntable', ''],
+  ['Save this view', ''],
+  ['Saved views', ''],
   ['Toggle grid', ''],
   ['Build plate…', ''],
   ['My builds', ''],
@@ -126,6 +129,7 @@ const hintsOn = (apple) =>
 const ABOUT = [
   ['everything', ['Select all']],
   ['deselect', ['Clear selection']],
+  ['perspective', ['Toggle orthographic camera']],
   ['connected', ['Select linked pieces']],
   ['color', ['Select same colour']],
   ['rotate', ['Turn selection a quarter']],
@@ -274,7 +278,7 @@ const helpOn = (apple) => [
   ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
   ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
-  ['Quick views', expect.stringMatching(/^F .+ · T top view · X X-ray · K undo steps · Esc cancel$/)],
+  ['Quick views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
   ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
   ['Measure and search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
   ['Keep your work', 'Autosave is local to this browser and device'],
@@ -373,7 +377,10 @@ test('typing in the palette filters the commands by their names and by what they
   };
 
   await search(studio, 'view');
-  const views = ['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'];
+  const views = [
+    ...['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'],
+    ...['Save this view', 'Saved views'],
+  ];
   await expect(commands(page)).toHaveText(views);
   await expect(highlighted(page)).toHaveText(['Reset view']);
 

@@ -22,6 +22,7 @@ import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
+import { cameraAction } from './cameras.js';
 import { editAction } from './edit-actions.js';
 import { closeHistory, historyAction } from './history-bar.js';
 import { openPlates, choosePlate } from './plate.js';
@@ -103,8 +104,10 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'steps:print') printSteps();
   else if (stepAction(id));
   else if (viewAction(id));
+  else if (cameraAction(id));
   else if (id.startsWith('view:')) {
     world.home(id.slice(5));
+    updatePreview();
     toast(id.slice(5)[0].toUpperCase() + id.slice(6) + ' view');
   } else if (id.startsWith('part:')) {
     state.part = id.slice(5);
@@ -177,6 +180,7 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'coach:dismiss') dropCoach();
   else if (id === 'topview') {
     world.home('top');
+    updatePreview();
     toast('Top view');
   } else if (id === 'sticky:stop') stopSticky();
   else if (id === 'rotate') {
@@ -202,8 +206,10 @@ export function action(id, { keep = false, add = false } = {}) {
     if (model[id]()) toast(`${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`);
     else if (hidden) world.sync();
     carry(null);
-  } else if (id === 'home') world.home();
-  else if (id === 'plus') world.zoom(0.85);
+  } else if (id === 'home') {
+    world.home();
+    updatePreview();
+  } else if (id === 'plus') world.zoom(0.85);
   else if (id === 'minus') world.zoom(1.15);
   else if (id === 'grid') {
     world.grid.visible = !world.grid.visible;

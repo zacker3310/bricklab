@@ -11,8 +11,9 @@ import { closeViewPanel } from './view-actions.js';
 const TAP = 12;
 // Where the middle of every piece in sight is on the screen, as { id, x, y }. Pieces behind the camera are left out.
 export function middlesOnScreen() {
-  world.camera.updateMatrixWorld();
-  const e = world.camera.matrixWorldInverse.elements,
+  const { eye } = world;
+  eye.updateMatrixWorld();
+  const e = eye.matrixWorldInverse.elements,
     out = [];
   for (const b of model.bricks) {
     if (state.visOff.has(b.id)) continue;
