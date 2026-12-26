@@ -2,7 +2,7 @@
 import { expect, COLOR, UNIT, project } from './support/studio.js';
 import { piece, build } from './support/phone.js';
 import { openOn } from './support/pick.js';
-import { test, palette, paletteInput, highlighted, textShown } from './support/panels.js';
+import { test, palette, paletteInput, highlighted, textShown, textSeen } from './support/panels.js';
 import { shoot } from './support/print.js';
 import { holdToForced, expectAsForced } from './support/shadow.js';
 import { screenColours, shows, watchUploads, takeUploads, total, quiet, holdPictures } from './support/render.js';
@@ -194,7 +194,7 @@ test('a piece placed or moved behind the plane says so, and Undo takes it back',
   await studio.clickWorld(9, 0, 5);
   let d = await studio.diag();
   expect(d.pieces).toBe(3);
-  expect(d.toast).toBe('Placed behind the section plane');
+  expect(await textSeen(studio)).toContain('Placed behind the section plane');
   expect(d.view.cut).toBe(2);
   await studio.press('ControlOrMeta+Z');
   expect((await studio.diag()).view.cut).toBe(1);
@@ -203,7 +203,7 @@ test('a piece placed or moved behind the plane says so, and Undo takes it back',
   await studio.press('m');
   await studio.clickWorld(9, 0, 5);
   d = await studio.diag();
-  expect(d.toast).toBe('Moved behind the section plane');
+  expect(await textSeen(studio)).toContain('Moved behind the section plane');
   expect(d.view.cut).toBe(2);
 });
 
@@ -222,7 +222,7 @@ test('moving a selection behind the plane says so and lets go of it', async ({ s
   const d = await studio.diag();
   expect(d.view.cut).toBe(2);
   expect(d.sel).toEqual([]);
-  expect(d.toast).toBe('1 piece went behind the section plane');
+  expect(await textSeen(studio)).toContain('1 piece went behind the section plane');
   await studio.press('ControlOrMeta+Z');
   expect((await studio.diag()).view.cut).toBe(1);
 });
@@ -248,7 +248,7 @@ test('a group of which one brick goes behind the plane is let go whole, and a lo
   let d = await studio.diag();
   expect(d.view.cut).toBe(2);
   expect(d.sel).toEqual(['loose']);
-  expect(d.toast).toBe('1 piece went behind the section plane, the rest of the group was let go');
+  expect(await textSeen(studio)).toContain('1 piece went behind the section plane, the rest of the group was let go');
   await studio.click('xf:nudge:y:1');
   d = await studio.diag();
   const at = (id) => d.project.bricks.find((b) => b.id === id);
@@ -306,7 +306,7 @@ test('the plane goes with the last piece, so a new brick is seen and Undo brings
   await studio.clickWorld(5, 0, 5);
   d = await studio.diag();
   expect(d.pieces).toBe(1);
-  expect(d.toast).not.toContain('section plane');
+  expect((await textSeen(studio)).filter((text) => /behind the section plane/.test(text))).toEqual([]);
   await studio.press('v');
   await studio.clickWorld(d.project.bricks[0].x + 1, 1.5, d.project.bricks[0].z + 2);
   expect((await studio.diag()).wheel?.id).toBe(d.project.bricks[0].id);
@@ -370,7 +370,7 @@ test('another build, and Undo back to the first, come without a section, and the
   await open(studio);
   d = await studio.diag();
   expect(d.view.section).toBeNull();
-  expect(d.toast).toBe('There is nothing to cut yet');
+  expect(await textSeen(studio)).toContain('There is nothing to cut yet');
   await studio.press('ControlOrMeta+Z');
   d = await studio.until((now) => now.pieces === 2, 'the first build');
   expect(d.view).toMatchObject({ section: null, bar: null, cut: 0, xray: true });
@@ -389,7 +389,7 @@ test('Steps, the View panel and the undo steps take the place of the bar, and th
   await open(studio);
   d = await studio.diag();
   expect(d.view.bar).toBeNull();
-  expect(d.toast).toBe('Leave Steps to set the section plane');
+  expect(await textSeen(studio)).toContain('Leave Steps to set the section plane');
   await studio.press('Escape');
   expect((await studio.diag()).view.cut).toBe(1);
 });
@@ -469,7 +469,7 @@ for (const [renderer, name] of RENDERERS)
     const [near, far] = spots.map(({ x, y }) => snapshot.at(Math.round(x), Math.round(y)));
     expect(shows(near, coral)).toBe(true);
     expect(shows(far, azure)).toBe(false);
-    expect((await studio.diag()).toast).toBe('Snapshot downloaded: section plane on');
+    expect(await textSeen(studio)).toContain('Snapshot downloaded: section plane on');
     await studio.click('export');
     expect((await textShown(studio)).join(' ')).toContain('The section plane is on.');
     await studio.press('Escape');

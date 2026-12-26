@@ -1,6 +1,7 @@
 // The section plane under a finger, upright and on its side.
 import { COLOR } from './support/studio.js';
 import { expect } from './support/files.js';
+import { listenForText, textSeen } from './support/panels.js';
 import {
   test,
   piece,
@@ -48,6 +49,7 @@ test('Section in the View panel cuts the build, the track moves the plane, and D
 });
 
 test('a brick aimed and placed behind the plane says so, and the bubble keeps off the bar', async ({ studio }) => {
+  await studio.page.addInitScript(listenForText);
   await studio.open({ project: PAIR });
   await studio.tap('view');
   await studio.tap('section');
@@ -59,7 +61,7 @@ test('a brick aimed and placed behind the plane says so, and the bubble keeps of
   for (const a of own(aimed)) expect(topZone(aimed.zones, a.x + a.w / 2, a.y + a.h / 2).id).toBe(a.id);
   await studio.tap('aim:place');
   const d = await studio.until((now) => now.pieces === 3, 'the brick to land');
-  expect(d.toast).toBe('Placed behind the section plane');
+  expect((await textSeen(studio)).join(' ')).toContain('Placed behind the section plane');
   expect(d.view.cut).toBe(2);
   // Where a piece is cut away the finger finds nothing.
   await studio.tap('tool:select');

@@ -99,3 +99,6 @@ every new mesh ready. Frames are dropped while the plane moves through such a bu
 Verdict: ship. No build changed or lost in 1,061 random edits over 83 parts on both renderers, no wrong pick at 35,991 points, and cut faces
 closed over about 408,000 rays. Its four findings and the two mistakes that the tests had missed are mended above. Left as they are: a group that
 already lies partly behind the plane moves only by its visible pieces, and a build of many kinds of part drops frames while the plane is dragged.
+
+The first run of the checks failed one new test on a slow machine: the message it read had already faded. The twelve places in the new tests that read a
+message now ask for everything the screen has said. The one that failed still catches the fault it is for: seen by keeping the plane after the last piece.
