@@ -149,6 +149,21 @@ for (const [renderer, name] of RENDERERS)
     expect(await held()).toEqual(before);
   });
 
+test('the shadow of a cut piece goes with it when it is deleted', async ({ studio }) => {
+  // The only one of its shape, so its mesh goes along.
+  await studio.open({
+    project: build('Two', [piece('long', 'b18', 0, 0, 0, coral), piece('other', 'b22', 0, 0, 5, azure)]),
+  });
+  await open(studio);
+  await studio.click('section:done');
+  await studio.press('w');
+  await studio.clickWorld(2, 1.5, 1);
+  await holdToForced(studio);
+  await studio.press('Delete');
+  expect((await studio.diag()).pieces).toBe(1);
+  await expectAsForced(studio, 'deleting it');
+});
+
 test('a cut piece that is moved goes whole and is cut again where it lands, and one edit does it', async ({
   studio,
 }) => {
