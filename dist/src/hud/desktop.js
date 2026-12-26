@@ -1,6 +1,6 @@
 // The desktop layout: everything that stays on screen in a window wide and tall enough for it. Its function runs as a
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
-import { COLORS, part, fullName } from '../model.js';
+import { part, fullName } from '../model.js';
 import { panelLayout } from '../catalog.js';
 import { shortcut } from '../commands.js';
 import { colourName } from '../bom.js';
@@ -8,6 +8,7 @@ import { C, FONT, plural } from './theme.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
+import { slotsFor } from './colours.js';
 import { editRow, outlinePanel, treeShown } from './edit.js';
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
@@ -57,7 +58,7 @@ function catalog() {
       h: this.h,
       tabs: TABS().length,
       pieces: pieces.length,
-      colours: COLORS.length,
+      colours: slotsFor(this, TABS().length),
       lines: linesOf(pieces, s),
     }),
     { panel, headings, selected } = layout,

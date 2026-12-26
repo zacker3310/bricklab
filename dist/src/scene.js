@@ -2,9 +2,10 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, UNIT } from './model.js';
+import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
+import { batchOf, finishIn, lightRoom, materialOf, partIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
@@ -31,8 +32,6 @@ for (let half = 1; half <= WIDEST / 2; half++)
     for (let z = -half; z < half; z++) if ([x, z].some((v) => v === -half || v === half - 1)) STUDS.push([x, z]);
 // Where the corner of a piece is on an axis, in studs, from its whole studs there and its offset.
 const exact = (at, off) => (off === HALF ? at + 0.5 : at);
-// The order the parts' meshes are in, which settles which piece is hit when a ray meets two at the same point.
-const ORDER = PARTS.map((p) => p.id);
 // Past this many ranges waiting on a buffer (a part that keeps changing while nothing draws it, so nothing takes them),
 // the slots in use are sent as one range. The slots past those are written again before they are drawn.
 const RANGES = 64;
@@ -74,7 +73,7 @@ function difference(before, after) {
 // moment, are met at the same distance.
 function nearer(a, b) {
   if (a.distance !== b.distance) return a.distance < b.distance;
-  return a.part === b.part ? a.slot < b.slot : ORDER.indexOf(a.part) < ORDER.indexOf(b.part);
+  return a.part === b.part ? a.slot < b.slot : rankOf(a.part) < rankOf(b.part);
 }
 export class Workshop {
   // `webgl` picks the WebGL 2 backend over WebGPU. On WebGPU, `onFailure` hears of a lost device ({lost:true}) or an
@@ -162,7 +161,9 @@ export class Workshop {
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
-    // One mesh for each part draws every piece of that part. The table says which piece is in which slot of it.
+    // One mesh for each part draws every solid piece of that part, and one for each part and finish, made when the first
+    // such piece comes, the others. Everything about them goes by the name of the batch: see batchOf(). The table says
+    // which piece is in which slot of it.
     this.batches = new Map();
     this.table = new InstanceTable();
     // For finding the piece under a point (see hit()): the pieces that are drawn, by where they stand, the box around
@@ -180,22 +181,17 @@ export class Workshop {
     this.fresh = new Set();
     // Whether X-ray is on.
     this.seeThrough = false;
-    this.material = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.02, vertexColors: true });
-    // Every material that pieces are drawn in, with what X-ray changes about it as it is at rest.
-    this.brickMaterials = [this.material].map((material) => {
-      const { transparent, opacity, depthWrite } = material;
-      return { material, rest: { transparent, opacity, depthWrite } };
-    });
+    // Every material that pieces are drawn in, by its finish, with what X-ray changes about it as it is at rest.
+    this.brickMaterials = new Map();
+    this.ghosts = new Map();
+    this.material = this.brickMaterial();
     for (const p of PARTS) {
       this.geometries.set(p.id, mould(kit, p));
       this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
       this.remesh(p.id, this.table.capacity(p.id));
     }
     this.single = new T.InstancedMesh(this.geometries.get('b24'), this.material, 1);
-    this.ghost = new T.Mesh(
-      this.geometries.get('b24'),
-      new T.MeshStandardMaterial({ color: '#f4c747', transparent: true, opacity: 0.55, depthWrite: false }),
-    );
+    this.ghost = new T.Mesh(this.geometries.get('b24'), this.ghostMaterial());
     this.ghost.visible = false;
     this.ghost.renderOrder = 5;
     this.scene.add(this.ghost);
@@ -446,12 +442,53 @@ export class Workshop {
     this.sync();
     this.select(this.selectedIds, this.outlineWarn);
   }
-  // A mesh that draws a part's pieces from two buffers, a 4 x 4 matrix and a colour for each piece.
+  // The room that metal reflects, made when the first piece of metal is drawn. It is null where it cannot be made.
+  shine() {
+    if (this.room === undefined) this.room = lightRoom(T, this.renderer);
+    return this.room;
+  }
+  // The room is as light as the sky that is set.
+  dim() {
+    for (const material of [this.brickMaterials.get('metallic')?.material, this.ghosts.get('metallic')])
+      if (material) material.envMapIntensity = this.lit.hemi / LIGHTS.workshop.hemi;
+  }
+  // The material that pieces of a finish are drawn in.
+  brickMaterial(finish) {
+    let known = this.brickMaterials.get(finish);
+    if (!known) {
+      const material = materialOf(T, finish, () => this.shine(), { vertexColors: true }),
+        { transparent, opacity, depthWrite } = material;
+      known = { material, rest: { transparent, opacity, depthWrite } };
+      this.brickMaterials.set(finish, known);
+      this.dim();
+      if (this.seeThrough) this.thin(known);
+    }
+    return known.material;
+  }
+  // That of the piece in hand, which always shows what is behind it: a clear one more of it, and metal less.
+  ghostMaterial(finish) {
+    let material = this.ghosts.get(finish);
+    if (!material) {
+      const opacity = { transparent: 0.35, metallic: 0.7 }[finish] ?? 0.55;
+      material = materialOf(T, finish, () => this.shine(), {
+        ...(!finish && { roughness: 1, metalness: 0 }),
+        color: '#f4c747',
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        side: T.FrontSide,
+      });
+      this.ghosts.set(finish, material);
+      this.dim();
+    }
+    return material;
+  }
+  // A mesh that draws a batch's pieces from two buffers, a 4 x 4 matrix and a colour for each piece.
   //
   // Both buffers are there from the start. The renderer settles a mesh's pipeline the first time it draws it, so a
   // colour buffer that only appeared with the part's first piece would be ignored and that piece would draw white.
-  batch(part, matrices, colors, usage) {
-    const mesh = new T.InstancedMesh(this.geometries.get(part), this.material, 0);
+  batch(name, matrices, colors, usage) {
+    const mesh = new T.InstancedMesh(this.geometries.get(partIn(name)), this.brickMaterial(finishIn(name)), 0);
     mesh.instanceMatrix = new T.InstancedBufferAttribute(matrices, 16).setUsage(usage);
     // The renderer reads this count for one thing: matrices few enough for the card's uniform block limit (256 on some
     // cards, 1,024 on others) it keeps in a uniform block, which it sends whole every time it draws the mesh, and more
@@ -461,7 +498,7 @@ export class Workshop {
     mesh.instanceColor = new T.InstancedBufferAttribute(colors, 3).setUsage(usage);
     mesh.castShadow = true;
     mesh.receiveShadow = !this.seeThrough;
-    mesh.userData.part = part;
+    mesh.userData.part = name;
     this.scene.add(mesh);
     return mesh;
   }
@@ -497,7 +534,7 @@ export class Workshop {
       other.boundingSphere = mesh.boundingSphere;
     }
     other.visible = on;
-    mesh.visible = !on;
+    mesh.visible = !on && !(finishIn(part) && !mesh.count);
   }
   // Has the sun's shadow map drawn again in the next drawing. Whatever adds, removes, moves, shows or hides something that
   // casts a shadow calls this, and whatever moves the sun: sync() does for the pieces, light() for the sun, and the base
@@ -569,6 +606,7 @@ export class Workshop {
     shadow.normalBias = sun.bias;
     this.fill.color.set(preset.fill);
     this.fill.intensity = preset.fillPower;
+    this.dim();
     this.recast();
     this.dirty = true;
   }
@@ -583,17 +621,20 @@ export class Workshop {
     this.seeThrough = on;
     // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
     for (const mesh of [...this.batches.values(), ...this.standIns.values()]) mesh.receiveShadow = !on;
-    for (const { material, rest } of this.brickMaterials) {
-      Object.assign(
-        material,
-        rest,
-        on && { transparent: true, opacity: Math.min(rest.opacity, XRAY), depthWrite: false },
-      );
-      // Black pieces before the dark background would be lost without it.
-      material.emissive.set(on ? XRAY_GLOW : '#000000');
-      material.needsUpdate = true;
-    }
+    for (const known of this.brickMaterials.values()) this.thin(known);
     this.dirty = true;
+  }
+  // Makes a material what X-ray has it be now.
+  thin({ material, rest }) {
+    const on = this.seeThrough;
+    Object.assign(
+      material,
+      rest,
+      on && { transparent: true, opacity: Math.min(rest.opacity, XRAY), depthWrite: false },
+    );
+    // Black pieces before the dark background would be lost without it.
+    material.emissive.set(on ? XRAY_GLOW : '#000000');
+    material.needsUpdate = true;
   }
   // Draws what the document holds now: every piece but the carried one and the hidden ones, a dragged piece where the
   // drag has it. Every edit and every step of a drag comes through here, some of them twice, so it looks only at the
@@ -629,13 +670,13 @@ export class Workshop {
       out.delete(id);
       const over = overrides.get(id),
         b = over ? { ...stored, ...over } : stored;
-      wanted.push({ id, batch: b.part, x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
+      wanted.push({ id, batch: batchOf(b), x: exact(b.x, b.dx), y: b.y, z: exact(b.z, b.dz), r: b.r, color: b.color });
     }
-    const write = (part, slot, b) => {
-      let mesh = this.batches.get(part);
-      const room = this.table.capacity(part);
-      if (mesh.instanceColor.count < room) mesh = this.remesh(part, room);
-      const d = dims({ part, r: b.r });
+    const write = (name, slot, b) => {
+      let mesh = this.batches.get(name);
+      const room = this.table.capacity(name);
+      if (!mesh || mesh.instanceColor.count < room) mesh = this.remesh(name, room);
+      const d = dims({ part: partIn(name), r: b.r });
       dummy.position.set(b.x + d.w / 2, b.y * UNIT, b.z + d.d / 2);
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
       dummy.scale.set(1, 1, 1);
@@ -644,13 +685,15 @@ export class Workshop {
       mesh.setColorAt(slot, color.set(b.color));
       // Boxed with the matrix as the mesh holds it, rounded to 32 bits, because the ray test reads that one.
       mesh.getMatrixAt(slot, dummy.matrix);
-      const { min, max } = box.copy(this.extents.get(part)).applyMatrix4(dummy.matrix);
-      this.pickGrid.put({ id: b.id, part, slot, x: min.x, y: min.y, z: min.z, x2: max.x, y2: max.y, z2: max.z });
+      const { min, max } = box.copy(this.extents.get(partIn(name))).applyMatrix4(dummy.matrix);
+      this.pickGrid.put({ id: b.id, part: name, slot, x: min.x, y: min.y, z: min.z, x2: max.x, y2: max.y, z2: max.z });
     };
     const changed = this.table.sync(wanted, write, (id) => this.pickGrid.remove(id), all ? null : out);
     for (const [part, batch] of changed) {
       const mesh = this.batches.get(part);
       mesh.count = batch.count;
+      // A finish that no piece has any more costs nothing.
+      if (finishIn(part)) mesh.visible = batch.count > 0;
       if (!batch.grew && batch.ranges.length) {
         send(mesh.instanceMatrix, batch);
         send(mesh.instanceColor, batch);
@@ -718,6 +761,7 @@ export class Workshop {
     this.ghost.geometry = this.geometries.get(b.part);
     this.ghost.position.set(exact(b.x, b.dx) + d.w / 2, b.y * UNIT, exact(b.z, b.dz) + d.d / 2);
     this.ghost.rotation.y = (b.r * Math.PI) / 2;
+    this.ghost.material = this.ghostMaterial(finishOf(b));
     this.ghost.material.color.set(valid ? b.color : '#ff485d');
     this.ghost.visible = true;
     this.dirty = true;

@@ -82,6 +82,9 @@ export const LINKED = [
   { file: 'linked-halves-v6.bricklab', version: 6, name: 'Round the table', pieces: 9 },
 ];
 
+// A file with every colour that came with version 8, beside some of the first twelve and with parts of every version.
+export const COLOURED = [{ file: 'colours-v8.bricklab', version: 8, name: 'Autumn market', pieces: 15 }];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 

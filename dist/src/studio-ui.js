@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { materialOf } from './finishes.js';
 // Builds the HUD's display list out of the same plastic as the bricks: panels and buttons are moulded tiles, labels and
 // icons are printed decals, catalog pieces are real part geometry and colour swatches are round plates. It renders in
 // its own scene over the build, with an orthographic camera measured in CSS pixels so the HUD's layout maps 1:1.
@@ -383,8 +384,10 @@ function rounded(w, h, r) {
 }
 const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
-  constructor(geometries) {
+  // `shine` gives the room that metal reflects.
+  constructor(geometries, shine) {
     this.geometries = geometries;
+    this.shine = shine;
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
     this.camera.position.z = 2000;
@@ -471,6 +474,12 @@ export class StudioUI {
         opacity: opacity < 0.9 ? opacity : 1,
       });
     });
+  }
+  // A piece or a colour in a finish. It stands before a dark panel and faces the viewer, so a clear one is less thin than on
+  // the plate and metal reflects less. A clear one is drawn in the order of its layer, as it does not hide what is behind it.
+  finished(finish, color, more) {
+    const here = finish === 'transparent' ? { opacity: 0.75 } : { envMapIntensity: 0.5 };
+    return this.material(finish + color + !!more, () => materialOf(T, finish, this.shine, { color, ...here, ...more }));
   }
   flat(css) {
     return this.material('flat' + css, () => {
@@ -666,7 +675,11 @@ export class StudioUI {
           }
           return merged;
         });
-        const m = this.mesh(g, this.plastic(it.color), { cast: true, receive: true });
+        const m = this.mesh(g, it.finish ? this.finished(it.finish, it.color) : this.plastic(it.color), {
+          cast: true,
+          receive: true,
+        });
+        if (it.finish) m.renderOrder = layer * 3;
         m.position.set(it.x + it.w / 2, -(it.y + it.h / 2), base + lift);
         if (it.selected)
           this.mesh(this.ringGeometry(r * 2, r * 2, r, 2), this.flat('#ffffff')).position.set(
@@ -686,13 +699,21 @@ export class StudioUI {
           s = it.scale * 1.55,
           m = this.mesh(
             geometry,
-            this.material(
-              'piece' + it.color,
-              () =>
-                new T.MeshStandardMaterial({ color: it.color, roughness: 0.35, metalness: 0.02, vertexColors: true }),
-            ),
+            it.finish
+              ? this.finished(it.finish, it.color, { vertexColors: true })
+              : this.material(
+                  'piece' + it.color,
+                  () =>
+                    new T.MeshStandardMaterial({
+                      color: it.color,
+                      roughness: 0.35,
+                      metalness: 0.02,
+                      vertexColors: true,
+                    }),
+                ),
             { cast: true, receive: false },
           );
+        if (it.finish) m.renderOrder = layer * 3;
         m.rotation.set(Math.PI * 0.21, -Math.PI / 4, 0);
         m.scale.setScalar(s);
         const centre = geometry.boundingSphere.center.clone().multiplyScalar(s).applyEuler(m.rotation);

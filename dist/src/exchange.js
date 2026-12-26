@@ -35,6 +35,17 @@ export function missingParts(bricks) {
     .map(([id, count]) => ({ part: id, name: fullName(part(id)), count }))
     .sort((a, b) => b.count - a.count || a.part.localeCompare(b.part));
 }
+// What there is to say of an LDraw file that was written, after the words that it was: the pieces it is without, and the
+// colours LDraw has nothing close to.
+export function outWords({ skipped, far = [], finished }) {
+  const left = skipped.reduce((n, s) => n + s.count, 0),
+    names = far.map((c) => c.name).join(' or ');
+  return (
+    (left ? `, without ${number(left)} ${left === 1 ? 'piece' : 'pieces'}` : '') +
+    (names && `. LDraw has no colour close to ${names}, so it will look different`) +
+    (finished ? '. Clear and metal pieces are solid in it' : '')
+  );
+}
 export function base64(bytes) {
   let text = '';
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));

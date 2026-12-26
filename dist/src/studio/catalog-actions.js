@@ -38,6 +38,7 @@ const LISTS = { Recent: () => shelf.recent(), Starred: () => shelf.starred() };
 const FULL = 12;
 // Another tab of the studio can star a piece as well.
 export function bindShelf() {
+  state.shelf = shelf;
   const look = () => {
     state.starred = shelf.starred();
     hud.dirty = true;
@@ -50,6 +51,19 @@ export function bindShelf() {
 export function openTab(name) {
   state.category = name;
   state.shelved = LISTS[name]?.() ?? [];
+}
+// Opens the page with all the colours. `wheel` says that it is about the piece the paint ring is out for; the ring then
+// waits behind it. Otherwise it is about the piece in hand, and on a phone it stands in the place of the catalog.
+export function openColours(wheel = false) {
+  if (state.steps && hud.mode !== 'desktop') return;
+  if (!wheel) {
+    closeWheel();
+    state.sheet = hud.mode !== 'desktop' || state.sheet;
+  }
+  state.menu = false;
+  state.modal = null;
+  state.palette = { wheel, page: 0 };
+  hud.dirty = true;
 }
 // Brings the catalog up on a tab from wherever the builder is, Steps excepted.
 export function openCatalog(name) {

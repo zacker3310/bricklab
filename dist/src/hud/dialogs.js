@@ -229,7 +229,7 @@ export function modal(type) {
       const yy = y + 92 + i * 46,
         def = part(r.part);
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
-      this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex);
+      this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex, r.finish);
       this.text(r.name, x + 78, yy + 20, this.fit(r.name, mw - 260, 14, 600), C.text, 600);
       // A finish goes under the colour, because beside it there is no room for one.
       (r.finish ? r.colour.split(', ') : [r.colour]).forEach((line, k, { length }) =>

@@ -432,7 +432,7 @@ test('a link carries them, and a studio that does not know version 7 would call 
   assert.equal(back.version, 7);
   assert.deepEqual(back.bricks.map(spot), bricks.map(spot));
   assert.equal(isNewer(back), false);
-  assert.equal(isNewer({ ...back, version: 8 }), true);
+  assert.equal(isNewer({ ...back, version: 9 }), true);
   assert.doesNotThrow(() => validateProject(back));
 });
 test('LDraw has no counterpart for them: they are left out, and the report names each', () => {

@@ -361,14 +361,14 @@ export function replacePanel(hud, touch) {
   const { s } = hud,
     choices = [
       ['part', `To ${fullName(part(s.part))}`],
-      ['color', `To ${colourName(s.color)}`],
+      ['color', `To ${colourName(s.color, s.finish)}`],
     ],
     others = [pickTool(s), ['edit:replace', 'Done', { aria: 'Close Replace' }]],
     choice = ([what, label], x, y, w, h) => {
       const id = `edit:replace:${what}`,
         def = part(s.part);
       hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
-      if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, pictureScale(def, 9, 24), s.color);
+      if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, pictureScale(def, 9, 24), s.color, s.finish);
       else hud.rr(x + 15, y + h / 2 - 11, 22, 22, 11, s.color, null, { role: 'swatch' });
       hud.text(label, x + 50, y + h / 2, hud.fit(label, w - 58, 14, 600), C.text, 600);
       hud.zones.push({ id, label: `${label}: all that is selected`, x, y, w, h });

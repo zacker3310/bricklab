@@ -26,7 +26,8 @@ function random(seed) {
   const int = (n) => Math.floor(next() * n);
   return { int, pick: (list) => list[int(list.length)], chance: (p) => next() < p };
 }
-const HEX = COLORS.map((c) => c[1]),
+// The colours there were before file version 8. A later one makes any file one of that version.
+const HEX = COLORS.slice(0, 12).map((c) => c[1]),
   FINISHES = ['solid', 'transparent', 'metallic'],
   view = (id, n) => ({ id, name: `View ${n}`, position: [n, 20, 30], target: [0, n / 7, 0] });
 

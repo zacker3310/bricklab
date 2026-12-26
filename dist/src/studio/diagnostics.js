@@ -110,6 +110,7 @@ export function exposeDiagnostics() {
       sy: Math.round(state.aim.screen?.y),
     },
     sheet: state.sheet,
+    palette: state.palette && { ...state.palette },
     menu: state.menu,
     shelf: { starred: shelf.starred(), recent: shelf.recent(), recentColours: shelf.recentColours() },
     tree: treeReport(),

@@ -73,7 +73,7 @@ test.describe('any number of groups', () => {
   });
 
   for (const height of [900, 640, 560])
-    test(`twelve groups and 26 colours are all within reach in a window ${height} px high`, async ({
+    test(`twelve groups and 38 colours are all within reach in a window ${height} px high`, async ({
       studio,
       page,
     }) => {
@@ -85,9 +85,19 @@ test.describe('any number of groups', () => {
       await studio.until((d) => partsShown(d).includes('panels0'), 'the last of the tabs');
       const seen = new Set((await pagesFrom(studio, (id) => studio.click(id))).flat());
       expect([...seen].filter((id) => id.startsWith('part:')).length).toBe(12);
-      expect([...seen].filter((id) => id.startsWith('color:')).length).toBe(26);
-
-      // The last colour, on whichever page it is, colours the next piece.
+      // As many colours as have a place, and behind the last place every one there is, on a page or two.
+      expect([...seen].filter((id) => id.startsWith('color:')).length).toBe(5);
+      await studio.click('colours');
+      const all = new Set();
+      for (;;) {
+        const d = await studio.diag(),
+          panel = d.zones.findIndex((zone) => zone.id === 'colours:panel');
+        d.zones.slice(panel).forEach((zone) => zone.id.startsWith('color:') && all.add(zone.id));
+        const next = d.zones.find((zone) => zone.id === 'colours:next');
+        if (!next || next.disabled) break;
+        await studio.click('colours:next');
+      }
+      expect(all.size).toBe(38);
       await studio.click('color:#00002d');
       await pick(studio, 'Bricks', 'b11');
       expect((await place(studio, 0, 0, 0)).color).toBe('#00002d');

@@ -1,9 +1,12 @@
 // The piece wheel as the HUD lays it out: the slots, the centre and the colour ring. What the slots are and what blocks
 // them is in ../wheel.js. Its function runs as a HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
-import { COLORS, part } from '../model.js';
+import { COLORS, finishOf, part } from '../model.js';
 import { SLOTS, SEGMENT, slotAngle, slotAt, blockedSlots, wheelCentre } from '../wheel.js';
 import { WHEEL, C } from './theme.js';
+import { allColours, slotsOf } from './colours.js';
 import { solid, room, clearSpot } from './primitives.js';
+// The places on the ring: the colours used last, and the last for all of them.
+const RING = 12;
 // The piece wheel: eight curved slots around the piece, a centre naming it, and an outer colour ring for Paint. On a touch
 // screen all of it stands clear of the bars and buttons, as near to the piece as that allows, and where the screen is
 // too narrow for the ring, the ring and the slots inside it are drawn a little smaller.
@@ -79,18 +82,15 @@ export function wheel(b, mobile) {
     'center',
   );
   this.text(COLORS.find((c) => c[1] === b.color)?.[0] || '', cx, cy + 11, 10, C.muted, 500, 'center');
-  if (s.wheel.ring)
-    COLORS.forEach(([name, col], i) => {
-      const a = -Math.PI / 2 + (i * Math.PI * 2) / 12;
-      this.swatch(
-        'wheelcolor:' + col,
-        name,
-        col,
-        cx + ring * Math.cos(a) - swatch / 2,
-        cy + ring * Math.sin(a) - swatch / 2,
-        swatch,
-        swatch,
-        b.color === col,
-      );
+  if (s.wheel.ring) {
+    const at = (i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / RING;
+      return { x: cx + ring * Math.cos(a) - swatch / 2, y: cy + ring * Math.sin(a) - swatch / 2, w: swatch, h: swatch };
+    };
+    slotsOf(s, RING, b.color).forEach(([name, col], i) => {
+      const { x, y, w, h } = at(i);
+      this.swatch('wheelcolor:' + col, name, col, x, y, w, h, b.color === col, finishOf(b));
     });
+    allColours(this, 'wheelcolor:all', at(RING - 1), finishOf(b));
+  }
 }

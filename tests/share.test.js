@@ -113,7 +113,7 @@ function randomAssembly(seed) {
 function patterned() {
   return seeded(rng(42), () => {
     const m = new Model(),
-      at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color: COLORS[(x + 16) % COLORS.length][1] });
+      at = (part, x, y, z, r = 0) => ({ part, x, y, z, r, color: COLORS[(x + 16) % 12][1] });
     m.name = 'Fence with a gate';
     assert.equal(
       m.addMany([

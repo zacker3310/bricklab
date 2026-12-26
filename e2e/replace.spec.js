@@ -131,7 +131,9 @@ test('with one piece selected or its wheel open, I takes that piece at once', as
   expect([d.tool, d.wheel]).toEqual(['select', null]);
 });
 
-test('a finish is picked up and built with, and a colour of the catalog is solid again', async ({ studio }) => {
+test('a finish is picked up and built with, and stays in hand when a colour of the catalog is chosen', async ({
+  studio,
+}) => {
   await studio.open({ project: changed({ a: { finish: 'transparent' } }) });
   await studio.press('i');
   await clickPiece(studio, A);
@@ -145,8 +147,8 @@ test('a finish is picked up and built with, and a colour of the catalog is solid
   await studio.click(`color:${COLOR.azure}`);
   await clickGround(studio, 9, 0);
   d = await studio.until((d) => d.pieces === 6, 'another piece to be placed');
-  expect(d.hand).toEqual({ part: 'b22', color: COLOR.azure, rotation: 1 });
-  expect('finish' in d.project.bricks[5]).toBe(false);
+  expect(d.hand).toEqual({ part: 'b22', color: COLOR.azure, rotation: 1, finish: 'transparent' });
+  expect(d.project.bricks[5]).toMatchObject({ color: COLOR.azure, finish: 'transparent' });
 });
 
 test('Replace gives the part in hand to the whole selection in one step, and says what was left', async ({
@@ -420,7 +422,7 @@ test('a notice stays when a tool that waited is put away', async ({ studio, page
 test('the catalog shows the piece that was picked up, whatever page it was on', async ({ studio, page }) => {
   await page.setViewportSize({ width: 1000, height: 600 });
   await studio.open({ project: build([piece('a', 'b11', 0, 0, 0, COLOR.coral)]) });
-  await studio.click('catalog:more');
+  // The catalog opens where the 2 × 4 in hand is, on the second of its two pages.
   expect((await studio.diag()).zones.some((zone) => zone.id === 'part:b11')).toBe(false);
   await studio.press('i');
   await studio.clickWorld(0.5, 1.2, 0.5);

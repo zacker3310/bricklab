@@ -127,6 +127,7 @@ export function shuffle(studio, { seed, turns }) {
     async ({ seed, turns }) => {
       const { world, model } = await import('./src/studio/stage.js'),
         { InstanceTable } = await import('./src/instances.js'),
+        { batchOf, partIn } = await import('./src/finishes.js'),
         { PARTS, COLORS, UNIT, dims } = await import('./src/model.js'),
         T = await import('three');
 
@@ -147,7 +148,8 @@ export function shuffle(studio, { seed, turns }) {
       const everything = () =>
           model.bricks
             .filter((b) => b.id !== world.hidden && !world.hiddenSet.has(b.id))
-            .map((b) => ({ ...b, ...world.overrides.get(b.id), batch: b.part })),
+            .map((b) => ({ ...b, ...world.overrides.get(b.id) }))
+            .map((b) => ({ ...b, batch: batchOf(b) })),
         told = new InstanceTable(),
         { sync } = world;
       told.sync(everything(), () => {});
@@ -160,9 +162,26 @@ export function shuffle(studio, { seed, turns }) {
       const at = () => whole(33) - 16,
         part = () => (next() < 0.5 ? 'b24' : one(PARTS).id),
         color = () => one(COLORS)[1],
-        fresh = () => ({ part: part(), x: at(), y: 3 * whole(4), z: at(), r: whole(4), color: color() }),
+        finish = () => one(['solid', 'transparent', 'metallic']),
+        fresh = () => ({
+          part: part(),
+          x: at(),
+          y: 3 * whole(4),
+          z: at(),
+          r: whole(4),
+          color: color(),
+          ...(next() < 0.4 && { finish: one(['transparent', 'metallic']) }),
+        }),
         patch = () =>
-          one([{ x: at() }, { y: whole(9) }, { z: at() }, { r: whole(4) }, { color: color() }, { part: part() }]),
+          one([
+            { x: at() },
+            { y: whole(9) },
+            { z: at() },
+            { r: whole(4) },
+            { color: color() },
+            { finish: finish() },
+            { part: part() },
+          ]),
         patches = (list, make) => list.map((b) => ({ id: b.id, patch: make(b) })),
         // The document refuses most of what is thought up at random, so another is thought up, a hundred times at most.
         until = (edit) => {
@@ -197,7 +216,7 @@ export function shuffle(studio, { seed, turns }) {
         undo: () => model.undo(),
         undoMany: () => [1, 2, 3, 4, 5].forEach(() => model.undo()),
         redo: () => model.redo(),
-        open: () => model.replace({ format: 'bricklab', version: 1, bricks: model.bricks.slice(0, 70) }),
+        open: () => model.replace({ format: 'bricklab', version: 8, bricks: model.bricks.slice(0, 70) }),
       };
       const often = { place: 12, placeMany: 6, edit: 6, drag: 4, pickUp: 2, putBack: 4, show: 4, undo: 3, redo: 2 },
         bag = Object.keys(change).flatMap((kind) => Array(often[kind] || 1).fill(kind));
@@ -245,7 +264,7 @@ export function shuffle(studio, { seed, turns }) {
               say(`${id} is drawn with ${matrix.elements} and is at ${b.x}, ${b.y}, ${b.z}, turned ${b.r}`);
             mesh.getColorAt(slot, drawn);
             if (!near(drawn.toArray(), colour.set(b.color).toArray())) say(`${id} is not painted ${b.color}`);
-            box.copy(extents.get(part)).applyMatrix4(matrix);
+            box.copy(extents.get(partIn(part))).applyMatrix4(matrix);
             const { x, y, z, x2, y2, z2 } = filed || {};
             if (
               filed?.part !== part ||
