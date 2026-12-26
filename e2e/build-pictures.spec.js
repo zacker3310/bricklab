@@ -406,10 +406,9 @@ test('none is taken in Steps, in X-ray or on the turntable, and one can be after
       action(on);
     }, on);
     const { pictures } = await studio.diag();
-    await page.waitForTimeout(PAUSE);
-    const later = (await studio.diag()).pictures;
-    expect(later.taken).toBe(pictures.taken);
-    expect(later.skipped).toBeGreaterThan(pictures.skipped);
+    // The pause is over once one was due and put off.
+    const later = await studio.until((d) => d.pictures.skipped > pictures.skipped, `a picture to be put off, ${on}`);
+    expect(later.pictures.taken).toBe(pictures.taken);
     expect(await hide(page)).toBe(0);
     await off();
     expect(await hide(page)).toBe(1);
@@ -576,37 +575,38 @@ test('an ink build is to be made out on the dark table', async ({ studio, page }
 });
 
 test('a late answer about the stored picture does not come over a newer one', async ({ studio, page }) => {
-  await twoBuilds(studio, page);
+  const { castle } = await twoBuilds(studio, page);
   await stored(studio, 1);
-  await studio.reload();
-  // Whoever asks what the stored one shows hears it only after another one was taken.
-  const looks = await page.evaluate(async () => {
-    const { pictures } = await import('./src/studio/persist.js'),
+  // Another build is opened, so that it is asked what its stored picture shows. The answer comes only after another one was
+  // taken.
+  const looks = await page.evaluate(async (castle) => {
+    const { keeper, pictures } = await import('./src/studio/persist.js'),
       { tendPictures, pictureNow } = await import('./src/studio/pictures.js'),
       { model, world } = await import('./src/studio/stage.js'),
-      { look } = pictures,
       count = () => window.bricklabDiagnostics().pictures.taken,
       frame = () => new Promise(requestAnimationFrame);
     let answer;
-    pictures.look = function (id) {
-      if (answer) return look.call(pictures, id);
-      return new Promise((resolve) => (answer = async () => resolve(await look.call(pictures, id))));
+    pictures.look = () => {
+      delete pictures.look;
+      return new Promise((resolve) => (answer = () => resolve('an old look')));
     };
+    await keeper.openProject(castle);
+    const was = count();
     while (!answer) {
       await frame();
       if (!world.dirty) tendPictures(performance.now() + 5000);
     }
     model.add({ part: 'b24', x: 0, y: 0, z: 8, r: 0, color: '#ef6454' });
     pictureNow();
-    const newer = count();
-    await answer();
+    const newer = count() - was;
+    answer();
     await frame();
     // It is known what the build looks like, so none is taken after an edit that is undone.
     model.add({ part: 'b24', x: -8, y: 0, z: 8, r: 0, color: '#ef6454' });
     model.undo();
     pictureNow();
-    return [newer, count()];
-  });
+    return [newer, count() - was];
+  }, castle);
   expect(looks).toEqual([1, 1]);
 });
 
@@ -653,17 +653,29 @@ test('a build that is saved by hand, and a page that is hidden, need not wait fo
   expect(after).toBe(before + 1);
   const download = page.waitForEvent('download');
   const took = await page.evaluate(async () => {
-    const { model } = await import('./src/studio/stage.js'),
+    const { model, world } = await import('./src/studio/stage.js'),
+      { tendPictures } = await import('./src/studio/pictures.js'),
       taken = () => window.bricklabDiagnostics().pictures.taken,
-      was = taken(),
-      from = performance.now();
+      out = [];
+    // The loop as it asks in the first frame after this that has nothing to draw, long before the pause is over: it is
+    // told the time of the edit.
+    const ask = () => {
+      const was = taken(),
+        { dirty } = world;
+      world.dirty = false;
+      tendPictures(edited);
+      world.dirty = dirty;
+      return taken() - was;
+    };
     model.add({ part: 'b24', x: -8, y: 0, z: 8, r: 0, color: '#ef6454' });
+    const edited = performance.now();
+    out.push(ask());
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true }));
-    while (taken() === was) await new Promise(requestAnimationFrame);
-    return performance.now() - from;
+    out.push(ask());
+    return out;
   });
   await (await download).cancel();
-  expect(took).toBeLessThan(1400);
+  expect(took, 'after the edit, and after the save').toEqual([0, 1]);
 });
 
 test('a picture that could not be taken is taken the next time, though nothing was built meanwhile', async ({
@@ -1125,6 +1137,84 @@ test('a full device loses the pictures and not the build, and the library then t
   expect(await kept(page)).toEqual({});
 });
 
+test('a library that goes on refusing is given up after three edits, also when the first of them cost the pictures', async ({
+  studio,
+  page,
+}) => {
+  await twoBuilds(studio, page);
+  await stored(studio, 1);
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Not now.', 'UnknownError');
+    };
+  });
+  const seen = [];
+  for (const x of [0, -4, -8]) {
+    await piece(page, x);
+    await studio.until((d) => d.library.failures > seen.length, 'the save to be refused');
+    await until(async () => await kept(page), 'the pictures to go').toEqual({});
+    // Whatever is still asked of the library is over when a round after it is.
+    const { library } = await page.evaluate(async () => {
+      const { keeper } = await import('./src/studio/persist.js');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await keeper.shelf().catch(() => {});
+      return window.bricklabDiagnostics();
+    });
+    seen.push([library.failures, library.state]);
+  }
+  expect(seen).toEqual([
+    [1, 'ready'],
+    [2, 'ready'],
+    [3, 'unavailable'],
+  ]);
+});
+
+test('whoever looks for a picture while it is written anew finds the old one or the new one, and always one', async ({
+  studio,
+  page,
+}) => {
+  const { house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const seen = await page.evaluate(async (id) => {
+    const store = await (await import('./src/pictures-files.js')).openPictures(),
+      jpeg = (await store.get(id)).jpeg,
+      out = { looks: 0, wrong: [] };
+    let writing = true;
+    const look = async () => {
+      while (writing) {
+        const record = await store.get(id).catch((err) => err.name);
+        out.looks++;
+        if (record?.jpeg?.byteLength !== jpeg.byteLength) out.wrong.push(typeof record === 'string' ? record : 'none');
+      }
+    };
+    const eyes = [look(), look(), look()];
+    for (let i = 0; i < 200; i++) await store.put({ id, look: `look ${i}`, time: `${i}`, jpeg });
+    writing = false;
+    await Promise.all(eyes);
+    out.wrong = [...new Set(out.wrong)];
+    return out;
+  }, house);
+  expect(seen.wrong).toEqual([]);
+  expect(seen.looks).toBeGreaterThan(20);
+});
+
+test('a library that is slow costs a build that is left no picture', async ({ studio, page }) => {
+  const { castle, house } = await twoBuilds(studio, page);
+  await stored(studio, 1);
+  const { look } = (await kept(page))[house];
+  // Twice there is no answer in the time that whoever saves waits for one.
+  await page.evaluate(async (castle) => {
+    const { model } = await import('./src/studio/stage.js'),
+      { keeper } = await import('./src/studio/persist.js'),
+      { flush } = keeper;
+    let late = 2;
+    keeper.flush = () => (late-- > 0 ? Promise.resolve(false) : flush.call(keeper));
+    model.add({ part: 'b24', x: 0, y: 0, z: 8, r: 0, color: '#ef6454' });
+    await keeper.openProject(castle);
+  }, castle);
+  await until(async () => (await kept(page))[house].look, 'the picture of House').not.toBe(look);
+});
+
 test('files that never answer hold up no save, not even one that is refused', async ({ studio, page }) => {
   const { castle, house } = await twoBuilds(studio, page);
   await stored(studio, 1);
@@ -1141,16 +1231,19 @@ test('files that never answer hold up no save, not even one that is refused', as
   });
   await placeBrick(studio, 0, 8);
   await studio.until((d) => d.library.failures === 1, 'the save to be refused');
-  // How long the library's turn takes that is refused, by when another one gets it.
-  const waited = await page.evaluate(async () => {
+  // The next turn of the library comes and is refused though no timer runs out any more, so nothing waits with patience
+  // either.
+  const saved = await page.evaluate(async () => {
     const { keeper } = await import('./src/studio/persist.js'),
-      from = performance.now();
+      { setTimeout } = window;
+    window.setTimeout = (work, wait, ...rest) => (wait >= 500 ? 0 : setTimeout(work, wait, ...rest));
     keeper.autosave();
-    await keeper.flush();
+    const saved = await keeper.flush();
+    window.setTimeout = setTimeout;
     window.e2eRefuse = false;
-    return performance.now() - from;
+    return saved;
   });
-  expect(waited).toBeLessThan(900);
+  expect(saved).toBe(false);
   await placeBrick(studio, -8, 8);
   await inLibrary(page, house, 4);
   await openShelf(studio);

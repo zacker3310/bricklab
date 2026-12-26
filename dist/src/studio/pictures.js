@@ -77,6 +77,15 @@ export function pictureBefore(id) {
   const step = (id === 'undo' ? model.past : model.future).at(-1);
   if (step && step.state.build !== model.build) pictureNow();
 }
+// Whether the library has every build. One that has not answered yet may only be slow, and then it is asked again: a build
+// that was left gets no second chance of a picture until somebody opens it.
+async function saved() {
+  for (let tries = 0; tries < 20; tries++) {
+    if (await keeper.flush()) return true;
+    if (keeper.state !== 'ready' || keeper.failures) break;
+  }
+  return false;
+}
 // The library goes first: a picture is written only once every build is saved, and none is where that fails.
 function take(id) {
   const look = lookOf(model);
@@ -90,7 +99,7 @@ function take(id) {
   pictures
     .put(id, look, async () => {
       const jpeg = await jpegOf(await shot);
-      return (await keeper.flush()) && jpeg;
+      return (await saved()) && jpeg;
     })
     .then((stored) => {
       if (stored) {
