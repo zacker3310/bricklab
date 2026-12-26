@@ -75,6 +75,9 @@ export const CATALOG = {
     ['n12o', 'Side studs 1 × 2, 2 sides', 2, 1],
     ['n14o', 'Side studs 1 × 4, 2 sides', 4, 1],
     ['n22a', 'Side studs 2 × 2, 4 sides', 2, 2],
+    ['ku12', 'Bracket 1 × 2, up', 2, 2],
+    // What cannot stand on the plate: what it goes on, where it is pointed at there, and how far from there it ends.
+    ['kd12', 'Bracket 1 × 2, down', 2, 2, { on: ['Bricks', 'b14'], aim: [1, 3, 0.5], at: [0, 1, -1] }],
   ],
   Holes: [
     ['h11o', 'Holes 1 × 1, 2 sides', 1, 1],
@@ -108,6 +111,11 @@ export const CATALOG = {
     ['pn12', 'Panel 1 × 2 × 1', 2, 1],
     ['pn14', 'Panel 1 × 4 × 1', 4, 1],
     ['pn122', 'Panel 1 × 2 × 2', 2, 1],
+    ['wf22', 'Window frame 1 × 2 × 2', 2, 1],
+    ['wf43', 'Window frame 1 × 4 × 3', 4, 1],
+    ['wp43', 'Window pane 1 × 4 × 3', 4, 1, { on: ['Walls', 'wf43'], aim: [2, 4.5, 0.5], at: [0, 1, 0] }],
+    ['df46', 'Door frame 1 × 4 × 6', 4, 1],
+    ['dl46', 'Door leaf 1 × 4 × 6', 4, 1, { on: ['Walls', 'df46'], aim: [2, 9, 0.5], at: [0, 1, 0] }],
   ],
 };
 

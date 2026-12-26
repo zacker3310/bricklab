@@ -329,7 +329,7 @@ test('a build with an offset is written as version 5, says its plate, and comes 
     out = m.serialize();
   assert.deepEqual([out.version, out.plate], [5, 32]);
   assert.deepEqual(out.bricks[1], CAP);
-  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7]);
   const back = new Model();
   back.replace(JSON.parse(JSON.stringify(out)));
   assert.equal(JSON.stringify(back.serialize()), JSON.stringify(out));
@@ -342,8 +342,8 @@ test('the version follows the pieces: 5 only while one of them is off, whatever 
   assert.equal(lib.versionFor([at('b11', 0, 0, 0, Z)]), 5);
   assert.equal(lib.versionFor([at('cb22', 0, 0, 0)], true, 0), 4);
   assert.equal(lib.versionFor([at('cb22', 0, 0, 0, X)], true, 0), 5);
-  assert.equal(isNewer({ version: 6, bricks: [] }), false);
-  assert.equal(isNewer({ version: 7, bricks: [] }), true);
+  assert.equal(isNewer({ version: 7, bricks: [] }), false);
+  assert.equal(isNewer({ version: 8, bricks: [] }), true);
 });
 test('version 5 takes 10 and 0 for an offset and nothing else; versions 3 and 4 take none', () => {
   for (const key of ['dx', 'dz']) {

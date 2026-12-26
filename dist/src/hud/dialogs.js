@@ -5,7 +5,7 @@ import { groundName, part } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
-import { evenLines } from './primitives.js';
+import { evenLines, pictureScale } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
 import { plateDialog, plateHeight } from './plate.js';
@@ -143,18 +143,19 @@ export function modal(type) {
       ['Quick views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
       ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
       ['Measure and search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
+      ['Brackets', 'Building sideways on them is not in the studio yet'],
       ['Keep your work', 'Autosave is local to this browser and device'],
     ];
     const twoCols = h < 620,
-      perCol = twoCols ? 6 : rows.length,
+      perCol = twoCols ? Math.ceil(rows.length / 2) : rows.length,
       colW = (mw - 48) / (twoCols ? 2 : 1),
-      rowH = twoCols ? Math.min(46, (mh - 84) / 6) : Math.min(42, (mh - 96) / rows.length);
+      rowH = twoCols ? Math.min(46, (mh - 84) / perCol) : Math.min(42, (mh - 96) / rows.length);
     rows.forEach(([a, b], i) => {
       const col = Math.floor(i / perCol),
         yy = y + (twoCols ? 76 : 88) + (i % perCol) * rowH,
         xx = x + 24 + col * colW;
       this.text(a, xx, yy, 13, C.yellow, 600);
-      this.text(b, xx, yy + 18, this.fit(b, colW - 12, this.w < 500 ? 11 : 12, 400), C.muted);
+      this.text(b, xx, yy + Math.min(18, rowH / 2), this.fit(b, colW - 12, this.w < 500 ? 11 : 12, 400), C.muted);
     });
   }
   if (type === 'check') {
@@ -228,7 +229,7 @@ export function modal(type) {
       const yy = y + 92 + i * 46,
         def = part(r.part);
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
-      this.piece(def, x + 48, yy + 11, Math.min(6, 14 / (def.w + def.d)), r.hex);
+      this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex);
       this.text(r.name, x + 78, yy + 20, this.fit(r.name, mw - 260, 14, 600), C.text, 600);
       // A finish goes under the colour, because beside it there is no room for one.
       (r.finish ? r.colour.split(', ') : [r.colour]).forEach((line, k, { length }) =>

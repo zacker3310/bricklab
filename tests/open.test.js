@@ -1471,7 +1471,7 @@ test('only a build that was left is frozen: a step inside a build costs no time 
 });
 
 test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
-  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7]);
   const { version, ...none } = SMALL,
     values = [...Array(10).keys(), -1, 1.5, '1', '2', null, NaN, Infinity, true, [1], undefined];
   assert.equal(version, 1);

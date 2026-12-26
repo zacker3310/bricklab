@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.webgpu.js';
 import { geometry } from '../dist/src/mould.js';
 import { drawn } from './support/drawn.js';
+import { high, pictureScale } from '../dist/src/hud/primitives.js';
 import { PARTS, GROUPS, COLORS, fullName } from '../dist/src/model.js';
 
 const REAL = { PARTS: [...PARTS], GROUPS: [...GROUPS], COLORS: [...COLORS] };
@@ -377,4 +378,18 @@ test('under Recent and Starred every tile says which kind of piece it is, and no
   assert.equal(said.get('part:b24'), 'Brick 2 × 4');
   assert.equal(said.get('part:rp22'), 'Round 2 × 2 plate');
   assert.equal(said.get('part:n12o'), 'Studs 1 × 2 2 sides');
+});
+
+test('a small picture of a door is no higher than that of the parts there were, and theirs are as they were', () => {
+  for (const [most, wide] of [
+    [9, 22],
+    [10, 26],
+    [9, 24],
+    [6, 14],
+  ]) {
+    const older = PARTS.filter((p) => !(p.since >= 7)),
+      tallest = Math.max(...older.map((p) => high(p) * pictureScale(p, most, wide)));
+    for (const p of older) assert.equal(pictureScale(p, most, wide), Math.min(most, wide / (p.w + p.d)), p.id);
+    for (const p of PARTS) assert.ok(high(p) * pictureScale(p, most, wide) < tallest + 0.5, p.id);
+  }
 });

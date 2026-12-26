@@ -1,15 +1,13 @@
-// The engine on parts that are no boxes: the pieces with openings, hollows and rails that a later version ships, and a few
+// The engine on parts that are no boxes: the pieces with openings, hollows and rails, and a few
 // rows made up for one situation, in the studio's own model, graph, solver, steps and checks (support/with-rows.js).
 // What two shapes do to each other is held in predicates.test.js; here it is that the engine asks them, and what follows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROWS } from './rows-pending.js';
 import { dice } from './support/slow-shape.js';
 import { withRows } from './support/with-rows.js';
 
 const row = (id, w, d, h, more) => ({ id, name: id, group: 'Bricks', w, d, h, ...more }),
   studio = await withRows([
-    ...ROWS,
     // Two cells wide with a socket under the first and none under the second.
     row('half', 2, 1, 1, { bot: [1, 0] }),
     // As high as the opening of the window, and smooth.
@@ -246,7 +244,7 @@ test('random builds of every part: the studs and sockets that meet are the edges
   const rng = dice(2700),
     jumper = [at('j22', 0, 0, 0, 0, 'jumper'), at('b22', 0, 1, 0, 0, 'on it')],
     count = { stud: 0, tube: 0, pin: 0, side: 0, rest: 0 };
-  for (let build = 0; build < 150; build++) {
+  for (let build = 0; build < 450; build++) {
     const bricks = settle(scatter(rng, 24, build % 5 ? [] : jumper)).bricks,
       g = connect.graph(bricks),
       world = bricks.map((b) => connect.worldConnectors(b));

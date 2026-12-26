@@ -490,6 +490,59 @@ function spiral() {
   return file;
 }
 
+// --- Version 7: windows, doors and brackets ---
+
+// A corner of a house: a window in each wall with its pane, one of them half a stud on over jumpers, and an empty frame.
+function windows() {
+  const m = workshop('Behind glass');
+  put(m, 'wall-01', 'b14', -4, 0, -2, 0, colour.stone);
+  put(m, 'wall-02', 'b14', 0, 0, -2, 1, colour.stone);
+  put(m, 'frame-01', 'wf43', -4, 3, -2, 0, colour.snow);
+  put(m, 'pane-01', 'wp43', -4, 4, -2, 0, colour.azure);
+  put(m, 'frame-02', 'wf43', 0, 3, -2, 1, colour.snow);
+  put(m, 'pane-02', 'wp43', 0, 4, -2, 3, colour.azure);
+  put(m, 'lintel-01', 'b14', -4, 12, -2, 0, colour.coral);
+  put(m, 'lintel-02', 'b14', 0, 12, -2, 1, colour.coral);
+  put(m, 'frame-03', 'wf43', 3, 0, -2, 1, colour.leaf);
+  put(m, 'step-01', 'j12', -4, 0, 3, 0, colour.ink);
+  put(m, 'step-02', 'j12', -1, 0, 3, 0, colour.ink);
+  put(m, 'frame-04', 'wf43', -3, 1, 3, 0, colour.sunflower, { dx: 10 });
+  put(m, 'pane-03', 'wp43', -3, 2, 3, 0, colour.cream, { dx: 10 });
+  return saved(m);
+}
+
+// A door with its leaf between two walls with small windows, a second door across them, and a window that stands by itself.
+function doors() {
+  const m = workshop('Way in');
+  put(m, 'frame-01', 'df46', -4, 0, -1, 0, colour.snow);
+  put(m, 'leaf-01', 'dl46', -4, 1, -1, 0, colour.coral);
+  put(m, 'wall-01', 'b12', 0, 0, -1, 0, colour.stone);
+  put(m, 'wall-02', 'b12', 0, 3, -1, 0, colour.stone);
+  put(m, 'window-01', 'wf22', 0, 6, -1, 0, colour.azure);
+  put(m, 'wall-03', 'b12', 0, 12, -1, 0, colour.stone);
+  put(m, 'wall-04', 'b12', 0, 15, -1, 0, colour.stone);
+  put(m, 'roof-01', 'b16', -4, 18, -1, 0, colour.sunflower);
+  put(m, 'frame-02', 'df46', 4, 0, -2, 1, colour.leaf);
+  put(m, 'leaf-02', 'dl46', 4, 1, -2, 1, colour.cocoa);
+  put(m, 'window-02', 'wf22', -3, 0, 3, 3, colour.lilac);
+  return saved(m);
+}
+
+// The two brackets where they are of use: one up at each end of a wall, and one down over the edge of a plate each way.
+function brackets() {
+  const m = workshop('At the edge');
+  put(m, 'wall-01', 'b24', -2, 0, -1, 0, colour.stone);
+  put(m, 'up-01', 'ku12', -2, 3, -1, 0, colour.azure);
+  put(m, 'up-02', 'ku12', 0, 3, -1, 2, colour.coral);
+  put(m, 'cap-01', 'b12', -2, 4, 0, 0, colour.sunflower);
+  put(m, 'up-03', 'ku12', 4, 0, -1, 1, colour.leaf);
+  put(m, 'wall-02', 'b24', -2, 0, 4, 0, colour.ink);
+  put(m, 'down-01', 'kd12', -2, 1, 3, 0, colour.lilac);
+  put(m, 'down-02', 'kd12', 0, 1, 5, 2, colour.cream);
+  put(m, 'cap-02', 'p24', -2, 4, 4, 0, colour.rose);
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -517,6 +570,9 @@ const files = {
   'halves-table-v5.bricklab': opens(aside()),
   'turret-v6.bricklab': opens(turret()),
   'linked-halves-v6.bricklab': opens(roundTable()),
+  'windows-v7.bricklab': opens(windows()),
+  'doors-v7.bricklab': opens(doors()),
+  'brackets-v7.bricklab': opens(brackets()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },

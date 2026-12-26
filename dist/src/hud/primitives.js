@@ -26,6 +26,12 @@ export function text(str, x, y, size = 14, color = C.text, weight = 400, align =
 export function icon(type, x, y, color = C.text) {
   this.items.push({ kind: 'icon', type, x, y, color });
 }
+// How high a piece comes out on screen at a scale of 1, seen from above and in front as studio-ui.js turns it: its height
+// with its studs, and its two sides.
+export const high = (p) => 1.55 * (0.79 * (p.h * 0.4 + 0.12) + 0.434 * (p.w + p.d));
+// The scale of a small picture that is `most` at the largest and `wide` across. A door is far higher than it is wide, so
+// it is made smaller, down to the height that the tallest of the other parts comes out at.
+export const pictureScale = (p, most, wide) => Math.min(most, wide / (p.w + p.d), (1.71 * wide) / high(p));
 export function piece(p, x, y, scale, color) {
   this.items.push({ kind: 'piece', part: p.id, x, y, scale, color });
 }
