@@ -194,13 +194,13 @@ async function settingsRead(studio) {
   const said = after(await textShown(studio), 'Workshop settings');
   const switches = [];
   let from = 0;
-  for (let i = 0; i < said.length && switches.length < 2; i++) {
+  for (let i = 0; i < said.length && switches.length < 3; i++) {
     if (said[i] !== 'On' && said[i] !== 'Off') continue;
     switches.push([said[from], said.slice(from + 1, i).join(' '), said[i]]);
     from = i + 1;
   }
   // A message that is showing is printed after the dialog, so the note is what the rest starts with.
-  return { gravity: switches[0], sound: switches[1], rest: said.slice(from).join(' ') };
+  return { gravity: switches[0], sound: switches[1], half: switches[2], rest: said.slice(from).join(' ') };
 }
 
 async function settingsSaid(studio) {
@@ -212,6 +212,7 @@ const GRAVITY_OFF = ['Gravity', 'Pieces stay wherever you put them, even in mid-
 const GRAVITY_ON = ['Gravity', 'Pieces need something to hold them up, and unsupported pieces fall.', 'On'];
 const SOUND_ON = ['Brick sounds', 'A soft click when you place, paint or remove a piece.', 'On'];
 const SOUND_OFF = [...SOUND_ON.slice(0, 2), 'Off'];
+const HALF_OFF = ['Half steps', 'Moves go by whole studs. Pieces still snap to jumper plates.', 'Off'];
 // The note under the switches. It ends with the renderer in use, which the driver sets to WebGL 2.
 const SETTINGS_NOTE =
   'Turning gravity on drops floating pieces into place. Undo brings them back. Settings are saved in this browser. ' +
@@ -432,6 +433,7 @@ test('Enter on Workshop settings opens them', async ({ studio }) => {
   const said = await settingsRead(studio);
   expect(said.gravity).toEqual(GRAVITY_OFF);
   expect(said.sound).toEqual(SOUND_ON);
+  expect(said.half).toEqual(HALF_OFF);
   // Under the switches it says what gravity will do, where the settings are kept and which renderer is drawing.
   expect(said.rest.slice(0, SETTINGS_NOTE.length)).toBe(SETTINGS_NOTE);
 });

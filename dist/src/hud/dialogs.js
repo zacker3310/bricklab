@@ -32,7 +32,7 @@ export function settingsLayout(mw) {
       s.half,
       s.half
         ? 'Pieces you move or place go by half a stud.'
-        : 'Pieces go by whole studs. Only a jumper puts them half a stud off.',
+        : 'Moves go by whole studs. Pieces still snap to jumper plates.',
     ],
   ];
   const note = this.lines(
