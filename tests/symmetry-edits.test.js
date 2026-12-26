@@ -9,6 +9,7 @@ import {
   across,
   bothSides,
   joined,
+  landing,
   leading,
   leftAlone,
   planeOf,
@@ -138,6 +139,18 @@ test('the wheel dims what its image could not do', () => {
     [true, true, true, true, true],
   );
   assert.equal(held.copy, undefined);
+});
+
+test('the wheel looks again after an edit, and the ghosts are of the pieces that would be there', () => {
+  const m = open([at('l', 'b22', -6, 0, 0), at('r', 'b22', 4, 0, 0)]);
+  assert.equal(blockedSlots(m, m.piece('l'), X0).raise, undefined);
+  assert.equal(m.batch({ add: [at(undefined, 'b22', 4, 3, 0)] }), null);
+  assert.equal(blockedSlots(m, m.piece('l'), X0).raise, 'Space is occupied');
+  // One that has no image is moved alone, so no image of it is drawn.
+  const one = open([at('one', 'b11', 6, 0, 0)]),
+    xsOf = (ghosts) => [ghosts].flat().map((b) => b.x);
+  assert.deepEqual(xsOf(landing(one, { ...one.piece('one'), x: 7 }, 'one', X0).ghosts), [7]);
+  assert.deepEqual(xsOf(landing(one, at(undefined, 'b11', 7, 0, 3), null, X0).ghosts), [7, -8]);
 });
 
 test('a piece that ends up alone is named, with the reason, and one that has its image is not', () => {

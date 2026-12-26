@@ -253,6 +253,145 @@ test('a drop that brings warnings is offered and says for how many pieces', () =
   assert.equal(mend(clean, 'floating').brings, 0);
 });
 
+// Small builds, each about one thing that a repair has to look at.
+test('a repair looks at locks, copies, grip, half studs, uneven ground, the middle of a piece and new warnings', () => {
+  const L = { locked: true },
+    down = (id) => ({ id, patch: { y: 0 } }),
+    swap = (id, part) => ({ id, patch: { part } }),
+    cases = [
+      [
+        'what a locked piece holds stays with it',
+        'floating',
+        [at('held', 'b22', 0, 9, 0, L), at('under', 'b22', 0, 6, 0)],
+        null,
+      ],
+      [
+        'a locked piece is no floor that falls',
+        'floating',
+        [at('held', 't14', 1, 1, 1, L), at('free', 'p24', 2, 5, 0)],
+        ['Drop 2 pieces', { update: [down('free')] }],
+      ],
+      [
+        'of a tile that is locked and one that is not, one is swapped',
+        'loose',
+        [at('shut', 't11', 3, 0, 0, L), at('tile', 't14', 2, 0, 1), at('on', 'p22', 3, 1, 0)],
+        ['Swap 1 tile for a plate', { update: [swap('tile', 'p14')] }],
+      ],
+      [
+        'a tile stays where a plate would run into a piece beside it',
+        'loose',
+        [
+          at('a', 't24', 0, 0, 2),
+          at('b', 't12', 0, 0, 0, { r: 1 }),
+          at('half', 'b18', 3, 1, 2, { dx: 10, ...L }),
+          at('on', 't24', 0, 1, 1, { r: 1 }),
+        ],
+        ['Swap 1 tile for a plate', { update: [swap('b', 'p12')] }],
+      ],
+      [
+        'a swap that makes something else weak is none',
+        'loose',
+        [at('shut', 't14', 1, 1, 1, L), at('plate', 'p44', 2, 2, 1), at('tile', 't11', 1, 0, 1)],
+        null,
+      ],
+      [
+        'one unit is mended without another that would bring a warning',
+        'loose',
+        [
+          at('low', 't22', 6, 0, 2),
+          at('mid', 't22', 6, 1, 2),
+          at('held', 'p24', 7, 2, 1, L),
+          at('top', 't14', 6, 3, 1),
+        ],
+        ['Swap 1 tile for a plate', { update: [swap('low', 'p22')] }],
+      ],
+      [
+        'a tile whose plate would hold nothing stays',
+        'loose',
+        [
+          at('by', 't12', 3, 2, 2, { r: 1 }),
+          at('mid', 't14', 1, 1, 1, { r: 1 }),
+          at('arch', 'a16', 1, 2, 2, L),
+          at('top', 't11', 1, 3, 0, L),
+          at('far', 't14', 2, 0, 1),
+          at('low', 't12', 1, 0, 2, { r: 1 }),
+        ],
+        ['Swap 2 tiles for plates', { update: [swap('low', 'p12'), swap('mid', 'p14')] }],
+      ],
+      [
+        'a swap after which a piece that nobody named is held weakly is none',
+        'loose',
+        [
+          at('a', 'p13', 2, 3, 1, { r: 1 }),
+          at('b', 'n11a', 0, 2, 2, { r: 1, ...L }),
+          at('wide', 'wc44', 2, 2, 0),
+          at('tile', 't24', 4, 0, 1),
+          at('c', 'p24', 4, 1, 2, { r: 1 }),
+          at('d', 'p12', 4, 1, 0, { r: 1, ...L }),
+        ],
+        null,
+      ],
+      [
+        'a support stands half a stud off with its piece',
+        'cantilever',
+        [at('long', 'b18', 2, 1, 1, { dx: 10 }), at('foot', 'j22', 1, 0, 1)],
+        ['Add 1 piece under 1 long overhang', { add: [{ part: 'p12', y: 0, x: 8, z: 1, r: 0, color: C[0], dx: 10 }] }],
+      ],
+      [
+        'no support where a tile makes the ground uneven',
+        'cantilever',
+        [
+          at('long', 'b16', 0, 3, 2),
+          at('tile', 't11', 4, 1, 2, L),
+          at('foot', 'b24', 0, 0, 2, { r: 1 }),
+          at('by', 't11', 0, 0, 0),
+        ],
+        null,
+      ],
+      [
+        'a support stands under the middle of a wide end',
+        'cantilever',
+        [at('wide', 'p66', 3, 1, 2), at('cone', 'c11', 1, 2, 0), at('foot', 't12', 3, 0, 2, { r: 1 })],
+        [
+          'Add 2 pieces under 1 long overhang',
+          {
+            add: [
+              { part: 'p12', y: 0, x: 8, z: 4, r: 1, color: C[0] },
+              { part: 'p12', y: 0, x: 5, z: 7, r: 0, color: C[0] },
+            ],
+          },
+        ],
+      ],
+    ];
+  for (const [what, code, bricks, wanted] of cases) {
+    const m = open(bricks, { plate: 0 }),
+      fix = repair(m, found(m, code));
+    assert.deepEqual(fix && [fix.label, fix.ops], wanted, what);
+  }
+  // A copy is not told where to go: it follows.
+  const m = open([at('a', 'rp22', 3, 2, 2)], { plate: 0 });
+  assert.equal(m.batch({ features: [m.draftPattern({ sources: ['a'], count: 2, x: 3, y: 0, z: 1 }).feature] }), null);
+  assert.deepEqual(repair(m, found(m, 'floating')).ops, { update: [down('a')] });
+});
+
+test('of two broken patterns with one name, the one the finding is about is dissolved', () => {
+  const row = (id, source) => ({ id, name: 'Row', sources: [source], count: '2', x: 'pitch', y: '0', z: '0' }),
+    m = open(
+      [
+        at('a', 'b22', 0, 0, 0),
+        at('one/1/0', 'b22', 4, 0, 0, { feature: 'one' }),
+        at('b', 'b22', 0, 0, 8),
+        at('two/1/0', 'b22', 4, 0, 8, { feature: 'two' }),
+      ],
+      { features: [row('one', 'a'), row('two', 'b')] },
+    ),
+    list = diagnose(m.bricks, m).filter((f) => f.code === 'pattern');
+  assert.deepEqual(
+    list.map((f) => repair(m, f).ops.patterns.map((p) => p.id)),
+    [['one'], ['two']],
+  );
+});
+
 test('a finding that no longer holds has no repair', () => {
   const m = open([at('a', 'b24', 0, 9, 0), at('b', 'b24', 8, 0, 0)]),
     was = found(m, 'floating');
