@@ -5,7 +5,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, UNIT } from './model.js';
 import { boxOf } from './cad.js';
 import { mould } from './mould.js';
-import { batchOf, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
+import { batchOf, cutIn, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
 import { slice } from './slice.js';
@@ -172,7 +172,7 @@ export class Workshop {
     this.scene.add(grid);
     this.grid = grid;
     this.geometries = new Map();
-    // The shapes of the batches whose pieces are cut by the section plane, by the name of the batch.
+    // The shapes of the batches whose pieces are cut by the section plane, by the name cutIn() has for them.
     this.cuts = new Map();
     // One mesh for each part draws every solid piece of that part, and one for each part and finish, made when the first
     // such piece comes, the others. Everything about them goes by the name of the batch: see batchOf(). The table says
@@ -541,21 +541,24 @@ export class Workshop {
     this.scene.add(mesh);
     return mesh;
   }
-  // The shape of a batch's pieces: the part's, or what a section plane leaves of it.
+  // The shape of a batch's pieces: the part's, or what a section plane leaves of it, which is the same in every finish.
   shapeOf(name) {
     const whole = this.geometries.get(partIn(name)),
       plane = planeIn(name);
     if (!plane) return whole;
-    if (!this.cuts.has(name)) this.cuts.set(name, slice(T, whole, plane.normal, plane.constant));
-    return this.cuts.get(name);
+    const key = cutIn(name);
+    if (!this.cuts.has(key)) this.cuts.set(key, slice(T, whole, plane.normal, plane.constant));
+    return this.cuts.get(key);
   }
   // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
   dropCut(name) {
     for (const mesh of [this.batches.get(name), this.standIns.get(name)]) if (mesh) this.letGo(mesh);
     for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
     this.table.forget(name);
-    this.cuts.get(name).dispose();
-    this.cuts.delete(name);
+    const key = cutIn(name);
+    if ([...this.batches.keys()].some((other) => cutIn(other) === key)) return;
+    this.cuts.get(key).dispose();
+    this.cuts.delete(key);
   }
   // Takes a mesh away for good. WebGL keeps what it noted of a mesh's buffers for ever, and with it the buffers' memory,
   // so that is deleted here: a note for each way the renderer draws the mesh.

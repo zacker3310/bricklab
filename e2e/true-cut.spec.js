@@ -209,6 +209,52 @@ test('WebGL notes no more after many moves of the plane, or of hiding and showin
   expect(await notes()).toBe(clear);
 });
 
+test('pieces that differ only in finish share one cut shape, which stays until the last of them is gone', async ({
+  studio,
+  page,
+}) => {
+  const bricks = [undefined, 'transparent', 'metallic'].map((finish, i) => ({
+    ...piece(`p${i}`, 'b18', 0, 0, 3 * i, coral),
+    ...(finish && { finish }),
+  }));
+  await studio.open({ project: build('Finishes', bricks, { version: 7 }) });
+  const shapes = () =>
+    page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        cut = [...world.batches.values()].filter((mesh) => mesh.count);
+      return {
+        drawn: cut.length,
+        shapes: new Set(cut.map((mesh) => mesh.geometry)).size,
+        kept: world.cuts.size,
+        freed: window.e2eFreed ?? 0,
+      };
+    });
+  await open(studio);
+  await studio.click('section:done');
+  await studio.settled();
+  expect(await shapes()).toEqual({ drawn: 3, shapes: 1, kept: 1, freed: 0 });
+  await page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    for (const shape of world.cuts.values())
+      shape.addEventListener('dispose', () => (window.e2eFreed = (window.e2eFreed ?? 0) + 1));
+  });
+  await studio.press('w');
+  // The nearest is taken first, so that no other is in front of it.
+  for (const [i, left] of [
+    [2, 2],
+    [1, 1],
+  ]) {
+    await studio.clickWorld(2, 1.5, 3 * i + 1);
+    expect((await studio.diag()).sel).toEqual([`p${i}`]);
+    await studio.press('Delete');
+    await studio.settled();
+    expect(await shapes()).toEqual({ drawn: left, shapes: 1, kept: 1, freed: 0 });
+  }
+  await command(studio, 'unhide', 'Show all pieces');
+  await studio.settled();
+  expect(await shapes()).toMatchObject({ kept: 0, freed: 1 });
+});
+
 test('the shadow of a cut piece goes with it when it is deleted', async ({ studio }) => {
   // The only one of its shape, so its mesh goes along.
   await studio.open({

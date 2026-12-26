@@ -29,6 +29,11 @@ export const planeIn = (batch) => {
   const [k, way, constant] = cut.split(':').map(Number);
   return { normal: [0, 1, 2].map((i) => (i === k ? way : 0)), constant };
 };
+// The name of that shape, which the batches of every finish share, or null.
+export const cutIn = (batch) => {
+  const [part, , cut] = batch.split('|');
+  return cut ? `${part}|${cut}` : null;
+};
 // Settles which piece is hit when a ray meets two of different batches at the same point.
 export const rankOf = (batch) =>
   ORDER.indexOf(partIn(batch)) * KINDS.length + KINDS.indexOf(finishIn(batch) ?? 'solid');
