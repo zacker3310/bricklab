@@ -1282,3 +1282,21 @@ test('an edit that patches and deletes the same half of a hinge deletes it, as i
     assert.equal(m.bricks.length, 2);
   }
 });
+test('two halves that are moved apart in one edit go apart, as they always could', () => {
+  const m = open([POST, ARM]);
+  const update = [...moved([POST], { z: 3 }), ...moved([ARM], { x: 3 })];
+  assert.equal(m.batch({ update }), null);
+  assert.deepEqual([m.piece('post').z, m.piece('arm').x], [3, 4]);
+});
+test('a pair that is moved whole while another piece of the edit is deleted is not taken for a mirrored one', () => {
+  const m = open([at('p2', 'hp11', 0, 0, 9), POST, ARM]);
+  assert.equal(m.batch({ update: moved(m.bricks, { x: 1 }), remove: ['p2'] }), null);
+  assert.ok(m.hingeOf(['arm']));
+  // And one that is mirrored is found out beside a deletion too.
+  const n = open([at('p2', 'hp11', 0, 0, 9), ...GATE]);
+  refused(
+    n,
+    () => n.batch({ update: mirrored(GATE, 'x').concat(moved([n.piece('p2')], { x: 1 })), remove: ['p2'] }),
+    HINGE.mirror,
+  );
+});
