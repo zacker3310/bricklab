@@ -258,6 +258,8 @@ export function judged(
           if (side.has(o) && overlap(a, bounds(o))) return { error: HINGE.falls };
   }
   const after = bricks.map((b) => landed.get(b) ?? b);
+  // Where a part that turns has come down there may be one hinge more than there was.
+  if ([...landed.keys()].some(isHinge) && frameOf(after, assemblies, joints[0]).error) return { error: HINGE.falls };
   return { bricks: after, joints, fallen: fell(bricks, after) };
 }
 // The joints of a file, or null when they cannot be read.

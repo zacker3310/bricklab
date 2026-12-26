@@ -647,9 +647,11 @@ test('a dry run and the edit agree, and what a caller does in a transaction of i
   });
   assert.equal(file(m), before);
 });
-test('no floating point is asked for by the module of the joints either', () => {
-  const text = readFileSync(new URL('../dist/src/joints.js', import.meta.url), 'utf8');
-  assert.ok(!/Math\.(sin|cos|tan|sqrt|hypot|PI|atan2)|radians/.test(text));
+test('no floating point is asked for where an open hinge is judged', () => {
+  for (const name of ['joints', 'hinge', 'check', 'connect']) {
+    const text = readFileSync(new URL(`../dist/src/${name}.js`, import.meta.url), 'utf8');
+    assert.ok(!/Math\.(sin|cos|tan|sqrt|hypot|PI|atan2)|radians/.test(text), name);
+  }
 });
 
 // ---- Shapes that are no box, turned
@@ -823,4 +825,21 @@ test('Check finds a tower that only the closed arm joined to the rest', () => {
   assert.deepEqual(codes(), []);
   assert.equal(turn(m, 1800), null);
   assert.deepEqual(codes(), ['separate']);
+});
+test('a post that would fall to where a turned arm hinges on it as well is not let fall', () => {
+  const side = { assembly: 'leaf' },
+    m = open(
+      [
+        ...[BASE, POST, { ...ARM, ...side }, at('arm2', 'ha14', 3, 6, 0, 2, side)],
+        ...[
+          at('p0', 'b11', 7, 0, 0),
+          at('p1', 'b11', 7, 3, 0),
+          at('mid', 'b11', 7, 6, 0),
+          at('post2', 'hp11', 7, 9, 0, 2),
+        ],
+      ],
+      { ...LEAF, gravity: true, angle: 900 },
+    );
+  refused(m, () => m.batch({ remove: ['mid'] }), HINGE.falls);
+  assert.equal(m.batch({ remove: ['mid', 'post2'] }), null);
 });

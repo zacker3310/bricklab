@@ -161,6 +161,9 @@ function sound(m) {
     index = columns(m.bricks),
     stand = m.bricks.filter((b) => !side.has(b)),
     boxes = new Map(m.bricks.map((b) => [b, boxesAt(bounds(b))]));
+  // Whole numbers are all that is ever asked about.
+  for (const n of [px, pz, angle, ...[...boxes.values()].flat().flatMap(({ stud, ...box }) => Object.values(box))])
+    if (!Number.isInteger(n)) return `${n} is no whole number`;
   for (const t of side)
     for (const o of stand)
       for (const p of boxes.get(t))
