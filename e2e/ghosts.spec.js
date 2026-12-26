@@ -69,12 +69,15 @@ for (const renderer of ['webgl', null])
 
 test('no ghost is in a picture of the build', async ({ studio }) => {
   await studio.open({ project: build('One', [piece('a', 'b24', 0, 0, 0, COLOR.coral)]) });
-  const differing = await studio.page.evaluate(async (list) => {
-    const { world } = await import('./src/studio/stage.js'),
-      { data: plain } = await world.picture();
-    world.preview(list, true);
-    const { data: with3 } = await world.picture();
-    return plain.reduce((n, v, i) => n + (v !== with3[i]), 0);
-  }, [at('b24', 6, 6, COLOR.leaf), at('b24', -8, 6, COLOR.leaf), at('b24', -8, -8, COLOR.sunflower)]);
+  const differing = await studio.page.evaluate(
+    async (list) => {
+      const { world } = await import('./src/studio/stage.js'),
+        { data: plain } = await world.picture();
+      world.preview(list, true);
+      const { data: with3 } = await world.picture();
+      return plain.reduce((n, v, i) => n + (v !== with3[i]), 0);
+    },
+    [at('b24', 6, 6, COLOR.leaf), at('b24', -8, 6, COLOR.leaf), at('b24', -8, -8, COLOR.sunflower)],
+  );
   expect(differing).toBe(0);
 });
