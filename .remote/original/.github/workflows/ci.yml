@@ -1,0 +1,99 @@
+name: CI
+
+# On every pull request. Not again on main: a merge is refused unless the branch holds everything on main, so main gets
+# the tree that was tested here. By hand, with an address, the browser tests drive the studio that is deployed there:
+#   gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: The studio to test, ending in /studio/. Empty tests the branch itself.
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The domain tests. Vercel runs the same command during a deploy, with no dependencies installed.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      # The identity test again in full: every pair of shapes and eight times the seeds. A deploy runs only the sample.
+      - run: node --test tests/identical.test.js
+        env:
+          BRICKLAB_FULL: 1
+
+  # Names that are used but never imported, the format, and the move checker's own tests. These need the dev
+  # dependencies, which is why they are not part of npm test.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+
+  # The studio in a real browser. It runs in the Playwright container so that fonts and the software renderer match the
+  # machine the Linux screenshot baselines were made on. The image tag follows the @playwright/test version in
+  # package.json; tests/tooling.test.js fails if they drift.
+  #
+  # Twenty machines. tools/shards.mjs deals each the tests of one list by the times in e2e/durations.json, so that all
+  # twenty take about as long. Every job makes the whole plan for itself and runs the list with its own number: the
+  # plan is the same in each because it depends on nothing but the checked-out tree. The number of shards is written
+  # four times below and the matrix counts up to it; tools/shards.test.mjs fails if they disagree.
+  browser-shard:
+    name: browser (${{ matrix.shard }}/20)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --user 1001 --ipc=host
+    env:
+      BASE_URL: ${{ inputs.address }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: node tools/shards.mjs plan 20
+      - id: tests
+        run: npm run test:e2e -- --test-list e2e/.shards/${{ matrix.shard }}-of-20.txt
+      # Given a list that names a test it cannot find, Playwright runs the rest and exits 0. This fails the job unless
+      # the report holds exactly the tests of the list, each once. It runs when the tests were green, which is when its
+      # answer is needed: after a red test step the job has failed already and this step is skipped.
+      - run: node tools/shards.mjs check ${{ matrix.shard }} 20
+      - uses: actions/upload-artifact@v7
+        # When an earlier step stopped the job there is no report, and a second error would bury the reason.
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: browser-results-${{ matrix.shard }}
+          path: |
+            e2e/.report
+            e2e/.results
+          # Both are dot-directories, which this step leaves out unless told otherwise. A run always writes the
+          # report, so finding nothing means the step is broken, and that has to be loud.
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  # One check to gate merges on, however many shards there are.
+  browser:
+    needs: browser-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.browser-shard.result }}" = "success"
