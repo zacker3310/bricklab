@@ -201,10 +201,10 @@ function togglePivot() {
   if (state.sticky?.id === 'pivot') stopSticky();
   else if (state.pivot) {
     setPivot(null);
-    toast('Pivot cleared. Pieces turn in place again.');
+    toast('Pivot cleared. Pieces rotate in place again.');
   } else if (need()) {
     arm('pivot');
-    say('Tap the point to turn about');
+    say('Tap the point to rotate about');
   }
 }
 async function typePivot() {
@@ -243,7 +243,7 @@ export function pressArmed(x, y, keep) {
   if (state.sticky.id === 'pivot' && hit) {
     state.pivot = pivotAt(hit.point);
     stopSticky();
-    toast('Pieces now turn about this point');
+    toast('Pieces now rotate about this point');
     return;
   }
   if (state.sticky.id === 'regroup' && id) {

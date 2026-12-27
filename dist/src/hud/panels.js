@@ -9,7 +9,7 @@ import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
-import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
+import { clip, solid, room, clearSpot, evenSize, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
 import { LEAST, cardPages, pickedOf, stepNote, stepsBox, stepsStrip } from './steps.js';
 import {
@@ -35,7 +35,7 @@ export function hint() {
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
   if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
-  if (s.sticky?.id === 'pivot') return 'Click the point to turn about  ·  Esc stops';
+  if (s.sticky?.id === 'pivot') return 'Click the point to rotate about  ·  Esc stops';
   if (s.sticky?.id === 'pick') return 'Click a piece to pick it up  ·  Shift goes on  ·  Esc stops';
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
@@ -46,7 +46,7 @@ export function hint() {
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
-    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
+    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to rotate  ·  ${esc}${halves}`;
   }
   if (slot && b) {
     const why = blockedSlots(s.model, b, s.sym)[slot.id];
@@ -87,78 +87,106 @@ export function inspector() {
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
-    rh = 34,
-    grouped = !!groupInHand(s),
-    // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
-    more = this.h >= 680,
-    // And a row of two that takes one height more.
-    links = this.h >= 714;
-  const rows = 5 + (more ? 2 : 0) + (links ? 1 : 0),
-    ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
+    { rows, pitch, field, words, whole } = inspectorRows(this, top),
+    ph = 56 + (field ? 3 * field : 0) + words + rows.length * pitch + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
   const size = `${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
   this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
   let y = top + 56;
-  [
-    ['x', 'X', from.x, 'studs'],
-    ['y', 'Y', from.y, 'plates'],
-    ['z', 'Z', from.z, 'studs'],
-  ].forEach(([a, label, v, unit]) => {
-    const by = s.half && a !== 'y' ? 'half a stud' : 'one';
-    this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
-    this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
-    this.field(
-      'field:' + a,
-      v,
-      x + 30 + rh + 4,
-      y,
-      pw - 30 - 14 - 2 * rh - 8,
-      rh,
-      `${label} position in ${unit}. Click to type.`,
-    );
-    this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
-    y += rh + 4;
-  });
-  const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
-  this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
-  y += 22;
-  const grid = [
+  const rh = field - 4;
+  if (field)
     [
-      ['xf:rotate', 'Turn'],
-      ['xf:mirror:x', 'Flip X'],
-      ['xf:mirror:z', 'Flip Z'],
-    ],
-    [
-      ['xf:dup', 'Copy'],
-      ['xf:mirrorcopy:x', 'Twin X'],
-      ['xf:mirrorcopy:z', 'Twin Z'],
-    ],
-    [
-      ['xf:array', 'Array…'],
-      [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
-      ['xf:delete', 'Delete'],
-    ],
-    [
-      ['xf:all', 'All'],
-      ['xf:invert', 'Invert'],
-      ['xf:connected', 'Linked'],
-    ],
-    [
-      ['xf:samepart', 'Same Part'],
-      ['xf:samecolor', 'Same Colour'],
-      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
-    ],
-    ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
-    ...(more ? [editTools(s), selectionTools(s)] : []),
-  ];
-  for (const row of grid) {
-    const wide = (pw - 24 - (row.length - 1) * 4) / row.length;
-    row.forEach(([id, label, options], i) =>
-      this.button(id, label, x + 12 + i * (wide + 4), y, wide, 30, { small: true, ...options }),
-    );
-    y += 34;
+      ['x', 'X', from.x, 'studs'],
+      ['y', 'Y', from.y, 'plates'],
+      ['z', 'Z', from.z, 'studs'],
+    ].forEach(([a, label, v, unit]) => {
+      const by = s.half && a !== 'y' ? 'half a stud' : 'one';
+      this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
+      this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
+      this.field(
+        'field:' + a,
+        v,
+        x + 30 + rh + 4,
+        y,
+        pw - 30 - 14 - 2 * rh - 8,
+        rh,
+        `${label} position in ${unit}. Click to type.`,
+      );
+      this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
+      y += field;
+    });
+  if (words) {
+    const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
+    this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
+    y += words;
   }
+  if (!whole) rows.at(-1).forEach((button) => (button[2] = { active: !!s.tools, aria: MORE_TOOLS }));
+  for (const row of rows) {
+    const wide = (pw - 24 - (row.length - 1) * 4) / row.length,
+      size = evenSize(
+        this,
+        row.map(([, label]) => label),
+        wide,
+      );
+    row.forEach(([id, label, options], i) =>
+      this.button(id, label, x + 12 + i * (wide + 4), y, wide, pitch - 4, { small: true, size, ...options }),
+    );
+    y += pitch;
+  }
+}
+const MORE_TOOLS = 'More of what can be done with the selection';
+// The rows of buttons that the inspector shows, and how high everything in it is: `field` for each row with a number, or
+// none, `words` for the millimetres and `pitch` for a row of buttons. It ends over the hint. Where not all of them fit it
+// is set closer, and where that is not enough More turns to the rest, which leaves the numbers out.
+function inspectorRows(hud, top) {
+  const { s } = hud,
+    grouped = !!groupInHand(s),
+    all = [
+      [
+        ['xf:rotate', 'Rotate'],
+        ['xf:mirror:x', 'Flip X'],
+        ['xf:mirror:z', 'Flip Z'],
+      ],
+      [
+        ['xf:dup', 'Copy'],
+        ['xf:array', 'Array…'],
+        ['xf:delete', 'Delete'],
+      ],
+      [
+        [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
+        ['xf:all', 'All'],
+        ['xf:invert', 'Invert'],
+      ],
+      [
+        ['xf:mirrorcopy:x', 'Mirror Copy X'],
+        ['xf:mirrorcopy:z', 'Mirror Copy Z'],
+      ],
+      [
+        ['xf:samepart', 'Same Part'],
+        ['xf:samecolor', 'Same Colour'],
+      ],
+      [
+        ['xf:connected', 'Linked'],
+        [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
+      ],
+      ...[linkTools(['Link Around…', 'Link Mirror…']), editTools(s), selectionTools(s)],
+    ],
+    room = hud.h - 147 - top - 56 - 12,
+    fits = ({ field, words, pitch }, n) => 3 * field + words + n * pitch <= room,
+    roomy = { field: 38, words: 22, pitch: 34 },
+    close = { field: 34, words: 0, pitch: 30 },
+    look = [roomy, close].find((one) => fits(one, all.length));
+  if (look) return { ...look, rows: all, whole: true };
+  let n = all.length - 1;
+  while (!fits(close, n + 1)) n--;
+  const rows = s.tools ? all.slice(n) : all.slice(0, n);
+  return {
+    ...close,
+    ...(s.tools && { field: 0 }),
+    rows: [...rows, [['edit:more', s.tools ? 'Back' : 'More']]],
+    whole: false,
+  };
 }
 // The way back to pieces that were hidden: there as long as a piece of this build is.
 export function showAll(hud, x, y, w, h) {
@@ -186,7 +214,7 @@ export function transformBar() {
     ],
     acts = [
       ['xf:dup', 'Copy'],
-      ['xf:mirrorcopy:x', 'Twin'],
+      ['xf:mirrorcopy:x', 'Mirror'],
       ['xf:array', 'Array'],
       ['xf:all', 'All'],
       ['xf:delete', 'Delete'],
@@ -209,9 +237,15 @@ export function transformBar() {
       aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
     });
   });
+  const size = evenSize(
+    this,
+    acts.map(([, label]) => label),
+    under.bw,
+  );
   acts.forEach(([id, label, options], i) =>
     this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,
+      size,
       active: id === 'xf:clear',
       ...options,
     }),

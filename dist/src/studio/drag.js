@@ -106,7 +106,7 @@ export function moveDrag(e) {
         list = list.map((b, j) => ({ ...b, ...step[j].patch }));
       }
       patches = list.map((b, i) => ({ id: b.id, patch: turnedTo(d.turning[i], b) }));
-      note = `Turn ${turns * 90}°`;
+      note = `Rotate ${turns * 90}°`;
     }
   } else {
     const up = d.handle === 'y',
@@ -148,7 +148,7 @@ export function endDrag(commit) {
   if (commit && d.patches) {
     const err = make(
       { update: d.patches },
-      d.handle === 'ring' ? `Turn ${plural(d.turning.length)}` : `Move ${plural(d.list.length)}`,
+      d.handle === 'ring' ? `Rotate ${plural(d.turning.length)}` : `Move ${plural(d.list.length)}`,
     );
     if (err) toast(whyNot(d, err));
     else {

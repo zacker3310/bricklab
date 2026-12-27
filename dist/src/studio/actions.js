@@ -2,11 +2,11 @@
 import { titled } from '../model.js';
 import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
-import { openPalette } from '../commands.js';
+import { openPalette, typing } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
 import { saveSettings, dropCoach, keptText } from './persist.js';
 import { runCheck } from './changes.js';
-import { toast } from './feedback.js';
+import { count, hush, toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
 import { chosenBefore } from './chosen.js';
 import { dropPress } from './press.js';
@@ -74,7 +74,9 @@ const stand = () => JSON.stringify(world.view(), (_, v) => (typeof v === 'number
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
-  const { modal } = state;
+  const { modal } = state,
+    said = count(),
+    form = typing();
   if (state.fix && !BESIDE_FIX.test(id)) {
     // These two only open over the build, so it goes back to how it was seen.
     if (id === 'palette' || id === 'help') cancelFix();
@@ -323,6 +325,8 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'report:copy') copyReport();
   // A press that began on the build is not for what a dialog has come in front of.
   if (state.modal && !modal) dropPress();
+  // Nor is what was said before.
+  if ((state.modal && !modal) || (typing() && !form)) hush(said);
   hud.dirty = true;
   world.dirty = true;
 }

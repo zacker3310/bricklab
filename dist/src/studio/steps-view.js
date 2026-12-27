@@ -1,4 +1,5 @@
 // Instruction playback: stepping through the build order. Printing it is in print.js.
+import { speak, unsay } from './live.js';
 import { placeOf, resolveSteps, shownAt, unheld } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
@@ -96,10 +97,11 @@ export function followNote() {
   st.spot = spot && { ...spot, built: world.boxOnScreen((st.all ??= shownBox(inSight()))) };
   hud.dirty = true;
 }
+// What was said of the step that is showing.
+let told = '';
 // What is drawn on a canvas a screen reader cannot read, so the step and its note are said in words as well.
 function tell() {
-  const region = document.querySelector('#a11y'),
-    st = state.steps;
+  const st = state.steps;
   let words = '';
   if (st) {
     const { ids, sub, attach, name, note } = st.list[st.i];
@@ -112,7 +114,9 @@ function tell() {
       .filter(Boolean)
       .join(' ');
   }
-  if (region.textContent !== words) region.textContent = words;
+  if (words) speak(words);
+  else unsay(told);
+  told = words;
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. The view that is kept for it goes first. A
 // sub-build is built far from where it goes, so it is brought into the middle of the picture. `from` is the view that it

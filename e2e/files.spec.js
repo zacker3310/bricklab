@@ -40,6 +40,7 @@ import {
 
 // Two of the studio's lines.
 const SAVE_FAILED = 'Save failed. Export your work.';
+const FULL = 'Device storage is full. Export your project to keep it.';
 const opened = (pieces) => `Project opened: ${pieces} pieces`;
 
 const WELCOME = 'Make yourself at home. Add your first brick.';
@@ -196,37 +197,41 @@ test.describe('the copy saved on this device', () => {
     });
   }
 
-  test('when device storage is full the studio says the save failed, keeps working and can still export', async ({
-    studio,
-    page,
-  }) => {
-    const lastGoodSave = dataOf('plain-v1.bricklab');
-    await fillDeviceStorage(page, { holding: lastGoodSave });
-    await studio.open();
-    expect((await studio.diag()).project).toEqual(lastGoodSave);
+  for (const library of [true, false])
+    test(`when device storage is full ${library ? 'the library keeps the build and nobody is told to rescue it' : 'and there is no library the studio says so'}, it keeps working and can still export`, async ({
+      studio,
+      page,
+    }) => {
+      if (!library) await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+      const lastGoodSave = dataOf('plain-v1.bricklab');
+      await fillDeviceStorage(page, { holding: lastGoodSave });
+      await studio.open();
+      expect((await studio.diag()).project).toEqual(lastGoodSave);
 
-    await placeBrick(studio, 6, 8);
-    await says(studio, 'Device storage is full. Export your project to keep it.');
-    await says(studio, SAVE_FAILED);
-    expect(await written(studio)).not.toContain('Saved on this device');
-    // The failed save did not damage the copy from the last good one.
-    expect(await studio.saved()).toEqual(lastGoodSave);
+      await placeBrick(studio, 6, 8);
+      await says(studio, SAVE_FAILED);
+      if (library) await says(studio, 'Saved in your library');
+      else await says(studio, FULL);
+      expect(await written(studio)).not.toContain('Saved on this device');
+      // The failed save did not damage the copy from the last good one.
+      expect(await studio.saved()).toEqual(lastGoodSave);
 
-    // Building, undo and redo carry on as before.
-    await placeBrick(studio, 6, 11);
-    await studio.click('undo');
-    await studio.until((d) => d.pieces === 14, 'undo to take the last brick back');
-    await studio.click('redo');
-    const built = await studio.until((d) => d.pieces === 15, 'redo to bring it back');
-    expect(built.project.bricks.slice(0, 13)).toEqual(lastGoodSave.bricks);
-    expect(built.project.bricks.slice(13).map(shape)).toEqual([brickAt(6, 8), brickAt(6, 11)]);
+      // Building, undo and redo carry on as before.
+      await placeBrick(studio, 6, 11);
+      await studio.click('undo');
+      await studio.until((d) => d.pieces === 14, 'undo to take the last brick back');
+      await studio.click('redo');
+      const built = await studio.until((d) => d.pieces === 15, 'redo to bring it back');
+      expect(built.project.bricks.slice(0, 13)).toEqual(lastGoodSave.bricks);
+      expect(built.project.bricks.slice(13).map(shape)).toEqual([brickAt(6, 8), brickAt(6, 11)]);
 
-    // The way out the message points to works: the download holds the whole build.
-    await studio.click('export');
-    await studio.until((d) => d.modal === 'export', 'the Export dialog to open');
-    const file = await download(studio, () => studio.click('download'));
-    expect(json(file)).toEqual(built.project);
-  });
+      expect((await written(studio)).includes(FULL)).toBe(!library);
+      // The way out the message points to works: the download holds the whole build.
+      await studio.click('export');
+      await studio.until((d) => d.modal === 'export', 'the Export dialog to open');
+      const file = await download(studio, () => studio.click('download'));
+      expect(json(file)).toEqual(built.project);
+    });
 });
 
 test.describe('files the studio hands over', () => {

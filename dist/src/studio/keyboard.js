@@ -55,6 +55,11 @@ function dropStaleFocus() {
   hud.focus = -1;
   hud.dirty = true;
 }
+// The control that has the focus, or null: while its place in the list holds another, nothing has it.
+export function focusedZone() {
+  const zone = hud.zones[hud.focus];
+  return zone && focused && (zone.id === focused.id || (zone.x === focused.x && zone.y === focused.y)) ? zone : null;
+}
 // The key that was pressed, with what Shift did to it undone. Where a bracket turns into a brace with Shift, as on a US
 // keyboard, the brace stands for the bracket. What Shift makes of a digit differs from layout to layout, so a digit is
 // known by its place, unless what was typed there is a letter or a digit itself: some layouts, such as Dvorak for one

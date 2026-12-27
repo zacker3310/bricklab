@@ -1811,10 +1811,12 @@ export class Keeper {
     if (later && this.#insured) return this.#expect();
     if (this.#unwritten === 'blocked') return this.#status(NOT_OVER);
     this.#status(FAILED);
+    // The library may be about to keep it, and then there is nothing to rescue.
+    if (later) return this.#expect();
     if (this.#complained !== record.text) this.#say(FULL);
     this.#complained = record.text;
   }
-  // Nothing was said of an edit because the library has made good so far. If it saves nothing in five seconds that is over,
+  // Nobody was told to rescue an edit, because the library may keep it. If it saves nothing in five seconds that is over,
   // and the person has to hear that the edit is nowhere yet.
   #expect() {
     const { saves } = this;

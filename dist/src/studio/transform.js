@@ -128,7 +128,7 @@ function copySel() {
 // Why some pieces can't be turned. The model's words are about one piece that stands across the plane.
 export const turnError = (err, list) =>
   err === IMAGE_OVERLAPS && list.length > 1
-    ? 'The pieces would run into their mirror images. Turn symmetry off to turn them.'
+    ? 'The pieces would run into their mirror images. Turn symmetry off to rotate them.'
     : err;
 function flip(axis) {
   const whole = needWhole();
@@ -372,11 +372,11 @@ export function transformAction(how) {
     const whole = needWhole();
     if (!whole) return;
     const list = toCopy(whole.list),
-      err = commit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
+      err = commit({ update: rotated(list, state.pivot) }, `Rotate ${plural(list.length)}`);
     if (err) toast(turnError(err, list));
     else {
       clickSound();
-      tellAlong(whole.along, 'Turned');
+      tellAlong(whole.along, 'Rotated');
     }
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);

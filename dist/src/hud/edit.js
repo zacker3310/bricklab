@@ -9,7 +9,7 @@ import { outOfSight } from '../view.js';
 import { displayName } from '../shelf.js';
 import { symmetryTool } from './symmetry.js';
 import { C, plural } from './theme.js';
-import { clip, evenLines, pictureScale } from './primitives.js';
+import { clip, evenLines, evenSize, pictureScale } from './primitives.js';
 
 const PANEL = '#172330',
   SHEET = '#16212d';
@@ -291,7 +291,7 @@ export const editTools = (s) => [
     'edit:pivot',
     s.pivot ? 'Clear Pivot' : 'Pivot',
     {
-      aria: s.pivot ? 'Clear the pivot (N)' : 'Set the point that turns go about (N)',
+      aria: s.pivot ? 'Clear the pivot (N)' : 'Set the point to rotate about (N)',
       active: s.sticky?.id === 'pivot' || !!s.pivot,
     },
   ],
@@ -320,8 +320,13 @@ export function editRow(hud) {
     w = tools.length * (bw + 4) + 20,
     x = hud.w - 72 - w;
   hud.rr(x, 142, w, 46, 16, '#172330f2');
+  const size = evenSize(
+    hud,
+    tools.map(([, label]) => label),
+    bw,
+  );
   tools.forEach(([id, label, options], i) =>
-    hud.button(id, label, x + 12 + i * (bw + 4), 150, bw, 30, { small: true, ...options }),
+    hud.button(id, label, x + 12 + i * (bw + 4), 150, bw, 30, { small: true, size, ...options }),
   );
 }
 
@@ -359,9 +364,14 @@ export function editBar(hud) {
     y = hud.dockY - height - (land ? 4 : 6);
   hud.rr(left, y, width, height, 16, '#172330f5', null);
   rows.forEach((row, j) => {
-    const bw = (width - 16 - (row.length - 1) * 4) / row.length;
+    const bw = (width - 16 - (row.length - 1) * 4) / row.length,
+      size = evenSize(
+        hud,
+        row.map(([, label]) => label),
+        bw,
+      );
     row.forEach(([id, label, options], i) =>
-      hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * 52, bw, 46, { small: true, ...options }),
+      hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * 52, bw, 46, { small: true, size, ...options }),
     );
   });
 }

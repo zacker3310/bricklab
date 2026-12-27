@@ -148,7 +148,9 @@ test.describe('search', () => {
     await studio.open();
     await studio.press('/');
     await page.keyboard.type('zebra');
-    await expect(palette(page).getByRole('status')).toHaveText('No piece matches that');
+    await expect(palette(page).getByRole('status')).toHaveText(
+      'No piece matches that. Try a size like "2x4" or a word like "roof".',
+    );
     await page.keyboard.press('Enter');
     await expect(palette(page)).toBeVisible();
     await page.keyboard.press('ControlOrMeta+A');

@@ -89,7 +89,7 @@ export function tiles(hud, pieces, layout, open, look) {
     }
     hud.piece(p, x + w / 2, top, scale, s.color, s.finish);
     hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
-    hud.zones.push({ id, label: partTitle(p), x, y, w, h });
+    hud.zones.push({ id, label: partTitle(p), x, y, w, h, ...(on && { on }) });
   });
 }
 // The star is about the piece in hand: filled where that piece is starred.
