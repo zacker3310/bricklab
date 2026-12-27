@@ -7,7 +7,7 @@ import { shortcut } from '../commands.js';
 import { colourName } from '../bom.js';
 import { C, plural } from './theme.js';
 import { clip } from './primitives.js';
-import { pickHint, showAll } from './panels.js';
+import { pickHint, withSection, showAll } from './panels.js';
 import { buildsName } from './phone.js';
 import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
@@ -213,7 +213,7 @@ function controls() {
   this.hintTop = h - 113 - hh;
   // And where it would stand with Move and with Select, so that the inspector keeps its rows from one to the other.
   this.pickTops = ['transform', 'select'].map(
-    (tool) => h - 123 - 18 * this.lines(pickHint(s, tool), w - tx - 88, 13).length,
+    (tool) => h - 123 - 18 * this.lines(withSection(s, false, pickHint(s, tool)), w - tx - 88, 13).length,
   );
   said.forEach((line, i) => this.text(line, tx, h - 99 - hh + i * 18, 13, this.named ? C.text : C.muted));
   // What stands over the build has a ground of its own, or a bright piece behind it takes the words away.

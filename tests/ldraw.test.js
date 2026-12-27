@@ -600,7 +600,10 @@ const REPORT = {
 function read(text, options) {
   const got = importLdraw(text, options);
   assert.deepEqual(Object.keys(got), ['doc', 'report']);
-  assert.deepEqual(Object.keys(got.report), Object.keys(REPORT));
+  // `steps` is there where the file has steps of its own, and only then.
+  const own = 'steps' in got.report;
+  assert.deepEqual(Object.keys(got.report), [...Object.keys(REPORT), ...(own ? ['steps'] : [])]);
+  if (own) assert.ok(Number.isInteger(got.report.steps) && got.report.steps > 1);
   if (got.doc) {
     const { name, bricks } = validateProject(got.doc);
     assert.deepEqual({ name, bricks }, { name: got.doc.name, bricks: got.doc.bricks });
@@ -636,7 +639,7 @@ test('a plain file is read piece by piece, with either kind of line end and with
           { id: 'ldraw-2', part: 'b24', x: 0, y: 3, z: 0, r: 1, color: hexOf('Coral') },
         ],
       },
-      report: { ...REPORT, placed: 2 },
+      report: { ...REPORT, placed: 2, steps: 2 },
     };
   assert.ok(!plain.includes('\r'));
   assert.deepEqual(read(plain), want);
@@ -661,7 +664,7 @@ test('only part lines place anything: comments and commands are read past, and l
   const { doc, report } = read(ldraw('plain-lines.ldr'));
   assert.equal(doc.name, 'A wall with a sill');
   assert.deepEqual(pieces(doc), ['b24 0 0 0 r0 Sunflower', 'b24 4 0 0 r0 Coral', 'p26 1 3 0 r0 Cream']);
-  assert.deepEqual(report, { ...REPORT, placed: 3, ignoredLines: 6 });
+  assert.deepEqual(report, { ...REPORT, placed: 3, ignoredLines: 6, steps: 3 });
 });
 
 test('a part line that is short, or holds something that is no number, is refused and the rest is read', () => {
@@ -1015,8 +1018,16 @@ test('the rules of the model hold: what it turns down is left out with its own r
   });
 });
 
+// The line by which a file stays on the plate of 32 studs. A file without it gets a ground that it fits on.
+const ON_32 = '\n0 !BRICKLAB PLATE 32';
 test('a model larger than the workshop is placed where most of it fits, and what reaches past the edge is left out', () => {
-  const { doc, report } = read(ldraw('large.ldr'));
+  const whole = read(ldraw('large.ldr'));
+  // The last piece is higher than any build may be, so no ground holds it.
+  assert.deepEqual(
+    [whole.doc.plate, whole.report],
+    [48, { ...REPORT, placed: 4, refused: [refusal('Outside the build plate', 1, 'Line 6: 3001.dat')] }],
+  );
+  const { doc, report } = read(ldraw('large.ldr') + ON_32);
   assert.deepEqual(pieces(doc), ['b24 -12 0 -1 r0 Sunflower', 'b24 -4 0 -1 r0 Sunflower', 'b24 8 0 -1 r0 Sunflower']);
   assert.deepEqual(report, {
     ...REPORT,
@@ -1069,7 +1080,7 @@ test('of a model in many places as many pieces are on the plate as any one spot 
       spots.set(`${x} ${z}`, [x, z]);
     }
     const all = [...spots.values()],
-      { report } = read(all.map(([x, z]) => line(14, 20 * x + 10, -8, -20 * z - 10, '3024.dat')).join('\n'));
+      { report } = read(all.map(([x, z]) => line(14, 20 * x + 10, -8, -20 * z - 10, '3024.dat')).join('\n') + ON_32);
     let most = 0;
     for (const [x] of all)
       for (const [, z] of all)
@@ -1243,7 +1254,8 @@ test('round trip: every part in every turn and colour comes back as the piece it
       { doc: back, report } = read(out.text);
     assert.deepEqual(keys(back.bricks), keys(mapped(doc.bricks)), `seed ${seed}`);
     assert.equal(back.name, doc.name);
-    assert.deepEqual(report, { ...REPORT, placed: out.report.written });
+    const steps = out.text.split(/^0 STEP$/m).filter((part) => partLines(part).length).length;
+    assert.deepEqual(report, { ...REPORT, placed: out.report.written, steps });
     assert.deepEqual(out.report.skipped.map((s) => s.part).sort(), [...UNMAPPED].sort());
     for (const b of back.bricks) seen.add(`${b.part} ${b.r} ${b.color}`);
     // Written again it is the same text, the steps apart, which the missing pieces may have changed.

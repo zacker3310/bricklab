@@ -178,3 +178,56 @@ test('"door", "gate" and "lid" find the parts of a hinge, and a door frame and i
   assert.ok(found('door').indexOf('hp11') > 1);
   assert.ok(!PARTS.some((p) => p.group === 'Hinges'));
 });
+
+// The section bar over a build, with whatever else is going on.
+const cut = (more = {}) => ({
+  ...chosen(),
+  view: { section: { axis: 'x', at: 1, flip: false }, bar: 'section' },
+  ...more,
+});
+const KEYS = 'Arrows move the section plane  ·  Shift moves it further  ·  Esc closes its bar';
+test('with the section bar up the line says what the arrows and Esc do then, and nothing else of them', () => {
+  for (const more of [
+    {},
+    { sel: [] },
+    { tool: 'select' },
+    { tool: 'select', sel: [] },
+    { tool: 'build' },
+    { tool: 'build', snapWhy: 'Locks 4 studs', spots: { n: 3 } },
+    { tool: 'measure', measure: [] },
+    { tool: 'build', sticky: { id: 'paint', color: '#f4c747' } },
+  ]) {
+    const said = line(drawn(1440, 900, cut(more))).said.replace(/ +/g, ' ');
+    assert.ok(said.endsWith(KEYS.replace(/ +/g, ' ')), said);
+    assert.equal(said.match(/Arrows/g).length, 1, said);
+    assert.equal(said.match(/Esc/g).length, 1, said);
+  }
+  // A tool that waits for a press has Esc first.
+  const lasso = line(drawn(1440, 900, cut({ sticky: { id: 'lasso' } }))).said;
+  assert.match(lasso, /Esc stops/);
+  assert.match(lasso, /Arrows move the section plane/);
+  assert.equal(lasso.match(/Esc/g).length, 1, lasso);
+});
+test("where the keys are not the section bar's the line does not say so", () => {
+  const { model } = chosen();
+  for (const more of [
+    { view: { section: { axis: 'x', at: 1, flip: false }, bar: null } },
+    { carry: { id: 'x', mode: 'move' } },
+    { aim: { x: 0, y: 0, z: 0 } },
+    { wheel: { id: model.bricks[0].id, x: 700, y: 400 } },
+  ])
+    assert.doesNotMatch(drawn(1440, 900, cut(more)).hint(), /section plane/, JSON.stringify(more));
+});
+test('the line about the section keeps the rows of the inspector from Move to Select, on a narrow window too', () => {
+  for (const [w, h] of [
+    [1440, 900],
+    [1000, 560],
+  ]) {
+    const rows = (tool) =>
+      drawn(w, h, cut({ tool }))
+        .zones.filter((z) => z.id.startsWith('field:'))
+        .map(box);
+    assert.ok(rows('transform').length);
+    assert.deepEqual(rows('transform'), rows('select'));
+  }
+});

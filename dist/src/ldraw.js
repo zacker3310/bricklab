@@ -542,7 +542,8 @@ function readTitle(remark) {
 // The blocks of a document, by name, and the one that is the model: the first, or whatever stands before the first if
 // that places anything. Blocks of data, and text after an end mark, belong to no block.
 function readBlocks(lines) {
-  const block = () => ({ title: null, kind: '', refs: [], drawn: 0 }),
+  // `cuts` counts the pieces before each end of a step.
+  const block = () => ({ title: null, kind: '', refs: [], drawn: 0, cuts: new Set() }),
     lead = block(),
     files = new Map(),
     colours = new Map();
@@ -568,6 +569,7 @@ function readBlocks(lines) {
       const own = rest.startsWith(PLATE_LINE) ? Number(rest.slice(PLATE_LINE.length).trim() || NaN) : NaN;
       if (PLATES.includes(own)) at.plate ??= own;
       if (rest === HALVES_LINE) at.halves = true;
+      if (/^(rot)?step(?!\S)/i.test(rest)) at.cuts.add(at.refs.length);
       if (command?.endsWith('ldraw_org')) at.kind = tail.trim().toLowerCase();
       if (command === '!colour') {
         const code = tail.match(/\s\S+\s+code\s+(\d+)(?!\S)/i)?.[1],
@@ -810,6 +812,10 @@ export function workshop(plate = DEFAULT_PLATE) {
     },
   };
 }
+// The smallest ground that a box fits on: the plate every build begins with, a larger one, or else the bare table.
+const GROUNDS = [DEFAULT_PLATE, 48, 64, 0];
+const groundFor = (lo, hi) =>
+  GROUNDS.find((plate) => [0, 2].every((i) => hi[i] - lo[i] <= 2 * reach(plate))) ?? GROUNDS.at(-1);
 // Why a text is not read at all, or null. The lines are counted before the text is cut into them.
 function unfit(text) {
   if (typeof text !== 'string') return 'This is not LDraw text';
@@ -822,7 +828,8 @@ function unfit(text) {
 // LDraw text as a build, `doc`, that opens as it stands, or null when nothing could be read; and a report that accounts for
 // every placement the file makes: placed, refused with a reason, a part Bricklab does not have, or left out because the
 // build was full (`truncated`). `recoloured` counts the pieces whose colour is only the nearest, `ignoredLines` the lines
-// that draw something or are no kind of line. `name` is the file's name, for a file that has no title. It never throws.
+// that draw something or are no kind of line. `steps` is there where the file has steps of its own, which are not read, and
+// says how many. `name` is the file's name, for a file that has no title. It never throws.
 export function importLdraw(text, { name } = {}) {
   const reasons = new Map(),
     strangers = new Map(),
@@ -911,9 +918,12 @@ export function importLdraw(text, { name } = {}) {
   // too large for the workshop, that is done for the part of it that fits and has the most pieces, so that one piece far
   // away does not push all the others out. The height and the plate are settled one after the other, in the order that
   // keeps more, and pieces in one and the same place count once, because only one of them can stand there.
-  const plate = blocks.model.plate ?? DEFAULT_PLATE,
-    wide = 2 * reach(plate);
-  let { lo, hi } = boxOf(on);
+  //
+  // A file that does not name its plate gets the smallest that holds all of it, or else the most of it that any does.
+  const own = blocks.model.plate;
+  let { lo, hi } = boxOf(on),
+    plate = own ?? groundFor(lo, hi);
+  const wide = 2 * reach(plate);
   const inside =
     offset?.every((v) => Math.abs(v) <= NEAR) &&
     lo[1] >= 0 &&
@@ -926,6 +936,7 @@ export function importLdraw(text, { name } = {}) {
       a = overPlate(byHeight(places)),
       b = byHeight(overPlate(places));
     ({ lo, hi } = boxOf(b.length > a.length ? b : a));
+    plate = own ?? groundFor(lo, hi);
   }
   const move = inside ? [0, 0, 0] : lo.map((v, i) => (i === 1 ? -v : -Math.floor((v + hi[i]) / 2))),
     shop = workshop(plate);
@@ -952,7 +963,10 @@ export function importLdraw(text, { name } = {}) {
   }
   const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
     title = brief(blocks.model.title || fileName) || 'Untitled Build';
-  const doc = { format: 'bricklab', version: versionFor(bricks, false, plate), name: title, bricks };
+  const doc = { format: 'bricklab', version: versionFor(bricks, false, plate), name: title, bricks },
+    // A line before the first piece of a block or after its last parts nothing.
+    parted = [...used].reduce((n, { cuts, refs }) => n + [...cuts].filter((at) => at && at < refs.length).length, 0),
+    steps = parted && parted + 1;
   if (plate !== DEFAULT_PLATE) doc.plate = plate;
   return {
     doc: bricks.length ? doc : null,
@@ -963,6 +977,7 @@ export function importLdraw(text, { name } = {}) {
       recoloured,
       ignoredLines: [...used].reduce((n, block) => n + block.drawn, 0),
       truncated,
+      ...(steps && { steps }),
     },
   };
 }

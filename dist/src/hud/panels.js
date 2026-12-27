@@ -3,13 +3,14 @@
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, partTitle, fullName } from '../model.js';
-import { SLOTS, blockedSlots, chooses, stickyLabel } from '../wheel.js';
+import { SLOTS, armed, blockedSlots, chooses, stickyLabel } from '../wheel.js';
 import { slotWhy } from '../refusals.js';
 import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
+import { sectionKeys } from './inside.js';
 import { hingeInHand, hingeKeys, hingeRow } from './hinge.js';
 import { clip, solid, room, clearSpot, evenSize, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
@@ -32,8 +33,24 @@ export const pickHint = (s, tool) =>
     : s.sel.length
       ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+// While the section bar is up the arrows move the plane and Esc closes the bar, so the line says that in place of what else
+// they do. A tool that waits for a press keeps Esc.
+const GAP = '  ·  ';
+export function withSection(s, touch, line) {
+  if (!sectionKeys(s, touch)) return line;
+  const waits = armed(s.sticky);
+  return [
+    ...line.split(GAP).filter((said) => !said.startsWith('Arrows ') && (waits || !said.startsWith('Esc '))),
+    'Arrows move the section plane',
+    'Shift moves it further',
+    ...(waits ? [] : ['Esc closes its bar']),
+  ].join(GAP);
+}
 // The line above the toolbar says what a click will do right now.
 export function hint() {
+  return withSection(this.s, this.mode !== 'desktop', clickHint.call(this));
+}
+function clickHint() {
   const s = this.s,
     slot = this.hover?.startsWith('slot:') ? SLOTS.find((x) => 'slot:' + x.id === this.hover) : null,
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id),

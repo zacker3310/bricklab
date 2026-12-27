@@ -341,7 +341,7 @@ test('no piece changes sides: not by grouping, ungrouping or the panel of groups
   const m = leaf();
   refused(m, () => m.group(['top', 'loose']), HINGE.apart);
   refused(m, () => m.ungroup('leaf'), HINGE.apart);
-  refused(m, () => m.group(['post', 'arm']), HINGE.together);
+  refused(m, () => m.group(['post', 'arm']), HINGE.both);
   refused(m, () => arrange(m, { regroup: [{ pieces: ['top'], groups: [], to: null }] }, 'Move out'), HINGE.apart);
   refused(m, () => m.batch({ update: [{ id: 'loose', patch: { assembly: 'leaf' } }] }), HINGE.apart);
   assert.equal(m.group(['loose', 'loose2']), null, 'a group elsewhere is no matter');
@@ -1484,4 +1484,21 @@ test('a hinge with all that came later beside it writes the number of the hinge,
   // Without the two hinge parts the number is the one it was.
   assert.equal(open([BASE, ...more.all]).serialize().version, 8);
   assert.equal(open([BASE, ...more.window]).serialize().version, 7);
+});
+
+test('a run of presses on a hinge is one step that is called by its last angle, and other runs keep their first name', () => {
+  const m = open(),
+    press = (angle) => m.setJoint({ a: 'post', b: 'arm', angle }, null, 'hinge:post:arm'),
+    before = m.past.length;
+  for (const angle of [150, 300, 450]) assert.equal(press(angle), null);
+  assert.deepEqual([m.past.length - before, m.undoLabel], [1, 'Turn hinge to 45°']);
+  assert.equal(press(0), null);
+  assert.deepEqual([m.past.length - before, m.undoLabel], [1, 'Close hinge']);
+  m.undo();
+  assert.equal(m.joints.length, 0);
+  assert.equal(m.redoLabel ?? 'Close hinge', 'Close hinge');
+  const other = new Model();
+  other.transaction(() => (other.name = 'a'), 'First', 'run');
+  other.transaction(() => (other.name = 'b'), 'Second', 'run');
+  assert.equal(other.undoLabel, 'First');
 });
