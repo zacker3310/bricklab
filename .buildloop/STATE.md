@@ -65,6 +65,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #56             | `1076689`                               | cad-60: titles in Title Case, whole names under Recent and Starred                                                                                | 0.12.51 |
 | #57             | `8b50c07`                               | cad-59: clear pieces drawn from the furthest to the nearest; the record of speed, 0.12.0 beside 0.12.52                                           | 0.12.52 |
 | #58             | `cfa7812`                               | cad-63: edits do what they say (Undo in a message, typed values, whole groups, the assistant's dry runs)                                          | 0.12.53 |
+| #59             | `f5c205b`                               | cad-62: the first hour, without what stopped a newcomer; no full browser run against production after a release                                   | 0.12.54 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -73,7 +74,7 @@ Slice 0 is done but for one thing: lane B's second half with lane A (tests for b
 `lane-a.js`; after cad-21 to cad-24, which change the same files). The performance record of 0.12.0 is in `docs/perf/`.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (08:34 on 2026-12-27)
+## In flight (10:44 on 2026-12-27)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -82,29 +83,29 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-0.12.53 is live. Its full run against production, 52116347746, was the last after a release: it may finish, and nothing waits for it.
+0.12.54 is live. The full run of 0.12.53 against production (52116347746) was green and the last after a release.
 
-1. **cad-62** (0.12.54), branch `cad-62-land`: joined, reviewed (`cad6/review-62/`), its findings mended, the last specs running.
-2. **cad-50**, the hinge, `201ce0a`: gate 2 passed, its findings mended (`cad6/review-50b/`), file version 9. Wants the version, Linux pictures, and one timing with `cad6/lane-50/dense-cpu.mjs` on a quiet Mac.
-3. **cad-64** after them.
+1. **cad-50**, the hinge (0.12.55), branch `cad-50-land`: joined, timed, its pull request open. File version 9.
+2. **cad-64** (0.12.56), branch `cad-64-land` on top of it: reviewed (`cad6/review-64/`, eight findings), its author mends and joins.
+3. **cad-65** (0.12.57), branch `cad-65-smooth-cut`, cut from `cad-50-land`: dragging the section plane.
 
-To add to `docs/perf/2026-12-27.md` with the next landing: a unit test run of a lane overlapped the first run of 0.12.52 (02:38, 20 s) and short Node tests the second of 0.12.0 (02:41 to 02:43). Run by run the numbers agree but for one (opening 200 pieces on WebGPU, 526 where the others have 443 and 432), and the medians do not move.
+Then the newcomer's and the power user's passes again, and the one full run against production.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree                    | Step                                                                                                                | Owns                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `cad-62-first-hour`         | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                 | pointer, keyboard, dialogs, layouts |
-| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land` | commands, boot, messages            |
+| Worktree                    | Step                                                                                                                | Owns                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land` | commands, boot, messages |
+| `cad-65-smooth-cut`         | dragging the section plane without dropped frames                                                                   | the scene's drawing      |
 
 ## Next
 
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slice 10 is cad-57, cad-62 and on; what cad-64 is to do stands at the end of `design/slice-10-list.md`).
+The regrouped plan is `.claude/design/regroup.md`; next free number cad-66 (slice 10 is cad-57, cad-62 and on; what cad-64 is to do stands at the end of `design/slice-10-list.md`).
 
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.
 - Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
-  production (`gh workflow run ci.yml ... -f address=...`). **Ask the owner before starting that run.**
+  production (`gh workflow run ci.yml ... -f address=...`). The owner agreed to that one run on 27 December at 09:39: once, after the last release of slice 10. A second one needs a new yes.
 
 ## What the next landings must not forget
 
@@ -137,7 +138,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slic
   `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`. Nothing else.
 - **No full browser run against production after a release, nor against a Vercel preview** (the owner's rule of 27 December).
   The pull request ran the suite on the same files, and a run sends about 130,000 requests that count, alert and cost. One is
-  kept for the final regression of slice 10, and the owner is asked before it starts. No landing waits for such a run.
+  kept for the final regression of slice 10, and the owner has agreed to that one. No landing waits for such a run.
 - Every PR that changes `dist/` bumps the version (package.json, `sw.js` VERSION and, from 0.12.17, VERSION in `studio/diagnostics.js`) so "live" is checkable.
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).

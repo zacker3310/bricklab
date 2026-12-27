@@ -161,42 +161,48 @@ test.describe('1. the hint', () => {
     expect((await studio.diag()).pieces).toBe(FULL.bricks.length + 1);
   });
 
-  test('wherever a ghost shows, a click there places a piece, and elsewhere none', async ({ studio, page }) => {
-    const [w, h] = [1000, 560];
-    await page.setViewportSize({ width: w, height: h });
-    await studio.open({ project: FULL });
-    await zoom(studio, -400, 6);
-    const spots = [];
-    // All over the window, and closely on and beside the hint, which stands over the toolbar with the plate behind it.
-    for (let x = 24; x < w; x += 160) for (let y = 30; y < h; y += 100) spots.push([x, y]);
-    for (let x = 280; x < 780; x += 25) for (const y of [h - 140, h - 127]) spots.push([x, y]);
-    // And beside its end, where other words for the ghost would reach under the pointer.
-    for (let x = 656; x < 740; x += 6) spots.push([x, h - 127]);
-    let shown = 0;
-    for (const [x, y] of spots) {
-      // From open sky, where the hint is short.
-      await page.mouse.move(w - 5, 5);
-      await studio.frames();
-      await page.mouse.move(x, y);
-      await studio.frames(3);
-      const before = await studio.diag();
-      // The pointer trembles, and the ghost stays or stays away.
-      await page.mouse.move(x + 1, y);
-      await studio.frames(3);
-      const ghost = (await studio.diag()).ghosts.length;
-      expect(ghost, `${x}, ${y}`).toBe(before.ghosts.length);
-      if (y === h - 140 || y === h - 127) expect(ghost, `${x}, ${y} is on the hint or beside it`).toBe(1);
-      if (!ghost && (await studio.diag()).zones.some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h))
-        continue;
-      await studio.mouseClick(x + 1, y);
-      const d = await studio.diag();
-      expect(d.pieces - before.pieces, `${x}, ${y}: ${d.hint}`).toBe(ghost ? 1 : 0);
-      if (!ghost) continue;
-      shown++;
-      await studio.press('ControlOrMeta+z');
-    }
-    expect(shown).toBeGreaterThan(60);
-  });
+  // In six parts, each with every sixth spot: a machine that draws in software needs minutes for all of them.
+  for (let part = 0; part < 6; part++)
+    test(`wherever a ghost shows, a click there places a piece, and elsewhere none: part ${part + 1} of 6`, async ({
+      studio,
+      page,
+    }) => {
+      const [w, h] = [1000, 560];
+      await page.setViewportSize({ width: w, height: h });
+      await studio.open({ project: FULL });
+      await zoom(studio, -400, 6);
+      const spots = [];
+      // All over the window, and closely on and beside the hint, which stands over the toolbar with the plate behind it.
+      for (let x = 24; x < w; x += 160) for (let y = 30; y < h; y += 100) spots.push([x, y]);
+      for (let x = 280; x < 780; x += 25) for (const y of [h - 140, h - 127]) spots.push([x, y]);
+      // And beside its end, where other words for the ghost would reach under the pointer.
+      for (let x = 656; x < 740; x += 6) spots.push([x, h - 127]);
+      let shown = 0;
+      for (const [x, y] of spots.filter((_, i) => i % 6 === part)) {
+        // From open sky, where the hint is short.
+        await page.mouse.move(w - 5, 5);
+        await studio.frames();
+        await page.mouse.move(x, y);
+        await studio.frames(3);
+        const before = await studio.diag();
+        // The pointer trembles, and the ghost stays or stays away.
+        await page.mouse.move(x + 1, y);
+        await studio.frames(3);
+        const ghost = (await studio.diag()).ghosts.length;
+        expect(ghost, `${x}, ${y}`).toBe(before.ghosts.length);
+        if (y === h - 140 || y === h - 127) expect(ghost, `${x}, ${y} is on the hint or beside it`).toBe(1);
+        if (!ghost && (await studio.diag()).zones.some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h))
+          continue;
+        await studio.mouseClick(x + 1, y);
+        const d = await studio.diag();
+        expect(d.pieces - before.pieces, `${x}, ${y}: ${d.hint}`).toBe(ghost ? 1 : 0);
+        if (!ghost) continue;
+        shown++;
+        await studio.press('ControlOrMeta+z');
+      }
+      // More of the first part's spots are on controls. All six together are more than 60.
+      expect(shown).toBeGreaterThan(part ? 11 : 8);
+    });
 });
 
 test("2. the build's name opens Rename, with the mouse and with the keyboard", async ({ studio, page }) => {

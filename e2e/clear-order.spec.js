@@ -199,6 +199,8 @@ for (const [renderer, name] of BOTH)
       studio,
       page,
     }) => {
+      // Four builds, each opened anew and shown in seven places: 2.9 of the three minutes on a slow machine of CI.
+      test.slow();
       const panels = (id, part, xs, y, z, color, more) =>
           xs.map((x) => ({ ...piece(`${id}-${x}`, part, x, y, z, color), ...more })),
         near = panels('near', 'wp43', [-4, 0], 9, 2, COLOR.coral, clear),
