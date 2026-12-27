@@ -42,6 +42,7 @@ export const HINGE = {
   closes: 'The hinge needs this space when it closes.',
   studs: 'The studs of the plate are in the way. Lift the turning side off the plate.',
   falls: 'Pieces would fall into a turned hinge. Set the hinge to 0 first.',
+  loose: 'Not all of the turned hinge would be held. Set the hinge to 0 first.',
   hangs: 'Part of the turning side would have nothing to hold it.',
   gravity: 'Close the hinge, or rest the build on the ground, to turn gravity on.',
   build: 'Set the hinge to 0 to build on this piece.',
@@ -312,7 +313,7 @@ export function judged(
   const held = heldOpen(bricks, frame);
   if (held.size === bricks.length) return { bricks, joints, fallen: 0 };
   if (changed.some((b) => !held.has(b))) return { error: unheld(plate) };
-  if (!held.has(frame.a) || [...side].some((b) => !held.has(b))) return { error: turning ? HINGE.hangs : HINGE.falls };
+  if (!held.has(frame.a) || [...side].some((b) => !held.has(b))) return { error: turning ? HINGE.hangs : HINGE.loose };
   // The rest falls as it would if the turning side were not there, and may not meet it on the way, nor end where it closes.
   const standing = bricks.filter((b) => !side.has(b)),
     loose = new Set(standing.filter((b) => !held.has(b))),

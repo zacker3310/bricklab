@@ -314,3 +314,21 @@ test('with symmetry on the hinge in hand turns alone and says so', async ({ stud
   expect(angleOf(await studio.diag())).toBe(150);
   await said(studio, 'Symmetry does not turn its mirror image.');
 });
+
+test('taking away what holds an open hinge is refused in words, and the build tool says why nothing goes on it', async ({
+  studio,
+}) => {
+  await studio.open({ project: gate({ angle: 900 }), settings: { gravity: true } });
+  const { x, y, z } = armTop(900, 2.5);
+  await studio.hoverWorld(x, y, z);
+  await studio.until((d) => d.snapWhy === 'Set the hinge to 0 to build on this piece.', 'the reason in the hint');
+  const { project } = await studio.diag();
+  await studio.clickWorld(x, y, z);
+  expect((await studio.diag()).project).toEqual(project);
+  await studio.click('tool:transform');
+  await studio.clickWorld(0, 1.5, 0.5);
+  expect((await studio.diag()).sel).toEqual(['base']);
+  await studio.press('Delete');
+  await said(studio, 'Not all of the turned hinge would be held. Set the hinge to 0 first.');
+  expect((await studio.diag()).project).toEqual(project);
+});

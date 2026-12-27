@@ -421,7 +421,7 @@ test('a fall into the swing, or that takes the standing side along, is refused; 
     gravity: true,
     angle: 900,
   });
-  refused(m, () => m.remove('base'), HINGE.falls);
+  refused(m, () => m.remove('base'), HINGE.loose);
   m.remove('leg2');
   assert.equal(m.piece('up2').y, 0);
   assert.equal(m.fallen, 1);

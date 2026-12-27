@@ -3,7 +3,8 @@
 import { expect } from './support/studio.js';
 import { applyForm, fillForm, formError } from './support/panels.js';
 import { angleOf, armTop, expectPosed, gate } from './support/hinge.js';
-import { SCREENS, smallTargets, test, turnTo, view, viewWhen } from './support/phone.js';
+import { SCREENS, atRest, smallTargets, tapUndo, test, turnTo, view, viewWhen } from './support/phone.js';
+import { picture } from './support/visual.js';
 
 const KEYS = ['field:hinge', 'hinge:close', 'hinge:less', 'hinge:more'];
 const keys = (d) => d.zones.filter((z) => KEYS.includes(z.id));
@@ -35,9 +36,39 @@ test('a finger sets 30, 90 and 180 degrees, picks the arm where it is drawn, and
   expect(d.project).toEqual(before.project);
 });
 
-test('the arm is picked where it is drawn', async ({ studio }) => {
-  await studio.open({ project: gate({ angle: 900 }) });
-  await pick(studio, 900);
+test('the arm is picked where it is drawn and not where it was, and undo gives every pixel back', async ({
+  studio,
+}) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await atRest(studio);
+  const { width, height } = studio.viewport(),
+    // The build, clear of the bars and of where messages come up.
+    area = width < height ? { x: 0, y: 190, w: width, h: 380 } : { x: 90, y: 130, w: width - 170, h: 190 },
+    unlike = (a, b) => {
+      let off = 0;
+      for (let y = area.y; y < area.y + area.h; y++)
+        for (let x = area.x; x < area.x + area.w; x++) if (a.at(x, y).some((v, i) => v !== b.at(x, y)[i])) off++;
+      return off;
+    },
+    before = await picture(studio);
+  for (const angle of [900, 1800]) {
+    await studio.tap('field:hinge');
+    await fillForm(studio.page, { angle: `${angle / 10}` });
+    await applyForm(studio.page);
+    await viewWhen(studio, (d) => angleOf(d) === angle, 'the turn');
+    expect(unlike(before, await picture(studio))).toBeGreaterThan(100);
+    await studio.tap('xf:clear');
+    await viewWhen(studio, (d) => !d.sel.length, 'nothing to be selected');
+    const { x, y, z } = armTop(0, 3.5);
+    await studio.tapWorld(x, y, z);
+    expect((await studio.diag()).sel).toEqual([]);
+    await pick(studio, angle);
+    await tapUndo(studio);
+    await viewWhen(studio, (d) => !angleOf(d), 'the hinge to close');
+    // A message may still be up for a few seconds.
+    await expect.poll(async () => unlike(before, await picture(studio)), { timeout: 20_000 }).toBe(0);
+  }
 });
 
 test('the strip is large enough for a finger on every screen', async ({ studio }) => {
