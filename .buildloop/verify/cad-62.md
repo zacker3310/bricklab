@@ -4,8 +4,8 @@ Self-check by the author. No second reader has seen the diff.
 
 - `npm test`: 2356 pass, 1 fails: the service worker's file list, which wants `src/hud/help.js` and `src/refusals.js`.
 - `npm run check`: clean.
-- The browser specs on a Mac, Chromium, 3 workers: every spec but `render-cost` was run in parts, and what failed was mended
-  and run again by file. There was no single run of the whole suite on the last commit.
+- The whole browser suite but `offline.spec.js` on a Mac, Chromium, 3 workers, port 4474, on the last code commit: 2050
+  passed, 1 skipped, 0 failed (38.6 minutes, load 8 to 20).
 - The same suite on Linux (GitHub's machines, 16 lists) ran on the first commit `d495c3a`: it failed in the same classes
   of tests as the Mac did, and in `12.`, whose measure took in the soft edge of the letters. The later commits have not run
   on Linux.
@@ -22,4 +22,4 @@ Self-check by the author. No second reader has seen the diff.
   words began between two pixels. Of the pixels round "Build" 6 in 100 had 7 to 1 before and 21 in 100 after.
 
 ## Not tested
-A real phone or tablet, a pen, Safari and Firefox, a screen reader, `render-cost.spec.js`, WebGPU pictures.
+A real phone or tablet, a pen, Safari and Firefox, a screen reader, and the last commits on Linux.
