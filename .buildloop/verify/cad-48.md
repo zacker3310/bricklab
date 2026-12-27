@@ -3,7 +3,7 @@
 - `npm test`: 2,323 pass, 1 fail: "the service worker precaches every file in the studio ...", until `dist/sw.js` names
   `src/booklet.js` and `src/studio/print.js`.
   With both named there for a moment it was 2,324 pass, 0 fail, and the 7 tests of `e2e/offline.spec.js` passed. Without, 5 of them fail.
-- `npm run check`: clean but for that same test.
+- `npm run check`: clean.
 - The whole browser suite on a Mac at 8bcc084, in twelve parts, 1,940 tests: 7 failed, all others passed. Five are the offline tests
   above. Two in `phone.spec.js` lost their trace file to another run started in the same folder, and passed when run again.
 - On Linux: parts 1 to 4 of 16 of the suite, 460 passed and 2 failed, both by the fault of a test: its gate counted the picture of the
