@@ -149,7 +149,7 @@ for (const [renderer, name] of [
         await clickPiece(studio, one);
         await studio.press('ArrowRight');
         await studio.click(`color:${colour}`);
-        await command(studio, 'Paint selection with the colour in hand');
+        await command(studio, 'Paint Selection with the Colour in Hand');
         await studio.press('Escape');
         await quiet(studio);
       }

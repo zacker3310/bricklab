@@ -211,13 +211,13 @@ for (const [renderer, name] of BOTH)
         places = {
           'the workshop': shot,
           async 'a section'(other) {
-            await command(other, 'Section plane');
+            await command(other, 'Section Plane');
             const seen = await stillShot(other);
             await other.click('section:off');
             return seen;
           },
           async 'the exploded view'(other) {
-            await command(other, 'Exploded view');
+            await command(other, 'Exploded View');
             await other.settled();
             const seen = await stillShot(other);
             await other.click('explode:done');
@@ -317,7 +317,7 @@ for (const [renderer, name] of BOTH)
       await same('with X-ray on', true);
       await studio.press('w');
       await clickPiece(studio, solid[0]);
-      await command(studio, 'Finish: clear');
+      await command(studio, 'Finish: Clear');
       await same('a piece made clear under X-ray', true);
       await studio.press('x');
       await same('X-ray off again');
