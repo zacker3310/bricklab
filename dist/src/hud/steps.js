@@ -9,6 +9,8 @@ const BUTTON = 46;
 export const LEAST = 44;
 // How many buttons the strip has while the steps are edited.
 const STRIP = 10;
+// A screen lower than this has no height to spare for two rows of them.
+const LOW = 480;
 // The bar: in the middle of the screen, over the dock or beside the rail. In a narrow window it keeps off the catalog and
 // the buttons of the view.
 export function stepsBox({ mode, w, h, safe, dockY }) {
@@ -78,11 +80,12 @@ export function stripLayout(box, n, taken = [], width = null) {
 }
 // How much of the screen the bars and buttons round Steps cover, as parts of its width and height. While the steps are
 // edited the strip may have two rows, and on a touch screen it is taken to have them: what stands beside it can narrow it.
+// On a low screen it has one.
 export function stepsEdges(hud, edit) {
   const { mode, w, h } = hud,
     desk = mode === 'desktop',
     land = mode === 'landscape',
-    { y } = stripLayout(stepsBox(hud), edit ? (desk ? STRIP : 2 * STRIP) : 1);
+    { y } = stripLayout(stepsBox(hud), !edit || h < LOW ? 1 : desk ? STRIP : 2 * STRIP);
   return {
     left: desk ? 264 / w : land ? 90 / w : 0,
     right: desk ? 70 / w : land ? 60 / w : 0,
@@ -100,6 +103,18 @@ export function pickedOf({ steps, model }, entry) {
   return { n: ids.length, on: ids.filter((id) => pick.has(id)).length };
 }
 
+// The buttons that a low screen shows at a time on its one row: Edit, as many of the others as fit, and one that turns to
+// the next of them. The last turn is a full row too, so no button changes its size.
+function oneRow(buttons, turn, layout) {
+  const rows = (n) => new Set(layout(n).cells.map((c) => c.y)).size;
+  let n = buttons.length;
+  while (n > 3 && rows(n) > 1) n--;
+  if (n === buttons.length) return buttons;
+  const [first, ...rest] = buttons,
+    per = n - 2,
+    from = Math.min((turn % Math.ceil(rest.length / per)) * per, rest.length - per);
+  return [first, ...rest.slice(from, from + per), ['steps:tools', '…', { aria: 'More controls for the steps' }]];
+}
 // Edit, and More where the bar has no room for all parts. While the steps are edited it is everything that can be done to
 // them, always in the same places.
 export function stepsStrip(hud, box, { pages }) {
@@ -109,7 +124,7 @@ export function stepsStrip(hud, box, { pages }) {
     none = !pick.length,
     more = ['steps:cards', 'More', { aria: 'More parts of this step', disabled: pages < 2 }],
     what = none ? 'this step' : 'the picked pieces',
-    buttons = edit
+    all = edit
       ? [
           ['steps:edit', 'Edit', { active: true, aria: 'Stop editing the steps' }],
           ['steps:shift:-1', 'Earlier', { disabled: none && !i, aria: `Move ${what} earlier` }],
@@ -144,7 +159,9 @@ export function stepsStrip(hud, box, { pages }) {
           more,
         ]
       : [...(pages > 1 ? [more] : []), ['steps:edit', 'Edit', { aria: 'Edit the steps' }]],
-    { x, y, w, h, cells } = stripLayout(box, buttons.length, beside(hud, box), edit ? null : 64);
+    layout = (n) => stripLayout(box, n, beside(hud, box), edit ? null : 64),
+    buttons = edit && hud.h < LOW ? oneRow(all, steps.tools ?? 0, layout) : all,
+    { x, y, w, h, cells } = layout(buttons.length);
   hud.rr(x, y, w, h, 16, '#172330f5', hud.mode === 'desktop' ? C.line : null);
   buttons.forEach(([id, label, options], k) => {
     const cell = cells[k];
