@@ -15,8 +15,9 @@ const test = base.extend({
       const measure = CanvasRenderingContext2D.prototype.measureText;
       window.boldSeen = [];
       CanvasRenderingContext2D.prototype.measureText = function (text) {
-        if (parseInt(this.font) >= 550 && new Error().stack.includes('studio-ui.js'))
-          window.boldSeen.push(String(text));
+        // A weight of 700 comes back as the word for it.
+        const heavy = this.font.startsWith('bold') || parseInt(this.font) >= 550;
+        if (heavy && new Error().stack.includes('studio-ui.js')) window.boldSeen.push(String(text));
         return measure.call(this, text);
       };
     });
@@ -28,6 +29,7 @@ const test = base.extend({
 const SAID = [
   /^\d[\d,]* (pieces?|locked)$/,
   /^Step \d+ of \d+$/,
+  /^\d+ of \d+ · /,
   /^\d+ (pieces? (floating|only resting)|loads? on a single stud|long overhangs?|separate structures)$/,
   /^Tap the (plate|table) to aim a brick, then tap Place\.$/,
 ];
@@ -143,6 +145,9 @@ for (const { name, use } of DEVICES)
       }
       await run('Lock Selection');
       await run('Unlock Selection');
+      await run('Undo Steps');
+      await close();
+      await run('Move Tool');
       await run('Symmetry Across X');
       await run('Symmetry Off');
 

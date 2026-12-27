@@ -46,7 +46,7 @@ test('Fix shows what would fall where, changes nothing, and Apply makes it one s
     { id: 'air-low', part: 'b22', x: 6, y: 0, z: 6 },
     { id: 'air-high', part: 'b22', x: 6, y: 3, z: 6 },
   ]);
-  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Drop 2 pieces', 'Cancel', 'Apply']));
+  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Drop 2 Pieces', 'Cancel', 'Apply']));
   // It is seen in the scene: the pieces are drawn where they would be.
   const drawn = await studio.page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js');
