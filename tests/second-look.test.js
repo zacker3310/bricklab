@@ -185,7 +185,7 @@ const cut = (more = {}) => ({
   view: { section: { axis: 'x', at: 1, flip: false }, bar: 'section' },
   ...more,
 });
-const KEYS = 'Arrows move the section plane  ·  Shift moves it further  ·  Esc closes its bar';
+const KEYS = 'Arrows move the plane  ·  Shift further  ·  Esc closes its bar';
 test('with the section bar up the line says what the arrows and Esc do then, and nothing else of them', () => {
   for (const more of [
     {},
@@ -205,7 +205,7 @@ test('with the section bar up the line says what the arrows and Esc do then, and
   // A tool that waits for a press has Esc first.
   const lasso = line(drawn(1440, 900, cut({ sticky: { id: 'lasso' } }))).said;
   assert.match(lasso, /Esc stops/);
-  assert.match(lasso, /Arrows move the section plane/);
+  assert.match(lasso, /Arrows move the plane/);
   assert.equal(lasso.match(/Esc/g).length, 1, lasso);
 });
 test("where the keys are not the section bar's the line does not say so", () => {
@@ -216,7 +216,7 @@ test("where the keys are not the section bar's the line does not say so", () => 
     { aim: { x: 0, y: 0, z: 0 } },
     { wheel: { id: model.bricks[0].id, x: 700, y: 400 } },
   ])
-    assert.doesNotMatch(drawn(1440, 900, cut(more)).hint(), /section plane/, JSON.stringify(more));
+    assert.doesNotMatch(drawn(1440, 900, cut(more)).hint(), /the plane/, JSON.stringify(more));
 });
 test('the line about the section keeps the rows of the inspector from Move to Select, on a narrow window too', () => {
   for (const [w, h] of [
@@ -232,19 +232,98 @@ test('the line about the section keeps the rows of the inspector from Move to Se
   }
 });
 
-test('the arrows of Steps and of Undo Steps are named with the key that does the same', () => {
-  const said = (hud, id) => {
-    hud.hover = id;
+test('with the section bar up the line of Move and of Select is one line on a narrow window, and Mirror Copy stays', () => {
+  for (const tool of ['transform', 'select'])
+    for (const half of [false, true]) {
+      const hud = drawn(1000, 560, cut({ tool, half })),
+        without = drawn(1000, 560, { ...chosen(), tool, half });
+      assert.equal(hud.lines(hud.hint(), 632, 13).length, 1, hud.hint());
+      assert.equal(line(hud).tile.h, 28);
+      const rows = (h) => h.zones.filter((z) => /^(xf|field|edit):/.test(z.id)).map((z) => z.id);
+      for (const id of rows(without)) assert.ok(rows(hud).includes(id), id);
+      assert.ok(rows(hud).includes('xf:mirrorcopy:x'));
+    }
+});
+
+// What each state has the line say, in place of what the tool says in general.
+const steps = (more) => ({
+  list: ['a', 'b', 'c'].map((id) => ({ ids: [id], parts: [] })),
+  i: 1,
+  page: 0,
+  pick: [],
+  early: [],
+  spot: null,
+  ...more,
+});
+const OWN = [
+  ['a drag', { drag: { note: '3 studs' } }, /3 studs/],
+  ['the exploded view', { view: { explode: 1 } }, /^Exploded view/],
+  [
+    'a fix that waits',
+    { fix: { code: 'floating', found: { label: 'Lower the piece', fixed: 1, of: 1, brings: 0 }, ghosts: [] } },
+    /Enter applies it/,
+  ],
+  ['Steps', { steps: steps() }, /Arrow keys step through/],
+  ['the editor of the steps', { steps: steps({ edit: true }) }, /move them a step/],
+  ['Undo Steps', { history: { at: 0, n: 2, first: 0 } }, /Click a mark/],
+  ['the lasso', { sticky: { id: 'lasso' } }, /Draw around/],
+  ['the pivot', { sticky: { id: 'pivot' } }, /rotate about/],
+  ['the pick', { sticky: { id: 'pick' } }, /pick it up/],
+  ['the move to a group', { sticky: { id: 'regroup' } }, /Pick the group/],
+  ['paint', { tool: 'select', sticky: { id: 'paint', color: '#f4c747' } }, /each piece you click/],
+  ['the second piece of Measure', { tool: 'measure', measure: ['x'] }, /second piece/],
+  ['a carried piece', { tool: 'select', carry: { id: 'x', mode: 'move' } }, /Esc puts it back/],
+  ['a spot that is said', { snapWhy: '2 of 5: Locks 4 studs', spots: true }, /^2 of 5/],
+  ['the section bar', { view: { section: { axis: 'x', at: 1, flip: false }, bar: 'section' } }, /move the plane/],
+];
+test('a name never takes the place of what a state asks for, and stands in for what a tool says in general', () => {
+  for (const [state, more, said] of OWN) {
+    const hud = drawn(1440, 900, { model: chosen().model, ...more });
+    for (const id of ['home', 'undo', 'plus', 'settings', 'steps:next', 'history:back']) {
+      hud.hover = id;
+      settle(hud);
+      assert.match(line(hud).said.replace(/ +/g, ' '), said, `${state}, over ${id}`);
+    }
+  }
+  // An open wheel has its line as well.
+  const { model } = chosen(),
+    wheel = drawn(1440, 900, { model, tool: 'select', wheel: { id: model.bricks[0].id, x: 700, y: 400 } });
+  wheel.hover = 'home';
+  settle(wheel);
+  assert.match(line(wheel).said, /^Pick an action/);
+  for (const more of [
+    {},
+    { half: true },
+    { tool: 'select' },
+    { tool: 'transform' },
+    chosen(),
+    { ...chosen(), tool: 'select' },
+    { tool: 'measure' },
+  ]) {
+    const hud = drawn(1440, 900, more);
+    hud.hover = 'home';
     settle(hud);
-    return line(hud).said;
-  };
-  const list = ['a', 'b', 'c'].map((id) => ({ ids: [id], parts: [] })),
-    { model } = chosen(),
-    steps = drawn(1440, 900, { model, steps: { list, i: 1, page: 0, pick: [], early: [], spot: null } });
-  assert.equal(said(steps, 'steps:prev'), 'Previous Step (←)');
-  assert.equal(said(steps, 'steps:next'), 'Next Step (→)');
-  model.add({ part: 'b24', x: 6, y: 0, z: 0, r: 0, color: '#f4c747' });
-  const undo = drawn(1440, 900, { model, history: { at: 1, n: 2, first: 0 } });
-  assert.equal(said(undo, 'history:back'), 'One step back (←)');
-  assert.equal(said(undo, 'history:forward'), 'One step forward (→)');
+    assert.equal(line(hud).said, 'Reset View (F)', JSON.stringify(more.tool));
+  }
+});
+test('a state that begins while a name is still held takes the line at once', () => {
+  const hud = drawn(1440, 900, { model: chosen().model });
+  hud.hover = 'home';
+  settle(hud);
+  hud.hover = null;
+  hud.s.sticky = { id: 'lasso' };
+  settle(hud);
+  assert.match(line(hud).said, /^Draw around/);
+});
+test('only a mouse has the line say a name: a finger or a pen on the same button does not', () => {
+  const hud = drawn(1440, 900),
+    usual = line(hud).said,
+    over = (id, byTouch) => {
+      Object.assign(hud, { hover: id, byTouch });
+      settle(hud);
+      return line(hud).said;
+    };
+  assert.equal(over('home', true), usual);
+  assert.equal(over('home', false), 'Reset View (F)');
+  assert.equal(over('plus', true), usual);
 });

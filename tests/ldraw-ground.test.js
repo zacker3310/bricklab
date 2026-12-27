@@ -83,6 +83,33 @@ test('a file that no ground holds keeps the most that one can, on the smallest g
   );
   assert.ok(wall.report.placed >= 32, `${wall.report.placed}`);
 });
+test('a wide file never places fewer pieces than on the plate of 32 studs that every build begins with', () => {
+  // The part of each that is kept on the table is one piece half a stud off, and then a plate that is enough for it refuses it.
+  for (const pieces of [
+    [
+      '1 4 4080 -8 60 -1 0 0 0 1 0 0 0 -1 14769.dat',
+      '1 4 3030 -24 700 -1 0 0 0 1 0 0 0 -1 3941.dat',
+      '1 4 380 -24 0 1 0 0 0 1 0 0 0 1 3307.dat',
+    ],
+    [
+      '1 4 4750 -8 0 0 0 1 0 1 0 -1 0 0 2420.dat',
+      '1 4 5660 -8 20 0 0 -1 0 1 0 1 0 0 2420.dat',
+      '1 4 2000 -16 640 0 0 -1 0 1 0 1 0 0 32000.dat',
+    ],
+    [
+      '1 4 60 -24 160 1 0 0 0 1 0 0 0 1 47905.dat',
+      '1 4 3090 -24 60 0 0 1 0 1 0 -1 0 0 3623.dat',
+      '1 4 4030 -24 0 1 0 0 0 1 0 0 0 1 87079.dat',
+    ],
+  ]) {
+    const { doc, report } = importLdraw(file(...pieces));
+    assert.equal(report.placed, 1, JSON.stringify(report));
+    assert.ok(new Model().replace(doc), 'it opens');
+    assert.equal('plate' in doc, false);
+    const told = report.refused.reduce((n, r) => n + r.count, 0);
+    assert.equal(report.placed + told, pieces.length, 'each piece is accounted for once');
+  }
+});
 test("a build of the studio's own keeps its plate, large or small, however little of it is used", () => {
   for (const plate of [16, 48, 64, 0]) {
     const m = new Model();

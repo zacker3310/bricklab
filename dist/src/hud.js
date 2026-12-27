@@ -7,6 +7,7 @@ import { desktop, hasMenu } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
 import {
+  givesWay,
   hint,
   selected,
   inspector,
@@ -40,6 +41,8 @@ export class HUD {
     this.items = [];
     this.zones = [];
     this.hover = null;
+    // Whether a finger or a pen was there last, and not a mouse.
+    this.byTouch = false;
     this.pressed = null;
     this.focus = -1;
     // Whether a message took the control of the build's name out of the list.
@@ -177,9 +180,10 @@ export class HUD {
     return true;
   }
 }
-// What the control under the mouse is called, with its key, where only a picture on it says so. A dialog is over the line.
-function nameOver({ s, zones, hover, mode }) {
-  if (!hover || mode !== 'desktop' || s.modal || s.drag) return null;
+// What the control under the mouse is called, with its key, where only a picture on it says so. A dialog is over the line,
+// and what the line asks for just now is more than a name. A finger or a pen has left when its press ends.
+function nameOver({ s, zones, hover, byTouch, mode }) {
+  if (!hover || byTouch || mode !== 'desktop' || s.modal || !givesWay(s)) return null;
   const zone = zones.findLast((z) => z.id === hover);
   return zone?.picture ? zone.label + (zone.keys ? ` (${zone.keys})` : '') : null;
 }
@@ -188,7 +192,7 @@ const GAP = 150;
 function keepName(hud, over) {
   const now = performance.now();
   if (over) [hud.named, hud.namedUntil] = [over, Infinity];
-  else if (hud.hover || hud.s.modal || hud.s.drag) hud.named = null;
+  else if (hud.hover || hud.s.modal || !givesWay(hud.s)) hud.named = null;
   else if (hud.namedUntil === Infinity) {
     hud.namedUntil = now + GAP;
     setTimeout(() => (hud.dirty = true), GAP + 10);

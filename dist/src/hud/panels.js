@@ -34,21 +34,32 @@ export const pickHint = (s, tool) =>
       ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
 // While the section bar is up the arrows move the plane and Esc closes the bar, so the line says that in place of what else
-// they do. A tool that waits for a press keeps Esc.
+// they do. Of what a tool says in general only the first part stays, so that it is all one line on a narrow window; anything
+// else is kept `whole`. A tool that waits for a press keeps Esc.
 const GAP = '  ·  ';
-export function withSection(s, touch, line) {
+export function withSection(s, touch, line, whole = false) {
   if (!sectionKeys(s, touch)) return line;
-  const waits = armed(s.sticky);
+  const waits = armed(s.sticky),
+    said = line.split(GAP).slice(0, whole ? undefined : 1);
   return [
-    ...line.split(GAP).filter((said) => !said.startsWith('Arrows ') && (waits || !said.startsWith('Esc '))),
-    'Arrows move the section plane',
-    'Shift moves it further',
+    ...said.filter((part) => !part.startsWith('Arrows ') && (waits || !part.startsWith('Esc '))),
+    'Arrows move the plane',
+    'Shift further',
     ...(waits ? [] : ['Esc closes its bar']),
   ].join(GAP);
 }
+// Whether the line says something that belongs to what is going on, and not what the tool says in general.
+const asks = (s) =>
+  !!(s.drag || s.view.explode || s.fix || s.steps || s.history || s.sticky || s.carry || s.wheel) ||
+  (s.tool === 'measure' && s.measure.length === 1) ||
+  (s.tool === 'build' && !!s.snapWhy);
+// Whether the line may give its place to the name of a button.
+export const givesWay = (s) => !asks(s) && !sectionKeys(s, false);
 // The line above the toolbar says what a click will do right now.
 export function hint() {
-  return withSection(this.s, this.mode !== 'desktop', clickHint.call(this));
+  const { s } = this,
+    line = clickHint.call(this);
+  return withSection(s, this.mode !== 'desktop', line, asks(s) && line !== pickHint(s, s.tool));
 }
 function clickHint() {
   const s = this.s,

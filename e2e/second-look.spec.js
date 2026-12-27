@@ -75,6 +75,83 @@ test('the colours of the paint ring are as bright as each other, with no shadow 
   expect(Math.min(...parts), JSON.stringify(bright)).toBeGreaterThan(0.85 * Math.max(...parts));
 });
 
+// Four walls six bricks high, and no roof.
+const TALL = build(
+  [0, 1, 2, 3, 4, 5].flatMap((i) => [
+    piece('n' + i, 'b18', -4, 3 * i, -2, COLOR.coral),
+    piece('m' + i, 'b18', -4, 3 * i, 2, COLOR.azure),
+    { ...piece('w' + i, 'b13', -4, 3 * i, -1, COLOR.leaf), r: 1 },
+    { ...piece('e' + i, 'b13', 3, 3 * i, -1, COLOR.leaf), r: 1 },
+  ]),
+);
+test('under a level section Tab goes to what is seen before the top of the wall that is cut away', async ({
+  studio,
+}) => {
+  await studio.open({ project: TALL });
+  await studio.click('category:Plates');
+  await studio.click('part:p44');
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Section Plane');
+  await studio.press('Enter');
+  await studio.click('section:y');
+  for (let i = 0; i < 3; i++) await studio.press('ArrowLeft');
+  const { axis, at } = (await studio.diag()).view.section;
+  expect([axis, at]).toEqual(['y', 6]);
+  await studio.hoverWorld(0, 3, 3);
+  const heights = [];
+  await studio.press('Tab');
+  const { n } = (await studio.diag()).snap;
+  for (let i = 1; i < n; i++) {
+    heights.push((await studio.diag()).ghosts[0].y);
+    await studio.press('Tab');
+  }
+  expect(heights[0]).toBeLessThan(6);
+  expect(heights).toContain(18);
+});
+test('a finger or a pen on a button leaves no name in the line, and a fix that waits keeps its own words', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({
+    project: build([piece('a', 'b24', -6, 0, 0, COLOR.coral), piece('air', 'b22', 0, 9, 6, COLOR.leaf)]),
+  });
+  const hint = async () => (await studio.diag()).hint,
+    usual = await hint(),
+    client = await page.context().newCDPSession(page),
+    { cx, cy } = await studio.zone('home');
+  expect(usual).toMatch(/^Click to place/);
+  const touch = (type, by) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: by === null ? [] : [{ x: cx + by, y: cy, id: 1 }] });
+  await touch('touchStart', 0);
+  await touch('touchMove', 3);
+  await touch('touchMove', 4);
+  await touch('touchEnd', null);
+  await studio.frames();
+  expect(await hint()).toBe(usual);
+  const grid = await studio.zone('grid');
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: grid.cx,
+    y: grid.cy,
+    pointerType: 'pen',
+  });
+  await studio.frames();
+  expect(await hint()).toBe(usual);
+  // The mouse on the very same button has its name.
+  await page.mouse.move(grid.cx + 2, grid.cy);
+  await studio.frames();
+  expect(await hint()).toBe('Toggle Grid');
+  await studio.click('check');
+  await studio.until((d) => d.modal === 'check', 'the check');
+  await studio.click('check:fix:0');
+  await studio.until((d) => d.fix, 'the fix');
+  for (const id of ['home', 'undo']) {
+    const zone = await studio.zone(id);
+    await page.mouse.move(zone.cx, zone.cy);
+    await studio.frames();
+    expect(await hint()).toMatch(/Enter applies it/);
+  }
+});
 test('the mouse on a button with only a picture reads its name over the tools, and the hint comes back after', async ({
   studio,
   page,

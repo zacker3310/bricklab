@@ -6,6 +6,7 @@
 import { LIMIT } from '../model.js';
 import { places } from '../alternatives.js';
 import { model, session, state } from './stage.js';
+import { wouldBeCut } from './visibility.js';
 
 // What the solver was last asked about the piece in hand, and what it said.
 let last = null;
@@ -19,7 +20,7 @@ function find(asked) {
   // Pointed at nothing but a frame, it has no other place to go.
   if (asked.frameOnly) return [];
   const target = (asked.target && model.piece(asked.target.id)) || null;
-  return places(model, { ...asked, target }).filter((found) => found.ok);
+  return places(model, { ...asked, target, unseen: wouldBeCut }).filter((found) => found.ok);
 }
 // Takes note of what the solver said, and answers what to go by: that, or the spot that Tab went on to.
 export function chosen(asked, found) {

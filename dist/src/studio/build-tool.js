@@ -3,7 +3,7 @@
 import { LIMIT, LIMIT_REACHED, UNIT, bounds, describe, fullName, part } from '../model.js';
 import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
-import { outOfSight, sectionSide } from '../view.js';
+import { outOfSight } from '../view.js';
 import { model, session, state, hud, world } from './stage.js';
 import { armed, chooses } from '../wheel.js';
 import { onBar } from '../hud/primitives.js';
@@ -15,6 +15,7 @@ import { added, commit, leftOut, spotFor, told } from './commit.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
 import { orBehind } from './inside.js';
+import { wouldBeCut } from './visibility.js';
 import { closeViewPanel, lookOnly, picking } from './view-actions.js';
 import { pickStep } from './step-edit.js';
 import { pickOne, pressArmed } from './edit-actions.js';
@@ -144,7 +145,6 @@ function pointed(x, y) {
     ? found
     : null;
 }
-const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
 // A piece in hand as the edit it would be.
 const asEdit = (b) => (ignoreId() ? { update: [{ id: ignoreId(), patch: b }] } : { add: [b] });
 export function updatePreview() {
@@ -198,7 +198,7 @@ export function updatePreview() {
         ? (both.why ?? '')
         : session.pick
           ? `${session.pick.i + 1} of ${session.pick.list.length}: ${said}`
-          : (behind(session.candidate) ? 'Behind the section plane. ' : '') +
+          : (wouldBeCut(session.candidate) ? 'Behind the section plane. ' : '') +
             (lastSolve.snapped ? 'Snapped: ' : '') +
             said;
   if (why !== state.snapWhy) {

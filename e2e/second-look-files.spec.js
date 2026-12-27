@@ -5,6 +5,7 @@ import { test, textSeen, textShown } from './support/panels.js';
 import { chooseFile } from './support/files.js';
 import { build, piece } from './support/move.js';
 import { gate } from './support/hinge.js';
+import { stored } from './support/steps.js';
 import { call, listenForTools } from './support/tools.js';
 
 const line = (x, z) => `1 4 ${x * 20 + 40} -24 ${z * 20 + 20} 1 0 0 0 1 0 0 0 1 3001.dat`;
@@ -57,14 +58,14 @@ test('with the section bar up the hint says what the arrows do, and once it is c
   await studio.page.keyboard.type('Section Plane');
   await studio.press('Enter');
   await studio.until((d) => d.view.bar === 'section', 'the bar');
-  expect(await hint()).toContain('Arrows move the section plane');
+  expect(await hint()).toContain('Arrows move the plane');
   expect(await hint()).not.toContain('nudge');
   const [was, { project }] = [await at(), await studio.diag()];
   await studio.press('ArrowRight');
   expect(await at()).not.toBe(was);
   expect((await studio.diag()).project).toEqual(project);
   await studio.press('Escape');
-  expect(await hint()).not.toContain('section plane');
+  expect(await hint()).not.toContain('the plane');
 });
 
 const TOWER = build(['a', 'b', 'c', 'd', 'e'].map((id, i) => piece(id, 'b24', 0, 3 * i, 0, COLOR.coral)));
@@ -81,7 +82,7 @@ test('Edit pressed inside Steps stays on the step that is open, and opening Step
   expect((await studio.diag()).steps.i).toBe(2);
   await studio.click('steps:edit');
   let d = await studio.diag();
-  expect([d.stepsView.edit, d.steps.i, d.stepsView.pick.length]).toEqual([true, 2, 5]);
+  expect([d.stepsView.edit, d.steps.i, d.stepsView.pick]).toEqual([true, 2, ['a', 'b', 'c']]);
   for (let i = 0; i < 4 && (await studio.diag()).stepsView; i++) await studio.press('Escape');
   await studio.until((now) => !now.stepsView, 'Steps to close');
   await studio.press('ControlOrMeta+k');
@@ -89,6 +90,39 @@ test('Edit pressed inside Steps stays on the step that is open, and opening Step
   await studio.press('Enter');
   d = await studio.until((now) => now.stepsView?.edit, 'the editor');
   expect(d.steps.i).toBe(4);
+});
+
+test('from the Steps bar only pieces that the open step shows are picked, and a key moves no other', async ({
+  studio,
+}) => {
+  await studio.open({ project: TOWER });
+  await studio.click('tool:transform');
+  // The three on top.
+  await studio.clickWorld(2, 15, 1);
+  for (const y of [10.5, 7.5]) await studio.clickWorld(2, y, 2, { modifiers: ['Shift'] });
+  expect((await studio.diag()).sel.toSorted()).toEqual(['c', 'd', 'e']);
+  await studio.click('steps:open');
+  for (let i = 0; i < 6; i++) await studio.press('ArrowLeft');
+  for (let i = 0; i < 2; i++) await studio.click('steps:next');
+  await studio.click('steps:edit');
+  expect((await studio.diag()).stepsView.pick).toEqual(['c']);
+  await studio.press('[');
+  expect(await stored(studio)).toEqual([['a'], ['c'], ['b'], ['d'], ['e']]);
+});
+test('Edit on a step that shows none of the selected pieces picks nothing', async ({ studio }) => {
+  await studio.open({ project: TOWER });
+  await studio.click('tool:transform');
+  await studio.clickWorld(1, 15, 1);
+  expect((await studio.diag()).sel).toEqual(['e']);
+  await studio.click('steps:open');
+  for (let i = 0; i < 6; i++) await studio.press('ArrowLeft');
+  await studio.click('steps:next');
+  await studio.click('steps:edit');
+  const d = await studio.diag();
+  expect([d.stepsView.edit, d.steps.i, d.stepsView.pick]).toEqual([true, 1, []]);
+  // With nothing picked the key moves the step that is open.
+  await studio.press('[');
+  expect(await stored(studio)).toEqual([['b'], ['a'], ['c'], ['d'], ['e']]);
 });
 
 test('Undo names the last angle of a run on the hinge, and grouping its two sides says to close it', async ({

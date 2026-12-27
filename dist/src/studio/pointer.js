@@ -162,8 +162,10 @@ export function bindPointer() {
       return;
     }
     const z = hud.hit(e.clientX, e.clientY);
-    if (hud.hover !== z?.id) {
+    const byTouch = e.pointerType !== 'mouse';
+    if (hud.hover !== z?.id || hud.byTouch !== byTouch) {
       hud.hover = z?.id;
+      hud.byTouch = byTouch;
       hud.dirty = true;
     }
     canvas.style.cursor = z

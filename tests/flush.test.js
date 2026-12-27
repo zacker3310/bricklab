@@ -45,7 +45,7 @@ function flushAt(m, asked, y, name, corner) {
   const list = places(m, asked),
     own = solve(m, asked);
   if (own.ok) assert.deepEqual(list[0], own, `${name}: a click without Tab stays as it was`);
-  assert.ok(list.length <= 8, name);
+  assert.ok(list.length <= 10, name);
   const spots = list.map((f) => JSON.stringify(f.spot));
   assert.equal(new Set(spots).size, spots.length, `${name}: ${spots}`);
   for (const f of list) assert.equal(m.valid({ part: asked.part, color, ...f.spot }), null);
@@ -162,6 +162,7 @@ test('it only looks, and with gravity on it finds the same roof', () => {
 });
 test('in random builds it is the plain spot, at most two flush ones, and then what there was, in its order', () => {
   let seed = 5,
+    longer = 0,
     more = 0;
   const rand = (n) => (seed = (seed * 48271) % 2147483647) % n,
     key = ({ spot: { x, y, z, r, dx = 0, dz = 0 } }) => `${x} ${y} ${z} ${r} ${dx} ${dz}`;
@@ -201,7 +202,41 @@ test('in random builds it is the plain spot, at most two flush ones, and then wh
     });
     assert.ok(n !== undefined, `${where}: ${list.map(key)} | ${was}`);
     if (n) more++;
-    assert.deepEqual(places(m, asked), list.slice(0, 8), where);
+    // None of the eight that Tab went round before is lost for a flush one.
+    const short = places(m, asked),
+      eight = alternatives(m, asked).map(key);
+    assert.deepEqual(
+      eight.filter((k) => !short.some((f) => key(f) === k)),
+      [],
+      where,
+    );
+    assert.ok(short.length <= eight.length + n, where);
+    if (short.length > 8) longer++;
   }
   assert.ok(more > 60, `${more} with a flush one`);
+  assert.ok(longer > 10, `${longer} with more than eight`);
+});
+test('a flush spot that would not be seen comes after every spot that is', () => {
+  const m = house(6),
+    key = ({ spot }) => JSON.stringify(spot);
+  // As under a level cut at two bricks, with the pointer on the front of the wall below it.
+  for (const [part, x] of [
+    ['p44', 0.2],
+    ['p66', 1.3],
+  ]) {
+    const asked = pointed(m, part, 0, x, 1.1, 3),
+      plain = places(m, asked),
+      from = solve(m, asked).ok ? 1 : 0;
+    assert.equal(plain[from].spot.y, 18, `${part}: the top of the wall is first`);
+    const list = places(m, { ...asked, unseen: (b) => b.y >= 6 });
+    assert.deepEqual(list.map(key).sort(), plain.map(key).sort(), `${part}: none is lost`);
+    assert.ok(list[from].spot.y < 6, `${part}: ${list.map(key)}`);
+    const first = list.findIndex((f) => key(f) === key(plain[from]));
+    assert.ok(
+      list.slice(first).every((f) => f.spot.y >= 6),
+      part,
+    );
+    // A cut that hides nothing of it changes nothing.
+    assert.deepEqual(places(m, { ...asked, unseen: () => false }), plain);
+  }
 });
