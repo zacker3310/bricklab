@@ -525,3 +525,30 @@ export function mould(T, p) {
   parts.forEach((g) => g.dispose());
   return out;
 }
+
+// How a piece is turned in a picture of it: seen from above and in front, turned 45° so two side faces show, like the
+// bricks on the plate.
+export const PICTURED = [Math.PI * 0.21, -Math.PI / 4, 0];
+const stands = new WeakMap();
+// Where a piece goes that is `s` times its size and stands on a tile whose face is at `base`: what its middle is off by, how
+// high it is put so that all of it is over the tile, and how high it ends.
+export function standing(T, geometry, s, base) {
+  if (!stands.has(geometry)) {
+    const turn = new T.Euler(...PICTURED);
+    geometry.computeBoundingSphere();
+    const { x, y } = geometry.boundingSphere.center.clone().applyEuler(turn),
+      place = geometry.attributes.position,
+      at = new T.Vector3();
+    let least = Infinity,
+      most = -Infinity;
+    for (let i = 0; i < place.count; i++) {
+      const { z } = at.fromBufferAttribute(place, i).applyEuler(turn);
+      least = Math.min(least, z);
+      most = Math.max(most, z);
+    }
+    stands.set(geometry, { x, y, least, most });
+  }
+  const { x, y, least, most } = stands.get(geometry),
+    z = base + 0.5 - least * s;
+  return { x: x * s, y: y * s, z, top: z + most * s };
+}
