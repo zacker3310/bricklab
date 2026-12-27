@@ -25,6 +25,18 @@ test('Print in the Steps strip makes a booklet that ends on a Print button, on e
     expect(Math.min(zone.w, zone.h), `Print at ${at}`).toBeGreaterThanOrEqual(44);
     // The first picture is let through and the others wait.
     await page.evaluate(async () => {
+      // Where Cancel is in every frame, from the first one.
+      window.places = new Set();
+      window.watching = true;
+      const look = () => {
+        const button = [...document.querySelectorAll('.bl-progress button')].find((b) => b.textContent === 'Cancel');
+        if (button) {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          window.places.add([x, y, width, height].join());
+        }
+        if (window.watching) requestAnimationFrame(look);
+      };
+      look();
       const { world } = await import('./src/studio/stage.js'),
         { topDown } = Object.getPrototypeOf(world);
       let n = 0;
@@ -45,6 +57,12 @@ test('Print in the Steps strip makes a booklet that ends on a Print button, on e
     await page.evaluate(() => (window.letThrough = 1000));
     const go = progress(page).getByRole('button', { name: 'Print' });
     await expect(go).toBeVisible();
+    await studio.frames(2);
+    const places = await page.evaluate(() => {
+      window.watching = false;
+      return [...window.places];
+    });
+    expect(places, `the places of Cancel at ${at}`).toHaveLength(1);
     const { width, height } = page.viewportSize();
     for (const name of ['Cancel', 'Print']) {
       const box = await progress(page).getByRole('button', { name }).boundingBox();

@@ -132,9 +132,43 @@ export function clearView({ position, target }, box, { flat = false, shape, leas
   const to = middle.map((v, i) => v - ways.reduce((sum, [way, half, at]) => sum + way[i] * half * at * away, 0));
   return { position: to.map((v, i) => v - look[i] * away), target: to };
 }
+// How far off closeView() is from what it looks at, as a build grows: with the first of `groups` of boxes, with the first two,
+// and so on. Each box is looked at once, however many groups there are. Where there is no box yet it is not a number.
+export function closeDistances({ position, target }, groups, { shape, least = 0 }) {
+  const look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    ways = [
+      [across, CLEAR * HALF * shape],
+      [cross(across, look), CLEAR * HALF],
+    ].map(([way, reach]) => ({ way, reach, most: -Infinity, fewest: Infinity })),
+    low = [Infinity, Infinity, Infinity],
+    high = low.map((v) => -v);
+  return groups.map((boxes) => {
+    for (const b of boxes)
+      for (const x of [b.x, b.x2])
+        for (const y of [b.y * UNIT, b.y2 * UNIT])
+          for (const z of [b.z, b.z2]) {
+            const at = [x, y, z],
+              deep = dot(at, look);
+            at.forEach((v, k) => {
+              low[k] = Math.min(low[k], v);
+              high[k] = Math.max(high[k], v);
+            });
+            for (const w of ways) {
+              const out = dot(at, w.way);
+              w.most = Math.max(w.most, out - w.reach * deep);
+              w.fewest = Math.min(w.fewest, out + w.reach * deep);
+            }
+          }
+    // From the middle of all of them.
+    const middle = low.map((v, k) => (v + high[k]) / 2);
+    return Math.max(least, ...ways.map(({ most, fewest, reach }) => (most - fewest) / (2 * reach) + dot(middle, look)));
+  });
+}
 // The same way of looking for a picture with nothing over it, `shape` times as wide as high, as near as has every one of
 // the boxes in it. The box round them all can be mostly empty, and then this comes closer than clearView() would.
-export function closeView({ position, target }, boxes, { shape, least = 0 }) {
+export function closeView(from, boxes, { shape, least = 0 }) {
+  const { position, target } = from;
   const look = unit(sub(target, position)),
     across = unit(cross(look, [0, 1, 0])),
     round = roundAll(boxes),
@@ -149,16 +183,7 @@ export function closeView({ position, target }, boxes, { shape, least = 0 }) {
       [across, CLEAR * HALF * shape],
       [cross(across, look), CLEAR * HALF],
     ].map(([way, reach]) => ({ way, reach, out: corners.map((at) => dot(at, way)) }));
-  let away = least;
-  for (const { reach, out } of ways) {
-    let most = -Infinity,
-      fewest = Infinity;
-    out.forEach((v, i) => {
-      most = Math.max(most, v - reach * deep[i]);
-      fewest = Math.min(fewest, v + reach * deep[i]);
-    });
-    away = Math.max(away, (most - fewest) / (2 * reach));
-  }
+  const [away] = closeDistances(from, [boxes], { shape, least });
   // From there, as much is left free on one side as on the other. Which corners are the outermost depends on where the
   // middle is, so it is looked for again from each middle found.
   const to = [...middle];

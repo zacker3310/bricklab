@@ -30,6 +30,44 @@ function dropOpeningTap(dialog) {
       if (type === 'click') over.abort();
     });
 }
+// The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
+// that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this
+// many ms, or this many px away, is one of its own: pointer.js takes as many for a double click on the build.
+const DOUBLE = 500,
+  NEAR = 4;
+function dropSecondPress(dialog) {
+  let last = null;
+  // A click from the keyboard has no place, and a count of 0. One beside the dialog is on no button, and the next may be meant.
+  dialog.addEventListener('click', (e) => (last = e.detail && e.target !== dialog ? e : null), true);
+  const waiting = new AbortController();
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (dialog.open) return;
+      waiting.abort();
+      if (!last || e.timeStamp - last.timeStamp > DOUBLE) return;
+      if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) >= NEAR) return;
+      const over = new AbortController(),
+        drop = (event) => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        };
+      drop(e);
+      for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
+        window.addEventListener(type, drop, { capture: true, signal: over.signal });
+      window.addEventListener('pointerdown', () => over.abort(), { capture: true, signal: over.signal });
+    },
+    { capture: true, signal: waiting.signal },
+  );
+  // A key in between says that the next press is meant.
+  window.addEventListener('keydown', () => dialog.open || waiting.abort(), { capture: true, signal: waiting.signal });
+}
+// Shows a dialog that is on the page, and keeps the presses that open and close it from doing anything else.
+function show(dialog) {
+  dropOpeningTap(dialog);
+  dropSecondPress(dialog);
+  dialog.showModal();
+}
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
 // What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
 // example names no parameter, since in that parameter's own box it would be refused.
@@ -144,15 +182,15 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
     });
     dialog.addEventListener('keydown', (e) => e.stopPropagation());
     document.body.append(dialog);
-    dropOpeningTap(dialog);
-    dialog.showModal();
+    show(dialog);
     inputs[0]?.input.select?.();
   });
 }
 // A dialog over work that takes a while: a bar, a line of words, the last picture and Cancel. Its `signal` is aborted when
-// it goes, by Cancel, Esc or close(). say() tells how far the work is, and ready() puts a yellow button in it for what is
-// done with the result. That is called straight from the press, as the browser asks of printing.
-export function askProgress(title, about) {
+// it goes, by Cancel, Esc or close(). say() tells how far the work is, and ready() shows a yellow button, `label`, for what
+// is done with the result. That is called straight from the press, as the browser asks of printing.
+// Everything that comes or goes has its room from the start, so that Cancel never moves from under a finger.
+export function askProgress(title, about, label) {
   const over = new AbortController(),
     heading = el('h2', { textContent: title }),
     // Only the beginning and the end are read out, not every step of the way.
@@ -160,9 +198,11 @@ export function askProgress(title, about) {
     bar = el('progress', { max: 1, value: 0 }),
     count = el('p'),
     picture = el('img', { alt: '', hidden: true }),
+    frame = el('div', { className: 'bl-shot' }, picture),
     cancel = el('button', { type: 'button', textContent: 'Cancel' }),
-    actions = el('div', { className: 'bl-actions' }, cancel),
-    dialog = el('dialog', { className: 'bl-dialog bl-progress' }, heading, news, picture, bar, count, actions);
+    go = el('button', { type: 'button', className: 'bl-primary bl-away', textContent: label }),
+    actions = el('div', { className: 'bl-actions' }, cancel, go),
+    dialog = el('dialog', { className: 'bl-dialog bl-progress' }, heading, news, frame, bar, count, actions);
   dialog.setAttribute('aria-label', title);
   bar.setAttribute('aria-label', title);
   // The browser tells of a closed dialog a moment later, and what goes on under it is to stop now.
@@ -181,8 +221,7 @@ export function askProgress(title, about) {
     if (e.repeat && e.key === 'Enter') e.preventDefault();
   });
   document.body.append(dialog);
-  dropOpeningTap(dialog);
-  dialog.showModal();
+  show(dialog);
   return {
     signal: over.signal,
     say(done, of, words, src) {
@@ -190,14 +229,13 @@ export function askProgress(title, about) {
       count.textContent = words;
       if (src) Object.assign(picture, { src, hidden: false });
     },
-    ready(says, about, label, act) {
-      const go = el('button', { type: 'button', className: 'bl-primary', textContent: label });
+    ready(says, about, act) {
       go.addEventListener('click', act);
       heading.textContent = says;
       dialog.setAttribute('aria-label', says);
       news.textContent = about;
-      bar.hidden = count.hidden = true;
-      actions.append(go);
+      for (const done of [bar, count]) done.classList.add('bl-away');
+      go.classList.remove('bl-away');
       go.focus();
     },
     close,
@@ -294,7 +332,6 @@ export function openPalette(
   });
   draw();
   document.body.append(dialog);
-  dropOpeningTap(dialog);
-  dialog.showModal();
+  show(dialog);
   input.focus();
 }

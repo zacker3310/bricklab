@@ -3,7 +3,7 @@
 import { fullName, part } from './model.js';
 import { colourName, partsList } from './bom.js';
 import { exactBox } from './cad.js';
-import { PICTURE_SHAPE, closeView } from './space.js';
+import { PICTURE_SHAPE, closeDistances, closeView } from './space.js';
 import { lowered } from './step-plan.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -33,31 +33,40 @@ export function bookletPages({ name, bricks }, list) {
 }
 // The nearest that a page is seen from, in studs, so that a build of one small piece looks small.
 const NEAREST = 8;
-// Where the pages are seen from: the side that `from` looks from, with all of the pieces in the picture. So a reader finds
-// each step where the one before was.
-export const coverView = (bricks, from) => ({
-  ...closeView(
-    from,
-    bricks.map((b) => exactBox([b])),
-    { shape: PICTURE_SHAPE, least: NEAREST },
-  ),
-  projection: 'perspective',
-});
-// The same for step i, which may have a view of its own. A sub-build is built aside, and has the picture to itself. `whole`
-// is the view of the cover, which every other step has.
-export function pageView(list, i, bricks, from, whole = coverView(bricks, from)) {
-  const { sub, camera } = list[i];
-  if (camera) {
-    const { position, target, projection = 'perspective' } = camera;
-    return { position, target, projection };
+// How many times as far off a step has to be seen from than the one before, when it is seen from another place at all.
+const FURTHER = 1.4;
+// Where the pages are seen from: `cover`, and `steps` with one for each. All look from the side that `from` looks from. The
+// cover has the whole build in it. A step has what is built by then, and is seen from where the one before was for as long
+// as that will do, so that a reader finds the build where it was. A step may have a view of its own, and a sub-build is built
+// aside and has its pictures to itself.
+export function pageViews(list, bricks, from) {
+  const boxes = new Map(bricks.map((b) => [b.id, exactBox([b])])),
+    fit = { shape: PICTURE_SHAPE, least: NEAREST },
+    around = (all) => ({ ...closeView(from, all, fit), projection: 'perspective' }),
+    // What each step adds to the build.
+    added = list.map(({ sub, ids }) => (sub ? [] : ids.map((id) => boxes.get(id)))),
+    distances = closeDistances(from, added, fit),
+    cover = around([...boxes.values()]),
+    subs = new Map(),
+    steps = [];
+  let view = cover,
+    off = closeDistances(from, [[...boxes.values()]], fit)[0];
+  // From the last one back, to a nearer place as soon as all that is built by then is in the picture there.
+  for (let i = list.length - 1; i >= 0; i--) {
+    const { sub, camera } = list[i];
+    if (!sub && distances[i] * FURTHER <= off) {
+      view = around(added.slice(0, i + 1).flat());
+      off = distances[i];
+    }
+    if (sub && !subs.has(sub)) {
+      const low = lowered(list, i, bricks);
+      subs.set(sub, around(bricks.filter((b) => low.has(b.id)).map((b) => exactBox([{ ...b, ...low.get(b.id) }]))));
+    }
+    steps[i] = camera ? keptAs(camera) : sub ? subs.get(sub) : view;
   }
-  if (!sub) return whole;
-  const low = lowered(list, i, bricks);
-  return coverView(
-    bricks.filter((b) => low.has(b.id)).map((b) => ({ ...b, ...low.get(b.id) })),
-    from,
-  );
+  return { cover, steps };
 }
+const keptAs = ({ position, target, projection = 'perspective' }) => ({ position, target, projection });
 
 const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ESCAPED[c]);
@@ -75,13 +84,17 @@ const STYLE = [
   'ul{list-style:none}',
   'li{break-inside:avoid;padding:0 0 1.5mm 6mm;text-indent:-6mm}',
   'li svg{width:4mm;height:4mm;margin-right:2mm;vertical-align:-.6mm}',
-  'img{display:block;width:100%;border:.2mm solid #aab4bc;border-radius:2mm}',
-  '.front{break-after:page}.front p{margin:2mm 0 8mm;font-size:13pt}',
+  // As wide as there is room for, and never so high that it goes over the page with a long name or note above it.
+  'img{display:block;max-width:100%;max-height:calc(100vh - 62mm);border:.2mm solid #aab4bc;border-radius:2mm}',
+  '.front{break-after:page}.front img{max-height:calc(100vh - 55mm)}.front p{margin:2mm 0 8mm;font-size:13pt}',
   '.cover{break-after:page}.cover h2{margin-bottom:4mm}',
   '.cover ul,.many ul{columns:3;column-gap:6mm}',
   '.step{break-inside:avoid;padding:4mm 0}',
   '.what{display:grid;grid-template-columns:5fr 2fr;gap:6mm;margin-top:2mm}',
   '.many .what{display:block}.many figure{width:50%}.many ul{margin-top:4mm;font-size:9pt}',
+  // Paper on its side has the room beside the picture and not under it.
+  '@media (orientation:landscape){.many .what{display:grid;grid-template-columns:1fr 2fr}.many figure{width:auto}' +
+    '.many ul{margin:0}.many li{padding-bottom:.8mm}}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +
     '-webkit-box-decoration-break:clone;box-decoration-break:clone}',
