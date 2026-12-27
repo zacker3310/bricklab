@@ -291,7 +291,7 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'plus') world.zoom(0.85);
   else if (id === 'minus') world.zoom(1.15);
   else if (id === 'grid') {
-    world.grid.visible = !world.grid.visible;
+    state.grid = world.grid.visible = !world.grid.visible;
     world.dirty = true;
     toast(world.grid.visible ? 'Grid on' : 'Grid off');
   } else if (['export', 'help', 'settings'].includes(id)) {

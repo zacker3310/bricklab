@@ -49,7 +49,7 @@ export function exposeDiagnostics() {
     // the desktop layout has a hint.
     focus: hud.zones[hud.focus]?.id ?? null,
     toast: state.toast && performance.now() < state.toastUntil ? state.toast : null,
-    hint: hud.mode === 'desktop' ? hud.hint() : null,
+    hint: hud.mode === 'desktop' ? (hud.named ?? hud.hint()) : null,
     grid: world.grid.visible,
     // What the build stands on, 0 for the bare table, and what is drawn of it: how wide the ground is, and how many studs.
     plate: model.plate,

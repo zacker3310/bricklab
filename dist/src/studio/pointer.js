@@ -297,9 +297,13 @@ export function bindPointer() {
     world.controls.enabled = true;
   });
   // A finger lifting also counts as leaving, so this clears only the hover preview; an aimed ghost stays until placed or cancelled.
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', (e) => {
     if (!session.start) {
       session.lastPointer = null;
+      if (e.pointerType === 'mouse' && hud.hover) {
+        hud.hover = null;
+        hud.dirty = true;
+      }
       updatePreview();
     }
   });

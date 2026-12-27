@@ -75,6 +75,8 @@ export function makeState() {
     // The pieces that the section plane cuts away. outOfSight() in ../view.js answers both.
     behind: new Set(),
     measure: [],
+    // Whether the lines of the grid are drawn on the plate.
+    grid: true,
     steps: null,
     // Ways of looking, set in the View panel: see view-actions.js. And of a picture of it: how many times the size of the
     // view, whether it has the pieces alone, and how large the canvas is that it is drawn on, in pixels.

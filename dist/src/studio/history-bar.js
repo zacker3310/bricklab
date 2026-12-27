@@ -27,7 +27,8 @@ export function historyAction(id) {
 }
 function openHistory() {
   if (!timeline(model).n) {
-    toast('Nothing to undo yet');
+    // Undo itself goes on past the opening of this build.
+    toast(model.past.length ? 'No steps in this build yet. Undo goes back to the one before.' : 'Nothing to undo yet');
     return;
   }
   closeSteps();
