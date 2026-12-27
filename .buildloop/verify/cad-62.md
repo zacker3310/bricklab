@@ -1,6 +1,6 @@
 # VERIFY cad-62
 
-Self-check by the author. No second reader has seen the diff.
+Self-check by the author. The first part is of the lane by itself; the review of the joined code is below.
 
 - `npm test`: 2356 pass, 1 fails: the service worker's file list, which wants `src/hud/help.js` and `src/refusals.js`.
 - `npm run check`: clean.
@@ -21,6 +21,31 @@ Self-check by the author. No second reader has seen the diff.
   one. Mended, with a test.
 - Dark words were pale because half covered pixels are mixed in linear light, which favours the light ground, and because
   words began between two pixels. Of the pixels round "Build" 6 in 100 had 7 to 1 before and 21 in 100 after.
+
+## The review of the joined code, and what came of it
+
+A reviewer who did not write this found six things, and all were so. Each has a test in `e2e/first-hour.spec.js` that failed first on
+the joined code, but for the panels: that was seen in the reviewer's script, and the browser test for it passed before the change too.
+The new Node tests import functions that did not exist, so they were not seen failing one by one.
+
+1. Quick clicks on neighbouring studs from far away were taken for double ones, and 400 ms ate every second click of a brisk stacker.
+   "Swallow only what would stand over the first piece" alone is not enough: measured with `b11`, a second click at the very same
+   pixel goes beside the first piece in 9 of 10 places, since the pointer is then on its side. So a click less than half a stud from
+   the first on screen is swallowed as well. With both rules 0 of 330 double clicks, with 0 to 2 px between, placed a second piece.
+2. The hint blocked presses and grew under the pointer. It lets them pass. The case "on the hint places nothing" was dropped for it.
+3. Panels were told to go into a window frame. All patterns go by the whole name now. Also found: off the edge of the bare table a file
+   was said to have a piece off a plate.
+4. "Space is occupied by" named mirror partners and pattern copies that would have moved away.
+5. The menu let Tab out to what is behind it, and stayed open behind the commands.
+6. Cmd+A did nothing with Select and nothing selected.
+
+Changed old tests: the double click tests give each click its time, so a slow machine cannot stretch it. `expectFocusMarked` in
+`e2e/support/visual.js` pressed Tab through what lies behind the open menu, where Tab does not go any more. It begins at the menu now and
+checks that each Tab stays in it.
+
+Runs, on a Mac with 2 workers: the whole browser suite on the first merge of cad-63 (`eeca7b0`): 2134 passed, 1 skipped, 2 failed, both
+that Tab test on the two phones. After mending it and merging cad-63 again: true-edits, phone-true-edits, tree, tree-view, edit-press,
+lock, phone-edit, first-hour, phone-first-hour, phone, phone-explode and phone-tools: 549 passed. `npm test`: 2368 pass, 0 fail.
 
 ## Not tested
 A real phone or tablet, a pen, Safari and Firefox, a screen reader, and the last commits on Linux.

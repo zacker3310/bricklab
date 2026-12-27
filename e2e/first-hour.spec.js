@@ -661,7 +661,10 @@ test.describe('13. the menu of a narrow window, with the keyboard', () => {
     expect(after.pieces).toBe(3);
   });
 
-  test('opened with the mouse, Tab begins at what closes it and Shift+Tab at its last row', async ({ studio, page }) => {
+  test('opened with the mouse, Tab begins at what closes it and Shift+Tab at its last row', async ({
+    studio,
+    page,
+  }) => {
     await page.setViewportSize({ width: 1000, height: 700 });
     await studio.open({ project: TRIO });
     for (const [key, at] of [
