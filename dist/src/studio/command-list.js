@@ -114,7 +114,7 @@ export function defineCommands() {
     ['steps:view', "Keep or Free This Step's View", '', 'camera angle'],
     ['grid', 'Toggle Grid'],
     ['plate', 'Build Plate…', '', 'baseplate size table ground studs large none'],
-    ['projects', 'My Builds', '', 'open starter library concorde'],
+    ['projects', 'My Builds', '', 'starter library concorde', 'Open a Build'],
     ['lib:new', 'New Build', '', 'empty plate'],
     ['lib:rename', 'Rename Build', '', 'name title'],
     ['lib:duplicate', 'Duplicate Build'],

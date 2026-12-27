@@ -58,6 +58,30 @@ test('the inspector has every verb at every height, behind More where they do no
   }
 });
 
+test("over an open menu a message leaves the build's name and the names in the menu to be read", () => {
+  for (const [w, h] of [
+    [390, 844],
+    [568, 264],
+    [844, 390],
+    [1000, 560],
+  ])
+    for (const toast of ['3 pieces copied. Paste puts them down.', 'The Move Tool is in hand already']) {
+      const more = { coarse: w < 1000, menu: true, model: new Model() },
+        bare = drawn(w, h, more),
+        hud = drawn(w, h, { ...more, toast, toastUntil: Infinity }),
+        tile = hud.items.findLast((it) => it.role === 'toast'),
+        scrim = bare.items.findLastIndex((it) => it.kind === 'scrim'),
+        names = bare.items
+          .slice(scrim)
+          .filter((it) => it.kind === 'text' && it.weight >= 600)
+          .map((it) => ({ x: it.x, y: it.y - it.size * 0.6, w: bare.textWidth(it.str, it.size, 600), h: it.size, it }));
+      assert.ok(names.length > 3);
+      for (const name of names) assert.ok(!cuts(tile, name), `${w}x${h}: ${name.it.str}`);
+      const under = bare.zones.find((z) => z.id === 'lib:rename');
+      if (under) assert.ok(!cuts(tile, under), `${w}x${h}: the name`);
+    }
+});
+
 test('with a hinge in hand its angle and every verb are in reach on a low window too', () => {
   const at = (id, part, x, y) => ({ id, part, x, y, z: 0, r: 0, color: '#ef6454' }),
     model = new Model();

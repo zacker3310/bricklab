@@ -133,7 +133,7 @@ export function action(id, { keep = false, add = false } = {}) {
     if (model.revision !== revision) action('tool:transform');
   } else if (id.startsWith('xf:')) {
     // Select selects everything itself.
-    const selects = state.tool === 'select' && !state.sticky && ['xf:all', 'xf:invert'].includes(id);
+    const selects = state.tool === 'select' && !state.sticky && /^xf:(all|invert)$/.test(id);
     if (!chooses(state) && !selects) action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));

@@ -100,7 +100,7 @@ function take(did) {
   const { list, along } = whole,
     next = clipOf(model, list),
     hidden = along ? `, ${along} of them hidden` : '',
-    down = `Paste puts them down${turnedIn(list) ? ', with the hinge closed' : ''}.`;
+    down = `Paste puts ${list.length === 1 ? 'it' : 'them'} down${turnedIn(list) ? ', with the hinge closed' : ''}.`;
   if (did === 'cut' && !edit({ remove: list.map((o) => o.id) }, `Cut ${plural(list.length)}`)) return;
   clip = next;
   if (did === 'cut') toast(withFallen(`${plural(list.length)} cut${hidden}. ${down}`, 'Cut'), 'undo');

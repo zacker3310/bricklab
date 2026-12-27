@@ -128,7 +128,7 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 **I** picks up part, colour and finish from any piece, with any tool. **K**, or the clock beside Undo and Redo, shows the last steps in a row: press one to go there, and the later ones stay until you build something.
 
-Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command: the exact name comes first, then names and words that begin with what was typed, then other words for the same thing, such as `ruler` or `screenshot`. A command that cannot act says why.
+Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command: the exact name comes first, then names and words that begin with what was typed, then other words for the same thing, such as `ruler` or `screenshot`. A command that cannot act says why. One that deletes, replaces or resets is not put first for a letter or two that something else begins with as well.
 
 ## Symmetry
 
@@ -225,7 +225,7 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 ## Known limitations
 
 - **A start that fails says so.** When a file of the studio does not come, or nothing has happened for ten seconds, the start screen says what is wrong and offers Try Again. Files of two versions make it load again by itself, once.
-- **A lost WebGL 2 context reopens the studio.** It saves the build first and does so by itself once in a tab; after that it waits for Try Again. A build that could not be saved can be downloaded there, and Try Again asks twice.
+- **A lost screen reopens the studio.** On WebGL 2 and WebGPU the build is saved first. On WebGL 2 the studio opens again by itself once in a tab and then waits for Try Again. A build that could not be saved can be downloaded there, and Try Again asks twice.
 - **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop Settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
 - **WebGL 2 fallback.** On one macOS machine in October 2026, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. The same machine no longer shows it: with Chromium 161 in December 2026 the WebGL 2 studio draws its first frame in about half a second and orbits a 2,000-piece build at 60 frames a second, and every browser test runs on WebGL 2. Reports from other machines are welcome.
 - **Messages on very small screens.** With the catalog or the menu open on a screen of about 320 by 568 there is no free spot, so a message covers a few of their controls for the seconds it is up. Its Undo can always be tapped. In Design on a screen of 568 by 264, Dissolve overlaps More.

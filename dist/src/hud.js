@@ -235,7 +235,8 @@ function message(hud, touch) {
     frame = room(hud, touch ? 8 : 16),
     limit = frame.w - 36 - (act ? 80 : 0),
     all = controls(hud.zones),
-    heads = titles(hud),
+    // The name of the build is no control for as long, but it is to be read.
+    heads = [...titles(hud), ...hud.zones.filter((z) => z.id === 'lib:rename')],
     places = [solid(hud), [...all, ...words(hud)], [...all, ...heads]],
     set = (rows) => {
       const w = Math.max(
@@ -250,6 +251,8 @@ function message(hud, touch) {
     ...places.map((blocks) => [blocks, [1, 2, 3]]),
     [[...all, ...heads], [1, 2, 3, 4, 5, 6], 0],
     [[...inFront(hud), ...heads], [1, 2, 3, 4, 5, 6], 0],
+    // Over the menu it then lies beside the names in it.
+    ...(s.menu ? [[heads, [1, 2, 3, 4, 5, 6], 0]] : []),
   ]) {
     for (const n of counts) {
       const box = set(evenLines(hud, s.toast, n, 14, 500, limit)),
@@ -282,7 +285,10 @@ function message(hud, touch) {
   if (act) hud.button(act.id, act.label, x + w - 78, y + (h - bh) / 2, 68, bh, { small: true });
 }
 // The boxes of the words and catalog pieces that are in front: over the last scrim, where there is one.
-const titles = (hud) => words(hud, (it) => it.kind === 'text' && it.weight >= 700 && it.size >= 16);
+const titles = (hud) => {
+  const [weight, size] = hud.s.menu ? [600, 0] : [700, 16];
+  return words(hud, (it) => it.kind === 'text' && it.weight >= weight && it.size >= size);
+};
 function words(hud, which = () => true) {
   const front = hud.items.findLastIndex((it) => it.kind === 'scrim') + 1;
   return hud.items.slice(front).flatMap((it) => {

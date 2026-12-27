@@ -52,6 +52,25 @@ test.describe('a start that fails', () => {
     expect(seen.n).toBe(1);
   });
 
+  for (const [what, answer] of [
+    ['503', { status: 503, body: 'Service Unavailable' }],
+    ['404', { status: 404, body: 'Not found' }],
+  ])
+    test(`where the server answers ${what} the page there is stays, with its button`, async ({ page }) => {
+      const seen = visits(page);
+      // The page itself has come, and everything after it is refused.
+      await page.route('**/*', (r) =>
+        r.request().isNavigationRequest() && seen.n < 2
+          ? r.fallback()
+          : r.fulfill({ contentType: 'text/plain', ...answer }),
+      );
+      await go(page);
+      await expect(again(page)).toBeVisible();
+      await expect(words(page)).toHaveText('A part of the studio could not be loaded.');
+      await page.waitForTimeout(LOOP);
+      expect(seen.n).toBe(1);
+    });
+
   test('modules of two versions open again once, and then it says so', async ({ page }) => {
     const seen = visits(page);
     await page.route('**/src/wheel.js', (r) => r.fulfill(NOTHING));

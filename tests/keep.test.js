@@ -971,6 +971,40 @@ test('saving: an edit made while the library is still opening is on this device 
   assert.deepEqual([only.name, only.doc], ['House', studio.doc()]);
 });
 
+test('saving: before the library has answered an empty plate is no build, and nothing is written for it', async () => {
+  const shared = browser(),
+    first = await visit(shared);
+  edit(first);
+  await first.keeper.flush();
+  const kept = await stored(shared),
+    had = first.doc();
+  // What is on this device: nothing, a text that does not open, or an older state than the library's.
+  for (const what of ['nothing', 'refused', 'stale']) {
+    const here = browser({ store: shared.store });
+    if (what === 'refused') left(here, DAMAGED);
+    if (what === 'stale') {
+      const { id } = (await projects(shared))[0];
+      left(here, build('House', 1), { project: id, stale: true, owed: false });
+    }
+    let open;
+    const studio = tab(here, { openStore: () => new Promise((resolve) => (open = resolve)) });
+    // As when the page is left, or the screen goes.
+    studio.keeper.autosave();
+    const flushed = studio.keeper.flush();
+    assert.deepEqual(here.storage.written, [], what);
+    open(shared.store);
+    await studio.opened;
+    await flushed;
+    assert.deepEqual(studio.doc().bricks, had.bricks, what);
+    assert.deepEqual(
+      (await projects(shared)).filter((project) => !project.doc.bricks.length),
+      [],
+      what,
+    );
+  }
+  assert.equal((await stored(shared)).projects.length >= kept.projects.length, true);
+});
+
 test('saving: an autosave that finds nothing changed writes nothing anywhere', async () => {
   const shared = browser();
   const studio = await visit(shared);

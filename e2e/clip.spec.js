@@ -116,6 +116,68 @@ test('Cut and Copy take the hidden pieces of a whole group along and say so, and
   expect(d.sel.length).toBe(2);
 });
 
+const PAIR = {
+  ...{ format: 'bricklab', version: 1, name: 'Pair' },
+  bricks: [
+    { id: 'a', part: 'b22', x: 0, y: 0, z: 0, r: 0, color: '#ef6454' },
+    { id: 'b', part: 'b22', x: -6, y: 0, z: 0, r: 0, color: '#397bd6' },
+  ],
+};
+test('with the wheel open Cmd and a letter do what they do without it, on its piece', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('v');
+  const wheel = async () => {
+    await studio.clickWorld(-5, 3, 1);
+    await studio.until((d) => d.wheel?.id === 'b', 'the wheel');
+  };
+  await wheel();
+  await studio.press('ControlOrMeta+c');
+  expect((await studio.diag()).wheel?.id).toBe('b');
+  await studio.press('ControlOrMeta+x');
+  let d = await studio.until((d) => d.pieces === 1, 'it to be cut');
+  expect([d.wheel, d.project.bricks[0].id, d.undoLabel]).toEqual([null, 'a', 'Cut 1 piece']);
+  await studio.press('ControlOrMeta+v');
+  d = await studio.until((d) => d.pieces === 2, 'it to be pasted');
+  expect(d.project.bricks[1]).toMatchObject({ part: 'b22', x: -6, y: 0, z: 0, color: '#397bd6' });
+  await studio.press('ControlOrMeta+z');
+  await studio.press('ControlOrMeta+z');
+  await studio.until((d) => d.pieces === 2 && d.project.bricks.some((b) => b.id === 'b'), 'both as they were');
+  await studio.press('Escape');
+  await studio.press('v');
+  await wheel();
+  await studio.press('ControlOrMeta+d');
+  d = await studio.until((d) => d.pieces === 3, 'the copy');
+  expect([d.wheel, d.carry, d.sel.length]).toEqual([null, null, 1]);
+  await studio.press('ControlOrMeta+z');
+  await studio.press('v');
+  await studio.press('Escape');
+  await wheel();
+  await studio.press('ControlOrMeta+a');
+  d = await studio.until((d) => d.sel.length === 2, 'all of it');
+  expect([d.wheel, d.tool]).toEqual([null, 'select']);
+  // The browser's own, such as Cmd+R and Cmd+P, are nobody's here.
+  await studio.press('Escape');
+  await wheel();
+  const { project } = await studio.diag();
+  await studio.press('ControlOrMeta+m');
+  await studio.press('ControlOrMeta+u');
+  d = await studio.diag();
+  expect([d.wheel?.id, d.carry, d.project]).toEqual(['b', null, project]);
+  // Plain letters stay the wheel's.
+  await studio.press('x');
+  await studio.until((d) => d.pieces === 1, 'the wheel to delete it');
+});
+
+test('with the wheel of the Build Tool Cmd+X cuts its piece too', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.clickWorld(-5, 3, 1, { button: 'right' });
+  await studio.until((d) => d.wheel?.id === 'b', 'the wheel');
+  await studio.press('ControlOrMeta+x');
+  await studio.until((d) => d.pieces === 1, 'it to be cut');
+  await studio.press('ControlOrMeta+v');
+  await studio.until((d) => d.pieces === 2, 'it to be pasted');
+});
+
 test('Ctrl+Y is Redo', async ({ studio }) => {
   await studio.open();
   await studio.clickWorld(2, 0, 1);
@@ -144,4 +206,73 @@ test('in a field the same keys are for its text', async ({ studio, page }) => {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   expect((await studio.diag()).pieces).toBe(2);
+});
+
+// One key is one step or none, whatever else is in hand, and Undo has the build to the letter.
+const LINKED = {
+  ...{ format: 'bricklab', version: 6, name: 'Linked', plate: 32 },
+  bricks: [
+    { id: 'tower', part: 'b22', x: -1, y: 0, z: 5, r: 0, color: '#ef6454' },
+    { id: 'w/1/0', part: 'b22', x: -1, y: 0, z: -7, r: 2, color: '#ef6454', feature: 'w' },
+  ],
+  features: [{ id: 'w', name: 'Two', kind: 'circular', sources: ['tower'], count: '2', cx: '0', cz: '0' }],
+};
+const steps = async (studio, keys) => {
+  for (const key of keys) {
+    const before = await studio.diag();
+    await studio.press(`ControlOrMeta+${key}`);
+    const after = await studio.diag();
+    expect(after.history.undo - before.history.undo, key).toBeLessThanOrEqual(1);
+    if (after.history.undo === before.history.undo) {
+      expect(after.project, key).toEqual(before.project);
+      continue;
+    }
+    await studio.press('ControlOrMeta+z');
+    expect((await studio.diag()).project, `${key} undone`).toEqual(before.project);
+    await studio.press('ControlOrMeta+Shift+z');
+    expect((await studio.diag()).project, `${key} done again`).toEqual(after.project);
+  }
+};
+
+test('the keys on the source of a linked pattern and on one of its copies', async ({ studio }) => {
+  await studio.open({ project: LINKED });
+  const { project } = await studio.until((d) => d.pieces === 2, 'the copy');
+  const copy = project.bricks.find((b) => b.id !== 'tower');
+  await studio.press('v');
+  await studio.clickWorld(copy.x + 1, 3, copy.z + 1);
+  await studio.until((d) => d.wheel?.id === copy.id, 'the wheel on a copy');
+  await studio.press('ControlOrMeta+x');
+  expect((await studio.diag()).project).toEqual(project);
+  await studio.press('Escape');
+  await studio.press('w');
+  await studio.clickWorld(0, 3, 6);
+  await studio.until((d) => d.sel.join() === 'tower', 'the source');
+  await steps(studio, ['c', 'v', 'd', 'a', 'c', 'x', 'v', 'g']);
+});
+
+test('while a piece is carried the keys leave the build and the piece as they are', async ({ studio }) => {
+  await studio.open({ project: PAIR });
+  await studio.press('v');
+  await studio.clickWorld(-5, 3, 1);
+  await studio.until((d) => d.wheel?.id === 'b', 'the wheel');
+  await studio.press('ControlOrMeta+c');
+  await studio.press('m');
+  await studio.until((d) => d.carry?.mode === 'move', 'it to be carried');
+  for (const key of ['ControlOrMeta+c', 'ControlOrMeta+x', 'ControlOrMeta+d', 'ControlOrMeta+a', 'Delete'])
+    await studio.press(key);
+  const d = await studio.diag();
+  expect([d.carry?.mode, d.project]).toEqual(['move', PAIR]);
+});
+
+test('with symmetry on the keys take and put down both sides as one step', async ({ studio }) => {
+  await studio.open({ project: { ...PAIR, bricks: [PAIR.bricks[1], { ...PAIR.bricks[1], id: 'c', x: 4 }] } });
+  await studio.press('y');
+  await studio.press('v');
+  await studio.clickWorld(-5, 3, 1);
+  await studio.until((d) => d.wheel?.id === 'b', 'the wheel');
+  await studio.press('ControlOrMeta+x');
+  await studio.until((d) => d.pieces === 0, 'both to be cut');
+  await studio.press('ControlOrMeta+v');
+  await studio.until((d) => d.pieces === 2, 'both to come back');
+  await steps(studio, ['c', 'd', 'x', 'v', 'a', 'g']);
 });

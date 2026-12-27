@@ -17,6 +17,8 @@ const SETTINGS = 'bricklab.settings.v1',
 export let restored = false;
 // Which builds there are and which one is on the plate. It has no value until restore() is called.
 export let keeper;
+// Settles when the plate is as it will be at the start. It has no value before restore() either.
+export let arrived;
 const log = (what, err) => console.warn('[Bricklab] ' + what, err);
 // The pictures on the cards of My builds. What takes and shows them is in pictures.js.
 export const pictures = new Pictures({ openStore: openPictures, log });
@@ -56,11 +58,12 @@ export function restore() {
   });
   const opened = keeper.open();
   restored = keeper.restored;
-  return opened.then(() => {
+  arrived = opened.then(() => {
     if (restored || !keeper.restored) return;
     restored = true;
     welcome();
   });
+  return arrived;
 }
 export function saveSettings() {
   settings.gravity = model.gravity;

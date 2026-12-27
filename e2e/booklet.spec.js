@@ -558,6 +558,8 @@ test('a graphics card that goes between two pages ends it with a word', async ({
     const { world } = await import('./src/studio/stage.js');
     world.renderer.backend.gl.getExtension('WEBGL_lose_context').loseContext();
   });
+  // What became of the screen is said over the dialog.
+  await expect(page.locator('#splash:popover-open')).toContainText('graphics');
   await letThrough(page, 1000);
   await expect(progress(page)).toHaveCount(0);
   await expect(page.locator('iframe')).toHaveCount(0);

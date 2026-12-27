@@ -72,4 +72,11 @@ start. Found beside them, with a test: an open palette lay over the words.
 - **The inspector with a hinge**: the angle on the first page and every verb within More at 760x560 and 1000x560 (`tidy-layout.test.js`).
 - **Cut of a group with a hidden piece** takes it and says so; Paste makes it a group again (`clip.spec.js`).
 - **One word**: a hinge is closed ("Close the hinge first"), no longer "set to 0". `hinge.spec.js` has the new words.
+- **The second review**, each with a test that failed first: the page of 0.12.53 with these modules (`old-page.spec.js`); WebGPU losses through the
+  same saved check, and "as it was" only by the hash of the build (`lost.spec.js`); Cmd and a letter with the wheel open (`clip.spec.js`); no save before
+  the library has answered (`keep.test.js`, `lost.spec.js`); a page that the server does not have is not opened again (`start.spec.js`); the palette's
+  careful commands (`palette.test.js`); words over the palette, a field and the booklet; both buttons at 568x264 and 320x568; messages beside the names in
+  the menu and the name of the build (`tidy-layout.test.js`).
+- **What the review could not run**: a full device with a library that takes 2.5 s and 6.5 s, a screen lost during such a save, and a real second tab that
+  blocks the database or holds a write (`slow-library.spec.js`); the keys with a linked pattern, a carried piece, symmetry and a turned hinge.
 - Found by the join: Cmd+A with Select and nothing selected went to Move. Select All and Invert now leave Select in hand (`first-hour.spec.js`).

@@ -210,8 +210,11 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   a word that does, then the search words; within a rank the order of the list. `also` holds other words for the same thing.
   Capitals, accents and hyphens make no difference.
 - **No command is silent.** `e2e/answers.spec.js` runs each one on an empty plate and on a lone piece.
-- **A lost WebGL 2 context opens the page again** and is not drawn anew in place: Three.js does not make everything again that
-  the graphics card held. Once by itself in a tab, and never before the build is saved.
+- **A lost context or device opens the page again** and is not drawn anew in place: Three.js does not make everything again that
+  the graphics card held. Once by itself in a tab, and never before the build is saved. The page says that the build is as it was only if its hash is
+  the one it left with. While the start still waits for the library, nothing is saved (`#awaited` in `keep.js`).
+- **New modules must run in the page of the version before** (`e2e/old-page.spec.js`): the service worker can answer with that
+  page and the network with these modules. What a module needs of `index.html` it makes where it is not there.
 - **The inspector never leaves a verb out.** `inspectorRows` in `hud/panels.js` sets the rows closer where the window is low, and then
   turns to the rest with More.
 - **One word for one thing.** Pieces Rotate by a quarter, a hinge turns and closes, Mirror Copy, Symmetry, Snapshot, Piece in Hand.

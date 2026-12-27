@@ -3,8 +3,8 @@ import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
 import { session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, select, showSelection, setSel } from './selection.js';
-import { need, nudge } from './transform.js';
+import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { need, nudge, transformAction } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
 import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
@@ -113,6 +113,28 @@ function editKey(e, key) {
     toast(`This is what is selected. Press ${verb === 'cut' ? 'it' : 'Delete'} again to ${verb} it.`);
   } else action(`xf:${verb}`);
   return true;
+}
+// The same with the wheel open, on its piece alone where one is needed and it is not selected. The wheel goes with the
+// piece, and when something else is selected.
+function wheelEdit(e, key, wheel) {
+  const { sel, exact, picked } = state;
+  if (['c', 'x', 'd', 'g'].includes(key) && !e.altKey && !sel.includes(wheel.id)) {
+    setSel([wheel.id], { exact: true });
+    if (key === 'c') {
+      e.preventDefault();
+      if (!e.repeat) transformAction('copy');
+      setSel(sel, { exact, picked });
+      return;
+    }
+    // The piece is in plain sight, so there is nothing to be shown first.
+    if (!chooses(state)) action('tool:transform');
+  }
+  const chosen = state.sel.join();
+  editKey(e, key);
+  if (state.wheel !== wheel || (brickOf(wheel.id) && state.sel.join() === chosen)) return;
+  state.wheel = null;
+  state.palette = null;
+  showSelection();
 }
 export function bindKeyboard() {
   // Besides every key: a press, for what changed by itself before it, such as a dialog that closed once its build had
@@ -324,6 +346,11 @@ export function bindKeyboard() {
         nudge('y', (key === ']' || key === 'pageup' ? 1 : -1) * (e.shiftKey ? 3 : 1));
         return;
       }
+    }
+    // With the wheel open too, a letter with Cmd or Ctrl does what it does without it, and is never one of the wheel's own.
+    if (w && (e.ctrlKey || e.metaKey) && /^\p{L}$/u.test(key)) {
+      wheelEdit(e, key, w);
+      return;
     }
     if (!w && !state.carry && !state.aim && editKey(e, key)) return;
     if (w && !w.ring) {

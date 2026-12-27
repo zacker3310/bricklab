@@ -74,3 +74,17 @@ test('a screen reader hears the angle of the hinge, and what a press would make 
   await go('field:hinge');
   await expect(page.locator('#a11y')).toHaveText('Hinge angle, 0 to 180 degrees. Click to type. Now 105°');
 });
+
+test('the keys with the wheel open on a turned piece', async ({ studio }) => {
+  await studio.open({ project: TURNED() });
+  await studio.press('v');
+  await studio.clickWorld(1.5, 6, -3);
+  await studio.until((d) => d.wheel?.id === 'arm', 'the wheel');
+  await studio.press('ControlOrMeta+c');
+  await said(studio, '1 piece copied. Paste puts it down, with the hinge closed.');
+  await studio.press('ControlOrMeta+x');
+  const gone = await studio.until((d) => d.pieces === 2, 'the arm to go');
+  expect(gone.wheel).toBeNull();
+  await studio.press('ControlOrMeta+z');
+  expect(angleOf(await studio.until((d) => d.pieces === 3, 'the arm to come back'))).toBe(900);
+});

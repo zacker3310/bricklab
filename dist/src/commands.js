@@ -93,6 +93,13 @@ function show(dialog) {
   dropSecondPress(dialog);
   dialog.showModal();
 }
+// Closes every dialog and the box over a field, with what is typed in them. One that tells how far something is stays: it
+// ends with a word of its own.
+let dropBox = () => {};
+export function closeForms() {
+  dropBox();
+  for (const dialog of document.querySelectorAll('dialog[open]:not(.bl-progress)')) dialog.close();
+}
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
 // What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is, and
 // so is a hinge's, which says how far it goes. The
@@ -142,6 +149,7 @@ export function inlineInput(rect, value, commit, { at = () => rect, next = () =>
     input.remove();
     document.querySelector('#hud')?.focus({ preventScroll: true });
   };
+  dropBox = close;
   // Answers whether the box is closed. Left as it was, a value is not judged: it may be one that a file brought broken.
   const apply = (leaving, more = '') => {
     const err = leaving && input.value === before ? null : commit(input.value);
@@ -350,10 +358,31 @@ export function ranked(commands, query) {
     if (some((name, typed) => name.startsWith(typed))) return 1;
     return some((name, typed) => typed.split(' ').every((word) => ` ${name}`.includes(` ${word}`))) ? 2 : 3;
   };
-  return matches(commands, query)
+  const found = matches(commands, query)
     .map((c) => ({ c, at: rank(c) }))
     .sort((a, b) => a.at - b.at)
     .map(({ c }) => c);
+  return found[0] && OVERWRITES.has(found[0].id) ? careful(found, asked) : found;
+}
+// What takes away or writes over something. Enter runs what is first, so a few letters typed on the way to something else
+// are not to put one of these there.
+const OVERWRITES = new Set([
+  ...['xf:cut', 'xf:delete', 'xf:ungroup', 'edit:replace:part', 'edit:replace:color'],
+  ...['steps:auto', 'lib:new', 'lib:delete'],
+]);
+// Such a command is first only with three letters or more of a word it is known by: the first of its name, or one of its
+// search words. No harmless one may have a word that begins so, or where it is the whole word of the name, no name that does.
+function careful(found, asked) {
+  const typed = asked[0],
+    known = ({ label, also, search }) => [plain(label), ...plain(`${also || ''} ${search || ''}`).split(' ')],
+    harmless = found.filter((c) => !OVERWRITES.has(c.id)),
+    has = (words, text) => words.some((word) => word.startsWith(text)),
+    whole = `${plain(found[0].label)} `.startsWith(`${typed} `),
+    others = whole
+      ? harmless.some((c) => has([plain(c.label)], typed))
+      : harmless.some((c) => has(plain(`${c.label} ${c.also || ''} ${c.search || ''}`).split(/[\s-]+/), typed));
+  if (!harmless.length || (typed.length >= 3 && has(known(found[0]), typed) && !others)) return found;
+  return [harmless[0], ...found.filter((c) => c !== harmless[0])];
 }
 // What the search for a piece says when it finds none.
 export const NO_PIECE = 'No piece matches that. Try a size like "2x4" or a word like "roof".';
