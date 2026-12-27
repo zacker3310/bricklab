@@ -13,11 +13,11 @@
 
 The same builds, 12 views each, pairs of pieces next to each other along random rays (`lane-59/ways.mjs`):
 
-| Build | Wrong before | Sorted by middles | By boxes, as built |
-|---|---|---|---|
-| 2,000 pieces of 40 kinds, packed at random | 48.31% | 11.36% | 3.05% |
-| Town, 2,000 pieces | 47.51% | 12.93% | 0.00% |
-| Heap, 1,000 pieces | 44.64% | 9.32% | 0.17% |
+| Build                                      | Wrong before | Sorted by middles | By boxes, as built |
+| ------------------------------------------ | ------------ | ----------------- | ------------------ |
+| 2,000 pieces of 40 kinds, packed at random | 48.31%       | 11.36%            | 3.05%              |
+| Town, 2,000 pieces                         | 47.51%       | 12.93%            | 0.00%              |
+| Heap, 1,000 pieces                         | 44.64%       | 9.32%             | 0.17%              |
 
 - What is left over is pieces that stand before each other in a ring. In 25,359 pairs of a packed build 146 were wrong and every one of
   them was in a ring (`lane-59/dense.mjs`, held to an exact oracle).
@@ -39,14 +39,14 @@ The same builds, 12 views each, pairs of pieces next to each other along random 
 
 This Mac, 1440x900 at twice the pixels, load 2.1 to 3.1. The view is turned with the right button held.
 
-| | Before | Now |
-|---|---|---|
+|                                                   | Before           | Now              |
+| ------------------------------------------------- | ---------------- | ---------------- |
 | 2,000 clear of 40 kinds, WebGL 2, frames a second | 47.5, 48.2, 48.2 | 45.0, 45.0, 45.1 |
-| The same, WebGPU | 60, 60, 60 | 60, 60, 60 |
-| The same, WebGL 2, ms with the card waited for | 26.6, 27.0 | 27.1, 27.4 |
-| The same, WebGPU | 24.0, 24.0 | 25.9, 25.9 |
-| X-ray of 4,000, WebGL 2, frames a second | 47.0 | 41.9 |
-| X-ray of 4,000, WebGPU | 60 | 60 |
+| The same, WebGPU                                  | 60, 60, 60       | 60, 60, 60       |
+| The same, WebGL 2, ms with the card waited for    | 26.6, 27.0       | 27.1, 27.4       |
+| The same, WebGPU                                  | 24.0, 24.0       | 25.9, 25.9       |
+| X-ray of 4,000, WebGL 2, frames a second          | 47.0             | 41.9             |
+| X-ray of 4,000, WebGPU                            | 60               | 60               |
 
 - With the browser's limit of 60 frames taken off, WebGPU goes from 153.6 to 122.2 frames a second, and WebGL 2 from 64.9 to 69.2.
   On a screen of 120 Hz with 2,000 clear pieces WebGPU has little left over.
