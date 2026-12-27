@@ -122,6 +122,6 @@ export function fixKey(key, repeat) {
   if (key === 'enter') {
     if (!repeat) apply();
   } else if (key === 'escape') cancelFix();
-  else if (['f', 't', 'o', 'x', 'h'].includes(key)) return false;
+  else if (['f', 't', 'o', 'x', 'h', '?'].includes(key)) return false;
   return true;
 }

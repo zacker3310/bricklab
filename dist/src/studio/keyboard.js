@@ -3,7 +3,7 @@ import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { brickOf, putBack, select, showSelection, setSel } from './selection.js';
 import { need, nudge, transformAction } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
 import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
@@ -196,7 +196,8 @@ export function bindKeyboard() {
       const z = hud.zones[hud.focus],
         before = focused;
       // A key held down does not go on opening the search or turning the star on and off.
-      if (z && !z.disabled && !(e.repeat && ONCE.has(z.id))) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
+      if (z && !z.disabled && !(e.repeat && ONCE.has(z.id)))
+        action(z.id, { keep: e.shiftKey, add: e.shiftKey, told: z.told });
       // Unless the press gave the focus to another control, as Replace gives it to the first of its choices.
       if (focused === before) {
         follow(z?.id);
@@ -279,7 +280,7 @@ export function bindKeyboard() {
       !(key === 'escape' && hud.mode !== 'desktop' && (state.sheet || state.menu))
     ) {
       if (!e.ctrlKey && !e.metaKey && explodeKey(key)) e.preventDefault();
-      else if (e.ctrlKey || e.metaKey || !['f', 't', 'o', 'x', 'h'].includes(key)) return;
+      else if (e.ctrlKey || e.metaKey || !(['f', 't', 'o', 'x', 'h'].includes(key) || e.key === '?')) return;
     }
     // A tool that waits for a press has Esc first.
     if (
@@ -315,11 +316,8 @@ export function bindKeyboard() {
       else if (state.sheet && hud.mode !== 'desktop') state.sheet = false;
       else if (state.menu) state.menu = false;
       else if (state.aim) setAim(null);
-      else if (state.carry) {
-        const copying = state.carry.mode === 'copy';
-        carry(null);
-        toast(copying ? 'Copy cancelled' : 'Put back');
-      } else if (state.wheel) closeWheel();
+      else if (state.carry) putBack();
+      else if (state.wheel) closeWheel();
       else if (state.sticky) stopSticky();
       else if (state.sheet) state.sheet = false;
       else select(null);
@@ -410,6 +408,12 @@ export function bindKeyboard() {
       y: 'edit:sym',
     };
     if (e.ctrlKey || e.metaKey) return;
+    // By the sign, like the slash: it is on another key from layout to layout.
+    if (e.key === '?') {
+      e.preventDefault();
+      action('help');
+      return;
+    }
     if (keys[key]) {
       e.preventDefault();
       // Held down, X would have the whole build flash and O have it jump, and L, I, K and Y would do and undo by turns.

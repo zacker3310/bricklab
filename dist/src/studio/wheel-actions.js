@@ -130,6 +130,7 @@ export function useSlot(slotId, id, keep = false) {
     state.sticky = { id: slotId };
     state.tool = 'select';
     closeWheel();
+    showSelection();
   }
   hud.dirty = true;
   world.dirty = true;

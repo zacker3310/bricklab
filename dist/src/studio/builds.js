@@ -31,6 +31,7 @@ import { closeWheel } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeSteps } from './steps-view.js';
 import { download, openMarquee } from './files.js';
+import { action } from './actions.js';
 import { focusOn } from './keyboard.js';
 import { readVersions, versionVerbs, versionsState } from './versions.js';
 import { shareVerbs, sharingState } from './sharing.js';
@@ -295,8 +296,11 @@ async function openStarter(kind) {
   const wish = expect(`starter:${kind}`);
   if (!wish) return;
   try {
-    if (await openNew(starter(kind), { wanted: wish.wanted }))
+    if (await openNew(starter(kind), { wanted: wish.wanted })) {
+      // There is nothing on it yet for any other tool.
+      if (kind === 'blank') action('tool:build');
       toast(kind === 'blank' ? 'A fresh plate. What will you build?' : 'Ready for your own twist.');
+    }
   } finally {
     wish.done();
   }

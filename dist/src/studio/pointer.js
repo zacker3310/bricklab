@@ -22,6 +22,8 @@ import { lookOnly, picking } from './view-actions.js';
 // busy machine it can run before a release that happened first is handled, and then the release takes it back.
 const LONG_PRESS = 450,
   FLICK = 22;
+// Controls that are grey for a reason a person can mend. Asked for then, what they do is refused and only says why.
+const SAYS_WHY = /^(aim:(place|next)|view|steps:(shift:-?1|split|join))$/;
 let activePointers = new Set(),
   multiGesture = false,
   pressTimer = 0;
@@ -260,10 +262,11 @@ export function bindPointer() {
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
           if (zone.id.startsWith('slot:')) toast(zone.label.replace(', unavailable: ', ': '));
+          else if (SAYS_WHY.test(zone.id)) action(zone.id);
         } else {
           stopped =
             st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
-          action(st.zone, { keep: st.shift || st.held, add: st.add });
+          action(st.zone, { keep: st.shift || st.held, add: st.add, told: zone.told });
         }
       } else if (
         !moved &&

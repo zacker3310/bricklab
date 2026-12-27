@@ -7,6 +7,7 @@ import { colourName } from '../bom.js';
 import { C } from './theme.js';
 import { solid, room, clearSpot, pictureScale, evenLines, clip } from './primitives.js';
 import { showAll } from './panels.js';
+import { undoes } from '../timeline.js';
 import { viewPanelShown } from './view.js';
 import { sectionBarShown } from './inside.js';
 import { historyShown } from './history.js';
@@ -35,7 +36,7 @@ export function phone() {
     this.button('menu:toggle', '', 16, top + 6, 44, 44, { icon: 'menu', aria: 'Menu' });
     const tw = w - 70 - 120;
     buildsName(this, { x: 64, y: top + 6, w: tw + 6, h: 44 });
-    this.button('undo', '', w - 112, top + 6, 44, 44, { icon: 'undo', disabled: !s.model.past.length, aria: 'Undo' });
+    this.button('undo', '', w - 112, top + 6, 44, 44, { icon: 'undo', disabled: !undoes(s), aria: 'Undo' });
     this.button('redo', '', w - 62, top + 6, 44, 44, {
       icon: 'redo',
       disabled: !s.model.future.length,
@@ -98,7 +99,7 @@ export function phone() {
     this.pieceChip(bx, 18 + step * 4, 56, size, true);
     // Undo, Redo and the menu sit together in the top-right corner, leaving the rail to the four building controls.
     const rx = w - sf.r - 56;
-    this.button('undo', '', rx - 104, 12, 44, 44, { icon: 'undo', disabled: !s.model.past.length, aria: 'Undo' });
+    this.button('undo', '', rx - 104, 12, 44, 44, { icon: 'undo', disabled: !undoes(s), aria: 'Undo' });
     this.button('redo', '', rx - 52, 12, 44, 44, { icon: 'redo', disabled: !s.model.future.length, aria: 'Redo' });
     this.button('menu:toggle', '', rx, 12, 44, 44, { icon: 'menu', aria: 'Menu' });
     this.viewButtons(rx, 64);
@@ -115,11 +116,13 @@ export function phone() {
       buildsName(this, { x: nx, y: 12, w: nw, h: 44 });
     }
   }
-  // The first time a tool is used on a touch screen, a coach mark says what it wants.
+  // The first time a tool is used on a touch screen, a coach mark says what it wants. Measure asks for the second piece
+  // every time.
+  const second = s.tool === 'measure' && s.measure.length === 1;
   if (
-    (s.tool === 'build' ? s.coach : s.tips?.[s.tool]) &&
+    (second || (s.tool === 'build' ? s.coach : s.tips?.[s.tool])) &&
     !(s.tool === 'transform' && (s.sel.length || s.tools)) &&
-    !(s.tool === 'measure' && s.measure.length) &&
+    !(s.tool === 'measure' && s.measure.length === 2) &&
     !s.sticky &&
     !viewPanelShown(s, true) &&
     !historyShown(s, true) &&
@@ -132,7 +135,9 @@ export function phone() {
     !s.wheel &&
     !s.steps
   ) {
-    const text = TIPS[s.tool] ?? `Tap the ${groundName(s.model.plate)} to aim a brick, then tap Place.`,
+    const text = second
+        ? 'Now tap the second piece'
+        : (TIPS[s.tool] ?? `Tap the ${groundName(s.model.plate)} to aim a brick, then tap Place.`),
       id = s.tool === 'build' ? 'coach:dismiss' : `tip:${s.tool}`,
       cw = Math.min(w - 32 - (land ? 2 * (sf.l + 82) : 0), this.textWidth(text, 14, 650) + 36),
       // On two lines where one would be too small to read.
@@ -143,13 +148,16 @@ export function phone() {
       // Move has the way to its edit tools down there.
       cy = (s.tool === 'transform' ? this.dockY - 62 : this.coachY + 46) - ch;
     this.rr(cx, cy, cw, ch, 16, C.yellow, null, { role: 'toast', id });
+    const tile = this.items.at(-1);
     rows.forEach((row, i) =>
       this.text(
         ...[row, w / 2, cy + ch / 2 + (i - (rows.length - 1) / 2) * 18],
         ...[rows.length > 1 ? 13 : size, '#17202a', 650, 'center'],
       ),
     );
-    this.zones.push({ id, label: 'Dismiss Tip', x: cx, y: cy, w: cw, h: ch });
+    // The second piece may be under it, so a tap goes through.
+    if (second) tile.passes = true;
+    else this.zones.push({ id, label: 'Dismiss Tip', x: cx, y: cy, w: cw, h: ch });
   }
 }
 // The name of the build with the state of its saving under it, which is the button that opens Rename. `box` is what can be
@@ -172,8 +180,10 @@ export function pieceChip(x, y, w, h, square) {
     id = 'sheet:toggle',
     colour = titled(colourName(s.color, s.finish));
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
-  if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
-  else {
+  if (square) {
+    this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
+    this.text('Piece', x + w / 2, y + h - 13, 11, C.text, 550, 'center');
+  } else {
     this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color, s.finish);
     // A name that would be too small to read on one line, or reach past the chip, stands on two, with its size in one piece.
     const name = partTitle(p),

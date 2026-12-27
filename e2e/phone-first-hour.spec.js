@@ -127,7 +127,7 @@ test('8. a tap on a line puts it away', async ({ studio }) => {
   expect([d.wheel, d.tool]).toEqual([null, 'select']);
 });
 
-test('10. Undo takes an aimed ghost away, so Place adds nothing', async ({ studio }) => {
+test('10. Undo takes an aimed ghost away and nothing else, so Place adds nothing', async ({ studio }) => {
   await studio.open();
   await studio.tapWorld(2, 0, 1);
   await studio.tap('aim:place');
@@ -135,8 +135,10 @@ test('10. Undo takes an aimed ghost away, so Place adds nothing', async ({ studi
   await studio.tapWorld(-3, 0, 1);
   await studio.until((d) => d.aim, 'a ghost');
   await studio.tap('undo');
-  const undone = await studio.until((d) => d.pieces === 0, 'Undo');
-  expect([undone.aim, undone.ghosts, ids(undone).includes('aim:place')]).toEqual([null, [], false]);
+  const undone = await studio.until((d) => !d.aim, 'Undo');
+  expect([undone.pieces, undone.ghosts, ids(undone).includes('aim:place')]).toEqual([1, [], false]);
+  await studio.tap('undo');
+  await studio.until((d) => d.pieces === 0, 'the next Undo');
 });
 
 test('6. no key edits the build behind the menu, the catalog or the colours', async ({ studio }) => {

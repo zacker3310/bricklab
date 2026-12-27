@@ -95,6 +95,7 @@ export function nextSpot() {
   }
   const { i, n } = spotReport() ?? { n: 0 };
   if (n && !(n === 1 && i === 1)) setAim({ ...aim, dx: 0, dz: 0, ...aim.spots[i % n] });
+  else toast('This is the only spot here. Aim somewhere else for more.');
 }
 export function placeAim() {
   const a = state.aim,

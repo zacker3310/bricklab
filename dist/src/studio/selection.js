@@ -22,6 +22,12 @@ export function carry(c) {
   if (!c) world.preview(null);
   hud.dirty = true;
 }
+// Lets go of the piece in hand without putting it down, and says so.
+export function putBack() {
+  const copying = state.carry.mode === 'copy';
+  carry(null);
+  toast(copying ? 'Copy cancelled' : 'Put back');
+}
 export function select(id) {
   state.selected = id;
   showSelection();

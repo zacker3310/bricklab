@@ -310,7 +310,11 @@ function message(hud, touch) {
     if (act) hud.text(row, x + 18, line, 14, C.text, 500);
     else hud.text(row, x + w / 2, line, 14, C.text, 500, 'center');
   });
-  if (act) hud.button(act.id, act.label, x + w - 78, y + (h - bh) / 2, 68, bh, { small: true });
+  if (act) {
+    hud.button(act.id, act.label, x + w - 78, y + (h - bh) / 2, 68, bh, { small: true });
+    // It is about what the message tells of, whatever is in hand by now.
+    hud.zones.at(-1).told = true;
+  }
 }
 // The boxes of the words and catalog pieces that are in front: over the last scrim, where there is one.
 const titles = (hud) => {

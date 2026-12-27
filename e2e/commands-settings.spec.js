@@ -322,7 +322,10 @@ const helpOn = (apple) => [
   ['Undo / Redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick Views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
   ['Precise Moves', 'W for Move: handles, arrows or typed values (24mm, +2) · N turning point · L lock'],
-  ['Measure and Search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
+  [
+    'Measure and Search',
+    `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command · H or ? opens Help`,
+  ],
   ['Brackets', 'Building sideways on them is not in the studio yet'],
   ['Keep Your Work', 'Autosave is local to this browser and device'],
 ];

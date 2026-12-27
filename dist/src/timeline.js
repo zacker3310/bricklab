@@ -13,6 +13,8 @@ export function timeline({ past, future, build }) {
     undone = own(future).reverse();
   return { at: done.length, n: done.length + undone.length, labels: [...done, ...undone] };
 }
+// Whether Undo has something to do: an edit to take back, or something half done to end before that.
+export const undoes = ({ model, carry, aim, fix }) => !!(model.past.length || carry || aim || fix);
 // The studio begins the label of a step with what was done.
 const KINDS = new Map(
   Object.entries({
