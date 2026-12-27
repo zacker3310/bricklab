@@ -407,7 +407,7 @@ test.describe('recent and starred', () => {
     expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 dome');
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('star this');
-    await expect(commands(page)).toHaveText(['Star this piece']);
+    await expect(commands(page)).toHaveText(['Star This Piece']);
     await page.keyboard.press('Enter');
     await studio.reload();
     await studio.click('category:Starred');
@@ -416,7 +416,7 @@ test.describe('recent and starred', () => {
     await studio.click('part:b24');
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('star this');
-    await expect(commands(page)).toHaveText(['Unstar this piece']);
+    await expect(commands(page)).toHaveText(['Unstar This Piece']);
     await page.keyboard.press('Enter');
     expect((await shelf(studio)).starred).toEqual(['d22']);
     // Taken off by mistake it can be starred again, since its tile stays until the tab is opened anew.

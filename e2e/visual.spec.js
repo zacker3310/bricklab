@@ -70,7 +70,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
     'Recent',
     'Starred',
   ],
-  ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'corner'],
+  ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'Corner'],
   'COLOUR',
   'Sunflower',
   'SELECTED PIECE',
@@ -423,6 +423,6 @@ test('the canvas tells a screen reader the keys and the gestures that the studio
 
 test('the page has its name without a long dash, and none anywhere else in it', async ({ studio }) => {
   await studio.open();
-  expect(await studio.page.title()).toBe('Bricklab: your imagination, piece by piece');
+  expect(await studio.page.title()).toBe('Bricklab: Your Imagination, Piece by Piece');
   expect(await (await studio.page.request.get('./')).text()).not.toMatch(/[\u2013\u2014]/);
 });

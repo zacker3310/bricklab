@@ -59,7 +59,7 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
       'Recent',
       'Starred',
     ],
-    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'corner'],
+    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'Corner'],
   ]);
   expect(d.sheet).toBe(true);
   expect(d.menu).toBe(false);
@@ -98,7 +98,7 @@ test('the menu matches its picture', async ({ studio }) => {
     ...['Steps', 'Instructions, step by step'],
     ...['Undo Steps', 'Go back to any step'],
     ...['Measure', 'Distance between two pieces'],
-    ...['Design', 'Parameters and Patterns'],
+    ...['Design', 'Parameters and patterns'],
     ...['Commands', 'Every action, searchable'],
   ]);
   expect(d.menu).toBe(true);

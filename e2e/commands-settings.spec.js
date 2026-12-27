@@ -73,7 +73,7 @@ const COMMANDS = [
   ['Finish: Solid', ''],
   ['Finish: Clear', ''],
   ['Finish: Metal', ''],
-  ['Star this piece', ''],
+  ['Star This Piece', ''],
   ['Next Spot for the Piece in Hand', 'Tab'],
   ['Parameters and Patterns', ''],
   ['Check the Build', ''],

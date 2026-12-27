@@ -192,7 +192,7 @@ test('the lock of a row in the panel locks its pieces, and shows a lock in part'
   await studio.press('g');
   const state = (d) => Object.fromEntries(d.tree.rows.map((row) => [row.name, row.locked]));
   let d = await studio.until((d) => d.tree, 'the panel');
-  expect(state(d)).toEqual({ Pair: 'some', 'Loose Pieces': 'none' });
+  expect(state(d)).toEqual({ Pair: 'some', 'Loose pieces': 'none' });
   await studio.click('tree:lock:group:g');
   d = await studio.diag();
   expect(state(d).Pair).toBe('all');
