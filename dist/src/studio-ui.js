@@ -509,7 +509,23 @@ export class StudioUI {
     m.rotation.set(0, 0, 0);
     m.scale.set(1, 1, 1);
     m.renderOrder = 0;
+    m.matrixAutoUpdate = true;
     return m;
+  }
+  // The shadow of a piece that is pictured, on what is `base` high. In its full depth a small picture would throw it out of
+  // its tile, so the piece throws none and one that is not seen, a good deal flatter, does it for it.
+  shadowOf({ geometry, position, quaternion, scale }, base) {
+    const m = this.mesh(
+        geometry,
+        this.material('shadow', () => new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })),
+        { cast: true },
+      ),
+      flatter = 0.35;
+    m.matrixAutoUpdate = false;
+    m.matrix
+      .makeScale(1, 1, flatter)
+      .multiply(new T.Matrix4().compose(new T.Vector3(), quaternion, scale))
+      .setPosition(position.x, position.y, base + (position.z - base) * flatter);
   }
   plastic(css) {
     return this.material('plastic' + css, () => {
@@ -759,13 +775,14 @@ export class StudioUI {
                       vertexColors: true,
                     }),
                 ),
-            { cast: true, receive: false },
+            { cast: false, receive: false },
           );
         if (it.finish) m.renderOrder = layer * 3;
         const { x, y, z, top } = standing(T, geometry, s, base);
         m.rotation.set(...PICTURED);
         m.scale.setScalar(s);
         m.position.set(it.x - x, -(it.y + it.scale * 0.55) - y, z);
+        this.shadowOf(m, base);
         highest = Math.max(highest, top);
         continue;
       }

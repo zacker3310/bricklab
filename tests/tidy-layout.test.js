@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
-import { Model } from '../dist/src/model.js';
+import { Model, PARTS } from '../dist/src/model.js';
+import { C } from '../dist/src/hud/theme.js';
 
 const chosen = () => {
   const model = new Model();
@@ -112,5 +113,63 @@ test('Share is in the Export dialog, and Design is the last of the group in the 
   assert.deepEqual(
     ['design', 'steps:open', 'parts', 'check'].sort((a, b) => x(a) - x(b)),
     ['check', 'parts', 'steps:open', 'design'],
+  );
+});
+
+test('at 1280 by 720 the pictures under Walls and Wedges are nearly as large as on a large screen', () => {
+  for (const category of ['Walls', 'Wedges']) {
+    const scales = (w, h) =>
+      Array.from({ length: 4 }, (_, leaf) => drawn(w, h, { category, leaf }).items)
+        .flat()
+        .filter((it) => it.kind === 'piece' && it.scale)
+        .reduce((all, it) => all.set(it.part, it.scale), new Map());
+    const large = scales(1440, 900);
+    for (const [part, scale] of scales(1280, 720))
+      assert.ok(scale > 0.75 * large.get(part), `${part}: ${scale} of ${large.get(part)}`);
+  }
+});
+
+test('in Parts no name runs into the colour or the count, at any width', () => {
+  const model = new Model();
+  for (const [i, part] of ['cut44', 'b24', 'dr142', 's22', 'p24']
+    .filter((id) => PARTS.some((p) => p.id === id))
+    .entries())
+    model.add({ part, x: -14 + i * 6, y: 0, z: 0, r: 0, color: '#f4c747', ...(i % 2 && { finish: 'metallic' }) });
+  for (const p of PARTS.filter((p) => p.name.length > 14).slice(0, 4))
+    model.bricks.push({ id: p.id, part: p.id, x: 0, y: 30, z: 0, r: 0, color: '#8ac6f0', finish: 'clear' });
+  for (const [w, h, coarse] of [
+    [320, 568, true],
+    [390, 844, true],
+    [568, 264, true],
+    [844, 390, true],
+    [1440, 900, false],
+  ]) {
+    const hud = drawn(w, h, { coarse, model, modal: 'parts' }),
+      rows = hud.items.slice(hud.items.findLastIndex((it) => it.kind === 'scrim')).filter((it) => it.kind === 'text'),
+      box = (it) => {
+        const wide = hud.textWidth(it.str, it.size, it.weight);
+        return { x: it.align === 'right' ? it.x - wide : it.x, y: it.y - it.size / 2, w: wide, h: it.size };
+      };
+    for (const a of rows)
+      for (const b of rows) if (a !== b) assert.ok(!cuts(box(a), box(b)), `${w}x${h}: “${a.str}” on “${b.str}”`);
+    assert.ok(
+      rows.every((it) => it.size >= 9),
+      `${w}x${h}`,
+    );
+  }
+});
+
+test('the page of the build on the plate has no yellow line round its picture', () => {
+  const hud = drawn(1440, 900, {
+    ...chosen(),
+    modal: 'projects',
+    library: { view: 'build', id: 'plate', builds: [], trash: [], project: null, reachable: true, pictures: new Map() },
+  });
+  assert.deepEqual(
+    // In front of the catalog, where the piece in hand has one.
+    hud.items
+      .slice(hud.items.findLastIndex((it) => it.kind === 'scrim'))
+      .filter((it) => it.kind === 'tile' && it.role === 'card' && it.stroke === C.yellow),
+    [],
   );
 });

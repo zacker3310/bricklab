@@ -148,17 +148,27 @@ export function showPictures() {
   for (const id of asked.keys()) if (!wanted.includes(id)) asked.delete(id);
   for (const id of wanted) if (!asked.has(id)) fetchPicture(id);
 }
+// The picture of what a new build can start from comes with the studio, next to the marquee builds.
+async function shipped(id, name) {
+  try {
+    const res = await fetch(`./builds/${name}.jpg`);
+    return res.ok ? { key: id, jpeg: await res.arrayBuffer() } : null;
+  } catch {
+    return null;
+  }
+}
 async function fetchPicture(id) {
   const mine = {};
   asked.set(id, mine);
   const held = state.library.pictures,
-    record = await pictures.get(id);
+    start = /^(starter|marquee):(\w+)$/.exec(id),
+    record = start ? await shipped(id, start[2]) : await pictures.get(id);
   if (!record || held.get(id)?.key === record.key) return;
   let image;
   try {
     image = await createImageBitmap(new Blob([record.jpeg], { type: 'image/jpeg' }));
   } catch {
-    if (asked.get(id) !== mine) return;
+    if (asked.get(id) !== mine || start) return;
     // It is no image, so it is none. The build gets another one the next time it is on the plate. Only once it is dropped:
     // who asks before that is told its look, and takes it for a picture that is right.
     await pictures.drop(id, record.key);

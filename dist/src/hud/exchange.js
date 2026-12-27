@@ -102,7 +102,7 @@ function exportLayout(hud, mw) {
       photo = () => {
         // Beside each other the sizes get what a finger needs of them first.
         const w = wide ? Math.max((inner - 12) / 2, 230) : inner;
-        buttons.push({ id: 'photo', label: 'Save Image (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
+        buttons.push({ id: 'photo', label: 'Save a Snapshot (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
         if (!wide) y += bh + GAP;
         sizes(inner - w, y, w);
         y += bh;
@@ -183,9 +183,9 @@ function exportDialog(hud, l, { x, y, mw }) {
       'lib:share',
       'Share a Link',
       x + mw - (l.named ? 24 : 76) - share,
-      l.named ? y + 56 : y + 18,
+      l.named ? y + 52 : y + 18,
       share,
-      34,
+      32,
       {
         small: true,
         aria: 'Share a Link to This Build',

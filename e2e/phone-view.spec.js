@@ -180,3 +180,37 @@ test('the Concorde opens whole on an upright phone, clear of the bars, and as ev
   await studio.tap('topview');
   await clearOfTheBars(studio, 'from above');
 });
+
+test('a phone that is turned shows the whole build again, but for a camera that was moved by hand', async ({
+  studio,
+}) => {
+  await studio.open({ project: CONCORDE });
+  const size = studio.viewport(),
+    turned = { width: size.height, height: size.width },
+    turn = async (to) => {
+      await studio.page.setViewportSize(to);
+      await studio.until((d) => !offScreen(d.zones, to).length, 'the buttons to move to their places');
+      await studio.settled();
+      return (await studio.diag()).camera;
+    };
+  const near = (a, b) =>
+    Math.hypot(...a.position.map((v, i) => v - b.position[i]), ...a.target.map((v, i) => v - b.target[i])) < 0.1;
+  for (const view of ['home', 'topview']) {
+    await studio.tap(view);
+    await studio.settled();
+    const before = (await studio.diag()).camera,
+      after = await turn(turned);
+    expect(near(before, after), view).toBe(false);
+    await studio.tap(view);
+    await studio.settled();
+    expect(near(after, (await studio.diag()).camera), `${view}, as the button gives it there`).toBe(true);
+    expect(near(await turn(size), before), `${view}, turned back`).toBe(true);
+  }
+  const still = (await studio.diag()).camera,
+    from = { x: size.width * 0.35, y: size.height * 0.4 };
+  await studio.drag(from, { x: from.x + 90, y: from.y + 20 });
+  await studio.settled();
+  const own = (await studio.diag()).camera;
+  expect(near(own, still), 'the hand moved it').toBe(false);
+  expect(near(await turn(turned), own)).toBe(true);
+});

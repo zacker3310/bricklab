@@ -217,7 +217,10 @@ export function files(oracle, live, { changes = CHANGES, folders = FOLDERS, star
         ids(`${kind}.`);
         return lib.model.starter(kind);
       });
-      findings.check(`  E. the ${kind} starter`, want, got);
+      // Meant in cad-64: the pieces of the Sunshine Studio changed so that it passes its own Check. They are frozen in
+      // tests/fixtures/starters.json. Here the rest of it is held to what it was, and the old one is still asked about below.
+      const held = kind === 'studio' ? ({ bricks, ...rest }) => rest : (doc) => doc;
+      findings.check(`  E. the ${kind} starter`, held(want), held(got));
       projects.push([`the ${kind} starter`, want]);
     }
     for (const [what, data] of projects) {

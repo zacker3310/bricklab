@@ -77,23 +77,27 @@ export function pictured(hud) {
   let ids = [];
   if (hud.s.modal !== 'projects') return ids;
   if (view === 'build') ids = [id];
-  else if (view === 'grid' && tab !== 'new') {
+  else if (view === 'grid' && tab === 'new') return STARTS.map(([start]) => start);
+  else if (view === 'grid') {
     const { at, items } = pageOf(hud);
     if (at.cards[0].picture) ids = items.map((build) => build.id);
   }
   return ids.map((id) => (id === PLATE ? project : id)).filter(Boolean);
 }
-// The picture of a build, as large as there is room for it, or else a brick that stands for the build, in a colour of its
+// The picture of a build, as large as there is room for it. Answers whether there is one.
+function taken(hud, id, { x, y, w, h }) {
+  const held = hud.s.library.pictures?.get(id);
+  if (!held) return false;
+  const pw = Math.min(w, h * PICTURE_SHAPE),
+    ph = pw / PICTURE_SHAPE,
+    { key, image } = held;
+  hud.items.push({ kind: 'picture', key, image, x: x + (w - pw) / 2, y: y + (h - ph) / 2, w: pw, h: ph });
+  return true;
+}
+// The same, or else a brick that stands for the build, in a colour of its
 // own.
 function picture(hud, id, { x, y, w, h }) {
-  const taken = hud.s.library.pictures?.get(id);
-  if (taken) {
-    const pw = Math.min(w, h * PICTURE_SHAPE),
-      ph = pw / PICTURE_SHAPE,
-      { key, image } = taken;
-    hud.items.push({ kind: 'picture', key, image, x: x + (w - pw) / 2, y: y + (h - ph) / 2, w: pw, h: ph });
-    return;
-  }
+  if (taken(hud, id, { x, y, w, h })) return;
   let sum = 7;
   for (const letter of id) sum = (sum * 31 + letter.charCodeAt(0)) >>> 0;
   hud.piece(part('b24'), x + w / 2, y + h * 0.3, Math.min(h / 9, w / 12), SHADES[sum % SHADES.length]);
@@ -230,13 +234,15 @@ function starts(hud) {
       edge = id.startsWith('marquee:') ? C.yellow : null;
     hud.rr(x, y, w, h, 12, '#253644', edge, { role: 'card', id });
     if (card.beside) {
-      hud.piece(part(icon), x + 40, y + h * 0.3, 7, COLORS[col][1]);
+      if (!taken(hud, id, { x: x + 6, y: y + 6, w: 70, h: h - 12 }))
+        hud.piece(part(icon), x + 40, y + h * 0.3, 7, COLORS[col][1]);
       hud.text(title, x + 82, y + h / 2 - 10, hud.fit(title, w - 94, 16, 650), C.text, 650);
       hud.text(sub, x + 82, y + h / 2 + 11, hud.fit(sub, w - 94, 12, 400), C.muted);
     } else {
       const rows = evenLines(hud, sub, h >= 108 && hud.textWidth(sub, 12) > w - 12 ? 2 : 1, 12, 400),
         under = h - 8 - rows.length * 15;
-      hud.piece(part(icon), x + w / 2, y + (under - 20) * 0.3, Math.min(7, (under - 20) / 7), COLORS[col][1]);
+      if (!taken(hud, id, { x: x + 6, y: y + 6, w: w - 12, h: under - 30 }))
+        hud.piece(part(icon), x + w / 2, y + (under - 20) * 0.3, Math.min(7, (under - 20) / 7), COLORS[col][1]);
       hud.text(title, x + w / 2, y + under - 10, hud.fit(title, w - 12, 15, 650), C.text, 650, 'center');
       rows.forEach((row, k) =>
         hud.text(row, x + w / 2, y + under + 8 + k * 15, hud.fit(row, w - 12, 12, 400), C.muted, 400, 'center'),
@@ -275,7 +281,7 @@ function onePage(hud) {
     tall = above ? Math.min(w / PICTURE_SHAPE, Math.max(120, h - 100)) : Math.min(h, 84 / PICTURE_SHAPE),
     seen = { x, y, w: above ? tall * PICTURE_SHAPE : 84, h: tall };
   if (above || beside) {
-    hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card' });
+    hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', null, { role: 'card' });
     picture(hud, (onPlate ? project : id) ?? PLATE, seen);
   }
   const left = beside ? x + 96 : x,

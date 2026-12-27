@@ -1254,6 +1254,8 @@ export class Workshop {
     this.seeAsFar(this.usual);
     this.controls.update();
     this.dirty = true;
+    // For a window that changes its shape: see atHome in studio/stage.js.
+    this.homed = { name: view, ...this.view() };
   }
   // The view there is now, as { position, target, projection }, for look() to go back to. In the flat view the position is
   // where the other camera would stand.

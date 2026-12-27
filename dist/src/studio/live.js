@@ -44,7 +44,8 @@ export function announce(t) {
     zone = focusedZone(),
     name = named(zone);
   if (toast !== message) {
-    if (toast) next = { ...next, message: toast };
+    // What came of a press on a control says already how that is now, also where its name was still waiting to be said.
+    if (toast) next = { message: toast };
     else {
       unsay(message);
       unsay(joint);
@@ -52,7 +53,6 @@ export function announce(t) {
     message = toast;
   }
   if (name !== control) {
-    // What came of a press says already how the control that was pressed is now.
     if (name && !(next?.message && zone.id === at)) next = { ...next, control: name };
     else if (!name) {
       unsay(control);

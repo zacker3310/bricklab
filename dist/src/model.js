@@ -1916,22 +1916,24 @@ export function starter(kind = 'blank') {
       add('s22', x, 15, 2, 1);
       add('b22', x, 15, -2, 1);
       add('b22', x, 15, 0, 1);
-      add('s22', x, 18, -2, 1, 2);
+      // The chimney stands on a brick in the roof: a slope has nothing to hold it.
+      if (x === 2) add('b22', x, 18, -2, 5);
+      else add('s22', x, 18, -2, 1, 2);
       add('s22', x, 18, 0, 1);
     }
     for (let z = 4; z < 13; z += 2) {
       add('t22', -1, 0, z, 8);
     }
-    add('b22', 3, 21, -2, 5);
-    add('p22', 3, 24, -2, 7);
-    for (let y = 0; y < 12; y += 3) add('r11', 9, y, -2, 9);
-    for (let x = 7; x <= 9; x += 2) for (let z = -3; z <= -1; z += 2) add('r22', x, 12, z, 4);
+    add('b22', 2, 21, -2, 5);
+    add('p22', 2, 24, -2, 7);
+    for (let y = 0; y < 12; y += 3) add('r22', 8, y, -2, 9);
+    for (let z = -3; z <= -1; z += 2) add('b24', 7, 12, z, 4);
     add('r22', 8, 15, -2, 4);
     add('p22', -10, 0, 5, 9);
-    add('r11', -10, 1, 5, 4);
+    add('r22', -10, 1, 5, 4);
     add('p22', -10, 4, 5, 0);
     add('p22', 9, 0, 7, 9);
-    add('r11', 9, 1, 7, 4);
+    add('r22', 9, 1, 7, 4);
     add('p22', 9, 4, 7, 1);
   } else if (kind === 'tower') {
     for (let y = 0; y < 36; y += 3) {

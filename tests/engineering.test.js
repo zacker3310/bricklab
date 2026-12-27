@@ -64,6 +64,14 @@ test('diagnostics are sorted by severity and starter builds have no errors under
     );
   }
 });
+test('the starters pass their own Check: nothing to look at, but for what stands apart', () => {
+  for (const kind of ['studio', 'tower'])
+    assert.deepEqual(
+      diagnose(starter(kind).bricks).filter((x) => x.severity !== 'info'),
+      [],
+      kind,
+    );
+});
 test('parts list totals match and split by part and colour', () => {
   const b = [
       at('b24', 0, 0, 0, 0, 'a'),

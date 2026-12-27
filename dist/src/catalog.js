@@ -40,8 +40,10 @@ export function panelLayout({ h, tabs, pieces, colours, lines = 1 }) {
     further = 34 * (tabRows - 2) + 38 * (colourRows - 2),
     // The lowest pitch of the rows, with a name on one line and on two, and the height of the buttons that turn a page.
     [one, two] = [46, 56],
+    // Over two lines a picture in the least of them is hard to tell from the next, so where two rows of this pitch and
+    // the buttons fit, no row is lower.
+    clear = 68,
     turnHigh = 26,
-    least = lines > 1 ? two : one,
     today = Math.min(640 + further, h - 200),
     low = today - 319 - further < 4 * one,
     ph = low ? Math.min(303 + further + 4 * one, h - 134) : today,
@@ -50,6 +52,7 @@ export function panelLayout({ h, tabs, pieces, colours, lines = 1 }) {
     beside = ph - (low ? 303 : 319) - further,
     away = colours > 0 && beside < two + turnHigh + 6,
     space = away ? beside + 45 + 38 * colourRows : beside,
+    least = lines < 2 ? one : space >= 2 * clear + turnHigh + 6 ? clear : two,
     rows = Math.max(1, Math.ceil(pieces / 3)),
     four = space / 4 >= least,
     whole = !away && pieces <= 12 && (four || rows * least <= space),

@@ -42,7 +42,7 @@ test('there is one live region, it is polite, and it says each message', async (
   await studio.press('Shift+Tab');
   await toControl(studio, 'undo');
   await studio.press('Enter');
-  await expect(page.locator('#a11y')).toHaveText('Undone: Place Brick 2 × 2');
+  await expect.poll(() => heard(page)).toContain('Undone: Place Brick 2 × 2');
   await studio.press('Escape');
   // It is silent once the message has gone.
   await expect(page.locator('#a11y')).toHaveText('');

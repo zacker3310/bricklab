@@ -223,11 +223,17 @@ export function modal(type) {
         colour = titled(r.colour);
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
       this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex, r.finish);
-      this.text(name, x + 78, yy + 20, this.fit(name, mw - 260, 14, 600), C.text, 600);
-      // A finish goes under the colour, because beside it there is no room for one.
-      (r.finish ? colour.split(', ') : [colour]).forEach((line, k, { length }) =>
-        this.text(line, x + mw - 150, yy + 28 - 8 * length + 16 * k, 12, C.muted),
-      );
+      // On a narrow screen the colour goes under the name, because beside it there is no room.
+      if (mw < 440) {
+        this.text(name, x + 78, yy + 13, this.fit(name, mw - 168, 14, 600), C.text, 600);
+        this.text(colour, x + 78, yy + 29, this.fit(colour, mw - 168, 12), C.muted);
+      } else {
+        this.text(name, x + 78, yy + 20, this.fit(name, mw - 236, 14, 600), C.text, 600);
+        // A finish goes under the colour in the same way.
+        (r.finish ? colour.split(', ') : [colour]).forEach((line, k, { length }) =>
+          this.text(line, x + mw - 150, yy + 28 - 8 * length + 16 * k, this.fit(line, 80, 12), C.muted),
+        );
+      }
       this.text(`× ${r.qty}`, x + mw - 36, yy + 20, 14, C.text, 700, 'right');
     });
     const left = beside && pages > 1 ? 252 : 24;
