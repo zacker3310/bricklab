@@ -1,0 +1,307 @@
+// One hinge, on the desktop: placing it, turning it by the buttons, the field, the palette and an assistant's edit, what is
+// drawn and picked where it stands, what stops it, and what undoes it.
+import { expect } from './support/studio.js';
+import {
+  test,
+  applyForm,
+  fillForm,
+  formError,
+  inline,
+  inlineError,
+  palette,
+  paletteInput,
+  textSeen,
+} from './support/panels.js';
+import { ARM, POST, angleOf, armTop, block, expectPosed, gate } from './support/hinge.js';
+import { arrowDrag, clickPiece, hold, release } from './support/move.js';
+import { call, listenForTools } from './support/tools.js';
+import { picture } from './support/visual.js';
+import { meets } from '../dist/src/pose.js';
+
+const said = (studio, words) => expect.poll(async () => (await textSeen(studio)).join(' ')).toContain(words);
+async function command(studio, words) {
+  await studio.press('Control+k');
+  await paletteInput(studio.page).fill(words);
+  await studio.page.keyboard.press('Enter');
+  await expect(palette(studio.page)).toHaveCount(0);
+  await studio.frames();
+}
+// Clicks the arm where it is drawn, with the Move tool in hand.
+async function pick(studio, angle = 0) {
+  await studio.click('tool:transform');
+  const { x, y, z } = armTop(angle, 3.5);
+  await studio.clickWorld(x, y, z);
+  return studio.until((d) => d.sel.join() === 'arm', 'the arm to be selected');
+}
+async function type(studio, text) {
+  await studio.click('field:hinge');
+  await inline(studio.page).fill(text);
+  await studio.page.keyboard.press('Enter');
+  await studio.frames();
+}
+const same = (a, b) => {
+  let off = 0;
+  for (let y = 0; y < a.height; y++)
+    for (let x = 0; x < a.width; x++) if (a.at(x, y).some((v, i) => v !== b.at(x, y)[i])) off++;
+  return off;
+};
+
+test('a post and an arm are placed from the catalog and turned to 30, 90 and 180 degrees', async ({ studio }) => {
+  await studio.open({
+    project: { ...gate(), bricks: gate().bricks.slice(0, 1) },
+    settings: { gravity: true },
+  });
+  await command(studio, 'hinge parts');
+  expect((await studio.diag()).zones.filter((z) => z.id.startsWith('part:')).map((z) => z.id)).toEqual([
+    'part:hp11',
+    'part:ha14',
+  ]);
+  await studio.click('part:hp11');
+  await studio.clickWorld(0.5, 3, 0.5);
+  await studio.click('part:ha14');
+  // The side of the post that the arm goes to.
+  await studio.clickWorld(1, 4.5, 0.5);
+  const placed = await studio.until((d) => d.project.bricks.length === 3, 'both parts to be on the build');
+  expect(placed.project.bricks.slice(1)).toMatchObject([
+    { part: 'hp11', x: POST.x, y: POST.y, z: POST.z, r: 0 },
+    { part: 'ha14', x: ARM.x, y: ARM.y, z: ARM.z, r: 0 },
+  ]);
+  const { id } = placed.project.bricks[2];
+  await studio.click('tool:transform');
+  await studio.clickWorld(4.5, 6, 0.5);
+  for (const degrees of [30, 90, 180]) {
+    await type(studio, `${degrees}`);
+    const d = await studio.until((now) => angleOf(now) === degrees * 10, `the hinge to stand at ${degrees}`);
+    expectPosed(d, degrees * 10, id);
+    expect(d.project.bricks).toEqual(placed.project.bricks);
+  }
+});
+
+test('a click reaches the arm where it is drawn and not where it was, and undo gives every pixel back', async ({
+  studio,
+}) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await studio.pointerAway();
+  await studio.settled();
+  const before = await picture(studio);
+  for (const angle of [300, 900, 1800]) {
+    await type(studio, `${angle / 10}`);
+    expectPosed(await studio.until((d) => angleOf(d) === angle, 'the turn'), angle);
+    await studio.press('Escape');
+    const { x, y, z } = armTop(0, 3.5);
+    await studio.clickWorld(x, y, z);
+    expect((await studio.diag()).sel).toEqual([]);
+    await pick(studio, angle);
+    await studio.press('Control+z');
+    const d = await studio.until((now) => !angleOf(now), 'the hinge to close');
+    expect(d.sel).toEqual(['arm']);
+    expectPosed(d, 0);
+    await studio.page.mouse.move(700, 880);
+    await studio.pointerAway();
+    await studio.settled();
+    // The message of the undo has to go first.
+    await expect.poll(async () => same(before, await picture(studio)), { timeout: 20_000 }).toBeLessThan(400);
+  }
+});
+
+test('the buttons go by fifteen degrees, a run of them is one step, and Close and undo take it back', async ({
+  studio,
+}) => {
+  await studio.open({ project: gate({ angle: 200 }) });
+  await pick(studio, 200);
+  const undo = (await studio.diag()).history.undo;
+  for (const angle of [300, 450]) {
+    await studio.click('hinge:more');
+    expect(angleOf(await studio.diag())).toBe(angle);
+  }
+  await studio.click('hinge:less');
+  let d = await studio.diag();
+  expect([angleOf(d), d.history.undo]).toEqual([300, undo + 1]);
+  await studio.press('Control+z');
+  expect(angleOf(await studio.diag())).toBe(200);
+  await studio.press('Control+Shift+z');
+  expect(angleOf(await studio.diag())).toBe(300);
+  await command(studio, 'close hinge');
+  d = await studio.diag();
+  expect(d.project.joints).toBeUndefined();
+  expect(d.zones.find((z) => z.id === 'hinge:less').disabled).toBe(true);
+  await studio.press('Control+z');
+  await studio.autosaved();
+  await studio.reload();
+  expectPosed(await studio.until((now) => now.posed.length, 'the open hinge to be drawn again'), 300);
+});
+
+test('the field says what is wrong with an angle and stays open, and the palette has a form for it', async ({
+  studio,
+}) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await studio.click('field:hinge');
+  for (const [text, wrong] of [
+    ['wide', 'Enter an angle in degrees, like 45 or +15'],
+    ['12.34', 'Angles go to a tenth of a degree'],
+    ['181', 'This hinge turns from 0 to 180 degrees'],
+  ]) {
+    await inline(studio.page).fill(text);
+    await studio.page.keyboard.press('Enter');
+    expect(await inlineError(studio.page)).toContain(wrong);
+  }
+  await inline(studio.page).fill('45.5');
+  await studio.page.keyboard.press('Enter');
+  expect(angleOf(await studio.until(angleOf, 'the turn'))).toBe(455);
+  await command(studio, 'set hinge angle');
+  await fillForm(studio.page, { angle: '200' });
+  await applyForm(studio.page);
+  await expect(formError(studio.page)).toHaveText('This hinge turns from 0 to 180 degrees');
+  await fillForm(studio.page, { angle: '+15' });
+  await applyForm(studio.page);
+  expect(angleOf(await studio.until((d) => angleOf(d) !== 455, 'the second turn'))).toBe(605);
+});
+
+test('Tab reaches the row and Enter works it', async ({ studio }) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await studio.page.evaluate(() => document.querySelector('#hud').focus());
+  for (let i = 0; i < 120 && (await studio.diag()).focus !== 'hinge:more'; i++) await studio.press('Tab');
+  expect((await studio.diag()).focus).toBe('hinge:more');
+  await studio.press('Enter');
+  await studio.press('Enter');
+  expect(angleOf(await studio.diag())).toBe(300);
+});
+
+test('a brick in the swing refuses the angles at which the two meet, and nothing changes', async ({ studio }) => {
+  test.slow();
+  const stop = block('stop', 3, 3, -3),
+    under = block('under', 3, 0, -3);
+  await studio.open({ project: gate({ more: [under, stop] }) });
+  await pick(studio);
+  const { project: before, history } = await studio.diag(),
+    arm = { x: 20, z: 0, x2: 100, z2: 20 },
+    brick = { x: 60, z: -60, x2: 80, z2: -40 };
+  let refused = 0;
+  // Round both ends of what the brick takes, to the tenth, and coarsely over the rest.
+  const angles = [150, 300, 330, 335, 336, 337, 338, 339, 450, 600, 720, 722, 723, 724, 725, 730, 900, 1350, 1800];
+  for (const angle of angles) {
+    const hits = meets(arm, brick, 20, 0, angle);
+    await studio.click('field:hinge');
+    await inline(studio.page).fill(`${angle / 10}`);
+    await studio.page.keyboard.press('Enter');
+    await studio.frames();
+    if (hits) {
+      refused++;
+      expect(await inlineError(studio.page), `${angle}`).toContain('Blocked by Brick 1 × 1.');
+      await studio.page.keyboard.press('Escape');
+      const d = await studio.diag();
+      expect([d.project, d.history], `${angle}`).toEqual([before, history]);
+    } else {
+      expect(angleOf(await studio.diag()), `${angle}`).toBe(angle);
+      await studio.press('Control+z');
+      expect((await studio.diag()).project).toEqual(before);
+    }
+  }
+  expect(refused).toBeGreaterThan(4);
+  expect(refused).toBeLessThan(angles.length - 4);
+});
+
+test('while a turned pair is dragged it is drawn where it will be when it is let go', async ({ studio }) => {
+  await studio.open({ project: gate({ angle: 900 }) });
+  await studio.click('tool:transform');
+  await studio.press('Control+a');
+  const [from, to] = await arrowDrag(studio, 'x', 3);
+  await hold(studio, [from, to]);
+  const during = await studio.diag();
+  expect(during.project.bricks.map((b) => b.x)).toEqual([0, 0, 1]);
+  await release(studio);
+  const after = await studio.until((d) => d.project.bricks[0].x === 3, 'the build to be let go');
+  expect(during.posed).toHaveLength(1);
+  for (const key of ['x', 'z', 'turn']) expect(during.posed[0][key]).toBeCloseTo(after.posed[0][key], 5);
+  expect(after.posed[0].x).toBeCloseTo(1.5 + 3, 5);
+  expect(angleOf(after)).toBe(900);
+});
+
+test('without a hinge in hand the commands say what to select', async ({ studio }) => {
+  await studio.open({ project: gate() });
+  await studio.click('tool:transform');
+  await clickPiece(studio, POST);
+  const before = await studio.diag();
+  await studio.press('Escape');
+  await command(studio, 'set hinge angle');
+  await said(studio, 'Select');
+  expect((await studio.diag()).project).toEqual(before.project);
+});
+
+test('a group that a turned hinge needs, and gravity that would pull it down, say why they stay', async ({
+  studio,
+}) => {
+  const leaf = { ...gate({ angle: 900 }), assemblies: [{ id: 'leaf', name: 'Leaf' }] };
+  leaf.bricks[2] = { ...leaf.bricks[2], assembly: 'leaf' };
+  leaf.bricks.push({ ...block('load', 2, 6, 0), assembly: 'leaf' });
+  await studio.open({ project: leaf });
+  await studio.click('tool:transform');
+  const { x, y, z } = armTop(900, 3.5);
+  await studio.clickWorld(x, y, z);
+  const before = await studio.until((d) => d.sel.length === 2, 'the group to be selected');
+  await studio.click('xf:ungroup');
+  await said(studio, 'This would pull a turned hinge apart. Set the hinge to 0 first.');
+  const d = await studio.diag();
+  expect([d.project, d.history]).toEqual([before.project, before.history]);
+  expect((await textSeen(studio)).join(' ')).not.toContain('Leaf ungrouped');
+});
+
+test('gravity that cannot come on over an open hinge says so and stays off', async ({ studio }) => {
+  const floating = gate({ angle: 900 });
+  await studio.open({
+    project: { ...floating, bricks: floating.bricks.slice(1) },
+    settings: { gravity: false },
+  });
+  const before = await studio.diag();
+  await command(studio, 'workshop settings');
+  await studio.click('gravity');
+  await said(studio, 'to turn gravity on');
+  expect((await studio.diag()).project).toEqual(before.project);
+});
+
+test('an assistant turns a hinge, tries it first, and is told of what is in the way', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({ project: gate({ more: [block('under', 3, 0, -3), block('stop', 3, 3, -3)] }) });
+  const edit = (joints, dry_run) => call(studio, 'edit_brick_build', { joints, dry_run }),
+    turn = (angle) => [{ a: 'post', b: 'arm', angle }],
+    before = await studio.diag();
+  expect((await call(studio, 'inspect_brick_build', {})).joints).toBeUndefined();
+  expect(await edit(turn(100.5), true)).toMatchObject({ ok: true, refused: null });
+  expect((await studio.diag()).project).toEqual(before.project);
+  expect(await edit(turn(100.5))).toMatchObject({ ok: true });
+  let d = await studio.diag();
+  expect([angleOf(d), d.history.undo]).toEqual([1005, before.history.undo + 1]);
+  expect((await call(studio, 'inspect_brick_build', {})).joints).toEqual(turn(100.5));
+  for (const [joints, words] of [
+    [turn(45), 'Blocked by Brick 1 × 1.'],
+    [turn(45.25), 'An angle is a number of degrees with at most one decimal'],
+    [turn(200), 'This hinge turns from 0 to 180 degrees'],
+    [[{ a: 'arm', b: 'post', angle: 20 }], 'This hinge turns its other side. Set it to 0 first.'],
+    [[{ a: 'base', b: 'arm', angle: 20 }], 'These two pieces are not a hinge'],
+    [[{ a: 'base', b: 'arm', angle: 0 }], 'These two pieces are not a hinge'],
+    [[...turn(20), ...turn(30)], 'Name a hinge once'],
+    [[{ ...turn(20)[0], speed: 3 }], 'speed'],
+    [[], 'Supply joints as a list'],
+  ]) {
+    expect(await edit(joints, true)).toMatchObject({ ok: false, refused: expect.stringContaining(words) });
+    expect(await edit(joints)).toEqual({ threw: expect.stringContaining(words) });
+    expect((await studio.diag()).project).toEqual(d.project);
+  }
+  expect(await edit(turn(0))).toMatchObject({ ok: true });
+  d = await studio.diag();
+  expect(d.project).toEqual(before.project);
+});
+
+test('with symmetry on the hinge in hand turns alone and says so', async ({ studio }) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await command(studio, 'symmetry across x');
+  expect((await studio.diag()).symmetry).not.toBeNull();
+  await pick(studio);
+  await studio.click('hinge:more');
+  expect(angleOf(await studio.diag())).toBe(150);
+  await said(studio, 'Symmetry does not turn its mirror image.');
+});

@@ -1,7 +1,8 @@
 # J4: drawing an open hinge. What it needs from `scene.js`
 
-Read against `scene.js` of `93375c8` (0.12.44), 1,137 lines. Nothing here is built or has been run. Lines are of that file unless
-another is named. The domain gives all that is needed: `model.joints`, `model.turned` (ids, or null), `model.closed`, and
+**This was the plan. What was built is at the end, under "As built on 0.12.52", and wins where the two differ.**
+
+Read against `scene.js` of `93375c8` (0.12.44), 1,137 lines. Lines are of that file unless another is named. The domain gives all that is needed: `model.joints`, `model.turned` (ids, or null), `model.closed`, and
 `linesOf()` in `joints.js` for the line a half turns about.
 
 ## The one new thing
@@ -52,3 +53,25 @@ Held by counts, not times: `e2e/render-cost.spec.js` and `render-growth.spec.js`
 `tests/instances.test.js` with one case that a pose of null writes the slots it wrote. With a hinge: a turn writes the slots of the
 turning side and no other, a paint writes one, and a drag builds the pose once a step. G4 then goes through real input on desktop and
 both phones: turn to 30, 90 and 180, click the arm where it is and where it was, drag the pair and look before the release, undo.
+
+## As built on 0.12.52
+
+Read again against `4a5d1c2`, where `scene.js` had changed a great deal. The pose is worked out by `poseOf()` in the new `turned.js`,
+which knows no renderer, and the scene, the views and the controls all ask it. It is null without an open hinge.
+
+| New since the plan | Has to know of a turned side? | How |
+|---|---|---|
+| clear pieces and X-ray, `see-through.js`, `clear-order.js` | no | they take each slot's matrix and the box round it from the scene, which has them turned |
+| shadows and their own layer | no | the same slots |
+| pick grid | no | its box is taken from the matrix |
+| section plane, closed cut | yes | a level plane cuts a turned piece as any other. An upright plane does not cut it: the piece is whole until the plane has passed all of it, then gone. The cut is made in the lattice, and a turned piece lies along no row of it |
+| exploded view, sub-builds | no | they change heights only |
+| symmetry and its ghosts | no | the hinge in hand turns alone, and the message says so. The domain refuses to mirror an open hinge |
+| fixes with a preview | yes | the boxes that are framed are the drawn ones |
+| frames round new pieces and notes in Steps | yes | `framedBox()` gives the piece's own box and the turn, and the scene turns the bars |
+| kept views | no | they hold a camera |
+| booklet, `pageViews()` | yes | looks at the turned box |
+| large and transparent pictures, build cards | yes | framed by the turned box |
+| 3D model (glTF) | yes | each turned piece is written where it is drawn |
+| LDraw | no | written closed, and the message says so. Only quarter turns can be read back |
+| Measure | yes | says to close the hinge, instead of figures along rows that the piece does not lie on |

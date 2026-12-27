@@ -32,8 +32,10 @@ const verbs = {
 function turn({ a, b, angle }, to, run = null) {
   if (to === angle) return null;
   const err = model.setJoint({ a, b, angle: to }, null, run);
-  if (!err) clickSound();
-  return err;
+  if (err) return err;
+  clickSound();
+  if (state.sym) toast('Only this hinge was turned. Symmetry does not turn its mirror image.');
+  return null;
 }
 const said = (err) => err && toast(err);
 const step = (h, way) => said(turn(h, steppedAngle(h, way), `hinge:${h.a}:${h.b}`));
