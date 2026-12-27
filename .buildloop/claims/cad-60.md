@@ -17,3 +17,4 @@ The rule is in `tests/support/titles.js`, apart from the code that makes the tit
 - The name of the piece in hand stays on its chip on an upright phone: T "the name of every piece in hand ...".
 - No name reaches past its tile under Recent and Starred, and a name that nearly fits its card is not cut: T "under Recent and Starred
   no name reaches past its tile ...".
+- A step of 45 kinds of parts still fits every paper: `e2e/booklet.spec.js` "no step and no cover is taller than a page of ...".

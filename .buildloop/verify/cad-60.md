@@ -7,7 +7,13 @@
   files pass on both. The search passed on both before it used `partTitle`. The two on fit failed again with only their fixes taken out.
 - Six titles put back to sentence case by hand (a command, a button of a form, a last button, a link button, the search, the trash):
   each one was caught.
-BROWSER
+- The whole browser suite on GitHub's Linux machines, 1,961 tests, in three goes as machines ran out of time. The first went out before
+  0.12.50 was merged. The last one had it, with all that had failed or not run and every test of the booklet, the steps and the print.
+  By the last result of each test only the 17 that compare a stored picture fail. What failed before were old words in tests, mended.
+- On a Mac the 23 pictures, the booklet on paper and the titles, with everything merged.
+- Found by the test of cad-48 on a Mac: a step of 45 kinds of parts was 193.8 mm high on Letter on its side, where 191.9 is the page,
+  as a wider name took one more line (185.2 before). Rows there stand 0.4 mm closer now: 187.4 mm, and the 8 tests of paper pass. That
+  change came after the last run on Linux, where the old spacing had passed.
 
 ## Looked at
 
