@@ -41,3 +41,10 @@ On Linux the same 18 are to be drawn anew; those are not touched here.
 
 A real phone, a real screen reader, Safari and Firefox. At 568x320 the import report has no room for its notes, as before; they are in the
 text that Copy Report gives.
+
+## Found by the third newcomer pass, before the pull request
+
+The last round of mends broke panes and leaves: `places()` got the question whether the section plane hides a place under the name `unseen`, which
+is the solver's name for the ids of hidden pieces. With a frame in the build, a tap with a pane or a leaf in hand threw, and so did Tab with a
+mouse. Two looks of the review and 793 tests of a chosen list missed it. `phone-windows.spec.js` holds it and was not in that list; the
+whole suite of the pull request would have. The question is called `cutAway` now, and `second-look.spec.js` presses Tab with both in hand.

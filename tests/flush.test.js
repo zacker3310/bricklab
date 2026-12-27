@@ -228,7 +228,7 @@ test('a flush spot that would not be seen comes after every spot that is', () =>
       plain = places(m, asked),
       from = solve(m, asked).ok ? 1 : 0;
     assert.equal(plain[from].spot.y, 18, `${part}: the top of the wall is first`);
-    const list = places(m, { ...asked, unseen: (b) => b.y >= 6 });
+    const list = places(m, { ...asked, cutAway: (b) => b.y >= 6 });
     assert.deepEqual(list.map(key).sort(), plain.map(key).sort(), `${part}: none is lost`);
     assert.ok(list[from].spot.y < 6, `${part}: ${list.map(key)}`);
     const first = list.findIndex((f) => key(f) === key(plain[from]));
@@ -237,6 +237,6 @@ test('a flush spot that would not be seen comes after every spot that is', () =>
       part,
     );
     // A cut that hides nothing of it changes nothing.
-    assert.deepEqual(places(m, { ...asked, unseen: () => false }), plain);
+    assert.deepEqual(places(m, { ...asked, cutAway: () => false }), plain);
   }
 });
