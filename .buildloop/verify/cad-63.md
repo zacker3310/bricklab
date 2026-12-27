@@ -3,8 +3,9 @@
 - `npm test`: 2,352 of 2,353 pass. The one that fails is the file list of the service worker, for the six new files, which is the
   integrator's. `npm run check`: clean, 74 of 74.
 - The new tests against the studio before the change, served beside it: 35 of 40 failed, each for what it is about. Five passed there:
-  a piece picked out of a half hidden group moves alone, a click on a handle over the ground, a value left as it was, and one piece
-  picked by its row on both phones (the place in the row is asserted on a desktop, and failed there).
+  a piece picked out of a half hidden group moves alone, a click on a handle over the ground, one piece picked by its
+  row on both phones (the place in the row is asserted on a desktop, and failed there), and a second finger on Undo on the phone on its
+  side when that finger lifts first (the other three of these failed; in the first run, with other gestures, this one did too).
 - Browser tests the changes can reach, on a Mac at loads of 11 to 20: 225, 251, 390, 231 and 487 passed. What failed: nine in
   `commands-settings.spec.js` for want of the new command in their lists, and one in `section.spec.js`, a fault of this change (Undo
   selected a piece behind the section plane). Both mended, and passed. The new specs ran again at the end: 42 passed.
