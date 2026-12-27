@@ -231,3 +231,20 @@ test('the line about the section keeps the rows of the inspector from Move to Se
     assert.deepEqual(rows('transform'), rows('select'));
   }
 });
+
+test('the arrows of Steps and of Undo Steps are named with the key that does the same', () => {
+  const said = (hud, id) => {
+    hud.hover = id;
+    settle(hud);
+    return line(hud).said;
+  };
+  const list = ['a', 'b', 'c'].map((id) => ({ ids: [id], parts: [] })),
+    { model } = chosen(),
+    steps = drawn(1440, 900, { model, steps: { list, i: 1, page: 0, pick: [], early: [], spot: null } });
+  assert.equal(said(steps, 'steps:prev'), 'Previous Step (←)');
+  assert.equal(said(steps, 'steps:next'), 'Next Step (→)');
+  model.add({ part: 'b24', x: 6, y: 0, z: 0, r: 0, color: '#f4c747' });
+  const undo = drawn(1440, 900, { model, history: { at: 1, n: 2, first: 0 } });
+  assert.equal(said(undo, 'history:back'), 'One step back (←)');
+  assert.equal(said(undo, 'history:forward'), 'One step forward (→)');
+});

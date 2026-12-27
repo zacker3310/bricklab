@@ -353,10 +353,11 @@ export function stepsBar(touch) {
     { x, y, w: pw } = box;
   this.rr(x, y, pw, 84, 18, '#172330f7', null);
   const bw = 46;
-  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step' });
+  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step', keys: '←' });
   this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
     disabled: i === list.length - 1,
     aria: 'Next Step',
+    keys: '→',
   });
   this.button('steps:close', 'Done', x + pw - 10 - 54, y + 19, 54, 46, { small: true, aria: 'Leave instructions' });
   if (!touch)
