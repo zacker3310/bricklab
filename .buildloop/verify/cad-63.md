@@ -1,0 +1,39 @@
+# Verification
+
+- `npm test`: 2,352 of 2,353 pass. The one that fails is the file list of the service worker, for the six new files, which is the
+  integrator's. `npm run check`: clean, 74 of 74.
+- The new tests against the studio before the change, served beside it: 35 of 40 failed, each for what it is about. Five passed there:
+  a piece picked out of a half hidden group moves alone, a click on a handle over the ground, a value left as it was, and one piece
+  picked by its row on both phones (the place in the row is asserted on a desktop, and failed there).
+- Browser tests the changes can reach, on a Mac at loads of 11 to 20: 225, 251, 390, 231 and 487 passed. What failed: nine in
+  `commands-settings.spec.js` for want of the new command in their lists, and one in `section.spec.js`, a fault of this change (Undo
+  selected a piece behind the section plane). Both mended, and passed. The new specs ran again at the end: 42 passed.
+- Not run again as a whole after the last three small changes: `chosen.js` (no selection out of sight), the lists in
+  `commands-settings.spec.js`, and the wording of a list in `fields.js`. The tests of those passed on their own.
+- The full browser suite was started and stopped after 255 tests of its first sixth, with no failure, as it was too long for this Mac.
+
+## Attacked
+
+Typing and Tab with no pause, a double press elsewhere, a drag on the build with a value open, a refused value and two presses, Undo in
+a message pressed twice, hidden halves with symmetry, undo and redo right through copies of groups. Nothing was lost or done twice.
+
+## Looked at
+
+The panel of groups, the chip and its field, a refused value, the form, the messages: 1440x900, 390x844, 844x390, 320x568, 820x1180.
+
+## The review, and what came of it
+
+A reviewer who did not write this found four things. Three were so, have a test that failed first, and are mended: a press that closed
+a field spoiled the next click made by the keyboard, a click on a handle picked nothing when the mouse trembled, and a redone delete lost
+its selection. The fourth, words about hidden pieces when nothing moved, was not so: an unchanged value returns before them.
+
+## Old tests changed
+
+- `move-tool.spec.js`, a click on a handle "does not reach the piece under it": it says the opposite of point 7, so it says "picks".
+- `design.spec.js`, "Esc or a click elsewhere gives up": it says the opposite of point 4. Esc still gives up, a click takes it.
+- `commands-settings.spec.js`: the new command is in the lists of the palette.
+
+## Not tested
+
+- Safari, Firefox, Linux, a real phone and its keyboard, the "done" button of that keyboard, a screen reader.
+- Leaving the window with a field open: the script for it did not run, and only the code says that the field stays.
