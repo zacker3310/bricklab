@@ -2,12 +2,15 @@ import { PARTS, bounds, columns, holders } from './model.js';
 import { touch } from './shape.js';
 import { buildSteps, tally } from './steps.js';
 import {
+  STEP_LIMITS,
   copied,
   foreignSteps,
   isJoin,
   isStep,
   isText,
   isView,
+  rounded,
+  typed,
   validInstructions,
   withinLimits,
 } from './instructions.js';
@@ -118,6 +121,17 @@ export function shownAt(list, i) {
   if (!here) return shown;
   for (const s of list.slice(0, i + 1)) if (s.sub === here.sub) for (const id of s.ids) shown.add(id);
   return shown;
+}
+
+// Where the pieces of a sub-build are drawn at step i while it is built aside: as low as puts the lowest of all of them on
+// the plate. It is a Map of { y } by id, and empty at any other step, where everything is drawn where it is.
+export function lowered(list, i, bricks) {
+  const { sub } = list[i] ?? {};
+  if (!sub) return new Map();
+  const ids = new Set(list.flatMap((s) => (s.sub === sub ? s.ids : []))),
+    pieces = bricks.filter((b) => ids.has(b.id)),
+    floor = lowest(pieces);
+  return new Map(pieces.map((b) => [b.id, { y: b.y - floor }]));
 }
 
 // Where a step is once the list has become another one: the step that has most of its pieces, the nearest to its old
@@ -235,7 +249,7 @@ function put(work, place, rec, behind) {
 // gives the words it refuses with, or the record of the step to show afterwards and the label of its undo step, which
 // may need the number that step then has. A step may be left without pieces: reading the records back drops it, and
 // with it the join of a sub-build that has no other.
-const EDITS = new Map(Object.entries({ move, split, join, order }));
+const EDITS = new Map(Object.entries({ move, split, join, order, sub, sub_build: subBuild, name, note, view }));
 // Puts pieces in another step. They are built with what that step is a part of.
 function move(list, work, { ids, to }) {
   const target = stepAt(list, to);
@@ -310,6 +324,125 @@ function order(list, work, { step, to }) {
   put(work, place, rec, to < step);
   return { rec, label: () => `Move step ${step + 1} ${to < step ? 'earlier' : 'later'}` };
 }
+// Whether a step says something under a key that this studio cannot read. It is not written over.
+const unread = (s, key) => (s.extra?.[key] ?? '') !== '' && !isText(s.extra[key]);
+// The number that the next sub-build has in its key and in the name it starts with.
+function nextSub(list) {
+  let n = 1;
+  while (list.some((s) => s.attach === `sub-${n}`)) n++;
+  return n;
+}
+// Builds a step aside, or in place again.
+function sub(list, work, { step, on }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  if (isGone(s)) return noStep();
+  return on ? aside(list, work, step) : inPlace(list, work, step);
+}
+// The step goes on with the sub-build that the step before it is of, or has just joined. Otherwise it begins one, which
+// joins the build straight after it.
+function aside(list, work, step) {
+  const s = list[step],
+    label = () => `Build step ${step + 1} on its own`;
+  if (s.attach) return 'This step already joins a sub-build to the build';
+  if (s.sub) return 'This step is already built on its own';
+  const place = list.findLastIndex((o, i) => i < step && !isGone(o)),
+    before = list[place];
+  if (before?.attach) {
+    const rec = { ...pull(work, step), sub: before.attach };
+    put(work, place, rec, true);
+    return { rec, label };
+  }
+  const { rec } = work[step],
+    n = nextSub(list);
+  rec.sub = before?.sub ?? `sub-${n}`;
+  if (!before?.sub) put(work, step + 1, { attach: rec.sub, name: `${UNNAMED} ${n}` });
+  return { rec, label };
+}
+// A step leaves its sub-build and is done after that has joined. A join takes the whole sub-build back into the build.
+function inPlace(list, work, step) {
+  const s = list[step];
+  if (s.sub) {
+    const rec = pull(work, step);
+    delete rec.sub;
+    put(work, list.findIndex((o) => o.attach === s.sub) + 1, rec);
+    return { rec, label: () => `Build step ${step + 1} in place` };
+  }
+  if (!s.attach) return 'This step is already built in place';
+  let rec;
+  list.forEach((o, i) => {
+    if (o.sub !== s.attach || isGone(o)) return;
+    ({ rec } = work[i]);
+    delete rec.sub;
+  });
+  pull(work, step);
+  return { rec, label: () => `Build ${s.name} in place` };
+}
+// Makes a sub-build of pieces, which joins the build after the step that had the last of them. When nothing but whole
+// steps is picked they go into it as they are. Otherwise the pieces come in the order that they have as a build of their
+// own.
+function subBuild(list, work, { ids, name }, bricks) {
+  const { pieces, from } = lift(list, work, ids);
+  if (pieces.length < 2) return 'Pick at least two pieces to build on their own';
+  if (from.some((i) => list[i].sub)) return 'Some of these pieces are already in a sub-build';
+  const picked = new Set(pieces),
+    n = nextSub(list),
+    key = `sub-${n}`,
+    called = typed(name, STEP_LIMITS.name) ?? `${UNNAMED} ${n}`,
+    whole = from.every((i) => !work[i].rec.ids.length),
+    recs = whole
+      ? from.map((i) => ({ ...pull(work, i), ids: list[i].ids, sub: key }))
+      : buildSteps(bricks.filter((b) => picked.has(b.id))).map((s) => ({ ids: s.ids, sub: key }));
+  [...recs, { attach: key, name: called }].forEach((rec, i) => put(work, from.at(-1) + 1 + i, rec));
+  return { rec: recs[0], label: () => `Sub-build ${called}` };
+}
+// Names the sub-build that a step is of or joins. Its join says the name.
+function name(list, work, { step, name: asked }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  const at = list.findIndex((o) => o.attach && o.attach === (s.sub ?? s.attach));
+  if (at < 0) return 'This step is not part of a sub-build';
+  if (unread(list[at], 'name')) return 'This sub-build has a name that this studio cannot read';
+  work[at].rec.name = typed(asked, STEP_LIMITS.name);
+  if (!work[at].rec.name) delete work[at].rec.name;
+  return { rec: work[step].rec, label: () => 'Rename sub-build' };
+}
+// Writes a note on a step, which may point `at` one of its pieces. An empty text takes the note off, with its pointer.
+function note(list, work, { step, text: asked, at }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  if (isGone(s)) return noStep();
+  if (unread(s, 'note')) return 'This step has a note that this studio cannot read';
+  // One from a file may be longer than an edit takes. As it is it stays whole.
+  const words = asked === s.note ? asked : typed(asked, STEP_LIMITS.note),
+    points = words && at != null,
+    { rec } = work[step];
+  if (!words && !s.note) return 'This step has no note';
+  if (points && !s.ids.includes(at)) return 'That piece is not placed in this step';
+  delete rec.note;
+  delete rec.at;
+  if (words) rec.note = words;
+  if (points) rec.at = at;
+  return { rec, label: () => (words ? `Note on step ${step + 1}` : `Remove note from step ${step + 1}`) };
+}
+// Keeps a view for a step, or with null lets go of the one it has. What else its record holds stays.
+function view(list, work, { step, camera }) {
+  const s = stepAt(list, step);
+  if (!s) return noStep(step);
+  if (isGone(s)) return noStep();
+  if ((s.extra?.camera ?? '') !== '') return 'This step has a view that this studio cannot read';
+  const { rec } = work[step];
+  if (camera === null) {
+    if (!s.camera) return 'This step has no view of its own';
+    delete rec.camera;
+    return { rec, label: () => `Free view of step ${step + 1}` };
+  }
+  const { position, target, projection } = rounded(camera) ?? {};
+  if (!position) return 'A view needs a position and a target';
+  const { projection: _, ...rest } = s.camera ?? {};
+  rec.camera = { ...rest, position, target, ...(projection === 'orthographic' && { projection }) };
+  return { rec, label: () => `Keep view for step ${step + 1}` };
+}
 
 // An edit of the steps: { error } with the words to refuse it with, or what to store, the place of the step to show
 // then and the label of the undo step. Places count from 0. `list` has to be the order as it is stored now, because an
@@ -333,7 +466,7 @@ export function editSteps(list, bricks, op) {
   const live = new Set(bricks.map((b) => b.id)),
     now = list.map((s) => ({ ...s, ids: s.ids.filter((id) => live.has(id)) })),
     work = unfold(now),
-    done = edit(now, work, op);
+    done = edit(now, work, op, bricks);
   if (typeof done === 'string') return { error: done };
   const next = resolveSteps(bricks, { steps: fold(work) });
   // A join has the pieces of its sub-build's steps too, but it stands after them.
