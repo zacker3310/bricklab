@@ -45,6 +45,15 @@ test('an edit of the build that names what is not there, or in the wrong shape, 
     [{ update: [null] }, 'Supply update as a list of {id, patch}'],
     [{ update: 'c' }, 'Supply update as a list of {id, patch}'],
     [{ update: { id: 'c', patch } }, 'Supply update as a list of {id, patch}'],
+    [
+      {
+        update: [
+          { id: 'c', patch },
+          { id: 'c', patch: { y: 3 } },
+        ],
+      },
+      'The piece c is in update twice',
+    ],
     [{ remove: 'c' }, 'Supply remove as a list of the ids of pieces'],
     [{ remove: [null] }, 'Supply remove as a list of the ids of pieces'],
     [{ remove: ['c', 'nobody'] }, 'There is no piece nobody'],

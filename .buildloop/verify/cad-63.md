@@ -38,3 +38,12 @@ its selection. The fourth, words about hidden pieces when nothing moved, was not
 
 - Safari, Firefox, Linux, a real phone and its keyboard, the "done" button of that keyboard, a screen reader.
 - Leaving the window with a field open: the script for it did not run, and only the code says that the field stays.
+
+## First checks on GitHub
+
+Red in one part of twenty, with two old tests that the lane had not run and that hold behaviour changed on purpose:
+
+- `e2e/render-cost.spec.js` "undoing the removal of 2,000 pieces ..." expected nothing to be selected after an undo. It now expects the
+  2,000 pieces that the removal took. Its counts of bytes are as they were and pass.
+- `e2e/print.spec.js` "in the middle of a drag ..." took its picture through the palette. A dialog now ends a drag, so the test asks for the
+  picture directly. Everything it checks about the picture and the drag is as it was.

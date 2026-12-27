@@ -16,7 +16,7 @@ import { hideOthers, applyHidden } from './visibility.js';
 import { sectionOff } from './inside.js';
 import { patternFields } from './design.js';
 import { groupInHand } from '../hud/edit.js';
-import { added, commit, leftOut, onBothSides, toCopy, trial } from './commit.js';
+import { added, changed, commit, leftOut, onBothSides, toCopy, trial } from './commit.js';
 
 // The Move tool's edits. Each one is a single validated batch, so a refusal changes nothing and Undo takes back the whole act.
 export const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
@@ -57,10 +57,13 @@ function needWhole() {
 // Says of an edit that was made that hidden pieces were in it, after what else there is to say of it. Without any it needs
 // no words.
 export function tellAlong(along, did) {
-  if (!along) return;
+  if (!along || !changed()) return;
   const other = leftOut() ?? (model.fallen ? withFallen(did) : null);
-  toast(other ? `${other.replace(/\.$/, '')}. ${wentAlong(along)}` : wentAlong(along));
+  toast(other ? andAlong(other, along) : wentAlong(along));
 }
+const andAlong = (words, along) => `${words.replace(/\.$/, '')}. ${wentAlong(along)}`;
+const tellLinked = (along) =>
+  toast(along ? andAlong(withFallen('Linked'), along) : withFallen('Linked. Change it any time in Design.', 'Linked'));
 // Adds copies of `list`, one round after another, with the groups that are whole in `all`, and says so of hidden ones.
 function addCopies(add, label, { list, all }, along) {
   const make = (ops, called) => copyInto(model, ops, called, { list, all, sym: state.sym, asked: add.length });
@@ -177,7 +180,7 @@ async function arrayDialog() {
     if (err) toast(err);
     else {
       clickSound();
-      toast(withFallen('Linked. Change it any time in Design.', 'Linked'));
+      tellLinked(along);
     }
   } else if (addCopies(plan(steps(values)), `Array of ${values.count}`, { list: copied, all: list }, along))
     addSel(added());
@@ -186,9 +189,10 @@ async function arrayDialog() {
 // start with, and `follows` how one of them goes with a choice. The form makes the pattern itself, in one step, so it can
 // stay open with the reason when that is refused.
 async function linkDialog(title, about, offered, follows = {}) {
-  const list = need();
-  if (!list) return;
-  const start = offered(exactBox(list)),
+  const whole = needWhole();
+  if (!whole) return;
+  const { list, along } = whole,
+    start = offered(exactBox(list)),
     fields = patternFields(start).map((f) => (follows[f.name] ? { ...f, follows: follows[f.name](list) } : f)),
     values = await askFields(
       title,
@@ -208,7 +212,7 @@ async function linkDialog(title, about, offered, follows = {}) {
     );
   if (!values) return;
   clickSound();
-  toast(withFallen('Linked. Change it any time in Design.', 'Linked'));
+  tellLinked(along);
 }
 // Where copies go round: the pivot, and without one the middle of the plate. Pieces that stand on the middle would have
 // their copies in them there, so it is the corner of theirs that is nearest to it.
@@ -244,11 +248,11 @@ export function typeField(axis) {
   const seen = whole.list.length - whole.along,
     ids = whole.list.map((b) => b.id),
     corner = (list) => exactBox(toCopy(list.slice(0, seen)))[axis];
-  typeInto(`field:${axis}`, corner(whole.list), (text) => {
-    // An assistant may have moved or removed some of them while the field was open.
-    const list = ids.map(brickOf);
-    if (!list.every(Boolean)) return 'Some of these pieces are gone. Esc closes the field.';
-    const now = corner(list);
+  // An assistant may move or remove some of them while the field is open.
+  const lost = () => (ids.every(brickOf) ? null : 'Some of these pieces are gone');
+  const take = (text) => {
+    const list = ids.map(brickOf),
+      now = corner(list);
     let to;
     try {
       to = parseNumber(text, now, ...AXES.find(([a]) => a === axis).slice(1));
@@ -261,7 +265,8 @@ export function typeField(axis) {
     clickSound();
     tellAlong(whole.along, 'Moved');
     return null;
-  });
+  };
+  typeInto(`field:${axis}`, corner(whole.list), take, lost);
 }
 // The same for all three axes at once, in a form: the touch layouts have no panel with numbers to click. With `by` it asks
 // how far to go and not where to. Both go there in one step, which is the way to a spot half a stud off along x and along

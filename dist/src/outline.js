@@ -96,7 +96,7 @@ export function unitsOf({ bricks, assemblies }, { sel, exact = false, picked = [
 export function unseenOf(doc, about) {
   if (!about.sel.length || !about.hidden.size || !doc.assemblies.length) return [];
   const on = new Set(about.sel);
-  return piecesIn(doc, unitsOf(doc, about).groups).filter((id) => !on.has(id));
+  return piecesIn(doc, unitsOf(doc, about).groups).filter((id) => about.hidden.has(id) && !on.has(id));
 }
 // The group that Ungroup dissolves, or null. On the build that is the topmost one, when it holds the whole selection. In
 // the panel it is the one group picked, or else the nearest one round every piece picked.

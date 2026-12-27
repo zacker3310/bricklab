@@ -6,7 +6,7 @@ import { outOfSight } from '../view.js';
 import { model, state } from './stage.js';
 import { selBricks } from './selection.js';
 
-// The pieces of the selection that are out of sight. The ones in sight are selBricks().
+// The pieces of the selected groups that are out of sight, and no others. The ones in sight are selBricks().
 export function unseenOfSel() {
   const { sel, exact, picked } = state;
   return unseenOf(model, { sel, exact, picked, hidden: outOfSight(state) }).map((id) => model.piece(id));

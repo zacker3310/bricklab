@@ -52,18 +52,29 @@ function turn({ a, b, angle }, to, run = null) {
 }
 const said = (err) => err && toast(err);
 const step = (h, way) => said(turn(h, steppedAngle(h, way), `hinge:${h.a}:${h.b}`));
-// Turns it to a typed angle, and answers what is wrong with that, or null. An assistant may have changed the build while the
-// field was open.
-function typed({ a, b }, text) {
+// An assistant may change the build while the field is open.
+function lost({ a, b }) {
   const h = hingeInHand(state);
-  if (h?.a !== a || h.b !== b) return 'This hinge is not selected any more. Esc closes the field.';
+  return h?.a === a && h.b === b ? null : 'This hinge is not selected any more';
+}
+// Turns it to a typed angle, and answers what is wrong with that, or null.
+function typed(asked, text) {
+  const why = lost(asked);
+  if (why) return why;
+  const h = hingeInHand(state);
   try {
     return turn(h, parseAngle(text, h.angle));
   } catch (e) {
     return e.message;
   }
 }
-const typeAngle = (h) => typeInto('field:hinge', degrees(h.angle), (text) => typed(h, text));
+const typeAngle = (h) =>
+  typeInto(
+    'field:hinge',
+    degrees(h.angle),
+    (text) => typed(h, text),
+    () => lost(h),
+  );
 function askAngle(h) {
   askFields(
     'Hinge Angle',

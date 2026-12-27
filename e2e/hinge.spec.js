@@ -206,6 +206,20 @@ test('the field keeps what is typed as the others do: a press elsewhere and Tab 
   expect([angleOf(d), d.history.undo]).toEqual([450, before.history.undo + 2]);
 });
 
+test('the field closes, and says so, when an assistant takes the hinge away under it', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await studio.open({ project: gate() });
+  await pick(studio);
+  await studio.click('field:hinge');
+  await inline(studio.page).fill('30');
+  await call(studio, 'edit_brick_build', { remove: ['arm'] });
+  const { history } = await studio.diag();
+  await studio.page.mouse.click(500, 700);
+  await expect(inline(studio.page)).toHaveCount(0);
+  await said(studio, 'This hinge is not selected any more');
+  expect((await studio.diag()).history).toEqual(history);
+});
+
 test('what stands on the arm and is not grouped with it stays behind, and the studio says why', async ({ studio }) => {
   const why = 'Only pieces grouped with the turning part turn with it.';
   await studio.open({ project: gate({ more: [block('load', 3, 6, 0)] }), settings: { gravity: true } });

@@ -11,6 +11,7 @@ import { closeSteps } from './steps-view.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSectionBar } from './inside.js';
 import { endDrag } from './drag.js';
+import { chosenBefore } from './chosen.js';
 
 const shown = () => historyShown(state, hud.mode !== 'desktop');
 
@@ -51,7 +52,9 @@ function goTo(step) {
   if (to === at) return;
   if (state.drag) endDrag(false);
   carry(null);
+  const choose = to < at && chosenBefore(at - to);
   model.go(to - at);
+  if (choose) choose();
 }
 // The keys while the bar is up. Answers whether the key was one of them.
 export function historyKey(key) {

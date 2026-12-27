@@ -197,7 +197,8 @@ test('unknown fields survive a round trip and unknown versions are refused', () 
 });
 test('files of versions 3 to 9 open, and 0, 10 and 99 are refused', () => {
   const raw = { format: 'bricklab', name: 'Three', bricks: [{ id: 'a', ...at('b11', 0, 0, 0) }] };
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) assert.equal(validateProject({ ...raw, version }).bricks.length, 1);
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9])
+    assert.equal(validateProject({ ...raw, version }).bricks.length, 1);
   for (const version of [0, 10, 99, '3', undefined])
     assert.throws(() => validateProject({ ...raw, version }), /^Error: This is not a supported Bricklab project$/);
 });
