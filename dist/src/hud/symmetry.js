@@ -29,6 +29,12 @@ export function symmetryChip(hud, touch) {
   hud.rr(x, y, w, h, h / 2, C.yellow, null, { role: 'toast' });
   // A press beside a button is not one on the build.
   hud.zones.push({ id: 'sym:chip', label: long, still: true, x, y, w, h });
+  // The number can be typed, and so the words are a field as well.
+  const typed = { x: x + 6, y: by, w: left - x - 10, h: bh };
+  hud.rr(typed.x, typed.y, typed.w, typed.h, typed.h / 2, hud.hover === 'sym:at' ? '#ffe49a' : '#fbd873', null, {
+    role: 'toast',
+  });
+  hud.zones.push({ id: 'sym:at', label: `${long}. Click to type.`, ...typed });
   hud.text(label, x + 18, y + h / 2, 14, '#17202a', 650);
   hud.button('sym:less', '−', left, by, small, bh, {
     ...dark,

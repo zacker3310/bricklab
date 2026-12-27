@@ -113,11 +113,11 @@ Click a piece with **Select**, or right-click or long-press it with any tool, an
 
 ## The Move tool
 
-Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the selection, Shift-drag draws a box (a piece is in if its centre is), and on touch each tap adds. Grouped pieces select as one.
+Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the selection, Shift-drag draws a box (a piece is in if its centre is), and on touch each tap adds. Grouped pieces select as one; Alt-click picks a single piece out of a group, and so does its row in the panel of pieces and groups. Copies of a whole group are groups too, with a name of their own.
 
 - **Gizmo:** drag an arrow to move along X, Y or Z, the square to slide across the plate, or the ring to turn in quarter turns. Pieces follow on the stud grid, the outline turns red and the hint says why if the spot would be refused, and nothing changes until you let go.
 - **Numbers:** click a value in the panel and type. `7` or `-2` is an absolute position, `+3` or `~-1` is relative, and units convert: `24mm`, `2 studs`, `5 plates`. Values that land between grid positions are refused.
-- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears.
+- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere; Esc drops it.
 - **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide.
 
 - **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select All, the box and the lasso leave locked pieces out and say how many. **Unlock All Pieces** is among the Commands.
@@ -129,7 +129,7 @@ Every action is one undo step, whatever it touches, and repeated nudges count as
 
 ## Symmetry
 
-Press `Y` for live symmetry across X, then Z, then off, or use Symmetry in the Move tool or the palette. What you do on one side is done on the other in the same step. If a piece can't have an image, the studio says which one and why. Symmetry isn't saved with the build.
+Press `Y` for live symmetry across X, then Z, then off, or use Symmetry in the Move tool or the palette. What you do on one side is done on the other in the same step. If a piece can't have an image, the studio says which one and why. The plane can be typed on its chip or with **Type the Symmetry Plane…** in the Commands, and Shift moves it 4 studs at a time. Symmetry isn't saved with the build.
 
 ## Views
 
@@ -186,7 +186,7 @@ A project file can hold four more things about a build. The studio opens, keeps,
 - **Saved Views** (`cameras`), 24 at most.
 - **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it, with sub-builds that are built on the plate and then joined, a note of up to 140 characters on a step, and a view kept for a step. New pieces have a frame.
 
-A value this version does not know is kept as it is. An older version opens such a file, keeps the fields and takes no notice of them. An assistant uses `edit_brick_build` for the first three, `list_brick_steps` and `edit_brick_steps` for the steps, all with `dry_run`.
+A value this version does not know is kept as it is. An older version opens such a file, keeps the fields and takes no notice of them. `edit_brick_build` also has a `copy` edit, which keeps groups. An assistant uses it for the first three, `list_brick_steps` and `edit_brick_steps` for the steps, all with `dry_run`.
 
 ## Gravity and support
 

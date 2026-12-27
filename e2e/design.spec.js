@@ -258,7 +258,7 @@ test('an expression is edited in place, and every value that depends on it follo
   expect((await parametersListed(studio))[1]).toEqual(['twice', '10 / gap', '= 3.3333']);
 });
 
-test('Esc or a click elsewhere gives up an expression being typed', async ({ studio, page }) => {
+test('Esc gives up an expression being typed, and a click elsewhere takes it', async ({ studio, page }) => {
   await studio.open({ project: NUMBERS });
   await openDesign(studio);
 
@@ -267,8 +267,12 @@ test('Esc or a click elsewhere gives up an expression being typed', async ({ stu
   await inline(page).fill('9');
   await page.keyboard.press('Escape');
   await expect(inline(page)).toHaveCount(0);
+  let d = await studio.diag();
   // Esc went to the field: Design is still open.
-  expect((await studio.diag()).modal).toBe('design');
+  expect(d.modal).toBe('design');
+  expect(d.project).toEqual(NUMBERS);
+  expect(d.history).toEqual({ undo: 0, redo: 0 });
+  expect(await parametersListed(studio)).toEqual(NUMBERS_LISTED);
 
   await studio.click('param:edit:0');
   await inline(page).fill('9');
@@ -276,10 +280,10 @@ test('Esc or a click elsewhere gives up an expression being typed', async ({ stu
   await studio.mouseClick(box.x + 200, box.y + 37);
   await expect(inline(page)).toHaveCount(0);
 
-  const d = await studio.diag();
-  expect(d.project).toEqual(NUMBERS);
-  expect(d.history).toEqual({ undo: 0, redo: 0 });
-  expect(await parametersListed(studio)).toEqual(NUMBERS_LISTED);
+  d = await studio.diag();
+  expect(d.modal).toBe('design');
+  expect(d.project.parameters.map((p) => p.expr)).toEqual(['9', ...NUMBERS.parameters.slice(1).map((p) => p.expr)]);
+  expect(d.history).toEqual({ undo: 1, redo: 0 });
 });
 
 test('a loop between parameters is refused with a message and changes nothing', async ({ studio, page }) => {

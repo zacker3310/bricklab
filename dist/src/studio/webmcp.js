@@ -25,6 +25,17 @@ import { unheld } from '../step-plan.js';
 import { LibraryError } from '../library.js';
 import { isEmpty } from '../keep.js';
 import { arrange } from '../outline.js';
+import { copyInto } from '../copies.js';
+import {
+  copiesAsked,
+  editProblem,
+  foreign,
+  idsProblem,
+  inWords,
+  parametersProblem,
+  piecesProblem,
+  planeProblem,
+} from '../tool-input.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
 import { model, state, hud, world } from './stage.js';
@@ -43,21 +54,30 @@ import { movedHome, stepsNow } from './steps-view.js';
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
 const PIECE = ['part', 'x', 'y', 'z', 'dx', 'dz', 'r', 'color', 'finish', 'locked'];
-function foreign(items, allowed) {
-  for (const item of items)
-    for (const key of Object.keys(item || {}))
-      if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
-  return null;
-}
 // What is wrong with the plane an edit is to be mirrored across, or null.
 function wrongMirror({ mirror, ...input }) {
   if (['rename', 'regroup', 'patterns', 'joints'].some((k) => input[k] !== undefined))
     return 'mirror goes with add, update and remove only';
   if (!mirror || typeof mirror !== 'object' || Array.isArray(mirror)) return 'mirror is { axis, at }';
-  if (!['x', 'z'].includes(mirror.axis)) return 'The axis of mirror is x or z';
-  if (!Number.isInteger(mirror.at * 2) || typeof mirror.at !== 'number' || Math.abs(mirror.at) > reach(model.plate))
-    return `at of mirror is a whole or half number from -${reach(model.plate)} to ${reach(model.plate)}`;
-  return foreign([mirror], ['axis', 'at']);
+  return planeProblem(model, mirror, 'mirror') || foreign([mirror], ['axis', 'at']);
+}
+// Copies pieces, with the groups that are whole among them.
+function copyPieces(input) {
+  const { add, list, error } = copiesAsked(model, input),
+    refused = error || model.check({ add });
+  if (input.dry_run) return { ok: !refused, refused };
+  const had = new Set(model.assemblies.map((a) => a.id)),
+    err =
+      refused ||
+      copyInto(model, { add }, String(input.label || 'Assistant edit').slice(0, 80), { list, asked: add.length });
+  if (err) throw Error(err);
+  hud.dirty = true;
+  return {
+    ok: true,
+    pieces: model.bricks.length,
+    added: model.lastAdded,
+    groups: model.assemblies.map((a) => a.id).filter((id) => !had.has(id)),
+  };
 }
 // An edit on both sides. One that names no pieces as it should is for the model to refuse.
 function mirroredEdit(ops, sym) {
@@ -225,16 +245,6 @@ const STEP_EDITS = {
   reset: [],
   replace: ['steps'],
 };
-// Why pieces cannot be named so, or null. `named` has those that were named before.
-function badIds(ids, named = new Set()) {
-  if (!Array.isArray(ids) || !ids.length) return 'Supply ids as a list of pieces';
-  for (const id of ids) {
-    if (!model.piece(id)) return `There is no piece ${id}`;
-    if (named.has(id)) return `The piece ${id} is named twice`;
-    named.add(id);
-  }
-  return null;
-}
 // Why a view cannot be kept as it is given, or null.
 function badView(camera) {
   return (
@@ -259,7 +269,7 @@ function badSteps(steps) {
         [rec],
         isJoin(rec) ? ['attach', 'name', 'note', 'at', 'camera'] : ['ids', 'sub', 'note', 'at', 'camera'],
       ) ||
-      (isStep(rec) && badIds(ids, named));
+      (isStep(rec) && idsProblem(model, ids, named));
     if (wrong) return wrong;
     for (const [what, value, most] of [
       ['a key', attach ?? sub, STEP_LIMITS.key],
@@ -310,7 +320,7 @@ function changeSteps(input) {
     ? foreign([input], ['op', 'label', 'dry_run', ...known])
     : `Supply an op: ${Object.keys(STEP_EDITS).join(', ')}`;
   if (!refused && 'instructions' in model.extra) refused = FOREIGN_STEPS;
-  if (!refused && known.includes('ids')) refused = badIds(ids);
+  if (!refused && known.includes('ids')) refused = idsProblem(model, ids);
   if (!refused && known.includes('steps')) refused = badSteps(steps);
   if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
   if (!refused && known.includes('name') && !(op === 'sub_build' && name === undefined))
@@ -563,7 +573,7 @@ export function registerTools() {
     const lifecycle = new AbortController();
     const register = (t) => {
       try {
-        Promise.resolve(context.registerTool(t, { signal: lifecycle.signal })).catch((e) =>
+        Promise.resolve(context.registerTool(inWords(t), { signal: lifecycle.signal })).catch((e) =>
           console.warn('[Bricklab] Tool registration unavailable', e),
         );
       } catch (e) {
@@ -625,14 +635,17 @@ export function registerTools() {
         additionalProperties: false,
       },
       execute: (input) => {
-        if (!Array.isArray(input?.bricks) || input.bricks.length < 1 || input.bricks.length > 100)
-          throw Error('Supply 1–100 bricks');
-        const wrong = foreign(input.bricks, PIECE);
-        if (input.dry_run) {
-          const refused = wrong || model.check({ add: input.bricks });
+        const { bricks } = input ?? {},
+          wrong =
+            foreign([input], ['bricks', 'dry_run']) ||
+            (!Array.isArray(bricks) || bricks.length < 1 || bricks.length > 100 ? 'Supply 1–100 bricks' : null) ||
+            piecesProblem(bricks, 'bricks') ||
+            foreign(bricks, PIECE);
+        if (input?.dry_run) {
+          const refused = wrong || model.check({ add: bricks });
           return { ok: !refused, refused };
         }
-        const err = wrong || model.addMany(input.bricks);
+        const err = wrong || model.addMany(bricks);
         if (err) throw Error(err);
         hud.dirty = true;
         hud.draw();
@@ -680,7 +693,7 @@ export function registerTools() {
         additionalProperties: false,
       },
       execute: (input) => {
-        const err = model.setParameters(input.parameters);
+        const err = parametersProblem(input) || model.setParameters(input.parameters);
         if (err) throw Error(err);
         return { values: resolve(model.parameters).values, pieces: model.bricks.length };
       },
@@ -690,7 +703,10 @@ export function registerTools() {
       description: 'The parts list for the current build: totals and quantities by part, colour and finish.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
-      execute: () => partsList(model.bricks),
+      execute: (input) => {
+        if (foreign([input], [])) throw Error('This tool takes no input');
+        return partsList(model.bricks);
+      },
     });
     register({
       name: 'edit_brick_build',
@@ -700,7 +716,8 @@ export function registerTools() {
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
         'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay. ' +
         'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone, and a mirror image that a pattern is made from is not removed. ' +
-        'joints turns hinges, one at a time: piece a stands and piece b turns with its whole group, by an angle in degrees with at most one decimal from the place it has with the hinge closed, and 0 closes the hinge. a and b are a post and an arm that share the line they turn about, already in the build. A positive angle swings x toward -z.',
+        'joints turns hinges, one at a time: piece a stands and piece b turns with its whole group, by an angle in degrees with at most one decimal from the place it has with the hinge closed, and 0 closes the hinge. a and b are a post and an arm that share the line they turn about, already in the build. A positive angle swings x toward -z. ' +
+        'copy, in an edit of its own, copies the pieces ids: in steps, count in total with x, y and z from each to the next, or once across a plane, with axis and at as in mirror. Each group that is whole among them is a group in every copy, with a name of its own, and groups in the answer has the ids of the new ones.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -817,6 +834,20 @@ export function registerTools() {
             required: ['axis', 'at'],
             additionalProperties: false,
           },
+          copy: {
+            type: 'object',
+            properties: {
+              ids: { type: 'array', minItems: 1, maxItems: LIMIT, items: { type: 'string' } },
+              count: { type: 'integer', minimum: 2 },
+              x: { type: 'integer' },
+              y: { type: 'integer' },
+              z: { type: 'integer' },
+              axis: { type: 'string', enum: ['x', 'z'] },
+              at: { type: 'number', multipleOf: 0.5 },
+            },
+            required: ['ids'],
+            additionalProperties: false,
+          },
         },
         additionalProperties: false,
       },
@@ -836,10 +867,12 @@ export function registerTools() {
             'patterns',
             'mirror',
             'joints',
+            'copy',
           ],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
         if (unknown) return { ok: false, refused: unknown };
+        if (input?.copy !== undefined) return copyPieces(input);
         const unmirrored = input?.mirror === undefined ? null : wrongMirror(input);
         if (unmirrored && !input.dry_run) throw Error(unmirrored);
         if (unmirrored) return { ok: false, refused: unmirrored };
@@ -869,6 +902,7 @@ export function registerTools() {
         }
         let ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
         let wrong =
+          editProblem(model, input ?? {}) ||
           foreign(ops.add, PIECE) ||
           foreign(
             ops.update.map((u) => u?.patch),

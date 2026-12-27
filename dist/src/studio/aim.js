@@ -1,7 +1,7 @@
 // Aiming by touch: the ghost that shows where a piece would go, the adjustments in its bubble, and putting it down.
 import { UNIT, bounds, offsetsOf } from '../model.js';
 import { putAt } from '../cad.js';
-import { state, hud, world } from './stage.js';
+import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { brickOf, carry } from './selection.js';
 import { change, makeCandidate, place, updatePreview } from './build-tool.js';
@@ -96,19 +96,20 @@ export function placeAim() {
     toast(spotFor(a, ignoreId()).why || "It can't go there");
     return;
   }
-  const err =
-    c?.mode === 'move'
-      ? change(brickOf(c.id), putAt(brickOf(c.id), a))
-      : place({
-          part: a.part,
-          color: a.color,
-          ...(a.finish && { finish: a.finish }),
-          r: a.r,
-          x: a.x,
-          y: a.y,
-          z: a.z,
-          ...offsetsOf(a),
-        });
+  const { revision } = model,
+    err =
+      c?.mode === 'move'
+        ? change(brickOf(c.id), putAt(brickOf(c.id), a))
+        : place({
+            part: a.part,
+            color: a.color,
+            ...(a.finish && { finish: a.finish }),
+            r: a.r,
+            x: a.x,
+            y: a.y,
+            z: a.z,
+            ...offsetsOf(a),
+          });
   if (err) {
     toast(err);
     return;
@@ -121,7 +122,7 @@ export function placeAim() {
   if (c && !(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   setAim(null);
   const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [added().at(-1), 'Placed'];
-  toast(leftOut() ?? orBehind(id, withFallen(did), did), 'undo');
+  toast(leftOut() ?? orBehind(id, withFallen(did), did), model.revision !== revision && 'undo');
 }
 // Adjusts the aimed ghost from its bubble. Turning also turns the piece in hand, so the next aim keeps the rotation.
 export function adjustAim(how) {

@@ -30,6 +30,7 @@ export function defineCommands() {
     ['xf:array', 'Array Selection…', '', 'pattern repeat linear'],
     ['edit:sym:x', 'Symmetry Across X', 'Y', 'live mirror both sides'],
     ['edit:sym:z', 'Symmetry Across Z', 'Y', 'live mirror both sides'],
+    ['edit:sym:at', 'Type the Symmetry Plane…', '', 'live mirror both sides x z'],
     ['edit:sym:off', 'Symmetry Off', 'Y', 'live mirror both sides'],
     ['xf:around', 'Linked Copies Around a Point…', '', 'pattern circular radial turns centre'],
     ['xf:reflect', 'Linked Mirror Image…', '', 'pattern symmetry reflection'],

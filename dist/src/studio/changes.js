@@ -10,6 +10,7 @@ import { model, session, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
+import { keepChosen } from './chosen.js';
 import { followSteps } from './steps-view.js';
 import { endBooklet } from './print.js';
 import { followExploded, followSection } from './inside.js';
@@ -38,6 +39,8 @@ export function watchModel() {
       resetView();
     }
     endBooklet();
+    // The Undo in a message is about the edit it speaks of, which is not the last one any more.
+    state.toastAction = null;
     if (state.drag) endDrag(false);
     closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
@@ -56,6 +59,7 @@ export function watchModel() {
     followSteps(left);
     // The dialog that says which pieces an LDraw file would leave out has nothing to say once they are gone.
     if (state.modal === 'missing' && !missingParts(model.bricks).length) state.modal = 'export';
+    if (!left) keepChosen();
     const live = (id) => !!brickOf(id);
     followPivot();
     state.sel = state.sel.filter(live);
