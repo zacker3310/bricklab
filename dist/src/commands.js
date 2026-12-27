@@ -37,8 +37,8 @@ const DOUBLE = 500,
   NEAR = 10;
 function dropSecondPress(dialog) {
   let last = null;
-  // A click from the keyboard has no place, and a count of 0.
-  dialog.addEventListener('click', (e) => (last = e.detail ? e : null), true);
+  // A click from the keyboard has no place, and a count of 0. One beside the dialog is on no button, and the next may be meant.
+  dialog.addEventListener('click', (e) => (last = e.detail && e.target !== dialog ? e : null), true);
   const waiting = new AbortController();
   window.addEventListener(
     'pointerdown',
