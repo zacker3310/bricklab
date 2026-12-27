@@ -5,7 +5,7 @@ import { groundName, part, partTitle, titled } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
-import { solid, room, clearSpot, pictureScale } from './primitives.js';
+import { solid, room, clearSpot, pictureScale, evenLines } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { sectionBarShown } from './inside.js';
@@ -131,9 +131,15 @@ export function pieceChip(x, y, w, h, square) {
   if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
   else {
     this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color, s.finish);
-    const name = partTitle(p);
-    this.text(name, x + 60, y + 21, this.fit(name, w - 68, 14, 700), C.text, 700);
-    this.text(colour, x + 60, y + 39, this.fit(colour, w - 68, 12, 400), C.muted);
+    // A name that would be too small to read on one line, or reach past the chip, stands on two, with its size in one piece.
+    const name = partTitle(p),
+      one = this.fit(name, w - 68, 14, 700),
+      rows = one < 10 ? evenLines(this, name.replaceAll(' × ', '\u00a0×\u00a0'), 2, 10, 700) : [name],
+      size = rows.length > 1 ? Math.min(...rows.map((row) => this.fit(row, w - 68, 10, 700))) : one;
+    rows.forEach((row, i) =>
+      this.text(row.replaceAll('\u00a0', ' '), x + 60, y + (rows.length > 1 ? 15 + i * 12 : 21), size, C.text, 700),
+    );
+    this.text(colour, x + 60, y + (rows.length > 1 ? 43 : 39), this.fit(colour, w - 68, 12, 400), C.muted);
   }
   this.zones.push({ id, label: `Choose a piece and colour. In hand: ${colour} ${partTitle(p)}`, x, y, w, h });
 }

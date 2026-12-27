@@ -119,7 +119,7 @@ export function modal(type) {
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
-  const ts = this.w < 500 ? 19 : 24;
+  const most = this.w < 500 ? 19 : 24;
   const titles = {
     help: 'A Little Help. A Lot of Possibility.',
     new: 'Start Fresh?',
@@ -128,9 +128,12 @@ export function modal(type) {
     parts: 'Parts List',
     design: 'Design',
     plate: 'Build Plate',
-    cams: viewsTitle(this, mw - 84, ts),
+    cams: viewsTitle(this, mw - 84, most),
   };
   const title = titles[type] || exchangeTitle(this, type) || type,
+    // One that is only just too long is written a little smaller instead.
+    one = this.fit(title, mw - 84, most, 750),
+    ts = one < most - 2 ? most : one,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   exchangeDialog(this, type, x, y, mw, mh);

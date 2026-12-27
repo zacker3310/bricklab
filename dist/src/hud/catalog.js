@@ -14,10 +14,13 @@ export const piecesOf = ({ category, shelved }) =>
   category in SHELF ? shelved.map(part) : PARTS.filter((p) => p.group === category);
 const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // What a tile says, a comma being the end of a line. The tab of a group says what kind its pieces are. Recent and Starred
-// hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words.
+// hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words or
+// where the kind takes two.
 const kindOf = (p) => (p.group === 'Studs' ? 'Studs' : fullName(p).slice(0, -p.name.length - 1));
 const tileName = (p, category) =>
-  !(category in SHELF) ? p.name : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) ? ' ' : ', ') + p.name;
+  !(category in SHELF)
+    ? p.name
+    : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) && !kindOf(p).includes(' ') ? ' ' : ', ') + p.name;
 const linesIn = (name) => name.split(', ').length;
 // How many lines the longest name in the open tab is written on.
 export const linesOf = (pieces, { category }) => Math.max(1, ...pieces.map((p) => linesIn(tileName(p, category))));

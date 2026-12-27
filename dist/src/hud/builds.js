@@ -150,9 +150,12 @@ function grid(hud, trash) {
     else if (time) about.push(`${trash ? 'deleted ' : ''}${whenText(time, now)}`);
     hud.rr(card.x, card.y, card.w, card.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card', id });
     if (card.picture) picture(hud, onPlate ? (hud.s.library.project ?? PLATE) : build.id, card.picture);
-    const title = named(hud, build.name, text.w, 15, 650),
+    // A name that is a little too long for its card is written a little smaller, and only a longer one is cut.
+    const fits = hud.fit(name, text.w, 15, 650),
+      size = fits < 13 ? 15 : fits,
+      title = named(hud, build.name, text.w, size, 650),
       middle = card.y + card.h / 2;
-    hud.text(title, text.x, middle - (tall ? 19 : 9), 15, C.text, 650);
+    hud.text(title, text.x, middle - (tall ? 19 : 9), size, C.text, 650);
     if (tall) {
       const rows = [about[0], about[1] ?? ''];
       rows.forEach((row, k) =>
