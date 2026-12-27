@@ -34,7 +34,7 @@ export function stepSelection({ list, i, pick }) {
 }
 // Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
 // there are of each kind.
-const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
+export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
 export function frameStep({ list, i, pick }, section = state.view.section) {
   const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
     groups = frames(list, i, model.bricks, { pick, section, unseen: new Set([...state.visOff, ...cut]) });

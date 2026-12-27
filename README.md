@@ -162,6 +162,8 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 The order can be your own. Press **Edit** in Steps, or E, and pick pieces by click, tap or part card. **Earlier** and **Later** (`[` and `]`) move them, **Split** puts them in a new step, and steps can be joined, reordered or set back to automatic. A piece that nothing holds yet is pointed out and not refused. Every edit can be undone, and the printed pages and the LDraw export follow the same order.
 
+**Print** makes a booklet: a cover with a picture, the parts, and each step with what it needs. The first steps of a large build are seen from nearer by. Sub-builds stand in a box, and a step is not cut in two unless it needs more than about 45 kinds of parts. You see how far it is and can cancel at any time. When it is ready, press Print.
+
 ## Looking inside
 
 **Section plane** cuts a build open along any axis, and pieces across it are cut and closed. **Exploded view** lifts every course off the one below. Both are in the View panel and the command palette, and neither changes the build.
@@ -237,7 +239,7 @@ PASS (Chromium, macOS, WebGPU, and a click-through on `?renderer=webgl`): select
 
 PASS (Chromium): the Design panel adds parameters, refuses a dependency loop, an out-of-plate result and removing a parameter in use, regenerates a linked pattern, undoes exactly, survives a reload and dissolves keeping its pieces.
 
-NOT YET VERIFIED: a real print dialog or PDF, gizmo dragging by touch, and Safari or Firefox.
+NOT YET VERIFIED: a real printer (PDFs from Chromium in A4 and Letter were looked at), gizmo dragging by touch, and Safari or Firefox.
 
 ## Verification status: 5 October 2026 (before the mouse buttons swapped)
 

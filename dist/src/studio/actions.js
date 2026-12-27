@@ -13,7 +13,8 @@ import { pictureBefore, pictureSoon } from './pictures.js';
 import { libraryAction } from './builds.js';
 import { typeField, transformAction } from './transform.js';
 import { addParameter, editParameter, removeParameter, editPattern } from './design.js';
-import { openSteps, goStep, closeSteps, printSteps } from './steps-view.js';
+import { openSteps, goStep, closeSteps } from './steps-view.js';
+import { printSteps } from './print.js';
 import { stepAction } from './step-edit.js';
 import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
@@ -57,7 +58,7 @@ const onSelection = (id) =>
 // What edits the build, chooses pieces of it or takes up something to build with. None of that is done in the exploded
 // view, so it is left first.
 const WORK =
-  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
+  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:(?!print$)|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;

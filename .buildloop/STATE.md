@@ -60,6 +60,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #51             | `9a60abc`                               | cad-45: a section plane with a closed cut, and an exploded view                                                                                   | 0.12.46 |
 | #52             | `79abacf`                               | cad-46: live symmetry, and fixes with a preview in Check                                                                                          | 0.12.47 |
 | #53             | `e6d3e8a`                               | cad-47: sub-builds, notes, frames round new pieces and a kept view in the steps                                                                   | 0.12.48 |
+| #54             | `3a0365b`                               | cad-61: pieces in the catalog are whole and stand on their tiles                                                                                  | 0.12.49 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -69,7 +70,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (22:02 on 2026-12-26)
+## In flight (23:39 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -78,7 +79,7 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-48** (0.12.49), branch `cad-48-land`, not pushed: the printed booklet. Under independent review in `review-48`.
+1. **cad-48** (0.12.50), branch `cad-48-land`: the printed booklet. Reviewed, findings mended; its pull request comes next.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
@@ -90,7 +91,7 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 ## Next
 
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-61 (cad-57 is slice 10).
+The regrouped plan is `.claude/design/regroup.md`; next free number cad-62 (cad-57 is slice 10).
 
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48.

@@ -4,7 +4,7 @@ import { Studio, test, expect, COLOR } from './support/studio.js';
 import { build, clickPiece, piece } from './support/move.js';
 import { openOn } from './support/pick.js';
 import { highlighted, palette, printedPages } from './support/panels.js';
-import { quiet, screenColours } from './support/render.js';
+import { quiet } from './support/render.js';
 
 // Between the panels, and below the messages and the buttons of a tool.
 const AREA = { x: 290, y: 200, width: 850, height: 470 },
@@ -111,6 +111,29 @@ for (const [renderer, name] of [
       await expectAsOpened(studio, renderer);
     });
 
+    test('a part that the build had none of comes right while X-ray is on, and after it is off', async ({
+      studio,
+      page,
+    }) => {
+      await openOn(studio, renderer, { project: FOUR });
+      const add = (id, x) =>
+        page.evaluate(
+          async ([id, x]) => {
+            const { model } = await import('./src/studio/stage.js');
+            model.add({ part: id, x, y: 0, z: 0, r: 0, color: '#f4c747' });
+          },
+          [id, x],
+        );
+      await studio.press('x');
+      await quiet(studio);
+      await add('b22', -2);
+      await expectAsOpened(studio, renderer);
+      await studio.press('x');
+      await quiet(studio);
+      await add('p44', 10);
+      await expectAsOpened(studio, renderer);
+    });
+
     test('metal that was there before the light changed looks like metal that came after', async ({ studio }) => {
       const evening = async (studio) => {
         await studio.click('view');
@@ -171,37 +194,47 @@ for (const [renderer, name] of [
         studio,
         page,
       }) => {
-        const first = piece('first', 'b24', -8, 0, -6, COLOR.coral),
-          late = [piece('late', 'b24', 2, 0, 2, COLOR.snow), piece('top', 'b24', 2, 3, 2, COLOR.snow)],
+        // On paper there is no ground, so the shadow falls on a floor of pieces. The column in the corner is as high as the
+        // late pieces, so that both builds are seen from the same place.
+        const first = [0, 3, 6].map((y) => piece(`column${y}`, 'b22', -8, 3 + y, -6, COLOR.azure)),
+          late = [piece('late', 'b24', 0, 3, 0, COLOR.snow), piece('top', 'b24', 0, 6, 0, COLOR.snow)],
           points = [];
-        for (let x = 300; x < 1140; x += 10) for (let y = 200; y < 660; y += 10) points.push({ x, y });
+        for (let x = -8; x < 8; x += 4)
+          for (let z = -6; z < 6; z += 2) first.push(piece(`floor${x},${z}`, 'b24', x, 0, z, COLOR.coral));
+        for (let x = 200; x < 1400; x += 20) for (let y = 200; y < 1000; y += 20) points.push({ x, y });
         const seen = [];
-        for (const bricks of [[first], [first, ...late]]) {
+        for (const bricks of [first, [...first, ...late]]) {
           seen.push(
             await openedAnew(studio, renderer, build(bricks), async (other) => {
-              await other.pointerAway();
-              await quiet(other);
-              return screenColours(other.page, points);
+              await other.page.evaluate(() => (window.print = () => {}));
+              await other.click('steps:open');
+              await other.click('steps:print');
+              // The cover has the whole build and no frames.
+              return (await printedPages(other.page, points))[0].pictures[0].colours;
             }),
           );
         }
-        // The late pieces are lighter than the plate, so where it is darker with them is their shadow.
-        const shade = points.filter((_, i) => seen[1][i].every((v, c) => v < seen[0][i][c] - 15));
+        // The late pieces are lighter than the floor, so where that is darker with them is their shadow.
+        const shade = points.filter(
+          (_, i) => Math.min(...seen[0][i]) < 200 && seen[1][i].every((v, c) => v < seen[0][i][c] - 15),
+        );
         expect(shade.length, 'points in the shadow of the late pieces').toBeGreaterThan(5);
         const [lit, dark] = seen.map((colours) => shade.map((p) => colours[points.indexOf(p)]));
-        const steps = [{ ids: ['first'] }, { ids: ['late', 'top'] }];
-        await openOn(studio, renderer, { project: build([first, ...late], { instructions: { steps } }) });
+        // The column goes last before them, so that no frames are over the floor.
+        const column = first.slice(0, 3).map(({ id }) => id),
+          steps = [{ ids: first.slice(3).map(({ id }) => id) }, { ids: column }, { ids: ['late', 'top'] }];
+        await openOn(studio, renderer, { project: build([...first, ...late], { instructions: { steps } }) });
         await page.evaluate(() => (window.print = () => {}));
         if (xray) await studio.press('x');
         await quiet(studio);
         await studio.click('steps:open');
         await studio.click('steps:print');
-        const [, one, two] = await printedPages(page, shade);
+        const [, , one, two] = await printedPages(page, shade);
         // The outline round the pieces of a step is over a few of the points, so each is only told lit from shaded.
         const far = (a, b) => a.reduce((sum, v, c) => sum + Math.abs(v - b[c]), 0),
           shaded = (page) =>
             page.pictures[0].colours.filter((colour, i) => far(colour, dark[i]) < far(colour, lit[i])).length;
-        expect(shaded(one), `shaded points of the first step`).toBe(0);
-        expect(shaded(two), `shaded points of the second step`).toBeGreaterThan(shade.length / 2);
+        expect(shaded(one), `shaded points of the step before`).toBe(0);
+        expect(shaded(two), `shaded points of their own step`).toBeGreaterThan(shade.length / 2);
       });
   });
