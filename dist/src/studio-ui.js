@@ -603,7 +603,7 @@ export class StudioUI {
       };
     for (const it of items) {
       if (it.kind === 'scrim') {
-        const top = Math.max(highest, ...stack.map((t) => t.top)) + 40,
+        const top = Math.max(highest + 1, 40, ...stack.map((t) => t.top + 40)),
           m = this.mesh(this.decal, this.flat(it.color));
         m.scale.set(this.w, this.h, 1);
         m.position.set(this.w / 2, -this.h / 2, top);
