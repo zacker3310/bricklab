@@ -421,6 +421,29 @@ test('an assistant is told that a piece cannot leave the turned side, tried or f
   expect(d.project.bricks.find((b) => b.id === 't1').assembly).toBeUndefined();
 });
 
+test('an assistant copies a turned door as a closed one with its group, and not in the edit that turns it', async ({
+  studio,
+}) => {
+  const doc = gate({ angle: 900, more: [block('t1', 3, 6, 0)] });
+  doc.assemblies = [{ id: 'leaf', name: 'Leaf' }];
+  doc.bricks = doc.bricks.map((b) => (['arm', 't1'].includes(b.id) ? { ...b, assembly: 'leaf' } : b));
+  await listenForTools(studio.page);
+  await studio.open({ project: doc });
+  const before = await studio.diag(),
+    copy = { ids: ['base', 'post', 'arm', 't1'], z: 6 },
+    joints = [{ a: 'post', b: 'arm', angle: 45 }],
+    why = 'Copying is an edit of its own. Supply joints in another.';
+  expect(await call(studio, 'edit_brick_build', { copy, joints, dry_run: true })).toEqual({ ok: false, refused: why });
+  expect(await call(studio, 'edit_brick_build', { copy, joints })).toEqual({ threw: expect.stringContaining(why) });
+  expect((await studio.diag()).project).toEqual(before.project);
+  expect(await call(studio, 'edit_brick_build', { copy, dry_run: true })).toEqual({ ok: true, refused: null });
+  const { added, groups } = await call(studio, 'edit_brick_build', { copy });
+  const { project } = await studio.diag();
+  expect(project.joints).toEqual(before.project.joints);
+  expect(project.assemblies.map((g) => g.name)).toEqual(['Leaf', 'Leaf 2']);
+  expect(project.bricks.filter((b) => b.assembly === groups[0]).map((b) => b.id)).toEqual(added.slice(2));
+});
+
 test('the card in My Builds gets another picture when the hinge is turned', async ({ studio }) => {
   await studio.open({ project: gate() });
   await pick(studio);
