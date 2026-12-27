@@ -4,16 +4,23 @@ One hinge. **The joined code stands first**, then gate 2 and gate 1 as they were
 
 ## Joined with 0.12.53, after the review of gate 2
 
-On `cad-63-land` at `c3c6700` (0.12.53), merged into the branch. The file number is 9. Other lanes ran browsers all the while, and the load
+On `cad-63-land`, merged into the branch at `c3c6700` (0.12.53) and again up to `c4b2861`, as that branch went on. The file number is 9. Other lanes ran browsers all the while, and the load
 average was 14 to 24.
 
 ### Evidence
 
 **Gate 1 again.** `tests/oracle-2/` is cut from `c3c6700`; its 13 files are the same bytes as those of `4a5d1c2`, since 0.12.53 touched none of
-these modules. In full, 5 of 5: I-1 26,880 steps, I-2 to I-4 141,417 steps, I-5 45,410 openings, no difference, the counts of the last time. @@LATTICE@@
+these modules. In full, 5 of 5: I-1 26,880 steps, I-2 to I-4 141,417 steps, I-5 45,410 openings, no difference, the counts of the last time. The same
+again after the second merge, which touches none of the 13 modules. Lattice sessions of the review against `c3c6700`, seeds 7000, 57000 and
+97000: 79,318 steps, no difference; its hinge sessions, 30,000 steps, no problem. Both ran before the later merges.
 65 and 24 planted mistakes from before and 15 new ones in what is new here: all caught.
 
-`npm test` 2,502 of 2,502, `npm run check` exits 0, the service worker's list included. @@BROWSER@@
+`npm test` 2,503 of 2,503, `npm run check` exits 0, the service worker's list included.
+
+The whole browser suite, 2 workers: on `b49ef96` two tests of 2,050 failed, `print.spec.js` "in the middle of a drag ..." and
+`render-cost.spec.js` "undoing the removal ...", and did so ten times of ten. They came with 0.12.53, whose lane had by then brought both
+tests up to date. On `34c2f74`, with that merged, 2,067 pass, 1 skipped, none fail. After the last merge (`19cd708`) only the 21 specs with typed
+fields, rows of the panel and double clicks ran again: 472 pass.
 
 **The five findings**, each with a test that failed first:
 
@@ -30,7 +37,11 @@ group lost its group. It is asked again now, and a refusal is answered. `dissolv
 cannot be refused where they stand: `dissolvePattern` in `actions.js` (the pattern comes from the list), `setInstructions` in
 `step-edit.js` (asked two lines before), renaming a build and the steps back to automatic (no piece moves).
 
+**A field whose hinge is gone** and **pieces that go along unseen** follow the later commits of cad-63: `the field closes, and says so ...` and
+`only pieces out of sight go along ...`, both seen failing.
+
 **Also from the join.** The field for the angle goes by `typeInto()`: Tab goes round X, Y, Z and the angle, a press elsewhere applies, Esc drops.
+When the hinge is gone, the field closes and says so.
 A group with a hidden piece still has its hinge in hand, turns whole, and says so. `copy` with `joints` is refused in words by 0.12.53's own rule.
 
 **Looked at.** 844x390, 568x320 and 320x568: the bar, the refusal, More and the form. At 568x320 the three rows behind More reached the button
