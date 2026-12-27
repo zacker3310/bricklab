@@ -57,6 +57,8 @@ test('the bar of a fix has its buttons in reach on every phone, and a tap makes 
   studio,
 }) => {
   await studio.open({ project: TROUBLED });
+  const { width, height } = studio.viewport(),
+    own = [Math.min(width, height), Math.max(width, height)];
   await open(studio);
   await studio.tap('check:fix:0');
   let d = await studio.until((now) => now.fix, 'the fix');
@@ -73,7 +75,8 @@ test('the bar of a fix has its buttons in reach on every phone, and a tap makes 
       String(screen),
     ).toEqual([]);
   }
-  // A tap on the build does nothing meanwhile.
+  // A tap on the build does nothing meanwhile. On the last of those screens the build's name lies over the plate.
+  await turnTo(studio, own);
   await studio.tapWorld(0, 0, 0);
   d = await studio.diag();
   expect([d.aim ?? null, d.fix?.code, d.pieces]).toEqual([null, 'floating', 5]);

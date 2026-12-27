@@ -1,5 +1,6 @@
 // Edits of the instruction steps. The strip over the Steps bar, the keys, the command palette and the assistant's tool all
 // come through here, so they do the same things and are refused in the same words.
+import { chooses } from '../wheel.js';
 import { FOREIGN_STEPS, STEP_LIMITS } from '../instructions.js';
 import { piecesIn } from '../outline.js';
 import { besideOrder, editSteps, placeOf, resolveSteps, shift, unheld } from '../step-plan.js';
@@ -65,7 +66,7 @@ function startEditing() {
   st.edit = true;
   st.tools = 0;
   st.early = unheld(st.list, model.bricks);
-  if (!st.began && state.tool === 'transform' && state.sel.length) {
+  if (!st.began && chooses(state) && state.sel.length) {
     const sel = new Set(state.sel);
     st.pick = [...sel];
     goStep(

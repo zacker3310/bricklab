@@ -51,6 +51,13 @@ test('the help says that nobody builds sideways yet, on every screen', async ({ 
   await menu(studio, 'help');
   for (const screen of [null, ...SCREENS, ...shortScreens(studio)]) {
     if (screen) await turnTo(studio, screen);
-    expect((await textShown(studio)).join(' ')).toContain('Building sideways on them is not in the studio yet');
+    // Where it has pages, on one of them.
+    let said = (await textShown(studio)).join(' ');
+    while ((await studio.diag()).zones.some((z) => z.id === 'page:next' && !z.disabled)) {
+      await studio.tap('page:next');
+      said += ` ${(await textShown(studio)).join(' ')}`;
+    }
+    expect(said).toContain('Building sideways on them is not in the studio yet');
+    while ((await studio.diag()).zones.some((z) => z.id === 'page:prev' && !z.disabled)) await studio.tap('page:prev');
   }
 });

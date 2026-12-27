@@ -181,7 +181,7 @@ export function exportGltf() {
     download(new Blob([asGlb().bytes], { type: 'model/gltf-binary' }), safeName() + '.glb');
     toast('3D model downloaded');
   } catch (err) {
-    toast('Could not write the 3D model: ' + err.message);
+    toast('The 3D model could not be written. Please try again.');
   }
 }
 export const interchangeReport = () => ({

@@ -324,7 +324,7 @@ test('with Alt held, a spot the build refuses changes nothing and says why', asy
   await holding(studio, 'Alt', async () => {
     // Overlapping the end of the brick, where snapping would have lifted the new one onto it.
     await studio.hoverWorld(5, 0, 1);
-    expect(await hint(studio)).toBe('Space is occupied');
+    expect(await hint(studio)).toBe('Space is occupied by a brick 2 × 4');
     await studio.clickWorld(5, 0, 1);
     await unchanged('after a click into an occupied spot');
     // Half a stud from the edge, where snapping would have slid it back onto the plate.

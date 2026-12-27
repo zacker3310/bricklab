@@ -53,7 +53,9 @@ for (const [w, h, coarse, warned] of SCREENS.flatMap((one) => [[...one], [...one
       hud = open(w, h, coarse, { view: { xray: true, clear: true, png: 4 }, state: { model, visOff: new Set() } }),
       ids = hud.zones.map((z) => z.id),
       frame = hud.items.find((it) => it.kind === 'tile' && it.w === Math.min(w - 24, 620) && it.r === 22);
-    assert.deepEqual([...ids].sort(), ['close', 'download', 'gltf:export', 'ldraw:export', ...PICTURE].sort());
+    // Share is in the menu of a touch layout, and here on the desktop.
+    const all = ['close', 'download', 'gltf:export', 'ldraw:export', ...PICTURE, ...(coarse ? [] : ['lib:share'])];
+    assert.deepEqual([...ids].sort(), all.sort());
     for (const z of hud.zones) {
       if (coarse) assert.ok(z.w >= 44 && z.h >= 44, `${z.id} is ${z.w} by ${z.h}`);
       assert.ok(z.x >= frame.x && z.x + z.w <= frame.x + frame.w, `${z.id} is inside`);

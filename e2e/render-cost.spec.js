@@ -260,7 +260,7 @@ test('undoing the removal of 2,000 pieces sends each of them once', async ({ stu
   record('undo of a 2,000-piece removal', frames);
 
   expect(d.pieces).toBe(2000);
-  expect(d.sel).toEqual([]);
+  expect(d.sel, 'what the removal took is picked again').toHaveLength(2000);
   expect(total(frames, 'vertex'), 'vertex bytes from the undo to rest').toBeLessThan(2000 * SLOT + FEW_KB);
   expect(total(frames, 'vertex'), 'vertex bytes from the undo to rest').toBeGreaterThanOrEqual(2000 * SLOT);
 });

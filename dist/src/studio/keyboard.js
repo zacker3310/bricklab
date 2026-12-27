@@ -1,5 +1,5 @@
 // The keyboard: shortcuts, the keys that drive the wheel and the Move tool, and focus moving from control to control.
-import { SLOTS, armed } from '../wheel.js';
+import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
 import { session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -13,6 +13,7 @@ import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
+import { treeShown } from '../hud/edit.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
 import { explodeKey, sectionKey } from './inside.js';
@@ -32,6 +33,12 @@ export function focusOn(id) {
   focused = hud.zones[hud.focus];
   hud.dirty = true;
 }
+// Whether something lies over the whole build: a dialog, or the catalog, the menu or the colours of a touch layout. No key
+// edits what is behind it.
+const covered = () =>
+  !!state.modal ||
+  !!state.menu ||
+  (hud.mode !== 'desktop' && !!(state.palette || (state.sheet === 'tree' ? treeShown(state) : state.sheet)));
 const ONCE = new Set(['pieces', 'star']);
 // The control that was just pressed keeps the focus where the press put others before it in the list or took them away,
 // as turning a page of the catalog does. It may be off now, as More is on the last page.
@@ -72,8 +79,8 @@ function plainKey(e) {
   }
   return e.key.toLowerCase();
 }
-// Whether Tab is about the piece in hand: the pointer holds one over the build and has moved since the last click, and
-// no control has the focus. Otherwise, and with Shift always, Tab moves the focus.
+// Whether Tab is about the piece in hand: the pointer holds one over the build, and has moved if the last press was on
+// a control, and none has the focus. Otherwise, and with Shift always, Tab moves the focus.
 const tabGoesRound = () =>
   lastPointerType === 'mouse' &&
   hud.focus < 0 &&
@@ -97,7 +104,7 @@ function editKey(e, key) {
   if (e.repeat && ['copy', 'cut', 'paste'].includes(verb)) return true;
   // The tool in hand stays where there is nothing to do.
   if (!state.sel.length && !['all', 'invert', 'paste'].includes(verb)) need();
-  else if (['delete', 'cut'].includes(verb) && state.tool !== 'transform' && state.sel.length) {
+  else if (['delete', 'cut'].includes(verb) && !chooses(state)) {
     action('tool:transform');
     toast(`This is what is selected. Press ${verb === 'cut' ? 'it' : 'Delete'} again to ${verb} it.`);
   } else action(`xf:${verb}`);
@@ -165,7 +172,8 @@ export function bindKeyboard() {
       return;
     }
     hud.focus = -1;
-    const key = plainKey(e);
+    const key = plainKey(e),
+      over = covered();
     if (state.palette && !state.modal) {
       // Esc closes the page with all the colours and nothing behind it. Any other key does what it does without it.
       state.palette = null;
@@ -187,6 +195,13 @@ export function bindKeyboard() {
       }
       return;
     }
+    if (over && (((e.ctrlKey || e.metaKey) && key === 'z') || (e.ctrlKey && key === 'y'))) {
+      e.preventDefault();
+      return;
+    }
+    // The search for a piece is no edit, and the catalog that is open is where it is wanted.
+    const search = e.key === '/' && !state.modal;
+    if (over && !state.modal && key !== 'escape' && !search && !e.ctrlKey && !e.metaKey) return;
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
     if (((e.ctrlKey || e.metaKey) && key === 'z') || (e.ctrlKey && key === 'y')) {
@@ -249,7 +264,7 @@ export function bindKeyboard() {
         state.measure = [];
         showSelection();
       } else if (
-        state.tool === 'transform' &&
+        chooses(state) &&
         state.sel.length &&
         !state.modal &&
         !state.wheel &&
@@ -275,9 +290,9 @@ export function bindKeyboard() {
       hud.dirty = true;
       return;
     }
-    if (state.modal) return;
+    if (over && !search) return;
     const w = state.wheel;
-    if (state.tool === 'transform' && !w && !state.carry && !state.aim) {
+    if (chooses(state) && !w && !state.carry && !state.aim) {
       const cmd = e.ctrlKey || e.metaKey,
         sized = e.shiftKey ? 4 : 1,
         dirs = { arrowright: 'right', arrowleft: 'right', arrowup: 'away', arrowdown: 'away' }[key];

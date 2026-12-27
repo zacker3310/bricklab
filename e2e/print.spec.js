@@ -170,7 +170,10 @@ test('in the middle of a drag the picture has the build as it is kept, and the d
   await studio.frames();
   const before = await scene(page);
   expect(before.hidden[2], 'pieces that are being dragged').toHaveLength(1);
-  const held = await shoot(studio, () => command(studio, 'png'));
+  // Asked for without the palette: a dialog that comes in front of a drag ends it (true-edits.spec.js).
+  const held = await shoot(studio, () =>
+    page.evaluate(async () => (await import('./src/studio/actions.js')).action('photo')),
+  );
   expect(apart(held, plain)).toMatchObject({ most: 0, off: 0 });
   await page.mouse.up();
   const { x } = (await studio.until((d) => d.history.undo === 1, 'the drag to end')).project.bricks[0];

@@ -67,9 +67,13 @@ export function saveSettings() {
   settings.sound = state.sound;
   settings.half = state.half;
   settings.coach = state.coach;
-  // The tip is only written down once it has gone, and half steps while they are on.
-  const { coach, half, ...rest } = settings,
-    kept = { ...rest, ...(half && { half }), ...(!coach && { coach }) };
+  settings.tipSelect = state.tips.select;
+  settings.tipMove = state.tips.transform;
+  settings.tipMeasure = state.tips.measure;
+  // A tip is only written down once it has gone, and half steps while they are on.
+  const { coach, half, tipSelect, tipMove, tipMeasure, ...rest } = settings,
+    gone = Object.entries({ coach, tipSelect, tipMove, tipMeasure }).filter(([, on]) => !on),
+    kept = { ...rest, ...(half && { half }), ...Object.fromEntries(gone) };
   keeper.makeRoom(() => {
     try {
       localStorage.setItem(SETTINGS, JSON.stringify(kept));
@@ -84,6 +88,13 @@ export function saveSettings() {
 export function dropCoach() {
   if (!state.coach) return;
   state.coach = false;
+  saveSettings();
+}
+// The same for the tip of another tool, once that was used or the tip was tapped.
+export function dropTip(tool) {
+  if (!state.tips[tool] || hud.mode === 'desktop') return;
+  state.tips[tool] = false;
+  hud.dirty = true;
   saveSettings();
 }
 export const autosave = () => keeper.autosave();

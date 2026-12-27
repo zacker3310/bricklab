@@ -39,6 +39,7 @@ test('there is one live region, it is polite, and it says each message', async (
   // A press says what came of it.
   await studio.click('part:b22');
   await studio.clickWorld(2, 0, 1);
+  await studio.press('Shift+Tab');
   await toControl(studio, 'undo');
   await studio.press('Enter');
   await expect(page.locator('#a11y')).toHaveText('Undone: Place Brick 2 × 2');

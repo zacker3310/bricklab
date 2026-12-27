@@ -110,6 +110,7 @@ const COMMANDS = [
   ['Toggle Orthographic Camera', 'O'],
   ['Toggle X-ray', 'X'],
   ['Section Plane', ''],
+  ['Section Off', ''],
   ['Exploded View', ''],
   ['Lighting', ''],
   ['Turntable', ''],
@@ -315,7 +316,7 @@ const helpOn = (apple) => [
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
   ['Undo / Redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick Views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
-  ['Precise Moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
+  ['Precise Moves', 'W for Move: handles, arrows or typed values (24mm, +2) · N turning point · L lock'],
   ['Measure and Search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
   ['Brackets', 'Building sideways on them is not in the studio yet'],
   ['Keep Your Work', 'Autosave is local to this browser and device'],
@@ -664,15 +665,19 @@ test('gravity on drops floating pieces as one step, and undo brings back the pie
   await expect.poll(() => lit(studio, 'gravity')).toBe(true);
 
   // One undo puts both bricks back in the air and switches gravity off again, on the switch and on the device.
+  // The keys leave a build alone that a dialog lies over, so the settings close for them.
+  await studio.click('close');
   await studio.press('ControlOrMeta+Z');
   const restored = await studio.until((d) => d.history.undo === 0, 'undo to take gravity back');
   expect(restored.project).toEqual(FLOATING);
   expect(restored.history).toEqual({ undo: 0, redo: 1 });
   expect(restored.redoLabel).toBe('Gravity on');
   expect(await savedSettings(studio)).toEqual({ gravity: false, sound: true });
-  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
   expect(await textSeen(studio)).toContain('Undone: Gravity on');
+  await openSettings(studio);
+  expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_OFF, sound: SOUND_ON });
   await expect.poll(() => lit(studio, 'gravity')).toBe(false);
+  await studio.click('close');
 
   // Redo is the whole step again, and undo takes it back once more.
   await studio.press('ControlOrMeta+Shift+Z');
@@ -683,7 +688,6 @@ test('gravity on drops floating pieces as one step, and undo brings back the pie
   await studio.until((d) => d.history.undo === 0, 'undo to take gravity back again');
 
   // Gravity really is off: the next edit leaves the floating bricks where they are.
-  await studio.click('close');
   await studio.clickWorld(-8, 0, 8);
   const edited = await studio.until((d) => d.pieces === 4, 'a brick to be placed');
   expect(heights(edited.project.bricks)).toEqual({

@@ -103,7 +103,11 @@ test('one word for one thing: Rotate, Mirror Copy, Symmetry, Piece in Hand, and 
 });
 
 test('Share is in the Export dialog, and Design is the last of the group in the top bar', () => {
-  assert.ok(drawn(1440, 900, { modal: 'export' }).zones.some((z) => z.id === 'lib:share'));
+  assert.ok(
+    drawn(1440, 900, { modal: 'export', view: { png: 1, buffer: [1440, 900] } }).zones.some(
+      (z) => z.id === 'lib:share',
+    ),
+  );
   const x = (id) => drawn(1440, 900).zones.find((z) => z.id === id).x;
   assert.deepEqual(
     ['design', 'steps:open', 'parts', 'check'].sort((a, b) => x(a) - x(b)),

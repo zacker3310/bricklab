@@ -442,7 +442,9 @@ test.describe('project files the studio is given', () => {
     expect(await chooser.element().getAttribute('accept')).toBe('.json,.bricklab,.ldr,.mpd,.dat,application/json');
     await studio.frames(3);
     expect(await kept(studio)).toEqual(before);
-    expect(await written(studio)).not.toContainEqual(expect.stringMatching(/^(Could not open|Project opened)/));
+    expect(await written(studio)).not.toContainEqual(
+      expect.stringMatching(/^(Could not open|This file|Two pieces|Project opened)/),
+    );
   });
 
   for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED]) {
@@ -514,7 +516,7 @@ test.describe('project files the studio is given', () => {
     await writeFile(file, textOf('refused-not-json.bricklab'));
     await studio.open();
     await chooseFile(studio, file);
-    await says(studio, /^Could not open project: \S/);
+    await says(studio, 'This file is not a Bricklab build.');
 
     await writeFile(file, textOf('plain-v1.bricklab'));
     await chooseFile(studio, file);
@@ -570,16 +572,15 @@ test.describe('project files the studio is given', () => {
   });
 
   const REFUSALS = [
-    ...REFUSED.map(({ file, what, why }) => ({
+    ...REFUSED.map(({ file, what, said }) => ({
       what,
       file: () => pathOf(file),
-      // A file that is not JSON is refused in the JSON parser's own words, which differ from browser to browser.
-      reason: why === null ? /^Could not open project: \S/ : `Could not open project: ${why}`,
+      reason: said,
     })),
     {
       what: 'a file one byte over 8 MB',
       file: () => padded('too-big.bricklab', LIMIT + 1),
-      reason: 'Could not open project: Project file exceeds 8 MB',
+      reason: 'This file is larger than the 8 MB a project may have, so it was not opened.',
     },
   ];
   for (const { what, file, reason } of REFUSALS) {

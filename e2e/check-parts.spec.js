@@ -664,7 +664,7 @@ test('diagnostics repeats the message and the hint that are on screen, and null 
   page,
 }) => {
   const PLACING = 'Click to place  ·  Right-click a piece for actions  ·  R to rotate';
-  const PICKING = 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
+  const PICKING = 'Click a piece for actions  ·  Shift selects several  ·  Drag to pan  ·  Right-drag to orbit';
   const IN_USE = 'gap is still in use: gap is not defined';
   // What diagnostics says the studio is saying, and which of all these the screen says at that moment.
   const saying = () =>

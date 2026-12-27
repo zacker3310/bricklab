@@ -5,10 +5,11 @@ import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
 import { frames, keptBox, outOfSight } from '../view.js';
-import { armed } from '../wheel.js';
+import { armed, chooses } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
 import { lookOnly } from './view-actions.js';
+import { dropTip } from './persist.js';
 import { isCutAway } from './visibility.js';
 
 export const brickOf = (id) => model.piece(id);
@@ -51,7 +52,10 @@ function noFrames() {
 // being measured, or the current instruction step.
 export function showSelection() {
   // Replacing is about what the Move tool has selected.
-  if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
+  if (!state.sel.length || !chooses(state)) state.replacing = false;
+  // Once a tool is used, its tip has done its work.
+  if (state.tool === 'transform' ? state.sel.length : state.tool === 'measure' && state.measure.length)
+    dropTip(state.tool);
   // The turntable and the exploded view show the build and nothing about it.
   world.symmetryAt(lookOnly() ? null : state.sym);
   if (state.view.turntable || state.view.explode) {
@@ -63,7 +67,7 @@ export function showSelection() {
   }
   if (state.steps) frameStep(state.steps);
   else noFrames();
-  const onMove = state.tool === 'transform' && !state.wheel && !lookOnly(),
+  const onMove = chooses(state) && !state.wheel && !lookOnly(),
     list = onMove ? selBricks() : [];
   world.select(
     state.selected
@@ -76,8 +80,8 @@ export function showSelection() {
             ? state.measure
             : [],
   );
-  // While a tool waits for a press there are no handles for it to land on.
-  if (list.length && !armed(state.sticky)) world.gizmo(gizmoPoint(list));
+  // While a tool waits for a press there are no handles for it to land on, and with Select a press is for a piece.
+  if (list.length && state.tool === 'transform' && !armed(state.sticky)) world.gizmo(gizmoPoint(list));
   else world.gizmo(null);
   standing = state.pivot ? list : [];
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];

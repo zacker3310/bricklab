@@ -4,6 +4,7 @@ import { planeOf } from '../symmetry.js';
 import { reach } from '../model.js';
 import { parseNumber } from '../cad.js';
 import { askFields } from '../commands.js';
+import { chooses } from '../wheel.js';
 import { model, state, hud } from './stage.js';
 import { toast } from './feedback.js';
 import { selBricks, showSelection } from './selection.js';
@@ -39,7 +40,7 @@ export function symmetryAction(id, { keep = false } = {}) {
 function setAxis(axis) {
   if (axis) {
     closeSteps();
-    setPlane(planeOf(state.tool === 'transform' ? selBricks() : [], axis));
+    setPlane(planeOf(chooses(state) ? selBricks() : [], axis));
   } else if (state.sym) {
     setPlane(null);
     toast('Symmetry off');

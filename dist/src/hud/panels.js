@@ -3,7 +3,8 @@
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, partTitle, fullName } from '../model.js';
-import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
+import { SLOTS, blockedSlots, chooses, stickyLabel } from '../wheel.js';
+import { slotWhy } from '../refusals.js';
 import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
@@ -40,16 +41,18 @@ export function hint() {
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
-  if (s.tool === 'transform' && !s.wheel)
-    return s.sel.length
-      ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
-      : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry)))
+    return s.tool === 'select'
+      ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
+      : s.sel.length
+        ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
+        : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to rotate  ·  ${esc}${halves}`;
   }
   if (slot && b) {
-    const why = blockedSlots(s.model, b, s.sym)[slot.id];
+    const why = slotWhy(s.model, b, slot.id, blockedSlots(s.model, b, s.sym)[slot.id]);
     if (why) return `${slot.label}: ${why}`;
   }
   if (s.wheel)
@@ -61,7 +64,7 @@ export function hint() {
     ? s.snapWhy
       ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}${halves}`
       : `Click to place  ·  Right-click a piece for actions  ·  R to rotate${halves}`
-    : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
+    : 'Click a piece for actions  ·  Shift selects several  ·  Drag to pan  ·  Right-drag to orbit';
 }
 export function selected() {
   const s = this.s;
@@ -172,7 +175,7 @@ function inspectorRows(hud, top) {
       ],
       ...[linkTools(['Link Around…', 'Link Mirror…']), editTools(s), selectionTools(s)],
     ],
-    room = hud.h - 147 - top - 56 - 12,
+    room = hud.hintTop - top - 56 - 12,
     fits = ({ field, words, pitch }, n) => 3 * field + words + n * pitch <= room,
     roomy = { field: 38, words: 22, pitch: 34 },
     close = { field: 34, words: 0, pitch: 30 },

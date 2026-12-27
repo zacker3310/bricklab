@@ -64,7 +64,9 @@ test('without Tab a click places what it always did', async ({ studio }) => {
   const at = added(await studio.diag());
   expect([at.x, at.y, at.z, at.r]).toEqual([0, 6, 0, 0]);
 });
-test('Tab is the focus again after a click, with one spot, with the focus on, and with Shift', async ({ studio }) => {
+test('Tab is the focus again after a click on a control, with one spot, with the focus on, and with Shift', async ({
+  studio,
+}) => {
   await point(studio);
   await studio.press('Shift+Tab');
   let d = await studio.diag();
@@ -79,11 +81,31 @@ test('Tab is the focus again after a click, with one spot, with the focus on, an
   await studio.press('Tab');
   expect((await studio.diag()).focus).not.toBeNull();
   await studio.press('Escape');
-  await studio.clickWorld(1, 6, 1);
+  await studio.click('part:p24');
   await studio.press('Tab');
   d = await studio.diag();
-  expect(d.focus, 'the hand that has just clicked is at rest').not.toBeNull();
+  expect(d.focus, 'the hand is on the controls').not.toBeNull();
   expect(d.snap).toBeNull();
+});
+test('after a click on the build Tab goes on to the next spot, also where a control had the focus', async ({
+  studio,
+}) => {
+  await point(studio);
+  await studio.clickWorld(1, 6, 1);
+  expect((await studio.diag()).pieces).toBe(5);
+  await studio.press('Tab');
+  let d = await studio.diag();
+  expect(d.focus).toBeNull();
+  expect(d.snap.i).toBe(2);
+  expect(d.hint).toMatch(/Tab for the next/);
+  // Shift+Tab goes to the controls, as the hint says, and a click on the build comes back from them.
+  await studio.press('Shift+Tab');
+  expect((await studio.diag()).focus).not.toBeNull();
+  await studio.clickWorld(1, 7, 1);
+  await studio.press('Tab');
+  d = await studio.diag();
+  expect(d.focus).toBeNull();
+  expect(d.snap.i).toBe(2);
 });
 test('a turn, another piece, Alt and moving away all start afresh', async ({ studio, page }) => {
   await point(studio);

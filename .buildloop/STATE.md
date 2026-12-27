@@ -81,16 +81,20 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-Nothing is waiting to land. A full run against production is on for 0.12.52: nothing lands before it ends. The one for 0.12.51
+1. **cad-63** (0.12.53), branch `cad-63-land`, PR #58: edits do what they say.
+
+To add to `docs/perf/2026-12-27.md` with the next landing: a unit test run of a lane overlapped the first run of 0.12.52 (02:38, 20 s) and short Node tests the second of 0.12.0 (02:41 to 02:43). Run by run the numbers agree but for one (opening 200 pieces on WebGPU, 526 where the others have 443 and 432), and the medians do not move.
+
+A full run against production is on for 0.12.52: nothing lands before it ends. The one for 0.12.51
 (52080388141) was green.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree                 | Step                                                                                                                                       | Owns                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `cad-50-hinge-prototype` | the hinge prototype: J4 (drawing) and J6 (setting the angle) on the code of `cad-59-land`. Timed without browsers beside it: 47 ms at most | `scene.js`, `model.js` and what draws                |
-| `cad-62-first-hour`      | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                                        | pointer, keyboard, dialogs, layouts                  |
-| `cad-63-true-edits`      | edits that do something else than they say, from the power user's pass, `design/cad-63-spec.md`                                            | messages, gizmo drag, assistant tools, number fields |
+| Worktree                    | Step                                                                                                                                                                | Owns                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `cad-50-hinge-prototype`    | the hinge prototype at `11d5e8f`: J4 and J6 are built, G1 to G6 hold by its author, G7 wants one more run on a quiet Mac. In its second review (`cad6/review-50b/`) | nothing now                         |
+| `cad-62-first-hour`         | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                                                                 | pointer, keyboard, dialogs, layouts |
+| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land`                                                 | commands, boot, messages            |
 
 ## Next
 

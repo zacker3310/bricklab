@@ -75,7 +75,7 @@ Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is s
 
 ## On phones
 
-Press / or **Search Pieces** to find a piece by name, size or shape, such as `4x2 roof`. **Recent** holds the last twelve pieces you placed, and **Starred** up to twelve you keep. Both stay on this device. The desktop layout needs a window 560 px high; a lower one gets the layout of a phone on its side.
+Press / or **Search Pieces** to find a piece by name, size or shape, such as `4x2 roof`. **Recent** holds the last twelve pieces you placed, and **Starred** up to twelve you keep. Both stay on this device. In windows from 760 to 1119 px wide the desktop layout keeps what does not fit under **...**. It needs a window 560 px high; a lower one gets the layout of a phone on its side.
 
 On small screens, and on any screen whose main pointer is a finger, tablets included, the studio switches to a touch layout. Which one is chosen by the space available. In portrait, a slim top bar holds the menu, project name, Undo and Redo, and a dock at thumb height holds Build, Select, Move, the piece in hand and Turn. In landscape, the dock becomes a rail down the left edge and Undo, Redo and the menu sit in the top-right corner. The catalog is a sheet you open by tapping the piece in hand; picking a shape puts it away. Everything else lives in the ⋯ menu: My Builds, Export, Snapshot, Workshop Settings, Help, Check, Parts, Steps, Measure, Design and Commands. The bars, the dock, the rail, the sheet and the dialogs stay inside the device's safe areas, as do the piece wheel and the aim bubble, and every control is at least 44 px. Set Position, among the Commands, moves the selection to typed numbers. While pieces are hidden, a Show All button is on screen.
 
@@ -109,7 +109,7 @@ The service worker (`dist/sw.js`) goes to the network first: online, every file 
 
 ## The piece wheel
 
-Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc or Stop on the chip that names it. Actions the build would refuse are dimmed, and the hint line says why.
+Click the build's name to rename it. Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc or Stop on the chip that names it. Actions the build would refuse are dimmed, and the hint line says why.
 
 ## The Move tool
 
@@ -120,6 +120,7 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 - **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere; Esc drops it.
 - **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide.
 
+- **Several with Select:** Shift-click adds a piece or takes it out, and Shift-drag draws a box. On touch, use Move.
 - **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select All, the box and the lasso leave locked pieces out and say how many. **Unlock All Pieces** is among the Commands.
 - **Replace:** gives the part or the colour in hand to the whole selection, as one undo step. If one piece cannot take it, nothing changes and the message says why.
 

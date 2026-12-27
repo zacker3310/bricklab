@@ -1,13 +1,14 @@
 // Mouse, pen and touch on the canvas: presses, moves and releases, sorted into clicks on controls, clicks in the world,
 // drags, long presses and flicks on the wheel.
-import { SLOTS, armed, slotAt } from '../wheel.js';
+import { SLOTS, armed, chooses, slotAt } from '../wheel.js';
+import { onBar } from '../hud/primitives.js';
 import { pickHandle } from '../cad.js';
 import { session, state, canvas, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { action } from './actions.js';
-import { updatePreview, clickWorld } from './build-tool.js';
+import { covered, updatePreview, clickWorld } from './build-tool.js';
 import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
 import { dragHistory, grabHistory, wheelHistory } from './history-bar.js';
 import { dragSection, grabSection } from './inside.js';
@@ -49,26 +50,31 @@ export function bindPointer() {
         return;
       }
       const zone = hud.hit(e.clientX, e.clientY),
-        waiting = !zone && !state.modal && !lookOnly() && armed(state.sticky);
+        // Bars and panels keep a press as well, also between their controls.
+        bar = !zone && onBar(hud, e.clientX, e.clientY),
+        waiting = !zone && !bar && !state.modal && !lookOnly() && armed(state.sticky);
       if (waiting && state.sticky.id === 'lasso' && e.button === 0 && activePointers.size === 1) {
         if (startLasso(e)) e.stopImmediatePropagation();
         return;
       }
-      // The Move tool's own presses: a gizmo handle starts a drag, and Shift on open ground draws a selection box.
+      // Presses that are about the selection: a gizmo handle starts a drag, and Shift draws a selection box.
       if (
         !zone &&
+        !bar &&
         !waiting &&
         !state.modal &&
         !lookOnly() &&
-        state.tool === 'transform' &&
+        (chooses(state) || (state.tool === 'select' && e.shiftKey)) &&
+        !(state.tool === 'select' && state.sticky) &&
         !state.wheel &&
         !state.carry &&
         e.button === 0 &&
         activePointers.size === 1
       ) {
-        const handle = state.sel.length
-          ? pickHandle(world.gizmoHandles(), { x: e.clientX, y: e.clientY }, e.pointerType === 'mouse' ? 12 : 26)
-          : null;
+        const handle =
+          state.tool === 'transform' && state.sel.length
+            ? pickHandle(world.gizmoHandles(), { x: e.clientX, y: e.clientY }, e.pointerType === 'mouse' ? 12 : 26)
+            : null;
         if (handle) {
           startDrag(handle, e);
           e.stopImmediatePropagation();
@@ -83,17 +89,20 @@ export function bindPointer() {
         }
       }
       const brick =
-        !zone && !waiting && !state.modal && !state.carry && !state.wheel && !lookOnly()
+        !zone && !bar && !waiting && !state.modal && !state.carry && !state.wheel && !lookOnly()
           ? (world.hit(e.clientX, e.clientY)?.id ?? null)
           : null;
       // A Select press on a piece may become a flick, so it doesn't start moving the camera.
       const flickable =
         !!brick && state.tool === 'select' && e.button === 0 && e.pointerType === 'mouse' && !state.sticky;
-      world.controls.enabled = !zone && !state.modal && !flickable;
+      world.controls.enabled = !zone && !bar && !state.modal && !flickable;
+      // A press on the build takes the focus back from the controls.
+      if (!zone && !bar && !state.modal && !lookOnly()) hud.focus = -1;
       session.start = {
         x: e.clientX,
         y: e.clientY,
         zone: zone?.id,
+        bar,
         // The rows of the hierarchy panel, or the marks of the history bar, when the press is on them.
         rows: grabTree(e),
         marks: grabHistory(e),
@@ -128,7 +137,7 @@ export function bindPointer() {
             openWheel(session.start.brick, { x: session.start.x, y: session.start.y });
           } else hud.dirty = true;
         }, LONG_PRESS);
-      if (zone || state.modal) e.stopImmediatePropagation();
+      if (zone || bar || state.modal) e.stopImmediatePropagation();
     },
     true,
   );
@@ -159,9 +168,11 @@ export function bindPointer() {
     }
     canvas.style.cursor = z
       ? 'pointer'
-      : state.carry || armed(state.sticky) || state.tool === 'build'
-        ? 'crosshair'
-        : 'grab';
+      : onBar(hud, e.clientX, e.clientY)
+        ? 'default'
+        : state.carry || armed(state.sticky) || state.tool === 'build'
+          ? 'crosshair'
+          : 'grab';
     const dist = session.start ? Math.hypot(e.clientX - session.start.x, e.clientY - session.start.y) : 0;
     if (session.start?.rows && dist > 6) dragTree(session.start.rows, e);
     if (session.start?.marks && dist > 6) dragHistory(session.start.marks, e);
@@ -191,7 +202,11 @@ export function bindPointer() {
     (e) => {
       activePointers.delete(e.pointerId);
       clearTimeout(pressTimer);
-      session.clicked = { x: e.clientX, y: e.clientY };
+      // After a press on a control the hand is at rest there, and Tab goes on among them. After one on the build it does not.
+      session.clicked =
+        !session.start || session.start.zone || session.start.bar || state.modal
+          ? { x: e.clientX, y: e.clientY }
+          : null;
       if (state.drag) {
         const { tap } = state.drag;
         endDrag(true);
@@ -237,7 +252,8 @@ export function bindPointer() {
         if (w.hi >= 0) {
           const slot = SLOTS[w.hi];
           w.hi = -1;
-          useSlot(slot.id, w.id, st.shift);
+          // With Select a press with Shift already down draws the box, so what counts is Shift as the flick ends.
+          useSlot(slot.id, w.id, st.shift || e.shiftKey);
         }
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
@@ -247,12 +263,20 @@ export function bindPointer() {
             st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
           action(st.zone, { keep: st.shift || st.held, add: st.add });
         }
-      } else if (!moved && !multiGesture && !st.zone && !zone && !state.modal && (st.picks ? picking() : !st.look)) {
+      } else if (
+        !moved &&
+        !multiGesture &&
+        !st.zone &&
+        !st.bar &&
+        !covered(e.clientX, e.clientY) &&
+        !state.modal &&
+        (st.picks ? picking() : !st.look)
+      ) {
         if (state.wheel) closeWheel();
         else if (((st.button === 2 && !st.held) || late) && st.brick) openWheel(st.brick);
         // A held press whose wheel is gone by now had it closed with a key, so there is nothing left to do.
         else if (st.button === 0 && !st.held)
-          clickWorld(e.clientX, e.clientY, e.pointerType !== 'mouse', { add: st.add });
+          clickWorld(e.clientX, e.clientY, e.pointerType !== 'mouse', { add: st.add, at: e.timeStamp });
       }
       if (!activePointers.size) multiGesture = false;
       world.controls.enabled = true;

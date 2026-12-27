@@ -184,7 +184,10 @@ export async function matches(studio, name, flat) {
 }
 
 // Zones that are not controls: the scrims behind the phone's catalog and menu, and the catalog's own panel.
-const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel'];
+// Nor is the build's name
+// one here: the line under it tells of saving and changes by itself. That no message leaves it a button that it lies over
+// is in tests/first-hour.test.js.
+const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel', 'lib:rename'];
 export const controls = (zones) => zones.filter((zone) => !BACKDROP.includes(zone.id));
 
 // The page's clock stands still from the moment the studio loads. A message stays up for a few seconds, which a busy
