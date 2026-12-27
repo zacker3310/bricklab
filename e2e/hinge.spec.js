@@ -13,7 +13,7 @@ import {
   textSeen,
 } from './support/panels.js';
 import { ARM, POST, angleOf, armTop, block, expectPosed, gate } from './support/hinge.js';
-import { arrowDrag, clickPiece, hold, release } from './support/move.js';
+import { arrowDrag, clickGround, clickPiece, hold, release } from './support/move.js';
 import { call, listenForTools } from './support/tools.js';
 import { picture } from './support/visual.js';
 import { meets } from '../dist/src/pose.js';
@@ -39,10 +39,11 @@ async function type(studio, text) {
   await studio.page.keyboard.press('Enter');
   await studio.frames();
 }
-const same = (a, b) => {
+// How many pixels differ of the build and the inspector.
+const unlike = (a, b) => {
   let off = 0;
-  for (let y = 0; y < a.height; y++)
-    for (let x = 0; x < a.width; x++) if (a.at(x, y).some((v, i) => v !== b.at(x, y)[i])) off++;
+  for (let y = 130; y < 740; y++)
+    for (let x = 270; x < 1370; x++) if (a.at(x, y).some((v, i) => v !== b.at(x, y)[i])) off++;
   return off;
 };
 
@@ -81,14 +82,20 @@ test('a click reaches the arm where it is drawn and not where it was, and undo g
   studio,
 }) => {
   await studio.open({ project: gate() });
+  // From above the arm is not in front of the place it had. From the side it is, a little.
+  await studio.press('t');
+  await studio.settled();
   await pick(studio);
+  await studio.page.mouse.move(700, 880);
   await studio.pointerAway();
   await studio.settled();
   const before = await picture(studio);
   for (const angle of [300, 900, 1800]) {
     await type(studio, `${angle / 10}`);
     expectPosed(await studio.until((d) => angleOf(d) === angle, 'the turn'), angle);
-    await studio.press('Escape');
+    // The handles go with the selection, and a press on one of them is not a click on the build.
+    await clickGround(studio, -8.5, 8.5);
+    await studio.until((d) => !d.sel.length, 'nothing to be selected');
     const { x, y, z } = armTop(0, 3.5);
     await studio.clickWorld(x, y, z);
     expect((await studio.diag()).sel).toEqual([]);
@@ -100,8 +107,9 @@ test('a click reaches the arm where it is drawn and not where it was, and undo g
     await studio.page.mouse.move(700, 880);
     await studio.pointerAway();
     await studio.settled();
-    // The message of the undo has to go first.
-    await expect.poll(async () => same(before, await picture(studio)), { timeout: 20_000 }).toBeLessThan(400);
+    // The box round the build, the inspector and its row: everything but the messages, the status line and Redo.
+    const now = await picture(studio);
+    expect(unlike(before, now)).toBe(0);
   }
 });
 
@@ -176,14 +184,15 @@ test('a brick in the swing refuses the angles at which the two meet, and nothing
     under = block('under', 3, 0, -3);
   await studio.open({ project: gate({ more: [under, stop] }) });
   await pick(studio);
-  const { project: before, history } = await studio.diag(),
+  const { project: before } = await studio.diag(),
     arm = { x: 20, z: 0, x2: 100, z2: 20 },
     brick = { x: 60, z: -60, x2: 80, z2: -40 };
   let refused = 0;
   // Round both ends of what the brick takes, to the tenth, and coarsely over the rest.
   const angles = [150, 300, 330, 335, 336, 337, 338, 339, 450, 600, 720, 722, 723, 724, 725, 730, 900, 1350, 1800];
   for (const angle of angles) {
-    const hits = meets(arm, brick, 20, 0, angle);
+    const hits = meets(arm, brick, 20, 0, angle),
+      { history } = await studio.diag();
     await studio.click('field:hinge');
     await inline(studio.page).fill(`${angle / 10}`);
     await studio.page.keyboard.press('Enter');
