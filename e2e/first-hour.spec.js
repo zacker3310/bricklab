@@ -694,7 +694,7 @@ test.describe('13. the menu of a narrow window, with the keyboard', () => {
 
   for (const [w, h] of [
     [760, 560],
-    [390, 844],
+    [600, 500],
   ])
     test(`keeps Tab while a message lies over the name of the build: ${w} x ${h}`, async ({ studio, page }) => {
       await page.setViewportSize({ width: w, height: h });
@@ -711,6 +711,18 @@ test.describe('13. the menu of a narrow window, with the keyboard', () => {
       await studio.until((now) => ids(now).includes('lib:rename'), 'the message to go', { timeout: 20000 });
       expect((await studio.diag()).focus).toBe(rows(d)[2]);
     });
+
+  test('leaves the name of the build to a message that has room elsewhere: 390 x 844', async ({ studio, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await studio.open();
+    await studio.click('menu:toggle');
+    const d = await studio.until((now) => now.menu, 'the menu');
+    expect(ids(d)).toContain('lib:rename');
+    for (const id of ['menu:close', ...rows(d).slice(0, 3)]) {
+      await studio.press('Tab');
+      expect((await studio.diag()).focus).toBe(id);
+    }
+  });
 
   test('closes for the commands, and the keys work afterwards', async ({ studio, page }) => {
     await open(studio);

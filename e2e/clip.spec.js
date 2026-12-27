@@ -276,3 +276,22 @@ test('with symmetry on the keys take and put down both sides as one step', async
   await studio.until((d) => d.pieces === 2, 'both to come back');
   await steps(studio, ['c', 'd', 'x', 'v', 'a', 'g']);
 });
+
+test('a key that is refused with the wheel open leaves the wheel and what was selected', async ({ studio }) => {
+  const { bricks } = PAIR;
+  const project = { ...PAIR, version: 4, bricks: [...bricks, { ...bricks[0], id: 'l', x: 6, locked: true }] };
+  await studio.open({ project });
+  await studio.press('w');
+  await studio.clickWorld(1, 3, 1);
+  await studio.clickWorld(-5, 3, 1, { modifiers: ['Shift'] });
+  await studio.until((d) => d.sel.length === 2, 'two of them');
+  await studio.clickWorld(7, 3, 1, { button: 'right' });
+  await studio.until((d) => d.wheel?.id === 'l', 'the wheel on the locked one');
+  await studio.press('ControlOrMeta+x');
+  let d = await studio.diag();
+  expect([d.wheel?.id, [...d.sel].sort(), d.pieces]).toEqual(['l', ['a', 'b'], 3]);
+  // Grouping is about what is selected, where something is.
+  await studio.press('ControlOrMeta+g');
+  d = await studio.until((d) => d.project.assemblies?.length === 1, 'the group');
+  expect(d.project.bricks.filter((b) => b.assembly).map((b) => b.id)).toEqual(['a', 'b']);
+});

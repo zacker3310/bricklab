@@ -48,6 +48,8 @@ function addButton() {
 }
 // The studio UI is drawn by the 3D renderer, so a failure to start it is reported on the splash, which stays up.
 function showFatal(message) {
+  // Unless the screen has gone meanwhile, which has its own words and way back.
+  if (splash && splash === cover) return;
   splash?.classList.add('error');
   if (splashText) splashText.textContent = message;
   splash?.querySelector('button')?.removeAttribute('hidden');
@@ -155,14 +157,16 @@ async function onScreenGone({ go = reopen, back = null, again = () => false } = 
   // At the start the build may still be on its way to the plate.
   await arrived;
   autosave();
-  const kept = isEmpty(model.serialize()) || isSaved() || (await flush());
-  if (!kept)
+  // There is nothing to lose with an empty plate, but nobody says that it is saved.
+  const bare = isEmpty(model.serialize()),
+    saved = bare ? '' : ' Your build is saved.';
+  if (!bare && !isSaved() && !(await flush()))
     return coverUp('The graphics stopped, and your build could not be saved here. Download it before you try again.', {
       go,
       ways: [['Download Project', downloadBuild]],
     });
-  if (again()) return coverUp('The graphics stopped again. Your build is saved.', { go });
-  coverUp('The graphics stopped. Your build is saved, and the studio is opening again.');
+  if (again()) return coverUp(`The graphics stopped again.${saved}`, { go });
+  coverUp(`The graphics stopped.${saved} The studio is opening again.`);
   await back;
   go();
 }

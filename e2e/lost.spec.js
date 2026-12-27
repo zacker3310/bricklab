@@ -110,6 +110,7 @@ test('an emptied build that could not be saved comes back, and nobody is told th
   await studio.press('ControlOrMeta+z');
   await studio.until((d) => d.pieces === 0, 'the brick to go');
   await lose(page);
+  await expect(page.locator('#splash p')).toHaveText('The graphics stopped. The studio is opening again.');
   await isNew(page);
   await studio.ready();
   expect((await studio.diag()).pieces).toBe(1);

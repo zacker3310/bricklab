@@ -1,7 +1,7 @@
 // The keyboard: shortcuts, the keys that drive the wheel and the Move tool, and focus moving from control to control.
 import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
-import { session, state, hud, world } from './stage.js';
+import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, select, showSelection, setSel } from './selection.js';
 import { need, nudge, transformAction } from './transform.js';
@@ -117,8 +117,10 @@ function editKey(e, key) {
 // The same with the wheel open, on its piece alone where one is needed and it is not selected. The wheel goes with the
 // piece, and when something else is selected.
 function wheelEdit(e, key, wheel) {
-  const { sel, exact, picked } = state;
-  if (['c', 'x', 'd', 'g'].includes(key) && !e.altKey && !sel.includes(wheel.id)) {
+  const { sel, exact, picked } = state,
+    { revision } = model,
+    own = !e.altKey && !sel.includes(wheel.id) && (['c', 'x', 'd'].includes(key) || (key === 'g' && !sel.length));
+  if (own) {
     setSel([wheel.id], { exact: true });
     if (key === 'c') {
       e.preventDefault();
@@ -131,7 +133,10 @@ function wheelEdit(e, key, wheel) {
   }
   const chosen = state.sel.join();
   editKey(e, key);
-  if (state.wheel !== wheel || (brickOf(wheel.id) && state.sel.join() === chosen)) return;
+  // Refused, it leaves everything as it was.
+  if (own && model.revision === revision) setSel(sel, { exact, picked });
+  if (state.wheel !== wheel || (brickOf(wheel.id) && (own ? model.revision === revision : state.sel.join() === chosen)))
+    return;
   state.wheel = null;
   state.palette = null;
   showSelection();
