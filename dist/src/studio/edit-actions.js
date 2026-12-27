@@ -6,19 +6,29 @@
 // lists them.
 import { armed, chooses } from '../wheel.js';
 import { outOfSight } from '../view.js';
-import { finishOf, fullName, part, reach, titled, unheld } from '../model.js';
+import { bounds, finishOf, fullName, part, reach, titled, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
 import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
 import { arrange, listWindow, piecesIn, unitsOf } from '../outline.js';
 import { buildName, displayName } from '../shelf.js';
 import { FINISHES } from '../hud/colours.js';
-import { allLocked, rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
+import { allLocked, folds, rowKey, treeMetrics, treeRows, treeShown } from '../hud/edit.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, gizmoPoint, selBricks, setSel, showSelection } from './selection.js';
+import {
+  brickOf,
+  carry,
+  FRAME,
+  frameKeys,
+  gizmoPoint,
+  keyFrame,
+  selBricks,
+  setSel,
+  showSelection,
+} from './selection.js';
 import { applyHidden } from './visibility.js';
-import { closeWheel, stopSticky, takeInHand } from './wheel-actions.js';
+import { closeWheel, openWheel, stopSticky, takeInHand } from './wheel-actions.js';
 import { used } from './catalog-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
@@ -28,7 +38,9 @@ import { wholeSel } from './whole.js';
 import { forgetSymmetry } from './symmetry.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
-import { focusOn } from './keyboard.js';
+import { focusOn, focusedZone } from './keyboard.js';
+import { intoSight } from './aim-keys.js';
+import { lookOnly } from './view-actions.js';
 
 const units = () =>
   unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden: outOfSight(state) });
@@ -47,7 +59,7 @@ export function editAction(id, { add = false } = {}) {
   else if (id === 'edit:unlock') unlockAll();
   else if (id === 'edit:more') state.tools = !state.tools;
   else if (id.startsWith('tree:pick:')) pick(id.slice(10), add);
-  else if (id.startsWith('tree:fold:')) fold(id.slice(10));
+  else if (id.startsWith('tree:fold:')) fold(id.slice(10) || null);
   else if (id.startsWith('tree:eye:')) hide(id.slice(9));
   else if (id.startsWith('tree:lock:')) lockRow(id.slice(10));
   else if (id === 'tree:rename') rename();
@@ -267,6 +279,7 @@ export function forgetEdits() {
 
 function toggleTree() {
   const open = !treeShown(state);
+  lastRow = null;
   closeSteps();
   state.sheet = open ? 'tree' : false;
   state.menu = false;
@@ -276,6 +289,15 @@ function toggleTree() {
   if (!open && state.sticky?.id === 'regroup') stopSticky();
 }
 const rowOf = (key) => treeRows(state).find((row) => rowKey(row) === key);
+// Whether nothing of a row can be picked, which is said.
+function outOfReach(row) {
+  const unseen = outOfSight(state),
+    none = row.hidden === 'all',
+    cut = row.ids.length && row.ids.every((id) => unseen.has(id));
+  if (none) toast('These pieces are hidden. Show them to select them.');
+  else if (cut) toast('These pieces are behind the section plane');
+  return none || cut;
+}
 // Selects exactly the pieces of a row. With `add`, and on a touch screen always, a row joins the selection or leaves it.
 function pick(key, add) {
   const row = rowOf(key);
@@ -286,15 +308,7 @@ function pick(key, add) {
     else toast('Pick a group for them to go to');
     return;
   }
-  if (row.hidden === 'all') {
-    toast('These pieces are hidden. Show them to select them.');
-    return;
-  }
-  const unseen = outOfSight(state);
-  if (row.ids.length && row.ids.every((id) => unseen.has(id))) {
-    toast('These pieces are behind the section plane');
-    return;
-  }
+  if (outOfReach(row)) return;
   if (state.tool !== 'transform') action('tool:transform');
   const named = row.kind === 'group' || row.kind === 'pattern' ? [row.id] : [];
   if (!add && hud.mode === 'desktop') {
@@ -478,6 +492,51 @@ export function letGoTree(held, e) {
     };
   requestAnimationFrame(step);
 }
+// The row that had the focus last, so that Tab comes back to it, and what it was framed for.
+let lastRow = null,
+  meant = [];
+function toRow(i, rows, fits) {
+  if (i < state.tree.at) scrollTo(i);
+  else if (i + 1 > state.tree.at + fits) scrollTo(i + 1 - fits);
+  focusOn(`tree:pick:${rowKey(rows[i])}`);
+}
+// Tab with no control in focus goes to the list that is open. Answers whether it is.
+export function focusRow() {
+  if (!treeShown(state) || state.modal || state.menu) return false;
+  const { rows, fits } = treeMetrics(hud),
+    chosen = chooses(state) && state.sel.length === 1 ? `piece:${state.sel[0]}` : null,
+    i = [lastRow, chosen].map((key) => rows.findIndex((row) => rowKey(row) === key)).find((i) => i >= 0) ?? 0;
+  if (!rows.length) return false;
+  toRow(i, rows, fits);
+  return true;
+}
+// Called with every frame: a frame shows what the row with the focus stands for, or the ghost that the arrows move, and a
+// single piece whose row is reached comes into sight.
+export function followKeys() {
+  const id = focusedZone()?.id,
+    key = id?.startsWith('tree:pick:') && treeShown(state) && !state.modal && !lookOnly() ? id.slice(10) : null,
+    ghost = !key && state.aim?.keys && !state.modal ? state.aim : null,
+    now = [key, key && model.revision, key && outOfSight(state), key && state.visOff.size, ghost, ghost?.ok];
+  if (now.every((v, i) => v === meant[i])) return;
+  const moved = key !== meant[0],
+    unseen = outOfSight(state),
+    seen = key ? (rowOf(key)?.ids ?? []).filter((id) => !unseen.has(id)).map(brickOf) : [];
+  meant = now;
+  if (key) lastRow = key;
+  if (ghost) frameKeys(bounds(ghost), ghost.ok ? FRAME.pick : FRAME.no);
+  else frameKeys(seen.length ? world.round(seen) : null);
+  if (moved && seen.length === 1) intoSight(seen[0]);
+}
+// A on a row opens the wheel of its piece.
+function wheelOf(row) {
+  if (outOfReach(row)) return;
+  if (row.ids.length !== 1) {
+    toast('The wheel is for one piece. Open the group to get to it.');
+    return;
+  }
+  hud.focus = -1;
+  openWheel(row.ids[0]);
+}
 // The keys of a list, once one of its rows has the focus. Answers whether the key was one of them.
 export function treeKey(key) {
   const id = hud.zones[hud.focus]?.id;
@@ -496,14 +555,15 @@ export function treeKey(key) {
     }[key];
   if (i < 0) return false;
   if (to !== undefined) {
-    const next = Math.max(0, Math.min(rows.length - 1, to));
-    if (next < state.tree.at) scrollTo(next);
-    else if (next + 1 > state.tree.at + fits) scrollTo(next + 1 - fits);
-    focusOn(`tree:pick:${rowKey(rows[next])}`);
+    toRow(Math.max(0, Math.min(rows.length - 1, to)), rows, fits);
+    return true;
+  }
+  if (key === 'a' && !state.sticky) {
+    wheelOf(row);
     return true;
   }
   if (key !== 'arrowleft' && key !== 'arrowright') return false;
-  if (row.kind === 'group' && row.open !== (key === 'arrowright')) fold(row.id);
+  if (folds(row) && row.open !== (key === 'arrowright')) fold(row.id);
   else if (key === 'arrowleft' && row.depth) {
     // Closed already, or a piece: up to the group it is in.
     const up = rows.findLastIndex((r, j) => j < i && r.depth < row.depth);
@@ -521,6 +581,8 @@ export function treeReport() {
   return {
     total: rows.length,
     at,
+    // The box round what the row with the focus stands for, or null.
+    framed: keyFrame?.boxes[0] ?? null,
     rows: rows.slice(first, last).map(({ id, kind, name, depth, ids, open, hidden, locked }) => ({
       id,
       kind,

@@ -119,6 +119,7 @@ export function exposeDiagnostics() {
       ok: state.aim.ok,
       sx: Math.round(state.aim.screen?.x),
       sy: Math.round(state.aim.screen?.y),
+      ...(state.aim.keys && { keys: true }),
     },
     sheet: state.sheet,
     palette: state.palette && { ...state.palette },

@@ -47,6 +47,8 @@ function isPicked(s, row) {
 }
 // Whether the panel is up. It gives way to instruction playback, which shows the build as it was at a step.
 export const treeShown = (s) => s.sheet === 'tree' && !s.steps && !s.view?.turntable;
+// Whether a row opens to others.
+export const folds = ({ kind }) => kind === 'group' || kind === 'loose';
 export const rowKey = ({ kind, id }) => `${kind}:${id ?? ''}`;
 
 // Where the panel and its parts go, for `count` rows. The list is a whole number of rows high.
@@ -177,7 +179,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     seen = middle > from && middle < to,
     picked = isPicked(s, row),
     indent = Math.min(row.depth, 4) * 12,
-    fold = row.kind === 'group',
+    fold = folds(row),
     gone = row.hidden === 'all',
     called = displayName(row.kind === 'piece' || row.kind === 'loose' ? titled(row.name) : row.name),
     controls = [
@@ -206,7 +208,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
   hud.zones.push({ id: pickId, label: `${about}, ${plural(row.ids.length, 'piece')}`, x, y: from, w, h: high });
   let left = x + indent + (fold ? size : 12);
   if (fold) {
-    const id = `tree:fold:${row.id}`;
+    const id = `tree:fold:${row.id ?? ''}`;
     if (seen)
       hud.icon(row.open ? 'folded-out' : 'folded', x + indent + size / 2, middle, hud.hover === id ? C.text : C.muted);
     hud.zones.push({

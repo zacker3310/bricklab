@@ -23,6 +23,7 @@ import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
+import { startByCommand } from './aim-keys.js';
 import { updatePreview } from './build-tool.js';
 import { endDrag } from './drag.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
@@ -224,6 +225,7 @@ export function action(id, { keep = false, add = false } = {}) {
     const how = id.slice(4);
     if (how === 'place') placeAim();
     else if (how === 'next') nextSpot();
+    else if (how === 'keys') startByCommand();
     else if (how === 'cancel') {
       setAim(null);
       if (state.carry) carry(null);

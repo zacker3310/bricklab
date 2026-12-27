@@ -67,6 +67,7 @@ export function defineCommands() {
     ['finish:transparent', 'Finish: Clear', '', 'transparent glass see through'],
     ['finish:metallic', 'Finish: Metal', '', 'metallic chrome shiny'],
     ['star', `${state.starred.includes(state.part) ? 'Unstar' : 'Star'} This Piece`, '', 'favourite favorite'],
+    ['aim:keys', 'Place a Piece with the Keys', 'Enter', 'ghost arrows put build'],
     ['aim:next', 'Next Spot for the Piece in Hand', 'Tab', 'cycle alternative'],
     ['design', 'Parameters and Patterns', '', 'design parametric linked feature history timeline'],
     ['check', 'Check the Build', '', 'validate diagnostics floating weak'],

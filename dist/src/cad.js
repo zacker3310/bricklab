@@ -425,9 +425,9 @@ export function lassoPick(points, loop) {
   return points.filter(inside).map((p) => p.id);
 }
 // The rows of the hierarchy panel, top to bottom: groups, each open one followed by its groups and then its pieces one
-// level deeper, then patterns, then one row for the loose pieces. `ids` are all the pieces a row stands for, in build
+// level deeper, then patterns, then one row for the loose pieces, which opens to them. `ids` are all the pieces a row stands for, in build
 // order; a pattern stands for its sources and its copies, so a source is also in the row of its group or the loose one.
-// `hidden` and `locked` are sets of piece ids, `open` one of group ids. Without `locked`, the pieces' own fields say.
+// `hidden` and `locked` are sets of piece ids, `open` one of group ids, with null in it for the row of the loose ones. Without `locked`, the pieces' own fields say.
 export function tree({ bricks, assemblies, features }, { hidden = new Set(), locked = null, open = new Set() } = {}) {
   const byId = new Map(assemblies.map((a) => [a.id, a])),
     push = (map, key, value) => (map.has(key) ? map.get(key).push(value) : map.set(key, [value]));
@@ -484,7 +484,10 @@ export function tree({ bricks, assemblies, features }, { hidden = new Set(), loc
     if (made) made.list.push(b);
     if (!group && !made) loose.push(b);
   }
-  if (loose.length) row(null, 'loose', 'Loose pieces', 0, loose);
+  if (loose.length) {
+    row(null, 'loose', 'Loose pieces', 0, loose);
+    if (open.has(null)) for (const b of loose) row(b.id, 'piece', fullName(part(b.part)), 1, [b]);
+  }
   const state = (list, has) => {
       const n = list.filter(has).length;
       return !n ? 'none' : n === list.length ? 'all' : 'some';
@@ -497,7 +500,7 @@ export function tree({ bricks, assemblies, features }, { hidden = new Set(), loc
     name,
     depth,
     ids: list.map((b) => b.id),
-    open: kind === 'group' && open.has(id),
+    open: (kind === 'group' || kind === 'loose') && open.has(id),
     locked: state(list, isLocked),
     hidden: state(list, isHidden),
   }));

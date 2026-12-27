@@ -140,7 +140,8 @@ export class HUD {
       (sectionBarShown(s, touch) && (!sectionBar(this) || touch));
     if (fixShown(s)) fixBar(this);
     if (touch && sectionChipShown(s, touch)) sectionChip(this, touch);
-    if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
+    // The desktop says the keys of a ghost that the keyboard moves in its hint, and leaves the build in sight.
+    if (s.aim && !(s.aim.keys && !touch) && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
     if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
       else if (s.replacing) replacePanel(this, touch);

@@ -1,10 +1,11 @@
 // What a screen reader hears of a studio that is drawn on a canvas: each message as it appears, the control that gets the
-// focus with its state, and each step of the instructions. All of it goes through the one live region of the page, which is
+// focus with its state, where the ghost of the keyboard is, and each step of the instructions. All of it goes through the one live region of the page, which is
 // a polite one. What is in it already is not put there again, and nothing is said in the middle of a drag or while
 // somebody types, but only what holds once that is over.
 import { typing } from '../commands.js';
 import { state } from './stage.js';
 import { focusedZone } from './keyboard.js';
+import { waitingIn } from './aim-keys.js';
 
 // How long the focus has to rest on a control before it is named, in milliseconds: a key held down goes past many.
 const REST = 150;
@@ -38,11 +39,13 @@ function named(zone) {
   if (is) return `${zone.label}, ${is}`;
   return zone.value === undefined ? zone.label : `${zone.label} Now ${zone.value}`;
 }
+// The ghost that the keyboard moves is told of as a control is, while no control has the focus.
+const ghost = () => (state.aim?.keys && !state.modal ? { id: 'aim', label: waitingIn(state.aim) } : null);
 // Called with every frame.
 export function announce(t) {
   if (state.drag || state.box || state.lasso || typing()) return;
   const toast = (t < state.toastUntil && state.toast) || null,
-    zone = focusedZone(),
+    zone = focusedZone() ?? ghost(),
     name = named(zone);
   if (toast !== message) {
     // What came of a press on a control says already how that is now, also where its name was still waiting to be said.
@@ -54,7 +57,7 @@ export function announce(t) {
     message = toast;
   }
   if (name !== control) {
-    if (name && !(next?.message && zone.id === at)) next = { ...next, control: name };
+    if (name && !(next?.message && zone.id === at && at !== 'aim')) next = { ...next, control: name };
     else if (!name) {
       unsay(control);
       unsay(joint);

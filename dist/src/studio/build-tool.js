@@ -154,6 +154,8 @@ export function updatePreview() {
   }
   if (state.aim) {
     world.preview(state.modal || state.wheel ? null : spotFor(state.aim, ignoreId()).ghosts, state.aim.ok);
+    world.marks(state.aim.marks ?? null);
+    state.snapWhy = '';
     return;
   }
   if (

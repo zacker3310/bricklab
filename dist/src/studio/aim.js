@@ -11,9 +11,11 @@ import { dropCoach } from './persist.js';
 import { lastAsked, nextUnderPointer, spotReport, spotsFor } from './spots.js';
 import { orBehind } from './inside.js';
 import { used } from './catalog-actions.js';
+import { comeDown, goOn, judge, placedWords } from './aim-keys.js';
 
 // Touch placement. Touch has no hover, so the first tap aims: the ghost shows where the piece would go, with a bubble of
-// adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does.
+// adjustments above it. Tapping the ghost (or Place) puts it down. The ghost follows the camera like the wheel does. A ghost
+// that the keyboard moves is the same one, with `keys` on it: see aim-keys.js.
 export const ignoreId = () => (state.carry?.mode === 'move' ? state.carry.id : null);
 export function setAim(a) {
   // It is seen in the finish that it would be placed in.
@@ -32,16 +34,20 @@ export function setAim(a) {
         // What the solver was asked for this ghost, and the spots round it that the bubble's button goes through.
         asked: a.asked,
         ...(a.asked && spotsFor(a.asked, a)),
+        ...(a.keys && { keys: a.keys }),
       }
     : null;
+  if (a?.keys) judge(state.aim);
   if (a) dropCoach();
   followAim(true);
   updatePreview();
   hud.dirty = true;
+  if (a?.keys && a.keys.part !== a.part) comeDown();
 }
 export function followAim(force = false) {
   const a = state.aim;
   if (!a) return;
+  if (a.keys && a.keys.revision !== model.revision) judge(a);
   const p = world.screenOf(a);
   if (force || !a.screen || Math.abs(p.x - a.screen.x) > 0.5 || Math.abs(p.y - a.screen.y) > 0.5) {
     a.screen = p;
@@ -128,8 +134,9 @@ export function placeAim() {
     navigator.vibrate?.(12);
   } catch {}
   if (c && !(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
-  setAim(null);
-  const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [added().at(-1), 'Placed'];
+  const [id, did] = c?.mode === 'move' ? [c.id, 'Moved'] : [added().at(-1), a.keys ? placedWords(a) : 'Placed'];
+  if (a.keys && (!c || state.carry)) goOn(a);
+  else setAim(null);
   toast(leftOut() ?? orBehind(id, withFallen(did), did), model.revision !== revision && 'undo');
 }
 // Adjusts the aimed ghost from its bubble. Turning also turns the piece in hand, so the next aim keeps the rotation.
@@ -143,5 +150,6 @@ export function adjustAim(how) {
     else state.rotation = a.r;
   } else if (how === 'raise') a.y++;
   else if (how === 'lower') a.y = Math.max(0, a.y - 1);
-  setAim(a);
+  if (a.keys && how === 'rotate') comeDown();
+  else setAim(a);
 }

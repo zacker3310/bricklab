@@ -1,0 +1,116 @@
+// One piece picked with the keyboard alone, from the list of pieces and groups: which one is meant is framed on the build,
+// Enter picks it, Shift+Enter adds it, and A opens its wheel.
+import { test, expect, COLOR } from './support/studio.js';
+import { build, piece } from './support/phone.js';
+
+const THREE = build('Three', [
+  piece('a', 'b22', -6, 0, 0, COLOR.coral),
+  piece('b', 'b22', 0, 0, 0, COLOR.azure),
+  piece('c', 'b22', 6, 0, 0, COLOR.leaf),
+]);
+const GROUPED = {
+  ...THREE,
+  version: 2,
+  bricks: THREE.bricks.map((b) => (b.id === 'c' ? b : { ...b, assembly: 'g' })),
+  assemblies: [{ id: 'g', name: 'Pair' }],
+};
+const keys = async (studio, ...list) => {
+  for (const key of list) await studio.press(key);
+};
+const at = (d, id) => d.project.bricks.find((b) => b.id === id);
+
+test('G and Tab go to the list, and the loose pieces open to one row each', async ({ studio }) => {
+  await studio.open({ project: THREE });
+  await keys(studio, 'g', 'Tab');
+  let d = await studio.diag();
+  expect(d.focus).toBe('tree:pick:loose:');
+  expect(d.tree.total).toBe(1);
+  await keys(studio, 'ArrowRight', 'ArrowDown');
+  d = await studio.diag();
+  expect(d.tree.rows.map((row) => [row.kind, row.id, row.depth, row.count])).toEqual([
+    ['loose', null, 0, 3],
+    ['piece', 'a', 1, 1],
+    ['piece', 'b', 1, 1],
+    ['piece', 'c', 1, 1],
+  ]);
+  expect(d.focus).toBe('tree:pick:piece:a');
+  await expect(studio.page.locator('#a11y')).toHaveText('Brick 2 × 2, Coral, X -6, Y 0, Z 0, 1 piece');
+  await studio.press('ArrowLeft');
+  expect((await studio.diag()).focus).toBe('tree:pick:loose:');
+  await studio.press('ArrowLeft');
+  expect((await studio.diag()).tree.total).toBe(1);
+});
+test('the piece that is meant is framed, and nothing is once the focus has gone', async ({ studio }) => {
+  await studio.open({ project: THREE });
+  await keys(studio, 'g', 'Tab', 'ArrowRight', 'ArrowDown');
+  const framed = async () => (await studio.diag()).tree.framed;
+  expect(await framed()).toMatchObject({ x: -6, x2: -4, z: 0, z2: 2 });
+  await studio.press('ArrowDown');
+  expect(await framed()).toMatchObject({ x: 0, x2: 2 });
+  await studio.press('Enter');
+  expect((await studio.diag()).sel).toEqual(['b']);
+  await studio.press('ArrowDown');
+  expect(await framed()).toMatchObject({ x: 6, x2: 8 });
+  expect((await studio.diag()).sel).toEqual(['b']);
+  await studio.press('w');
+  expect(await framed()).toBeNull();
+});
+test('Enter picks one, Shift+Enter adds another, and after W the arrows move them', async ({ studio }) => {
+  await studio.open({ project: THREE });
+  await keys(studio, 'g', 'Tab', 'ArrowRight', 'ArrowDown', 'Enter', 'ArrowDown', 'ArrowDown', 'Shift+Enter');
+  let d = await studio.diag();
+  expect(d.sel).toEqual(['a', 'c']);
+  expect(d.hint).toMatch(/W, then arrows move/);
+  await keys(studio, 'w', 'ArrowDown');
+  d = await studio.diag();
+  expect(d.focus).toBeNull();
+  expect(d.sel).toEqual(['a', 'c']);
+  expect([at(d, 'a').z, at(d, 'b').z, at(d, 'c').z]).toEqual([1, 0, 1]);
+  // And Tab goes back to the row that had the focus.
+  await studio.press('Tab');
+  expect((await studio.diag()).focus).toBe('tree:pick:piece:c');
+});
+test('A opens the wheel of the piece, and its keys work on that one alone', async ({ studio }) => {
+  await studio.open({ project: GROUPED });
+  await keys(studio, 'g', 'Tab', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'a');
+  let d = await studio.diag();
+  expect(d.wheel).toMatchObject({ id: 'b', ring: false });
+  expect(d.focus).toBeNull();
+  await studio.press('r');
+  await studio.press(']');
+  d = await studio.diag();
+  expect([at(d, 'b').r, at(d, 'b').y, at(d, 'a').r, at(d, 'a').y]).toEqual([1, 1, 0, 0]);
+  await keys(studio, 'Escape', 'Tab');
+  d = await studio.diag();
+  expect(d.wheel).toBeNull();
+  expect(d.focus).toBe('tree:pick:piece:b');
+});
+test('A on a group or on a hidden piece says why, and with one piece selected it needs no list', async ({ studio }) => {
+  await studio.open({ project: GROUPED });
+  await keys(studio, 'g', 'Tab', 'a');
+  let d = await studio.diag();
+  expect(d.wheel).toBeNull();
+  expect(d.toast).toBe('The wheel is for one piece. Open the group to get to it.');
+  await studio.click('tree:eye:loose:');
+  await keys(studio, 'End', 'a');
+  d = await studio.diag();
+  expect(d.wheel).toBeNull();
+  expect(d.toast).toBe('These pieces are hidden. Show them to select them.');
+  await keys(studio, 'Home', 'ArrowRight', 'ArrowDown', 'Enter', 'g', 'a');
+  expect((await studio.diag()).wheel).toMatchObject({ id: 'a' });
+});
+test('a piece out of sight comes into sight when its row is reached', async ({ studio }) => {
+  const project = build('Far', [piece('a', 'b22', -14, 0, -14, COLOR.coral), piece('b', 'b22', 13, 0, 13, COLOR.leaf)]);
+  await studio.open({ project });
+  for (let i = 0; i < 7; i++) await studio.click('plus');
+  await studio.pointerAway();
+  await keys(studio, 'g', 'Tab', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'a');
+  await studio.settled();
+  const { wheel } = await studio.diag(),
+    { width, height } = studio.viewport();
+  expect(wheel.id).toBe('b');
+  expect(wheel.x).toBeGreaterThan(280);
+  expect(wheel.x).toBeLessThan(width);
+  expect(wheel.y).toBeGreaterThan(80);
+  expect(wheel.y).toBeLessThan(height - 100);
+});
