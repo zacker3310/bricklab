@@ -94,7 +94,7 @@ const STYLE = [
   '.many .what{display:block}.many figure{width:50%}.many ul{margin-top:4mm;font-size:9pt}',
   // Paper on its side has the room beside the picture and not under it.
   '@media (orientation:landscape){.many .what{display:grid;grid-template-columns:1fr 2fr}.many figure{width:auto}' +
-    '.many ul{margin:0}.many li{padding-bottom:.8mm}}',
+    '.many ul{margin:0}.many li{padding-bottom:.4mm}}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +
     '-webkit-box-decoration-break:clone;box-decoration-break:clone}',

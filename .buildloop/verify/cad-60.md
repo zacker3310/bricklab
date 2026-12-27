@@ -1,0 +1,37 @@
+# Verification
+
+- `npm test`: 2,337 pass, 0 fail, with 0.12.50 merged. One run at a load of 15 failed "a thousand parameters that all need each
+  other are told in a moment" (2.1 s), and the next one passed. `npm run check`: clean.
+- The new tests against the studio before the change: the browser test failed on all three screens. In Node 8 of 10 fail, three of them
+  only because `partTitle` did not exist yet (the names of parts, the search, the chip of a phone). The rule itself and the names in
+  files pass on both. The search passed on both before it used `partTitle`. The two on fit failed again with only their fixes taken out.
+- Six titles put back to sentence case by hand (a command, a button of a form, a last button, a link button, the search, the trash):
+  each one was caught.
+BROWSER
+
+## Looked at
+
+- Every panel, form and menu at 1440x900, 760x560, 390x844, 844x390, 320x568 and 568x320. Text sizes and overlaps were compared by a
+  script with those before at eight sizes, 1000x600 among them. At 1000x600 the pictures themselves were not opened.
+- Every region that changed in the 23 pictures on a Mac, beside the old one: only the letters of titles differ.
+
+## What did not fit, and what was done
+
+- A long part name on the chip of an upright phone reached over Turn, before this change too: it stands on two lines now.
+- Two-word kinds under Recent and Starred ("Wedge Plate") reached into the next tile, before this change too: a line of their own.
+- "Sunshine Studio" was cut on its card at 568x320: a name that nearly fits is written smaller, 13 px at the least.
+- A dialog title that is just too long for one line is written up to 2 px smaller.
+- Other labels are about half a pixel smaller where they were tight, 1 px for the cut corner wedges at 568x320. The smallest are the
+  tile names there, 8 px, where they were 8.5.
+
+## Stored pictures
+
+23 change on each system. Those of a Mac are redrawn here. Those of Linux are not, and fail until they are: in `visual.spec.js`
+concorde-top, empty-plate, my-builds, piece-wheel, sunshine-studio; in `phone-visual.spec.js` catalog-sheet and menu both ways and home
+upright; in `plate.spec.js` bare-table, plate-64; in `render-growth.spec.js` all eleven. Which eleven was seen on a Mac: on Linux a test
+stops at its first picture that differs.
+
+## Not tested
+
+- Safari and Firefox, and a real phone.
+- The Linux pictures beyond the first in each test.
