@@ -78,3 +78,27 @@ as before, and the picture is the one before.
 - WebGPU in compatibility mode with clear pieces.
 - A screen of 120 Hz.
 - No reviewer has read the diff.
+
+## The review, and what it corrects above
+
+A reviewer who did not write this found nothing in the drawing to mend. What stands above is corrected here:
+
+- **Speed on WebGL 2.** Old and new alternated in one run (1440x900 at twice the pixels, load 3 to 7): 2,000 clear pieces
+  orbit at 47.8 frames a second before and 44.5 now (-7%); X-ray of 4,000 at 46.7 and 41.7 (-11%). With the card waited
+  for, a frame takes about 20 to 27 percent longer in most pairs (21 to 25 ms before, 27 to 33 now). The 26.6 against 27.1
+  above is the slower of two speeds the old studio has. WebGPU: 60 both ways at 2,000, 37.8 and 36.1 at 4,000.
+- **The integrator's decision:** accepted, X-ray of a full build included, though the spec allowed the old order there.
+  About half of all neighbouring clear pieces were drawn the wrong way round; that was seen in every picture. The cost is
+  on the fallback renderer, at the largest builds, and only while pieces are see-through.
+- **Studs are not in the order.** It goes by boxes without the studs. A clear brick on a wider clear plate, seen from low
+  down, has the plate's front studs behind it. Pieces drawn whole have no right order there. Against the real shapes 0.15
+  percent of pairs in a town are wrong, nearly all through a stud; the 0.00 above holds for boxes.
+- **A lost WebGPU device.** The check above proves nothing: Three ignores a device that is destroyed on purpose. The
+  reviewer called the handler with the reason `unknown`: the first loss comes back on WebGPU with the same picture to the
+  byte, the second on WebGL 2 with all clear pieces.
+- **What an edit sends.** Whole textures of the clear mesh: about 340 KB at 4,000 see-through pieces, and 16 KB for each
+  frame of an orbit. The upload test counts buffers only. An edit there took 7.2 ms in X-ray and 9.6 ms with all clear.
+- **Memory.** The clear mesh grows by doubling and does not shrink; 120 section planes in X-ray of 4,000 pieces took the
+  page from 58 to 107 MB. 131 X-ray toggles added nothing.
+
+Not checked by anybody: Safari, Firefox, a phone, a 120 Hz screen, WebGPU compatibility mode.

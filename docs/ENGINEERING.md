@@ -274,6 +274,9 @@ review asked for.
 - The phone's menu has 14 entries and arranges them by their number. Look at every phone size when one is added.
 - A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
   what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
+- See-through pieces are drawn whole, one after the other. Three in a ring, a piece inside another's box, and the front
+  studs of a clear plate under a clear brick have no right order. The largest builds in X-ray turn at about 42 frames a
+  second on WebGL 2 (Apple M4, 1440x900 at twice the pixels); WebGPU keeps 60.
 - In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
   Apple M4 at 1440 x 900 a full build turns at 59 to 60 frames a second in it. On a screen of double density that is 37 on
   WebGPU and 30 on WebGL 2, where the solid build has 60 and 34.
