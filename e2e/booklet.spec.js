@@ -44,6 +44,7 @@ const everything = (page) =>
         fog: [scene.fog.near, scene.fog.far, scene.background.getHex()],
         light: [world.lit.name, world.sun.position],
         hidden: [...world.hiddenSet].sort(),
+        inHand: world.hidden ?? null,
         lowered: [...world.lowered],
         cut: world.cut,
         spread: world.spread,
@@ -98,6 +99,9 @@ for (const renderer of BOTH)
         for (const key of ['x', 'o']) await studio.press(key);
         await run(studio, 'Section plane');
         await studio.click('section:done');
+        await run(studio, 'Lighting');
+        await studio.click('light:next');
+        await studio.press('Escape');
       }
       await studio.click('steps:open');
       await studio.press('ArrowRight');
@@ -106,6 +110,7 @@ for (const renderer of BOTH)
       await silent(studio);
       const before = await everything(page),
         shot = await page.screenshot();
+      expect(before.light[0] === 'Workshop', 'the light that pages are drawn in').toBe(looking === 'as it opens');
       await page.evaluate(() => {
         // Whatever goes to the screen's canvas: on WebGL a drawing or a wiping while no target is bound, on WebGPU its
         // texture, which has to be asked for in every frame that shows anything.
@@ -679,4 +684,117 @@ test('two presses in one turn ask about a long booklet once', async ({ studio, p
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
   }
+});
+
+test('an edit while the booklet waits for the press ends it, and says so', async ({ studio, page }) => {
+  await counted(page);
+  await listenForTools(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  await call(studio, 'edit_brick_build', { remove: ['cap'] });
+  await expect(progress(page)).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await textSeen(studio)).toContain('The build changed. Print again.');
+  expect(await asked(page)).toBe(0);
+});
+
+test('a sub-build is drawn where it is built, on the plate, and not where it goes', async ({ studio, page }) => {
+  await counted(page);
+  const bricks = [
+      ...Array.from({ length: 6 }, (_, i) => piece(`t${i}`, 'b22', 0, i * 3, 0, COLOR.coral)),
+      piece('top', 'b22', 0, 18, 0, COLOR.sunflower),
+    ],
+    steps = [{ ids: bricks.slice(0, 6).map(({ id }) => id) }, { ids: ['top'], sub: 'a' }, { attach: 'a', name: 'Top' }];
+  await studio.open({ project: build('Tower', bricks, { instructions: { steps } }) });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  const pages = await printedPages(page, [{ x: 800, y: 640 }]),
+    [red, , blue] = pages[2].pictures[0].colours[0];
+  expect(red - blue, 'the middle of its picture is yellow').toBeGreaterThan(60);
+});
+
+// The build has it until it is put down somewhere else, so the parts and the steps count it.
+test('a piece that is in hand is on paper where it was taken from, and in hand afterwards', async ({
+  studio,
+  page,
+}) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('tool:select');
+  await clickPiece(studio, 'cap');
+  await studio.until((d) => d.wheel, 'the wheel on it');
+  await studio.press('m');
+  await studio.until((d) => d.carry?.mode === 'move', 'the cap to be picked up');
+  const before = await everything(page);
+  expect(before.inHand).toBe('cap');
+  await run(studio, 'Print instructions');
+  const pages = await printedPages(page, [onPaper(...ON.cap)]);
+  for (const { pictures } of [pages[0], pages.at(-1)]) {
+    const [red, green] = pictures[0].colours[0];
+    expect(green - red).toBeGreaterThan(20);
+  }
+  expect((await everything(page)).inHand).toBe('cap');
+  expect((await studio.diag()).carry).toEqual({ mode: 'move' });
+});
+
+test('the pictures and what they were drawn on are given back', async ({ studio, page }) => {
+  await counted(page);
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const { createObjectURL, revokeObjectURL } = URL,
+      gl = WebGL2RenderingContext.prototype,
+      { texStorage2D, deleteTexture } = gl;
+    window.addresses = new Set();
+    window.sheets = new Set();
+    window.made = 0;
+    URL.createObjectURL = (what) => {
+      const url = createObjectURL.call(URL, what);
+      if (what.type === 'image/jpeg') window.addresses.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      window.addresses.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+    gl.texStorage2D = function (target, levels, format, width, height) {
+      if (width === 1600 && height === 1200) {
+        window.sheets.add(this.getParameter(this.TEXTURE_BINDING_2D));
+        window.made++;
+      }
+      return texStorage2D.call(this, target, levels, format, width, height);
+    };
+    gl.deleteTexture = function (texture) {
+      window.sheets.delete(texture);
+      return deleteTexture.call(this, texture);
+    };
+  });
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  const held = () => page.evaluate(() => [window.addresses.size, window.sheets.size]),
+    ready = () => expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  // The cover and three steps, for as long as they may be read.
+  await studio.click('steps:print');
+  await ready();
+  expect(await page.evaluate(() => window.made), 'targets for the pages').toBeGreaterThan(0);
+  expect(await held()).toEqual([4, 0]);
+  await cancel(page);
+  await expect.poll(held).toEqual([0, 0]);
+  // Those that went to print are let go of as the next ones are made.
+  await studio.click('steps:print');
+  await pressPrint(page);
+  expect(await held()).toEqual([4, 0]);
+  await studio.click('steps:print');
+  await ready();
+  expect(await held()).toEqual([4, 0]);
+  // Cancelled in the middle.
+  await cancel(page);
+  await gate(page);
+  await studio.click('steps:print');
+  await letThrough(page, 1);
+  await arrives(page, 2);
+  await cancel(page);
+  await letThrough(page, 1000);
+  await expect.poll(held).toEqual([0, 0]);
 });
