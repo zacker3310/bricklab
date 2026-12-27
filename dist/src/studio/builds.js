@@ -23,7 +23,7 @@ import { buildName, displayName, fileName, reasonText } from '../shelf.js';
 import { pageOf } from '../hud/builds.js';
 import { model, session, state, hud, world } from './stage.js';
 import { keeper, talks } from './persist.js';
-import { toast } from './feedback.js';
+import { toast, toastOpened } from './feedback.js';
 import { carry, select } from './selection.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel } from './wheel-actions.js';
@@ -256,7 +256,7 @@ export function showOpened({ name, pieces, already }) {
   // A copy has the ids of the build it was made of, so what is hidden there would be missing here.
   state.visOff = new Set();
   applyHidden();
-  toast(`Opened ${displayName(name)}. ${plural(pieces)}.`);
+  toastOpened(`Opened ${displayName(name)}. ${plural(pieces)}.`);
 }
 async function openBuild(id) {
   const { project, name } = about(id);

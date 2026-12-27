@@ -2,7 +2,7 @@
 // file from this device.
 import { fileName } from '../shelf.js';
 import { model, state, hud, world } from './stage.js';
-import { toast } from './feedback.js';
+import { toast, toastOpened } from './feedback.js';
 import { closeWheel } from './wheel-actions.js';
 import { plural } from './transform.js';
 import { pictureNotes, pictureOf } from '../view.js';
@@ -76,7 +76,7 @@ export function bindFileInput() {
       else {
         if (file.size > LARGEST.project) throw Error('Project file exceeds 8 MB');
         const data = JSON.parse(await file.text());
-        if (await openNew(data)) toast(`Project opened: ${plural(model.bricks.length)}`);
+        if (await openNew(data)) toastOpened(`Project opened: ${plural(model.bricks.length)}`);
       }
     } catch (err) {
       tell('Could not open project: ' + err.message);

@@ -45,6 +45,8 @@ export const HINGE = {
   loose: 'Not all of the turned hinge would be held. Set the hinge to 0 first.',
   hangs: 'Part of the turning side would have nothing to hold it.',
   gravity: 'Close the hinge, or rest the build on the ground, to turn gravity on.',
+  // Said, and no refusal: a build that is opened is let settle.
+  closed: 'The hinge was closed, because nothing held its turning side.',
   build: 'Set the hinge to 0 to build on this piece.',
 };
 // Thrown where an edit made in a function of the caller's own cannot be, so that all of it is taken back.

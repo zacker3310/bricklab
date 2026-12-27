@@ -16,6 +16,7 @@ import { ARM, POST, angleOf, armTop, block, expectPosed, gate } from './support/
 import { arrowDrag, clickGround, clickPiece, hold, release } from './support/move.js';
 import { call, listenForTools } from './support/tools.js';
 import { picture } from './support/visual.js';
+import { chooseFile } from './support/files.js';
 import { meets } from '../dist/src/pose.js';
 
 const said = (studio, words) => expect.poll(async () => (await textSeen(studio)).join(' ')).toContain(words);
@@ -331,4 +332,23 @@ test('taking away what holds an open hinge is refused in words, and the build to
   await studio.press('Delete');
   await said(studio, 'Not all of the turned hinge would be held. Set the hinge to 0 first.');
   expect((await studio.diag()).project).toEqual(project);
+});
+
+test('a build whose open hinge nothing holds is opened with the hinge closed, and the studio says so', async ({
+  studio,
+}) => {
+  const words = 'The hinge was closed, because nothing held its turning side.',
+    // The leg is under the arm while the hinge is closed, and under nothing once it is open.
+    loose = gate({ angle: 900 });
+  loose.bricks[0] = block('leg', 1, 0, 0);
+  await studio.open({ project: loose, settings: { gravity: true } });
+  await said(studio, words);
+  expect(angleOf(await studio.diag())).toBe(0);
+  await studio.press('Control+z');
+  await chooseFile(studio, {
+    name: 'gate.bricklab',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(loose)),
+  });
+  await said(studio, `Project opened: 3 pieces. ${words}`);
 });
