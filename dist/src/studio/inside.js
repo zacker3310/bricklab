@@ -54,7 +54,10 @@ const there = (id) =>
 export function insideAction(id, { keep = false } = {}) {
   const act = verbs[id];
   if (!act) return false;
-  if (!state.drag && !state.box && !state.lasso && there(id)) act(keep);
+  if (state.drag || state.box || state.lasso) return true;
+  if (there(id)) act(keep);
+  // The only one of these that is a command while there is no plane.
+  else if (id === 'uncut') toast('The section is off already');
   return true;
 }
 // The plane across an axis, through the middle of what is selected, or of all there is.

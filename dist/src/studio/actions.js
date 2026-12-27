@@ -126,7 +126,12 @@ export function action(id, { keep = false, add = false } = {}) {
       toast(`${f.name} dissolved. Its pieces stay.`, 'undo');
     }
   } else if (id === 'xf:showall') transformAction('showall');
-  else if (id.startsWith('xf:')) {
+  else if (id === 'xf:paste' && !chooses(state) && !state.carry) {
+    // The tool that shows what came is picked once something came. Where nothing did, the one in hand stays.
+    const { revision } = model;
+    transformAction('paste');
+    if (model.revision !== revision) action('tool:transform');
+  } else if (id.startsWith('xf:')) {
     if (!chooses(state)) action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));

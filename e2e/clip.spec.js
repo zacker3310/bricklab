@@ -71,6 +71,23 @@ test('with Build in hand the keys do what the palette says beside them', async (
   expect(await textSeen(studio)).toContain('Select some pieces with the Move Tool first');
 });
 
+test('Paste with Build in hand shows what came, and with nothing copied it says so and leaves the tool', async ({
+  studio,
+}) => {
+  await studio.open({ project: TWO });
+  await studio.press('ControlOrMeta+v');
+  let d = await studio.diag();
+  expect([d.pieces, d.tool]).toEqual([2, 'build']);
+  expect(await textSeen(studio)).toContain('Copy or cut some pieces first');
+  await studio.press('ControlOrMeta+a');
+  await studio.press('ControlOrMeta+c');
+  await studio.press('b');
+  await studio.press('ControlOrMeta+v');
+  d = await studio.until((now) => now.pieces === 4, 'the copies');
+  expect([d.sel.length, d.tool]).toEqual([2, 'transform']);
+  expect(await textSeen(studio)).toContain('2 pieces pasted');
+});
+
 test('Ctrl+Y is Redo', async ({ studio }) => {
   await studio.open();
   await studio.clickWorld(2, 0, 1);

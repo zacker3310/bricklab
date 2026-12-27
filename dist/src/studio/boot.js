@@ -156,16 +156,17 @@ const downloadBuild = () =>
 function coverUp(message, ways = null) {
   if (splash !== cover) {
     if (splash.isConnected) splash.remove();
-    // It is not for the first frame to take away, and no key reaches the build behind it. A dialog would lie over it.
+    // It is not for the first frame to take away, and no key reaches the build behind it.
     splashGone = true;
     window.addEventListener('keydown', (e) => e.stopImmediatePropagation(), true);
-    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   }
   splash = cover;
   splash.classList.add('error');
   splash.querySelector('p').textContent = message;
   if (!splash.isConnected) document.body.prepend(splash);
   if (!ways) return;
+  // A dialog would lie over the buttons. Before there are any it is left alone, as what it is about may end with a word.
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   const again = splash.querySelector('button');
   again.hidden = false;
   // With a build that is nowhere yet the first press only says what the second one costs.
