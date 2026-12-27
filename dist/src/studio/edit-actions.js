@@ -24,6 +24,7 @@ import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
 import { edit, lockPieces, need, plural, withFallen } from './transform.js';
 import { trial } from './commit.js';
+import { wholeSel } from './whole.js';
 import { forgetSymmetry } from './symmetry.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
@@ -177,7 +178,8 @@ function toggleLock() {
   if (state.drag) return;
   const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
   if (state.carry) carry(null);
-  if (list.length) lockPieces(list, !allLocked(list));
+  // The control says what it does by the pieces in sight, and does it to the whole of a group.
+  if (list.length) lockPieces(state.wheel ? list : wholeSel(), !allLocked(list));
   else toast('Select some pieces with the Move Tool first');
 }
 function unlockAll() {
@@ -299,15 +301,25 @@ function pick(key, add) {
     setSel(row.ids, { exact: true, picked: named });
     return;
   }
+  addExactly(row.ids, named);
+}
+// Adds just these pieces to the selection, or takes them out of it where all of them are in it.
+function addExactly(ids, named = []) {
   const on = new Set(state.sel),
+    unseen = outOfSight(state),
     before = state.exact ? state.picked : units().groups;
-  if (row.ids.every((id) => on.has(id) || unseen.has(id))) {
-    const gone = new Set(row.ids);
+  if (ids.every((id) => on.has(id) || unseen.has(id))) {
+    const gone = new Set(ids);
     setSel(
       state.sel.filter((id) => !gone.has(id)),
-      { exact: true, picked: before.filter((id) => id !== row.id) },
+      { exact: true, picked: before.filter((id) => !named.includes(id)) },
     );
-  } else setSel([...state.sel, ...row.ids], { exact: true, picked: [...before, ...named] });
+  } else setSel([...state.sel, ...ids], { exact: true, picked: [...before, ...named] });
+}
+// One piece of a group, picked on the build.
+export function pickOne(id, add) {
+  if (add) addExactly([id]);
+  else setSel([id], { exact: true });
 }
 function fold(id) {
   const open = new Set(state.tree.open);

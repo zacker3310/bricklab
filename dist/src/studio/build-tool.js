@@ -16,7 +16,7 @@ import { lastPointerType } from './pointer.js';
 import { orBehind } from './inside.js';
 import { closeViewPanel, lookOnly, picking } from './view-actions.js';
 import { pickStep } from './step-edit.js';
-import { pressArmed } from './edit-actions.js';
+import { pickOne, pressArmed } from './edit-actions.js';
 import { chosen } from './spots.js';
 import { used } from './catalog-actions.js';
 
@@ -29,7 +29,8 @@ export const change = (b, patch, lift = null) =>
   commit({ update: [{ id: b.id, patch }] }, describe(b, patch), { lift, plain: () => model.update(b.id, patch) });
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
 function dropCarried() {
-  const c = state.carry;
+  const c = state.carry,
+    { revision } = model;
   session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
   if (!session.candidate) return;
   const from = c.mode === 'move' && brickOf(c.id),
@@ -45,7 +46,8 @@ function dropCarried() {
       (c.mode === 'move'
         ? orBehind(c.id, withFallen('Moved'), 'Moved')
         : orBehind(placed(), withFallen('Copy placed'), 'Copied')),
-    'undo',
+    // Put back where it was, it is no edit that could be undone.
+    model.revision !== revision && 'undo',
   );
   updatePreview();
 }
@@ -163,6 +165,12 @@ export function clickWorld(x, y, touch = false, mods = {}) {
     const id = world.hit(x, y)?.id;
     if (!id) {
       if (!mods.add && !touch) setSel([]);
+      return;
+    }
+    // Alt picks one piece out of its group, as its row in the hierarchy panel does.
+    if (session.noSnap && !touch) {
+      pickOne(id, mods.add);
+      closeViewPanel();
       return;
     }
     const group = model.members(id);
