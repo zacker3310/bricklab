@@ -30,10 +30,19 @@ const ofLast = () => (state.sym && last.revision === model.revision ? last : nul
 
 // What a person is told of the model's answer to an edit.
 export const told = (why, ops) => refused(why, model, ops);
+// Whether the last edit that was made here changed anything. Pieces may be moved to where they are.
+let altered = false;
+export const changed = () => altered;
 // Makes an edit, as Model.batch takes it, and answers why not, or nothing. `plain` makes the same edit without symmetry
 // where a shorter way than a batch does it. `lift` is the id of a piece that its wheel raises or lowers: each press is a step
 // of its own to undo, and all of them one run. `make` takes the edit, and that of both sides, in place of Model.batch.
-export function commit(ops, label, { coalesce = null, lift = null, make = null, plain = null } = {}) {
+export function commit(...edit) {
+  const { revision } = model,
+    err = onSides(...edit);
+  altered = model.revision !== revision;
+  return err;
+}
+function onSides(ops, label, { coalesce = null, lift = null, make = null, plain = null } = {}) {
   const { sym } = state,
     batch = make ?? ((...edit) => model.batch(...edit));
   if (!sym) return told(plain ? plain() : batch(ops, label, coalesce), ops);

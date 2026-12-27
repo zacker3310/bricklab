@@ -21,6 +21,7 @@ export function editProblem(model, { add, update, remove }) {
   if (wrong) return wrong;
   if (!left(update)) {
     if (!Array.isArray(update) || !update.every(plain)) return 'Supply update as a list of {id, patch}';
+    const named = new Set();
     for (const entry of update) {
       const other = Object.keys(entry).find((key) => key !== 'id' && key !== 'patch');
       if (other) return `Supply id and patch in update, not ${other}`;
@@ -28,6 +29,8 @@ export function editProblem(model, { add, update, remove }) {
       const none = gone(model, entry.id);
       if (none) return none;
       if (!plain(entry.patch)) return 'Supply patch in update as the fields to change';
+      if (named.has(entry.id)) return `The piece ${entry.id} is in update twice. Supply one patch with all of it.`;
+      named.add(entry.id);
     }
   }
   if (left(remove)) return null;

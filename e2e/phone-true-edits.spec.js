@@ -106,6 +106,25 @@ test('a typed parameter is applied by a tap elsewhere, and its field turns with 
   expect([d.project.parameters[0].expr, d.modal, d.history.undo]).toEqual(['7', 'design', 1]);
 });
 
+test('a second tap elsewhere lets go of a value that is refused, and the words name no key', async ({ studio }) => {
+  await studio.open({ project: build('Numbers', [a], { parameters: [{ name: 'gap', expr: '2' }] }) });
+  await studio.tap('menu:toggle');
+  await studio.tap('menu:design');
+  await studio.tap('param:edit:0');
+  await box(studio).fill('');
+  await studio.tap('param:add');
+  await expect(box(studio)).toHaveCount(1);
+  const words = await box(studio).evaluate((input) => input.validationMessage);
+  expect(words).toContain('Press elsewhere again to let go of it.');
+  expect(words).not.toContain('Esc');
+  await studio.page.waitForTimeout(600);
+  await studio.tap('param:add');
+  await expect(box(studio)).toHaveCount(0);
+  await expect(studio.page.locator('dialog.bl-dialog')).toHaveCount(0);
+  const d = await studio.diag();
+  expect([d.project.parameters[0].expr, d.modal, d.history.undo]).toEqual(['2', 'design', 0]);
+});
+
 test('the plane is typed on its chip with a finger', async ({ studio }) => {
   await studio.open({ project: WING });
   await studio.press('y');

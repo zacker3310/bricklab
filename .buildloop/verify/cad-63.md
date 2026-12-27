@@ -24,9 +24,29 @@ The panel of groups, the chip and its field, a refused value, the form, the mess
 
 ## The review, and what came of it
 
-A reviewer who did not write this found four things. Three were so, have a test that failed first, and are mended: a press that closed
-a field spoiled the next click made by the keyboard, a click on a handle picked nothing when the mouse trembled, and a redone delete lost
-its selection. The fourth, words about hidden pieces when nothing moved, was not so: an unchanged value returns before them.
+A reviewer who did not write this found four things, and all were so. Three had a test that failed first and were mended at once: a press
+that closed a field spoiled the next click made by the keyboard, a click on a handle picked nothing when the mouse trembled, and a
+redone delete lost its selection. The fourth, words about hidden pieces when nothing moved, was called "not so" here after a look at the
+typed position only. It was so for Mirror in Place, and is mended with the findings below.
+
+## The second review, of the joined code
+
+Eight findings, all so. Each has a test in `true-edits`, `phone-true-edits` or `webmcp-truth` that failed first, but for one: that only
+pieces out of sight go along. By hand that state cannot be reached any more, now that the selection keeps to whole groups. It was
+checked with that second fix switched off, by the reviewer's script: only the selected piece was deleted.
+
+1. A piece in plain sight that was not selected was deleted with its group. The selection was not brought back in step with its group.
+2. A refused value could not be let go of on a phone.
+3. A typed expression went to another parameter after a reorder. The forms for patterns, steps and views go by id already.
+4. A click without a pointer stayed blocked after a press had closed a field.
+5. Mirror in Place that changed nothing said that a hidden piece went along.
+6. A step back in the history bar did not bring the selection back.
+7. Linked Mirror Image and Copies Around a Point left the hidden pieces of a group out.
+8. Two updates of one piece in one edit: the first was lost.
+
+After these: `npm test` 2,353 of 2,353 and `npm run check` clean. The whole browser suite ran on a Mac on the joined code, 2,037 tests at
+loads of 14 to 29: 2,034 passed, 1 is skipped as ever, 2 ran out of their minute (`true-cut.spec.js`, X-ray and the cut, on both
+renderers). Alone, at a load of 15, both pass, in 51 seconds together, and on the code before these fixes as well.
 
 ## Old tests changed
 

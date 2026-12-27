@@ -12,6 +12,7 @@ import {
   textShown,
 } from './support/panels.js';
 import { expect, COLOR } from './support/studio.js';
+import { call, listenForTools } from './support/tools.js';
 import { build, clickGround, clickPiece, handle, hold, piece, release, spots, arrowDrag } from './support/move.js';
 
 const a = piece('a', 'b22', -8, 0, -2, COLOR.coral),
@@ -173,7 +174,7 @@ test('a value that cannot be read keeps the field open on Tab and on a press els
   ];
   for (const go of leave) {
     await go();
-    expect(await inlineError(studio.page)).toBe('Enter a number, like 4, +2, 24mm or 3 plates');
+    expect(await inlineError(studio.page)).toContain('Enter a number, like 4, +2, 24mm or 3 plates');
     await expect(inline(studio.page)).toHaveValue('far');
     await expect(inline(studio.page)).toBeFocused();
     const d = await studio.diag();
@@ -182,6 +183,83 @@ test('a value that cannot be read keeps the field open on Tab and on a press els
   await studio.page.keyboard.press('Escape');
   await expect(inline(studio.page)).toHaveCount(0);
   expect((await studio.diag()).history.undo).toBe(0);
+});
+
+test('a second press elsewhere lets go of a refused value, unless it was changed since', async ({ studio }) => {
+  await open(studio);
+  await clickPiece(studio, c);
+  const p = await studio.worldPoint(-8, 0, 8),
+    away = async () => {
+      await studio.mouseClick(p.x, p.y);
+      // Two presses in one breath are one, as nobody has read a word between them.
+      await studio.page.waitForTimeout(600);
+    };
+  await typeIn(studio, 'field:x', 'far');
+  await studio.page.mouse.dblclick(p.x, p.y);
+  await studio.page.waitForTimeout(600);
+  expect(await inlineError(studio.page)).toMatch(/^Enter a number.*Press elsewhere again to let go of it\.$/);
+  await inline(studio.page).fill('farther');
+  await away();
+  await expect(inline(studio.page)).toHaveValue('farther');
+  await away();
+  await expect(inline(studio.page)).toHaveCount(0);
+  const d = await studio.diag();
+  expect([d.sel, d.history.undo, spots(d.project.bricks).c]).toEqual([['c'], 0, [0, 0, 4, 0]]);
+  await away();
+  expect((await studio.diag()).sel).toEqual([]);
+});
+
+test('a field whose pieces are gone closes at the first press, and says so', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await open(studio);
+  await clickPiece(studio, c);
+  await typeIn(studio, 'field:x', '6');
+  await call(studio, 'edit_brick_build', { remove: ['c'] });
+  const p = await studio.worldPoint(-8, 0, 8);
+  await studio.mouseClick(p.x, p.y);
+  await expect(inline(studio.page)).toHaveCount(0);
+  await said(studio, 'Some of these pieces are gone');
+  expect((await studio.diag()).history.undo).toBe(1);
+});
+
+test('a typed expression goes to its own parameter, wherever that stands by now', async ({ studio }) => {
+  await listenForTools(studio.page);
+  const [gap, high] = [
+    { name: 'gap', expr: '2' },
+    { name: 'high', expr: '5' },
+  ];
+  await open(studio, { ...THREE, version: 2, parameters: [gap, high] });
+  await command(studio, 'Parameters and Patterns');
+  await typeIn(studio, 'param:edit:0', '9');
+  await call(studio, 'set_brick_parameters', { parameters: [high, gap] });
+  await studio.frames(4);
+  // The field goes with it.
+  expect((await inline(studio.page).boundingBox()).y).toBe((await studio.zone('param:edit:1')).y);
+  await studio.page.keyboard.press('Enter');
+  expect((await studio.diag()).project.parameters).toEqual([high, { ...gap, expr: '9' }]);
+  await typeIn(studio, 'param:edit:1', '7');
+  await call(studio, 'set_brick_parameters', { parameters: [high] });
+  await studio.page.keyboard.press('Enter');
+  await expect(inline(studio.page)).toHaveCount(0);
+  await said(studio, 'That parameter is gone');
+  expect((await studio.diag()).project.parameters).toEqual([high]);
+});
+
+test('a click that no pointer made is let through after a press elsewhere', async ({ studio, page }) => {
+  await open(studio);
+  await clickPiece(studio, c);
+  await typeIn(studio, 'field:x', '6');
+  const p = await studio.worldPoint(-8, 0, 8);
+  await studio.mouseClick(p.x, p.y);
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.id = 'by-assistive-technology';
+    button.onclick = () => (button.textContent = 'clicked');
+    document.body.append(button);
+  });
+  // As a screen reader does it: a click, and no press before it.
+  await page.locator('#by-assistive-technology').dispatchEvent('click');
+  await expect(page.locator('#by-assistive-technology')).toHaveText('clicked');
 });
 
 test('Tab goes from one parameter to the next in Design', async ({ studio }) => {
@@ -318,6 +396,122 @@ test('with symmetry on and pieces that fall the message still counts the hidden 
     1,
   );
 });
+
+const undo = (studio) => studio.press('ControlOrMeta+z');
+const eye = async (studio, ...rows) => {
+  await studio.press('g');
+  for (const row of rows) await studio.click(`tree:eye:${row}`);
+  await studio.press('g');
+};
+
+test('only pieces that are out of sight go along unseen, whatever else is hidden', async ({ studio }) => {
+  await open(studio, WING);
+  await eye(studio, 'loose:');
+  // One piece picked for itself in a group that is all in sight goes alone.
+  await clickPiece(studio, a, { modifiers: ['Alt'] });
+  await studio.press('Delete');
+  expect((await studio.bricks()).map((o) => o.id)).toEqual(['b', 'c']);
+  await said(studio, '1 piece deleted');
+  await undo(studio);
+  expect((await studio.diag()).sel).toEqual(['a']);
+});
+
+test('a group that Undo brings back is selected whole', async ({ studio }) => {
+  await open(studio, WING);
+  await eye(studio, 'loose:');
+  await clickPiece(studio, a);
+  await studio.press('ControlOrMeta+Shift+g');
+  await studio.press('Escape');
+  await clickPiece(studio, a);
+  expect((await studio.diag()).sel).toEqual(['a']);
+  await undo(studio);
+  expect((await studio.diag()).sel).toEqual(['a', 'b']);
+  await studio.press('Delete');
+  await said(studio, '2 pieces deleted');
+});
+
+test('pieces of the group that come into sight join the selection, but not one picked for itself', async ({
+  studio,
+}) => {
+  await halfHidden(studio);
+  await command(studio, 'Show All Pieces');
+  expect((await studio.diag()).sel).toEqual(['a', 'b']);
+  await studio.press(']');
+  expect((await studio.diag()).undoLabel).toBe('Move 2 pieces');
+  await eye(studio, 'piece:b', 'loose:');
+  expect((await studio.diag()).sel).toEqual(['a']);
+  // By its own eye, with others still hidden.
+  await eye(studio, 'piece:b');
+  expect((await studio.diag()).sel).toEqual(['a', 'b']);
+  await eye(studio, 'piece:b');
+  await studio.press('Escape');
+  await clickPiece(studio, (await studio.bricks())[0], { modifiers: ['Alt'] });
+  await command(studio, 'Show All Pieces');
+  expect((await studio.diag()).sel).toEqual(['a']);
+});
+
+test('a group picked by its row is selected whole again too, and a piece taken out of it stays out', async ({
+  studio,
+}) => {
+  await open(studio, WING);
+  await eye(studio, 'piece:b').catch(async () => {
+    await studio.click('tree:fold:wing');
+    await studio.click('tree:eye:piece:b');
+    await studio.press('g');
+  });
+  await studio.press('g');
+  await studio.click('tree:pick:group:wing');
+  expect((await studio.diag()).sel).toEqual(['a']);
+  await studio.click('tree:eye:piece:b');
+  expect((await studio.diag()).sel).toEqual(['a', 'b']);
+  await studio.click('tree:pick:piece:b', { modifiers: ['Shift'] });
+  expect((await studio.diag()).sel).toEqual(['a']);
+  await studio.click('tree:eye:loose:');
+  await studio.click('tree:eye:loose:');
+  expect((await studio.diag()).sel).toEqual(['a']);
+});
+
+test('pieces that the section plane gives back join the selection of their group', async ({ studio }) => {
+  await open(studio);
+  await studio.press('ControlOrMeta+a');
+  await studio.press('ControlOrMeta+g');
+  await studio.press('Escape');
+  await command(studio, 'Section Plane');
+  const cut = await studio.until((d) => d.view.cut > 0 && d.view.cut < 3, 'the plane to cut some of them away');
+  await command(studio, 'Select All');
+  expect((await studio.diag()).sel).toHaveLength(3 - cut.view.cut);
+  await command(studio, 'Show All Pieces');
+  expect((await studio.diag()).sel).toHaveLength(3);
+});
+
+test('a selected piece that an assistant puts into a group takes the group into the selection', async ({ studio }) => {
+  await listenForTools(studio.page);
+  await open(studio, WING);
+  await clickPiece(studio, c);
+  await call(studio, 'edit_brick_build', { regroup: [{ pieces: ['c'], to: 'wing' }] });
+  expect([...(await studio.diag()).sel].sort()).toEqual(['a', 'b', 'c']);
+  await studio.press(']');
+  expect((await studio.diag()).undoLabel).toBe('Move 3 pieces');
+});
+
+test('no hidden piece is said to have gone along when nothing moved', async ({ studio }) => {
+  await halfHidden(studio);
+  await command(studio, 'Mirror Selection in Z');
+  const d = await studio.diag();
+  expect(d.history.undo).toBe(0);
+  expect(await textSeen(studio)).not.toContain('1 hidden piece went along');
+});
+
+for (const name of ['Linked Mirror Image', 'Linked Copies Around a Point', 'Array Selection'])
+  test(`linked copies of a group take its hidden pieces along, and say so: ${name}`, async ({ studio }) => {
+    await halfHidden(studio);
+    await command(studio, name);
+    if (name === 'Array Selection') await form(studio.page).locator('input[name=link]').check();
+    await applyForm(studio.page);
+    await expect(form(studio.page)).toHaveCount(0);
+    expect((await studio.diag()).project.features[0].sources).toEqual(['a', 'b']);
+    await said(studio, 'Linked. 1 hidden piece went along');
+  });
 
 test('a group that the section plane cuts moves whole too', async ({ studio }) => {
   await open(studio);
@@ -535,6 +729,24 @@ test('Undo and Redo keep the selection, bring back what a delete took, and go ba
 });
 
 // ---- 10. A press that began before a dialog opened ----
+
+test('a step back in the history bar brings the selection back as Undo does', async ({ studio }) => {
+  await open(studio);
+  await clickPiece(studio, c);
+  await studio.press('Delete');
+  await studio.press('k');
+  await studio.click('history:back');
+  expect((await studio.diag()).sel).toEqual(['c']);
+  await studio.click('history:forward');
+  expect((await studio.diag()).sel).toEqual([]);
+  await studio.click('history:back');
+  expect((await studio.diag()).sel).toEqual(['c']);
+  // Over two steps at once.
+  await studio.press(']');
+  await studio.press('Delete');
+  await studio.click('history:go:0');
+  expect((await studio.diag()).sel).toEqual(['c']);
+});
 
 test('a press that began before the palette or a dialog opened places nothing when it ends', async ({ studio }) => {
   await studio.open({ project: THREE });

@@ -10,7 +10,7 @@ import { framed } from '../space.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, select, selBricks, showSelection } from './selection.js';
+import { carry, keepWhole, select, selBricks, showSelection } from './selection.js';
 import { updatePreview } from './build-tool.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeHistory } from './history-bar.js';
@@ -119,7 +119,10 @@ function lookBehind() {
   state.view.cut = state.behind.size;
   const seen = (id) => !state.behind.has(id),
     gone = [...state.behind].filter((id) => !before.has(id));
-  if (!gone.length) return { gone, along: 0 };
+  if (!gone.length) {
+    if (keepWhole()) showSelection();
+    return { gone, along: 0 };
+  }
   const lost = withGroups(
       model.bricks,
       model.assemblies,
@@ -127,6 +130,7 @@ function lookBehind() {
     ),
     along = state.sel.filter((id) => lost.has(id) && seen(id)).length;
   state.sel = state.sel.filter((id) => !lost.has(id) && seen(id));
+  keepWhole();
   if (state.sticky?.id === 'regroup' && !state.sel.length) stopSticky();
   state.measure = state.measure.filter(seen);
   if (state.wheel && !seen(state.wheel.id)) closeWheel();

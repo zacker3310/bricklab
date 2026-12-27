@@ -382,14 +382,15 @@ function regroup(to) {
     name = model.assemblies.find((a) => a.id === to)?.name,
     label = name === undefined ? `Move ${plural(n)} out of groups` : `Move ${plural(n)} to ${name}`,
     { revision } = model,
+    { sel } = state,
     err = arrange(model, { regroup: [{ pieces, groups, to }] }, label);
   if (err) {
     toast(err);
     return;
   }
   // The selection stays what was moved, and not the whole group it is in now.
-  state.exact = true;
-  state.picked = groups;
+  Object.assign(state, { sel: sel.filter(brickOf), exact: true, picked: groups });
+  showSelection();
   stopSticky();
   if (model.revision === revision) toast('They are there already');
   else {

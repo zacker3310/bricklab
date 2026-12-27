@@ -117,7 +117,7 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 - **Gizmo:** drag an arrow to move along X, Y or Z, the square to slide across the plate, or the ring to turn in quarter turns. Pieces follow on the stud grid, the outline turns red and the hint says why if the spot would be refused, and nothing changes until you let go.
 - **Numbers:** click a value in the panel and type. `7` or `-2` is an absolute position, `+3` or `~-1` is relative, and units convert: `24mm`, `2 studs`, `5 plates`. Values that land between grid positions are refused.
-- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere; Esc drops it.
+- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere. Esc drops it, and so does a second press elsewhere on a value that was refused.
 - **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide.
 
 - **Several with Select:** Shift-click adds a piece or takes it out, and Shift-drag draws a box. On touch, use Move.
