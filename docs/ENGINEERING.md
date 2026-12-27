@@ -25,6 +25,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Part shapes for drawing | `dist/src/mould.js`                                                                                          | Makes the geometry of a part from its row: the first 54 to the byte as they always were, and those of slice 3. The scene and the glTF export take it from here                                                                                                                                                                                          |
 | Catalog                 | `dist/src/catalog.js`, `hud/catalog.js`, `studio/catalog-actions.js`                                         | `catalog.js` says where the tabs, pieces and colours go, searches the parts and keeps the starred and recent ones on this device (`bricklab.catalog.v1`, never part of a project). `hud/catalog.js` draws it for both layouts, `catalog-actions.js` holds search and the shelf. `state.leaf` is the open page; null means the page of the piece in hand |
 | Editable steps          | `dist/src/instructions.js`, `dist/src/step-plan.js`                                                          | Reads the steps a build has stored, lays them over the build as it is, and moves, splits and joins them. The document stores them (`instructions`); Steps, print and the LDraw export read them. `hud/steps.js` draws the editor and `studio/step-edit.js` does its edits                                                                               |
+| Booklet                 | `dist/src/booklet.js`, `studio/print.js`                                                                     | `booklet.js` says what the pages hold and where each is seen from, and runs in Node. `studio/print.js` draws the pages one per turn, shows how far it is, and prints from a press                                                                                                                                                                       |
 | Interface               | `dist/src/hud.js`, `dist/src/hud/*.js`, `studio-ui.js`, `wheel.js`, `commands.js`                            | Layout, 3D-drawn UI, wheel, HTML inputs and palette                                                                                                                                                                                                                                                                                                     |
 | View                    | `dist/src/view.js`, `hud/view.js`, `studio/view-actions.js`                                                  | The lights and the kept choice, the View panel, and what its buttons, X-ray and the turntable do                                                                                                                                                                                                                                                        |
 | Editing tools           | `dist/src/outline.js`, `alternatives.js`, `hud/edit.js`, `studio/edit-actions.js`, `lasso.js`, `spots.js`    | The panel of groups and pieces, the lasso, the turning point, and the spots Tab goes round                                                                                                                                                                                                                                                              |
@@ -112,7 +113,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Assemblies                                | Nested, saved, select and move as one, group/ungroup                                                                               | B       | Hierarchy panel, reusable linked components, exploded views          | Hierarchy panel                |
 | Diagnostics                               | Floating (fact); loose, weak, overhang (estimates); separate structures; jump to pieces                                            | B       | Fix previews, reinforcement, seam analysis                           | Fix previews                   |
 | Parts list                                | Totals, by part and colour, CSV                                                                                                    | A       | Inventory, mass and price data: no source held, none invented        | Inventory CSV                  |
-| Instructions                              | Support-ordered steps, playback, printable pages, sub-builds, notes, a view kept for a step                                        | B       | Callouts, a cover, parts pages                                       | Step editor                    |
+| Instructions                              | Support-ordered steps, playback, a printed booklet with a cover and a parts list, sub-builds, notes, a view kept for a step        | B       | Pictures of the parts in the booklet                                 | Step editor                    |
 | Parametric modelling                      | Parameters with expressions, loop detection, linked linear, circular and mirror patterns, feature list, deterministic regeneration | B       | Conditional parts, configurations, editing feature order             | Configurations                 |
 | Mechanisms and joints                     | None                                                                                                                               |         | Catalog has no moving parts                                          | Phase 3                        |
 | Physics                                   | Support and falling only                                                                                                           | C       | Mass, torque, tipping                                                | After mechanisms               |
@@ -220,7 +221,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   `part|finish|axis:way:constant` (`batchOf`). Cut shapes are shared by every finish (`cutIn`) and freed with the last batch.
   `letGo` deletes WebGL's vertex arrays with each mesh; it reaches into Three.js's `backend.vaoCache`, `backend._getVaoKey` and
   `_objects._renderObjects`, so check it when Three.js is updated. It also frees the buffers that a mesh alone has, which the renderer
-  does not. `state.view.section` and `state.view.explode` are never saved, and `picture()` and `printSteps()` put them aside.
+  does not. `state.view.section` and `state.view.explode` are never saved, and `picture()` puts them aside. `Workshop.page()` draws one page of the booklet into a target of its own and restores
+  everything in the same task, so the screen never shows a page.
 - **Pictures.** `Workshop.capture({ scale, clear })` draws a picture in tiles of the canvas's own size, in one task, then puts
   everything back and draws the studio again before it waits for the file. The limits are `EDGE`, `AREA` and `HANDHELD` in `view.js`.
   The last is for phones and was measured in Chromium on a Mac only.
@@ -276,9 +278,8 @@ review asked for.
   Apple M4 at 1440 x 900 a full build turns at 59 to 60 frames a second in it. On a screen of double density that is 37 on
   WebGPU and 30 on WebGL 2, where the solid build has 60 and 34.
 - A press that began while the build was only there to be looked at (`look` in `pointer.js`) does nothing when it ends.
-- Printed steps draw shadows wrongly: pieces added after the first step cast none.
 - With gravity on, the first edit after a build is opened takes up to about 40 ms in a full build, because the model has not seen
-  the build rest. Printing a full build holds the page for about 20 s.
+  the build rest.
 - With gravity on, a fall can leave a piece whose side studs press on another. `fits` accepts such a pair only as it already
   stood, `validateProject` opens it, and Check calls it `pressed`. Copying or turning the pair as a group is refused, and an
   LDraw import leaves the pressed piece out and says so.
@@ -290,7 +291,8 @@ review asked for.
 - Group turn or mirror of a selection that includes pattern copies changes the source only; copies regenerate by their step.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Steps are worked out afresh until somebody edits them.
-- The print path was checked up to the generated pages, not through a real printer dialog or PDF.
+- The booklet was checked as PDFs from Chromium in A4 and Letter, not on a real printer or phone, nor in Safari or Firefox. A
+  step with about 60 kinds of parts is cut in two. With X-ray on, a slow machine is held for up to about half a second a page.
 - LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
   is only the table.
 - LDraw: 19 of the 83 parts have no counterpart in the tables. For the two brackets the library may have one. They are left out of a written file and named in its
