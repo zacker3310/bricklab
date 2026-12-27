@@ -602,9 +602,9 @@ test('a piece on top dims Raise and a neighbour dims Rotate, and each says why',
   const onLow = await studio.until(wheelIsOpen('low'), 'the wheel to open on the low brick');
   expect(unavailable(onLow)).toEqual(['raise', 'lower']);
   await hoverSlot(studio, 'raise');
-  await expectPrinted(studio, 'Raise: Space is occupied', 1);
+  await expectPrinted(studio, 'Raise: Space is occupied by a brick 1 × 1', 1);
   await pickSlot(studio, 'raise');
-  await expectPrinted(studio, 'Raise: Space is occupied', 2);
+  await expectPrinted(studio, 'Raise: Space is occupied by a brick 1 × 1', 2);
   expect((await studio.diag()).history).toEqual(UNTOUCHED);
   await studio.press('Escape');
 
@@ -612,9 +612,9 @@ test('a piece on top dims Raise and a neighbour dims Rotate, and each says why',
   const onBar = await openWheel(studio, 'bar');
   expect(unavailable(onBar)).toEqual(['rotate', 'lower']);
   await hoverSlot(studio, 'rotate');
-  await expectPrinted(studio, 'Rotate: Space is occupied', 1);
+  await expectPrinted(studio, 'Rotate: Space is occupied by a brick 1 × 1', 1);
   await pickSlot(studio, 'rotate');
-  await expectPrinted(studio, 'Rotate: Space is occupied', 2);
+  await expectPrinted(studio, 'Rotate: Space is occupied by a brick 1 × 1', 2);
   const refused = await studio.diag();
   expect(refused.project.bricks).toEqual([low, high, bar, post]);
   expect(refused.history).toEqual(UNTOUCHED);
@@ -1221,7 +1221,15 @@ test('holding Shift during a flick keeps the action going', async ({ studio }) =
   await studio.open({ project: bench(a, b) });
   await studio.click('tool:select');
 
-  await flick(studio, 'a', 'raise', { modifiers: ['Shift'] });
+  // Shift goes down once the press has begun: a press with Shift already down draws a box in Select.
+  const { mouse, keyboard } = studio.page,
+    from = await studio.worldPoint(...topOf(a));
+  await mouse.move(from.x, from.y);
+  await mouse.down();
+  await keyboard.down('Shift');
+  await mouse.move(from.x, from.y - 30, { steps: 4 });
+  await mouse.up();
+  await keyboard.up('Shift');
   const kept = await studio.until((d) => d.sticky, 'Raise to keep going');
   expect(kept.sticky).toEqual({ id: 'raise' });
   expect(kept.project.bricks).toEqual([{ ...a, y: 1 }, b]);

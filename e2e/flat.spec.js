@@ -629,7 +629,7 @@ test('the ghost is where a click puts the piece, also when the camera changed un
   page,
 }) => {
   await studio.open({ project: PAIR });
-  await page.mouse.move(500, 650);
+  await page.mouse.move(700, 600);
   await studio.frames();
   const ghost = () =>
     page.evaluate(async () => {
@@ -646,7 +646,7 @@ test('the ghost is where a click puts the piece, also when the camera changed un
     const put = (await studio.bricks()).at(-1);
     expect([put.x, put.z], `after ${key}`).toEqual(shown);
     await studio.press('ControlOrMeta+z');
-    await page.mouse.move(500, 650);
+    await page.mouse.move(700, 600);
   }
 });
 

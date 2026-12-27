@@ -3,7 +3,8 @@
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, partTitle, fullName } from '../model.js';
-import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
+import { SLOTS, blockedSlots, chooses, stickyLabel } from '../wheel.js';
+import { slotWhy } from '../refusals.js';
 import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
@@ -40,16 +41,18 @@ export function hint() {
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
-  if (s.tool === 'transform' && !s.wheel)
-    return s.sel.length
-      ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
-      : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry)))
+    return s.tool === 'select'
+      ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
+      : s.sel.length
+        ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
+        : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
   }
   if (slot && b) {
-    const why = blockedSlots(s.model, b, s.sym)[slot.id];
+    const why = slotWhy(s.model, b, slot.id, blockedSlots(s.model, b, s.sym)[slot.id], s.sym);
     if (why) return `${slot.label}: ${why}`;
   }
   if (s.wheel)
@@ -61,7 +64,7 @@ export function hint() {
     ? s.snapWhy
       ? `${s.snapWhy}  ·  ${s.spots ? 'Tab for the next  ·  Shift+Tab for the controls' : 'Alt places without snapping'}${halves}`
       : `Click to place  ·  Right-click a piece for actions  ·  R to rotate${halves}`
-    : 'Click a piece for actions  ·  Drag to pan  ·  Right-drag to orbit';
+    : 'Click a piece for actions  ·  Shift selects several  ·  Drag to pan  ·  Right-drag to orbit';
 }
 export function selected() {
   const s = this.s;
@@ -87,14 +90,17 @@ export function inspector() {
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
-    rh = 34,
     grouped = !!groupInHand(s),
     // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
     more = this.h >= 680,
     // And a row of two that takes one height more.
     links = this.h >= 714;
   const rows = 5 + (more ? 2 : 0) + (links ? 1 : 0),
-    ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
+    // It ends over the hint. Where it would not, everything in it is set closer and the millimetres are left out.
+    high = (field, button, gap, words) => 56 + 3 * (field + gap) + words + rows * (button + gap) + 12,
+    tight = top + high(34, 30, 4, 22) > this.hintTop,
+    [rh, bh, gap, words] = tight ? [28, 26, 3, 0] : [34, 30, 4, 22],
+    ph = high(rh, bh, gap, words);
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
   const size = `${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
@@ -118,11 +124,11 @@ export function inspector() {
       `${label} position in ${unit}. Click to type.`,
     );
     this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
-    y += rh + 4;
+    y += rh + gap;
   });
   const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
-  this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
-  y += 22;
+  if (!tight) this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
+  y += words;
   const grid = [
     [
       ['xf:rotate', 'Turn'],
@@ -155,9 +161,9 @@ export function inspector() {
   for (const row of grid) {
     const wide = (pw - 24 - (row.length - 1) * 4) / row.length;
     row.forEach(([id, label, options], i) =>
-      this.button(id, label, x + 12 + i * (wide + 4), y, wide, 30, { small: true, ...options }),
+      this.button(id, label, x + 12 + i * (wide + 4), y, wide, bh, { small: true, ...options }),
     );
-    y += 34;
+    y += bh + gap;
   }
 }
 // The way back to pieces that were hidden: there as long as a piece of this build is.

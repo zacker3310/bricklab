@@ -9,12 +9,13 @@
 import { test, expect, VIEW, expectView, matches, spot, still, swatches } from './support/visual.js';
 
 // What the phone studio writes with nothing open over it, in the order it lays it out. Upright it has a top bar with
-// the name of the build and a dock that names the piece in hand; on its side it has room for the tools only.
+// the name of the build and a dock that names the piece in hand; on its side it
+// has the tools and the name.
 function frame(studio) {
   const { width, height } = studio.viewport();
   return height > width
     ? ['Untitled Build', 'Autosave on this device', 'Build', 'Select', 'Move', 'Brick 2 × 4', 'Sunflower', 'Turn']
-    : ['Build', 'Select', 'Move', 'Turn'];
+    : ['Build', 'Select', 'Move', 'Turn', 'Untitled Build', 'Autosave on this device'];
 }
 
 const zone = (d, id) => d.zones.find((candidate) => candidate.id === id);

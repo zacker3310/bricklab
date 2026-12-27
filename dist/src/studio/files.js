@@ -7,6 +7,7 @@ import { closeWheel } from './wheel-actions.js';
 import { plural } from './transform.js';
 import { pictureNotes, pictureOf } from '../view.js';
 import { LARGEST, kindOf } from '../exchange.js';
+import { fileRefusal } from '../refusals.js';
 import { openLdraw } from './interchange.js';
 import { openNew, tell } from './builds.js';
 
@@ -71,16 +72,20 @@ export function bindFileInput() {
   document.querySelector('#file').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    let doc = null;
     try {
       if (kindOf(file.name, await file.slice(0, 4096).text()) === 'ldraw') await openLdraw(file);
       else {
-        if (file.size > LARGEST.project) throw Error('Project file exceeds 8 MB');
-        const data = JSON.parse(await file.text());
-        if (await openNew(data)) toast(`Project opened: ${plural(model.bricks.length)}`);
+        if (file.size > LARGEST.project)
+          return tell('This file is larger than the 8 MB a project may have, so it was not opened.');
+        doc = JSON.parse(await file.text());
+        if (await openNew(doc)) toast(`Project opened: ${plural(model.bricks.length)}`);
       }
     } catch (err) {
-      tell('Could not open project: ' + err.message);
+      console.warn('[Bricklab] The file could not be opened', err);
+      tell(fileRefusal(err, doc));
+    } finally {
+      e.target.value = '';
     }
-    e.target.value = '';
   });
 }

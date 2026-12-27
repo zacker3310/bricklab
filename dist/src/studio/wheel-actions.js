@@ -10,6 +10,8 @@ import { setAim } from './aim.js';
 import { dropLasso } from './lasso.js';
 import { change, updatePreview } from './build-tool.js';
 import { commit, heldBy } from './commit.js';
+import { slotWhy } from '../refusals.js';
+import { dropTip } from './persist.js';
 import { withFallen } from './transform.js';
 import { used } from './catalog-actions.js';
 
@@ -22,6 +24,8 @@ export function openWheel(id, flick = null) {
   state.wheel = { id, hi: -1, ring: false, keep: false, flick, ...world.screenOf(b) };
   setAim(null);
   select(id);
+  // This is what the tip of Select tells of.
+  if (state.tool === 'select') dropTip('select');
 }
 export function closeWheel() {
   if (!state.wheel) return;
@@ -77,7 +81,8 @@ export function useSlot(slotId, id, keep = false) {
     slot = SLOTS.find((s) => s.id === slotId);
   if (!b || !slot) return;
   // The same reasons that dim a slot, so a key, a click and a flick are refused in the same words.
-  const why = blockedSlots(model, b, state.sym, slot.kind === 'tweak' ? heldBy(id) : null)[slotId];
+  const held = slot.kind === 'tweak' ? heldBy(id) : null,
+    why = slotWhy(model, b, slotId, blockedSlots(model, b, state.sym, held)[slotId], state.sym, held);
   if (why) {
     toast(`${slot.label}: ${why}`);
     return;

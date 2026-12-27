@@ -184,7 +184,10 @@ export async function matches(studio, name, flat) {
 }
 
 // Zones that are not controls: the scrims behind the phone's catalog and menu, and the catalog's own panel.
-const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel'];
+// Nor is the build's name
+// one here: the line under it tells of saving and changes by itself. That no message leaves it a button that it lies over
+// is in tests/first-hour.test.js.
+const BACKDROP = ['sheet:close', 'menu:close', 'sheet:panel', 'lib:rename'];
 export const controls = (zones) => zones.filter((zone) => !BACKDROP.includes(zone.id));
 
 // The page's clock stands still from the moment the studio loads. A message stays up for a few seconds, which a busy
@@ -275,16 +278,19 @@ const lineAcross = (image, x, y, dx, dy) =>
 
 // Moves keyboard focus over the controls on screen with Tab, from the first, and checks that each of those `among` lets
 // through is marked while it has it: by a white line close round it that stays on the screen. The slots of the wheel are
-// wedges with one box between them, so a slot has to be marked round its own icon. What an open catalog or menu lies
-// over is passed by. Nothing may have focus yet.
+// wedges with one box between them, so a slot has to be marked round its own icon. What an open catalog lies over is
+// passed by, and what an open menu lies over never gets the focus. Nothing may have focus yet.
 export async function expectFocusMarked(studio, among = () => true) {
   const { width, height } = studio.viewport();
   const { zones } = await studio.diag();
   const back = zones.findLastIndex((zone) => zone.id === 'sheet:close' || zone.id === 'menu:close');
   const before = await picture(studio);
   const middle = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
+  const menu = zones[back]?.id === 'menu:close';
   for (const [i, zone] of zones.entries()) {
+    if (menu && i < back) continue;
     await studio.press('Tab');
+    if (menu) expect.soft((await studio.diag()).focus, 'Tab stays in the menu').toBe(zone.id);
     if (i < back || !among(zone)) continue;
     const after = await picture(studio);
     const mark = whitened(before, after);

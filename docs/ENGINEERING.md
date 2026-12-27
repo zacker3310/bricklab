@@ -31,6 +31,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Editing tools             | `dist/src/outline.js`, `alternatives.js`, `hud/edit.js`, `studio/edit-actions.js`, `lasso.js`, `spots.js`    | The panel of groups and pieces, the lasso, the turning point, and the spots Tab goes round                                                                                                                                                                                                                                                              |
 | Edits by hand             | `dist/src/copies.js`, `studio/chosen.js`, `studio/whole.js`, `studio/press.js`, `studio/fields.js`           | Groups among copies; which pieces stay picked after undo; a group with hidden pieces taken whole; presses that a dialog interrupts; number fields over the build                                                                                                                                                                                        |
 | What an assistant may ask | `dist/src/tool-input.js`, `studio/webmcp.js`                                                                 | Refuses wrong fields, ids and shapes in words before anything runs                                                                                                                                                                                                                                                                                      |
+| Refusals                  | `dist/src/refusals.js`, `told` in `studio/commit.js`                                                         | Turns the model's reason for refusing an edit into plain words that name the pieces; the model keeps its own                                                                                                                                                                                                                                            |
 | Ground                    | `dist/src/space.js`, `hud/plate.js`, `studio/plate.js`                                                       | What the size of the ground asks of the camera, the lights and the shadows, and the Build Plate dialog. The sizes are `PLATES` and `TABLE` in `model.js`, and no other file may spell one (`tests/space.test.js`)                                                                                                                                       |
 | History bar               | `dist/src/timeline.js`, `hud/history.js`, `studio/history-bar.js`                                            | The undo steps as a row of marks. The icon of a mark is read from the wording of its step's label, so a label with new words gets a plain dot. A press on a mark is one change to the model                                                                                                                                                             |
 | Sharing                   | `dist/src/links.js`, `hud/sharing.js`, `studio/sharing.js`                                                   | What a link means, why one is refused, and the words for it. A link opens through `keeper.openNew` like any build from outside, so the one on the plate is kept. No text in it may pass 2,000 characters and no list but the pieces 1,000 entries                                                                                                       |
@@ -66,8 +67,15 @@ so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, 
 are green on the commit it is about to merge. It also refuses a branch that is behind main, so main always gets the tree
 that was tested, and CI does not run a second time after the merge.
 
-The same twenty machines can drive a studio that is already deployed. Check first that it serves the files of the branch
-the tests come from (`node tools/ship.mjs live`), then
+After a merge only two things run against production: `node tools/ship.mjs live`, which proves that it serves the files
+that were tested, and the smoke test,
+`BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`. The whole suite does not: the pull
+request ran it on those same files, on the machines' own server, and against production it sends about 130,000 requests,
+which count towards Vercel's allowance, set off its traffic alerts and cost observability events. A Vercel preview uses
+the same allowance, so the suite does not run against one either.
+
+The twenty machines can still drive a deployed studio, for a final regression and only when the owner has agreed to that
+run: `node tools/ship.mjs live` first, then
 `gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/`. `e2e/offline.spec.js` starts a
 server of its own and tests the checked-out files even then.
 
@@ -272,6 +280,7 @@ and 4,000 pieces.
 - The View panel's light is kept on the device under `bricklab.view.v1`. X-ray and the turntable last for the visit, and no
   view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
   one question for the modes in which a press does nothing.
+- A second click within 300 ms at the same spot places nothing more, and off the plate a click places one only within 1.5 studs of the pointer (`studio/build-tool.js`).
 - The Undo in a message belongs to the step it was shown for (`studio/feedback.js`) and goes with the next edit, undo or redo.
 - A message's time begins with the frame that first shows it (`toastSeen` in `studio/feedback.js`), so a slow machine does not miss it.
 - The phone's menu has 14 entries and arranges them by their number. Look at every phone size when one is added.

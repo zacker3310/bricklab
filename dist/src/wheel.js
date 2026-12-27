@@ -75,6 +75,8 @@ export function wheelCentre(x, y, radius, w, h, margin = 8) {
 const WAITING = ['lasso', 'pivot', 'regroup', 'pick'];
 export const armed = (sticky) => WAITING.includes(sticky?.id);
 // What a sticky mode is called in its chip, e.g. "Painting Coral".
+// Whether what is selected is there to be worked on: with Move always, and with Select once something is.
+export const chooses = (s) => s.tool === 'transform' || (s.tool === 'select' && s.sel.length > 0);
 export function stickyLabel(sticky) {
   const colour = COLORS.find((c) => c[1] === sticky.color)?.[0];
   return {

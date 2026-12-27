@@ -2,6 +2,7 @@
 // them is in ../wheel.js. Its function runs as a HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
 import { COLORS, finishOf, part } from '../model.js';
 import { SLOTS, SEGMENT, slotAngle, slotAt, blockedSlots, wheelCentre } from '../wheel.js';
+import { slotWhy } from '../refusals.js';
 import { WHEEL, C } from './theme.js';
 import { allColours, slotsOf } from './colours.js';
 import { solid, room, clearSpot } from './primitives.js';
@@ -27,7 +28,7 @@ export function wheel(b, mobile) {
       : wheelCentre(s.wheel.x, s.wheel.y, radius, this.w, this.h);
   SLOTS.forEach((slot, i) => {
     const id = 'slot:' + slot.id,
-      why = blocked[slot.id],
+      why = slotWhy(s.model, b, slot.id, blocked[slot.id], s.sym),
       lit = !why && (s.wheel.hi === i || this.hover === id),
       a = slotAngle(i),
       mid = (inner + outer) / 2,

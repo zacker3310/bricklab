@@ -346,7 +346,7 @@ test('8: two tabs build on one project, and neither loses its build', async ({ s
   await inLibrary(second);
   await placeBrick(studio, 6, 14);
   await inLibrary(studio);
-  await placeBrick(second, 6, 17);
+  await placeBrick(second, 6, 5);
   await inLibrary(second);
   const one = (await studio.diag()).project,
     two = (await second.diag()).project;

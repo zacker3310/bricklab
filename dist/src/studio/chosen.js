@@ -22,7 +22,8 @@ export function chosenBefore(steps = 1) {
       .map((step) => before.get(step.state))
       .filter(Boolean)
       .map((one) => ({ ...one, come: one.sel.some((id) => !brickOf(id)) }));
-  if (state.tool !== 'transform') return () => {};
+  // Both tools that select. Select has nothing selected any more after Delete, so `chooses` would not name it.
+  if (!['transform', 'select'].includes(state.tool)) return () => {};
   return () => {
     // A piece behind the section plane, or hidden since, is not to be selected unseen.
     const hidden = outOfSight(state);
