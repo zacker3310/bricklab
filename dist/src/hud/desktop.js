@@ -196,7 +196,7 @@ function controls() {
       aria: 'Undo Steps (K)',
     });
   // On more lines where the window is too narrow for one.
-  const hints = this.lines(this.hint(), w - tx - 24, 13),
+  const hints = this.lines(this.hint(), w - tx - 88, 13),
     hw = Math.max(...hints.map((line) => this.textWidth(line, 13))) + 24,
     hh = 28 + (hints.length - 1) * 18;
   this.rr(tx - 12, h - 113 - hh, hw, hh, 14, '#131e2bd9', null);
@@ -214,5 +214,8 @@ function controls() {
     this.rr(w - 60 - wide, h - 42, wide, 28, 14, '#131e2bd9', null);
     this.text('Autosave', w - 70, h - 28, 12, C.muted, 400, 'right');
   }
-  this.button('help', '?', w - 52, h - 49, 32, 32, { aria: 'Help and Keyboard Shortcuts' });
+  // In the narrowest window the bar of the tools ends where it would begin.
+  this.button('help', '?', Math.max(w - 52, Math.min(w - 44, 716)), h - 49, 32, 32, {
+    aria: 'Help and Keyboard Shortcuts',
+  });
 }

@@ -310,6 +310,14 @@ test('13. from 760 px on every control of the desktop has its place, or is in th
         [],
         where,
       );
+      // A control stands on one tile or off it, never half on the edge of one.
+      const inside = (z, t) =>
+        z.x >= t.x - 1 && z.x + z.w <= t.x + t.w + 1 && z.y >= t.y - 1 && z.y + z.h <= t.y + t.h + 1;
+      assert.deepEqual(
+        hud.zones.flatMap((z) => tiles.filter((t) => lapped(z, t) && !inside(z, t) && !inside(t, z)).map(() => z.id)),
+        [],
+        where,
+      );
       const menu = drawn(w, h, { model: m, menu: true, ...more });
       for (const id of ['check', 'parts', 'steps:open', 'design', 'sound', 'help', 'palette'])
         assert.ok(lit(hud, id) || lit(menu, `menu:${id}`), `${where}: ${id}`);

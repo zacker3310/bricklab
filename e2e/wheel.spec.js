@@ -1221,7 +1221,15 @@ test('holding Shift during a flick keeps the action going', async ({ studio }) =
   await studio.open({ project: bench(a, b) });
   await studio.click('tool:select');
 
-  await flick(studio, 'a', 'raise', { modifiers: ['Shift'] });
+  // Shift goes down once the press has begun: a press with Shift already down draws a box in Select.
+  const { mouse, keyboard } = studio.page,
+    from = await studio.worldPoint(...topOf(a));
+  await mouse.move(from.x, from.y);
+  await mouse.down();
+  await keyboard.down('Shift');
+  await mouse.move(from.x, from.y - 30, { steps: 4 });
+  await mouse.up();
+  await keyboard.up('Shift');
   const kept = await studio.until((d) => d.sticky, 'Raise to keep going');
   expect(kept.sticky).toEqual({ id: 'raise' });
   expect(kept.project.bricks).toEqual([{ ...a, y: 1 }, b]);

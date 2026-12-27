@@ -246,7 +246,8 @@ export function bindPointer() {
         if (w.hi >= 0) {
           const slot = SLOTS[w.hi];
           w.hi = -1;
-          useSlot(slot.id, w.id, st.shift);
+          // With Select a press with Shift already down draws the box, so what counts is Shift as the flick ends.
+          useSlot(slot.id, w.id, st.shift || e.shiftKey);
         }
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {

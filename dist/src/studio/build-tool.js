@@ -27,11 +27,18 @@ let lastSolve = null,
 // How far from the pointer a ghost at the edge of the plate may be, in studs.
 const BESIDE = 1;
 // The second click of a double one puts nothing down where the first just has. How soon that is, in milliseconds, and how
-// near, in pixels. `put` is the click that put a piece down last.
+// near, in pixels. `put` is the click that put a piece down last, with the tool and the build as it left them: after Undo or
+// with another tool a click is a new one.
 const TWICE = 400,
   NEAR = 6;
 let put = null;
-const again = (x, y, at) => !!put && at - put.at < TWICE && Math.hypot(x - put.x, y - put.y) < NEAR;
+const again = (x, y, at) =>
+  !!put &&
+  put.tool === state.tool &&
+  put.revision === model.revision &&
+  at - put.at < TWICE &&
+  Math.hypot(x - put.x, y - put.y) < NEAR;
+const putDown = (x, y, at) => (put = { x, y, at, tool: state.tool, revision: model.revision });
 // Whether a control or a bar has a point of the screen, so that nothing of the build is under it.
 export const covered = (x, y) => !!hud.hit(x, y) || onBar(hud, x, y);
 const placed = () => added().at(-1);
@@ -51,7 +58,7 @@ function dropCarried(at) {
     toast(err);
     return;
   }
-  put = { ...session.lastPointer, at };
+  putDown(session.lastPointer.x, session.lastPointer.y, at);
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   toast(
@@ -233,7 +240,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
       const err = place(session.candidate);
       if (err) toast(err);
       else {
-        put = { x, y, at: mods.at };
+        putDown(x, y, mods.at);
         clickSound();
         used({ part: session.candidate.part, colour: session.candidate.color });
         if (leftOut()) toast(leftOut(), 'undo');

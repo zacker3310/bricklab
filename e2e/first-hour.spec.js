@@ -367,6 +367,18 @@ test.describe('9. icons say one thing', () => {
 });
 
 test.describe('11. a double click', () => {
+  test('and a click at the spot of the last one, after Undo or with another tool, is a click', async ({ studio }) => {
+    await studio.open();
+    const at = await studio.screen(2, 0, 2);
+    await studio.mouseClick(at.x, at.y);
+    await studio.press('ControlOrMeta+z');
+    await studio.mouseClick(at.x, at.y);
+    await studio.press('w');
+    await studio.mouseClick(at.x, at.y);
+    const d = await studio.until((now) => now.sel.length, 'Move to select the piece');
+    expect(d.pieces).toBe(1);
+  });
+
   for (const [what, gap] of [
     ['at once', 0],
     ['a moment apart', 180],
