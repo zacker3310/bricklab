@@ -16,7 +16,7 @@ const seen = async (studio, page) => {
 // Words that were not on the screen before the command are an answer as well.
 const listen = (page) => page.evaluate(() => (window.textSeen = new Set(window.textShown)).size);
 const heard = (page) => page.evaluate(() => window.textSeen.size);
-const PARTS = 8,
+const PARTS = 16,
   // Settings, which show in no report of the studio.
   KEPT = /sound|gravity|half|quality|light|star|shadow|metal|colou?r/i,
   LONE = build('Lone', [piece('a', 'b24', 0, 0, 0, '#ef6454')]);
