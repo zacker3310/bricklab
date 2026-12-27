@@ -374,8 +374,11 @@ for (const [renderer, name] of RENDERERS)
       if (backend.gl) backend.gl.getExtension('WEBGL_lose_context').loseContext();
       else backend.device.destroy();
     });
+    // On WebGL 2 the studio says over the screen that it has gone, and no key moves a plane that nobody sees.
+    const gone = renderer === 'webgl';
+    if (gone) await expect(page.locator('#splash')).toContainText('The graphics stopped');
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) await studio.press(key);
-    expect((await studio.diag()).view.section.at).toBe(5);
+    expect((await studio.diag()).view.section.at).toBe(gone ? 4 : 5);
     await page.evaluate(async () => {
       const { action } = await import('./src/studio/actions.js');
       for (const id of ['section:y', 'explode', 'explode:more', 'explode:done', 'section:off']) action(id);

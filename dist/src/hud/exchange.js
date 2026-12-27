@@ -102,7 +102,7 @@ function exportLayout(hud, mw) {
       photo = () => {
         // Beside each other the sizes get what a finger needs of them first.
         const w = wide ? Math.max((inner - 12) / 2, 230) : inner;
-        buttons.push({ id: 'photo', label: 'Save Image (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
+        buttons.push({ id: 'photo', label: 'Save a Snapshot (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
         if (!wide) y += bh + GAP;
         sizes(inner - w, y, w);
         y += bh;
@@ -168,7 +168,29 @@ function exportLayout(hud, mw) {
 function exportDialog(hud, l, { x, y, mw }) {
   const left = x + 24,
     top = y + l.top;
-  if (l.named) hud.text(hud.s.model.name, left, y + 74, hud.fit(hud.s.model.name, mw - 48, 16, 400), C.muted);
+  // The touch layouts have Share in their menu.
+  const share = hud.mode === 'desktop' ? 124 : 0;
+  if (l.named)
+    hud.text(
+      hud.s.model.name,
+      left,
+      y + 74,
+      hud.fit(hud.s.model.name, mw - 48 - (share && share + 12), 16, 400),
+      C.muted,
+    );
+  if (share)
+    hud.button(
+      'lib:share',
+      'Share a Link',
+      x + mw - (l.named ? 24 : 76) - share,
+      l.named ? y + 52 : y + 18,
+      share,
+      32,
+      {
+        small: true,
+        aria: 'Share a Link to This Build',
+      },
+    );
   for (const { id, label, aria, active, disabled, small, ...at } of l.buttons)
     hud.button(id, label, left + at.x, top + at.y, at.w, at.h, { aria, active, disabled, small });
   for (const { lines, color, w, ...at } of l.texts)

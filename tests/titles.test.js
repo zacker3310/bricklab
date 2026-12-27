@@ -52,7 +52,15 @@ function calls(text, name) {
 test('the rule itself: what is a title, what is none, and which words are small', () => {
   for (const title of [
     ...['My Builds', 'Join This Step with the One Before', 'Half Steps On or Off', 'X-ray', 'Step in X (studs)'],
-    ...['Export as a 3D Model', 'Save Image (.png)', 'Brick 2 × 4', 'Plane at 3 mm', 'CSV', 'Link Around…', 'Undo'],
+    ...[
+      'Export as a 3D Model',
+      'Save a Snapshot (.png)',
+      'Brick 2 × 4',
+      'Plane at 3 mm',
+      'CSV',
+      'Link Around…',
+      'Undo',
+    ],
   ])
     assert.deepEqual(faults(title), [], title);
   for (const [title, wrong] of [

@@ -64,10 +64,10 @@ export function phone() {
       small: true,
     });
     this.pieceChip(dx + 176, dockY + 10, dw - 176 - 68, 56, dw - 176 - 68 < 130);
-    this.button('rotate', 'Turn', dx + dw - 64, dockY + 10, 50, 56, {
+    this.button('rotate', 'Rotate', dx + dw - 64, dockY + 10, 50, 56, {
       icon: 'rotate',
       small: true,
-      aria: 'Turn the piece in hand',
+      aria: 'Rotate the piece in hand',
     });
     this.viewButtons(w - 56, top + 70);
   } else {
@@ -90,10 +90,10 @@ export function phone() {
       active: s.tool === 'transform',
       small: true,
     });
-    this.button('rotate', 'Turn', bx, 18 + step * 3, 56, size, {
+    this.button('rotate', 'Rotate', bx, 18 + step * 3, 56, size, {
       icon: 'rotate',
       small: true,
-      aria: 'Turn the piece in hand',
+      aria: 'Rotate the piece in hand',
     });
     this.pieceChip(bx, 18 + step * 4, 56, size, true);
     // Undo, Redo and the menu sit together in the top-right corner, leaving the rail to the four building controls.
@@ -107,7 +107,7 @@ export function phone() {
       nw = Math.min(
         200,
         rx - 104 - 8 - nx,
-        12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11)),
+        Math.max(44, 12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11))),
       );
     // The wheel of a piece and what Measure reads out need the room, or they would stand further down over the build.
     if (!s.wheel && !(s.tool === 'measure' && s.measure.length === 2)) {
@@ -189,7 +189,9 @@ export function pieceChip(x, y, w, h, square) {
 }
 export function viewButtons(x, y) {
   this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset View' });
-  this.button('topview', '', x, y + 52, 44, 44, { icon: 'above', aria: 'Top View' });
+  // On its side a very low screen has no room for two of them over the tools behind More, which are 154 high with a hinge.
+  const low = this.mode === 'landscape' && y + 96 > this.dockY - 154;
+  this.button('topview', '', low ? x - 104 : x, low ? y : y + 52, 44, 44, { icon: 'above', aria: 'Top View' });
   // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
   this.button('view', '', x - 52, y, 44, 44, {
     icon: 'cube',
@@ -198,7 +200,7 @@ export function viewButtons(x, y) {
     aria: 'View Panel',
   });
   // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.
-  if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
+  if (this.mode === 'landscape') showAll(this, x - (low ? 196 : 144), y, 84, 44);
   else showAll(this, x - 40, y + 104, 84, 44);
 }
 // The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. sheetLayout() says where
@@ -332,7 +334,7 @@ export function aimBubble() {
     taken = solid(this),
     { x, y } = clearSpot(above, room(this), [...taken, ghost]) || clearSpot(above, room(this), taken) || above;
   this.rr(x, y, bw, bh, 18, '#172330f5', null, { role: 'toast' });
-  this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Turn' });
+  this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Rotate' });
   this.button('aim:raise', '', x + edge + step, y + 6, 44, 44, { icon: 'raise', aria: 'Raise one plate' });
   this.button('aim:lower', '', x + edge + 2 * step, y + 6, 44, 44, {
     icon: 'lower',

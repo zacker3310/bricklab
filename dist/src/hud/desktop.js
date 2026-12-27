@@ -44,18 +44,18 @@ export function desktop() {
       aria: `Search all commands (${shortcut('K')})`,
     });
   if (w >= WIDE) {
-    this.button('design', 'Design', w - 756, 24, 66, 34, { small: true, aria: 'Parameters and Patterns' });
     const issues = s.findings.filter((f) => f.severity !== 'info').length;
-    this.button('steps:open', 'Steps', w - 540, 24, 58, 34, {
+    this.button('steps:open', 'Steps', w - 612, 24, 58, 34, {
       small: true,
       aria: 'Step through the build as instructions',
     });
-    this.button('parts', 'Parts', w - 604, 24, 58, 34, { small: true, aria: 'Parts List' });
-    this.button('check', issues ? `Check ${issues}` : 'Check', w - 684, 24, 74, 34, {
+    this.button('parts', 'Parts', w - 676, 24, 58, 34, { small: true, aria: 'Parts List' });
+    this.button('check', issues ? `Check ${issues}` : 'Check', w - 756, 24, 74, 34, {
       small: true,
       aria: issues ? `Check the Build: ${issues} to look at` : 'Check the Build',
       active: s.findings.some((f) => f.severity === 'error'),
     });
+    this.button('design', 'Design', w - 548, 24, 66, 34, { small: true, aria: 'Parameters and Patterns' });
   }
   this.button('projects', 'My Builds', w - 336, 24, 104, 34, { small: true });
   this.button('export', 'Export', w - 224, 24, 90, 34, { small: true });
@@ -102,7 +102,7 @@ function catalog() {
   }
   colours(this, layout.colours, open);
   turners(this, layout);
-  this.text('SELECTED PIECE', headings.selected.x, middle(headings.selected), 11, C.muted, 600);
+  this.text('PIECE IN HAND', headings.selected.x, middle(headings.selected), 11, C.muted, 600);
   const name = partTitle(part(s.part));
   this.text(name, selected.x, middle(selected), this.fit(name, selected.w - 38, 16, 600), C.text, 600);
   this.text(`${s.rotation * 90}°`, end(headings.selected), middle(headings.selected), 13, C.yellow, 600, 'right');

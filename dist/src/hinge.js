@@ -29,27 +29,27 @@ export const CLOSED = Object.freeze([]);
 export const HINGE = {
   none: 'These two pieces are not a hinge',
   angle: 'An angle is a number of degrees with at most one decimal',
-  one: 'One turned hinge at a time. Set the other one to 0 first.',
-  other: 'This hinge turns its other side. Set it to 0 first.',
+  one: 'One turned hinge at a time. Close the other one first.',
+  other: 'This hinge turns its other side. Close it first.',
   together: 'Both sides of this hinge are in one group. Ungroup them first.',
   another: 'Another hinge holds this side where it is.',
   bad: 'Invalid joint',
   copy: 'A copy of a pattern does not turn. Dissolve the pattern first.',
   mirror: 'The mirror image of this hinge would not turn, so it cannot be mirrored.',
   foreign: 'This file keeps something else under "joints", so no hinge can be turned in it',
-  apart: 'This would pull a turned hinge apart. Set the hinge to 0 first.',
+  apart: 'This would pull a turned hinge apart. Close the hinge first.',
   way: 'A turned hinge is in the way.',
   closes: 'The hinge needs this space when it closes.',
   studs: 'The studs of the plate are in the way. Lift the turning side off the plate.',
-  falls: 'Pieces would fall into a turned hinge. Set the hinge to 0 first.',
-  loose: 'Not all of the turned hinge would be held. Set the hinge to 0 first.',
+  falls: 'Pieces would fall into a turned hinge. Close the hinge first.',
+  loose: 'Not all of the turned hinge would be held. Close the hinge first.',
   hangs: 'Part of the turning side would have nothing to hold it.',
   // Said after what stopped a turn or what fell, where that was a piece the builder may have meant to turn.
   grouped: 'Only pieces grouped with the turning part turn with it.',
   gravity: 'Close the hinge, or rest the build on the ground, to turn gravity on.',
   // Said, and no refusal: a build that is opened is let settle.
   closed: 'The hinge was closed, because nothing held its turning side.',
-  build: 'Set the hinge to 0 to build on this piece.',
+  build: 'Close the hinge to build on this piece.',
 };
 // Thrown where an edit made in a function of the caller's own cannot be, so that all of it is taken back.
 export class Refused extends Error {}

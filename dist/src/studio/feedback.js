@@ -1,6 +1,7 @@
 // What the studio says back: the toast at the bottom of the screen, and the click a placed brick makes.
 import { HINGE } from '../hinge.js';
 import { model, state, hud } from './stage.js';
+import { talks } from './persist.js';
 
 let audioContext;
 // Whether the studio is still busy with the event in which it last said something.
@@ -21,6 +22,7 @@ export function toast(message, actionId = null, time = 3400) {
     message = message.includes('fell') ? message.replace(/^.*fell/, news) : news;
   }
   speaking = true;
+  said++;
   queueMicrotask(() => (speaking = false));
   state.toast = message;
   state.toastAction = actionId ? { id: actionId, label: { undo: 'Undo' }[actionId] } : null;
@@ -31,6 +33,16 @@ export function toast(message, actionId = null, time = 3400) {
 // Says that a build has come on the plate, and whether its hinge had to be closed for that.
 export const toastOpened = (message, actionId) =>
   toast(model.closed ? `${message.replace(/\.?$/, '.')} ${HINGE.closed}` : message, actionId);
+// Takes the message away that was up before `since` things had been said: what it spoke of is behind a dialog now, or on
+// the plate no more. What the studio has to say of the saved builds stays until it has been read.
+let said = 0;
+export const count = () => said;
+export function hush(since = said) {
+  if (said !== since || !state.toast || talks()) return;
+  state.toast = state.toastAction = null;
+  unseen = 0;
+  hud.dirty = true;
+}
 // The frame that has just been drawn had the message in it.
 export function toastSeen() {
   if (!unseen) return;

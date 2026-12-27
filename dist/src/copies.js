@@ -30,10 +30,11 @@ export function nextName(name, taken) {
   }
 }
 // The groups for copies: { assemblies, place } with the new groups and the group of each new piece, by its id. `made` says
-// of each piece which one of the build it copies, by the id of that one's `group`, and in which `copy` it is.
-export function copyGroups({ assemblies }, whole, made) {
+// of each piece which one of the build it copies, by the id of that one's `group`, and in which `copy` it is. `there` are the
+// groups of the build that they go into where that is another one: a name that is free in it stays.
+export function copyGroups({ assemblies }, whole, made, there = null) {
   const byId = new Map(assemblies.map((a) => [a.id, a])),
-    taken = new Set(assemblies.map((a) => a.name)),
+    taken = new Set((there ?? assemblies).map((a) => a.name)),
     news = new Map(),
     place = new Map();
   const copyOf = (id, copy) => {
@@ -44,7 +45,7 @@ export function copyGroups({ assemblies }, whole, made) {
       // What it is in comes first, so the copies are listed as the groups are.
       up = copyOf(old.parent, copy),
       { parent: _parent, ...rest } = old,
-      name = nextName(old.name, taken);
+      name = there && !taken.has(old.name) ? old.name : nextName(old.name, taken);
     taken.add(name);
     news.set(key, Object.freeze({ ...rest, id: crypto.randomUUID(), name, ...(up && { parent: up }) }));
     return news.get(key).id;
@@ -93,16 +94,23 @@ export function copiedFrom(model, whole, { list, all = list, sym = null, asked }
   return made;
 }
 // Adds copies of `about.list` with their groups, as one step of undo, or changes nothing and says why not. `ops` only adds,
-// and `about` is as copiedFrom() takes it. All else is as in Model.batch().
+// and `about` is as copiedFrom() takes it, with the document the pieces come `from` where they were remembered: see clip.js.
+// All else is as in Model.batch().
 export function copyInto(model, ops, label, about) {
-  const whole = wholeGroups(
-    model,
-    (about.all ?? about.list).map((b) => b.id),
-  );
+  const from = about.from ?? model,
+    whole = wholeGroups(
+      from,
+      (about.all ?? about.list).map((b) => b.id),
+    );
   if (!whole.size) return model.batch(ops, label);
   const plan = model.plan(ops);
   if (plan.error) return plan.error;
-  const { assemblies, place } = copyGroups(model, whole, copiedFrom(model, whole, about, plan.added)),
+  const { assemblies, place } = copyGroups(
+      from,
+      whole,
+      copiedFrom(from, whole, about, plan.added),
+      about.from && model.assemblies,
+    ),
     bricks = plan.after.map((b) => (place.has(b.id) ? Object.freeze({ ...b, assembly: place.get(b.id) }) : b));
   const refused = model.guarded(
     () => {

@@ -156,11 +156,12 @@ test('with eight tabs and twelve colours the panel is laid out as it always was,
       assert.deepEqual(newPanel(layout), oldPanel(h, count), `${h} px high, ${count} pieces`);
       assert.equal(layout.pages, 1);
     }
-  // Tiles with names on two lines are as they were from 743 px on, and under that only they differ.
+  // Tiles with names on two lines are as they were from 791 px on, where a picture over them can be told from the next, and
+  // under that only they differ.
   for (const h of range(703, 1600)) {
     const layout = newPanel(panelLayout({ h, tabs: 8, pieces: 6, colours: 12, lines: 2 })),
       old = oldPanel(h, 6);
-    if (h < 743) for (const one of [layout, old]) (delete one.pieces, delete one.scale);
+    if (h < 791) for (const one of [layout, old]) (delete one.pieces, delete one.scale);
     assert.deepEqual(layout, old, `${h} px high, names on two lines`);
   }
 });

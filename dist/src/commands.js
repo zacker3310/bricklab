@@ -93,6 +93,13 @@ function show(dialog) {
   dropSecondPress(dialog);
   dialog.showModal();
 }
+// Closes every dialog and the box over a field, with what is typed in them. One that tells how far something is stays: it
+// ends with a word of its own.
+let dropBox = () => {};
+export function closeForms() {
+  dropBox();
+  for (const dialog of document.querySelectorAll('dialog[open]:not(.bl-progress)')) dialog.close();
+}
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
 // What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is, and
 // so is a hinge's, which says how far it goes. The
@@ -142,6 +149,7 @@ export function inlineInput(rect, value, commit, { at = () => rect, next = () =>
     input.remove();
     document.querySelector('#hud')?.focus({ preventScroll: true });
   };
+  dropBox = close;
   // Answers whether the box is closed. Left as it was, a value is not judged: it may be one that a file brought broken.
   const apply = (leaving, more = '') => {
     const err = leaving && input.value === before ? null : commit(input.value);
@@ -320,14 +328,64 @@ export function askProgress(title, about, label) {
     close,
   };
 }
-// The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}.
+// The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}, where `search`
+// has more words to find one by, and `also` other names it goes by, such as the one on its button.
+//
+// Capitals, accents and the dots of a command that asks for more make no difference, and neither does a hyphen: a word with
+// one is found with a space in its place and without either.
+const plain = (text) =>
+    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('×', 'x').replaceAll('…', '').trim(),
+  spellings = (text) => [plain(text).replaceAll('-', ' '), plain(text).replaceAll('-', '')];
 export function matches(commands, query) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = plain(query)
+    .split(/\s+|(?<=[a-z])-(?=[a-z])/)
+    .filter(Boolean);
   return commands.filter((c) => {
-    const hay = (c.label + ' ' + (c.search || '')).toLowerCase();
+    const text = `${c.label} ${c.also || ''} ${c.search || ''}`,
+      hay = [plain(text), ...spellings(text)].join(' ');
     return words.every((w) => hay.includes(w));
   });
 }
+// The same, best first: the exact name, names that begin with what was typed, names with words that do, and then those
+// found by any other word. Within one of these the order of the list stays.
+export function ranked(commands, query) {
+  const asked = spellings(query.replace(/\s+/g, ' '));
+  if (!asked[0]) return commands;
+  const rank = (c) => {
+    const names = [c.label, ...(c.also ? [c.also] : [])].flatMap(spellings),
+      some = (fits) => names.some((name) => asked.some((typed) => fits(name, typed)));
+    if (some((name, typed) => name === typed)) return 0;
+    if (some((name, typed) => name.startsWith(typed))) return 1;
+    return some((name, typed) => typed.split(' ').every((word) => ` ${name}`.includes(` ${word}`))) ? 2 : 3;
+  };
+  const found = matches(commands, query)
+    .map((c) => ({ c, at: rank(c) }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ c }) => c);
+  return found[0] && OVERWRITES.has(found[0].id) ? careful(found, asked) : found;
+}
+// What takes away or writes over something. Enter runs what is first, so a few letters typed on the way to something else
+// are not to put one of these there.
+const OVERWRITES = new Set([
+  ...['xf:cut', 'xf:delete', 'xf:ungroup', 'edit:replace:part', 'edit:replace:color'],
+  ...['steps:auto', 'lib:new', 'lib:delete'],
+]);
+// Such a command is first only with three letters or more of a word it is known by: the first of its name, or one of its
+// search words. No harmless one may have a word that begins so, or where it is the whole word of the name, no name that does.
+function careful(found, asked) {
+  const typed = asked[0],
+    known = ({ label, also, search }) => [plain(label), ...plain(`${also || ''} ${search || ''}`).split(' ')],
+    harmless = found.filter((c) => !OVERWRITES.has(c.id)),
+    has = (words, text) => words.some((word) => word.startsWith(text)),
+    whole = `${plain(found[0].label)} `.startsWith(`${typed} `),
+    others = whole
+      ? harmless.some((c) => has([plain(c.label)], typed))
+      : harmless.some((c) => has(plain(`${c.label} ${c.also || ''} ${c.search || ''}`).split(/[\s-]+/), typed));
+  if (!harmless.length || (typed.length >= 3 && has(known(found[0]), typed) && !others)) return found;
+  return [harmless[0], ...found.filter((c) => c !== harmless[0])];
+}
+// What the search for a piece says when it finds none.
+export const NO_PIECE = 'No piece matches that. Try a size like "2x4" or a word like "roof".';
 // It lists other things as well: `placeholder` stands in its empty box, `label` is what a screen reader calls it, `none` is
 // the line for when nothing matches, and `find` answers a query with a list like `commands`.
 export function openPalette(
@@ -337,7 +395,7 @@ export function openPalette(
     placeholder = 'Type a command',
     label = 'Search Commands',
     none = 'No command matches that',
-    find = (query) => matches(commands, query),
+    find = (query) => ranked(commands, query),
   } = {},
 ) {
   // One that has closed stays on the page until the browser says so, and is no reason to keep the next one shut.

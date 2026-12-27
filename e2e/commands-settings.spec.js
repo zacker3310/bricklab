@@ -35,12 +35,15 @@ const COMMANDS = [
   ['Select Linked Pieces', ''],
   ['Select Same Part', ''],
   ['Select Same Colour', ''],
-  ['Turn Selection a Quarter', 'R'],
+  ['Rotate Selection a Quarter', 'R'],
   ['Mirror Selection in X', ''],
   ['Mirror Selection in Z', ''],
   ['Mirror Copy in X', ''],
   ['Mirror Copy in Z', ''],
   ['Copy Selection', 'MOD+D'],
+  ['Copy to Paste Elsewhere', 'MOD+C'],
+  ['Cut Selection', 'MOD+X'],
+  ['Paste', 'MOD+V'],
   ['Array Selection…', ''],
   ['Symmetry Across X', 'Y'],
   ['Symmetry Across Z', 'Y'],
@@ -152,20 +155,20 @@ const ABOUT = [
   ['deselect', ['Clear Selection']],
   ['perspective', ['Toggle Orthographic Camera']],
   ['connected', ['Select Linked Pieces']],
-  ['color', ['Select Same Colour', 'All Colours…']],
+  ['color', ['All Colours…', 'Select Same Colour']],
   ['transparent', ['Finish: Clear']],
   ['chrome', ['Finish: Metal']],
-  ['rotate', ['Turn Selection a Quarter']],
+  ['rotate', ['Rotate Selection a Quarter']],
   ['flip', ['Mirror Selection in X', 'Mirror Selection in Z']],
   ['twin', ['Mirror Copy in X', 'Mirror Copy in Z']],
-  ['duplicate', ['Copy Selection', 'Duplicate Build']],
+  ['duplicate', ['Duplicate Build', 'Copy Selection']],
   ['repeat', ['Array Selection…']],
   ['circular', ['Linked Copies Around a Point…']],
   [
     'symmetry',
-    ['Symmetry Across X', 'Symmetry Across Z', 'Type the Symmetry Plane…', 'Symmetry Off', 'Linked Mirror Image…'],
+    ['Symmetry Across X', 'Symmetry Across Z', 'Symmetry Off', 'Type the Symmetry Plane…', 'Linked Mirror Image…'],
   ],
-  ['pattern', ['Array Selection…', 'Linked Copies Around a Point…', 'Linked Mirror Image…', 'Parameters and Patterns']],
+  ['pattern', ['Parameters and Patterns', 'Array Selection…', 'Linked Copies Around a Point…', 'Linked Mirror Image…']],
   [
     'assembly',
     [
@@ -178,7 +181,7 @@ const ABOUT = [
   ['swing', ['Set Hinge Angle…']],
   ['joint', ['Set Hinge Angle…', 'Close Hinge', 'Hinge Parts']],
   ['protect', ['Lock Selection']],
-  ['free', ['Unlock Selection', 'Unlock All Pieces', "Keep or Free This Step's View"]],
+  ['free', ["Keep or Free This Step's View", 'Unlock Selection', 'Unlock All Pieces']],
   ['eyedropper', ['Pick Up a Part and Colour']],
   ['swap', ['Replace Selection with the Part in Hand']],
   ['recolour', ['Paint Selection with the Colour in Hand']],
@@ -194,9 +197,9 @@ const ABOUT = [
   ['timeline', ['Parameters and Patterns', 'Undo Steps']],
   [
     'export',
-    ['Download Parts List as CSV', 'Download Project', 'Export as LDraw', 'Export as a 3D Model', 'Export Options'],
+    ['Export as LDraw', 'Export as a 3D Model', 'Export Options', 'Download Parts List as CSV', 'Download Project'],
   ],
-  ['ldraw', ['Open a File…', 'Export as LDraw']],
+  ['ldraw', ['Export as LDraw', 'Open a File…']],
   ['glb', ['Export as a 3D Model']],
   ['png', ['Save a Snapshot']],
   ['sound', ['Workshop Settings']],
@@ -418,11 +421,11 @@ test('typing in the palette filters the commands by their names and by what they
 
   await search(studio, 'view');
   const views = [
-    ...['Reset View', 'Top View', 'Front View', 'Back View', 'Left View', 'Right View', 'View Panel'],
+    ...['View Panel', 'Reset View', 'Top View', 'Front View', 'Back View', 'Left View', 'Right View'],
     ...['Exploded View', 'Save This View', 'Saved Views', "Keep or Free This Step's View"],
   ];
   await expect(commands(page)).toHaveText(views);
-  await expect(highlighted(page)).toHaveText(['Reset View']);
+  await expect(highlighted(page)).toHaveText(['View Panel']);
 
   // Workshop settings is about gravity and sound, though neither word is in its name.
   await retype('gravity');
@@ -524,8 +527,7 @@ test('the palette opens Design, Check, Parts, My builds, Help and Steps by name'
 test('the arrow keys choose a command in the palette, and wrap around at the ends', async ({ studio, page }) => {
   await studio.open();
   await search(studio, 'view');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await expect(highlighted(page)).toHaveText(['Front View']);
   await page.keyboard.press('ArrowUp');
   await expect(highlighted(page)).toHaveText(['Top View']);
@@ -546,7 +548,7 @@ test('the arrow keys choose a command in the palette, and wrap around at the end
   await page.keyboard.press('ArrowDown');
   await expect(highlighted(page)).toHaveText(['Move Tool']);
   await page.keyboard.type('view');
-  await expect(highlighted(page)).toHaveText(['Reset View']);
+  await expect(highlighted(page)).toHaveText(['View Panel']);
 });
 
 test('clicking a command in the palette runs it', async ({ studio, page }) => {

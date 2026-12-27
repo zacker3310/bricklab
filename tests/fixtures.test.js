@@ -268,7 +268,8 @@ test('the starter builds are still the ones frozen in starters.json, piece for p
     Object.entries(STARTERS).map(([id, pieces]) => [id, pieces.length]),
     [
       ['blank', 0],
-      ['studio', 157],
+      // 157 up to 0.12.54: mended to pass its own Check. A build made from it before stays as it is.
+      ['studio', 155],
       ['tower', 109],
     ],
   );

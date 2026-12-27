@@ -50,7 +50,7 @@ const posted = (studio, count) =>
   expect.poll(async () => (await workers(studio)).posted.length, { message: 'messages to workers' }).toBe(count);
 
 // What the Check button in the top bar says. It sits between Parts and My builds.
-const checkButton = async (studio) => after(await textShown(studio), 'Parts', 'My Builds');
+const checkButton = async (studio) => after(await textShown(studio), 'Parts', 'Design');
 
 // What the open Check dialog says: the title of each finding it lists, or the one sentence it has for a build with
 // none. Every finding is a title and two lines, and ends with its Show button.

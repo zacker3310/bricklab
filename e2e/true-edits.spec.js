@@ -386,7 +386,7 @@ test('a group with a hidden piece is nudged, turned, dragged, typed and deleted 
   await studio.press('r');
   d = await studio.diag();
   await said(studio, '1 hidden piece went along');
-  expect(d.undoLabel).toEqual('Turn 2 pieces');
+  expect(d.undoLabel).toEqual('Rotate 2 pieces');
   expect((await apart()).map(Math.abs)).toEqual([0, 0, 4]);
 
   const { undo } = d.history;

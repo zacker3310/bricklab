@@ -66,6 +66,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #57             | `8b50c07`                               | cad-59: clear pieces drawn from the furthest to the nearest; the record of speed, 0.12.0 beside 0.12.52                                           | 0.12.52 |
 | #58             | `cfa7812`                               | cad-63: edits do what they say (Undo in a message, typed values, whole groups, the assistant's dry runs)                                          | 0.12.53 |
 | #59             | `f5c205b`                               | cad-62: the first hour, without what stopped a newcomer; no full browser run against production after a release                                   | 0.12.54 |
+| #60             | `a792fea`                               | cad-50: one hinge, a post and an arm that turn (slice 9; file version 9)                                                                          | 0.12.55 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -74,7 +75,7 @@ Slice 0 is done but for one thing: lane B's second half with lane A (tests for b
 `lane-a.js`; after cad-21 to cad-24, which change the same files). The performance record of 0.12.0 is in `docs/perf/`.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (10:44 on 2026-12-27)
+## In flight (14:05 on 2026-12-27)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -83,11 +84,14 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-0.12.54 is live. The full run of 0.12.53 against production (52116347746) was green and the last after a release.
+0.12.55 is live. The full run of 0.12.53 against production (52116347746) was green and the last after a release.
 
-1. **cad-50**, the hinge (0.12.55), branch `cad-50-land`: joined, timed, its pull request open. File version 9.
-2. **cad-64** (0.12.56), branch `cad-64-land` on top of it: reviewed (`cad6/review-64/`, eight findings), its author mends and joins.
-3. **cad-65** (0.12.57), branch `cad-65-smooth-cut`, cut from `cad-50-land`: dragging the section plane.
+1. **cad-64** (0.12.56), branch `cad-64-land`: reviewed twice, the whole suite green on Linux, its pull request open.
+2. **cad-65** (0.12.57), branch `cad-65-smooth-cut`: dragging the section plane, its author tests. Wants an independent review.
+
+3. **cad-66** (0.12.58), branch `cad-66-second-look`: fourteen small points from the second polish passes (newcomer `cad6/polish-3/`, power user `cad6/polish-4/`; neither was blocked nor lost work). A review, then a third pass on what is live.
+
+Before a push run `npm test` with Linux key names too: `PLAT="Linux x86_64" NODE_OPTIONS="--import <main checkout>/.claude/cad6/tools/plat.mjs" npm test`.
 
 Then the newcomer's and the power user's passes again, and the one full run against production.
 
@@ -100,7 +104,7 @@ Then the newcomer's and the power user's passes again, and the one full run agai
 
 ## Next
 
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-66 (slice 10 is cad-57, cad-62 and on; what cad-64 is to do stands at the end of `design/slice-10-list.md`).
+The regrouped plan is `.claude/design/regroup.md`; next free number cad-67 (slice 10 is cad-57, cad-62 and on; what cad-64 is to do stands at the end of `design/slice-10-list.md`).
 
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.

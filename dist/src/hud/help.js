@@ -20,7 +20,7 @@ const byHand = (ground) => [
   ['Keep Going', 'Hold an action on the wheel to use it on piece after piece · Stop ends it'],
   ['Select Several', 'Tap pieces with Move · Edit Tools has a loop to draw around them'],
   ['Move Pieces', 'Drag a handle, or use the buttons under the build'],
-  ['Pieces and Colours', 'The piece in hand opens the catalog · Turn turns it'],
+  ['Pieces and Colours', 'The piece in hand opens the catalog · Rotate turns it'],
   ['Undo', 'The arrows at the top · Undo Steps in the menu goes back to any step'],
   ['Gravity', 'Off by default; turn it on in Settings'],
   ['Find Anything', 'Commands in the menu lists every action'],

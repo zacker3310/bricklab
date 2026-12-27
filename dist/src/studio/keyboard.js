@@ -1,10 +1,10 @@
 // The keyboard: shortcuts, the keys that drive the wheel and the Move tool, and focus moving from control to control.
 import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
-import { session, state, hud, world } from './stage.js';
+import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, select, showSelection, setSel } from './selection.js';
-import { nudge, transformAction } from './transform.js';
+import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { need, nudge, transformAction } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
 import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
@@ -65,6 +65,11 @@ function dropStaleFocus() {
   hud.focus = -1;
   hud.dirty = true;
 }
+// The control that has the focus, or null: while its place in the list holds another, nothing has it.
+export function focusedZone() {
+  const zone = hud.zones[hud.focus];
+  return zone && focused && (zone.id === focused.id || (zone.x === focused.x && zone.y === focused.y)) ? zone : null;
+}
 // The key that was pressed, with what Shift did to it undone. Where a bracket turns into a brace with Shift, as on a US
 // keyboard, the brace stands for the bracket. What Shift makes of a digit differs from layout to layout, so a digit is
 // known by its place, unless what was typed there is a letter or a digit itself: some layouts, such as Dvorak for one
@@ -77,8 +82,8 @@ function plainKey(e) {
   }
   return e.key.toLowerCase();
 }
-// Whether Tab is about the piece in hand: the pointer holds one over the build and has moved since the last click, and
-// no control has the focus. Otherwise, and with Shift always, Tab moves the focus.
+// Whether Tab is about the piece in hand: the pointer holds one over the build, and has moved if the last press was on
+// a control, and none has the focus. Otherwise, and with Shift always, Tab moves the focus.
 const tabGoesRound = () =>
   lastPointerType === 'mouse' &&
   hud.focus < 0 &&
@@ -88,6 +93,52 @@ const tabGoesRound = () =>
   !lookOnly() &&
   !state.wheel &&
   (state.tool === 'build' || !!state.carry);
+// The keys of the edits that have one beside them in the command palette, with every tool in hand. Answers whether the key
+// was one of them. From a tool that does not show what is selected, Delete and Cut show it first, so that nothing goes that
+// nobody saw. The piece with the wheel on it is in plain sight.
+function editKey(e, key) {
+  const cmd = e.ctrlKey || e.metaKey;
+  if (e.altKey) return false;
+  const verb = cmd
+    ? { a: 'all', i: 'invert', d: 'dup', g: e.shiftKey ? 'ungroup' : 'group', c: 'copy', x: 'cut', v: 'paste' }[key]
+    : { delete: 'delete', backspace: 'delete' }[key];
+  if (!verb) return false;
+  e.preventDefault();
+  // A key held down shows what is about to go, and does not take it away as well.
+  if (e.repeat && ['copy', 'cut', 'paste', 'delete'].includes(verb)) return true;
+  // The tool in hand stays where there is nothing to do.
+  if (!state.sel.length && !['all', 'invert', 'paste'].includes(verb)) need();
+  else if (['delete', 'cut'].includes(verb) && !chooses(state) && state.sel.join() !== state.wheel?.id) {
+    action('tool:transform');
+    toast(`This is what is selected. Press ${verb === 'cut' ? 'it' : 'Delete'} again to ${verb} it.`);
+  } else action(`xf:${verb}`);
+  return true;
+}
+// The same with the wheel open, on its piece alone where one is needed and it is not selected. The wheel goes with the
+// piece, and when something else is selected.
+function wheelEdit(e, key, wheel) {
+  const { sel, exact, picked } = state,
+    { revision } = model,
+    own = !e.altKey && !sel.includes(wheel.id) && (['c', 'x', 'd'].includes(key) || (key === 'g' && !sel.length));
+  if (own) {
+    setSel([wheel.id], { exact: true });
+    if (key === 'c') {
+      e.preventDefault();
+      if (!e.repeat) transformAction('copy');
+      setSel(sel, { exact, picked });
+      return;
+    }
+  }
+  const chosen = state.sel.join();
+  editKey(e, key);
+  // Refused, it leaves everything as it was.
+  if (own && model.revision === revision) setSel(sel, { exact, picked });
+  if (state.wheel !== wheel || (brickOf(wheel.id) && (own ? model.revision === revision : state.sel.join() === chosen)))
+    return;
+  state.wheel = null;
+  state.palette = null;
+  showSelection();
+}
 export function bindKeyboard() {
   // Besides every key: a press, for what changed by itself before it, such as a dialog that closed once its build had
   // loaded; a click on a control, once it has acted; and a command from the palette, which runs as the palette closes.
@@ -179,7 +230,7 @@ export function bindKeyboard() {
       }
       return;
     }
-    if (over && (e.ctrlKey || e.metaKey) && key === 'z') {
+    if (over && (((e.ctrlKey || e.metaKey) && key === 'z') || (e.ctrlKey && key === 'y'))) {
       e.preventDefault();
       return;
     }
@@ -188,9 +239,9 @@ export function bindKeyboard() {
     if (over && !state.modal && key !== 'escape' && !search && !e.ctrlKey && !e.metaKey) return;
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
-    if ((e.ctrlKey || e.metaKey) && key === 'z') {
+    if (((e.ctrlKey || e.metaKey) && key === 'z') || (e.ctrlKey && key === 'y')) {
       e.preventDefault();
-      action(e.shiftKey ? 'redo' : 'undo');
+      action(e.shiftKey || key === 'y' ? 'redo' : 'undo');
       return;
     }
     // Steps takes every other key, unless a dialog is open over it.
@@ -298,16 +349,13 @@ export function bindKeyboard() {
         nudge('y', (key === ']' || key === 'pageup' ? 1 : -1) * (e.shiftKey ? 3 : 1));
         return;
       }
-      const map = cmd
-        ? { a: 'all', i: 'invert', d: 'dup', g: e.shiftKey ? 'ungroup' : 'group' }
-        : { delete: 'delete', backspace: 'delete' };
-      if (map[key]) {
-        e.preventDefault();
-        transformAction(map[key]);
-        hud.dirty = true;
-        return;
-      }
     }
+    // With the wheel open too, a letter with Cmd or Ctrl does what it does without it, and is never one of the wheel's own.
+    if (w && (e.ctrlKey || e.metaKey) && /^\p{L}$/u.test(key)) {
+      wheelEdit(e, key, w);
+      return;
+    }
+    if (!w && !state.carry && !state.aim && editKey(e, key)) return;
     if (w && !w.ring) {
       if (/^[1-8]$/.test(key)) {
         e.preventDefault();

@@ -387,6 +387,8 @@ export class Keeper {
   #homeless = null;
   // The project that is the library's current one, as far as this tab knows.
   #current = null;
+  // How the plate reads while the start still waits for what goes on it, and else null.
+  #awaited = null;
   // What is asked of the library, one round after the other, and the round that has not begun yet.
   #queue = Promise.resolve();
   #asked = null;
@@ -461,7 +463,10 @@ export class Keeper {
       this.#found.set(record, async () => this.#carryOut(record, await this.#answer(found)));
       this.#queue = connected;
     } else {
-      opened = this.#hear(found, clean, connected, late).catch((err) => this.#log('The start went wrong', err));
+      this.#awaited = this.#text();
+      opened = this.#hear(found, clean, connected, late)
+        .catch((err) => this.#log('The start went wrong', err))
+        .finally(() => (this.#awaited = null));
       this.#queue = opened;
     }
     this.#ask();
@@ -471,8 +476,9 @@ export class Keeper {
   // The autosave. The mirror, its mark and what the status line says are done when this returns, also while the page is
   // being left. The library is given the build after that, and nobody waits for it. Where nothing has changed nothing is
   // written: a tab that was only looked at must not write over what another has saved. The one exception is a build that
-  // is on this device no more, and in no library.
+  // is on this device no more, and in no library. A plate that still waits for its build at the start is none.
   autosave() {
+    if (this.#awaited !== null && this.#awaited === this.#text()) return;
     const record = this.#plate();
     if (this.#takeDown(record) || this.#unwritten || this.#isPushedOut(record)) {
       this.#unwritten = this.#mirror(record);
@@ -1811,10 +1817,12 @@ export class Keeper {
     if (later && this.#insured) return this.#expect();
     if (this.#unwritten === 'blocked') return this.#status(NOT_OVER);
     this.#status(FAILED);
+    // The library may be about to keep it, and then there is nothing to rescue.
+    if (later) return this.#expect();
     if (this.#complained !== record.text) this.#say(FULL);
     this.#complained = record.text;
   }
-  // Nothing was said of an edit because the library has made good so far. If it saves nothing in five seconds that is over,
+  // Nobody was told to rescue an edit, because the library may keep it. If it saves nothing in five seconds that is over,
   // and the person has to hear that the edit is nowhere yet.
   #expect() {
     const { saves } = this;
