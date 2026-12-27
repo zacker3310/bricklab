@@ -1,5 +1,6 @@
 // What undo does to the selection. It stays as it is, as far as its pieces are still there. Where an edit took the selected
 // pieces away or selected others that go when it is undone, as Delete and Copy do, the ones from before it are selected again.
+import { outOfSight } from '../view.js';
 import { model, state } from './stage.js';
 import { brickOf, showSelection } from './selection.js';
 
@@ -18,7 +19,9 @@ export function chosenBefore() {
   if (!was || state.tool !== 'transform') return () => {};
   const come = was.sel.some((id) => !brickOf(id));
   return () => {
-    const back = was.sel.filter((id) => brickOf(id));
+    // A piece behind the section plane, or hidden since, is not to be selected unseen.
+    const hidden = outOfSight(state),
+      back = was.sel.filter((id) => brickOf(id) && !hidden.has(id));
     // Whoever let go of it, or has chosen something else since, keeps to that.
     if (state.sel.length || !back.length || !(sel.length || come)) return;
     Object.assign(state, { ...was, sel: back });
