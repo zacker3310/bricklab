@@ -3,6 +3,7 @@
 // words of the browser's own, such as a JSON parser's, get past this module.
 import { LIMIT, STUD_CLASH, bounds, fullName, overlap, part } from './model.js';
 import { isNewer } from './shelf.js';
+import { bothSides, sourcesOf } from './symmetry.js';
 import { tweak } from './wheel.js';
 
 export const OCCUPIED = 'Space is occupied';
@@ -19,8 +20,11 @@ export function fileRefusal(err, doc) {
   if (broken || err?.message === 'Invalid brick' || err?.message === 'Invalid or duplicate brick ID')
     return 'This file has a piece that cannot be read, so it was not opened.';
   if (err?.message === OCCUPIED) return 'Two pieces of this file are in the same space, so it was not opened.';
-  if (/^Outside the build/.test(err?.message))
+  // The bare table has an edge as well, a long way off.
+  if (err?.message === 'Outside the build plate')
     return 'This file has a piece off the build plate, so it was not opened.';
+  if (err?.message === 'Outside the build space')
+    return 'This file has a piece outside the build space, so it was not opened.';
   // The rules throw plain errors. Any other kind is the browser's.
   return err?.constructor === Error
     ? `Could not open this file: ${err.message.replace(/\.$/, '')}.`
@@ -40,18 +44,29 @@ const named = (b) => {
 function belongs(b, bricks) {
   const p = part(b.part),
     name = fullName(p),
-    kind = /pane/i.test(name) ? ['pane', 'window'] : /leaf/i.test(name) ? ['door leaf', 'door'] : null;
+    kind = /^Window pane /.test(name) ? ['pane', 'window'] : /^Door leaf /.test(name) ? ['door leaf', 'door'] : null;
   if (kind) {
     // The lintel and the sill of a frame are a plate each.
-    const frame = bricks.some((o) => /frame/i.test(fullName(part(o.part))) && part(o.part).h === p.h + 2);
+    const frame = bricks.some(
+      (o) => /^(Window|Door) frame /.test(fullName(part(o.part))) && part(o.part).h === p.h + 2,
+    );
     return `A ${kind[0]} goes into a ${kind[1]} frame. ${frame ? 'Point at the frame.' : 'Place the frame first.'}`;
   }
-  if (/bracket.*down/i.test(name))
+  if (/^Bracket .*, down$/.test(name))
     return `This bracket hangs over the edge of a piece. ${bricks.length ? 'Point at the edge of one.' : 'Place that piece first.'}`;
   return null;
 }
+// The ids of the pieces that would no longer be where they are once those in `ids` have gone: the copies that a pattern
+// makes of them go along.
+export function moving({ bricks, features }, ids) {
+  const gone = new Set(ids),
+    led = new Set(features.filter((f) => f.sources.some((id) => gone.has(id))).map((f) => f.id));
+  if (led.size) for (const b of bricks) if (led.has(b.feature)) gone.add(b.id);
+  return gone;
+}
 // What a person is told of `why`, an answer of the model about `pieces` as they would be. `gone` are the ids of the pieces
-// that would no longer be where they are.
+// that would no longer be where they are, and none of those is named. What is named stays and is in the way of one of
+// `pieces`. Where nothing is, as when a copy of a pattern is what has no room, nothing is named.
 export function plainly(why, bricks, pieces, gone = []) {
   if (why !== OCCUPIED && why !== STUD_CLASH) return why;
   const left = new Set(gone),
@@ -64,6 +79,16 @@ export function plainly(why, bricks, pieces, gone = []) {
     });
   return inWay ? `${OCCUPIED} by ${named(inWay)}` : why;
 }
-// The same of a slot of the piece wheel that is dimmed for `b`.
-export const slotWhy = (model, b, slot, why) =>
-  why && plainly(why, model.bricks, [{ ...b, ...tweak(slot, b) }], [b.id]);
+// The same of an edit, as Model.batch takes it, with all that it does on both sides of a plane in it.
+export function refused(why, model, { add = [], update = [], remove = [] }) {
+  if (!why) return why;
+  const pieces = [...add, ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch }))];
+  return plainly(why, model.bricks, pieces, moving(model, [...update.map(({ id }) => id), ...remove]));
+}
+// The same of a slot of the piece wheel that is dimmed for `b`. `sym` and `held` are those that blockedSlots() was asked with.
+export function slotWhy(model, b, slot, why, sym = null, held = null) {
+  if (why !== OCCUPIED && why !== STUD_CLASH) return why;
+  const ops = { update: [{ id: b.id, patch: tweak(slot, b) }] },
+    both = sym ? bothSides(model.bricks, ops, sym, { held, keep: sourcesOf(model) }) : { ops };
+  return refused(why, model, both.ops ?? ops);
+}

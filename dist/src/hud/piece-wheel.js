@@ -28,7 +28,7 @@ export function wheel(b, mobile) {
       : wheelCentre(s.wheel.x, s.wheel.y, radius, this.w, this.h);
   SLOTS.forEach((slot, i) => {
     const id = 'slot:' + slot.id,
-      why = slotWhy(s.model, b, slot.id, blocked[slot.id]),
+      why = slotWhy(s.model, b, slot.id, blocked[slot.id], s.sym),
       lit = !why && (s.wheel.hi === i || this.hover === id),
       a = slotAngle(i),
       mid = (inner + outer) / 2,

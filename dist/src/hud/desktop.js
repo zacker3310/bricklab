@@ -200,6 +200,8 @@ function controls() {
     hw = Math.max(...hints.map((line) => this.textWidth(line, 13))) + 24,
     hh = 28 + (hints.length - 1) * 18;
   this.rr(tx - 12, h - 113 - hh, hw, hh, 14, '#131e2bd9', null);
+  // A press goes through it to the build. Its words change with the ghost, and it would grow under the pointer.
+  this.items.at(-1).passes = true;
   this.hintTop = h - 113 - hh;
   hints.forEach((line, i) => this.text(line, tx, h - 99 - hh + i * 18, 13, C.muted));
   // What stands over the build has a ground of its own, or a bright piece behind it takes the words away.

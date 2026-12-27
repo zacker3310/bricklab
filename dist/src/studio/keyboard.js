@@ -39,6 +39,8 @@ const covered = () =>
   !!state.modal ||
   !!state.menu ||
   (hud.mode !== 'desktop' && !!(state.palette || (state.sheet === 'tree' ? treeShown(state) : state.sheet)));
+// The rows of the open menu. Nothing else takes the focus while it is open.
+const inMenu = ({ id }) => id.startsWith('menu:') && id !== 'menu:toggle' && id !== 'menu:close';
 const ONCE = new Set(['pieces', 'star']);
 // The control that was just pressed keeps the focus where the press put others before it in the list or took them away,
 // as turning a page of the catalog does. It may be off now, as More is on the last page.
@@ -121,12 +123,14 @@ export function bindKeyboard() {
       }
       // The key before this one may have changed the list and not been drawn yet.
       hud.draw();
-      const n = hud.zones.length;
+      const n = hud.zones.length,
+        menu = hud.zones.some(inMenu),
+        passed = (zone) => zone?.still || (menu && !inMenu(zone));
       // The panels that only keep presses from the build behind them are passed over.
       do {
         if (e.shiftKey) hud.focus = (hud.focus > 0 ? hud.focus : n) - 1;
         else hud.focus = (hud.focus + 1) % n;
-      } while (hud.zones[hud.focus]?.still);
+      } while (passed(hud.zones[hud.focus]));
       focused = hud.zones[hud.focus];
       hud.dirty = true;
       return;
@@ -142,7 +146,10 @@ export function bindKeyboard() {
       // A key held down does not go on opening the search or turning the star on and off.
       if (z && !z.disabled && !(e.repeat && ONCE.has(z.id))) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
       // Unless the press gave the focus to another control, as Replace gives it to the first of its choices.
-      if (focused === before) follow(z?.id);
+      if (focused === before) {
+        follow(z?.id);
+        if (z?.id === 'menu:toggle' && state.menu) focusOn(hud.zones.find(inMenu).id);
+      }
       dropStaleFocus();
       return;
     }
@@ -157,8 +164,9 @@ export function bindKeyboard() {
     }
     if ((e.ctrlKey || e.metaKey) && key === 'k') {
       e.preventDefault();
-      // The palette's commands act on the build, so a dialog that covers it closes first.
+      // The palette's commands act on the build, so a dialog or the menu that covers it closes first.
       if (state.modal) action('close');
+      state.menu = false;
       action('palette');
       return;
     }
@@ -201,6 +209,7 @@ export function bindKeyboard() {
     }
     if ((e.ctrlKey || e.metaKey) && key === 's') {
       e.preventDefault();
+      state.menu = false;
       action('download');
       return;
     }
@@ -267,7 +276,9 @@ export function bindKeyboard() {
     }
     if (over && !search) return;
     const w = state.wheel;
-    if (chooses(state) && !w && !state.carry && !state.aim) {
+    // Select has nothing for the keys to work on until something is selected, but selects everything itself.
+    const all = state.tool === 'select' && !state.sticky && key === 'a' && (e.ctrlKey || e.metaKey);
+    if ((chooses(state) || all) && !w && !state.carry && !state.aim) {
       const cmd = e.ctrlKey || e.metaKey,
         sized = e.shiftKey ? 4 : 1,
         dirs = { arrowright: 'right', arrowleft: 'right', arrowup: 'away', arrowdown: 'away' }[key];

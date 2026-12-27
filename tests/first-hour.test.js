@@ -4,10 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
 import { faults } from './support/titles.js';
-import { Model } from '../dist/src/model.js';
+import { readFileSync } from 'node:fs';
+import { Model, PARTS, STUD_CLASH, fullName } from '../dist/src/model.js';
+import { landing } from '../dist/src/symmetry.js';
+import { blockedSlots } from '../dist/src/wheel.js';
 import { onBar } from '../dist/src/hud/primitives.js';
 import { helpLayout } from '../dist/src/hud/help.js';
-import { fileRefusal, plainly, reasonOf, slotWhy } from '../dist/src/refusals.js';
+import { fileRefusal, moving, plainly, reasonOf, refused, slotWhy } from '../dist/src/refusals.js';
 import { chooses } from '../dist/src/wheel.js';
 
 const YELLOW = '#f4c747';
@@ -72,6 +75,14 @@ test('1. a bar is the whole of a tile, also between its buttons, and the build b
     [700, 82],
   ])
     assert.ok(!onBar(hud, x, y), `${x}, ${y}`);
+  // The hint lets a press through. It has other words with every move of the pointer, and would grow under it.
+  for (const [w, h] of [...DESKS, [1440, 900]])
+    for (const snapWhy of ['', 'Snapped: Ready']) {
+      const desk = drawn(w, h, { snapWhy }),
+        line = words(desk).find((it) => it.str.startsWith(snapWhy || 'Click to place'));
+      assert.ok(line, `${w} by ${h}`);
+      assert.ok(!onBar(desk, line.x + 4, line.y), `${w} by ${h}`);
+    }
 });
 
 test("2. the build's name is a button with a label at every size, and never reaches another control", () => {
@@ -221,6 +232,84 @@ test('7. what is in the way, and where a pane, a leaf and a hanging bracket go',
   const framed = model(at('wf43', 0, 0, 0)),
     pane = at('wp43', 0, 0, 6);
   assert.match(plainly(framed.valid(pane), framed.bricks, [pane]), /Point at the frame\.$/);
+});
+
+test('7. only a pane, a door leaf and a hanging bracket are told where they go, and every part has a name', () => {
+  const told = {};
+  for (const { id } of PARTS) {
+    const b = at(id, 0, 0, 0),
+      said = plainly(STUD_CLASH, [], [b]);
+    if (said !== STUD_CLASH) told[id] = said.split(/ (goes|hangs)/)[0];
+    const by = plainly('Space is occupied', [{ id: 'o', ...b }], [b]),
+      // By how it is said and not by the letter: no part's name begins with one of the odd words yet.
+      wanted = `Space is occupied by ${/^[aeio]/i.test(fullName(PARTS.find((p) => p.id === id))) ? 'an' : 'a'} `;
+    assert.ok(by.startsWith(wanted), by);
+  }
+  assert.deepEqual(told, { wp43: 'A pane', dl46: 'A door leaf', kd12: 'This bracket' });
+  // The frame that is there has to be the one it goes into.
+  const other = [at('wf22', 0, 0, 0), at('df46', 6, 0, 0)];
+  assert.match(plainly(STUD_CLASH, other, [at('wp43', 0, 0, 8)]), /Place the frame first\.$/);
+  assert.match(plainly(STUD_CLASH, other, [at('dl46', 0, 0, 8)]), /Point at the frame\.$/);
+});
+
+test('7. every reason the model has reaches a person as a sentence, and none is taken for another', () => {
+  const source = readFileSync(new URL('../dist/src/model.js', import.meta.url), 'utf8'),
+    found = [...source.matchAll(/(?:return|Error\(|error:|\? |: |= )\s*(['"])([A-Z][^'"\n]* [^'"\n]*)\1/g)].map(
+      (m) => m[2],
+    ),
+    reasons = [...new Set([...found, 'Outside the build plate', 'Outside the build space'])],
+    doc = { format: 'bricklab', version: 1, name: 'x', bricks: [{ id: 'a', ...at('b24', 0, 0, 0) }] },
+    b = at('b24', 0, 0, 0);
+  assert.ok(reasons.length > 30, `${reasons.length}`);
+  const OWN = {
+    'Invalid brick': 'This file has a piece that cannot be read, so it was not opened.',
+    'Invalid or duplicate brick ID': 'This file has a piece that cannot be read, so it was not opened.',
+    'Space is occupied': 'Two pieces of this file are in the same space, so it was not opened.',
+    'Outside the build plate': 'This file has a piece off the build plate, so it was not opened.',
+    'Outside the build space': 'This file has a piece outside the build space, so it was not opened.',
+  };
+  for (const why of reasons) {
+    assert.equal(plainly(why, [], [b]), why);
+    assert.equal(fileRefusal(Error(why), doc), OWN[why] ?? `Could not open this file: ${why.replace(/\.$/, '')}.`);
+  }
+});
+
+test('7. what is named as in the way is a piece that stays where it is', () => {
+  const X0 = { axis: 'x', at: 0 };
+  // With symmetry on, the partner of a piece in hand goes along, so the place it leaves is free.
+  const pair = model(at('b22', 2, 0, 0), at('b22', -4, 0, 0), at('p11', 4, 0, 0)),
+    [r, l] = pair.bricks,
+    { why, ghosts, gone } = landing(pair, { ...r, x: 3 }, r.id, X0);
+  assert.equal(why, 'Space is occupied');
+  assert.equal(plainly(why, pair.bricks, ghosts, moving(pair, gone)), 'Space is occupied by a plate 1 × 1');
+  assert.deepEqual([...gone].sort(), [r.id, l.id].sort());
+  // One without a partner leaves the piece at its image alone.
+  const lone = model(at('b22', 2, 0, 0), at('b24', -5, 0, 0)),
+    [only] = lone.bricks;
+  assert.deepEqual(landing(lone, { ...only, x: 3 }, only.id, X0).gone, [only.id]);
+  assert.deepEqual(landing(lone, at('b22', 8, 0, 0), null, X0).gone, []);
+
+  // On the wheel the image is raised as well, and meets what is over it.
+  const under = model(at('b22', 2, 0, 0), at('b22', -4, 0, 0), at('p11', -4, 3, 0)),
+    [low] = under.bricks,
+    raise = blockedSlots(under, low, X0).raise;
+  assert.equal(raise, 'Space is occupied');
+  assert.equal(slotWhy(under, low, 'raise', raise, X0), 'Space is occupied by a plate 1 × 1');
+
+  // The copies of a pattern follow their source.
+  const row = model(at('b22', 0, 0, 0)),
+    [source] = row.bricks;
+  row.addPattern({ id: 'new', name: 'Row', sources: [source.id], count: '3', x: '4', y: '0', z: '0' });
+  for (const x of [-3, 12]) assert.equal(row.add(at('p11', x, 0, 0)), null);
+  const ops = { update: [{ id: source.id, patch: { x: 4 } }] };
+  assert.equal(row.check(ops), 'Space is occupied');
+  assert.equal(refused(row.check(ops), row, ops), 'Space is occupied', 'a copy meets the plate, and no copy is named');
+  // What does stand in the way is still named, a copy of another pattern or a piece.
+  const onto = { update: [{ id: source.id, patch: { x: -3 } }] };
+  assert.equal(refused(row.check(onto), row, onto), 'Space is occupied by a plate 1 × 1');
+  const mine = row.bricks.at(-1),
+    into = { update: [{ id: mine.id, patch: { x: 4 } }] };
+  assert.equal(refused(row.check(into), row, into), 'Space is occupied by a brick 2 × 2');
 });
 
 test('8. each tool says what it wants on a touch screen, big enough to read and off every control', () => {

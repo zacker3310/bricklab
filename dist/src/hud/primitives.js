@@ -139,6 +139,7 @@ export const solid = (hud) =>
     return it.kind === 'swatch' || (it.kind === 'tile' && it.fill) ? [it] : [];
   });
 // Whether a point is on a bar, a panel or any other tile. A press there is not one on the build, also between the controls.
+// A message and the hint are tiles that a press goes through.
 export const onBar = (hud, x, y) =>
   hud.items.some(
     (it) =>

@@ -12,6 +12,33 @@ const ids = (d) => d.zones.map((z) => z.id);
 const same = (a, b) => expect(a.camera).toEqual(b.camera);
 // A point of the build that can be pressed: the middle of a brick's top.
 const top = (studio, b) => studio.worldPoint(b.x + 2, b.y + 3, b.z + 1);
+// Clicks at screen points, [x, y, ms] each with the time it is made at, however long the browser takes over them.
+const clicksAt = async (studio, ...clicks) => {
+  const start = Date.now() / 1000;
+  for (const [x, y, ms] of clicks) {
+    const event = { x, y, timestamp: start + ms / 1000 };
+    await studio.sendInput(
+      ['Input.dispatchMouseEvent', { ...event, type: 'mouseMoved' }],
+      ['Input.dispatchMouseEvent', { ...event, type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1 }],
+      ['Input.dispatchMouseEvent', { ...event, type: 'mouseReleased', button: 'left', clickCount: 1 }],
+    );
+    await studio.frames(2);
+  }
+};
+const zoom = async (studio, delta, times) => {
+  const { width, height } = studio.viewport();
+  await studio.page.mouse.move(width / 2, height / 2);
+  for (let i = 0; i < times; i++) {
+    await studio.page.mouse.wheel(0, delta);
+    await studio.frames();
+  }
+  await studio.settled();
+};
+const choosePart = async (studio, group, part) => {
+  await studio.click(`category:${group}`);
+  while (!(await studio.hasZone(`part:${part}`))) await studio.click('catalog:more');
+  await studio.click(`part:${part}`);
+};
 const over = (zones) =>
   zones.flatMap((a, i) =>
     zones
@@ -30,7 +57,6 @@ test.describe('1. a click that is not on the build', () => {
     ['the name of the renderer', (w, h) => [150, h - 28]],
     ['Autosave', (w, h) => [w - 90, h - 28]],
     ['the edge of the catalog', () => [20, 300]],
-    ['the hint', (w, h) => [w / 2 - 200, h - 127]],
     ['the toolbar between two buttons', (w, h) => [w / 2 - 244 + 59.5, h - 80]],
   ];
   for (const [what, at] of PLACES)
@@ -121,6 +147,56 @@ test.describe('1. a click that is not on the build', () => {
       const d = await studio.diag();
       expect([d.sel, d.measure, d.tool, d.wheel]).toEqual([before.sel, before.measure, before.tool, null]);
     });
+});
+
+test.describe('1. the hint', () => {
+  // A plate full of bricks, near enough to lie behind all that is on the screen.
+  const FULL = build('Full', []);
+  for (let x = -16; x < 16; x += 4) for (let z = -16; z < 16; z += 2) FULL.bricks.push(brick(`${x},${z}`, x, z));
+  test('lets a press through to the build, as a message does', async ({ studio }) => {
+    await studio.open({ project: FULL });
+    await zoom(studio, -400, 6);
+    const { width, height } = studio.viewport();
+    await studio.mouseClick(width / 2 - 200, height - 127);
+    expect((await studio.diag()).pieces).toBe(FULL.bricks.length + 1);
+  });
+
+  test('wherever a ghost shows, a click there places a piece, and elsewhere none', async ({ studio, page }) => {
+    const [w, h] = [1000, 560];
+    await page.setViewportSize({ width: w, height: h });
+    await studio.open({ project: FULL });
+    await zoom(studio, -400, 6);
+    const spots = [];
+    // All over the window, and closely on and beside the hint, which stands over the toolbar with the plate behind it.
+    for (let x = 24; x < w; x += 160) for (let y = 30; y < h; y += 100) spots.push([x, y]);
+    for (let x = 280; x < 780; x += 25) for (const y of [h - 140, h - 127]) spots.push([x, y]);
+    // And beside its end, where other words for the ghost would reach under the pointer.
+    for (let x = 656; x < 740; x += 6) spots.push([x, h - 127]);
+    let shown = 0;
+    for (const [x, y] of spots) {
+      // From open sky, where the hint is short.
+      await page.mouse.move(w - 5, 5);
+      await studio.frames();
+      await page.mouse.move(x, y);
+      await studio.frames(3);
+      const before = await studio.diag();
+      // The pointer trembles, and the ghost stays or stays away.
+      await page.mouse.move(x + 1, y);
+      await studio.frames(3);
+      const ghost = (await studio.diag()).ghosts.length;
+      expect(ghost, `${x}, ${y}`).toBe(before.ghosts.length);
+      if (y === h - 140 || y === h - 127) expect(ghost, `${x}, ${y} is on the hint or beside it`).toBe(1);
+      if (!ghost && (await studio.diag()).zones.some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h))
+        continue;
+      await studio.mouseClick(x + 1, y);
+      const d = await studio.diag();
+      expect(d.pieces - before.pieces, `${x}, ${y}: ${d.hint}`).toBe(ghost ? 1 : 0);
+      if (!ghost) continue;
+      shown++;
+      await studio.press('ControlOrMeta+z');
+    }
+    expect(shown).toBeGreaterThan(60);
+  });
 });
 
 test("2. the build's name opens Rename, with the mouse and with the keyboard", async ({ studio, page }) => {
@@ -227,6 +303,17 @@ test.describe('5. Select selects', () => {
     await studio.press('Delete');
     const d = await studio.until((now) => now.pieces === 1, 'two pieces gone');
     expect(d.history.undo).toBe(1);
+  });
+
+  test('Cmd+A selects everything, also with nothing selected yet', async ({ studio }) => {
+    await studio.open({ project: TRIO });
+    await studio.click('tool:select');
+    await studio.press('ControlOrMeta+a');
+    const d = await studio.until((now) => now.sel.length === 3, 'all of it');
+    expect([d.tool, d.wheel]).toEqual(['select', null]);
+    await studio.press('Escape');
+    await studio.press('ControlOrMeta+a');
+    await studio.until((now) => now.sel.length === 3, 'all of it again');
   });
 
   test('Shift+drag that begins on a piece draws the box too', async ({ studio }) => {
@@ -345,6 +432,79 @@ test.describe('7. refusals a person understands', () => {
     }
   });
 
+  test('a panel that finds no room for its studs is not taken for a pane', async ({ studio, page }) => {
+    // Half a stud off, the brick has its studs where a panel would close their way.
+    await studio.open({ project: TRIO });
+    await choosePart(studio, 'Walls', 'pn14');
+    await studio.click('settings');
+    await studio.click('half');
+    await studio.press('Escape');
+    const said = new Set();
+    for (let x = -10; x <= 14; x += 0.75) {
+      const p = await studio.screen(x, 3, -1.2);
+      await page.keyboard.down('Alt');
+      await page.mouse.move(p.x, p.y);
+      await studio.frames();
+      await page.keyboard.up('Alt');
+      said.add((await studio.diag()).hint);
+    }
+    expect([...said].join('\n')).not.toMatch(/pane|door leaf/);
+  });
+
+  test('Space is occupied names no piece that would move out of the way', async ({ studio }) => {
+    const small = brick('small', 6, 0, 0, 'p11');
+    const row = {
+      ...build('Row', [
+        brick('source', 0, 0, 0, 'b22'),
+        { ...brick('row/1/0', 2, 0, 0, 'b22'), feature: 'row' },
+        { ...brick('row/2/0', 4, 0, 0, 'b22'), feature: 'row' },
+        small,
+      ]),
+      ...{ version: 4, parameters: [] },
+      features: [{ id: 'row', name: 'Row', sources: ['source'], count: '3', x: '2', y: '0', z: '0' }],
+    };
+    await studio.open({ project: row });
+    await studio.click('tool:transform');
+    const p = await studio.worldPoint(1, 3, 1);
+    await studio.mouseClick(p.x, p.y);
+    await studio.until((d) => d.sel.join() === 'source', 'the source');
+    // The copies go along, and the last of them has the plate in its way. The first stands where the source would go.
+    await studio.click('xf:nudge:x:1');
+    await studio.until((d) => d.toast?.startsWith('Space is occupied'), 'the refusal');
+    expect((await studio.diag()).toast).not.toContain('brick 2 × 2');
+  });
+
+  for (const [side, small, down, from] of [
+    ['where it would go', 4, 1, [4.05, 1, 0.5]],
+    ['where its image would go', -5, 0, [3.55, 0, 1]],
+  ])
+    test(`with symmetry a piece in hand names what is ${side}, and not its image`, async ({ studio, page }) => {
+      await studio.open({
+        project: build('Pair', [
+          brick('r', 2, 0, 0, 'b22'),
+          brick('l', -4, 0, 0, 'b22'),
+          brick('small', small, 0, 0, 'p11'),
+        ]),
+      });
+      await studio.press('y');
+      await studio.until((d) => d.symmetry?.at === 0, 'the plane');
+      const p = await studio.worldPoint(3, 3, 1);
+      await studio.mouseClick(p.x, p.y, { button: 'right' });
+      await studio.clickSlot('move');
+      await studio.until((d) => d.carry, 'the piece in hand');
+      // One plate down from the top of the small one is where that stands.
+      for (let i = 0; i < down; i++) await studio.press('[');
+      const said = new Set();
+      for (let x = from[0]; x < from[0] + 0.9; x += 0.15) {
+        const to = await studio.screen(x, from[1], from[2]);
+        await page.mouse.move(to.x, to.y);
+        await studio.frames();
+        const { hint } = await studio.diag();
+        if (hint.includes('Space is occupied')) said.add(hint.split('  ')[0]);
+      }
+      expect([...said]).toEqual(['Space is occupied by a plate 1 × 1']);
+    });
+
   test('Space is occupied says by what', async ({ studio }) => {
     await studio.open({ project: build('Low', [brick('a', 0, 0), brick('b', 2, 0, 3)]) });
     await studio.click('tool:transform');
@@ -379,23 +539,56 @@ test.describe('11. a double click', () => {
     expect(d.pieces).toBe(1);
   });
 
-  for (const [what, gap] of [
-    ['at once', 0],
-    ['a moment apart', 180],
+  for (const [group, part] of [
+    ['Bricks', 'b24'],
+    ['Bricks', 'b11'],
+    ['Plates', 'p11'],
   ])
-    test(`places one piece, ${what}`, async ({ studio, page }) => {
-      await studio.open();
-      const p = await studio.worldPoint(0, 0, 4);
-      await page.mouse.move(p.x, p.y);
-      await page.mouse.click(p.x, p.y);
-      if (gap) await page.waitForTimeout(gap);
-      await page.mouse.click(p.x + 1, p.y);
-      await studio.frames(3);
-      expect((await studio.diag()).pieces).toBe(1);
-      // A click after that is one of its own.
-      await page.waitForTimeout(500);
-      await page.mouse.click(p.x, p.y);
-      await studio.until((d) => d.pieces === 2, 'the next brick on top');
+    for (const [what, gap] of [
+      ['at once', 0],
+      ['a moment apart', 180],
+      ['slowly', 280],
+    ])
+      test(`places one ${part}, ${what}`, async ({ studio }) => {
+        await studio.open();
+        await choosePart(studio, group, part);
+        // In the middle of a stud: beside the edge of one the next is a pixel away.
+        const p = await studio.worldPoint(0.5, 0, 4.5);
+        await clicksAt(studio, [p.x, p.y, 0], [p.x + 1, p.y, gap]);
+        expect((await studio.diag()).pieces).toBe(1);
+        // A click after that is one of its own.
+        await clicksAt(studio, [p.x, p.y, gap + 700]);
+        await studio.until((d) => d.pieces === 2, 'the next one');
+      });
+
+  test('a brisk stacker loses no click', async ({ studio }) => {
+    await studio.open();
+    const p = await studio.worldPoint(0, 0, 4);
+    await clicksAt(studio, ...Array.from({ length: 6 }, (_, i) => [p.x + (i % 2), p.y, i * 380]));
+    expect((await studio.diag()).pieces).toBe(6);
+  });
+
+  for (const [way, spot] of [
+    ['in a row', (i) => [i - 4, 0]],
+    ['one behind the other', (i) => [0, 4 - i]],
+    ['one before the other', (i) => [0, i - 4]],
+  ])
+    test(`quick clicks on neighbouring studs each place a piece from far away, ${way}`, async ({ studio }) => {
+      await studio.open({ project: { ...build('Wide', []), version: 4, plate: 64 } });
+      await choosePart(studio, 'Plates', 'p11');
+      await zoom(studio, 400, 40);
+      const clicks = [];
+      for (let i = 0; i < 8; i++) {
+        const [x, z] = spot(i),
+          // At the far side of the stud, or the plate before it would hide it.
+          p = await studio.screen(x + 0.5, 0, z + 0.1);
+        clicks.push([p.x, p.y, i * 200]);
+      }
+      // As near to each other as a hand that trembles is to itself.
+      expect(Math.hypot(clicks[1][0] - clicks[0][0], clicks[1][1] - clicks[0][1])).toBeLessThan(9);
+      await clicksAt(studio, ...clicks);
+      const { bricks } = (await studio.diag()).project;
+      expect(bricks.map((b) => [b.x, b.z])).toEqual(Array.from({ length: 8 }, (_, i) => spot(i)));
     });
 
   test('quick clicks at different spots each place a piece', async ({ studio, page }) => {
@@ -412,10 +605,7 @@ test.describe('11. a double click', () => {
     await studio.mouseClick(p.x, p.y, { button: 'right' });
     await studio.clickSlot('move');
     const to = await studio.worldPoint(0, 0, 9);
-    await page.mouse.move(to.x, to.y);
-    await page.mouse.click(to.x, to.y);
-    await page.mouse.click(to.x, to.y);
-    await studio.frames(3);
+    await clicksAt(studio, [to.x, to.y, 0], [to.x, to.y, 250]);
     const d = await studio.diag();
     expect([d.pieces, d.history.undo, d.carry, d.wheel]).toEqual([3, 1, null, null]);
   });
@@ -437,6 +627,71 @@ test('12. dark words on yellow have ink of 7 to 1 all the way through', async ({
       .slice(1, -1);
   expect(lines.length).toBeGreaterThanOrEqual(6);
   expect(Math.min(...lines)).toBeGreaterThanOrEqual(7);
+});
+
+test.describe('13. the menu of a narrow window, with the keyboard', () => {
+  const open = async (studio) => {
+    await studio.page.setViewportSize({ width: 1000, height: 700 });
+    await studio.open({ project: TRIO });
+    const place = (await studio.diag()).zones.findIndex((z) => z.id === 'menu:toggle');
+    await studio.page.mouse.move(4, 696);
+    for (let i = 0; i <= place; i++) await studio.press('Tab');
+    expect((await studio.diag()).focus).toBe('menu:toggle');
+    await studio.press('Enter');
+    return studio.until((d) => d.menu, 'the menu');
+  };
+  const rows = (d) => ids(d).filter((id) => /^menu:(?!toggle|close)/.test(id));
+
+  test('has the focus on its first row, and Tab goes round in it', async ({ studio }) => {
+    const d = await open(studio),
+      all = rows(d);
+    expect(all.length).toBeGreaterThan(3);
+    expect(d.focus).toBe(all[0]);
+    for (const id of [...all.slice(1), all[0]]) {
+      await studio.press('Tab');
+      expect((await studio.diag()).focus).toBe(id);
+    }
+    for (const id of [...all].reverse()) {
+      await studio.press('Shift+Tab');
+      expect((await studio.diag()).focus).toBe(id);
+    }
+    await studio.press('Enter');
+    const after = await studio.until((now) => !now.menu, 'the row to act');
+    expect(after.pieces).toBe(3);
+  });
+
+  test('opened with the mouse, Tab begins at its first row and Shift+Tab at its last', async ({ studio, page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await studio.open({ project: TRIO });
+    for (const [key, at] of [
+      ['Tab', 0],
+      ['Shift+Tab', -1],
+    ]) {
+      await studio.click('menu:toggle');
+      await studio.press(key);
+      const d = await studio.diag();
+      expect(d.focus).toBe(rows(d).at(at));
+      await studio.press('Escape');
+    }
+  });
+
+  test('closes for the commands, and the keys work afterwards', async ({ studio, page }) => {
+    await open(studio);
+    await studio.press('ControlOrMeta+k');
+    await expect(palette(page)).toHaveCount(1);
+    expect((await studio.diag()).menu).toBe(false);
+    await page.keyboard.type('move tool');
+    await page.keyboard.press('Enter');
+    await studio.until((d) => d.tool === 'transform' && !d.menu, 'the Move tool');
+    await studio.press('b');
+    await studio.until((d) => d.tool === 'build', 'a key to work');
+    // Saving is a command as well.
+    await studio.click('menu:toggle');
+    const download = page.waitForEvent('download');
+    await studio.press('ControlOrMeta+s');
+    await download;
+    expect((await studio.diag()).menu).toBe(false);
+  });
 });
 
 test.describe('13. between 760 and 1120 pixels', () => {

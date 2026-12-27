@@ -81,8 +81,8 @@ export function useSlot(slotId, id, keep = false) {
     slot = SLOTS.find((s) => s.id === slotId);
   if (!b || !slot) return;
   // The same reasons that dim a slot, so a key, a click and a flick are refused in the same words.
-  const blocked = blockedSlots(model, b, state.sym, slot.kind === 'tweak' ? heldBy(id) : null),
-    why = slotWhy(model, b, slotId, blocked[slotId]);
+  const held = slot.kind === 'tweak' ? heldBy(id) : null,
+    why = slotWhy(model, b, slotId, blockedSlots(model, b, state.sym, held)[slotId], state.sym, held);
   if (why) {
     toast(`${slot.label}: ${why}`);
     return;

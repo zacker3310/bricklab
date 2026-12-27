@@ -6,7 +6,7 @@
 // they are made, since any change of the build does, so what they leave without an image is said too.
 import { bothSides, joined, landing, leading, leftAlone, pairing, sourcesOf, UNLIKE } from '../symmetry.js';
 import { model, state } from './stage.js';
-import { plainly } from '../refusals.js';
+import { moving, plainly, refused } from '../refusals.js';
 import { toast } from './feedback.js';
 
 // Which pieces had their image when the build was last looked at, while symmetry is on.
@@ -29,11 +29,7 @@ let last = { revision: null, also: 0, words: null, added: null };
 const ofLast = () => (state.sym && last.revision === model.revision ? last : null);
 
 // What a person is told of the model's answer to an edit.
-export function told(why, { add = [], update = [], remove = [] }) {
-  if (!why) return why;
-  const pieces = [...add, ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch }))];
-  return plainly(why, model.bricks, pieces, [...update.map(({ id }) => id), ...remove]);
-}
+export const told = (why, ops) => refused(why, model, ops);
 // Makes an edit, as Model.batch takes it, and answers why not, or nothing. `plain` makes the same edit without symmetry
 // where a shorter way than a batch does it. `lift` is the id of a piece that its wheel raises or lowers: each press is a step
 // of its own to undo, and all of them one run. `make` takes the edit, and that of both sides, in place of Model.batch.
@@ -96,12 +92,13 @@ export const toCopy = (list) => (state.sym ? leading(model.bricks, list, state.s
 // `ignore` is the id of the piece that is moved there. The pointer asks with every move, so the answer is kept.
 let spot = {};
 export function spotFor(b, ignore) {
-  if (!state.sym) return { why: plainly(model.valid(b, ignore), model.bricks, [b], [ignore]), ghosts: b };
+  if (!state.sym)
+    return { why: plainly(model.valid(b, ignore), model.bricks, [b], moving(model, [ignore])), ghosts: b };
   const { part, x, y, z, r, dx, dz, color, finish } = b,
     key = JSON.stringify([part, x, y, z, r, dx, dz, color, finish, ignore, state.sym, model.revision]);
   if (spot.key !== key) {
-    const { why, ghosts } = landing(model, b, ignore, state.sym);
-    spot = { key, why: plainly(why, model.bricks, ghosts, [ignore]), ghosts };
+    const { why, ghosts, gone } = landing(model, b, ignore, state.sym);
+    spot = { key, why: plainly(why, model.bricks, ghosts, moving(model, gone)), ghosts };
   }
   return spot;
 }

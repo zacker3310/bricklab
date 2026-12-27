@@ -27,18 +27,33 @@ let lastSolve = null,
 // How far from the pointer a ghost at the edge of the plate may be, in studs.
 const BESIDE = 1.5;
 // The second click of a double one puts nothing down where the first just has. How soon that is, in milliseconds, and how
-// near, in pixels. `put` is the click that put a piece down last, with the tool and the build as it left them: after Undo or
-// with another tool a click is a new one.
-const TWICE = 400,
+// near at most, in pixels. `put` is the click that put a piece down last, with the piece, and the tool and the build as it left
+// them: after Undo or with another tool a click is a new one.
+const TWICE = 300,
   NEAR = 6;
 let put = null;
-const again = (x, y, at) =>
-  !!put &&
-  put.tool === state.tool &&
-  put.revision === model.revision &&
-  at - put.at < TWICE &&
-  Math.hypot(x - put.x, y - put.y) < NEAR;
-const putDown = (x, y, at) => (put = { x, y, at, tool: state.tool, revision: model.revision });
+const putDown = (x, y, at, id) => (put = { x, y, at, id, tool: state.tool, revision: model.revision });
+// Half of the way on screen from a stud where `b` stands to the nearest one beside it, or before or behind it. Less than
+// that away a click is at the same stud.
+function halfStud({ x, y, z }) {
+  const at = (dx, dz) => world.pixelOf(x + dx, y * UNIT, z + dz),
+    from = at(0, 0),
+    next = state.half ? 0.5 : 1;
+  return Math.min(...[at(next, 0), at(0, next)].map((to) => Math.hypot(to.x - from.x, to.y - from.y))) / 2;
+}
+// Whether a click is the second of a double one: soon after the first, and at the same spot. Seen from far away the next
+// stud is a few pixels on, and a click there is one of its own, unless it would put a piece on the one just put down. At the
+// same stud the pointer may now be on the side of that piece, and the next would go beside it: it is a double click still.
+function again(x, y, at) {
+  if (!put || put.tool !== state.tool || put.revision !== model.revision || at - put.at >= TWICE) return false;
+  const away = Math.hypot(x - put.x, y - put.y),
+    b = model.piece(put.id);
+  if (away >= NEAR) return false;
+  if (!b || away < halfStud(b)) return true;
+  if (state.tool !== 'build' && !state.carry) return world.hit(x, y)?.id === b.id;
+  const next = pointed(x, y);
+  return !!next && ['x', 'z', 'dx', 'dz'].every((k) => (next[k] ?? 0) === (b[k] ?? 0));
+}
 // Whether a control or a bar has a point of the screen, so that nothing of the build is under it.
 export const covered = (x, y) => !!hud.hit(x, y) || onBar(hud, x, y);
 const placed = () => added().at(-1);
@@ -59,7 +74,7 @@ function dropCarried(at) {
     toast(err);
     return;
   }
-  putDown(session.lastPointer.x, session.lastPointer.y, at);
+  putDown(session.lastPointer.x, session.lastPointer.y, at, from ? from.id : placed());
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   toast(
@@ -163,7 +178,11 @@ export function updatePreview() {
     both = state.sym && session.candidate && spotFor(session.candidate, ignoreId()),
     // What the model says of it, or in more words what is in the way.
     said =
-      session.candidate && !both && !lastSolve.ok ? told(lastSolve.why, asEdit(session.candidate)) : lastSolve?.why,
+      session.candidate && !lastSolve.ok
+        ? both
+          ? (both.why ?? lastSolve.why)
+          : told(lastSolve.why, asEdit(session.candidate))
+        : lastSolve?.why,
     ok = !!session.candidate && (both ? !both.why : lastSolve.ok) && !full;
   world.preview(both ? both.ghosts : session.candidate, ok);
   world.marks(ok ? lastSolve.marks : null);
@@ -248,7 +267,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
       const err = place(session.candidate);
       if (err) toast(err);
       else {
-        putDown(x, y, mods.at);
+        putDown(x, y, mods.at, placed());
         clickSound();
         used({ part: session.candidate.part, colour: session.candidate.color });
         if (leftOut()) toast(leftOut(), 'undo');

@@ -50,14 +50,17 @@ export function refusal(model, b, ignore, sym, held = null) {
     both = bothSides(model.bricks, ops, sym, { held });
   return both.error ?? (both.also ? model.check(both.ops) : model.valid(b, ignore));
 }
-// What a piece would do at a spot with symmetry on: { why, ghosts }, with the reason it can't go there, or null, and the
-// pieces that would stand there afterwards. A piece that is moved takes its partner along where it has one.
+// What a piece would do at a spot with symmetry on: { why, ghosts, gone }, with the reason it can't go there, or null, the
+// pieces that would stand there afterwards, and the ids of those that would leave their places. A piece that is moved takes
+// its partner along where it has one.
 export function landing(model, b, ignore, sym) {
-  const alone = ignore && !partnerOf(model.bricks, model.piece(ignore), sym),
+  const partner = ignore ? partnerOf(model.bricks, model.piece(ignore), sym) : null,
+    alone = ignore && !partner,
     image = imageOf(b, sym);
   return {
     why: refusal(model, b, ignore, sym),
     ghosts: alone || standing(image) === standing(b) ? [b] : [b, image],
+    gone: [ignore, partner?.id].filter(Boolean),
   };
 }
 export const UNLIKE = 'A mirror image has another colour or finish';

@@ -52,7 +52,7 @@ export function hint() {
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
   }
   if (slot && b) {
-    const why = slotWhy(s.model, b, slot.id, blockedSlots(s.model, b, s.sym)[slot.id]);
+    const why = slotWhy(s.model, b, slot.id, blockedSlots(s.model, b, s.sym)[slot.id], s.sym);
     if (why) return `${slot.label}: ${why}`;
   }
   if (s.wheel)
