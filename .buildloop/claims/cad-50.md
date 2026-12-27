@@ -76,5 +76,9 @@ Drawn and turned (J4 and J6). Tests are in `e2e/hinge.spec.js` (desktop) unless 
   it is: `tests/hinge-out.test.js`.
 - Sections, frames, boxes and views go by the drawn place: `tests/turned.test.js`.
 
-For the integrator: `dist/sw.js` needs `src/hinge.js`, `src/joints.js`, `src/pose.js`, `src/turned.js`, `src/hud/hinge.js` and
-`src/studio/hinge.js`. The merge number goes in `HINGE_VERSION`, `dist/src/joints.js`, and in `FILE_VERSIONS`.
+- After the review and joined with 0.12.53: a refused move between groups is told in a dry run and for real; a turn gives the card another
+  picture; the open hinge comes first; X, Y and Z are behind More on a phone on its side; the studio says that only grouped pieces turn;
+  files are version 9 (`hinge-v9.bricklab`). Tests and evidence in `.buildloop/verify/cad-50.md`, first part.
+
+For the integrator: the version number, the times on a quiet Mac, and Linux pictures. `dist/sw.js` lists the six files, and
+`HINGE_VERSION` is 9.

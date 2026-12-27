@@ -1,6 +1,51 @@
 # VERIFY cad-50
 
-One hinge. **Gate 2 stands first**; gate 1, on the domain alone, is below it as it was written then.
+One hinge. **The joined code stands first**, then gate 2 and gate 1 as they were written then.
+
+## Joined with 0.12.53, after the review of gate 2
+
+On `cad-63-land` at `c3c6700` (0.12.53), merged into the branch. The file number is 9. Other lanes ran browsers all the while, and the load
+average was 14 to 24.
+
+### Evidence
+
+**Gate 1 again.** `tests/oracle-2/` is cut from `c3c6700`; its 13 files are the same bytes as those of `4a5d1c2`, since 0.12.53 touched none of
+these modules. In full, 5 of 5: I-1 26,880 steps, I-2 to I-4 141,417 steps, I-5 45,410 openings, no difference, the counts of the last time. @@LATTICE@@
+65 and 24 planted mistakes from before and 15 new ones in what is new here: all caught.
+
+`npm test` 2,502 of 2,502, `npm run check` exits 0, the service worker's list included. @@BROWSER@@
+
+**The five findings**, each with a test that failed first:
+
+| Finding | Now | Test |
+|---|---|---|
+| regroup answered ok and did nothing | `arrange()` can try, and the tool uses its answer both times | `an assistant is told that a piece cannot leave ...`; `what the panel of groups would be refused ...` |
+| a card kept the closed picture | `lookOf()` has the angle and what turns, only while a hinge is open | `the card in My Builds gets another picture ...`; `a turned hinge changes the look ...` |
+| two arms on a post | the open one is the hinge of the post | `of two arms on one post ...` |
+| X, Y and Z gone on a phone on its side | a row of their own behind More | `on its side the keys that move the hinge are behind More ...`; `on a screen on its side the keys ...` |
+| what turns | "Only pieces grouped with the turning part turn with it." | `what stands on the arm and is not grouped with it ...`; `a piece that grips the arm ...` |
+
+**Other answers that were dropped.** One more was wrong: `copyInto()` of `copies.js`, new in 0.12.53. With a hinge open the copy of a whole
+group lost its group. It is asked again now, and a refusal is answered. `dissolvePattern` in `webmcp.js` uses its answer too. The others
+cannot be refused where they stand: `dissolvePattern` in `actions.js` (the pattern comes from the list), `setInstructions` in
+`step-edit.js` (asked two lines before), renaming a build and the steps back to automatic (no piece moves).
+
+**Also from the join.** The field for the angle goes by `typeInto()`: Tab goes round X, Y, Z and the angle, a press elsewhere applies, Esc drops.
+A group with a hidden piece still has its hinge in hand, turns whole, and says so. `copy` with `joints` is refused in words by 0.12.53's own rule.
+
+**Looked at.** 844x390, 568x320 and 320x568: the bar, the refusal, More and the form. At 568x320 the three rows behind More reached the button
+beside the build by a few pixels; they stand closer now, 44 px each.
+
+### Old tests changed
+
+- 9 as an unknown number is 10 now: `offsets`, `patterns`, `plate`, `windows-doors`, `colours`, `keep`, `open`, `history` and `e2e/library.spec.js`.
+  `FILE_VERSIONS` ends in 9 in `offsets`, `patterns`, `open` and `tests/identical/sides.js`.
+- `joints.test.js`: two reasons have the new sentence, one comparison leaves it out, and the parts test holds 9.
+
+### Not tested
+
+- The time, on a quiet Mac. Linux pictures. Safari, Firefox and a real phone.
+- On the desktop the sentence about groups is in the form, the refusal and the message after a turn, not beside the field.
 
 ## Gate 2, with the hinge drawn (J4) and turned by hand (J6)
 
