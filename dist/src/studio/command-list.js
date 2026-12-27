@@ -97,6 +97,7 @@ export function defineCommands() {
     ['ortho', 'Toggle Orthographic Camera', 'O', 'perspective projection parallel flat'],
     ['xray', 'Toggle X-ray', 'X', 'see through'],
     ['section', 'Section Plane', '', 'cut slice clip inside'],
+    ['uncut', 'Section Off', '', 'whole build uncut show all'],
     ['explode', 'Exploded View', '', 'spread apart layers'],
     ['light', 'Lighting', '', 'lights sun daylight evening'],
     ['turntable', 'Turntable', '', 'spin present'],

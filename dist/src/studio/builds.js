@@ -19,6 +19,7 @@ import { MARQUEE } from '../marquee.js';
 import { askFields } from '../commands.js';
 import { LibraryError } from '../library.js';
 import { isEmpty } from '../keep.js';
+import { reasonOf } from '../refusals.js';
 import { buildName, displayName, fileName, reasonText } from '../shelf.js';
 import { pageOf } from '../hud/builds.js';
 import { model, session, state, hud, world } from './stage.js';
@@ -179,7 +180,7 @@ const OK = ['lib:back', 'OK'];
 // Why something was not done, and buttons for what there is to do about it.
 export function refuse(err, id, name) {
   if (!(err instanceof LibraryError)) throw err;
-  const text = reasonText(err.code, { name: displayName(name), reason: err.message }),
+  const text = reasonText(err.code, { name: displayName(name), reason: reasonOf(err) }),
     ways = {
       unsaved: [['lib:file', 'Download File']],
       full: [['lib:trash', 'Open the Trash']],

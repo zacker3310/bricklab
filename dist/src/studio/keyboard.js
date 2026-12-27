@@ -1,5 +1,5 @@
 // The keyboard: shortcuts, the keys that drive the wheel and the Move tool, and focus moving from control to control.
-import { SLOTS, armed } from '../wheel.js';
+import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
 import { session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
@@ -13,6 +13,7 @@ import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
+import { treeShown } from '../hud/edit.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
 import { explodeKey, sectionKey } from './inside.js';
@@ -32,6 +33,12 @@ export function focusOn(id) {
   focused = hud.zones[hud.focus];
   hud.dirty = true;
 }
+// Whether something lies over the whole build: a dialog, or the catalog, the menu or the colours of a touch layout. No key
+// edits what is behind it.
+const covered = () =>
+  !!state.modal ||
+  !!state.menu ||
+  (hud.mode !== 'desktop' && !!(state.palette || (state.sheet === 'tree' ? treeShown(state) : state.sheet)));
 const ONCE = new Set(['pieces', 'star']);
 // The control that was just pressed keeps the focus where the press put others before it in the list or took them away,
 // as turning a page of the catalog does. It may be off now, as More is on the last page.
@@ -140,7 +147,8 @@ export function bindKeyboard() {
       return;
     }
     hud.focus = -1;
-    const key = plainKey(e);
+    const key = plainKey(e),
+      over = covered();
     if (state.palette && !state.modal) {
       // Esc closes the page with all the colours and nothing behind it. Any other key does what it does without it.
       state.palette = null;
@@ -162,6 +170,11 @@ export function bindKeyboard() {
       }
       return;
     }
+    if (over && (e.ctrlKey || e.metaKey) && key === 'z') {
+      e.preventDefault();
+      return;
+    }
+    if (over && !state.modal && key !== 'escape' && !e.ctrlKey && !e.metaKey) return;
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
     if ((e.ctrlKey || e.metaKey) && key === 'z') {
@@ -224,7 +237,7 @@ export function bindKeyboard() {
         state.measure = [];
         showSelection();
       } else if (
-        state.tool === 'transform' &&
+        chooses(state) &&
         state.sel.length &&
         !state.modal &&
         !state.wheel &&
@@ -250,9 +263,9 @@ export function bindKeyboard() {
       hud.dirty = true;
       return;
     }
-    if (state.modal) return;
+    if (over) return;
     const w = state.wheel;
-    if (state.tool === 'transform' && !w && !state.carry && !state.aim) {
+    if (chooses(state) && !w && !state.carry && !state.aim) {
       const cmd = e.ctrlKey || e.metaKey,
         sized = e.shiftKey ? 4 : 1,
         dirs = { arrowright: 'right', arrowleft: 'right', arrowup: 'away', arrowdown: 'away' }[key];

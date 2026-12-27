@@ -7,6 +7,7 @@ import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { displayName } from '../shelf.js';
+import { chooses } from '../wheel.js';
 import { symmetryTool } from './symmetry.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines, pictureScale } from './primitives.js';
@@ -39,7 +40,7 @@ export const groupInHand = (s) =>
   sharedFor(s, s.model, s.model.revision, s.sel, s.exact, s.picked, s.visOff, s.visOff.size, s.behind);
 // Whether a row stands for what is selected, leaving out what is hidden, which cannot be.
 function isPicked(s, row) {
-  if (s.tool !== 'transform' || !s.sel.length || row.hidden === 'all') return false;
+  if (!chooses(s) || !s.sel.length || row.hidden === 'all') return false;
   const on = selection(s),
     unseen = outOfSight(s);
   return row.ids.some((id) => on.has(id)) && row.ids.every((id) => on.has(id) || unseen.has(id));
@@ -137,7 +138,7 @@ export function outlinePanel(hud, touch) {
         ]
       : [
           ['tree:rename', 'Rename'],
-          groups && s.tool === 'transform' ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
+          groups && chooses(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
           ['tree:regroup', 'Move To'],
           ['xf:focus', 'Frame'],
         ],

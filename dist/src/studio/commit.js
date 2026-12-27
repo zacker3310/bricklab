@@ -6,6 +6,7 @@
 // they are made, since any change of the build does, so what they leave without an image is said too.
 import { bothSides, joined, landing, leading, leftAlone, pairing, sourcesOf, UNLIKE } from '../symmetry.js';
 import { model, state } from './stage.js';
+import { plainly } from '../refusals.js';
 import { toast } from './feedback.js';
 
 // Which pieces had their image when the build was last looked at, while symmetry is on.
@@ -27,6 +28,12 @@ export const heldBy = (id) => (state.sym && going(`${byWheel(id)}:${state.sym.ax
 let last = { revision: null, also: 0, words: null, added: null };
 const ofLast = () => (state.sym && last.revision === model.revision ? last : null);
 
+// What a person is told of the model's answer to an edit.
+export function told(why, { add = [], update = [], remove = [] }) {
+  if (!why) return why;
+  const pieces = [...add, ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch }))];
+  return plainly(why, model.bricks, pieces, [...update.map(({ id }) => id), ...remove]);
+}
 // Makes an edit, as Model.batch takes it, and answers why not, or nothing. `plain` makes the same edit without symmetry
 // where a shorter way than a batch does it. `lift` is the id of a piece that its wheel raises or lowers: each press is a step
 // of its own to undo, and all of them one run.
@@ -36,7 +43,7 @@ export function commit(
   { coalesce = null, lift = null, plain = () => model.batch(ops, label, coalesce) } = {},
 ) {
   const { sym } = state;
-  if (!sym) return plain();
+  if (!sym) return told(plain(), ops);
   const name = coalesce ?? (lift && byWheel(lift)),
     // Steps of one move are one step to undo as long as the plane stays where it is.
     key = name && `${name}:${sym.axis}${sym.at}`,
@@ -54,7 +61,7 @@ export function commit(
     { behind } = state,
     err = model.batch(both.ops, both.also ? `${label} and ${theirs} mirror image` : label, coalesce && `${key}:${no}`);
   making = null;
-  if (err) return err;
+  if (err) return told(err, both.ops);
   const done = model.revision !== revision;
   if (done) run = { key, no, at, revision: model.revision, held, was };
   last = {
@@ -80,7 +87,7 @@ export const added = () => ofLast()?.added ?? model.lastAdded;
 // Why an edit would be refused, or null.
 export function trial(ops) {
   const both = sides(ops);
-  return both.error ?? model.check(both.ops);
+  return both.error ?? told(model.check(both.ops), both.ops);
 }
 // The edit as it would be made.
 export const sides = (ops) =>
@@ -92,10 +99,13 @@ export const toCopy = (list) => (state.sym ? leading(model.bricks, list, state.s
 // `ignore` is the id of the piece that is moved there. The pointer asks with every move, so the answer is kept.
 let spot = {};
 export function spotFor(b, ignore) {
-  if (!state.sym) return { why: model.valid(b, ignore), ghosts: b };
+  if (!state.sym) return { why: plainly(model.valid(b, ignore), model.bricks, [b], [ignore]), ghosts: b };
   const { part, x, y, z, r, dx, dz, color, finish } = b,
     key = JSON.stringify([part, x, y, z, r, dx, dz, color, finish, ignore, state.sym, model.revision]);
-  if (spot.key !== key) spot = { key, ...landing(model, b, ignore, state.sym) };
+  if (spot.key !== key) {
+    const { why, ghosts } = landing(model, b, ignore, state.sym);
+    spot = { key, why: plainly(why, model.bricks, ghosts, [ignore]), ghosts };
+  }
   return spot;
 }
 

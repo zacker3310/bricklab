@@ -5,7 +5,7 @@ import { groundName, part, partTitle, titled } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
-import { solid, room, clearSpot, pictureScale, evenLines } from './primitives.js';
+import { solid, room, clearSpot, pictureScale, evenLines, clip } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { sectionBarShown } from './inside.js';
@@ -13,6 +13,12 @@ import { historyShown } from './history.js';
 import { slotsFor } from './colours.js';
 import { nextButton } from './edit.js';
 import { TABS, colours, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
+const NARROW = ['help', 'check', 'parts', 'steps:open', 'edit:history', 'design', 'palette', 'sound'];
+const TIPS = {
+  select: 'Tap a piece for its actions. To pick several, use Move.',
+  transform: 'Tap pieces to select them, then drag a handle to move them.',
+  measure: 'Tap two pieces to see how far apart they are.',
+};
 // Phones and tablets: the build gets the screen. Portrait has a top bar and a thumb dock; landscape has a rail down the
 // left edge. Everything stays inside the safe areas (notch, camera island, home indicator) and every target is at least
 // 44 px.
@@ -28,8 +34,7 @@ export function phone() {
     this.rr(8, top, w - 16, 56, 18, '#131e2bea', null);
     this.button('menu:toggle', '', 16, top + 6, 44, 44, { icon: 'menu', aria: 'Menu' });
     const tw = w - 70 - 120;
-    this.text(s.model.name, 70, top + 20, this.fit(s.model.name, tw, 15, 750), C.text, 750);
-    this.text(s.saved, 70, top + 38, 11, C.muted);
+    buildsName(this, { x: 64, y: top + 6, w: tw + 6, h: 44 });
     this.button('undo', '', w - 112, top + 6, 44, 44, { icon: 'undo', disabled: !s.model.past.length, aria: 'Undo' });
     this.button('redo', '', w - 62, top + 6, 44, 44, {
       icon: 'redo',
@@ -97,15 +102,26 @@ export function phone() {
     this.button('redo', '', rx - 52, 12, 44, 44, { icon: 'redo', disabled: !s.model.future.length, aria: 'Redo' });
     this.button('menu:toggle', '', rx, 12, 44, 44, { icon: 'menu', aria: 'Menu' });
     this.viewButtons(rx, 64);
+    // The build's name stands beside the rail, as wide as it is and no wider than the buttons leave room for.
+    const nx = x + 84,
+      nw = Math.min(
+        200,
+        rx - 104 - 8 - nx,
+        12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11)),
+      );
+    this.rr(nx, 12, nw, 44, 14, '#131e2bea', null);
+    buildsName(this, { x: nx, y: 12, w: nw, h: 44 });
   }
-  // The first time you build on a touch screen, a coach mark explains tap to aim, tap to place.
+  // The first time a tool is used on a touch screen, a coach mark says what it wants.
   if (
-    s.coach &&
+    (s.tool === 'build' ? s.coach : s.tips?.[s.tool]) &&
+    !(s.tool === 'transform' && (s.sel.length || s.tools)) &&
+    !(s.tool === 'measure' && s.measure.length) &&
+    !s.sticky &&
     !viewPanelShown(s, true) &&
     !historyShown(s, true) &&
     !sectionBarShown(s, true) &&
     !s.view.explode &&
-    s.tool === 'build' &&
     !s.aim &&
     !s.sheet &&
     !s.menu &&
@@ -113,13 +129,38 @@ export function phone() {
     !s.wheel &&
     !s.steps
   ) {
-    const text = `Tap the ${groundName(s.model.plate)} to aim a brick, then tap Place.`,
-      cw = Math.min(w - 32, this.textWidth(text, 14, 650) + 36),
-      cx = (w - cw) / 2;
-    this.rr(cx, this.coachY, cw, 46, 16, C.yellow, null, { role: 'toast', id: 'coach:dismiss' });
-    this.text(text, w / 2, this.coachY + 23, this.fit(text, cw - 24, 14, 650), '#17202a', 650, 'center');
-    this.zones.push({ id: 'coach:dismiss', label: 'Dismiss Tip', x: cx, y: this.coachY, w: cw, h: 46 });
+    const text = TIPS[s.tool] ?? `Tap the ${groundName(s.model.plate)} to aim a brick, then tap Place.`,
+      id = s.tool === 'build' ? 'coach:dismiss' : `tip:${s.tool}`,
+      cw = Math.min(w - 32 - (land ? 2 * (sf.l + 82) : 0), this.textWidth(text, 14, 650) + 36),
+      // On two lines where one would be too small to read.
+      size = this.fit(text, cw - 24, 14, 650),
+      rows = size < 12 ? evenLines(this, text, 2, 13, 650) : [text],
+      ch = rows.length > 1 ? 56 : 46,
+      cx = (w - cw) / 2,
+      // Move has the way to its edit tools down there.
+      cy = (s.tool === 'transform' ? this.dockY - 62 : this.coachY + 46) - ch;
+    this.rr(cx, cy, cw, ch, 16, C.yellow, null, { role: 'toast', id });
+    rows.forEach((row, i) =>
+      this.text(
+        ...[row, w / 2, cy + ch / 2 + (i - (rows.length - 1) / 2) * 18],
+        ...[rows.length > 1 ? 13 : size, '#17202a', 650, 'center'],
+      ),
+    );
+    this.zones.push({ id, label: 'Dismiss Tip', x: cx, y: cy, w: cw, h: ch });
   }
+}
+// The name of the build with the state of its saving under it, which is the button that opens Rename. `box` is what can be
+// pressed. The top bar of the desktop has the same.
+export function buildsName(hud, box, { size = 15, weight = 750 } = {}) {
+  const { s } = hud,
+    { x, y, w, h } = box,
+    room = w - 6,
+    id = 'lib:rename',
+    small = Math.max(12, hud.fit(s.model.name, room, size, weight));
+  if (hud.hover === id) hud.rr(x, y, w, h, 10, '#24323f', null, { role: 'button', id });
+  hud.text(clip(hud, s.model.name, room, small, weight), x + 6, y + h / 2 - 8, small, C.text, weight);
+  hud.text(clip(hud, s.saved, room, 11), x + 6, y + h / 2 + 10, 11, C.muted);
+  hud.zones.push({ id, label: `Rename This Build: ${s.model.name}`, ...box });
 }
 // The piece in hand: tapping it opens the catalog sheet.
 export function pieceChip(x, y, w, h, square) {
@@ -145,10 +186,10 @@ export function pieceChip(x, y, w, h, square) {
 }
 export function viewButtons(x, y) {
   this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset View' });
-  this.button('topview', '', x, y + 52, 44, 44, { icon: 'grid', aria: 'Top View' });
+  this.button('topview', '', x, y + 52, 44, 44, { icon: 'above', aria: 'Top View' });
   // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
   this.button('view', '', x - 52, y, 44, 44, {
-    icon: 'camera',
+    icon: 'cube',
     active: viewPanelShown(this.s, true),
     disabled: !!(this.s.steps || this.s.view.explode),
     aria: 'View Panel',
@@ -208,10 +249,11 @@ export function menu() {
   const w = this.w,
     h = this.h,
     sf = this.safe,
+    desk = this.mode === 'desktop',
     land = this.mode === 'landscape';
   this.items.push({ kind: 'scrim', color: '#080f1844' });
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
-  const items = [
+  const every = [
     ['projects', 'My Builds', 'Your builds, starters and files'],
     ['plate', 'Build Plate', 'Its size, or the bare table'],
     ['lib:share', 'Share', 'A link that holds this build'],
@@ -227,6 +269,10 @@ export function menu() {
     ['design', 'Design', 'Parameters and patterns'],
     ['palette', 'Commands', 'Every action, searchable'],
   ];
+  // In a narrow window on the desktop it holds what the bars there have no room for.
+  if (desk)
+    every.push(['sound', 'Brick Sounds', this.s.sound ? 'On. Press to turn them off' : 'Off. Press to turn them on']);
+  const items = desk ? every.filter(([id]) => NARROW.includes(id)) : every;
   // It hangs under the top row. On a screen too short for rows of a fingertip there, it stands beside its button, and on
   // one too short for that as well it takes another column. On a phone's side there is the width for another one first.
   const below = (cols) => (land ? h - sf.b - 80 : h - sf.t - sf.b - 100) / Math.ceil(items.length / cols),
@@ -241,22 +287,27 @@ export function menu() {
     right = land ? sf.r + (beside ? 64 : 12) : beside ? 8 : 12,
     mw = Math.min(cols > 2 ? 540 : cols > few ? 360 : land ? 500 : 270, w - left - right),
     x = land ? w - right - mw : left,
-    cw = (mw - 16) / cols,
     // Clear of the dock where the rows can still be a fingertip high.
     clear = land ? under : Math.max(46, (this.dockY - y - 24) / rows),
     pitch = Math.min(54, beside ? (h - sf.b - y - 24) / rows : Math.min(under, clear)),
     ih = pitch < 48 ? Math.min(44, pitch - 2) : pitch - 4;
-  this.rr(x, y, mw, rows * pitch + 16, 20, '#16212d', null);
+  if (desk) return menuRows(this, items, { x: this.menuX, y: 78, w: 270, cols: 1, pitch: 54, ih: 50 });
+  menuRows(this, items, { x, y, w: mw, cols, pitch, ih });
+}
+function menuRows(hud, items, { x, y, w, cols, pitch, ih }) {
+  const cw = (w - 16) / cols,
+    rows = Math.ceil(items.length / cols);
+  hud.rr(x, y, w, rows * pitch + 16, 20, '#16212d', null);
   items.forEach(([id, label, sub], i) => {
     const yy = y + 8 + Math.floor(i / cols) * pitch,
       xx = x + 8 + (i % cols) * cw,
       zid = 'menu:' + id;
-    this.rr(xx, yy, cw - 4, ih, 12, this.hover === zid ? '#24323f' : '#1b2733', null, { role: 'card', id: zid });
-    this.text(label, xx + 14, yy + ih / 2 - 9, this.fit(label, cw - 32, 15, 600), C.text, 600);
+    hud.rr(xx, yy, cw - 4, ih, 12, hud.hover === zid ? '#24323f' : '#1b2733', null, { role: 'card', id: zid });
+    hud.text(label, xx + 14, yy + ih / 2 - 9, hud.fit(label, cw - 32, 15, 600), C.text, 600);
     // In a narrow column the longest of these do not fit, and the name has to do.
-    const small = this.fit(sub, cw - 24, 11, 400);
-    if (this.textWidth(sub, small) <= cw - 24) this.text(sub, xx + 14, yy + ih / 2 + 9, small, C.muted);
-    this.zones.push({ id: zid, label, x: xx, y: yy, w: cw - 4, h: ih });
+    const small = hud.fit(sub, cw - 24, 11, 400);
+    if (hud.textWidth(sub, small) <= cw - 24) hud.text(sub, xx + 14, yy + ih / 2 + 9, small, C.muted);
+    hud.zones.push({ id: zid, label, x: xx, y: yy, w: cw - 4, h: ih });
   });
 }
 // The placement bubble above an aimed ghost: turn, raise, lower, place or cancel. Near the edge of the screen it stands

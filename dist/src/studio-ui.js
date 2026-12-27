@@ -18,6 +18,17 @@ function parse(css) {
     opacity: full.length === 8 ? parseInt(full.slice(6), 16) / 255 : 1,
   };
 }
+// Inks that are dark. What is half covered by one is mixed in linear light and comes out far nearer to the ground than to
+// the ink, so dark words on a yellow tile looked thin and pale where light ones on a dark tile do not.
+const DARK = new Set(['#17202a', '#202830']);
+// Gives the edges of dark words the cover that makes them as dark as they are meant to be.
+function deepen(c) {
+  const { canvas } = c,
+    image = c.getImageData(0, 0, canvas.width, canvas.height),
+    { data } = image;
+  for (let i = 3; i < data.length; i += 4) data[i] = 255 * (1 - (1 - data[i] / 255) ** 2.2);
+  c.putImageData(image, 0, 0);
+}
 const ICONS = {
   build: [
     [-8, -4],
@@ -161,6 +172,37 @@ const ICONS = {
     [0, 8],
     [-8, 0],
     [8, 0],
+  ],
+  // A block as it stands, for the ways of looking at the build. A brick from above gets its stud in drawIcon().
+  cube: [
+    [0, -9],
+    [8, -4.5],
+    [8, 4.5],
+    [0, 9],
+    [-8, 4.5],
+    [-8, -4.5],
+    [0, -9],
+    [-8, -4.5],
+    [0, 0],
+    [8, -4.5],
+    [0, 0],
+    [0, 9],
+  ],
+  above: [
+    [-8, -8],
+    [8, -8],
+    [8, 8],
+    [-8, 8],
+    [-8, -8],
+  ],
+  table: [
+    [-10, -4],
+    [10, -4],
+    [7, -4],
+    [7, 8],
+    [7, -4],
+    [-7, -4],
+    [-7, 8],
   ],
   copy: [
     [-3, -8],
@@ -343,6 +385,11 @@ function drawIcon(c, type, color) {
   if (type === 'history') {
     c.beginPath();
     c.arc(0, 0, 9, 0, 7);
+    c.stroke();
+  }
+  if (type === 'above') {
+    c.beginPath();
+    c.arc(0, 0, 4, 0, 7);
     c.stroke();
   }
   if (type === 'camera') {
@@ -736,9 +783,12 @@ export class StudioUI {
           c.textAlign = 'left';
           c.direction = it.rtl ? 'rtl' : 'ltr';
           c.fillText(it.str, 2, height / 2);
+          if (DARK.has(it.color)) deepen(c);
         });
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;
-        this.print(tex, x, it.y, under(it.x, it.y) + 0.4, decal());
+        // Between two pixels a stroke is spread over both, and a dark one is then too pale to read.
+        const whole = (at, size) => (DARK.has(it.color) ? Math.round((at - size / 2) * DPR()) / DPR() + size / 2 : at);
+        this.print(tex, whole(x, width), whole(it.y, height), under(it.x, it.y) + 0.4, decal());
         continue;
       }
       if (it.kind === 'icon') {

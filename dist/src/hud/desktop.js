@@ -1,16 +1,23 @@
 // The desktop layout: everything that stays on screen in a window wide and tall enough for it. Its function runs as a
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
+import { chooses } from '../wheel.js';
 import { part, partTitle, titled } from '../model.js';
 import { panelLayout } from '../catalog.js';
 import { shortcut } from '../commands.js';
 import { colourName } from '../bom.js';
-import { C, FONT, plural } from './theme.js';
+import { C, plural } from './theme.js';
 import { showAll } from './panels.js';
+import { buildsName } from './phone.js';
 import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 import { slotsFor } from './colours.js';
 import { editRow, outlinePanel, treeShown } from './edit.js';
 import { symmetryTool } from './symmetry.js';
+// From here on the top bar has room for every button, and the bottom one for Sound beside the tools. In a narrower window
+// the menu holds the rest.
+const WIDE = 1120,
+  ROOMY = 1001;
+export const hasMenu = (hud) => hud.mode === 'desktop' && hud.w < WIDE;
 // The desktop studio: top bar, catalog panel on the left, view controls on the right, toolbar and status along the bottom.
 export function desktop() {
   const s = this.s,
@@ -20,17 +27,23 @@ export function desktop() {
   this.rr(24, 24, 34, 34, 9, C.yellow, null, { role: 'button' });
   this.icon('build', 41, 41, '#202830');
   this.text('BRICKLAB', 70, 41, 18, C.text, 800);
-  if (w > 900) {
-    this.text('/', 193, 41, 20, C.muted);
-    this.text(s.model.name, 216, 35, 14, C.text, 550);
-    this.text(s.saved, 216, 53, 11, C.muted);
+  // What the buttons on the right leave: with all of them, without the four that the menu holds, and without Commands.
+  const start = w >= WIDE ? w - 756 : w >= ROOMY ? w - 518 : w - 420,
+    most = start - 12 - 210,
+    long = Math.max(this.textWidth(s.model.name, 14, 550), this.textWidth(s.saved, 11));
+  this.text('/', 193, 41, 20, C.muted);
+  buildsName(this, { x: 210, y: 21, w: Math.min(most, long + 14), h: 40 }, { size: 14, weight: 550 });
+  if (hasMenu(this)) {
+    this.menuX = start;
+    this.button('menu:toggle', '', start, 24, 36, 34, { icon: 'menu', aria: 'Menu', active: s.menu });
   }
   this.button('settings', '', w - 378, 24, 36, 34, { icon: 'settings', aria: 'Workshop Settings' });
-  this.button('palette', 'Commands', w - 476, 24, 92, 34, {
-    small: true,
-    aria: `Search all commands (${shortcut('K')})`,
-  });
-  if (w >= 1120) {
+  if (w >= ROOMY)
+    this.button('palette', 'Commands', w - 476, 24, 92, 34, {
+      small: true,
+      aria: `Search all commands (${shortcut('K')})`,
+    });
+  if (w >= WIDE) {
     this.button('design', 'Design', w - 756, 24, 66, 34, { small: true, aria: 'Parameters and Patterns' });
     const issues = s.findings.filter((f) => f.severity !== 'info').length;
     this.button('steps:open', 'Steps', w - 540, 24, 58, 34, {
@@ -103,7 +116,7 @@ function controls() {
     panel = viewPanelShown(s, false);
   if (
     !panel &&
-    (s.view.explode || (!(s.tool === 'transform' && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)))
+    (s.view.explode || (!(chooses(s) && s.sel.length) && !(s.tool === 'measure' && s.measure.length === 2)))
   ) {
     const { plate } = s.model,
       chip = { x: w - 160, y: 90, w: 140, h: 44 };
@@ -139,7 +152,7 @@ function controls() {
   }
   // With a selection the inspector stands here and has a button of its own for it. The wheel, Steps and the View panel
   // take its place.
-  if (!(s.tool === 'transform' && s.sel.length) || s.wheel || s.steps || s.view.explode || panel)
+  if (!(chooses(s) && s.sel.length) || s.wheel || s.steps || s.view.explode || panel)
     showAll(this, w - 142, 343, 72, 34);
   if (row) editRow(this);
   // Build places pieces; Select opens the piece wheel, which holds every per-piece action.
@@ -182,15 +195,24 @@ function controls() {
       active: !!s.history,
       aria: 'Undo Steps (K)',
     });
-  const hint = this.hint();
-  this.ctx.font = `400 13px ${FONT}`;
-  const hw = this.ctx.measureText(hint).width + 24;
-  this.rr(tx - 12, h - 141, hw, 28, 14, '#131e2bd9', null);
-  this.text(hint, tx, h - 127, 13, C.muted);
+  // On more lines where the window is too narrow for one.
+  const hints = this.lines(this.hint(), w - tx - 24, 13),
+    hw = Math.max(...hints.map((line) => this.textWidth(line, 13))) + 24,
+    hh = 28 + (hints.length - 1) * 18;
+  this.rr(tx - 12, h - 113 - hh, hw, hh, 14, '#131e2bd9', null);
+  this.hintTop = h - 113 - hh;
+  hints.forEach((line, i) => this.text(line, tx, h - 99 - hh + i * 18, 13, C.muted));
+  // What stands over the build has a ground of its own, or a bright piece behind it takes the words away.
+  const drawing = s.backend || 'Starting renderer';
+  this.rr(14, h - 42, 130 + this.textWidth(drawing, 12), 28, 14, '#131e2bd9', null);
   this.text(plural(s.model.bricks.length, 'piece'), 26, h - 28, 13, C.text, 600);
   this.text('•', 116, h - 28, 12, C.muted);
-  this.text(s.backend || 'Starting renderer', 132, h - 28, 12, C.muted);
-  this.button('sound', s.sound ? 'Sound On' : 'Sound Off', w - 233, h - 46, 83, 31, { small: true });
-  this.text('Autosave', w - 70, h - 28, 12, C.muted, 400, 'right');
+  this.text(drawing, 132, h - 28, 12, C.muted);
+  if (w >= ROOMY) {
+    const wide = this.textWidth('Autosave', 12) + 20;
+    this.button('sound', s.sound ? 'Sound On' : 'Sound Off', w - 233, h - 46, 83, 31, { small: true });
+    this.rr(w - 60 - wide, h - 42, wide, 28, 14, '#131e2bd9', null);
+    this.text('Autosave', w - 70, h - 28, 12, C.muted, 400, 'right');
+  }
   this.button('help', '?', w - 52, h - 49, 32, 32, { aria: 'Help and Keyboard Shortcuts' });
 }

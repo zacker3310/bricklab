@@ -3,6 +3,8 @@
 import { SPREAD_MAX, sectionRange } from '../view.js';
 import { stepsBox } from './steps.js';
 import { C, plural } from './theme.js';
+import { chooses } from '../wheel.js';
+import { clearSpot, leastSpot, room, solid } from './primitives.js';
 
 const EDGE = 8,
   GAP = 4,
@@ -33,7 +35,7 @@ export const sectionBarShown = (s, touch) =>
 export function sectionLayout({ w, h, mode, safe, dockY, s }) {
   const desk = mode === 'desktop',
     land = mode === 'landscape',
-    inspector = desk && s.tool === 'transform' && s.sel.length > 0,
+    inspector = desk && chooses(s) && s.sel.length > 0,
     from = desk ? 268 : land ? safe.l + 90 : 8,
     free = w - (desk ? 70 : land ? safe.r + 8 : 8),
     beside = !inspector || w - INSPECTOR - from >= LEAST,
@@ -114,6 +116,32 @@ export function sectionBar(hud) {
   // Tab passes over it: the buttons beside it and the arrow keys do the same.
   hud.zones.push({ id: 'section:track', label: `Section plane, ${where}`, ...track, still: true });
   return beside;
+}
+
+// Whether to say that the build is not shown whole: a section goes on when its bar is closed, and nothing else tells of it.
+export const sectionChipShown = (s, touch) =>
+  !!s.view.section &&
+  !sectionBarShown(s, touch) &&
+  !s.view.turntable &&
+  !s.view.explode &&
+  !s.modal &&
+  !s.wheel &&
+  !(touch && (s.sheet || s.menu || s.palette));
+// A lit button beside Show All, or as near to that as the panels leave room, that brings back what is cut away.
+export function sectionChip(hud, touch) {
+  const w = 100,
+    h = touch ? 44 : 34,
+    all = hud.zones.find((zone) => zone.id === 'xf:showall'),
+    view = hud.zones.find((zone) => zone.id === 'view'),
+    at = all ? { x: all.x + all.w - w, y: all.y + all.h + 8 } : { x: view.x - 8 - w, y: view.y },
+    box = { ...at, w, h },
+    frame = room(hud),
+    spot = clearSpot(box, frame, solid(hud)) || leastSpot(box, frame, hud.zones);
+  hud.button('uncut', 'Section On', spot.x, spot.y, w, h, {
+    small: true,
+    active: true,
+    aria: 'Section On. Show the whole build again',
+  });
 }
 
 // Whether the bar of the exploded view is up.

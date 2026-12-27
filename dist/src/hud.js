@@ -1,9 +1,9 @@
-import { stickyLabel } from './wheel.js';
+import { chooses, stickyLabel } from './wheel.js';
 import { C } from './hud/theme.js';
 import { safeAreas } from './hud/safe-area.js';
 import { rr, text, icon, piece, swatch, button, fit, label, lines, textWidth, field, pager } from './hud/primitives.js';
 import { evenLines, solid, room, clearSpot, leastSpot } from './hud/primitives.js';
-import { desktop } from './hud/desktop.js';
+import { desktop, hasMenu } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
 import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
@@ -12,7 +12,14 @@ import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
 import { fixBar, fixShown } from './hud/fix.js';
 import { symmetryChip, symmetryShown } from './hud/symmetry.js';
-import { explodeBar, explodeBarShown, sectionBar, sectionBarShown } from './hud/inside.js';
+import {
+  explodeBar,
+  explodeBarShown,
+  sectionBar,
+  sectionBarShown,
+  sectionChip,
+  sectionChipShown,
+} from './hud/inside.js';
 import { settingsLayout, modal } from './hud/dialogs.js';
 import { viewPanel, viewPanelShown, turntableBar } from './hud/view.js';
 // Lays out the studio's controls and records them as a display list (`items`) plus hit zones. studio-ui.js builds the
@@ -67,6 +74,8 @@ export class HUD {
     this.items = [];
     this.mode = this.layoutMode();
     const touch = this.mode !== 'desktop';
+    // A window that is wide enough for every button has no menu.
+    if (!touch && !hasMenu(this)) s.menu = false;
     // Beside the panel with all the colours a press only closes it, and every other control still works.
     if (s.palette && !touch)
       this.zones.push({
@@ -111,15 +120,17 @@ export class HUD {
       (historyShown(s, touch) && !historyBar(this)) ||
       (sectionBarShown(s, touch) && (!sectionBar(this) || touch));
     if (fixShown(s)) fixBar(this);
+    if (touch && sectionChipShown(s, touch)) sectionChip(this, touch);
     if (s.aim && !s.wheel && !s.modal && !sheet && !s.menu) this.aimBubble();
     if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
       else if (s.replacing) replacePanel(this, touch);
-      else if (s.tool === 'transform' && touch)
-        s.tools ? editBar(this) : s.sel.length ? this.transformBar() : editPill(this);
-      else if (s.tool === 'transform' && s.sel.length) this.inspector();
+      else if (chooses(s) && touch) s.tools ? editBar(this) : s.sel.length ? this.transformBar() : editPill(this);
+      else if (chooses(s) && s.sel.length) this.inspector();
       else if (s.tool === 'measure' && s.measure.length === 2) this.measurePanel(touch);
     }
+    // On the desktop after the panels, which it keeps off.
+    if (!touch && sectionChipShown(s, touch)) sectionChip(this, touch);
     if (s.wheel && !s.modal && !s.palette) {
       const b = s.model.piece(s.wheel.id);
       if (b) this.wheel(b, touch);
@@ -131,6 +142,7 @@ export class HUD {
       if (chip && over) stopChip(this, touch);
     }
     if (s.palette && !touch && !s.modal) palettePage(this);
+    if (s.menu && !touch && !s.modal) this.menu();
     if (s.modal) this.modal(s.modal);
     if (s.toast && performance.now() < s.toastUntil) message(this, touch);
     const focused = this.zones[this.focus];

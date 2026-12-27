@@ -2,8 +2,9 @@
 import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
+import { chooses } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
-import { saveSettings, dropCoach, keptText } from './persist.js';
+import { saveSettings, dropCoach, dropTip, keptText } from './persist.js';
 import { runCheck } from './changes.js';
 import { toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
@@ -50,7 +51,7 @@ function showPieces(ids) {
 const onSelection = (id) =>
   /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace))/.test(id) ||
   (/^(rotate$|finish:)/.test(id) &&
-    state.tool === 'transform' &&
+    chooses(state) &&
     !state.wheel &&
     !state.palette &&
     !state.aim &&
@@ -112,7 +113,7 @@ export function action(id, { keep = false, add = false } = {}) {
     }
   } else if (id === 'xf:showall') transformAction('showall');
   else if (id.startsWith('xf:')) {
-    if (state.tool !== 'transform') action('tool:transform');
+    if (!chooses(state)) action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));
   } else if (id.startsWith('field:')) typeField(id.slice(6));
@@ -207,20 +208,21 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'sheet:close' || id === 'sheet:handle') state.sheet = false;
   else if (id === 'menu:toggle') {
     state.menu = !state.menu;
-    state.sheet = false;
+    if (hud.mode !== 'desktop') state.sheet = false;
   } else if (id === 'menu:close') state.menu = false;
   else if (id.startsWith('menu:')) {
     state.menu = false;
     action(id.slice(5));
     return;
   } else if (id === 'coach:dismiss') dropCoach();
+  else if (id.startsWith('tip:')) dropTip(id.slice(4));
   else if (id === 'topview') {
     world.home('top');
     updatePreview();
     toast('Top view');
   } else if (id === 'sticky:stop') stopSticky();
   else if (id === 'rotate') {
-    if (state.tool === 'transform' && !state.wheel && !state.aim && state.sel.length) transformAction('rotate');
+    if (chooses(state) && !state.wheel && !state.aim && state.sel.length) transformAction('rotate');
     else if (state.wheel) useSlot('rotate', state.wheel.id);
     else if (state.aim) adjustAim('rotate');
     else if (state.carry) {
@@ -247,6 +249,7 @@ export function action(id, { keep = false, add = false } = {}) {
       );
     else if (hidden) world.sync();
     carry(null);
+    setAim(null);
   } else if (id === 'home') {
     world.home();
     updatePreview();
@@ -255,8 +258,10 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'grid') {
     world.grid.visible = !world.grid.visible;
     world.dirty = true;
+    toast(world.grid.visible ? 'Grid on' : 'Grid off');
   } else if (['export', 'help', 'settings'].includes(id)) {
     state.modal = id;
+    state.page = 0;
     closeWheel();
     world.preview(null);
   } else if (id === 'close') {

@@ -5,7 +5,7 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
 import { middlesOnScreen } from './lasso.js';
-import { commit as make, sides, toCopy } from './commit.js';
+import { commit as make, sides, toCopy, told } from './commit.js';
 import { plural, turnError } from './transform.js';
 import { clickWorld } from './build-tool.js';
 import { closeViewPanel } from './view-actions.js';
@@ -111,7 +111,7 @@ export function moveDrag(e) {
   d.key = key;
   d.patches = patches;
   const both = patches && sides({ update: patches }),
-    err = both && whyNot(d, both.error ?? model.check(both.ops)),
+    err = both && whyNot(d, both.error ?? told(model.check(both.ops), both.ops)),
     // What the other side of the plane does is drawn as well.
     patched = new Map((both?.ops?.update ?? patches ?? []).map((p) => [p.id, p.patch]));
   d.note = err ? `${note}: ${err}` : note;

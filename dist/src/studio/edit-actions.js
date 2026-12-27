@@ -4,7 +4,7 @@
 // Some tools wait for a press before they do anything. The one that waits is state.sticky, like an action of the wheel
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
-import { armed } from '../wheel.js';
+import { armed, chooses } from '../wheel.js';
 import { outOfSight } from '../view.js';
 import { finishOf, fullName, part, reach, titled, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
@@ -98,7 +98,7 @@ function startPick() {
     return;
   }
   const { wheel, sel } = state,
-    chosen = state.tool === 'transform' && !state.replacing && sel.length === 1 ? sel[0] : null,
+    chosen = chooses(state) && !state.replacing && sel.length === 1 ? sel[0] : null,
     b = brickOf(wheel?.id ?? chosen);
   if (b && !inHand(b)) {
     closeWheel();
@@ -111,7 +111,7 @@ function startPick() {
 }
 // Goes to what the Move tool has selected, or says that there is nothing.
 function chosenPieces() {
-  if (state.tool !== 'transform') action('tool:transform');
+  if (!chooses(state)) action('tool:transform');
   else if (state.carry) carry(null);
   return need();
 }
@@ -130,7 +130,7 @@ function giveFinish(name) {
   const finish = name === 'solid' ? undefined : name,
     word = FINISHES.find(([id]) => id === name)[1].toLowerCase(),
     { wheel, palette } = state,
-    list = wheel ? [brickOf(wheel.id)] : state.tool === 'transform' && !palette ? selBricks() : [];
+    list = wheel ? [brickOf(wheel.id)] : chooses(state) && !palette ? selBricks() : [];
   if (!list.length) {
     state.finish = finish;
     if (state.aim) setAim(state.aim);
@@ -175,7 +175,7 @@ function replaceWith(what) {
 function toggleLock() {
   // The pieces are on their way somewhere.
   if (state.drag) return;
-  const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
+  const list = state.wheel ? [brickOf(state.wheel.id)] : chooses(state) ? selBricks() : [];
   if (state.carry) carry(null);
   if (list.length) lockPieces(list, !allLocked(list));
   else toast('Select some pieces with the Move Tool first');

@@ -53,9 +53,19 @@ export function followAim(force = false) {
 function onAim(x, y) {
   const a = state.aim,
     box = bounds(a),
-    { origin, dir } = world.rayAt(x, y),
-    low = { x: box.X / 2, y: box.y * UNIT, z: box.Z / 2 },
-    high = { x: box.X2 / 2, y: box.y2 * UNIT, z: box.Z2 / 2 };
+    ray = world.rayAt(x, y),
+    { origin } = ray,
+    enter = meets(
+      ray,
+      { x: box.X / 2, y: box.y * UNIT, z: box.Z / 2 },
+      { x: box.X2 / 2, y: box.y2 * UNIT, z: box.Z2 / 2 },
+    );
+  if (!enter) return false;
+  const { id, point } = world.hit(x, y) || {};
+  return !id || Math.hypot(point.x - origin.x, point.y - origin.y, point.z - origin.z) > enter - 0.01;
+}
+// How far along a view ray a box begins, or null where the ray passes it by.
+export function meets({ origin, dir }, low, high) {
   let enter = 0,
     leave = Infinity;
   for (const k of ['x', 'y', 'z']) {
@@ -65,9 +75,7 @@ function onAim(x, y) {
     enter = Math.max(enter, Math.min(...t));
     leave = Math.min(leave, Math.max(...t));
   }
-  if (enter > leave) return false;
-  const { id, point } = world.hit(x, y) || {};
-  return !id || Math.hypot(point.x - origin.x, point.y - origin.y, point.z - origin.z) > enter - 0.01;
+  return enter > leave ? null : enter || 1e-9;
 }
 export function aimOrPlace(x, y) {
   if (state.aim && onAim(x, y)) {

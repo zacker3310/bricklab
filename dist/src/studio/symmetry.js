@@ -2,6 +2,7 @@
 // the file, and another build starts without one. What it does to an edit is in commit.js.
 import { planeOf } from '../symmetry.js';
 import { reach } from '../model.js';
+import { chooses } from '../wheel.js';
 import { model, state, hud } from './stage.js';
 import { toast } from './feedback.js';
 import { selBricks, showSelection } from './selection.js';
@@ -30,7 +31,7 @@ export function symmetryAction(id) {
 function setAxis(axis) {
   if (axis) {
     closeSteps();
-    setPlane(planeOf(state.tool === 'transform' ? selBricks() : [], axis));
+    setPlane(planeOf(chooses(state) ? selBricks() : [], axis));
   } else if (state.sym) {
     setPlane(null);
     toast('Symmetry off');

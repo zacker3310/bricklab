@@ -1,16 +1,17 @@
 // Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
 // plain click does with each tool.
-import { LIMIT, LIMIT_REACHED, describe, fullName, part } from '../model.js';
+import { LIMIT, LIMIT_REACHED, UNIT, bounds, describe, fullName, part } from '../model.js';
 import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
 import { outOfSight, sectionSide } from '../view.js';
 import { model, session, state, hud, world } from './stage.js';
-import { armed } from '../wheel.js';
+import { armed, chooses } from '../wheel.js';
+import { onBar } from '../hud/primitives.js';
 import { toast, clickSound } from './feedback.js';
 import { addSel, brickOf, carry, select, showSelection, setSel } from './selection.js';
 import { openWheel, applySticky } from './wheel-actions.js';
-import { aimOrPlace, ignoreId } from './aim.js';
-import { added, commit, leftOut, spotFor } from './commit.js';
+import { aimOrPlace, ignoreId, meets } from './aim.js';
+import { added, commit, leftOut, spotFor, told } from './commit.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
 import { orBehind } from './inside.js';
@@ -20,7 +21,19 @@ import { pressArmed } from './edit-actions.js';
 import { chosen } from './spots.js';
 import { used } from './catalog-actions.js';
 
-let lastSolve = null;
+let lastSolve = null,
+  // Whether the pointer was beside the ground and on no piece when the last spot was looked for.
+  offGround = false;
+// How far from the pointer a ghost at the edge of the plate may be, in studs.
+const BESIDE = 1;
+// The second click of a double one puts nothing down where the first just has. How soon that is, in milliseconds, and how
+// near, in pixels. `put` is the click that put a piece down last.
+const TWICE = 400,
+  NEAR = 6;
+let put = null;
+const again = (x, y, at) => !!put && at - put.at < TWICE && Math.hypot(x - put.x, y - put.y) < NEAR;
+// Whether a control or a bar has a point of the screen, so that nothing of the build is under it.
+export const covered = (x, y) => !!hud.hit(x, y) || onBar(hud, x, y);
 const placed = () => added().at(-1);
 // Puts a new piece into the build, as Model.add does.
 export const place = (b) => commit({ add: [b] }, `Place ${fullName(part(b.part))}`, { plain: () => model.add(b) });
@@ -28,9 +41,9 @@ export const place = (b) => commit({ add: [b] }, `Place ${fullName(part(b.part))
 export const change = (b, patch, lift = null) =>
   commit({ update: [{ id: b.id, patch }] }, describe(b, patch), { lift, plain: () => model.update(b.id, patch) });
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
-function dropCarried() {
+function dropCarried(at) {
   const c = state.carry;
-  session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
+  session.candidate = pointed(session.lastPointer.x, session.lastPointer.y);
   if (!session.candidate) return;
   const from = c.mode === 'move' && brickOf(c.id),
     err = from ? change(from, putAt(from, session.candidate)) : place(session.candidate);
@@ -38,6 +51,7 @@ function dropCarried() {
     toast(err);
     return;
   }
+  put = { ...session.lastPointer, at };
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
   toast(
@@ -59,6 +73,8 @@ export function makeCandidate(x, y) {
       dir: ray.dir,
       frameOnly: true,
     };
+  const ground = model.width / 2;
+  offGround = !hit.id && !!(hit.frameOnly || Math.max(Math.abs(hit.point.x), Math.abs(hit.point.z)) > ground);
   const c = state.carry,
     finish = c ? c.finish : state.finish,
     ignore = c?.mode === 'move' ? c.id : null,
@@ -85,7 +101,24 @@ export function makeCandidate(x, y) {
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }
+// The same for a mouse, which is shown the ghost before it clicks. Beside the ground there is one only while it is under the
+// pointer or right next to it.
+function pointed(x, y) {
+  const found = makeCandidate(x, y);
+  if (!found || !offGround) return found;
+  const box = bounds(found),
+    up = box.y2 - session.heightOffset;
+  return meets(
+    world.rayAt(x, y),
+    { x: box.X / 2 - BESIDE, y: 0, z: box.Z / 2 - BESIDE },
+    { x: box.X2 / 2 + BESIDE, y: up * UNIT, z: box.Z2 / 2 + BESIDE },
+  )
+    ? found
+    : null;
+}
 const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
+// A piece in hand as the edit it would be.
+const asEdit = (b) => (ignoreId() ? { update: [{ id: ignoreId(), patch: b }] } : { add: [b] });
 export function updatePreview() {
   if (state.fix) {
     world.preview(state.fix.ghosts, true);
@@ -102,7 +135,7 @@ export function updatePreview() {
     !session.lastPointer ||
     state.modal ||
     state.wheel ||
-    hud.hit(session.lastPointer.x, session.lastPointer.y) ||
+    covered(session.lastPointer.x, session.lastPointer.y) ||
     !(state.tool === 'build' || state.carry)
   ) {
     session.candidate = null;
@@ -114,11 +147,14 @@ export function updatePreview() {
     }
     return;
   }
-  session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
+  session.candidate = pointed(session.lastPointer.x, session.lastPointer.y);
   // A full build takes no new piece anywhere. One that only moves is already counted.
   const full = model.bricks.length >= LIMIT && state.carry?.mode !== 'move',
     // With symmetry on both sides have to be free, and the piece that is moved may go where its image was.
     both = state.sym && session.candidate && spotFor(session.candidate, ignoreId()),
+    // What the model says of it, or in more words what is in the way.
+    said =
+      session.candidate && !both && !lastSolve.ok ? told(lastSolve.why, asEdit(session.candidate)) : lastSolve?.why,
     ok = !!session.candidate && (both ? !both.why : lastSolve.ok) && !full;
   world.preview(both ? both.ghosts : session.candidate, ok);
   world.marks(ok ? lastSolve.marks : null);
@@ -129,10 +165,10 @@ export function updatePreview() {
       : both && !!both.why === lastSolve.ok
         ? (both.why ?? '')
         : session.pick
-          ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
+          ? `${session.pick.i + 1} of ${session.pick.list.length}: ${said}`
           : (behind(session.candidate) ? 'Behind the section plane. ' : '') +
             (lastSolve.snapped ? 'Snapped: ' : '') +
-            lastSolve.why;
+            said;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     state.spots = !!session.pick;
@@ -142,6 +178,7 @@ export function updatePreview() {
 // A plain click in the world: drop what's carried, place in Build, or with Select open the wheel (or apply a sticky mode).
 export function clickWorld(x, y, touch = false, mods = {}) {
   session.lastPointer = { x, y };
+  if (!touch && again(x, y, mods.at)) return;
   if (picking()) pickStep(world.hit(x, y)?.id, { add: mods.add || touch });
   if (lookOnly()) return;
   if (armed(state.sticky)) {
@@ -159,7 +196,10 @@ export function clickWorld(x, y, touch = false, mods = {}) {
     }
     return;
   }
-  if (state.tool === 'transform' && !state.carry) {
+  if (
+    !state.carry &&
+    (state.tool === 'transform' || (state.tool === 'select' && mods.add && !touch && !state.sticky))
+  ) {
     const id = world.hit(x, y)?.id;
     if (!id) {
       if (!mods.add && !touch) setSel([]);
@@ -184,15 +224,16 @@ export function clickWorld(x, y, touch = false, mods = {}) {
     return;
   }
   if (state.carry) {
-    dropCarried();
+    dropCarried(mods.at);
     return;
   }
   if (state.tool === 'build') {
-    session.candidate = makeCandidate(x, y);
+    session.candidate = pointed(x, y);
     if (session.candidate) {
       const err = place(session.candidate);
       if (err) toast(err);
       else {
+        put = { x, y, at: mods.at };
         clickSound();
         used({ part: session.candidate.part, colour: session.candidate.color });
         if (leftOut()) toast(leftOut(), 'undo');
@@ -205,6 +246,7 @@ export function clickWorld(x, y, touch = false, mods = {}) {
   }
   const id = world.hit(x, y)?.id;
   if (!id) {
+    if (chooses(state) && !mods.add) setSel([]);
     select(null);
     return;
   }
