@@ -269,7 +269,8 @@ test('the place where a screen reader hears the steps is set up before the first
 });
 
 test('a long note from a file stays whole when only what it points at is changed', async ({ studio }) => {
-  const note = 'word '.repeat(60).trim();
+  // The field drops the line ends of it.
+  const note = 'One line of words.\n'.repeat(12).trim();
   await play(studio, noted(note, LEFT), { edit: true });
   await studio.clickWorld(...ON[RIGHT]);
   await studio.click('steps:note');

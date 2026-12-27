@@ -201,3 +201,49 @@ test('the turntable shows the build and no frame', async ({ studio }) => {
   expect((await studio.diag()).view.turntable).toBe(true);
   expect(await framed(studio)).toEqual({ step: 0, pick: 0, join: 0 });
 });
+
+test('pieces of a sub-build have their frames where the section plane cuts away the place they go to', async ({
+  studio,
+}) => {
+  await studio.open({
+    project: stair([{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE, 'cap'], sub: 'a' }, { attach: 'a', name: 'Post' }]),
+  });
+  await run(studio, 'Section plane');
+  await studio.click('section:y');
+  while (!(await studio.zone('section:less')).disabled) await studio.click('section:less');
+  await studio.click('section:done');
+  await studio.click('steps:open');
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).stepsView.lowered).toBe(2);
+  expect(await framed(studio)).toEqual({ step: 2, pick: 0, join: 0 });
+});
+
+for (const renderer of ['webgl', 'webgpu'])
+  test(`two hundred new pieces that are clear are framed in one step, and leave nothing (${renderer})`, async ({
+    studio,
+  }) => {
+    const bricks = Array.from({ length: 200 }, (_, i) => ({
+      ...piece(
+        `c${i}`,
+        'b11',
+        -15 + 3 * (i % 10),
+        3 * Math.floor(i / 100),
+        -15 + 3 * (Math.floor(i / 10) % 10),
+        COLOR.azure,
+      ),
+      finish: 'transparent',
+    }));
+    const project = { ...build('Clear', bricks, { instructions: { steps: [{ ids: bricks.map((b) => b.id) }] } }) };
+    await studio.open({ project, renderer });
+    const before = await studio.settled(),
+      // The front top edge of one at the front.
+      plain = await round(studio, -14.5, 6.5, 13.05, 8);
+    await studio.click('steps:open');
+    expect(await framed(studio)).toEqual({ step: 200, pick: 0, join: 0 });
+    expect((await round(studio, -14.5, 6.5, 13.05, 8)).all.some(amber)).toBe(true);
+    expect(plain.all.some(amber)).toBe(false);
+    await studio.press('Escape');
+    const after = await studio.settled();
+    expect(after.camera).toEqual(before.camera);
+    expect((await round(studio, -14.5, 6.5, 13.05, 8)).all.some(amber)).toBe(false);
+  });
