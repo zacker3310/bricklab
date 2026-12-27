@@ -448,6 +448,7 @@ had browsers beside them.
 
 ### Time on a quiet Mac (G7, settled)
 
-The joined code, `dense-land.mjs`, no browser running, 27 December 2026 at 09:28, load 4 to 6. The slowest of 13 of every edit of one piece,
-over six dense builds: 27 ms at 2,000 pieces and 42 ms at 4,000, a turn among them. The bound is 100. Edits of the whole build cost no more
-with the hinge open than closed, but for a repaint, which costs up to 8 ms more. The bound there is 50. In Node, without the drawing.
+The joined code, `dense-land.mjs`, 27 December 2026 at 09:28, no browser running, three runs. The slowest of 13 of every edit of one piece, a
+turn among them, over six dense builds: 27, 26, 24 ms at 2,000 pieces and 42, 67, 37 ms at 4,000. Unit tests ran beside the end of the second run and the
+start of the third. The bound is 100. Edits of the whole build cost no more with the hinge open than closed, but for a repaint, which costs
+a few ms more; the bound there is 50. In Node, without the drawing.

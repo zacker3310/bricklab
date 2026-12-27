@@ -163,7 +163,7 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 A hinge is two pieces that share an upright line: a **post** (Hinge 1 × 1, Post) and an **arm** (Hinge 1 × 4, Arm). Type `hinge` in Search Pieces, or run **Hinge Parts** from the Commands, and put the arm with one end against the post, in line with it. Closed, the two hold each other as any other grip does.
 
-Pick the Move tool and click the side that should turn. The panel, or a strip by the Move bar on a phone, then has the angle: 15 degrees back or on at a press, or any angle typed, to a tenth of a degree. `45` is an angle, `+15` goes on from where it is, and 0 closes the hinge. **Set Hinge Angle…** and **Close Hinge** are among the Commands, and an assistant turns a hinge with `joints` in `edit_brick_build`.
+Select the side that should turn, with Move or Select. The panel, or a strip by the Move bar on a phone, then has the angle: 15 degrees back or on at a press, or any angle typed, to a tenth of a degree. `45` is an angle, `+15` goes on from where it is, and 0 closes the hinge. **Set Hinge Angle…** and **Close Hinge** are among the Commands, and an assistant turns a hinge with `joints` in `edit_brick_build`.
 
 - **Only pieces grouped with the turning part turn with it.** To make a door of several pieces, group them with the arm. A piece that only sits on the arm is in the way, stays in the air or falls, and the studio says so.
 - **What is in the way stops it.** The studio names the piece, and nothing changes. Only the place where the hinge ends up is asked about, not the way there. The place the turning side has with the hinge closed stays reserved.
