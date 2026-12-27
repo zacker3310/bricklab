@@ -24,19 +24,30 @@ export function slice(T, geometry, normal, constant) {
     // The plane's own two directions, so that a turn from u to v goes round the way that the cut face looks.
     [u, v] = way < 0 ? [(k + 1) % 3, (k + 2) % 3] : [(k + 2) % 3, (k + 1) % 3],
     at = names.indexOf('position'),
-    corner = (i) => sizes.map((size, n) => [...arrays[n].subarray(i * size, i * size + size)]),
+    corner = (i) => sizes.map((size, n) => Array.from(arrays[n].subarray(i * size, i * size + size))),
+    { count } = geometry.attributes.position,
+    deepAt = (i) => way * arrays[at][i * 3 + k] + from,
+    // The corners from one to another of the shape, as they are. Most of a shape is kept or gone whole, so whole runs of
+    // it are taken at once and only the triangles that the plane goes through are looked into.
+    keep = (first, last) => {
+      if (last > first) out.forEach((list, n) => list.push(arrays[n].subarray(first * sizes[n], last * sizes[n])));
+    },
     put = (...corners) => {
-      for (const c of corners) c.forEach((values, n) => out[n].push(...values));
+      for (let n = 0; n < out.length; n++) out[n].push(corners.flatMap((c) => c[n]));
     },
     // The edges of the hole that the cut leaves, each from where it begins to where it ends.
     edges = [];
-  for (let i = 0; i < geometry.attributes.position.count; i += 3) {
+  // Where the run of kept corners began that goes on now.
+  let run = 0;
+  for (let i = 0; i < count; i += 3) {
+    const deep = [deepAt(i), deepAt(i + 1), deepAt(i + 2)],
+      kept = (deep[0] > 0) + (deep[1] > 0) + (deep[2] > 0);
+    if (kept === 3) continue;
+    keep(run, i);
+    run = i + 3;
+    if (kept === 0) continue;
     const three = [corner(i), corner(i + 1), corner(i + 2)],
-      deep = three.map((c) => way * c[at][k] + from),
-      kept = deep.filter((d) => d > 0).length;
-    if (kept === 3) put(...three);
-    if (kept === 0 || kept === 3) continue;
-    const left = [];
+      left = [];
     let begin, end;
     for (let j = 0; j < 3; j++) {
       const [a, b, da, db] = [three[j], three[(j + 1) % 3], deep[j], deep[(j + 1) % 3]];
@@ -51,6 +62,7 @@ export function slice(T, geometry, normal, constant) {
     if (left.length === 4) put(left[0], left[2], left[3]);
     edges.push([begin, end]);
   }
+  keep(run, count);
   const face = (point, more = 0) =>
     names.map((name, n) => {
       if (n === at) return point.map((value, i) => (i === k ? -way * (from + more) : value));
@@ -76,7 +88,15 @@ export function slice(T, geometry, normal, constant) {
       });
   }
   const cut = new T.BufferGeometry();
-  names.forEach((name, n) => cut.setAttribute(name, new T.Float32BufferAttribute(out[n], sizes[n])));
+  names.forEach((name, n) => {
+    const all = new Float32Array(out[n].reduce((sum, { length }) => sum + length, 0));
+    let to = 0;
+    for (const values of out[n]) {
+      all.set(values, to);
+      to += values.length;
+    }
+    cut.setAttribute(name, new T.BufferAttribute(all, sizes[n]));
+  });
   return cut;
 }
 // Edges put end to end into closed loops of points. Two edges that meet were cut from the same edge of the shape, but not
@@ -91,7 +111,11 @@ function loops(edges) {
     let next = -1,
       least = NEAR;
     left.forEach((edge, i) => {
-      const d = Math.hypot(...edge[which].map((value, j) => value - point[j]));
+      const [x, y, z] = edge[which],
+        [dx, dy, dz] = [x - point[0], y - point[1], z - point[2]];
+      // Most are nowhere near, which one of the three tells.
+      if (Math.abs(dx) >= NEAR || Math.abs(dy) >= NEAR || Math.abs(dz) >= NEAR) return;
+      const d = Math.hypot(dx, dy, dz);
       if (d < least) [next, least] = [i, d];
     });
     return next < 0 ? null : left.splice(next, 1)[0];

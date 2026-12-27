@@ -54,6 +54,38 @@ test('something is left of a part, and something is gone, wherever its shape rea
     }
   }
 });
+test('a triangle that the plane does not come to is there as it was, to the bit, and in its order', () => {
+  for (const p of PARTS) {
+    const { attributes } = shapes.get(p.id),
+      at = attributes.position.array;
+    for (const { k, at: place, way, normal, constant } of cuts(p)) {
+      const g = slice(T, shapes.get(p.id), normal, constant),
+        cut = g.attributes,
+        where = `${p.id} at ${AXES[k]} ${place} ${way}`,
+        same = (i, j) =>
+          Object.entries(attributes).every(([name, { array, itemSize }]) => {
+            for (let c = 0; c < 3 * itemSize; c++)
+              if (array[i * itemSize + c] !== cut[name].array[j * itemSize + c]) return false;
+            return true;
+          });
+      let j = 0;
+      for (let i = 0; i < attributes.position.count; i += 3) {
+        // Clear of the plane by more than it is moved out.
+        if (![0, 1, 2].every((n) => way * at[(i + n) * 3 + k] + constant > 1e-3)) continue;
+        while (j < cut.position.count && !same(i, j)) j += 3;
+        assert.ok(j < cut.position.count, `${where}: triangle ${i / 3} is gone`);
+        j += 3;
+      }
+      assert.deepEqual(Object.keys(cut), Object.keys(attributes), where);
+      for (const { array, count, itemSize } of Object.values(cut)) {
+        assert.ok(array instanceof Float32Array, where);
+        assert.equal(array.length, count * itemSize, where);
+        assert.equal(count, cut.position.count, where);
+      }
+      g.dispose();
+    }
+  }
+});
 test('nothing of any part is left beyond the plane, and what is left is closed', () => {
   for (const p of PARTS)
     for (const { k, at, way, normal, constant } of cuts(p)) {

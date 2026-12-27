@@ -259,7 +259,11 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   `part|finish|axis:way:constant` (`batchOf`). Cut shapes are shared by every finish (`cutIn`) and freed with the last batch.
   `letGo` deletes WebGL's vertex arrays with each mesh; it reaches into Three.js's `backend.vaoCache`, `backend._getVaoKey` and
   `_objects._renderObjects`, so check it when Three.js is updated. It also frees the buffers that a mesh alone has, which the renderer
-  does not. `state.view.section` and `state.view.explode` are never saved, and `picture()` puts them aside. `Workshop.page()` draws one page of the booklet into a target of its own and restores
+  does not. A mesh whose cut pieces are gone is kept (`retire`, at most 60 for a finish) and given the next cut shape (`reuse`),
+  because Three.js writes the shaders of every new mesh again for each pass, which was most of what a step of the plane cost. `prepare`
+  makes the meshes a drag will need in frames that have nothing else to draw. The kept ones go when the plane is turned off and when
+  X-ray is switched. `upToDate` and `freeShape` reach into Three.js too: `_attributes`, `_geometries._geometryDisposeListeners` and
+  `info`. `state.view.section` and `state.view.explode` are never saved, and `picture()` puts them aside. `Workshop.page()` draws one page of the booklet into a target of its own and restores
   everything in the same task, so the screen never shows a page.
 - **Pictures.** `Workshop.capture({ scale, clear })` draws a picture in tiles of the canvas's own size, in one task, then puts
   everything back and draws the studio again before it waits for the file. The limits are `EDGE`, `AREA` and `HANDHELD` in `view.js`.
