@@ -63,3 +63,18 @@ On both renderers, the list and the pieces held to the document after each (`lan
 times while turning fast; all deleted and undone, four times; flat; the camera inside a piece; straight down; three finishes in one build,
 X-ray over them, off, and undone; a section plane through the build. A lost card: WebGPU comes back by itself, WebGL 2 after a reload
 as before, and the picture is the one before.
+
+## Browser tests
+
+- macOS, the merged tree, in four lists that overlap: 249 of 249, 408 and 1 skipped, 868 of 873, 491 of 491. The 5 are in
+  `e2e/offline.spec.js`, for the two files the service worker does not list. With both listed, in a copy, 7 of 7 pass.
+- Linux, the merged tree, the first half of the suite in eight parts: no failure but the same 5. Four parts were stopped at 41 minutes with
+  57 tests not begun or not ended. The new tests are among those that passed. The second half was not run there as a whole.
+- Linux, the specs with stored pictures: 75 passed, 11 skipped. No stored picture changes, on Linux or on macOS.
+
+## Not tested
+
+- Safari, Firefox, a real phone and any card but this Mac's and the software one on Linux.
+- WebGPU in compatibility mode with clear pieces.
+- A screen of 120 Hz.
+- No reviewer has read the diff.
