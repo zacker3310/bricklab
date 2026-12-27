@@ -364,6 +364,8 @@ test.describe('Move Tool', () => {
   }) => {
     await studio.open({ project: FAR });
     await studio.tap('tool:transform');
+    // The line that says what the tool wants stands over the piece at the edge of the plate.
+    await studio.tap('tip:transform');
     const empty = await viewWhen(studio, (d) => d.tool === 'transform', 'the Move tool to be picked');
     expect(empty.sel).toEqual([]);
     expect(withPrefix(empty, 'xf:')).toEqual([]);
@@ -501,6 +503,8 @@ test.describe('Move Tool', () => {
   test('a second finger that lands on an arrow moves the view, not the selection', async ({ studio }) => {
     await studio.open({ project: FAR });
     await studio.tap('tool:transform');
+    // The line that says what the tool wants stands over the piece at the edge of the plate.
+    await studio.tap('tip:transform');
     await tapClearOfGizmo(studio, 13, 3, 9);
     const picked = await viewWhen(studio, (d) => d.sel.length === 1 && d.gizmo.length === 5, 'the gizmo to come up');
     // One finger rests on bare plate, far from the selection. The other comes down in the middle of the arrow that
@@ -521,6 +525,8 @@ test.describe('Move Tool', () => {
   test('All selects every piece, Delete removes them, and Undo on the toast brings them back', async ({ studio }) => {
     await studio.open({ project: FAR });
     await studio.tap('tool:transform');
+    // The line that says what the tool wants stands over the piece at the edge of the plate.
+    await studio.tap('tip:transform');
     await tapClearOfGizmo(studio, 13, 3, 9);
     await studio.until((d) => d.sel.length === 1 && ids(d).includes('xf:all'), 'the first piece to be selected');
     await studio.tap('xf:all');
@@ -755,7 +761,7 @@ test.describe('undo and redo', () => {
     expect(zoneOf(both, 'redo').disabled).toBe(true);
   });
 
-  test('a ghost whose spot Redo fills cannot be placed, until Undo empties the spot again', async ({ studio }) => {
+  test('a ghost whose spot Redo fills cannot be placed, and Undo takes the ghost away', async ({ studio }) => {
     await studio.open();
     await placeAt(studio, 2, 1, 1);
     await tapUndo(studio);
@@ -771,9 +777,10 @@ test.describe('undo and redo', () => {
     expect(zoneOf(filled, 'aim:place').disabled).toBe(true);
 
     await tapUndo(studio);
+    // The ghost goes with it, so that Place cannot put down what nobody aims any more.
     const emptied = await viewWhen(studio, (d) => d.pieces === 0, 'Undo to take the piece away again');
-    expect(emptied.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
-    expect(zoneOf(emptied, 'aim:place').disabled).toBe(false);
+    expect(emptied.aim).toBeNull();
+    expect(zoneOf(emptied, 'aim:place')).toBeUndefined();
   });
 
   test('building something new after Undo leaves nothing to redo', async ({ studio }) => {

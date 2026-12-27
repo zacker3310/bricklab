@@ -91,60 +91,85 @@ export const COLOURED = [{ file: 'colours-v8.bricklab', version: 8, name: 'Autum
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 
 // Files the studio refuses, each a sound project broken in one way, with the reason it gives. `why` is null where the
-// reason is whatever the JSON parser says.
+// reason is whatever the JSON parser says. `said` is what a person reads of it on the screen.
 export const REFUSED = [
-  { file: 'refused-not-json.bricklab', what: 'a file cut off part way through', why: null },
+  {
+    file: 'refused-not-json.bricklab',
+    what: 'a file cut off part way through',
+    why: null,
+    said: 'This file is not a Bricklab build.',
+  },
   {
     file: 'refused-wrong-format.bricklab',
     what: 'a file of some other format',
     why: 'This is not a supported Bricklab project',
+    said: 'This file is not a Bricklab build.',
   },
   {
     file: 'refused-unknown-version.bricklab',
     what: 'a file from a version this studio does not know',
     why: 'This is not a supported Bricklab project',
+    said: 'This file was saved by a newer version of Bricklab. Update to open it.',
   },
   {
     file: 'refused-duplicate-id.bricklab',
     what: 'a file with two pieces sharing one id',
     why: 'Invalid or duplicate brick ID',
+    said: 'This file has a piece that cannot be read, so it was not opened.',
   },
-  { file: 'refused-overlap.bricklab', what: 'a file with two pieces in the same space', why: 'Space is occupied' },
-  { file: 'refused-off-plate.bricklab', what: 'a file with a piece off the plate', why: 'Outside the build plate' },
+  {
+    file: 'refused-overlap.bricklab',
+    what: 'a file with two pieces in the same space',
+    why: 'Space is occupied',
+    said: 'Two pieces of this file are in the same space, so it was not opened.',
+  },
+  {
+    file: 'refused-off-plate.bricklab',
+    what: 'a file with a piece off the plate',
+    why: 'Outside the build plate',
+    said: 'This file has a piece off the build plate, so it was not opened.',
+  },
   {
     file: 'refused-missing-source.bricklab',
     what: 'a file whose pattern names a piece that is not there',
     why: 'A pattern refers to a source piece that is missing',
+    said: 'Could not open this file: A pattern refers to a source piece that is missing.',
   },
   {
     file: 'refused-missing-group.bricklab',
     what: 'a file with a piece in a group that is not there',
     why: 'A piece refers to an assembly that is missing',
+    said: 'Could not open this file: A piece refers to an assembly that is missing.',
   },
   {
     file: 'refused-orphan-group.bricklab',
     what: 'a file with a group inside a group that is not there',
     why: 'An assembly refers to a parent that is missing',
+    said: 'Could not open this file: An assembly refers to a parent that is missing.',
   },
   {
     file: 'refused-too-many.bricklab',
     what: 'a file with one piece more than a build may hold',
     why: 'This is not a supported Bricklab project',
+    said: 'This file has more than the 4,000 pieces a build may hold, so it was not opened.',
   },
   {
     file: 'refused-unknown-plate-v4.bricklab',
     what: 'a file with a build plate of a size there is not',
     why: 'Bricklab does not have a build plate of that size',
+    said: 'Could not open this file: Bricklab does not have a build plate of that size.',
   },
   {
     file: 'refused-off-small-plate-v4.bricklab',
     what: 'a file with a piece off its small plate',
     why: 'Outside the build plate',
+    said: 'This file has a piece off the build plate, so it was not opened.',
   },
   {
     file: 'refused-unknown-pattern-v6.bricklab',
     what: 'a file with a pattern of a kind there is not',
     why: 'Invalid pattern',
+    said: 'Could not open this file: Invalid pattern.',
   },
 ];
 

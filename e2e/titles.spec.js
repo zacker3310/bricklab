@@ -32,6 +32,10 @@ const SAID = [
   /^\d+ of \d+ · /,
   /^\d+ (pieces? (floating|only resting)|loads? on a single stud|long overhangs?|separate structures)$/,
   /^Tap the (plate|table) to aim a brick, then tap Place\.$/,
+  // The lines that say what a tool wants, whole or as two lines.
+  /^(Tap a piece for its actions\.|To pick several, use Move\.|Tap a piece for its actions\. To pick several, use Move\.)$/,
+  /^(Tap pieces to select them, then|drag a handle to move them\.|Tap pieces to select them, then drag a handle to move them\.)$/,
+  /^(Tap two pieces to see|how far apart they are\.|Tap two pieces to see how far apart they are\.)$/,
 ];
 const phone = { hasTouch: true, isMobile: true };
 const DEVICES = [

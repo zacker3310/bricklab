@@ -71,7 +71,7 @@ export function plateDialog(hud, x, y, mw) {
       id,
     });
     if (plate) hud.piece(part('p66'), middle, box.y + 28 - 3.2 * scale, scale, off ? DIM : PLATE);
-    else hud.icon('grid', middle, box.y + 26, C.muted);
+    else hud.icon('table', middle, box.y + 26, C.muted);
     hud.text(name, middle, box.y + 56, 14, off ? C.muted : C.text, 650, 'center');
     hud.text(about, middle, box.y + 73, 12, C.muted, 400, 'center');
     const size = plate ? `${name} studs, ${(plate * STUD_MM) / 10} cm` : 'No plate, the bare table';

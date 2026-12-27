@@ -2,6 +2,7 @@
 // document. The rules are in ../view.js, the bars are drawn by ../hud/inside.js, and the scene leaves out what is cut away
 // and lifts what is pulled apart by itself.
 import { UNIT } from '../model.js';
+import { chooses } from '../wheel.js';
 import { boxOf } from '../cad.js';
 import { withGroups } from '../outline.js';
 import { SPREAD_START, cutAway, defaultSection, explodedBox, sectionAt, stepSection, stepSpread } from '../view.js';
@@ -36,6 +37,8 @@ const verbs = {
   'section:track'() {},
   'section:off': sectionOff,
   'section:done': closeSectionBar,
+  // The same as Off where the bar is not up.
+  uncut: sectionOff,
   explode: () => (state.view.explode ? leaveExploded() : explode()),
   'explode:less': () => spreadBy(-1),
   'explode:more': () => spreadBy(1),
@@ -43,7 +46,9 @@ const verbs = {
 };
 // Whether there is what an id is about. The first of each makes it.
 const there = (id) =>
-  id === 'section' || id === 'explode' || !!(id.startsWith('section:') ? state.view.section : state.view.explode);
+  id === 'section' ||
+  id === 'explode' ||
+  !!(id === 'uncut' || id.startsWith('section:') ? state.view.section : state.view.explode);
 // Does what a control or a command of the two asks for, and answers whether the id was one of those. A drag in
 // progress has the scene to itself, so nothing happens then.
 export function insideAction(id, { keep = false } = {}) {
@@ -54,7 +59,7 @@ export function insideAction(id, { keep = false } = {}) {
 }
 // The plane across an axis, through the middle of what is selected, or of all there is.
 function fresh(axis) {
-  const chosen = state.tool === 'transform' ? selBricks() : [];
+  const chosen = chooses(state) ? selBricks() : [];
   return defaultSection(chosen.length ? chosen : model.bricks, world.eye.position, axis);
 }
 function openSection() {

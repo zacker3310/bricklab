@@ -62,6 +62,7 @@ import {
 // The controls that are always there, and the bubble that sits over an aimed ghost.
 const HOME = [
   'menu:toggle',
+  'lib:rename',
   'undo',
   'redo',
   'tool:build',
@@ -239,7 +240,8 @@ test.describe('layout', () => {
 
   // Which layout is on screen, told by where the tools are.
   const layoutOf = (d) => {
-    if (!ids(d).includes('menu:toggle')) return 'desktop';
+    // Only the desktop has its settings out on the bar.
+    if (ids(d).includes('settings')) return 'desktop';
     const [build, select] = [zoneOf(d, 'tool:build'), zoneOf(d, 'tool:select')];
     return build.y === select.y ? 'dock' : build.x === select.x ? 'rail' : 'neither';
   };
@@ -941,7 +943,12 @@ test.describe('menu and dialogs', () => {
       },
     },
     { entry: 'settings', name: 'Workshop Settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
-    { entry: 'help', name: 'Help', zones: () => ['close'] },
+    {
+      entry: 'help',
+      name: 'Help',
+      // On its side a phone has no room for all of it at a size that can be read, so there it has pages.
+      zones: (landscape) => ['close', ...(landscape ? ['page:prev', 'page:next'] : [])],
+    },
     {
       entry: 'check',
       name: 'Check the Build',
@@ -1025,8 +1032,22 @@ test.describe('menu and dialogs', () => {
     await studio.open();
     await menu(studio, 'help');
     await studio.until((d) => d.modal === 'help', 'Help to open');
-    expect(await labels(studio)).toContain('F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel');
     expect((await labels(studio)).filter((label) => /[\u2013\u2014]/.test(label))).toEqual([]);
+    await studio.tap('close');
+    // The keys are in the Help of whoever has a pointer finer than a finger.
+    await setPointer(studio, 'fine');
+    await studio.reload();
+    await studio.press('h');
+    await studio.until((d) => d.modal === 'help', 'Help to open');
+    const said = [];
+    for (;;) {
+      said.push(...(await labels(studio)));
+      const next = zoneOf(await studio.diag(), 'page:next');
+      if (!next || next.disabled) break;
+      await studio.tap('page:next');
+    }
+    expect(said.join(' ')).toContain('F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel');
+    expect(said.filter((label) => /[\u2013\u2014]/.test(label))).toEqual([]);
     await studio.tap('close');
     // F brings back the view that the studio starts with, however far away it was.
     await studio.press('t');

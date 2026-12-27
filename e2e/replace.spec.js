@@ -240,7 +240,10 @@ test('a replacement that cannot stand, or that a lock or a pattern refuses, chan
   await studio.press('w');
   await clickPiece(studio, A);
   await command(studio, 'swap');
-  await studio.until((d) => d.toast === 'Space is occupied', 'the reason: a longer brick would run into its neighbour');
+  await studio.until(
+    (d) => /^Space is occupied by a /.test(d.toast),
+    'the reason: a longer brick would run into its neighbour',
+  );
   await clickPiece(studio, C, { modifiers: ['Shift'] });
   await command(studio, 'swap');
   await studio.until((d) => d.toast === '1 piece is locked. Unlock it first.', 'the reason: a lock');

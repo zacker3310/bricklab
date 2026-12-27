@@ -2,13 +2,13 @@
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
 import { repairable } from '../repair.js';
-import { groundName, part, titled } from '../model.js';
+import { part, titled } from '../model.js';
 import { partsList } from '../bom.js';
-import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
 import { evenLines, pictureScale } from './primitives.js';
 import { exchangeDialog, exchangeHeight, exchangeTitle } from './exchange.js';
 import { buildsDialog } from './builds.js';
+import { helpDialog, helpLayout } from './help.js';
 import { plateDialog, plateHeight } from './plate.js';
 import { viewsDialog, viewsHeight, viewsTitle } from './cameras.js';
 // Settings rows and footnote, measured up front so cards and the dialog grow to fit their wrapped text.
@@ -97,9 +97,9 @@ export function modal(type) {
     found = type === 'check' && touch ? findingCards(this, mw) : null,
     tall = found ? Math.max(576, 126 + Math.min(4, found.cards.length) * (found.height + 8)) : touch ? 576 : 560,
     mh = Math.min(
-      h - (found ? Math.max(32, 2 * this.safe.t, 2 * this.safe.b) : 32),
+      type === 'help' ? h : h - (found ? Math.max(32, 2 * this.safe.t, 2 * this.safe.b) : 32),
       type === 'help'
-        ? 580
+        ? helpLayout(this, mw).height
         : type === 'settings'
           ? this.settingsLayout(mw).height
           : type === 'check' || type === 'parts' || type === 'design'
@@ -139,34 +139,7 @@ export function modal(type) {
   exchangeDialog(this, type, x, y, mw, mh);
   if (type === 'plate') plateDialog(this, x, y, mw);
   if (type === 'cams') viewsDialog(this, x, y, mw);
-  if (type === 'help') {
-    const rows = [
-      ['Place a Brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
-      ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
-      ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-      ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],
-      ['Act on a Piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
-      ['Keep Going', 'Hold Shift (or press and hold) when picking · Esc stops'],
-      ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-      ['Undo / Redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick Views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
-      ['Precise Moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
-      ['Measure and Search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
-      ['Brackets', 'Building sideways on them is not in the studio yet'],
-      ['Keep Your Work', 'Autosave is local to this browser and device'],
-    ];
-    const twoCols = h < 620,
-      perCol = twoCols ? Math.ceil(rows.length / 2) : rows.length,
-      colW = (mw - 48) / (twoCols ? 2 : 1),
-      rowH = twoCols ? Math.min(46, (mh - 84) / perCol) : Math.min(42, (mh - 96) / rows.length);
-    rows.forEach(([a, b], i) => {
-      const col = Math.floor(i / perCol),
-        yy = y + (twoCols ? 76 : 88) + (i % perCol) * rowH,
-        xx = x + 24 + col * colW;
-      this.text(a, xx, yy, 13, C.yellow, 600);
-      this.text(b, xx, yy + Math.min(18, rowH / 2), this.fit(b, colW - 12, this.w < 500 ? 11 : 12, 400), C.muted);
-    });
-  }
+  if (type === 'help') helpDialog(this, x, y, mw, mh);
   if (type === 'check') {
     const f = s.findings,
       high = found ? found.height : 80,

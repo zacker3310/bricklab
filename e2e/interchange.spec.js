@@ -1,6 +1,7 @@
 // LDraw in and out, and glTF out, through the studio's own controls: the file chooser, the Export dialog, the report,
 // the palette and the assistant's tools. What the converters do with a file is held by tests/ldraw.test.js and
 // tests/gltf.test.js; here it is what a person sees, and what is left on the plate.
+import { call as ask, listenForTools } from './support/tools.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -82,13 +83,15 @@ test.describe('in', () => {
       .poll(async () => (await library(studio.page)).projects.map((p) => p.name).sort())
       .toEqual(['Little car', 'Mine']);
 
-    // The report stays while the build under it is undone, and until it is closed.
+    // The report stays until it is closed, and no key takes the build back from under it.
+    await studio.press('ControlOrMeta+z');
+    const same = await studio.diag();
+    expect([same.project.name, same.modal]).toEqual(['Little car', 'report']);
+    await studio.click('close');
+    expect((await studio.diag()).modal).toBeNull();
     await studio.press('ControlOrMeta+z');
     const back = await studio.until((now) => now.project.name === 'Mine', 'undo to bring the old build back');
     expect(back.project).toEqual(MINE);
-    expect(back.modal).toBe('report');
-    await studio.click('close');
-    expect((await studio.diag()).modal).toBeNull();
     await studio.press('ControlOrMeta+Shift+z');
     expect((await studio.diag()).project.name).toBe('Little car');
   });
@@ -423,7 +426,8 @@ test.describe('out', () => {
     expect((await studio.diag()).project).toEqual(DOMES);
   });
 
-  test('undo while it says what is missing goes back to the Export dialog when nothing is', async ({ studio }) => {
+  test('an edit while it says what is missing goes back to the Export dialog when nothing is', async ({ studio }) => {
+    await listenForTools(studio.page);
     await studio.open({ project: MINE });
     await studio.click('category:Round');
     await studio.click('part:d22');
@@ -432,7 +436,9 @@ test.describe('out', () => {
     await studio.click('export');
     await studio.click('ldraw:export');
     await studio.until((d) => d.modal === 'missing', 'what is missing to be said');
-    await studio.press('ControlOrMeta+z');
+    // No key edits the build behind a dialog, but an assistant may.
+    const [, dome] = await studio.bricks();
+    await ask(studio, 'edit_brick_build', { remove: [dome.id] });
     await studio.until((d) => d.modal === 'export' && d.pieces === 1, 'the Export dialog again');
   });
 

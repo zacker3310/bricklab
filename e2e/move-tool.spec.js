@@ -863,7 +863,7 @@ test('a typed position that is occupied or off the plate is refused and the fiel
   await clickPiece(studio, a);
   const before = await studio.diag();
   const refusals = [
-    ['x', '3', 'Space is occupied'],
+    ['x', '3', 'Space is occupied by a brick 2 × 4'],
     ['x', '+13', 'Outside the build plate'],
     ['y', '-1', 'Outside the build plate'],
   ];
@@ -1146,7 +1146,7 @@ test('a refused array shows the reason in the dialog and changes nothing', async
     ['count', '2.5', '2.5 has to come to a whole number'],
     // Back to three, now stepping by less than the brick is long, so the copies would overlap it.
     ['count', '3', null],
-    ['x', '2', 'Space is occupied'],
+    ['x', '2', 'Space is occupied by a brick 2 × 4'],
     ['x', '9', 'Outside the build plate'],
   ];
   for (const [name, value, message] of refusals) {
@@ -1367,9 +1367,9 @@ test('a refused nudge says why: the space is occupied, or it is outside the buil
   await clickPiece(studio, a);
   await expect.poll(() => selection(studio)).toEqual(['a']);
   const before = await studio.diag();
-  expect(await words(studio)).not.toContain('Space is occupied');
+  expect(await words(studio)).not.toContain('Space is occupied by a brick 2 × 4');
   await studio.click('xf:nudge:x:1');
-  await says(studio, 'Space is occupied');
+  await says(studio, 'Space is occupied by a brick 2 × 4');
   expectUntouched(await studio.diag(), before);
 
   await clickPiece(studio, rim);
@@ -1390,11 +1390,11 @@ test('the hint says why while a gizmo drag sits on a spot it cannot take, and a 
   const before = await studio.diag();
 
   await hold(studio, await arrowDrag(studio, 'x', 3));
-  await says(studio, 'Move X +3 studs: Space is occupied');
+  await says(studio, 'Move X +3 studs: Space is occupied by a brick 2 × 4');
   // That was the hint. The toast, which says only why, comes when the mouse lets go.
-  expect(await words(studio)).not.toContain('Space is occupied');
+  expect(await words(studio)).not.toContain('Space is occupied by a brick 2 × 4');
   await release(studio);
-  await says(studio, 'Space is occupied');
+  await says(studio, 'Space is occupied by a brick 2 × 4');
   expectUntouched(await studio.diag(), before);
 });
 
