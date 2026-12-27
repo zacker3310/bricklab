@@ -38,7 +38,8 @@ export function setAim(a) {
       }
     : null;
   if (a?.keys) judge(state.aim);
-  if (a) dropCoach();
+  // The first lesson on a phone is about a tap, which a key does not teach.
+  if (a && !a.keys) dropCoach();
   followAim(true);
   updatePreview();
   hud.dirty = true;

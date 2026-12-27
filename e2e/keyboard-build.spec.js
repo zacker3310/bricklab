@@ -413,6 +413,23 @@ test('nothing is placed behind a dialog, the palette, Steps, the exploded view o
     await studio.press('Escape');
   }
 });
+test('a ghost that waits when the screen is lost is not placed by Enter', async ({ studio, page }) => {
+  studio.allowErrors(/Device Lost|context lost/i);
+  await studio.open({ project: WALL });
+  await studio.press('Enter');
+  await page.evaluate(() => {
+    window.beforeLoss = true;
+    const canvas = document.querySelector('#world');
+    canvas.addEventListener('webglcontextlost', () => {
+      for (const key of ['Enter', 'ArrowRight', 'Enter'])
+        canvas.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+  });
+  await expect.poll(() => page.evaluate(() => !window.beforeLoss)).toBe(true);
+  await studio.ready();
+  expect((await studio.diag()).project.bricks).toEqual(WALL.bricks);
+});
 test('the arrows still move the section plane, and move a ghost once Enter has put one there', async ({ studio }) => {
   await studio.open({ project: WALL });
   await studio.press('ControlOrMeta+k');
