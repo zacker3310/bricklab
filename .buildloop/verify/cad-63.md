@@ -44,8 +44,8 @@ checked with that second fix switched off, by the reviewer's script: only the se
 7. Linked Mirror Image and Copies Around a Point left the hidden pieces of a group out.
 8. Two updates of one piece in one edit: the first was lost.
 
-After these: `npm test` 2,353 of 2,353 and `npm run check` clean. The whole browser suite ran on a Mac on the joined code, 2,038 tests at
-loads of 14 to 29: 2,035 passed, 1 is skipped as ever, 2 ran out of their minute (`true-cut.spec.js`, X-ray and the cut, on both
+After these: `npm test` 2,353 of 2,353 and `npm run check` clean. The whole browser suite ran on a Mac on the joined code, 2,037 tests at
+loads of 14 to 29: 2,034 passed, 1 is skipped as ever, 2 ran out of their minute (`true-cut.spec.js`, X-ray and the cut, on both
 renderers). Alone, at a load of 15, both pass, in 51 seconds together, and on the code before these fixes as well.
 
 ## Old tests changed
