@@ -32,9 +32,9 @@ function dropOpeningTap(dialog) {
 }
 // The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
 // that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this
-// many ms, or this many px away, is one of its own.
+// many ms, or this many px away, is one of its own: pointer.js takes as many for a double click on the build.
 const DOUBLE = 500,
-  NEAR = 10;
+  NEAR = 4;
 function dropSecondPress(dialog) {
   let last = null;
   // A click from the keyboard has no place, and a count of 0. One beside the dialog is on no button, and the next may be meant.
@@ -46,7 +46,7 @@ function dropSecondPress(dialog) {
       if (dialog.open) return;
       waiting.abort();
       if (!last || e.timeStamp - last.timeStamp > DOUBLE) return;
-      if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) > NEAR) return;
+      if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) >= NEAR) return;
       const over = new AbortController(),
         drop = (event) => {
           event.preventDefault();
