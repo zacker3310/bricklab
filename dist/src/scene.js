@@ -764,7 +764,13 @@ export class Workshop {
       this.anotherFrame();
       this.render(false);
     }
-    this.turned ||= on !== this.seeThrough;
+    // Every mesh is made ready anew, which takes a moment each, also when it is empty. Those of parts that the build has none
+    // of are left out, and begin anew with the first piece: see sync().
+    if (on !== this.seeThrough) {
+      this.turned = true;
+      const used = new Set(this.model.bricks.map((b) => batchOf(b, null)));
+      for (const [name, mesh] of this.batches) if (!mesh.count && !used.has(name)) mesh.visible = false;
+    }
     this.seeThrough = on;
     // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
     for (const mesh of [...this.batches.values(), ...this.standIns.values()])
@@ -1504,10 +1510,12 @@ export class Workshop {
   lineRound(data, width) {
     const row = width * 4,
       reach = [-8, 8, -2 * row, 2 * row];
-    for (let i = 2 * row + 3; i < data.length - 2 * row; i += 4) {
-      if (data[i] <= FAINT || !reach.some((by) => data[i + by] <= FAINT)) continue;
-      data[i - 3] = data[i - 2] = data[i - 1] = LINE;
-    }
+    // Not along the sides of the picture, where a piece goes on that is cut off.
+    for (let top = 2 * row; top < data.length - 2 * row; top += row)
+      for (let i = top + 11; i < top + row - 8; i += 4) {
+        if (data[i] <= FAINT || !reach.some((by) => data[i + by] <= FAINT)) continue;
+        data[i - 3] = data[i - 2] = data[i - 1] = LINE;
+      }
   }
   // A picture for a page of the printed instructions, as { width, height, data, spot } with four bytes to a pixel from the
   // top left. `view` is where it is seen from, `hidden` and `lowered` are as setHidden() has them, and `frames` as
@@ -1552,7 +1560,7 @@ export class Workshop {
       camera.lookAt(controls.target);
       camera.aspect = width / height;
       // As far as look() would see from there.
-      const usual = this.usual ?? 1;
+      const { usual } = this;
       this.seen =
         camera.position.distanceTo(controls.target) > spaceRig(usual * DEFAULT_PLATE).furthest * 1.001
           ? this.awayInHomes()

@@ -111,6 +111,29 @@ for (const [renderer, name] of [
       await expectAsOpened(studio, renderer);
     });
 
+    test('a part that the build had none of comes right while X-ray is on, and after it is off', async ({
+      studio,
+      page,
+    }) => {
+      await openOn(studio, renderer, { project: FOUR });
+      const add = (id, x) =>
+        page.evaluate(
+          async ([id, x]) => {
+            const { model } = await import('./src/studio/stage.js');
+            model.add({ part: id, x, y: 0, z: 0, r: 0, color: '#f4c747' });
+          },
+          [id, x],
+        );
+      await studio.press('x');
+      await quiet(studio);
+      await add('b22', -2);
+      await expectAsOpened(studio, renderer);
+      await studio.press('x');
+      await quiet(studio);
+      await add('p44', 10);
+      await expectAsOpened(studio, renderer);
+    });
+
     test('metal that was there before the light changed looks like metal that came after', async ({ studio }) => {
       const evening = async (studio) => {
         await studio.click('view');

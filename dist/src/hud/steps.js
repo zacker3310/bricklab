@@ -100,8 +100,8 @@ export function pickedOf({ steps, model }, entry) {
   return { n: ids.length, on: ids.filter((id) => pick.has(id)).length };
 }
 
-// Edit, Print on a touch screen, and More where the bar has no room for all parts. While the steps are edited it is everything that can be done to
-// them, always in the same places.
+// Edit, Print on a touch screen, and More where the bar has no room for all parts. While the steps are edited it is
+// everything that can be done to them, always in the same places.
 export function stepsStrip(hud, box, { pages }) {
   const { steps, model } = hud.s,
     { edit, pick, i, list, early, kept } = steps,

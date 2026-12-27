@@ -1,9 +1,9 @@
 // Making the booklet: that the studio goes on under it and is as it was afterwards, however it ends, that the screen shows
 // none of its pictures, and that it goes to print on a press of its own. What the pages say is held to in
 // tests/booklet.test.js.
-import { COLOR, expect } from './support/studio.js';
+import { COLOR, expect, project } from './support/studio.js';
 import { clickPiece } from './support/wheel.js';
-import { test, onPaper, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
+import { PAPER, test, onPaper, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
 import { bookletHtml, bookletPages } from '../dist/src/booklet.js';
 import { PARTS } from '../dist/src/model.js';
 import { resolveSteps } from '../dist/src/step-plan.js';
@@ -159,7 +159,8 @@ test('Cancel at every page stops at once, prints nothing and leaves everything a
   await gate(page);
   const before = await everything(page);
   let come = 0;
-  for (let at = 0; at < 4; at++) {
+  // The cover and four steps.
+  for (let at = 0; at < 5; at++) {
     await letThrough(page, come + at);
     await studio.click('steps:print');
     await arrives(page, come + at + 1);
@@ -293,6 +294,58 @@ test('no step is taller than a page of A4 or Letter, with everything in it at it
   }
 });
 
+test('a ring stands on the piece that a note is about, and on no other page', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair(ASIDE) });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await pressPrint(page);
+  const { view } = (await studio.diag()).booklet,
+    // The middle of the top of the piece, and from there out to both sides.
+    { x, y } = project(view, PAPER, onPaper(-1, 3, 0)),
+    line = Array.from({ length: 101 }, (_, i) => ({ x: x + i - 50, y }));
+  const dark = (step) => {
+    const at = line.flatMap((_, i) => (Math.max(...step.pictures[0].colours[i]) < 60 ? [i - 50] : []));
+    return [-42, -26, 26, 42].filter((edge) => at.some((v) => Math.abs(v - edge) < 5)).length;
+  };
+  const [, first, , , last] = await printedPages(page, line);
+  // The inner and the outer edge of the ring, on both sides.
+  expect([dark(first), dark(last) < 4]).toEqual([4, true]);
+});
+
+test('where a kept view cuts a piece off there is no line', async ({ studio, page }) => {
+  await counted(page);
+  const camera = { position: [-4, 1, 20], target: [-4, 1, 0] },
+    row = [0, 4, 8].map((at) => piece(`r${at}`, 'b24', at, 0, 0, COLOR.coral)),
+    // What the step adds is out of the picture, and so are its frames.
+    steps = [{ ids: row.map(({ id }) => id) }, { ids: ['far'], camera }];
+  await studio.open({
+    project: build('Row', [...row, piece('far', 'b22', -16, 0, -14, COLOR.leaf)], { instructions: { steps } }),
+  });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await pressPrint(page);
+  // How many of the last pixels of the rows are of the piece, and how many are grey.
+  const edge = await printFrame(page)
+    .locator('img')
+    .last()
+    .evaluate((image) => {
+      const ink = new OffscreenCanvas(1600, 1200).getContext('2d');
+      ink.drawImage(image, 0, 0);
+      const { data } = ink.getImageData(1599, 0, 1, 1200);
+      let red = 0,
+        grey = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > data[i + 1] + 60) red++;
+        else if (data[i] < 200) grey++;
+      }
+      return { red, grey };
+    });
+  expect(edge.red).toBeGreaterThan(50);
+  // The line above the piece and that below it end there.
+  expect(edge.grey).toBeLessThan(30);
+});
+
 test('a white piece has a line round it on white paper', async ({ studio, page }) => {
   await counted(page);
   await studio.open({ project: build('White', [piece('a', 'b24', 0, 0, 0, COLOR.snow)]) });
@@ -397,19 +450,29 @@ test('the tab may go out of sight while it is made', async ({ studio, page }) =>
   await studio.open({ project: stair() });
   await studio.click('steps:open');
   await gate(page);
-  // Nothing is drawn on screen from then on, and no frame comes.
-  await studio.click('steps:print');
-  await arrives(page, 1);
-  await page.evaluate(() => {
+  // No frame comes from now on, and the first picture is waited for with frames.
+  await page.evaluate(async () => {
+    const { renderer } = (await import('./src/studio/stage.js')).world,
+      read = renderer.readRenderTargetPixelsAsync;
+    window.readings = 0;
     window.realFrame = window.requestAnimationFrame;
-    window.requestAnimationFrame = () => 0;
+    renderer.readRenderTargetPixelsAsync = function (...args) {
+      window.readings++;
+      window.requestAnimationFrame = () => 0;
+      return read.apply(this, args);
+    };
   });
+  // Not with studio.click(), which waits for a frame afterwards.
+  const { x, y, w, h } = (await studio.diag()).zones.find(({ id }) => id === 'steps:print');
+  await page.mouse.click(x + w / 2, y + h / 2);
+  await arrives(page, 1);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await letThrough(page, 1000);
   await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  expect(await page.evaluate(() => window.readings), 'the first one waited for a frame').toBeGreaterThan(0);
   await page.evaluate(() => {
     delete document.hidden;
     window.requestAnimationFrame = window.realFrame;
@@ -439,6 +502,22 @@ test('a graphics card that goes between two pages ends it with a word', async ({
   });
   expect([state, booklet]).toEqual(['The booklet could not be drawn. Please try again.', null]);
   expect(await asked(page)).toBe(0);
+});
+
+test('an edit while a long booklet is asked about ends it, and says so', async ({ studio, page }) => {
+  const bricks = Array.from({ length: 201 }, (_, i) =>
+    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
+  );
+  await studio.open({
+    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
+  });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await expect(page.locator('dialog.bl-dialog')).toContainText('It has 201 steps');
+  await page.evaluate(async () => (await import('./src/studio/stage.js')).model.remove('p200'));
+  await page.locator('dialog.bl-dialog').getByRole('button', { name: 'Make it' }).click();
+  await expect(progress(page)).toHaveCount(0);
+  expect(await textSeen(studio)).toContain('The build changed. Print again.');
 });
 
 test('a long booklet is asked about first', async ({ studio, page }) => {

@@ -3,9 +3,8 @@
 import { fullName, part } from './model.js';
 import { colourName, partsList } from './bom.js';
 import { exactBox } from './cad.js';
-import { PICTURE_SHAPE, closeView, keptView } from './space.js';
+import { PICTURE_SHAPE, closeView } from './space.js';
 import { lowered } from './step-plan.js';
-import { frames } from './view.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const line = (row) => ({
@@ -49,10 +48,8 @@ export const coverView = (bricks, from) => ({
 export function pageView(list, i, bricks, from, whole = coverView(bricks, from)) {
   const { sub, camera } = list[i];
   if (camera) {
-    const { projection = 'perspective' } = camera,
-      boxes = frames(list, i, bricks).flatMap((group) => group.boxes),
-      flat = projection === 'orthographic';
-    return { ...keptView(camera, boxes, { flat, shape: PICTURE_SHAPE }), projection };
+    const { position, target, projection = 'perspective' } = camera;
+    return { position, target, projection };
   }
   if (!sub) return whole;
   const low = lowered(list, i, bricks);

@@ -10,13 +10,17 @@ import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
 import { FRAME } from './selection.js';
 import { stepsNow } from './steps-view.js';
-import { stopTurntable } from './view-actions.js';
 
 // From how many steps on a person is asked first. Each picture takes a moment, and about a tenth of a megabyte.
 const MANY = 200;
-// The size of a picture in pixels: about 330 to the inch where a step has it on paper.
+// The size of a picture in pixels: about 300 to the inch where a step has it on paper.
 const SIZE = [1600, 1200];
 const INK = '#17202a';
+const CHANGED = 'The build changed. Print again.';
+// How long the pages stay once they went to print, in ms: some browsers say that they are done before they have read
+// them, and some never say it.
+const READ = 60000,
+  UNHEARD = 600000;
 const steps = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 // The booklet that is being made, or was made last and may still be on its way to the printer.
 let booklet = null;
@@ -27,14 +31,16 @@ export async function printSteps() {
     toast('There is nothing to build yet');
     return;
   }
-  stopTurntable();
   world.settle();
   const list = state.steps?.list ?? stepsNow();
   if (list.length > MANY) {
     const { revision } = model,
       about = `It has ${list.length} steps, each with a picture. You can cancel at any time.`;
-    if (!(await askFields('Make a long booklet?', [], undefined, 'Make it', about)) || model.revision !== revision)
+    if (!(await askFields('Make a long booklet?', [], undefined, 'Make it', about))) return;
+    if (model.revision !== revision) {
+      toast(CHANGED);
       return;
+    }
   }
   putAway();
   const progress = askProgress('Making the booklet', `${steps(list.length)} to draw`),
@@ -137,8 +143,8 @@ async function layOut(mine, list) {
     mine.state = 'sent';
     progress.close();
     toast('Opening the print dialog');
-    // Some browsers say that they are done before they have read the pages.
-    frame.contentWindow.addEventListener('afterprint', () => setTimeout(() => dropped(mine), 60000), { once: true });
+    frame.contentWindow.addEventListener('afterprint', () => setTimeout(() => dropped(mine), READ), { once: true });
+    setTimeout(() => dropped(mine), UNHEARD);
     frame.contentWindow.print();
   });
 }
@@ -146,7 +152,7 @@ async function layOut(mine, list) {
 export function endBooklet() {
   if (booklet?.state !== 'drawing' && booklet?.state !== 'ready') return;
   booklet.progress.close();
-  toast('The build changed. Print again.');
+  toast(CHANGED);
 }
 function dropped(old) {
   old.frame?.remove();
