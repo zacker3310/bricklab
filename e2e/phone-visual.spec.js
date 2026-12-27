@@ -15,7 +15,7 @@ function frame(studio) {
   const { width, height } = studio.viewport();
   return height > width
     ? ['Untitled Build', 'Autosave on this device', 'Build', 'Select', 'Move', 'Brick 2 × 4', 'Sunflower', 'Rotate']
-    : ['Build', 'Select', 'Move', 'Rotate', 'Untitled Build', 'Autosave on this device'];
+    : ['Build', 'Select', 'Move', 'Rotate', 'Piece', 'Untitled Build', 'Autosave on this device'];
 }
 
 const zone = (d, id) => d.zones.find((candidate) => candidate.id === id);

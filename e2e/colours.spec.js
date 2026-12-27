@@ -2,6 +2,7 @@
 import { test, expect, COLOR, EVERY_COLOR, LATER_COLOR } from './support/studio.js';
 import { openWheel, pickSlot, clickPiece } from './support/wheel.js';
 import { kept } from './support/catalog.js';
+import { call, listenForTools } from './support/tools.js';
 import { highlighted, palette } from './support/panels.js';
 
 async function command(studio, name) {
@@ -141,6 +142,7 @@ test('from the ring the page paints that piece in one step, Back returns to the 
 });
 
 test('a page open for a piece goes with it, and what was picked never lands on another', async ({ studio }) => {
+  await listenForTools(studio.page);
   await studio.open();
   await studio.clickWorld(0, 0, 0);
   await studio.until((d) => d.pieces === 1, 'a piece');
@@ -149,8 +151,15 @@ test('a page open for a piece goes with it, and what was picked never lands on a
   await openWheel(studio, id);
   await pickSlot(studio, 'paint');
   await studio.click('wheelcolor:all');
+  // Undo closes the page and the wheel it was open for, and leaves the piece.
   await studio.press('Control+z');
-  const d = await studio.until((now) => now.pieces === 0 && !now.wheel, 'undo to take the piece and its wheel away');
+  let d = await studio.until((now) => !now.wheel, 'undo to close the wheel');
+  expect([d.palette, d.pieces, d.history]).toEqual([null, 1, { undo: 1, redo: 0 }]);
+  // Taken away by an assistant, the piece takes the page along.
+  await openWheel(studio, id);
+  await pickSlot(studio, 'paint');
+  await studio.click('wheelcolor:all');
+  await call(studio, 'edit_brick_build', { remove: [id] });
+  d = await studio.until((now) => now.pieces === 0 && !now.wheel, 'the piece and its wheel to go');
   expect(d.palette).toBeNull();
-  expect(d.history).toEqual({ undo: 0, redo: 1 });
 });

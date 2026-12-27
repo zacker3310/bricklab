@@ -469,18 +469,18 @@ test('a linked array follows the parameter it uses, and regenerates as one undo 
   const linked = await studio.until(made3, 'the linked pattern to be made');
   const [feature] = linked.project.features;
   expect(linked.project.features).toEqual([
-    { id: feature.id, name: 'Pattern', sources: ['post'], count: 'posts', x: 'gap', y: '0', z: '0' },
+    { id: feature.id, name: 'Pattern 1', sources: ['post'], count: 'posts', x: 'gap', y: '0', z: '0' },
   ]);
   const made = (i) => ({ ...piece(`${feature.id}/${i}/0`, 'b11', -8 + 2 * i, 0, 0, COLOR.coral), feature: feature.id });
   expect(linked.project.bricks).toEqual([post, made(1), made(2)]);
-  expect(linked.undoLabel).toBe('Add Pattern');
+  expect(linked.undoLabel).toBe('Add Pattern 1');
   expect(linked.history).toEqual({ undo: 1, redo: 0 });
   expect(await textSeen(studio)).toContain('Linked. Change it any time in Design.');
 
   // Design lists the pattern with what it makes and the expressions it makes it from.
   const design = await openDesign(studio);
   expect(zoneIds(design)).toEqual(expect.arrayContaining(['pattern:edit:0', 'pattern:dissolve:0']));
-  const listed = ['1. Pattern', '3 pieces · posts × (gap, 0, 0)', 'Edit', 'Dissolve'];
+  const listed = ['1. Pattern 1', '3 pieces · posts × (gap, 0, 0)', 'Edit', 'Dissolve'];
   expect((await patternsListed(studio)).slice(0, 4)).toEqual(listed);
 
   // gap goes from 2 to 3: posts comes to 4, so there is one more post and they stand 3 apart.
@@ -495,7 +495,7 @@ test('a linked array follows the parameter it uses, and regenerates as one undo 
     ['gap', '3', '= 3'],
     ['posts', 'gap + 1', '= 4'],
   ]);
-  expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '4 pieces · posts × (gap, 0, 0)']);
+  expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern 1', '4 pieces · posts × (gap, 0, 0)']);
 
   // One undo takes the parameter and every copy back together, and one redo brings them all again.
   // The keys leave a build alone that a dialog lies over, so Design closes for them.
@@ -505,7 +505,7 @@ test('a linked array follows the parameter it uses, and regenerates as one undo 
   expect(back.project).toEqual(linked.project);
   expect(back.history).toEqual({ undo: 1, redo: 1 });
   await openDesign(studio);
-  expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '3 pieces · posts × (gap, 0, 0)']);
+  expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern 1', '3 pieces · posts × (gap, 0, 0)']);
   await studio.click('close');
   await studio.press('ControlOrMeta+Shift+Z');
   const again = await studio.until((d) => d.pieces === 4, 'redo to make the change again');

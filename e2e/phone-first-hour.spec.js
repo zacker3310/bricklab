@@ -1,7 +1,7 @@
 // What stopped a person in the first hour with a phone: bars that let a press through to the build, a build cut open with
 // nothing to say so, tools that did not say what they want, Help that could not be read, and Undo that left a ghost.
 import { test, textShown, textSeen } from './support/panels.js';
-import { isLandscape, menu, viewWhen, view, smallTargets, setPointer } from './support/phone.js';
+import { isLandscape, menu, viewWhen, view, smallTargets, setPointer, tapUndo } from './support/phone.js';
 import { expect, COLOR } from './support/studio.js';
 
 const brick = (id, x, z) => ({ id, part: 'b24', x, y: 0, z, r: 0, color: COLOR.sunflower });
@@ -134,10 +134,10 @@ test('10. Undo takes an aimed ghost away and nothing else, so Place adds nothing
   await studio.until((d) => d.pieces === 1, 'a piece');
   await studio.tapWorld(-3, 0, 1);
   await studio.until((d) => d.aim, 'a ghost');
-  await studio.tap('undo');
+  await tapUndo(studio);
   const undone = await studio.until((d) => !d.aim, 'Undo');
   expect([undone.pieces, undone.ghosts, ids(undone).includes('aim:place')]).toEqual([1, [], false]);
-  await studio.tap('undo');
+  await tapUndo(studio);
   await studio.until((d) => d.pieces === 0, 'the next Undo');
 });
 

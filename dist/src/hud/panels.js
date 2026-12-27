@@ -475,7 +475,9 @@ export function designPanel(x, y, mw, mh) {
     this.button('param:add', 'Add Parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
     yy += rows.length ? 46 : 82;
   }
-  this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
+  const patterns = m.features.slice(page * perF, page * perF + perF);
+  // Not alone at the foot of a page that has only parameters.
+  if (patterns.length || !m.features.length) this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
   yy += touch ? 10 : 14;
   if (!m.features.length)
     this.text(
@@ -485,7 +487,7 @@ export function designPanel(x, y, mw, mh) {
       this.fit('Array with Keep Linked makes one. Copies follow their source.', mw - 48, 13, 400),
       C.muted,
     );
-  m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {
+  patterns.forEach((f, k) => {
     const i = page * perF + k,
       sources = f.sources.map((id) => m.bricks.find((b) => b.id === id)).filter(Boolean),
       { copies, error } = patternCopies(f, sources, values, errors),

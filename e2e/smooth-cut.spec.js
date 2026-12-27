@@ -80,6 +80,9 @@ const held = (page) =>
   page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js'),
       { renderer: r } = world;
+    // The interface keeps for a while what it showed before. It lets go of that here, as it does after some redraws, so
+    // that two counts with the same on screen are the same.
+    for (let i = 0; i < 60; i++) world.ui.dropIdle();
     return {
       batches: world.batches.size,
       cuts: world.cuts.size,

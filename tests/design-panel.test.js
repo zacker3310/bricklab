@@ -12,7 +12,7 @@ const ctx = {
     return { width: String(text).length * parseFloat(this.font.split(' ')[1]) * 0.55 };
   },
 };
-function drawn(features, w, mode) {
+function drawn(features, w, mode, { parameters = [], page = 0 } = {}) {
   const m = new Model({ gravity: false }),
     words = [],
     boxes = [];
@@ -20,10 +20,11 @@ function drawn(features, w, mode) {
     ...{ format: 'bricklab', version: 6, name: 'Two' },
     bricks: [{ id: 'a', part: 'b11', x: 4, y: 0, z: 4, r: 0, color: COLORS[0][1] }],
     features,
+    parameters,
   });
   const hud = {
     ...primitives,
-    ...{ ctx, w, h: 600, mode, zones: [], s: { model: m, page: 0 }, rr() {} },
+    ...{ ctx, w, h: 600, mode, zones: [], s: { model: m, page }, rr() {} },
     text: (text, x, y, size, _colour, weight = 400, align = 'left') => {
       ctx.font = `${weight} ${size}px x`;
       const width = ctx.measureText(text).width;
@@ -62,4 +63,24 @@ test('no words of a pattern lie under its buttons or leave its card, at any widt
             );
         }
       }
+});
+
+test('the heading of the patterns stands where some of them are, and nowhere alone', () => {
+  const parameters = Array.from({ length: 24 }, (_, i) => ({ name: `p${i}`, expr: '2' }));
+  for (const [w, mode] of [
+    [1440, 'desktop'],
+    [390, 'portrait'],
+    [844, 'landscape'],
+  ]) {
+    const pages = [0, 1, 2].map((page) => drawn([mirror('5')], w, mode, { parameters, page }));
+    for (const [page, { words, boxes }] of pages.entries())
+      assert.equal(
+        words.some((o) => o.text === 'PATTERNS'),
+        boxes.some((o) => o.id.startsWith('pattern:edit:')),
+        `${mode}, page ${page + 1}`,
+      );
+    assert.ok(pages[0].words.some((o) => o.text === 'PATTERNS'));
+    // With none in the build it says how to make one.
+    assert.ok(drawn([], w, mode, { parameters, page: 1 }).words.some((o) => o.text === 'PATTERNS'));
+  }
 });

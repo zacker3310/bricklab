@@ -325,7 +325,7 @@ for (const [platform, undo, palette] of [
     await studio.until((d) => d.modal === 'help', 'H to open Help');
     const said = await labels(studio);
     expect(said).toContain(undo);
-    expect(said).toContain(`M measures · / finds a piece · ${palette} finds a command`);
+    expect(said).toContain(`M measures · / finds a piece · ${palette} finds a command · H or ? opens Help`);
   });
 }
 

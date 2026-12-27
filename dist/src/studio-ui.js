@@ -430,12 +430,15 @@ function rounded(w, h, r) {
   s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
+// For how many redraws a tile that nothing shows is kept, so that what goes and comes back, as a dialog does, is there.
+const IDLE = 60;
 const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
-  // `shine` gives the room that metal reflects.
-  constructor(geometries, shine) {
+  // `shine` gives the room that metal reflects. `forget` has the renderer let go of what it noted of a mesh's buffers.
+  constructor(geometries, shine, forget) {
     this.geometries = geometries;
     this.shine = shine;
+    this.forget = forget;
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
     this.camera.position.z = 2000;
@@ -468,8 +471,6 @@ export class StudioUI {
     const s = Math.max(w, h);
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 5000 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    for (const g of this.cache.geometry.values()) g.dispose();
-    this.cache.geometry.clear();
     this.sun.shadow.needsUpdate = true;
   }
   geometry(key, make) {
@@ -492,7 +493,7 @@ export class StudioUI {
   mesh(geometry, material, { cast = false, receive = false } = {}) {
     let pool = this.pools.get(geometry);
     if (!pool) {
-      pool = { list: [], used: 0 };
+      pool = { list: [], used: 0, idle: 0 };
       this.pools.set(geometry, pool);
     }
     let m = pool.list[pool.used++];
@@ -645,6 +646,24 @@ export class StudioUI {
     this.cache.material.delete(decal);
     this.cache.texture.delete(key);
     texture.dispose();
+  }
+  // Lets go of the shapes that nothing has shown for a while, each with its meshes. A tile is as wide as the window or its
+  // words make it, so while a window is resized every redraw needs new ones. The renderer keeps what it needs to draw a
+  // mesh with its material, which others share, until it hears that the mesh itself is gone.
+  dropIdle() {
+    for (const [key, geometry] of this.cache.geometry) {
+      const pool = this.pools.get(geometry);
+      pool.idle = pool.used ? 0 : pool.idle + 1;
+      if (pool.idle < IDLE) continue;
+      for (const m of pool.list) {
+        this.forget(m);
+        this.scene.remove(m);
+        m.dispatchEvent({ type: 'dispose' });
+      }
+      this.pools.delete(geometry);
+      this.cache.geometry.delete(key);
+      geometry.dispose();
+    }
   }
   update(items) {
     for (const pool of this.pools.values()) pool.used = 0;
@@ -856,6 +875,7 @@ export class StudioUI {
     this.pictures = pictures;
     for (const pool of this.pools.values())
       for (let i = pool.used; i < pool.list.length; i++) pool.list[i].visible = false;
+    this.dropIdle();
     this.sun.shadow.needsUpdate = true;
   }
 }
