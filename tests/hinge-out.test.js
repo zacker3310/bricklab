@@ -7,6 +7,7 @@ import { Model, UNIT } from '../dist/src/model.js';
 import { HINGE_VERSION } from '../dist/src/joints.js';
 import { exportGlb } from '../dist/src/gltf.js';
 import { exportLdraw, importLdraw } from '../dist/src/ldraw.js';
+import { decodeShare, encodeShare } from '../dist/src/share.js';
 import { missingParts, outWords } from '../dist/src/exchange.js';
 import { pageViews } from '../dist/src/booklet.js';
 import { poseOf, shownBox } from '../dist/src/turned.js';
@@ -83,4 +84,11 @@ test('the booklet looks at the turning side where it is drawn', () => {
   // Closed it reaches to x 5 and open to z -4, and the picture's middle goes along.
   assert.ok(cover.target[0] < flatly.target[0] - 0.5, `${cover.target} and ${flatly.target}`);
   assert.ok(cover.target[2] < flatly.target[2] - 0.5, `${cover.target} and ${flatly.target}`);
+});
+
+test('a link opens to the same build with its hinge as open as it was', async () => {
+  for (const angle of [0, 1355]) {
+    const doc = gate(angle).serialize();
+    assert.deepEqual(await decodeShare(await encodeShare(doc)), doc);
+  }
 });
