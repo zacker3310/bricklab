@@ -198,7 +198,7 @@ test('the catalog has the slots and a last one for all the colours, on every lay
       at = `${w} by ${h}`;
     assert.ok(zones.length >= 5 && zones.length <= 12, `${at}: ${zones.length}`);
     assert.equal(zones.at(-1).id, 'colours', at);
-    assert.equal(zones.at(-1).label, 'All colours');
+    assert.equal(zones.at(-1).label, 'All Colours');
     if (coarse) for (const z of zones) assert.ok(z.w >= 44 && z.h >= 44, `${at}: ${z.id}`);
     const cherry = drawn(w, h, { coarse, sheet: coarse, color: CHERRY });
     assert.ok(

@@ -1457,7 +1457,7 @@ test('with nothing selected, Delete and Copy change nothing and the studio asks 
   const before = await studio.diag();
   expect(before.sel).toEqual([]);
   await studio.press('Delete');
-  await says(studio, 'Select some pieces with the Move tool first');
+  await says(studio, 'Select some pieces with the Move Tool first');
   await studio.press('ControlOrMeta+d');
   await studio.press('Backspace');
   expectUntouched(await studio.diag(), before);

@@ -688,7 +688,7 @@ listening('a bracket with the Move tool and nothing selected asks for a selectio
   await studio.press(']');
   await studio.press('[');
   const said = await textSeen(studio);
-  expect(said).toContain('Select some pieces with the Move tool first');
+  expect(said).toContain('Select some pieces with the Move Tool first');
   expect(said.filter((text) => text.startsWith('Placement offset'))).toEqual([]);
   expect((await studio.diag()).project).toEqual(PAIR);
 });
@@ -704,7 +704,7 @@ listening('Page Up and Page Down with the Move tool and nothing selected do and 
   await studio.press('PageUp');
   const said = await textSeen(studio);
   expect(said).toContain('2 pieces deleted');
-  expect(said).not.toContain('Select some pieces with the Move tool first');
+  expect(said).not.toContain('Select some pieces with the Move Tool first');
   expect((await studio.diag()).history).toEqual({ undo: 1, redo: 0 });
 });
 

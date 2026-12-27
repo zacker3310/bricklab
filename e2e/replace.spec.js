@@ -252,7 +252,7 @@ test('a replacement that cannot stand, or that a lock or a pattern refuses, chan
   await studio.press('Escape');
   await command(studio, 'swap');
   d = await studio.until(
-    (d) => d.toast === 'Select some pieces with the Move tool first',
+    (d) => d.toast === 'Select some pieces with the Move Tool first',
     'to be told what is missing',
   );
   expect(d.history).toEqual(NONE);

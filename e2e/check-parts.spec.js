@@ -80,7 +80,7 @@ const MARKER = { error: '#ef6454', warning: '#f4c747', info: '#98aab8' };
 // The button sits between Parts and My builds.
 async function checkSays(studio, codes) {
   await studio.until((d) => d.findings.join() === codes.join(), `Check to find ${codes.join(', ') || 'nothing'}`);
-  return after(await textShown(studio), 'Parts', 'My builds');
+  return after(await textShown(studio), 'Parts', 'My Builds');
 }
 
 // The findings on the page of Check that is showing: the title of each and the lines under it. Every finding ends
@@ -88,7 +88,7 @@ async function checkSays(studio, codes) {
 async function findingsListed(studio) {
   const findings = [];
   let lines = [];
-  for (const label of after(await textShown(studio), 'Check the build')) {
+  for (const label of after(await textShown(studio), 'Check the Build')) {
     if (label === 'Show') {
       findings.push(lines);
       lines = [];
@@ -178,7 +178,7 @@ const LONG = build('Long list', scattered([...LONG_ROWS].reverse()));
 // What the page of Parts that is showing says: its summary, each row's part, colour and quantity, and its place among
 // the pages when there are more than one. The list is printed between the dialog's title and its Download CSV button.
 async function partsListed(studio) {
-  const said = after(await textShown(studio), 'Parts list', 'Download CSV');
+  const said = after(await textShown(studio), 'Parts List', 'Download CSV');
   const paged = said.at(-1) === 'More';
   const body = said.slice(1, paged ? -3 : undefined);
   const rows = [];

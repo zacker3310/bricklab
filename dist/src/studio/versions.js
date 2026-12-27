@@ -81,8 +81,8 @@ function refuseVersion(err) {
 async function saveVersion() {
   const { build } = model;
   if (!keeper.reachable) return tell(reasonText('unavailable'));
-  const typed = await askFields('Save a version', [
-    { name: 'label', label: 'Name, if you like', value: '', wide: true, maxLength: 60 },
+  const typed = await askFields('Save a Version', [
+    { name: 'label', label: 'Name, If You Like', value: '', wide: true, maxLength: 60 },
   ]);
   if (!typed) return;
   if (model.build !== build) return tell('The build on the plate has changed, so no version was saved.');

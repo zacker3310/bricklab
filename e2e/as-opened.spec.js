@@ -88,7 +88,7 @@ for (const [renderer, name] of [
         await studio.press('w');
         await clickPiece(studio, LEFT);
         await command(studio, `Finish: ${word}`);
-        await command(studio, 'Finish: solid');
+        await command(studio, 'Finish: Solid');
         await studio.press('x');
         await studio.press('Escape');
         await clickPiece(studio, RIGHT);
@@ -105,7 +105,7 @@ for (const [renderer, name] of [
       await studio.press('x');
       await studio.press('w');
       await clickPiece(studio, RIGHT);
-      await command(studio, 'Finish: metal');
+      await command(studio, 'Finish: Metal');
       await expectAsOpened(studio, renderer);
       await studio.press('x');
       await expectAsOpened(studio, renderer);
@@ -145,7 +145,7 @@ for (const [renderer, name] of [
       await evening(studio);
       await studio.press('w');
       await clickPiece(studio, RIGHT);
-      await command(studio, 'Finish: metal');
+      await command(studio, 'Finish: Metal');
       const after = await shot(studio),
         { project } = await studio.diag();
       expect(await unlike(studio.page, [day, after]), 'evening').toBeGreaterThan(1000);

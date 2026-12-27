@@ -1,6 +1,6 @@
 // The printed booklet as text: what its pages say, and the document that a browser prints. It knows no renderer and no
 // page, so it runs in Node. The pictures come from studio/print.js.
-import { fullName, part } from './model.js';
+import { part, partTitle, titled } from './model.js';
 import { colourName, partsList } from './bom.js';
 import { exactBox } from './cad.js';
 import { PICTURE_SHAPE, closeView } from './space.js';
@@ -8,7 +8,7 @@ import { lowered } from './step-plan.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const line = (row) => ({
-  text: `${row.qty} × ${fullName(part(row.part))}, ${colourName(row.hex ?? row.color, row.finish)}`,
+  text: `${row.qty} × ${partTitle(part(row.part))}, ${titled(colourName(row.hex ?? row.color, row.finish))}`,
   color: row.hex ?? row.color,
 });
 // What the pages say, given the build and its steps as resolveSteps() lists them: the cover's name and count, the parts of
@@ -16,7 +16,7 @@ const line = (row) => ({
 // one of a sub-build, or that this joins the build in it. Nothing in here is markup.
 export function bookletPages({ name, bricks }, list) {
   return {
-    title: `${name}: instructions`,
+    title: `${name}: Instructions`,
     name,
     summary: `${plural(bricks.length, 'piece')} in ${plural(list.length, 'step')}`,
     parts: partsList(bricks).rows.map(line),

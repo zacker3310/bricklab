@@ -395,7 +395,7 @@ const PLATE_LINE = '!BRICKLAB PLATE',
 // Left bare, a title that begins like a command would be read as one by some program, so it is written in quotes.
 const COMMAND = /^(!|"|\/\/|(file|nofile|step|rotstep|write|print|clear|pause|save|bfc|name:|author:)(\s|$))/i;
 function title(name) {
-  const t = oneLine(name) || 'Untitled build';
+  const t = oneLine(name) || 'Untitled Build';
   return COMMAND.test(t) ? `"${t}"` : t;
 }
 // The file's own name, kept to the characters the studio uses when it names a download.
@@ -949,7 +949,7 @@ export function importLdraw(text, { name } = {}) {
     if (!p.colour.ours && color !== p.colour.hex) recoloured++;
   }
   const fileName = oneLine(name ?? '').replace(/\.(ldr|mpd)$/i, ''),
-    title = brief(blocks.model.title || fileName) || 'Untitled build';
+    title = brief(blocks.model.title || fileName) || 'Untitled Build';
   const doc = { format: 'bricklab', version: versionFor(bricks, false, plate), name: title, bricks };
   if (plate !== DEFAULT_PLATE) doc.plate = plate;
   return {

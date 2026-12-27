@@ -77,7 +77,7 @@ test('the Lock button locks the rest of a selection that is locked in part', asy
 test('L with nothing selected, or with another tool, locks nothing', async ({ studio }) => {
   await open(studio);
   await studio.press('l');
-  await studio.until((d) => d.toast === 'Select some pieces with the Move tool first', 'to be told what is missing');
+  await studio.until((d) => d.toast === 'Select some pieces with the Move Tool first', 'to be told what is missing');
   await clickPiece(studio, at('a'));
   await studio.press('b');
   await studio.press('l');
@@ -176,7 +176,7 @@ test('everything is locked: a selection of all of it says so', async ({ studio }
 test('"Unlock all pieces" takes every lock off in one step, of hidden pieces too', async ({ studio }) => {
   await open(studio, locking('a', 'low', 'one'));
   await clickPiece(studio, at('a'));
-  await command(studio, 'Hide selection');
+  await command(studio, 'Hide Selection');
   await command(studio, 'Unlock all');
   let d = await studio.until((d) => d.history.undo === 1, 'the locks to go');
   expect(d.project).toEqual(ROW);

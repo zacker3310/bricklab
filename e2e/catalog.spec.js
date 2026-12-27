@@ -114,7 +114,7 @@ test.describe('any number of groups', () => {
 });
 
 test.describe('search', () => {
-  const box = (page) => palette(page).getByRole('combobox', { name: 'Search pieces' });
+  const box = (page) => palette(page).getByRole('combobox', { name: 'Search Pieces' });
 
   test('/ opens the search, and Enter puts the piece in hand and opens its tab', async ({ studio, page }) => {
     await studio.open();
@@ -166,7 +166,7 @@ test.describe('search', () => {
     await studio.open();
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('search pieces');
-    await expect(commands(page)).toHaveText(['Search pieces…']);
+    await expect(commands(page)).toHaveText(['Search Pieces…']);
     await page.keyboard.press('Enter');
     await expect(box(page)).toBeFocused();
     await page.keyboard.type('cone');

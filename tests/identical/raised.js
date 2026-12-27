@@ -13,6 +13,9 @@
 // WHAT CAD-34 CHANGED: a plate can go on past 16 studs from the middle, so what touches a piece is looked for there too. The
 // older studio looked no further, and a piece a caller put past the edge held one on the edge that knew nothing of it. In
 // what was read from tests/oracle-1/ it looks everywhere, and a cell out there has a number of its own, from OUT on.
+//
+// WHAT CAD-60 CHANGED: titles are in Title Case, and so are the names the studio itself gives a build: of an untitled one,
+// in three places, and of the two starters. In what was read those five are spelled as they are now.
 import { readFileSync } from 'node:fs';
 import { LIMIT, cell } from '../../dist/src/model.js';
 
@@ -32,7 +35,7 @@ const SPELLED = LIMIT.toLocaleString('en-US');
 export async function raised(folder, files) {
   const made = {},
     modules = {},
-    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0, brings: 0, edge: 0 };
+    found = { limit: 0, copies: 0, words: 0, stood: 0, opens: 0, says: 0, brings: 0, edge: 0, named: 0 };
   for (const file of files) {
     const put = (what, text) => () => (found[what]++, text);
     const source = readFileSync(new URL(`../${folder}/${file}`, import.meta.url), 'utf8')
@@ -54,6 +57,10 @@ export async function raised(folder, files) {
         'const inside = (v) => v >= -SIZE / 2 && v < SIZE / 2;',
         (all) => (found.edge++, `${all.replace('inside', 'within')}\nconst inside = () => true;`),
       )
+      .replace(/'(Untitled|Colour|Sunshine) (build|tower|studio)'/g, (all, first, last) => {
+        found.named++;
+        return `'${first} ${last[0].toUpperCase()}${last.slice(1)}'`;
+      })
       .replace(/if ?\(err\) ?throw Error\(err\)/g, put('opens', 'if (err && err !== SIDE_CLASH) throw Error(err)'))
       .replace(/const float = new Set\(floating\),/g, put('says', PRESSED))
       .replace(
@@ -74,17 +81,18 @@ export async function raised(folder, files) {
     made[file] = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
     modules[file.replace('.js', '')] = await import(made[file]);
   }
-  const { limit, copies, words, says, edge, ...once } = found;
+  const { limit, copies, words, says, edge, named, ...once } = found;
   if (
     limit !== 1 ||
     copies !== 1 ||
     words !== 4 ||
     says !== +files.includes('check.js') ||
+    named !== 5 ||
     edge !== (folder === 'oracle-1' ? 2 : 0) ||
     !Object.values(once).every((n) => n === 1)
   )
     throw Error(
-      `${folder} spells its limit, its side studs, its edges or a new piece another way: ${JSON.stringify(found)}`,
+      `${folder} spells its limit, its side studs, its edges, a new piece or its names another way: ${JSON.stringify(found)}`,
     );
   return modules;
 }

@@ -91,7 +91,7 @@ test('a note whose piece is hidden is still shown, without its dot', async ({ st
   await studio.open({ project: noted('Mind this brick', RIGHT) });
   await studio.click('tool:transform');
   await studio.clickWorld(...ON[LEFT]);
-  await run(studio, 'Isolate selection');
+  await run(studio, 'Isolate Selection');
   expect((await studio.diag()).visOff).toBe(3);
   await studio.click('steps:open');
   expect((await studio.settled()).stepsView).toMatchObject({ at: RIGHT, spot: null });

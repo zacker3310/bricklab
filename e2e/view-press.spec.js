@@ -105,7 +105,7 @@ test('the turntable starts from rest, goes round what is shown, once in 24 secon
   await studio.press('w');
   await clickPiece(studio, 'b');
   await studio.until((now) => now.sel.length === 1, 'the piece to be selected');
-  await command(studio, 'Hide selection');
+  await command(studio, 'Hide Selection');
   // A pan that is still gliding when the turntable starts.
   await scene(studio, (world) => {
     world.controls._panOffset.set(3, 0, 0);

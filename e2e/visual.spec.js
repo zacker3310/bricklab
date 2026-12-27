@@ -53,9 +53,9 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
   '/',
   name,
   saved,
-  ...['Commands', 'Design', 'Steps', 'Parts', check, 'My builds', 'Export', 'Snapshot'],
+  ...['Commands', 'Design', 'Steps', 'Parts', check, 'My Builds', 'Export', 'Snapshot'],
   'PIECES',
-  'Search pieces',
+  'Search Pieces',
   ...[
     'Bricks',
     'Plates',
@@ -85,7 +85,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
   pieces === 1 ? '1 piece' : `${pieces} pieces`,
   '•',
   'WebGL 2',
-  'Sound on',
+  'Sound On',
   'Autosave',
   '?',
 ];
@@ -96,8 +96,8 @@ const PANEL = spot('the catalog panel', 112, 114);
 
 test('the empty plate at the home view matches its picture', async ({ studio }) => {
   await studio.open();
-  const d = await still(studio, frame({ name: 'Untitled build', saved: FRESH, pieces: 0 }));
-  expect(d.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] });
+  const d = await still(studio, frame({ name: 'Untitled Build', saved: FRESH, pieces: 0 }));
+  expect(d.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled Build', bricks: [] });
   expect(d.tool).toBe('build');
   expectView(d.camera, VIEW.home);
   await matches(studio, 'empty-plate.png', [
@@ -111,7 +111,7 @@ test('the empty plate at the home view matches its picture', async ({ studio }) 
 test('the Sunshine studio starter at the home view matches its picture', async ({ studio }) => {
   await studio.open({ project: sunshine });
   // The build check finds two things to say about this starter, and the Check button counts them.
-  const d = await still(studio, frame({ name: 'Sunshine studio', saved: RESTORED, check: 'Check 2', pieces: 157 }));
+  const d = await still(studio, frame({ name: 'Sunshine Studio', saved: RESTORED, check: 'Check 2', pieces: 157 }));
   expect(d.project).toEqual(sunshine);
   expectView(d.camera, VIEW.home);
   await matches(studio, 'sunshine-studio.png', [
@@ -184,16 +184,16 @@ test('the My builds dialog matches its picture', async ({ studio }) => {
   // The click left the mouse on a control, which would show lit up.
   await park(studio);
   const d = await still(studio, [
-    ...frame({ name: 'Untitled build', saved: FRESH, pieces: 0 }),
+    ...frame({ name: 'Untitled Build', saved: FRESH, pieces: 0 }),
     '×',
-    'My builds',
+    'My Builds',
     ...['Builds', 'New', 'Trash'],
     'Each one becomes a build of its own. What is on your plate stays in Builds.',
     ...['Concorde', 'Marquee build, 450 pieces'],
-    ...['Empty plate', 'Start with a clean canvas'],
-    ...['Sunshine studio', 'A tiny place for big ideas'],
-    ...['Colour tower', 'Build a little higher'],
-    'Open project file',
+    ...['Empty Plate', 'Start with a clean canvas'],
+    ...['Sunshine Studio', 'A tiny place for big ideas'],
+    ...['Colour Tower', 'Build a little higher'],
+    'Open Project File',
   ]);
   expect(d.modal).toBe('projects');
   expect(d.zones.map((zone) => zone.id)).toEqual([

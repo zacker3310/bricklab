@@ -109,7 +109,7 @@ for (const [renderer, name] of [
       expect(flat.ground).toBeGreaterThan(100);
       await studio.press('t');
       expect((await picks(studio, 'Top, flat')).ids.length).toBeGreaterThan(100);
-      await command(studio, 'Front view');
+      await command(studio, 'Front View');
       const level = await picks(studio, 'Front, flat');
       expect(level.ids.length).toBeGreaterThan(30);
       expect(level.nothing, 'points where nothing is behind the build').toBeGreaterThan(100);
@@ -148,19 +148,19 @@ for (const [renderer, name] of [
       expect((await picks(studio, 'nothing hidden')).ids).toContain(target.id);
       await studio.click('tool:transform');
       await studio.clickWorld(...top(target));
-      await command(studio, 'Hide selection');
+      await command(studio, 'Hide Selection');
       await studio.until((d) => d.visOff === 1, 'the brick to be hidden');
       const one = await picks(studio, 'one brick hidden');
       expect(one.drawn).toBe(63);
       expect(one.ids).not.toContain(target.id);
 
       await studio.press('ControlOrMeta+a');
-      await command(studio, 'Hide selection');
+      await command(studio, 'Hide Selection');
       await studio.until((d) => d.visOff === 64, 'every brick to be hidden');
       const none = await picks(studio, 'every brick hidden');
       expect(none).toMatchObject({ drawn: 0, ids: [], ground: none.points });
 
-      await command(studio, 'Show all pieces');
+      await command(studio, 'Show All Pieces');
       await studio.until((d) => d.visOff === 0, 'the bricks to come back');
       expect((await picks(studio, 'everything shown again')).ids).toContain(target.id);
     });

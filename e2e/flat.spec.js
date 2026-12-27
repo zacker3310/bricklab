@@ -61,13 +61,13 @@ test('O, the button and the command change it, the message says to what, and no 
   await studio.open({ project: PAIR });
   await studio.press('o');
   let d = await studio.diag();
-  expect([d.camera.projection, d.toast]).toEqual(['orthographic', 'Orthographic camera']);
+  expect([d.camera.projection, d.toast]).toEqual(['orthographic', 'Orthographic Camera']);
   await studio.click('view');
-  expect(await spoken(studio.page, 'ortho')).toBe('Orthographic camera');
+  expect(await spoken(studio.page, 'ortho')).toBe('Orthographic Camera');
   await studio.click('ortho');
   d = await studio.diag();
   expect([d.camera.projection, d.toast]).toEqual(['perspective', 'Perspective camera']);
-  await command(studio, 'Toggle orthographic camera');
+  await command(studio, 'Toggle Orthographic Camera');
   expect((await studio.diag()).camera.projection).toBe('orthographic');
   // Held down, the key repeats, and the build would jump to and fro.
   await studio.page.keyboard.down('o');
@@ -379,13 +379,13 @@ test('seen level, only the handles that can be moved with are there, and they wo
   await flatten(studio, PAIR);
   await studio.press('w');
   await clickPiece(studio, PAIR.bricks[0]);
-  await command(studio, 'Front view');
+  await command(studio, 'Front View');
   const d = await studio.settled();
   expect(d.gizmo.map(({ id }) => id)).toEqual(['x', 'y']);
   await hold(studio, await arrowDrag(studio, 'x', -2));
   await release(studio);
   expect((await spots(studio)).a).toBe('-6,0,0,0');
-  await command(studio, 'Left view');
+  await command(studio, 'Left View');
   expect((await studio.settled()).gizmo.map(({ id }) => id)).toEqual(['y', 'z']);
   await studio.press('t');
   expect((await studio.settled()).gizmo.map(({ id }) => id)).toEqual(['x', 'z', 'xz', 'ring']);
@@ -497,7 +497,7 @@ test('Measure, a half stud and a piece in hand work in it', async ({ studio }) =
 
 test('level with the ground nothing can be put down on it, and pointing there breaks nothing', async ({ studio }) => {
   await flatten(studio, PAIR);
-  await command(studio, 'Front view');
+  await command(studio, 'Front View');
   await studio.page.mouse.move(700, 560);
   await studio.page.mouse.click(700, 560);
   await studio.page.mouse.click(400, 250);
@@ -545,7 +545,7 @@ for (const plate of [32, 64, 0])
   test(`a tower is framed to its top in it on ${plate || 'the table'}`, async ({ studio }) => {
     const bricks = Array.from({ length: 32 }, (_, i) => piece(`t${i}`, 'b22', -1, i * 3, -1, COLOR.coral));
     await flatten(studio, build(bricks, plate === 32 ? {} : { version: 4, plate }));
-    for (const name of ['Reset view', 'Front view', 'Left view', 'Top view']) {
+    for (const name of ['Reset View', 'Front View', 'Left View', 'Top View']) {
       await command(studio, name);
       for (const y of [0, 96]) {
         const at = await studio.screen(0, y, 0);

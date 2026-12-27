@@ -31,7 +31,7 @@ const ROOF = [
 
 test('the pages have the name, the count, the parts of the build and those of each step', () => {
   const pages = pagesOf();
-  assert.equal(pages.title, 'Stair: instructions');
+  assert.equal(pages.title, 'Stair: Instructions');
   assert.equal(pages.name, 'Stair');
   assert.equal(pages.summary, '4 pieces in 3 steps');
   const words = (rows) => rows.map((row) => row.text);
@@ -68,7 +68,7 @@ test('every piece of a large build is asked for once, and a finish is named', ()
   assert.equal(total(parts), bricks.length);
   assert.equal(total(steps.flatMap((step) => step.parts)), bricks.length);
   const clear = pagesOf(null, { bricks: [piece('glass', 'b22', 0, 0, 'Azure', { finish: 'transparent' })] });
-  assert.equal(clear.steps[0].parts[0].text, '1 × Brick 2 × 2, Azure, clear');
+  assert.equal(clear.steps[0].parts[0].text, '1 × Brick 2 × 2, Azure, Clear');
 });
 
 test('the steps of a sub-build stand in one box with its name, and its join says where it goes', () => {

@@ -59,8 +59,8 @@ test('a build is called after the file, not after the folder it was in or its en
   assert.equal(titleOf('C:\\models\\..\\car.ldr'), 'car');
   assert.equal(titleOf('/etc/passwd/car.ldr'), 'car');
   assert.equal(titleOf('<img src=x onerror=alert(1)>.ldr'), '<img src=x onerror=alert(1)>');
-  assert.equal(titleOf('.ldr'), 'Untitled build');
-  assert.equal(titleOf(undefined), 'Untitled build');
+  assert.equal(titleOf('.ldr'), 'Untitled Build');
+  assert.equal(titleOf(undefined), 'Untitled Build');
   assert.equal(titleOf('x'.repeat(5000) + '.ldr').length, 60);
 });
 
@@ -127,8 +127,8 @@ test('the report has four counts, each with its first names, that add up to what
       count: 2,
       names: ['The colour code is not defined (1): Line 4: 3001.dat', 'Space is occupied (1): Line 5: 3005.dat'],
     },
-    { id: 'unknown', label: 'Unknown part', count: 3, names: ['9999.dat (2)', '<b>bold</b>.dat (1)'] },
-    { id: 'grid', label: 'Off the grid', count: 2, names: ['Line 6: 3005.dat', 'Line 7: 3005.dat'] },
+    { id: 'unknown', label: 'Unknown Part', count: 3, names: ['9999.dat (2)', '<b>bold</b>.dat (1)'] },
+    { id: 'grid', label: 'Off the Grid', count: 2, names: ['Line 6: 3005.dat', 'Line 7: 3005.dat'] },
   ]);
 });
 
@@ -154,17 +154,17 @@ test('the report as text names the file, every count and what was changed on the
   assert.equal(
     text,
     [
-      'LDraw import: Mixed',
+      'LDraw Import: Mixed',
       'File: mixed.ldr',
       'Placed: 2',
       '  Brick 1 × 1 (2)',
       'Refused: 2',
       '  The colour code is not defined (1): Line 4: 3001.dat',
       '  Space is occupied (1): Line 5: 3005.dat',
-      'Unknown part: 3',
+      'Unknown Part: 3',
       '  9999.dat (2)',
       '  <b>bold</b>.dat (1)',
-      'Off the grid: 2',
+      'Off the Grid: 2',
       '  Line 6: 3005.dat',
       '  Line 7: 3005.dat',
       'One note.',

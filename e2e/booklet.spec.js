@@ -92,7 +92,7 @@ for (const renderer of BOTH)
       await skipWithout(studio, renderer);
       if (looking !== 'as it opens') {
         for (const key of ['x', 'o']) await studio.press(key);
-        await run(studio, 'Section plane');
+        await run(studio, 'Section Plane');
         await studio.click('section:done');
       }
       await studio.click('steps:open');
@@ -198,7 +198,7 @@ test('it goes to print on a press of its own, once, and again after that', async
   await studio.click('steps:print');
   const go = progress(page).getByRole('button', { name: 'Print' });
   await expect(go).toBeVisible();
-  await expect(progress(page)).toContainText('The booklet is ready');
+  await expect(progress(page)).toContainText('The Booklet Is Ready');
   await expect(printFrame(page).locator('section')).toHaveCount(4);
   expect(await asked(page)).toBe(0);
   // With the keyboard: the button has the focus.
@@ -386,7 +386,7 @@ test('two presses at once make one booklet', async ({ studio, page }) => {
 test('the palette prints without Steps, and says when there is nothing to print', async ({ studio, page }) => {
   await counted(page);
   await studio.open({ project: stair() });
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   expect((await printedPages(page)).map(({ heading }) => heading)).toEqual([
     'Stair',
     'Step 1 of 3',
@@ -394,9 +394,9 @@ test('the palette prints without Steps, and says when there is nothing to print'
     'Step 3 of 3',
   ]);
   expect((await studio.diag()).steps).toBeNull();
-  await run(studio, 'New build');
+  await run(studio, 'New Build');
   await studio.until((d) => d.pieces === 0, 'an empty plate');
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   expect(await textSeen(studio)).toContain('There is nothing to build yet');
   await expect(progress(page)).toHaveCount(0);
 });
@@ -519,7 +519,7 @@ test('an edit while a long booklet is asked about ends it, and says so', async (
   await studio.click('steps:print');
   await expect(page.locator('dialog.bl-dialog')).toContainText('It has 201 steps');
   await page.evaluate(async () => (await import('./src/studio/stage.js')).model.remove('p200'));
-  await page.locator('dialog.bl-dialog').getByRole('button', { name: 'Make it' }).click();
+  await page.locator('dialog.bl-dialog').getByRole('button', { name: 'Make It' }).click();
   await expect(progress(page)).toHaveCount(0);
   expect(await textSeen(studio)).toContain('The build changed. Print again.');
 });
@@ -540,7 +540,7 @@ test('a long booklet is asked about first', async ({ studio, page }) => {
   await expect(question).toHaveCount(0);
   expect((await studio.diag()).booklet).toBeNull();
   await studio.click('steps:print');
-  await question.getByRole('button', { name: 'Make it' }).click();
+  await question.getByRole('button', { name: 'Make It' }).click();
   await expect(progress(page)).toContainText(/Step \d+ of 201/);
   await cancel(page);
   await expect(progress(page)).toHaveCount(0);

@@ -318,10 +318,10 @@ test('4: a hostile link is text: nothing in it becomes markup, and nothing in it
   const link = await fragment(doc);
   await paste(page, link);
   await studio.until((d) => d.pieces === 4, 'it to open');
-  await run(studio, 'Parameters and patterns');
+  await run(studio, 'Parameters and Patterns');
   await studio.frames(4);
   await studio.press('Escape');
-  await run(studio, 'Pieces and groups');
+  await run(studio, 'Pieces and Groups');
   await studio.frames(4);
   await run(studio, 'Share a link');
   await reads(studio, /Link copied\. It holds/);
@@ -573,8 +573,8 @@ test('1, 2: nothing is sent anywhere, neither when a link is made nor when one i
 test('2: pieces hidden in a build are not missing in a link of the same pieces', async ({ studio, page }) => {
   await studio.open({ project: HOUSE });
   await studio.until((d) => d.library.project !== null, 'the library to have it');
-  await run(studio, 'Select all');
-  await run(studio, 'Hide selection');
+  await run(studio, 'Select All');
+  await run(studio, 'Hide Selection');
   await studio.until((d) => d.hiddenByHand === 2, 'the pieces to be hidden');
   await paste(page, await fragment({ ...HOUSE, name: 'House of a friend' }));
   const d = await studio.until((d) => d.project.name === 'House of a friend', 'the link to open');
@@ -588,7 +588,7 @@ test('4: a unit that is no text is not shown, and Design opens', async ({ studio
   ];
   await visit(studio, await fragment({ ...CASTLE, parameters }));
   await studio.until((d) => d.project.name === 'Castle', 'the link to open');
-  await run(studio, 'Parameters and patterns');
+  await run(studio, 'Parameters and Patterns');
   await studio.until((d) => d.modal === 'design', 'Design to open');
   await reads(studio, /a .*= 2.*constructor.*= 3/);
   await studio.press('Escape');
@@ -600,7 +600,7 @@ test('2: a link that comes while a form is open waits for it, and what the form 
   page,
 }) => {
   await studio.open({ project: HOUSE });
-  await run(studio, 'Parameters and patterns');
+  await run(studio, 'Parameters and Patterns');
   await studio.click('param:add');
   await expect(form(page)).toBeVisible();
   await paste(page, await fragment(CASTLE));

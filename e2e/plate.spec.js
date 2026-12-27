@@ -187,7 +187,7 @@ test('the chip opens the plates, one press changes the plate, and one undo bring
   await studio.open({ project: SPREAD });
   const chip = (await studio.diag()).zones.find((z) => z.id === 'plate');
   expect(chip.h).toBeGreaterThanOrEqual(44);
-  expect(await spoken(studio.page, 'plate')).toBe('Build plate: 32 × 32 studs. Change it');
+  expect(await spoken(studio.page, 'plate')).toBe('Build Plate: 32 × 32 studs. Change it');
   await open(studio);
   expect((await studio.diag()).zones.map((z) => z.id)).toEqual([
     'close',
@@ -235,14 +235,14 @@ test('the plate can be chosen without a mouse: from the palette, with Tab and En
   await studio.open({ project: SPREAD });
   await studio.press('ControlOrMeta+k');
   await page.locator('dialog.bl-palette input').fill('baseplate');
-  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Build plate…');
+  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Build Plate…');
   await page.keyboard.press('Enter');
   await studio.until((d) => d.modal === 'plate', 'the dialog to open');
   // Close, then the five.
   await expectFocusOn(studio, 'plate:0');
   await page.keyboard.press('Enter');
   await studio.until((d) => d.plate === 0 && !d.modal, 'the plate to go');
-  expect(await lettersOf(studio)).toContain('Bare table');
+  expect(await lettersOf(studio)).toContain('Bare Table');
   await open(studio);
   await page.keyboard.press('Escape');
   await studio.until((d) => !d.modal, 'the dialog to close');

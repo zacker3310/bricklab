@@ -458,7 +458,7 @@ test('a name can never add a line or pass for a command', () => {
   ]);
   assert.equal(head('Castle\r\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat').length, 5);
   assert.equal(head('Tab\tand\u2028line\u0000separators')[0], '0 Tab and line separators');
-  assert.equal(head('  ')[0], '0 Untitled build');
+  assert.equal(head('  ')[0], '0 Untitled Build');
   // Left bare, each of these would be read as a command by some program, so it goes in quotes and stays a title.
   for (const name of [
     'FILE main.ldr',
@@ -1097,7 +1097,7 @@ test('the name is the title of the file, a quoted title comes back bare, and a f
     '0 BFC CERTIFY CCW',
   ]) {
     assert.equal(named(head, 'My castle.ldr'), 'My castle', head);
-    assert.equal(named(head), 'Untitled build', head);
+    assert.equal(named(head), 'Untitled Build', head);
   }
   assert.equal(named('0 ' + 'x'.repeat(100)), 'x'.repeat(60));
   assert.equal(named('0 ' + 'x'.repeat(59) + '\u{1F9F1}'), 'x'.repeat(59));

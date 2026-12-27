@@ -170,7 +170,7 @@ test('Measure shows the clear gap, the gap along each axis and the distance betw
   await says(studio, 'MEASURE');
   // 3 studs, 3 plates and 4 studs of clear air are 24, 9.6 and 32 mm, which is 41.1 mm in a straight line.
   await says(studio, 'X 3 studs · Y 3 plates · Z 4 studs');
-  await says(studio, 'Clear gap 41.1 mm');
+  await says(studio, 'Clear Gap 41.1 mm');
   // Centre to centre they are 6 studs, 5 plates and 6 studs apart: 48, 16 and 48 mm.
   await says(studio, 'Centres 69.7 mm apart');
 });
@@ -181,7 +181,7 @@ test('Measure says when two pieces touch', async ({ studio }) => {
   await openWithMeasure(studio, [a, beside]);
   await clickPiece(studio, a);
   await clickPiece(studio, beside);
-  await says(studio, 'Clear gap 0 mm');
+  await says(studio, 'Clear Gap 0 mm');
   await says(studio, 'X 0 studs · Y 0 plates · Z 0 studs');
   await says(studio, 'Touching or overlapping in every axis');
   // Touching pieces get that line in place of a distance between centres.

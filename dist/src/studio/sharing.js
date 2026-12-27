@@ -111,7 +111,7 @@ async function copyAgain() {
 }
 // The link in a box, picked out whole, for a hand to copy.
 const showLink = (url) =>
-  askFields('Copy this link', [{ name: 'link', label: 'Link', value: url, wide: true }], undefined, 'Done');
+  askFields('Copy This Link', [{ name: 'link', label: 'Link', value: url, wide: true }], undefined, 'Done');
 
 // Hands something to the browser's own sheet, and answers whether that took it. Closing the sheet is an answer too, and so
 // is a second press while the sheet is up.
@@ -186,10 +186,10 @@ async function openLink(text, wanted) {
   asked = { text, doc, wanted };
   const { name, bricks } = doc;
   notify(
-    `This link holds a build, "${displayName(String(name || 'Untitled build').slice(0, 60))}", ${plural(bricks.length, 'piece')}. This window cannot keep a library, so opening it takes the place of the build on the plate. Undo brings yours back.`,
+    `This link holds a build, "${displayName(String(name || 'Untitled Build').slice(0, 60))}", ${plural(bricks.length, 'piece')}. This window cannot keep a library, so opening it takes the place of the build on the plate. Undo brings yours back.`,
     [
-      ['lib:back', 'Not now'],
-      ['lib:openlink', 'Open it'],
+      ['lib:back', 'Not Now'],
+      ['lib:openlink', 'Open It'],
     ],
   );
 }
@@ -222,7 +222,7 @@ function notify(text, buttons, seen = null) {
   if (!talks()) state.toast = null;
   state.modal = 'projects';
   Object.assign(state.library, { view: 'notice', id: null, said: null });
-  state.library.notice = { title: 'Shared link', text, buttons, seen, alone: true };
+  state.library.notice = { title: 'Shared Link', text, buttons, seen, alone: true };
   follow(buttons[0][0]);
   hud.dirty = true;
 }

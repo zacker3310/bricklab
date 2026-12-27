@@ -86,7 +86,7 @@ test('1: open, make, rename, duplicate, delete and restore, each as in My builds
 
   expect(await edit(studio, { action: 'new' })).toEqual({
     ...DONE,
-    build: { id: null, name: 'Untitled build', pieces: 0 },
+    build: { id: null, name: 'Untitled Build', pieces: 0 },
   });
   expect(recordOf(await everything(page), house)[1].doc).toEqual(HOUSE);
 });

@@ -1,7 +1,7 @@
 // The tools for editing by structure and shape: the hierarchy panel, which stands in the catalog's place on the desktop
 // and comes up as a sheet on touch screens, and the edit tools of the touch layouts. These are plain functions that are
 // given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
-import { fullName, lockedIds, part } from '../model.js';
+import { lockedIds, part, partTitle, titled } from '../model.js';
 import { colourName } from '../bom.js';
 import { thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
@@ -104,7 +104,7 @@ export function outlinePanel(hud, touch) {
   // An upright sheet goes on below the edge of the screen, so its lower corners are not seen.
   const below = touch && hud.mode === 'portrait' ? 30 : 0;
   hud.rr(box.x, box.y, box.w, box.h + below, touch ? 26 : 16, fill, null);
-  hud.zones.push({ id: 'tree:panel', label: 'Pieces and groups', still: true, ...box });
+  hud.zones.push({ id: 'tree:panel', label: 'Pieces and Groups', still: true, ...box });
   hud.zones.push({ id: 'tree:list', label: 'Rows', still: true, x: box.x, y: top, w: box.w, h: list });
   for (let i = first; i < last; i++) {
     const y = top + (i - at) * row,
@@ -132,13 +132,13 @@ export function outlinePanel(hud, touch) {
     groups = groupInHand(s),
     buttons = armed
       ? [
-          ['tree:out', 'Out of all groups'],
+          ['tree:out', 'Out of All Groups'],
           ['sticky:stop', 'Stop'],
         ]
       : [
           ['tree:rename', 'Rename'],
           groups && s.tool === 'transform' ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
-          ['tree:regroup', 'Move to'],
+          ['tree:regroup', 'Move To'],
           ['xf:focus', 'Frame'],
         ],
     edge = touch ? 12 : 8,
@@ -146,7 +146,7 @@ export function outlinePanel(hud, touch) {
   buttons.forEach(([id, label], i) =>
     hud.button(id, label, box.x + edge + i * (bw + 4), end + 8, bw, button, {
       small: true,
-      aria: { 'xf:focus': 'Frame selection', 'tree:regroup': 'Move to another group' }[id],
+      aria: { 'xf:focus': 'Frame Selection', 'tree:regroup': 'Move to another group' }[id],
     }),
   );
 }
@@ -178,7 +178,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     indent = Math.min(row.depth, 4) * 12,
     fold = row.kind === 'group',
     gone = row.hidden === 'all',
-    called = displayName(row.name),
+    called = displayName(row.kind === 'piece' ? titled(row.name) : row.name),
     controls = [
       {
         id: `tree:eye:${key}`,
@@ -268,28 +268,28 @@ export const selectionTools = (s) => [
 ];
 const pickTool = (s) => [
   'edit:pick',
-  'Pick up',
+  'Pick Up',
   { aria: 'Pick up the part and colour of a piece (I)', active: s.sticky?.id === 'pick' },
 ];
 
 // What makes a linked pattern of the selection that goes round a point or across a plane.
 export const linkTools = (words) => [
-  ['xf:around', words[0], { aria: 'Linked copies around a point' }],
-  ['xf:reflect', words[1], { aria: 'Linked mirror image' }],
+  ['xf:around', words[0], { aria: 'Linked Copies Around a Point' }],
+  ['xf:reflect', words[1], { aria: 'Linked Mirror Image' }],
 ];
 
 // The tools that the desktop has a row of buttons for: in the inspector, or by itself while nothing is selected.
 export const editTools = (s) => [
-  ['edit:lasso', 'Lasso', { aria: 'Select by drawing a loop (J)', active: s.sticky?.id === 'lasso' }],
+  ['edit:lasso', 'Lasso', { aria: 'Select by Drawing a Loop (J)', active: s.sticky?.id === 'lasso' }],
   [
     'edit:pivot',
-    s.pivot ? 'Clear pivot' : 'Pivot',
+    s.pivot ? 'Clear Pivot' : 'Pivot',
     {
       aria: s.pivot ? 'Clear the pivot (N)' : 'Set the point that turns go about (N)',
       active: s.sticky?.id === 'pivot' || !!s.pivot,
     },
   ],
-  ['edit:tree', 'Pieces', { aria: 'Pieces and groups (G)', active: treeShown(s) }],
+  ['edit:tree', 'Pieces', { aria: 'Pieces and Groups (G)', active: treeShown(s) }],
 ];
 // The loop of the lasso as it is drawn: dots along the line, further apart the longer it is, and faint ones along the way
 // back to where it began, which is how it will be closed.
@@ -319,15 +319,15 @@ export function editRow(hud) {
   );
 }
 
-const MORE = { small: true, aria: 'More edit tools' };
+const MORE = { small: true, aria: 'More Edit Tools' };
 // Stands where the Move bar would be: a button while nothing is selected, and behind it, or behind More in the bar, the
 // tools that have no place of their own on a small screen.
 export function editPill(hud) {
   const land = hud.mode === 'landscape',
     from = land ? hud.safe.l + 90 : 8,
     free = hud.w - from - (land ? hud.safe.r + 8 : 8);
-  hud.button('edit:more', 'Edit tools', from + (free - 120) / 2, hud.dockY - 46 - (land ? 8 : 6), 120, 46, {
-    aria: 'Edit tools',
+  hud.button('edit:more', 'Edit Tools', from + (free - 120) / 2, hud.dockY - 46 - (land ? 8 : 6), 120, 46, {
+    aria: 'Edit Tools',
   });
 }
 export function editBar(hud) {
@@ -364,8 +364,8 @@ export function editBar(hud) {
 export function replacePanel(hud, touch) {
   const { s } = hud,
     choices = [
-      ['part', `To ${fullName(part(s.part))}`],
-      ['color', `To ${colourName(s.color, s.finish)}`],
+      ['part', `To ${partTitle(part(s.part))}`],
+      ['color', `To ${titled(colourName(s.color, s.finish))}`],
     ],
     others = [pickTool(s), ['edit:replace', 'Done', { aria: 'Close Replace' }]],
     choice = ([what, label], x, y, w, h) => {
@@ -381,7 +381,7 @@ export function replacePanel(hud, touch) {
     const w = 212,
       x = hud.w - w - 72;
     hud.rr(x, 90, w, 194, 16, '#172330f2');
-    hud.text(`Replace ${plural(s.sel.length, 'piece')}`, x + 14, 112, 14, C.text, 700);
+    hud.text(`Replace ${plural(s.sel.length, 'Piece')}`, x + 14, 112, 14, C.text, 700);
     choices.forEach((one, i) => choice(one, x + 12, 132 + i * 54, w - 24, 50));
     others.forEach(([id, label, options], i) =>
       hud.button(id, label, x + 12 + i * 96, 242, 92, 30, { small: true, ...options }),
@@ -428,6 +428,6 @@ export function nextButton(hud, x, y) {
     icon: 'folded',
     small: true,
     disabled: !n || (n === 1 && i === 1),
-    aria: n > 1 && i ? `Next spot. This is ${i} of ${n}` : 'Next spot',
+    aria: n > 1 && i ? `Next spot. This is ${i} of ${n}` : 'Next Spot',
   });
 }

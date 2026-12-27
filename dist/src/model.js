@@ -38,6 +38,17 @@ const SINGULAR = {
   Walls: 'Wall',
 };
 export const fullName = (p) => p.full ?? `${SINGULAR[p.group]} ${p.name}`;
+// A name the way a title has it: a capital on every main word, and on the first and the last. Files, messages and the
+// assistant's answers keep the names as they are in the table.
+const SMALL = new Set('a an the and or of to in on at by for from with as'.split(' '));
+export const titled = (name) =>
+  name
+    .split(' ')
+    .map((word, i, { length }) =>
+      i && i < length - 1 && SMALL.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1),
+    )
+    .join(' ');
+export const partTitle = (p) => titled(fullName(p));
 const COALESCE = 1200,
   // How many kinds of piece a refusal names.
   NAMED = 3,
@@ -793,7 +804,7 @@ export class Model {
     this.bricks = [];
     this.past = [];
     this.future = [];
-    this.name = 'Untitled build';
+    this.name = 'Untitled Build';
     this.revision = 0;
     this.fallen = 0;
     this.gravity = gravity;
@@ -1839,7 +1850,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   }
   // With gravity on, floating pieces settle onto whatever is below them rather than failing the import.
   const settled = gravity ? settle(m.bricks) : { bricks: m.bricks, fallen: 0 },
-    out = { name: String(data.name || 'Untitled build').slice(0, 60), bricks: settled.bricks };
+    out = { name: String(data.name || 'Untitled Build').slice(0, 60), bricks: settled.bricks };
   const parameters = validParameters(data.parameters);
   let features = validFeatures(data.features, out.bricks, data.version);
   if (settled.fallen && features.length) {
@@ -1869,7 +1880,7 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
 }
 export function starter(kind = 'blank') {
   const m = new Model();
-  m.name = kind === 'blank' ? 'Untitled build' : kind === 'tower' ? 'Colour tower' : 'Sunshine studio';
+  m.name = kind === 'blank' ? 'Untitled Build' : kind === 'tower' ? 'Colour Tower' : 'Sunshine Studio';
   const add = (p, x, y, z, c, r = 0) => {
     const b = { id: crypto.randomUUID(), part: p, x, y, z, color: COLORS[c][1], r };
     if (!m.fits(b)) m.bricks.push(b);

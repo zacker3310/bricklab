@@ -22,16 +22,16 @@ import { STARTERS as PIECES_OF, dataOf, textOf } from '../tests/fixtures/index.j
 const STARTERS = [
   {
     id: 'blank',
-    title: 'Empty plate',
-    name: 'Untitled build',
+    title: 'Empty Plate',
+    name: 'Untitled Build',
     pieces: 0,
     colours: {},
     toast: 'A fresh plate. What will you build?',
   },
   {
     id: 'studio',
-    title: 'Sunshine studio',
-    name: 'Sunshine studio',
+    title: 'Sunshine Studio',
+    name: 'Sunshine Studio',
     pieces: 157,
     colours: {
       [COLOR.cream]: 61,
@@ -47,8 +47,8 @@ const STARTERS = [
   },
   {
     id: 'tower',
-    title: 'Colour tower',
-    name: 'Colour tower',
+    title: 'Colour Tower',
+    name: 'Colour Tower',
     pieces: 109,
     colours: {
       [COLOR.coral]: 29,

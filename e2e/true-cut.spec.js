@@ -23,7 +23,7 @@ async function command(studio, text, name) {
   await expect(palette(studio.page)).toHaveCount(0);
   await studio.frames();
 }
-const open = (studio) => command(studio, 'section', 'Section plane');
+const open = (studio) => command(studio, 'section', 'Section Plane');
 // Where points in the scene are on the screen, in studs and plates, and what colour each is there.
 async function spots(studio, points) {
   const d = await studio.settled();
@@ -196,7 +196,7 @@ test('WebGL notes no more after many moves of the plane, or of hiding and showin
     await studio.press('ControlOrMeta+A');
     await studio.press('h');
     await studio.frames();
-    await command(studio, 'unhide', 'Show all pieces');
+    await command(studio, 'unhide', 'Show All Pieces');
   };
   await blink();
   const shown = await notes();
@@ -253,7 +253,7 @@ test('pieces that differ only in finish share one cut shape, which stays until t
     await studio.settled();
     expect(await shapes()).toEqual({ drawn: left, shapes: 1, kept: 1, freed: 0 });
   }
-  await command(studio, 'unhide', 'Show all pieces');
+  await command(studio, 'unhide', 'Show All Pieces');
   await studio.settled();
   expect(await shapes()).toMatchObject({ kept: 0, freed: 1 });
 });

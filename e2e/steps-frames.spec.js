@@ -55,7 +55,7 @@ for (const renderer of ['webgl', 'webgpu']) {
       },
     );
     await studio.open({ project, renderer });
-    await run(studio, 'Front view');
+    await run(studio, 'Front View');
     await studio.settled();
     await studio.click('steps:open');
     await studio.press('ArrowRight');
@@ -93,7 +93,7 @@ test('a sub-build that joins has one frame, and a piece hidden by hand none', as
   await studio.press('Escape');
   await studio.click('tool:transform');
   await studio.clickWorld(...ON[LEFT]);
-  await run(studio, 'Isolate selection');
+  await run(studio, 'Isolate Selection');
   await studio.click('steps:open');
   expect(await framed(studio)).toEqual({ step: 1, pick: 0, join: 0 });
 });
@@ -210,7 +210,7 @@ test('pieces of a sub-build have their frames where the section plane cuts away 
   await studio.open({
     project: stair([{ ids: [LEFT, RIGHT] }, { ids: [MIDDLE, 'cap'], sub: 'a' }, { attach: 'a', name: 'Post' }]),
   });
-  await run(studio, 'Section plane');
+  await run(studio, 'Section Plane');
   await studio.click('section:y');
   while (!(await studio.zone('section:less')).disabled) await studio.click('section:less');
   await studio.click('section:done');

@@ -22,7 +22,7 @@ async function command(studio, text, name) {
   await expect(palette(studio.page)).toHaveCount(0);
   await studio.frames();
 }
-const open = (studio) => command(studio, 'exploded', 'Exploded view');
+const open = (studio) => command(studio, 'exploded', 'Exploded View');
 const spread = async (studio) => (await studio.diag()).view.explode?.spread ?? null;
 async function seen(studio, [x, y, z]) {
   const d = await studio.settled(),
@@ -141,7 +141,7 @@ test('an edit from the palette leaves the view first, and Undo and Redo stay in 
   await open(studio);
   // The selection has no outline and no handles meanwhile.
   expect((await studio.diag()).gizmo).toEqual([]);
-  await command(studio, 'delete selection', 'Delete selection');
+  await command(studio, 'delete selection', 'Delete Selection');
   let d = await studio.diag();
   expect(d.view.explode).toBeNull();
   expect(d.pieces).toBe(1);
@@ -176,7 +176,7 @@ test('keys that edit do nothing in it, and a tool, Steps and the section plane l
   d = await studio.diag();
   expect(d.view.explode).not.toBeNull();
   expect(d.steps).toBeNull();
-  await command(studio, 'section', 'Section plane');
+  await command(studio, 'section', 'Section Plane');
   d = await studio.diag();
   expect(d.view.explode).toBeNull();
   expect(d.view.bar).toBe('section');
@@ -203,10 +203,10 @@ test('the ways of looking work in it, the turntable too, and the View panel says
   for (const key of ['o', 'x', 't', 'f']) await studio.press(key);
   let d = await studio.settled();
   expect(d.view).toMatchObject({ ortho: true, xray: true, explode: { spread: 0.5 } });
-  await command(studio, 'view panel', 'View panel');
+  await command(studio, 'view panel', 'View Panel');
   d = await studio.diag();
   expect(d.view.panel).toBe(false);
-  expect(await textSeen(studio)).toContain('Leave the exploded view to open the View panel');
+  expect(await textSeen(studio)).toContain('Leave the exploded view to open the View Panel');
   await studio.click('turntable');
   expect((await studio.diag()).view).toMatchObject({ turntable: true, explode: { spread: 0.5 } });
   await studio.click('turntable');
@@ -216,7 +216,7 @@ test('the ways of looking work in it, the turntable too, and the View panel says
 
 test('what the section plane cuts away stays away, and the plane is as it was afterwards', async ({ studio, page }) => {
   await studio.open({ project: build('Three', [...STACK.bricks, piece('far', 'b22', 6, 0, 0, azure)]) });
-  await command(studio, 'section', 'Section plane');
+  await command(studio, 'section', 'Section Plane');
   const { view } = await studio.diag();
   expect(view.cut).toBe(1);
   await open(studio);
@@ -235,7 +235,7 @@ test('an empty plate has nothing to explode, and another build comes together', 
   await studio.clickWorld(1, 0, 1);
   await open(studio);
   expect(await spread(studio)).toBe(0.5);
-  await command(studio, 'new build', 'New build');
+  await command(studio, 'new build', 'New Build');
   d = await studio.until((now) => now.pieces === 0, 'the empty plate');
   expect(d.view.explode).toBeNull();
 });
@@ -298,7 +298,7 @@ test('saving a view waits until the build is together again, and what was looked
 }) => {
   await studio.open({ project: STACK });
   await open(studio);
-  await command(studio, 'save this view', 'Save this view');
+  await command(studio, 'save this view', 'Save This View');
   let d = await studio.diag();
   expect(await textSeen(studio)).toContain('Leave the exploded view to change the saved views');
   expect(d.history).toEqual({ undo: 0, redo: 0 });

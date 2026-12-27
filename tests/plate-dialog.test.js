@@ -39,12 +39,12 @@ test('a card says how large its plate is, which one is in use, and how many piec
     { plate: 32, name: '32 × 32', about: '25.6 cm', off: 0, now: true },
     { plate: 48, name: '48 × 48', about: '38.4 cm', off: 0, now: false },
     { plate: 64, name: '64 × 64', about: '51.2 cm', off: 0, now: false },
-    { plate: 0, name: 'No plate', about: 'Bare table', off: 0, now: false },
+    { plate: 0, name: 'No Plate', about: 'Bare Table', off: 0, now: false },
   ]);
   assert.equal(m.setPlate(0), null);
   assert.deepEqual(
     plateCards(m).filter((c) => c.now),
-    [{ plate: 0, name: 'No plate', about: 'Bare table', off: 0, now: true }],
+    [{ plate: 0, name: 'No Plate', about: 'Bare Table', off: 0, now: true }],
   );
   m.clear?.();
   const one = new Model({ gravity: false });

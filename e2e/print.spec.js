@@ -108,15 +108,15 @@ test('hidden pieces, X-ray and a step are in the picture only as the dialog says
   const top = await studio.screen(-6, 6, -1);
   await studio.clickWorld(-6, 6, -1);
   await studio.until((d) => d.sel.length === 1, 'the azure brick');
-  await command(studio, 'Hide selection');
+  await command(studio, 'Hide Selection');
   await choose(studio, []);
   await says(studio, '1440 × 900 pixels, your view as it is now. 1 hidden piece is left out.');
   const without = await shoot(studio);
   await says(studio, 'Snapshot downloaded: 1 piece hidden');
   const colour = (image) => image.at(Math.round(top.x), Math.round(top.y) + 4);
   expect(colour(without)).not.toEqual(colour(plain));
-  await command(studio, 'Show all pieces');
-  await command(studio, 'Clear selection');
+  await command(studio, 'Show All Pieces');
+  await command(studio, 'Clear Selection');
   await studio.click('tool:build');
   await studio.press('x');
   await choose(studio, []);
@@ -346,7 +346,7 @@ test('a snapshot straight after an edit has the edit in it, with its shadow', as
 
 test('the palette opens the options, and the keyboard does the rest', async ({ studio, page }) => {
   await studio.open({ project: KIT });
-  await command(studio, 'Export options');
+  await command(studio, 'Export Options');
   await studio.until((d) => d.modal === 'export', 'the Export dialog');
   for (let i = 0; i < 12 && (await studio.diag()).focus !== 'png:2'; i++) await page.keyboard.press('Tab');
   expect((await studio.diag()).focus).toBe('png:2');

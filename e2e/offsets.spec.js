@@ -150,7 +150,7 @@ test('Move selection by takes all three at once: a spot off along both, where ha
   await studio.page.keyboard.type('move selection by');
   await studio.page.keyboard.press('Enter');
   const dialog = studio.page.locator('dialog.bl-dialog');
-  await expect(dialog.locator('h2')).toHaveText('Move by');
+  await expect(dialog.locator('h2')).toHaveText('Move By');
   await dialog.locator('input[name="x"]').fill('-3.5');
   await dialog.locator('input[name="z"]').fill('0.5');
   await dialog.getByRole('button', { name: 'Apply' }).click();
@@ -196,7 +196,7 @@ test('with half steps on a piece in hand goes to the nearest half on the table',
   await studio.click('part:b11');
   await studio.clickWorld(6, 0, 6.5);
   expect(place(await last(studio))).toEqual([5, 0, 6, 10, 0]);
-  expect(await hint(studio)).toContain('Half steps');
+  expect(await hint(studio)).toContain('Half Steps');
 });
 test('the ghost is drawn where the click then puts the piece, half a stud on along x and along z', async ({
   studio,
@@ -374,5 +374,5 @@ test('“half steps” in the Commands finds the switch first', async ({ studio,
   await studio.open({ project: null });
   await studio.press('ControlOrMeta+K');
   await page.keyboard.type('half steps');
-  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Half steps on or off');
+  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Half Steps On or Off');
 });

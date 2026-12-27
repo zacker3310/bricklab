@@ -124,7 +124,7 @@ test('with nothing to undo it says so, and the steps of another build are not in
   await studio.press('k');
   await opened(studio);
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('New build');
+  await studio.page.keyboard.type('New Build');
   await studio.press('Enter');
   d = await studio.until((d) => d.pieces === 0 && !d.modal, 'an empty plate');
   expect(d.timeline, 'the bar was about the build before').toBeNull();
