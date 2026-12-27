@@ -341,3 +341,32 @@ test('the hinge parts are found by typing and have a page of the catalog, and no
   );
   assert.equal(searchParts('', EVERY_PART).at(-1).id, 'ha14');
 });
+
+test('on a very low screen on its side the bar and the tools behind More leave the buttons beside the build alone', () => {
+  const NARROW = { t: 0, r: 0, b: 21, l: 44 };
+  for (const [w, h, safe] of [
+    [568, 264, NONE],
+    [640, 264, NONE],
+    [736, 264, NONE],
+    [568, 275, NONE],
+    [667, 290, NARROW],
+    [568, 276, NONE],
+    [568, 313, NONE],
+    [568, 314, NONE],
+  ])
+    for (const more of [{}, { sel: ['base'] }, { locked: true }, { tool: 'select' }, { visOff: new Set(['base']) }])
+      for (const tools of [false, true]) {
+        const hud = open(w, h, { angle: 455, coarse: true, safe, tools, ...more }),
+          where = `${w} by ${h}, ${Object.keys(more)}${tools ? ', More' : ''}`,
+          zones = hud.zones.filter((z) => z.id !== 'scene');
+        for (const [i, z] of zones.entries()) {
+          assert.ok(z.w >= 44 && z.h >= 44, `${where}: ${z.id} is ${z.w} by ${z.h}`);
+          for (const other of zones.slice(i + 1)) assert.ok(apart(z, other), `${where}: ${z.id} on ${other.id}`);
+        }
+        for (const id of ['home', 'topview', 'view']) {
+          const button = zones.find((z) => z.id === id);
+          for (const panel of hud.items.filter((it) => it.kind === 'tile' && it.w > w / 2 && it.h > 50))
+            assert.ok(apart(panel, button), `${where}: the panel on ${id}`);
+        }
+      }
+});

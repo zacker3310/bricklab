@@ -295,3 +295,19 @@ test('a key that is refused with the wheel open leaves the wheel and what was se
   d = await studio.until((d) => d.project.assemblies?.length === 1, 'the group');
   expect(d.project.bricks.filter((b) => b.assembly).map((b) => b.id)).toEqual(['a', 'b']);
 });
+
+for (const [what, key, more] of [
+  ['Cut on a locked piece', 'x', { locked: true }],
+  ['Group on one piece', 'g', {}],
+])
+  test(`${what}, refused with the wheel open, leaves the tool, the wheel and the selection`, async ({ studio }) => {
+    const { bricks } = PAIR;
+    await studio.open({ project: { ...PAIR, version: 4, bricks: [bricks[1], { ...bricks[0], ...more }] } });
+    await studio.press('b');
+    await studio.clickWorld(1, 3, 1, { button: 'right' });
+    const before = await studio.until((d) => d.wheel?.id === 'a', 'the wheel');
+    await studio.press(`ControlOrMeta+${key}`);
+    await studio.frames();
+    const d = await studio.diag();
+    expect([d.tool, d.wheel, d.sel, d.project]).toEqual([before.tool, before.wheel, before.sel, before.project]);
+  });

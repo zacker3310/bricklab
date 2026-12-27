@@ -107,7 +107,7 @@ export function phone() {
       nw = Math.min(
         200,
         rx - 104 - 8 - nx,
-        12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11)),
+        Math.max(44, 12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11))),
       );
     // The wheel of a piece and what Measure reads out need the room, or they would stand further down over the build.
     if (!s.wheel && !(s.tool === 'measure' && s.measure.length === 2)) {
@@ -189,7 +189,9 @@ export function pieceChip(x, y, w, h, square) {
 }
 export function viewButtons(x, y) {
   this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset View' });
-  this.button('topview', '', x, y + 52, 44, 44, { icon: 'above', aria: 'Top View' });
+  // On its side a very low screen has no room for two of them over the tools behind More, which are 154 high with a hinge.
+  const low = this.mode === 'landscape' && y + 96 > this.dockY - 154;
+  this.button('topview', '', low ? x - 104 : x, low ? y : y + 52, 44, 44, { icon: 'above', aria: 'Top View' });
   // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
   this.button('view', '', x - 52, y, 44, 44, {
     icon: 'cube',
@@ -198,7 +200,7 @@ export function viewButtons(x, y) {
     aria: 'View Panel',
   });
   // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.
-  if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
+  if (this.mode === 'landscape') showAll(this, x - (low ? 196 : 144), y, 84, 44);
   else showAll(this, x - 40, y + 104, 84, 44);
 }
 // The catalog sheet: from the bottom in portrait, as a panel beside the rail in landscape. sheetLayout() says where

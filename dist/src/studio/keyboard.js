@@ -95,7 +95,7 @@ const tabGoesRound = () =>
   (state.tool === 'build' || !!state.carry);
 // The keys of the edits that have one beside them in the command palette, with every tool in hand. Answers whether the key
 // was one of them. From a tool that does not show what is selected, Delete and Cut show it first, so that nothing goes that
-// nobody saw.
+// nobody saw. The piece with the wheel on it is in plain sight.
 function editKey(e, key) {
   const cmd = e.ctrlKey || e.metaKey;
   if (e.altKey) return false;
@@ -108,7 +108,7 @@ function editKey(e, key) {
   if (e.repeat && ['copy', 'cut', 'paste', 'delete'].includes(verb)) return true;
   // The tool in hand stays where there is nothing to do.
   if (!state.sel.length && !['all', 'invert', 'paste'].includes(verb)) need();
-  else if (['delete', 'cut'].includes(verb) && !chooses(state)) {
+  else if (['delete', 'cut'].includes(verb) && !chooses(state) && state.sel.join() !== state.wheel?.id) {
     action('tool:transform');
     toast(`This is what is selected. Press ${verb === 'cut' ? 'it' : 'Delete'} again to ${verb} it.`);
   } else action(`xf:${verb}`);
@@ -128,8 +128,6 @@ function wheelEdit(e, key, wheel) {
       setSel(sel, { exact, picked });
       return;
     }
-    // The piece is in plain sight, so there is nothing to be shown first.
-    if (!chooses(state)) action('tool:transform');
   }
   const chosen = state.sel.join();
   editKey(e, key);

@@ -257,7 +257,12 @@ export async function startRenderer() {
     }
   } catch (err) {
     console.error('[Bricklab] Renderer initialization failed', err);
-    showFatal('3D could not start. Enable WebGL 2, then reload.');
+    // With the renderer up it is something else: files of two versions, most likely, which opening again puts right.
+    showFatal(
+      world.renderer && !world.backend
+        ? '3D could not start. Enable WebGL 2, then reload.'
+        : 'The studio did not start.',
+    );
     throw err;
   }
 }

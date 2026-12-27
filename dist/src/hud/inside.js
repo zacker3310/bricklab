@@ -134,7 +134,9 @@ export function sectionChip(hud, touch) {
     h = touch ? 44 : 34,
     all = hud.zones.find((zone) => zone.id === 'xf:showall'),
     view = hud.zones.find((zone) => zone.id === 'view'),
-    at = all ? { x: all.x + all.w - w, y: all.y + all.h + 8 } : { x: view.x - 8 - w, y: view.y },
+    // On a very low screen Top View stands beside it.
+    left = Math.min(...hud.zones.filter((z) => ['view', 'topview'].includes(z.id) && z.y === view?.y).map((z) => z.x)),
+    at = all ? { x: all.x + all.w - w, y: all.y + all.h + 8 } : { x: left - 8 - w, y: view.y },
     box = { ...at, w, h },
     frame = room(hud),
     spot = clearSpot(box, frame, solid(hud)) || leastSpot(box, frame, hud.zones);
