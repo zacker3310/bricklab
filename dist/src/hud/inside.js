@@ -156,7 +156,7 @@ export function explodeBar(hud) {
     buttons = [
       ['explode:less', '−', 46, { disabled: spread <= 0, aria: 'Bring the courses closer' }],
       ['explode:more', '+', 46, { disabled: spread >= SPREAD_MAX, aria: 'Pull the courses further apart' }],
-      ['turntable', 'Turn', 50, { small: true, aria: 'Turntable' }],
+      ['turntable', 'Turntable', 74, { small: true, aria: 'Turntable' }],
       ['explode:done', 'Done', 54, { small: true, active: true, aria: 'Put the build together again' }],
     ];
   hud.rr(x, y, w, h, 18, '#172330f7', null);

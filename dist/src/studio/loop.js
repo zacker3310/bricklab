@@ -6,6 +6,7 @@ import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
 import { followNote, followView } from './steps-view.js';
 import { toastSeen } from './feedback.js';
+import { announce } from './live.js';
 import { stopTurntable } from './view-actions.js';
 import { showPictures, tendPictures } from './pictures.js';
 
@@ -27,6 +28,7 @@ export function loop(t) {
   tendPictures(t);
   world.tick(t);
   toastSeen();
+  announce(t);
   if (!splashGone && world.ui && world.frames) hideSplash();
   if (t - lastHud > 1000) {
     lastHud = t;

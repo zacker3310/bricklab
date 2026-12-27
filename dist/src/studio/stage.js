@@ -152,9 +152,20 @@ export function openStage() {
   hud.draw();
   world = new Workshop();
 }
+// The named view that the camera was sent to and has not left since, or null.
+function atHome() {
+  const { homed } = world,
+    now = world.view();
+  return homed && ['position', 'target'].every((of) => now[of].every((v, i) => Math.abs(v - homed[of][i]) < 1e-3))
+    ? homed.name
+    : null;
+}
 export function bindResize() {
   window.addEventListener('resize', () => {
+    // How far back a view is depends on the shape of the window. Steps sees to its own.
+    const home = state.steps ? null : atHome();
     world.resize();
+    if (home) world.home(home);
     state.view.buffer = world.bufferSize;
     hud.resize();
     world.ui?.resize(innerWidth, innerHeight);

@@ -96,6 +96,8 @@ export function bindPointer() {
       const flickable =
         !!brick && state.tool === 'select' && e.button === 0 && e.pointerType === 'mouse' && !state.sticky;
       world.controls.enabled = !zone && !bar && !state.modal && !flickable;
+      // A press on the build takes the focus back from the controls.
+      if (!zone && !bar && !state.modal && !lookOnly()) hud.focus = -1;
       session.start = {
         x: e.clientX,
         y: e.clientY,
@@ -200,7 +202,11 @@ export function bindPointer() {
     (e) => {
       activePointers.delete(e.pointerId);
       clearTimeout(pressTimer);
-      session.clicked = { x: e.clientX, y: e.clientY };
+      // After a press on a control the hand is at rest there, and Tab goes on among them. After one on the build it does not.
+      session.clicked =
+        !session.start || session.start.zone || session.start.bar || state.modal
+          ? { x: e.clientX, y: e.clientY }
+          : null;
       if (state.drag) {
         const { tap } = state.drag;
         endDrag(true);

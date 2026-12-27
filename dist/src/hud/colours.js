@@ -116,7 +116,7 @@ export function palettePage(hud) {
         'center',
       );
     const { x: left, y, w, h } = box;
-    hud.zones.push({ id, label: name, x: left, y, w, h });
+    hud.zones.push({ id, label: name, x: left, y, w, h, ...(chosen === color && { on: true }) });
   });
   FINISHES.forEach(([name, label], i) => {
     const { x, y, w, h } = layout.finishes[i];

@@ -53,7 +53,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
   '/',
   name,
   saved,
-  ...['Commands', 'Design', 'Steps', 'Parts', check, 'My Builds', 'Export', 'Snapshot'],
+  ...['Commands', 'Steps', 'Parts', check, 'Design', 'My Builds', 'Export', 'Snapshot'],
   'PIECES',
   'Search Pieces',
   ...[
@@ -73,7 +73,7 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
   ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'Corner'],
   'COLOUR',
   'Sunflower',
-  'SELECTED PIECE',
+  'PIECE IN HAND',
   'Brick 2 × 4',
   '0°',
   plate,
@@ -110,8 +110,8 @@ test('the empty plate at the home view matches its picture', async ({ studio }) 
 
 test('the Sunshine studio starter at the home view matches its picture', async ({ studio }) => {
   await studio.open({ project: sunshine });
-  // The build check finds two things to say about this starter, and the Check button counts them.
-  const d = await still(studio, frame({ name: 'Sunshine Studio', saved: RESTORED, check: 'Check 2', pieces: 157 }));
+  // The build check finds nothing to say about this starter.
+  const d = await still(studio, frame({ name: 'Sunshine Studio', saved: RESTORED, pieces: 155 }));
   expect(d.project).toEqual(sunshine);
   expectView(d.camera, VIEW.home);
   await matches(studio, 'sunshine-studio.png', [
@@ -209,11 +209,12 @@ test('the My builds dialog matches its picture', async ({ studio }) => {
   ]);
   expect(d.pieces).toBe(0);
   expectView(d.camera, VIEW.home);
-  // The studio behind the dialog is dimmed, the catalog panel with it; each card is flat between its two lines.
+  // The studio behind the dialog is dimmed, the catalog panel with it; each card is flat beside its picture.
+  await studio.until((d) => d.pictures.textures === 4, 'the pictures of the starters');
   const cards = d.zones.filter((zone) => /^(marquee|starter):/.test(zone.id));
   await matches(studio, 'my-builds.png', [
     PANEL,
-    ...cards.map((zone) => spot(`the card ${zone.id}`, zone.x + zone.w / 2, zone.y + zone.h / 2)),
+    ...cards.map((zone) => spot(`the card ${zone.id}`, zone.x + 40, zone.y + zone.h / 2)),
   ]);
 });
 
@@ -389,10 +390,10 @@ test('the hint says that Esc cancels a copy in hand, and that it puts back a pie
     // Once over a control, where the piece would go nowhere, and once with what it would stand on named.
     const { cx, cy } = await studio.zone('tool:build');
     await studio.page.mouse.move(cx, cy);
-    await expect.poll(() => labels(studio)).toContain(`Click where it should go  ·  R to turn  ·  ${esc}`);
+    await expect.poll(() => labels(studio)).toContain(`Click where it should go  ·  R to rotate  ·  ${esc}`);
     await studio.hoverWorld(8, 0, 8);
     const named = await studio.until((d) => d.snapWhy, 'the hint to name what the piece would lock onto');
-    await expect.poll(() => labels(studio)).toContain(`${named.snapWhy}  ·  R to turn  ·  ${esc}`);
+    await expect.poll(() => labels(studio)).toContain(`${named.snapWhy}  ·  R to rotate  ·  ${esc}`);
     await studio.press('Escape');
     await studio.until((d) => !d.carry, 'Esc to empty the hand');
   }

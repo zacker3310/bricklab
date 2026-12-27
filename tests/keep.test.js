@@ -1081,9 +1081,10 @@ test('saving: where the mirror is full and the library is not, the build is in t
   studio.keeper.autosave();
   // What is known at this moment is that this device has no room.
   assert.equal(line(studio), FAILED);
-  assert.deepEqual(studio.said, [FULL]);
   assert.equal(await studio.keeper.flush(), true);
   assert.equal(line(studio), IN_LIBRARY);
+  // The library keeps the build, so nobody is told to rescue it.
+  assert.deepEqual(studio.said, []);
   // The next edits say nothing alarming any more.
   studio.status.length = 0;
   for (let i = 0; i < 3; i++) {
@@ -1091,7 +1092,7 @@ test('saving: where the mirror is full and the library is not, the build is in t
     await studio.keeper.flush();
   }
   assert.deepEqual(new Set(studio.status), new Set([IN_LIBRARY]));
-  assert.deepEqual(studio.said, [FULL]);
+  assert.deepEqual(studio.said, []);
   assert.equal(shared.storage.getItem(MIRROR), old, 'the last good copy on this device is whole');
 
   const next = await visit(shared);
@@ -2752,6 +2753,10 @@ test('a build that is left: while it has no place at all the studio does not say
     studio.keeper.autosave();
     assert.deepEqual(mirror(shared), build('Raft', 1));
     assert.equal(line(studio), FAILED);
+    // A library that is there has five seconds to take it, and then the person has to hear that it is nowhere.
+    assert.deepEqual(studio.said, openStore ? [FULL] : []);
+    studio.later(5000);
+    await turns();
     assert.deepEqual(studio.said, [FULL]);
     studio.doors.unlock();
     await studio.keeper.flush();

@@ -64,10 +64,10 @@ export function phone() {
       small: true,
     });
     this.pieceChip(dx + 176, dockY + 10, dw - 176 - 68, 56, dw - 176 - 68 < 130);
-    this.button('rotate', 'Turn', dx + dw - 64, dockY + 10, 50, 56, {
+    this.button('rotate', 'Rotate', dx + dw - 64, dockY + 10, 50, 56, {
       icon: 'rotate',
       small: true,
-      aria: 'Turn the piece in hand',
+      aria: 'Rotate the piece in hand',
     });
     this.viewButtons(w - 56, top + 70);
   } else {
@@ -90,10 +90,10 @@ export function phone() {
       active: s.tool === 'transform',
       small: true,
     });
-    this.button('rotate', 'Turn', bx, 18 + step * 3, 56, size, {
+    this.button('rotate', 'Rotate', bx, 18 + step * 3, 56, size, {
       icon: 'rotate',
       small: true,
-      aria: 'Turn the piece in hand',
+      aria: 'Rotate the piece in hand',
     });
     this.pieceChip(bx, 18 + step * 4, 56, size, true);
     // Undo, Redo and the menu sit together in the top-right corner, leaving the rail to the four building controls.
@@ -332,7 +332,7 @@ export function aimBubble() {
     taken = solid(this),
     { x, y } = clearSpot(above, room(this), [...taken, ghost]) || clearSpot(above, room(this), taken) || above;
   this.rr(x, y, bw, bh, 18, '#172330f5', null, { role: 'toast' });
-  this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Turn' });
+  this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Rotate' });
   this.button('aim:raise', '', x + edge + step, y + 6, 44, 44, { icon: 'raise', aria: 'Raise one plate' });
   this.button('aim:lower', '', x + edge + 2 * step, y + 6, 44, 44, {
     icon: 'lower',

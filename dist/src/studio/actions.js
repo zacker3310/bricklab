@@ -1,11 +1,12 @@
 // The dispatcher. Every control, key and palette command ends in action(id), so each verb is done in one place.
+import { titled } from '../model.js';
 import { partsCsv } from '../bom.js';
-import { openPalette } from '../commands.js';
+import { openPalette, typing } from '../commands.js';
 import { chooses } from '../wheel.js';
 import { model, session, state, hud, world } from './stage.js';
 import { saveSettings, dropCoach, dropTip, keptText } from './persist.js';
 import { runCheck } from './changes.js';
-import { toast } from './feedback.js';
+import { count, hush, toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
 import { chosenBefore } from './chosen.js';
 import { dropPress } from './press.js';
@@ -62,11 +63,21 @@ const onSelection = (id) =>
 // view, so it is left first.
 const WORK =
   /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:(?!print$)|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$|hinge:)/;
+// Whether nothing is under way that taking up the same tool again would end.
+const idle = () =>
+  !['steps', 'carry', 'aim', 'wheel', 'sticky', 'sheet'].some((key) => state[key]) &&
+  !state.view.panel &&
+  !state.measure.length &&
+  !session.heightOffset;
+// Where the camera stands, as finely as anyone could see.
+const stand = () => JSON.stringify(world.view(), (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v));
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
-  const { modal } = state;
+  const { modal } = state,
+    said = count(),
+    form = typing();
   if (state.fix && !BESIDE_FIX.test(id)) {
     // These two only open over the build, so it goes back to how it was seen.
     if (id === 'palette' || id === 'help') cancelFix();
@@ -115,7 +126,12 @@ export function action(id, { keep = false, add = false } = {}) {
       toast(`${f.name} dissolved. Its pieces stay.`, 'undo');
     }
   } else if (id === 'xf:showall') transformAction('showall');
-  else if (id.startsWith('xf:')) {
+  else if (id === 'xf:paste' && !chooses(state) && !state.carry) {
+    // The tool that shows what came is picked once something came. Where nothing did, the one in hand stays.
+    const { revision } = model;
+    transformAction('paste');
+    if (model.revision !== revision) action('tool:transform');
+  } else if (id.startsWith('xf:')) {
     if (!chooses(state)) action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));
@@ -177,6 +193,9 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'catalog:back') state.leaf = Math.max(0, hud.catalogPage.page - 1);
   else if (id === 'catalog:more') state.leaf = hud.catalogPage.page + 1;
   else if (id.startsWith('tool:')) {
+    // Pressed again it only ends what the tool was about.
+    if (state.tool === id.slice(5) && idle())
+      toast(`The ${state.tool === 'transform' ? 'Move' : titled(state.tool)} Tool is in hand already`);
     closeSteps();
     closeViewPanel();
     state.tool = id.slice(5);
@@ -254,11 +273,14 @@ export function action(id, { keep = false, add = false } = {}) {
           : `${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`,
       );
     } else if (hidden) world.sync();
+    else if (!state.carry) toast(`There is nothing to ${id}`);
     carry(null);
     // So that Place cannot put down what nobody aims any more.
     if (id === 'undo') setAim(null);
   } else if (id === 'home') {
+    const before = stand();
     world.home();
+    if (stand() === before) toast('The view is at home already');
     updatePreview();
   } else if (id === 'plus') world.zoom(0.85);
   else if (id === 'minus') world.zoom(1.15);
@@ -317,6 +339,8 @@ export function action(id, { keep = false, add = false } = {}) {
   else if (id === 'report:copy') copyReport();
   // A press that began on the build is not for what a dialog has come in front of.
   if (state.modal && !modal) dropPress();
+  // Nor is what was said before.
+  if ((state.modal && !modal) || (typing() && !form)) hush(said);
   hud.dirty = true;
   world.dirty = true;
 }

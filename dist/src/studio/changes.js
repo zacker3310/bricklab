@@ -8,7 +8,7 @@ import { createChecker } from '../checker.js';
 import { missingParts } from '../exchange.js';
 import { model, session, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
-import { toast } from './feedback.js';
+import { hush, toast } from './feedback.js';
 import { brickOf, carry, followPivot, keepWhole, showSelection } from './selection.js';
 import { keepChosen } from './chosen.js';
 import { followSteps } from './steps-view.js';
@@ -35,6 +35,7 @@ export function watchModel() {
   // Undo and redo can flip gravity back, so the saved setting follows the model.
   model.onChange((left) => {
     if (left) {
+      hush();
       forgetEdits();
       resetView();
     }

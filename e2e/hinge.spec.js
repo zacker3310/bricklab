@@ -380,7 +380,7 @@ test('a group that a turned hinge needs, and gravity that would pull it down, sa
   await studio.clickWorld(x, y, z);
   const before = await studio.until((d) => d.sel.length === 2, 'the group to be selected');
   await studio.click('xf:ungroup');
-  await said(studio, 'This would pull a turned hinge apart. Set the hinge to 0 first.');
+  await said(studio, 'This would pull a turned hinge apart. Close the hinge first.');
   const d = await studio.diag();
   expect([d.project, d.history]).toEqual([before.project, before.history]);
   expect((await textSeen(studio)).join(' ')).not.toContain('Leaf ungrouped');
@@ -416,7 +416,7 @@ test('an assistant turns a hinge, tries it first, and is told of what is in the 
     [turn(45), 'Blocked by Brick 1 × 1.'],
     [turn(45.25), 'An angle is a number of degrees with at most one decimal'],
     [turn(200), 'This hinge turns from 0 to 180 degrees'],
-    [[{ a: 'arm', b: 'post', angle: 20 }], 'This hinge turns its other side. Set it to 0 first.'],
+    [[{ a: 'arm', b: 'post', angle: 20 }], 'This hinge turns its other side. Close it first.'],
     [[{ a: 'base', b: 'arm', angle: 20 }], 'These two pieces are not a hinge'],
     [[{ a: 'base', b: 'arm', angle: 0 }], 'These two pieces are not a hinge'],
     [[...turn(20), ...turn(30)], 'Name a hinge once'],
@@ -447,7 +447,7 @@ test('an assistant is told that a piece cannot leave the turned side, tried or f
   });
   const before = await studio.diag(),
     out = { regroup: [{ pieces: ['t1'], to: null }] },
-    why = 'This would pull a turned hinge apart. Set the hinge to 0 first.';
+    why = 'This would pull a turned hinge apart. Close the hinge first.';
   expect(angleOf(before)).toBe(900);
   expect(await call(studio, 'edit_brick_build', { ...out, dry_run: true })).toEqual({ ok: false, refused: why });
   expect(await call(studio, 'edit_brick_build', out)).toEqual({ threw: expect.stringContaining(why) });
@@ -521,7 +521,7 @@ test('taking away what holds an open hinge is refused in words, and the build to
   await studio.open({ project: gate({ angle: 900 }), settings: { gravity: true } });
   const { x, y, z } = armTop(900, 2.5);
   await studio.hoverWorld(x, y, z);
-  await studio.until((d) => d.snapWhy === 'Set the hinge to 0 to build on this piece.', 'the reason in the hint');
+  await studio.until((d) => d.snapWhy === 'Close the hinge to build on this piece.', 'the reason in the hint');
   const { project } = await studio.diag();
   await studio.clickWorld(x, y, z);
   expect((await studio.diag()).project).toEqual(project);
@@ -529,7 +529,7 @@ test('taking away what holds an open hinge is refused in words, and the build to
   await studio.clickWorld(0, 1.5, 0.5);
   expect((await studio.diag()).sel).toEqual(['base']);
   await studio.press('Delete');
-  await said(studio, 'Not all of the turned hinge would be held. Set the hinge to 0 first.');
+  await said(studio, 'Not all of the turned hinge would be held. Close the hinge first.');
   expect((await studio.diag()).project).toEqual(project);
 });
 

@@ -321,6 +321,9 @@ test('Tab moves keyboard focus through the controls in order, and Enter or Space
 test('Tab reaches Undo and Redo, and Enter on them steps back and forward', async ({ studio }) => {
   await studio.open();
   expect(await place(studio, 2, 0, 1)).toEqual(brick('b24', 0, 0, 0));
+  // Over the build Tab goes on to the next spot for the piece, so the hand goes to the controls first.
+  const { cx, cy } = await studio.zone('undo');
+  await studio.page.mouse.move(cx, cy);
   await tab(studio, 'undo');
   await studio.press('Enter');
   const undone = await studio.until((d) => d.pieces === 0, 'Enter on Undo to take the brick back');

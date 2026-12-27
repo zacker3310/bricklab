@@ -3,6 +3,7 @@
 // name.
 import { LIGHTS } from '../view.js';
 import { C } from './theme.js';
+import { evenSize } from './primitives.js';
 
 // The panel's buttons in order: the id of what each does, what it says, and whether it is lit. A new way of looking gets
 // a row here, before Done.
@@ -15,8 +16,8 @@ export const VIEW_BUTTONS = [
   ['view:right', 'Right'],
   [
     'light:next',
-    (s) => LIGHTS[s.view.light].name,
-    { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next` },
+    (s) => `Light: ${LIGHTS[s.view.light].name}`,
+    { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next`, wide: true },
   ],
   ['xray', 'X-ray', { lit: (s) => s.view.xray }],
   ['ortho', 'Ortho', { lit: (s) => s.view.ortho, aria: 'Orthographic Camera' }],
@@ -60,17 +61,26 @@ export function viewPanelLayout(mode, w, dockY, safe, n) {
   return { x, y, w: width, h, cells: grid(per, x + 8, y + 6, bw, 46, bw + 4, 52) };
 }
 export function viewPanel(touch) {
-  const { x, y, w, h, cells } = viewPanelLayout(this.mode, this.w, this.dockY, this.safe, VIEW_BUTTONS.length);
+  // The button of the light says that it is one, for which it has two places.
+  const places = VIEW_BUTTONS.reduce((n, [, , { wide } = {}]) => n + (wide ? 2 : 1), 0),
+    { x, y, w, h, cells } = viewPanelLayout(this.mode, this.w, this.dockY, this.safe, places);
   this.rr(x, y, w, h, 16, touch ? '#172330f5' : '#172330f2', touch ? null : C.line);
   if (!touch) this.text('VIEW', x + 14, y + 20, 11, C.muted, 700);
-  VIEW_BUTTONS.forEach(([id, label, { lit = () => false, aria = null } = {}], i) => {
-    const cell = cells[i];
-    this.button(id, typeof label === 'function' ? label(this.s) : label, cell.x, cell.y, cell.w, cell.h, {
-      small: true,
-      active: lit(this.s),
-      aria: typeof aria === 'function' ? aria(this.s) : aria,
-    });
+  let at = 0;
+  const buttons = VIEW_BUTTONS.map(([id, label, { lit = () => false, aria = null, wide = false } = {}]) => {
+    const from = cells[at],
+      to = cells[at + (wide ? 1 : 0)];
+    at += wide ? 2 : 1;
+    return {
+      ...{ id, label: typeof label === 'function' ? label(this.s) : label, active: lit(this.s) },
+      ...{ aria: typeof aria === 'function' ? aria(this.s) : aria, box: { ...from, w: to.x + to.w - from.x } },
+    };
   });
+  for (const { id, label, active, aria, box } of buttons) {
+    const row = buttons.filter((one) => one.box.y === box.y),
+      size = Math.min(...row.map((one) => evenSize(this, [one.label], one.box.w)));
+    this.button(id, label, box.x, box.y, box.w, box.h, { small: true, size, active, aria });
+  }
 }
 // All there is on screen while the turntable goes round, but for a message.
 export function turntableBar() {

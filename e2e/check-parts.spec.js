@@ -80,7 +80,7 @@ const MARKER = { error: '#ef6454', warning: '#f4c747', info: '#98aab8' };
 // The button sits between Parts and My builds.
 async function checkSays(studio, codes) {
   await studio.until((d) => d.findings.join() === codes.join(), `Check to find ${codes.join(', ') || 'nothing'}`);
-  return after(await textShown(studio), 'Parts', 'My Builds');
+  return after(await textShown(studio), 'Parts', 'Design');
 }
 
 // The findings on the page of Check that is showing: the title of each and the lines under it. Every finding ends

@@ -118,8 +118,9 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 - **Gizmo:** drag an arrow to move along X, Y or Z, the square to slide across the plate, or the ring to turn in quarter turns. Pieces follow on the stud grid, the outline turns red and the hint says why if the spot would be refused, and nothing changes until you let go.
 - **Numbers:** click a value in the panel and type. `7` or `-2` is an absolute position, `+3` or `~-1` is relative, and units convert: `24mm`, `2 studs`, `5 plates`. Values that land between grid positions are refused.
-- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere. Esc drops it, and so does a second press elsewhere on a value that was refused.
-- **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide.
+- **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R rotates, ⌘D copies beside, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears. A typed value is applied by Enter, by Tab, which goes on to the next field, or by a press elsewhere. Esc drops it, and so does a second press elsewhere on a value that was refused.
+- **Panel:** Flip mirrors in place, Mirror Copy makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide. On a low window **More** has the buttons that do not fit.
+- **Copy, Cut and Paste:** ⌘C, ⌘X and ⌘V, or Ctrl. Paste puts the pieces down in the nearest free place, selected and as one undo step, also in another build that was opened since. What was copied is remembered as long as the page is open, and only in this tab. In a text field the keys stay the browser's. Redo is ⇧⌘Z or Ctrl+Y. All of these keys work with every tool; with one that does not show the selection, Delete and Cut show it first and wait for a second press.
 
 - **Several with Select:** Shift-click adds a piece or takes it out, and Shift-drag draws a box. On touch, use Move.
 - **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select All, the box and the lasso leave locked pieces out and say how many. **Unlock All Pieces** is among the Commands.
@@ -127,7 +128,7 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 
 **I** picks up part, colour and finish from any piece, with any tool. **K**, or the clock beside Undo and Redo, shows the last steps in a row: press one to go there, and the later ones stay until you build something.
 
-Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
+Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command: the exact name comes first, then names and words that begin with what was typed, then other words for the same thing, such as `ruler` or `screenshot`. A command that cannot act says why.
 
 ## Symmetry
 
@@ -163,14 +164,14 @@ The two jumper plates have one stud in the middle, between the studs of what is 
 
 A hinge is two pieces that share an upright line: a **post** (Hinge 1 × 1, Post) and an **arm** (Hinge 1 × 4, Arm). Type `hinge` in Search Pieces, or run **Hinge Parts** from the Commands, and put the arm with one end against the post, in line with it. Closed, the two hold each other as any other grip does.
 
-Select the side that should turn, with Move or Select. The panel, or a strip by the Move bar on a phone, then has the angle: 15 degrees back or on at a press, or any angle typed, to a tenth of a degree. `45` is an angle, `+15` goes on from where it is, and 0 closes the hinge. **Set Hinge Angle…** and **Close Hinge** are among the Commands, and an assistant turns a hinge with `joints` in `edit_brick_build`.
+Select the side that should turn, with Move or Select. The panel, or a strip by the Move bar on a phone, then has the angle: 15 degrees back or on at a press, or any angle typed, to a tenth of a degree. `45` is an angle, `+15` goes on from where it is, and 0 closes the hinge, as **Close Hinge** does. Both that and **Set Hinge Angle…** are among the Commands, and an assistant turns a hinge with `joints` in `edit_brick_build`.
 
 - **Only pieces grouped with the turning part turn with it.** To make a door of several pieces, group them with the arm. A piece that only sits on the arm is in the way, stays in the air or falls, and the studio says so.
 - **What is in the way stops it.** The studio names the piece, and nothing changes. Only the place where the hinge ends up is asked about, not the way there. The place the turning side has with the hinge closed stays reserved.
 - **One hinge can be open at a time.** A copy that a pattern makes does not turn, and symmetry does not turn the mirror image.
 - **With gravity on**, an open hinge holds up its own side, and what stood on it from outside falls. Opening a build is never refused for that: a hinge that nothing holds is closed, the build settles, and the studio says so.
 
-Some things know only the closed hinge. An LDraw file has it closed, and the export says so. Measure asks you to close it before it measures to a turned piece, and the position and size in the panel are those of the closed one. Pictures, printed steps and glTF files show it open.
+Some things know only the closed hinge. An LDraw file has it closed, and the export says so. Measure asks you to close it before it measures to a turned piece, and the position and size in the panel are those of the closed one. Pictures, printed steps and glTF files show it open. A copy, a cut and a paste of it are closed too, and the studio says so.
 
 A build with one of these two parts is saved as version 9, which older copies of the studio refuse to open. This is a first try at things that move: pins, axles, clips and wheels are designed as the same kind of record and are not proven by this prototype.
 
@@ -223,6 +224,8 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 
 ## Known limitations
 
+- **A start that fails says so.** When a file of the studio does not come, or nothing has happened for ten seconds, the start screen says what is wrong and offers Try Again. Files of two versions make it load again by itself, once.
+- **A lost WebGL 2 context reopens the studio.** It saves the build first and does so by itself once in a tab; after that it waits for Try Again. A build that could not be saved can be downloaded there, and Try Again asks twice.
 - **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop Settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
 - **WebGL 2 fallback.** On one macOS machine in October 2026, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. The same machine no longer shows it: with Chromium 161 in December 2026 the WebGL 2 studio draws its first frame in about half a second and orbits a 2,000-piece build at 60 frames a second, and every browser test runs on WebGL 2. Reports from other machines are welcome.
 - **Messages on very small screens.** With the catalog or the menu open on a screen of about 320 by 568 there is no free spot, so a message covers a few of their controls for the seconds it is up. Its Undo can always be tapped. In Design on a screen of 568 by 264, Dissolve overlaps More.

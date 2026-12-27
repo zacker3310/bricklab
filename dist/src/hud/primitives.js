@@ -37,7 +37,7 @@ export function piece(p, x, y, scale, color, finish) {
 }
 export function swatch(id, name, col, x, y, w, h, selected, finish) {
   this.items.push({ kind: 'swatch', x, y, w, h, color: col, finish, selected, hover: this.hover === id });
-  this.zones.push({ id, label: name, x, y, w, h });
+  this.zones.push({ id, label: name, x, y, w, h, ...(selected && { on: true }) });
 }
 export function button(id, label, x, y, w, h, options = {}) {
   const { active = false, disabled = false, icon = null, small = false, fill = null } = options;
@@ -50,9 +50,20 @@ export function button(id, label, x, y, w, h, options = {}) {
   if (icon) {
     this.icon(icon, x + w / 2, y + 18, fg);
     if (label) this.text(label, x + w / 2, y + h - 13, small ? 11 : 12, fg, 550, 'center');
-  } else this.text(label, x + w / 2, y + h / 2, small ? this.fit(label, w - 8, 12) : 14, fg, 550, 'center');
-  this.zones.push({ id, label: options.aria || label || id, x, y, w, h, disabled });
+  } else
+    this.text(
+      label,
+      x + w / 2,
+      y + h / 2,
+      small ? (options.size ?? this.fit(label, w - 8, 12)) : 14,
+      fg,
+      550,
+      'center',
+    );
+  this.zones.push({ id, label: options.aria || label || id, x, y, w, h, disabled, ...(active && { on: true }) });
 }
+// The one size of text for small buttons side by side: that of the word which needs the smallest.
+export const evenSize = (hud, labels, w) => Math.min(...labels.map((label) => hud.fit(label, w - 8, 12)));
 // The largest size, down to 8px, at which str fits in maxWidth.
 export function fit(str, maxWidth, size, weight = 550) {
   const c = this.ctx;
@@ -101,7 +112,7 @@ export function textWidth(str, size, weight = 400) {
 export function field(id, value, x, y, w, h, label) {
   this.rr(x, y, w, h, 8, '#101a24', null, { role: 'card', id });
   this.text(value, x + w / 2, y + h / 2, 14, C.text, 600, 'center');
-  this.zones.push({ id, label, x, y, w, h });
+  this.zones.push({ id, label, value, x, y, w, h });
 }
 export function pager(x, y, mw, mh, page, pages) {
   const touch = this.mode !== 'desktop',

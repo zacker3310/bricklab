@@ -11,7 +11,7 @@ import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { hingeInHand, hingeKeys, hingeRow } from './hinge.js';
-import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
+import { clip, solid, room, clearSpot, evenSize, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
 import { LEAST, cardPages, pickedOf, stepNote, stepsBox, stepsStrip } from './steps.js';
 import {
@@ -38,7 +38,7 @@ export function hint() {
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
   if (s.sticky?.id === 'lasso') return 'Draw around the pieces  ·  Shift adds  ·  Esc stops';
-  if (s.sticky?.id === 'pivot') return 'Click the point to turn about  ·  Esc stops';
+  if (s.sticky?.id === 'pivot') return 'Click the point to rotate about  ·  Esc stops';
   if (s.sticky?.id === 'pick') return 'Click a piece to pick it up  ·  Shift goes on  ·  Esc stops';
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
@@ -51,7 +51,7 @@ export function hint() {
         : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
-    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
+    return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to rotate  ·  ${esc}${halves}`;
   }
   if (slot && b) {
     const why = slotWhy(s.model, b, slot.id, blockedSlots(s.model, b, s.sym)[slot.id], s.sym);
@@ -92,85 +92,115 @@ export function inspector() {
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
-    grouped = !!groupInHand(s),
-    // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
-    more = this.h >= 680,
-    // And a row of two that takes one height more.
-    links = this.h >= 714,
     hinge = hingeInHand(s),
-    turned = list.some((b) => s.model.turned?.has(b.id));
-  // The angle of a hinge takes the place of the row that selects by part and by colour.
-  const fields = hinge ? 4 : 3,
-    rows = (hinge ? 4 : 5) + (more ? 2 : 0) + (links ? 1 : 0),
-    // It ends over the hint. Where it would not, everything in it is set closer and the millimetres are left out.
-    high = (field, button, gap, words) => 56 + fields * (field + gap) + words + rows * (button + gap) + 12,
-    tight = top + high(34, 30, 4, 22) > this.hintTop,
-    [rh, bh, gap, words] = tight ? [28, 26, 3, 0] : [34, 30, 4, 22],
-    ph = high(rh, bh, gap, words);
+    turned = list.some((b) => s.model.turned?.has(b.id)),
+    { rows, pitch, field, words, whole } = inspectorRows(this, top, hinge ? 4 : 3),
+    ph = 56 + (field ? (hinge ? 4 : 3) * field : 0) + words + rows.length * pitch + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
   // What stands here of a side that is turned is what it has with the hinge closed.
   const size = `${turned ? 'Closed: ' : ''}${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
   this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
   let y = top + 56;
-  [
-    ['x', 'X', from.x, 'studs'],
-    ['y', 'Y', from.y, 'plates'],
-    ['z', 'Z', from.z, 'studs'],
-  ].forEach(([a, label, v, unit]) => {
-    const by = s.half && a !== 'y' ? 'half a stud' : 'one';
-    this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
-    this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
-    this.field(
-      'field:' + a,
-      v,
-      x + 30 + rh + 4,
-      y,
-      pw - 30 - 14 - 2 * rh - 8,
-      rh,
-      `${label} position in ${unit}${turned ? ' with the hinge closed' : ''}. Click to type.`,
-    );
-    this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
-    y += rh + gap;
-  });
-  if (hinge) {
+  const rh = field - 4;
+  if (field)
+    [
+      ['x', 'X', from.x, 'studs'],
+      ['y', 'Y', from.y, 'plates'],
+      ['z', 'Z', from.z, 'studs'],
+    ].forEach(([a, label, v, unit]) => {
+      const by = s.half && a !== 'y' ? 'half a stud' : 'one';
+      this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
+      this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
+      this.field(
+        'field:' + a,
+        v,
+        x + 30 + rh + 4,
+        y,
+        pw - 30 - 14 - 2 * rh - 8,
+        rh,
+        `${label} position in ${unit}${turned ? ' with the hinge closed' : ''}. Click to type.`,
+      );
+      this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
+      y += field;
+    });
+  if (field && hinge) {
     hingeRow(this, hinge, x + 14, x + pw - 14, y, rh);
-    y += rh + gap;
+    y += field;
   }
-  const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
-  if (!tight) this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
-  y += words;
-  const hiding = s.visOff.size ? ['xf:showall', 'Show All'] : null,
-    grid = [
+  if (words) {
+    const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
+    this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
+    y += words;
+  }
+  if (!whole) rows.at(-1).forEach((button) => (button[2] = { active: !!s.tools, aria: MORE_TOOLS }));
+  for (const row of rows) {
+    const wide = (pw - 24 - (row.length - 1) * 4) / row.length,
+      size = evenSize(
+        this,
+        row.map(([, label]) => label),
+        wide,
+      );
+    row.forEach(([id, label, options], i) =>
+      this.button(id, label, x + 12 + i * (wide + 4), y, wide, pitch - 4, { small: true, size, ...options }),
+    );
+    y += pitch;
+  }
+}
+const MORE_TOOLS = 'More of what can be done with the selection';
+// The rows of buttons that the inspector shows, and how high everything in it is: `field` for each row with a number, or
+// none, `words` for the millimetres and `pitch` for a row of buttons. It ends over the hint. Where not all of them fit it
+// is set closer, and where that is not enough More turns to the rest, which leaves the numbers out.
+function inspectorRows(hud, top, fields) {
+  const { s } = hud,
+    grouped = !!groupInHand(s),
+    all = [
       [
-        ['xf:rotate', 'Turn'],
+        ['xf:rotate', 'Rotate'],
         ['xf:mirror:x', 'Flip X'],
         ['xf:mirror:z', 'Flip Z'],
       ],
       [
         ['xf:dup', 'Copy'],
-        ['xf:mirrorcopy:x', 'Twin X'],
-        ['xf:mirrorcopy:z', 'Twin Z'],
-      ],
-      [
         ['xf:array', 'Array…'],
-        [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
         ['xf:delete', 'Delete'],
       ],
-      [['xf:all', 'All'], hinge && hiding ? hiding : ['xf:invert', 'Invert'], ['xf:connected', 'Linked']],
-      ...(hinge
-        ? []
-        : [[['xf:samepart', 'Same Part'], ['xf:samecolor', 'Same Colour'], hiding ?? ['xf:isolate', 'Isolate']]]),
-      ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
-      ...(more ? [editTools(s), selectionTools(s)] : []),
+      [
+        [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
+        ['xf:all', 'All'],
+        ['xf:invert', 'Invert'],
+      ],
+      [
+        ['xf:mirrorcopy:x', 'Mirror Copy X'],
+        ['xf:mirrorcopy:z', 'Mirror Copy Z'],
+      ],
+      [
+        ['xf:samepart', 'Same Part'],
+        ['xf:samecolor', 'Same Colour'],
+      ],
+      [
+        ['xf:connected', 'Linked'],
+        [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
+      ],
+      ...[linkTools(['Link Around…', 'Link Mirror…']), editTools(s), selectionTools(s)],
     ];
-  for (const row of grid) {
-    const wide = (pw - 24 - (row.length - 1) * 4) / row.length;
-    row.forEach(([id, label, options], i) =>
-      this.button(id, label, x + 12 + i * (wide + 4), y, wide, bh, { small: true, ...options }),
-    );
-    y += bh + gap;
-  }
+  // What was hidden can be shown again without a look behind More.
+  if (s.visOff.size) all.splice(1, 0, ...all.splice(5, 1));
+  const room = hud.hintTop - top - 56 - 12,
+    fits = ({ field, words, pitch }, n) => fields * field + words + n * pitch <= room,
+    roomy = { field: 38, words: 22, pitch: 34 },
+    close = { field: 34, words: 0, pitch: 30 },
+    look = [roomy, close].find((one) => fits(one, all.length));
+  if (look) return { ...look, rows: all, whole: true };
+  let n = all.length - 1;
+  while (!fits(close, n + 1)) n--;
+  const rows = s.tools ? all.slice(n) : all.slice(0, n);
+  return {
+    ...close,
+    ...(s.tools && { field: 0 }),
+    rows: [...rows, [['edit:more', s.tools ? 'Back' : 'More']]],
+    whole: false,
+  };
 }
 // The way back to pieces that were hidden: there as long as a piece of this build is.
 export function showAll(hud, x, y, w, h) {
@@ -215,7 +245,7 @@ export function transformBar() {
     room = width - 16,
     acts = [
       ['xf:dup', 'Copy'],
-      ['xf:mirrorcopy:x', 'Twin'],
+      ['xf:mirrorcopy:x', 'Mirror'],
       ['xf:array', 'Array'],
       ['xf:all', 'All'],
       ['xf:delete', 'Delete'],
@@ -241,9 +271,15 @@ export function transformBar() {
     hingeKeys(this, hinge, left + 8, y0 - strip, room, 4);
   } else if (hinge) hingeKeys(this, hinge, left + 8, y0, 6 * top.bw + 5 * gap, gap);
   if (strip || !hinge) nudgeKeys(this, left + 8, y0, top.bw, gap);
+  const size = evenSize(
+    this,
+    acts.map(([, label]) => label),
+    under.bw,
+  );
   acts.forEach(([id, label, options], i) =>
     this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,
+      size,
       active: id === 'xf:clear',
       ...options,
     }),
