@@ -7,6 +7,8 @@ import { saveSettings, dropCoach, keptText } from './persist.js';
 import { runCheck } from './changes.js';
 import { toast } from './feedback.js';
 import { carry, showSelection, selBricks, setSel } from './selection.js';
+import { chosenBefore } from './chosen.js';
+import { dropPress } from './press.js';
 import { applyHidden } from './visibility.js';
 import { download, safeName, photo } from './files.js';
 import { pictureBefore, pictureSoon } from './pictures.js';
@@ -63,6 +65,7 @@ const WORK =
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
 export function action(id, { keep = false, add = false } = {}) {
+  const { modal } = state;
   if (state.fix && !BESIDE_FIX.test(id)) {
     // These two only open over the build, so it goes back to how it was seen.
     if (id === 'palette' || id === 'help') cancelFix();
@@ -93,7 +96,7 @@ export function action(id, { keep = false, add = false } = {}) {
     openColours(!!state.wheel);
   } else if (libraryAction(id));
   else if (historyAction(id));
-  else if (symmetryAction(id));
+  else if (symmetryAction(id, { keep }));
   else if (editAction(id, { add }));
   else if (id === 'design') {
     state.modal = 'design';
@@ -235,17 +238,19 @@ export function action(id, { keep = false, add = false } = {}) {
     endDrag(false);
   } else if (id === 'undo' || id === 'redo') {
     const label = id === 'undo' ? model.undoLabel : model.redoLabel,
-      { hidden } = world;
+      { hidden } = world,
+      choose = id === 'undo' && chosenBefore();
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
     pictureBefore(id);
-    if (model[id]())
+    if (model[id]()) {
+      if (choose) choose();
       toast(
         leftOut()
           ? `${id === 'undo' ? 'Undone' : 'Redone'}. ${leftOut()}`
           : `${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`,
       );
-    else if (hidden) world.sync();
+    } else if (hidden) world.sync();
     carry(null);
   } else if (id === 'home') {
     world.home();
@@ -301,6 +306,8 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'gltf:export') exportGltf();
   else if (id === 'reading:cancel') state.modal = null;
   else if (id === 'report:copy') copyReport();
+  // A press that began on the build is not for what a dialog has come in front of.
+  if (state.modal && !modal) dropPress();
   hud.dirty = true;
   world.dirty = true;
 }

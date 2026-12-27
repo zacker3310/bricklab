@@ -5,10 +5,13 @@ import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber,
 import { joinedTo } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { changeDesign, parseExpression, evaluate, resolve } from '../params.js';
-import { askFields, inlineInput } from '../commands.js';
-import { model, state, hud, world } from './stage.js';
+import { askFields } from '../commands.js';
+import { model, state, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
-import { addSel, selBricks, selectFree, setSel } from './selection.js';
+import { addSel, brickOf, selBricks, selectFree, setSel } from './selection.js';
+import { typeInto } from './fields.js';
+import { unseenOfSel, wentAlong } from './whole.js';
+import { copyInto } from '../copies.js';
 import { hideOthers, applyHidden } from './visibility.js';
 import { sectionOff } from './inside.js';
 import { patternFields } from './design.js';
@@ -26,8 +29,9 @@ export function withFallen(message, did = message) {
   if (model.dissolved) return `${model.fallen} fell, pattern${model.dissolved === 1 ? '' : 's'} dissolved`;
   return `${did}. ${plural(model.fallen)} fell`;
 }
-export function edit(ops, label, coalesce = null) {
-  const err = commit(ops, label, { coalesce });
+// `make` is how the build takes the edit, where that is not Model.batch: see commit().
+export function edit(ops, label, coalesce = null, make = undefined) {
+  const err = commit(ops, label, { coalesce, ...(make && { make }) });
   if (err) {
     toast(err);
     return false;
@@ -43,16 +47,41 @@ export function need() {
   }
   return list;
 }
+// The same with what is hidden of the groups in it: { list, along }, with the number of those.
+function needWhole() {
+  const seen = need();
+  if (!seen) return null;
+  const unseen = unseenOfSel();
+  return { list: [...seen, ...unseen], along: unseen.length };
+}
+// Says of an edit that was made that hidden pieces were in it, after what else there is to say of it. Without any it needs
+// no words.
+export function tellAlong(along, did) {
+  if (!along) return;
+  const other = leftOut() ?? (model.fallen ? withFallen(did) : null);
+  toast(other ? `${other.replace(/\.$/, '')}. ${wentAlong(along)}` : wentAlong(along));
+}
+// Adds copies of `list`, one round after another, with the groups that are whole in `all`, and says so of hidden ones.
+function addCopies(add, label, { list, all }, along) {
+  const make = (ops, called) => copyInto(model, ops, called, { list, all, sym: state.sym, asked: add.length });
+  if (!edit({ add }, label, null, make)) return false;
+  tellAlong(along, 'Copied');
+  return true;
+}
 export function nudge(axis, by) {
-  const list = need(),
+  const whole = needWhole(),
     // With half steps every step along the studs is half as long.
     step = state.half && axis !== 'y' ? { [axis.toUpperCase()]: by } : { [axis]: by };
-  if (list) edit({ update: moved(list, step) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join());
+  if (!whole) return;
+  const { list, along } = whole;
+  if (edit({ update: moved(list, step) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join()))
+    tellAlong(along, 'Moved');
 }
 function copySel() {
-  const all = need();
-  if (!all) return;
-  const list = toCopy(all),
+  const whole = needWhole();
+  if (!whole) return;
+  const { list: all, along } = whole,
+    list = toCopy(all),
     b = exactBox(list),
     steps = [{ x: Math.ceil(b.x2 - b.x) }, { z: Math.ceil(b.z2 - b.z) }, { y: b.y2 - b.y }],
     add = steps.map((s) => arrayed(list, 2, s)).find((o) => !trial({ add: o }));
@@ -60,7 +89,7 @@ function copySel() {
     toast('No room for a copy right beside it');
     return;
   }
-  if (edit({ add }, `Copy ${plural(list.length)}`)) setSel(added());
+  if (addCopies(add, `Copy ${plural(list.length)}`, { list, all }, along)) setSel(added());
 }
 // Why some pieces can't be turned. The model's words are about one piece that stands across the plane.
 export const turnError = (err, list) =>
@@ -68,30 +97,51 @@ export const turnError = (err, list) =>
     ? 'The pieces would run into their mirror images. Turn symmetry off to turn them.'
     : err;
 function flip(axis) {
-  const list = need();
-  if (list) edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`);
+  const whole = needWhole();
+  if (!whole) return;
+  const { list, along } = whole;
+  if (edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`)) tellAlong(along, 'Mirrored');
 }
 function twin(axis) {
-  const all = need();
-  if (!all) return;
-  const list = toCopy(all),
+  const whole = needWhole();
+  if (!whole) return;
+  const { list: all, along } = whole,
+    list = toCopy(all),
     b = exactBox(list),
     out = mirrored(list, axis, { plane: axis === 'x' ? b.x2 : b.z2 }),
     add = list.map((o, i) => ({ ...fresh(o), ...out[i].patch }));
-  if (edit({ add }, `Mirror copy of ${plural(list.length)}`)) addSel(added());
+  if (addCopies(add, `Mirror copy of ${plural(list.length)}`, { list, all }, along)) addSel(added());
 }
 // Any of these can use a parameter, like gap*2. Keep linked makes a pattern that regenerates; otherwise the copies are independent.
+// A step may have a unit instead, like 24mm, as a position may.
+const UNIT = /(mm|studs?|plates?)\s*$/i;
+function plainStep(text, unit) {
+  try {
+    parseExpression(text);
+    return text;
+  } catch (e) {
+    if (!UNIT.test(text)) throw e;
+  }
+  try {
+    return String(parseNumber(text, 0, unit));
+  } catch (e) {
+    throw Error(e.message.replace(/^Positions/, 'Steps'), { cause: e });
+  }
+}
 async function arrayDialog() {
-  const list = need();
-  if (!list) return;
-  const b = exactBox(list),
+  const whole = needWhole();
+  if (!whole) return;
+  const { list, along } = whole,
+    b = exactBox(list),
     known = resolve(model.parameters).values,
     read = (v) => {
       const n = evaluate(parseExpression(v), known);
       if (!Number.isInteger(n)) throw Error(`${v} has to come to a whole number`);
       return n;
     },
-    plan = (v) => arrayed(toCopy(list), read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
+    steps = (v) => ({ ...v, x: plainStep(v.x, 'stud'), y: plainStep(v.y, 'plate'), z: plainStep(v.z, 'stud') }),
+    copied = toCopy(list),
+    plan = (v) => arrayed(copied, read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
     feature = (v) => ({
       id: 'new',
       name: 'Pattern',
@@ -110,8 +160,9 @@ async function arrayDialog() {
         { name: 'z', label: 'Step in Z (studs)', value: 0 },
         { name: 'link', label: 'Keep Linked to the Source', type: 'checkbox', value: false },
       ],
-      (v) => {
+      (typedIn) => {
         try {
+          const v = steps(typedIn);
           if (read(v.count) < 2) return 'An array needs at least 2';
           if (v.link && list.some((o) => o.feature)) return COPY_LOCKED;
           return v.link ? model.check({ features: [...model.features, feature(v)] }) : trial({ add: plan(v) });
@@ -122,13 +173,14 @@ async function arrayDialog() {
     );
   if (!values) return;
   if (values.link) {
-    const err = model.addPattern(feature(values));
+    const err = model.addPattern(feature(steps(values)));
     if (err) toast(err);
     else {
       clickSound();
       toast(withFallen('Linked. Change it any time in Design.', 'Linked'));
     }
-  } else if (edit({ add: plan(values) }, `Array of ${values.count}`)) addSel(added());
+  } else if (addCopies(plan(steps(values)), `Array of ${values.count}`, { list: copied, all: list }, along))
+    addSel(added());
 }
 // Makes a linked pattern of the selection with what a form about it is answered: `offered` is its kind and what the fields
 // start with, and `follows` how one of them goes with a choice. The form makes the pattern itself, in one step, so it can
@@ -186,11 +238,17 @@ const AXES = [
 ];
 // Typed positions move the whole selection so its corner lands on the value.
 export function typeField(axis) {
-  const list = need(),
-    zone = hud.zones.find((z) => z.id === 'field:' + axis);
-  if (!list || !zone) return;
-  const now = exactBox(toCopy(list))[axis];
-  inlineInput(zone, now, (text) => {
+  const whole = needWhole();
+  if (!whole) return;
+  // The number is that of the pieces in sight, as in the panel.
+  const seen = whole.list.length - whole.along,
+    ids = whole.list.map((b) => b.id),
+    corner = (list) => exactBox(toCopy(list.slice(0, seen)))[axis];
+  typeInto(`field:${axis}`, corner(whole.list), (text) => {
+    // An assistant may have moved or removed some of them while the field was open.
+    const list = ids.map(brickOf);
+    if (!list.every(Boolean)) return 'Some of these pieces are gone. Esc closes the field.';
+    const now = corner(list);
     let to;
     try {
       to = parseNumber(text, now, ...AXES.find(([a]) => a === axis).slice(1));
@@ -201,6 +259,7 @@ export function typeField(axis) {
     const err = commit({ update: moved(list, typed({ [axis]: to - now })) }, `Move ${plural(list.length)}`);
     if (err) return err;
     clickSound();
+    tellAlong(whole.along, 'Moved');
     return null;
   });
 }
@@ -208,9 +267,10 @@ export function typeField(axis) {
 // how far to go and not where to. Both go there in one step, which is the way to a spot half a stud off along x and along
 // z where half of the way is no place for the pieces.
 async function positionDialog(by = false) {
-  const list = need();
-  if (!list) return;
-  const now = by ? { x: 0, y: 0, z: 0 } : exactBox(toCopy(list)),
+  const whole = needWhole();
+  if (!whole) return;
+  const { list, along } = whole,
+    now = by ? { x: 0, y: 0, z: 0 } : exactBox(toCopy(list.slice(0, list.length - along))),
     read = (v) =>
       typed(
         Object.fromEntries(
@@ -234,7 +294,8 @@ async function positionDialog(by = false) {
     );
   if (!values) return;
   const step = read(values);
-  if (step.X || step.y || step.Z) edit({ update: moved(list, step) }, `Move ${plural(list.length)}`);
+  if ((step.X || step.y || step.Z) && edit({ update: moved(list, step) }, `Move ${plural(list.length)}`))
+    tellAlong(along, 'Moved');
 }
 // Locks pieces or takes their locks off, as one step. Copies of a pattern have no lock of their own: they are held by
 // their source, so a selection with both locks the source.
@@ -260,12 +321,15 @@ export function transformAction(how) {
   const [verb, a, b] = how.split(':');
   if (verb === 'nudge') nudge(a, +b);
   else if (verb === 'rotate') {
-    const all = need();
-    if (!all) return;
-    const list = toCopy(all),
+    const whole = needWhole();
+    if (!whole) return;
+    const list = toCopy(whole.list),
       err = commit({ update: rotated(list, state.pivot) }, `Turn ${plural(list.length)}`);
     if (err) toast(turnError(err, list));
-    else clickSound();
+    else {
+      clickSound();
+      tellAlong(whole.along, 'Turned');
+    }
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();
@@ -275,12 +339,15 @@ export function transformAction(how) {
   else if (verb === 'position') positionDialog();
   else if (verb === 'moveby') positionDialog(true);
   else if (verb === 'delete') {
-    const list = need();
-    if (list && edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
-      toast(withFallen(`${plural(list.length)} deleted`, 'Deleted'), 'undo');
+    const whole = needWhole();
+    if (!whole) return;
+    const { list, along } = whole,
+      hidden = along ? `, ${along} of them hidden` : '';
+    if (edit({ remove: list.map((o) => o.id) }, `Delete ${plural(list.length)}`))
+      toast(withFallen(`${plural(list.length)} deleted${hidden}`, 'Deleted'), 'undo');
   } else if (verb === 'lock' || verb === 'unlock') {
-    const list = need();
-    if (list) lockPieces(list, verb === 'lock');
+    const whole = needWhole();
+    if (whole) lockPieces(whole.list, verb === 'lock');
   } else if (verb === 'group') {
     const err = model.group(state.sel, `Group ${model.assemblies.length + 1}`);
     if (!err) setSel(state.sel, { first: state.sel[0] });

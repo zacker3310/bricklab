@@ -1,8 +1,9 @@
 // The Design panel: adding, changing and removing parameters, and editing a linked pattern.
 import { changeDesign, inUse, isKind } from '../params.js';
-import { askFields, inlineInput } from '../commands.js';
-import { model, hud } from './stage.js';
+import { askFields } from '../commands.js';
+import { model } from './stage.js';
 import { toast } from './feedback.js';
+import { typeInto } from './fields.js';
 
 // The Design panel's edits. Each goes through the model whole, so a parameter that would break a pattern changes nothing. A
 // form or a field makes its change when it is applied, and stays open with the reason when the change is refused.
@@ -23,10 +24,9 @@ export function addParameter() {
   );
 }
 export function editParameter(i) {
-  const zone = hud.zones.find((z) => z.id === 'param:edit:' + i),
-    p = model.parameters[i];
-  if (!zone || !p) return;
-  inlineInput(zone, p.expr, (text) => {
+  const p = model.parameters[i];
+  if (!p) return;
+  typeInto(`param:edit:${i}`, p.expr, (text) => {
     const parameters = model.parameters.map((o, k) => (k === i ? { ...o, expr: text } : o));
     return changeDesign(model, { parameters }, `Change ${p.name}`, p.name);
   });

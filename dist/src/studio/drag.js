@@ -4,9 +4,11 @@ import { moved, rotated, axisParam } from '../cad.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
+import { bindPress } from './press.js';
+import { wholeSel } from './whole.js';
 import { middlesOnScreen } from './lasso.js';
 import { commit as make, sides, toCopy } from './commit.js';
-import { plural, turnError } from './transform.js';
+import { plural, tellAlong, turnError } from './transform.js';
 import { clickWorld } from './build-tool.js';
 import { closeViewPanel } from './view-actions.js';
 
@@ -26,13 +28,18 @@ function dragPoint(handle, ray, o) {
 // What turning `b` made of it, as a patch. An offset is named where it changed.
 const turnedTo = (b, { x, z, r, dx, dz }) => ({ x, z, r, ...(dx !== b.dx && { dx }), ...(dz !== b.dz && { dz }) });
 export function startDrag(handle, e) {
-  const list = selBricks(),
-    o = gizmoPoint(list);
+  const seen = selBricks(),
+    // A group goes whole, with what is hidden of it.
+    list = wholeSel(),
+    o = gizmoPoint(seen);
   world.controls.enabled = false;
   world.gizmoActive(handle);
   state.drag = {
     handle,
+    // Only the pointer that took the handle moves it and lets go of it.
+    pointer: e.pointerId,
     list,
+    along: list.length - seen.length,
     // What is turned: with symmetry on and both halves selected, the half that was picked first.
     turning: handle === 'ring' ? toCopy(list) : list,
     o,
@@ -42,12 +49,15 @@ export function startDrag(handle, e) {
     note: '',
     // Where and when a finger went down, until it slides away: a tap is for what lies under the handle.
     tap: e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, at: e.timeStamp },
+    // The same for a mouse, which moves the pieces from its first pixel on.
+    click: e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, add: e.shiftKey || e.metaKey || e.ctrlKey } : null,
   };
   hud.dirty = true;
 }
 // Esc in the middle of a drag cancels it. It listens ahead of the other keys, which know nothing of the drag and would
 // clear the selection.
 export function bindDragKeys() {
+  bindPress();
   window.addEventListener(
     'keydown',
     (e) => {
@@ -69,6 +79,7 @@ export function moveDrag(e) {
   // A finger never lands and lifts on one spot, so nothing moves until it has slid away from where it went down.
   if (d.tap && !slidAway(e, d.tap)) return;
   d.tap = null;
+  if (d.click && slidAway(e, d.click)) d.click = null;
   const now = dragPoint(d.handle, world.rayAt(e.clientX, e.clientY), d.o);
   if (now === null || d.from === null) return;
   // How far along the studs, in half studs: with half steps to the nearest one, and otherwise to the nearest whole stud.
@@ -109,6 +120,8 @@ export function moveDrag(e) {
   }
   if (key === d.key) return;
   d.key = key;
+  // A hand that trembles has not dragged it yet.
+  if (patches) d.click = null;
   d.patches = patches;
   const both = patches && sides({ update: patches }),
     err = both && whyNot(d, both.error ?? model.check(both.ops)),
@@ -119,8 +132,9 @@ export function moveDrag(e) {
   world.setOverrides(patched);
   world.select(state.sel, !!err);
   // Turned about a pivot the pieces go round the handles, and otherwise they take the handles along.
-  const shown = d.list.map((b) => ({ ...b, ...patched.get(b.id) }));
-  world.gizmo(gizmoPoint(shown, d.handle === 'ring' ? state.pivot : pivotMoved(d.list, shown)));
+  const seen = d.list.slice(0, d.list.length - d.along),
+    shown = seen.map((b) => ({ ...b, ...patched.get(b.id) }));
+  world.gizmo(gizmoPoint(shown, d.handle === 'ring' ? state.pivot : pivotMoved(seen, shown)));
   hud.dirty = true;
 }
 export function endDrag(commit) {
@@ -137,12 +151,18 @@ export function endDrag(commit) {
       d.handle === 'ring' ? `Turn ${plural(d.turning.length)}` : `Move ${plural(d.list.length)}`,
     );
     if (err) toast(whyNot(d, err));
-    else clickSound();
+    else {
+      clickSound();
+      tellAlong(d.along, 'Moved');
+    }
   }
   // An edit has already redrawn the build. Without one the pieces go back here.
   if (model.revision === revision) world.sync();
   showSelection();
   hud.dirty = true;
+  // Pressed and let go on the spot, a handle is not what was meant where a piece lies under it.
+  if (commit && d.click && world.hit(d.click.x, d.click.y)?.id)
+    clickWorld(d.click.x, d.click.y, false, { add: d.click.add });
 }
 export function endBox() {
   const box = state.box;
