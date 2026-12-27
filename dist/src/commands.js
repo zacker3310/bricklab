@@ -30,6 +30,42 @@ function dropOpeningTap(dialog) {
       if (type === 'click') over.abort();
     });
 }
+// The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
+// that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this
+// many ms, or this many px away, is one of its own.
+const DOUBLE = 500,
+  NEAR = 10;
+function dropSecondPress(dialog) {
+  let last = null;
+  // A click from the keyboard has no place, and a count of 0.
+  dialog.addEventListener('click', (e) => (last = e.detail ? e : null), true);
+  const waiting = new AbortController();
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (dialog.open) return;
+      waiting.abort();
+      if (!last || e.timeStamp - last.timeStamp > DOUBLE) return;
+      if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) > NEAR) return;
+      const over = new AbortController(),
+        drop = (event) => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        };
+      drop(e);
+      for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
+        window.addEventListener(type, drop, { capture: true, signal: over.signal });
+      window.addEventListener('pointerdown', () => over.abort(), { capture: true, signal: over.signal });
+    },
+    { capture: true, signal: waiting.signal },
+  );
+}
+// Shows a dialog that is on the page, and keeps the presses that open and close it from doing anything else.
+function show(dialog) {
+  dropOpeningTap(dialog);
+  dropSecondPress(dialog);
+  dialog.showModal();
+}
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
 // What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
 // example names no parameter, since in that parameter's own box it would be refused.
@@ -144,8 +180,7 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
     });
     dialog.addEventListener('keydown', (e) => e.stopPropagation());
     document.body.append(dialog);
-    dropOpeningTap(dialog);
-    dialog.showModal();
+    show(dialog);
     inputs[0]?.input.select?.();
   });
 }
@@ -184,8 +219,7 @@ export function askProgress(title, about, label) {
     if (e.repeat && e.key === 'Enter') e.preventDefault();
   });
   document.body.append(dialog);
-  dropOpeningTap(dialog);
-  dialog.showModal();
+  show(dialog);
   return {
     signal: over.signal,
     say(done, of, words, src) {
@@ -296,7 +330,6 @@ export function openPalette(
   });
   draw();
   document.body.append(dialog);
-  dropOpeningTap(dialog);
-  dialog.showModal();
+  show(dialog);
   input.focus();
 }

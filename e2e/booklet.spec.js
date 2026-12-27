@@ -612,3 +612,53 @@ test('printing from the palette leaves a build that is pulled apart as it is', a
   expect(await everything(page)).toEqual(before);
   expect(await asked(page)).toBe(1);
 });
+
+// The middle of a button of the dialog that is open.
+const middleOf = async (button) => {
+  const { x, y, width, height } = await button.boundingBox();
+  return [x + width / 2, y + height / 2];
+};
+const pieces = async (studio) => (await studio.diag()).pieces;
+
+test('a double click on a button that closes a dialog builds nothing, and the next press does', async ({
+  studio,
+  page,
+}) => {
+  await counted(page);
+  // A piece is in hand, and the plate is under the dialogs.
+  await studio.open({ project: stair() });
+  const dialog = page.locator('dialog.bl-dialog');
+  let at;
+  for (const [command, name] of [
+    ['Print instructions', 'Cancel'],
+    ['Print instructions', 'Print'],
+    ['Rename build', 'Cancel'],
+    ['Rename build', 'Apply'],
+  ]) {
+    await run(studio, command);
+    const button = dialog.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    if (command.startsWith('Print')) await expect(progress(page)).toContainText('The booklet is ready');
+    at = await middleOf(button);
+    await page.mouse.dblclick(...at);
+    await expect(dialog).toHaveCount(0);
+    await studio.frames(3);
+    expect(await pieces(studio), `after ${name} of ${command}`).toBe(4);
+  }
+  // A command of the palette, whose second click is over the plate.
+  await studio.press('ControlOrMeta+K');
+  await page.locator('dialog.bl-palette input').fill('Toggle grid');
+  const item = dialog.locator('li').first();
+  await page.mouse.dblclick(...(await middleOf(item)));
+  await expect(dialog).toHaveCount(0);
+  await studio.frames(3);
+  expect(await pieces(studio), 'after a command').toBe(4);
+  // A press somewhere else right after a dialog is one of its own.
+  await run(studio, 'Rename build');
+  const button = dialog.getByRole('button', { name: 'Cancel' });
+  at = await middleOf(button);
+  const { x, y } = await studio.screen(8, 0, 8);
+  await page.mouse.click(...at);
+  await page.mouse.click(x, y);
+  await studio.until((d) => d.pieces === 5, 'a piece where it was pressed');
+});
