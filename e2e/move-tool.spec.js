@@ -480,7 +480,7 @@ test("dragging the gizmo's ring turns the selection in quarter turns, on release
   const turned = await studio.until((d) => d.history.undo === 1, 'the turn to land as one edit');
   // The 2 x 4 brick now runs along z, about the same middle, and its turn count went up by one.
   expect(spots(turned.project.bricks)).toEqual({ a: [1, 0, -1, 1], b: four.b });
-  expect(turned.undoLabel).toBe('Turn 1 piece');
+  expect(turned.undoLabel).toBe('Rotate 1 piece');
 
   // A third of a quarter is not enough to turn it; two thirds snaps to the next quarter.
   await hold(studio, await ringDrag(studio, 1 / 3), { steps: 3 });
@@ -897,7 +897,9 @@ test('Esc in a position field leaves it without moving anything', async ({ studi
 
 // ---- The panel's actions ----
 
-test('Turn in the panel and the R key each give the selection a quarter turn about its middle', async ({ studio }) => {
+test('Rotate in the panel and the R key each give the selection a quarter turn about its middle', async ({
+  studio,
+}) => {
   await openWithMove(studio, [a, n, b]);
   await clickPiece(studio, n);
   await clickPiece(studio, a, { modifiers: ['Shift'] });
@@ -907,7 +909,7 @@ test('Turn in the panel and the R key each give the selection a quarter turn abo
   await studio.click('xf:rotate');
   await expect.poll(() => layout(studio)).toEqual({ a: [2, 0, 0, 1], n: [2, 0, -2, 1], b: four.b });
   const once = await studio.diag();
-  expect(once.undoLabel).toBe('Turn 2 pieces');
+  expect(once.undoLabel).toBe('Rotate 2 pieces');
   expect(once.history).toEqual({ undo: 1, redo: 0 });
 
   // A second quarter makes a half turn: the same 6 x 2 footprint, with the small brick now on the -x end.
@@ -955,7 +957,7 @@ test('Flip Z turns a slope round to face the other way, and Flip X leaves it as 
   expectUntouched(await studio.diag(), flipped);
 });
 
-test('Twin X adds a mirrored copy alongside the selection and selects both', async ({ studio }) => {
+test('Mirror Copy X adds a mirrored copy alongside the selection and selects both', async ({ studio }) => {
   await openWithMove(studio, [a, n]);
   await clickPiece(studio, n);
   await clickPiece(studio, a, { modifiers: ['Shift'] });
@@ -977,7 +979,7 @@ test('Twin X adds a mirrored copy alongside the selection and selects both', asy
   await expect.poll(() => layout(studio)).toEqual({ a: [0, 0, 0, 0], n: [4, 0, 0, 0] });
 });
 
-test('Twin Z adds a mirrored copy behind the selection', async ({ studio }) => {
+test('Mirror Copy Z adds a mirrored copy behind the selection', async ({ studio }) => {
   await openWithMove(studio, [a, n]);
   await clickPiece(studio, n);
   await clickPiece(studio, a, { modifiers: ['Shift'] });
@@ -1406,7 +1408,7 @@ test('the hint says how far a gizmo drag will move or turn the selection', async
     [() => arrowDrag(studio, 'z', -2), 'Move Z -2 studs', [0, 0, -2, 0]],
     [() => arrowDrag(studio, 'y', 4), 'Move Y +4 plates', [0, 4, -2, 0]],
     [() => squareDrag(studio, 3, 1), 'Move X 3, Z 1 studs', [3, 4, -1, 0]],
-    [() => ringDrag(studio, 1), 'Turn 90°', [4, 4, -2, 1]],
+    [() => ringDrag(studio, 1), 'Rotate 90°', [4, 4, -2, 1]],
   ];
   for (const [path, hint, lands] of drags) {
     expect(await words(studio)).not.toContain(hint);

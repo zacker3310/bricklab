@@ -133,7 +133,7 @@ test('N sets a point to turn about: the handles stand there, and R, Turn and the
   let d = await studio.diag();
   expect(d.sticky).toEqual({ id: 'pivot' });
   expect(d.gizmo).toEqual([]);
-  expect(d.hint).toMatch(/^Click the point to turn about/);
+  expect(d.hint).toMatch(/^Click the point to rotate about/);
   await clickGround(studio, 0, 6);
   d = await studio.diag();
   expect(d.sticky).toBeNull();

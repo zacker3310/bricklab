@@ -349,7 +349,7 @@ test('with both halves picked a turn is that of the half picked first, by key an
   await studio.clickWorld(-7, 3, 1, { modifiers: ['Shift'] });
   await studio.until((now) => now.sel.length === 2, 'both halves to be selected');
   const turned = (d) => [d.undoLabel, d.sel, ...d.project.bricks.slice(0, 2).map((b) => b.r % 2)],
-    wanted = ['Turn 1 piece and its mirror image', ['r', 'l'], 1, 1];
+    wanted = ['Rotate 1 piece and its mirror image', ['r', 'l'], 1, 1];
   await studio.press('r');
   let d = await steps(studio, 1);
   expect(turned(d)).toEqual(wanted);
@@ -370,7 +370,7 @@ test('with both halves picked a turn is that of the half picked first, by key an
   await studio.press('r');
   await expect
     .poll(() => said(studio))
-    .toContain('The pieces would run into their mirror images. Turn symmetry off to turn them.');
+    .toContain('The pieces would run into their mirror images. Turn symmetry off to rotate them.');
   expect((await studio.diag()).project.bricks).toEqual(bricks);
   expect(await said(studio)).not.toContain('Centre it on the plane');
 });

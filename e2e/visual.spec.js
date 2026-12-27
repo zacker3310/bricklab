@@ -110,8 +110,8 @@ test('the empty plate at the home view matches its picture', async ({ studio }) 
 
 test('the Sunshine studio starter at the home view matches its picture', async ({ studio }) => {
   await studio.open({ project: sunshine });
-  // The build check finds two things to say about this starter, and the Check button counts them.
-  const d = await still(studio, frame({ name: 'Sunshine Studio', saved: RESTORED, check: 'Check 2', pieces: 157 }));
+  // The build check finds nothing to say about this starter.
+  const d = await still(studio, frame({ name: 'Sunshine Studio', saved: RESTORED, pieces: 155 }));
   expect(d.project).toEqual(sunshine);
   expectView(d.camera, VIEW.home);
   await matches(studio, 'sunshine-studio.png', [

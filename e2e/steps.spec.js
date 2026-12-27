@@ -18,8 +18,8 @@ import {
   printedTitle,
 } from './support/panels.js';
 
-// The Sunshine studio starter under My builds: 157 pieces, which the step order turns into 31 steps.
-const SUNSHINE = { id: 'starter:studio', pieces: 157, steps: 31 };
+// The Sunshine studio starter under My builds: 155 pieces, which the step order turns into 30 steps.
+const SUNSHINE = { id: 'starter:studio', pieces: 155, steps: 30 };
 
 // A stair with one course to a step: two coral bricks side by side, a sunflower brick on the left one and a leaf plate
 // on top of that.
@@ -106,20 +106,20 @@ async function countPrints(page) {
 
 const printsAsked = (page) => page.evaluate(() => window.printsAsked || 0);
 
-test('Steps opens the Sunshine studio at step 1 of 31 and the arrow keys walk through it', async ({ studio }) => {
-  // Some forty key presses on a build of 157 pieces, with the bar read after each.
+test('Steps opens the Sunshine studio at step 1 of 30 and the arrow keys walk through it', async ({ studio }) => {
+  // Some forty key presses on a build of 155 pieces, with the bar read after each.
   test.slow();
   await studio.open();
   await openBuild(studio, SUNSHINE.id, SUNSHINE.pieces);
   const opened = await openSteps(studio);
   expect(opened.steps).toEqual({ i: 0, n: SUNSHINE.steps });
-  expect(await barSays(studio)).toEqual({ title: 'Step 1 of 31', count: '8 pieces', quantities: ['× 2', '× 6'] });
+  expect(await barSays(studio)).toEqual({ title: 'Step 1 of 30', count: '8 pieces', quantities: ['× 2', '× 6'] });
 
   await studio.press('ArrowRight');
   expect(await stepNow(studio)).toBe(1);
   await studio.press('ArrowDown');
   expect(await stepNow(studio)).toBe(2);
-  expect((await barSays(studio)).title).toBe('Step 3 of 31');
+  expect((await barSays(studio)).title).toBe('Step 3 of 30');
   await studio.press('ArrowLeft');
   expect(await stepNow(studio)).toBe(1);
   await studio.press('ArrowUp');
@@ -128,19 +128,19 @@ test('Steps opens the Sunshine studio at step 1 of 31 and the arrow keys walk th
   // There is nothing before the first step, and nothing after the last.
   await studio.press('ArrowLeft');
   expect(await stepNow(studio)).toBe(0);
-  expect((await barSays(studio)).title).toBe('Step 1 of 31');
+  expect((await barSays(studio)).title).toBe('Step 1 of 30');
   for (let i = 1; i < SUNSHINE.steps; i++) {
     await studio.press('ArrowRight');
     expect(await stepNow(studio)).toBe(i);
-    expect((await barSays(studio)).title).toBe(`Step ${i + 1} of 31`);
+    expect((await barSays(studio)).title).toBe(`Step ${i + 1} of 30`);
   }
   await studio.press('ArrowRight');
   expect((await studio.diag()).steps).toEqual({ i: SUNSHINE.steps - 1, n: SUNSHINE.steps });
-  expect(await barSays(studio)).toEqual({ title: 'Step 31 of 31', count: '3 pieces', quantities: ['× 3'] });
+  expect(await barSays(studio)).toEqual({ title: 'Step 30 of 30', count: '1 piece', quantities: ['× 1'] });
 });
 
 test('the Steps buttons go forward and back, and each one is disabled at its end', async ({ studio }) => {
-  // Thirty-odd clicks on a build of 157 pieces.
+  // Thirty-odd clicks on a build of 155 pieces.
   test.slow();
   await studio.open();
   await openBuild(studio, SUNSHINE.id, SUNSHINE.pieces);
@@ -159,13 +159,13 @@ test('the Steps buttons go forward and back, and each one is disabled at its end
 
   await studio.click('steps:next');
   expect(await stepNow(studio)).toBe(1);
-  expect((await barSays(studio)).title).toBe('Step 2 of 31');
+  expect((await barSays(studio)).title).toBe('Step 2 of 30');
   expect(await disabled('steps:prev')).toBe(false);
   await studio.click('steps:next');
   expect(await stepNow(studio)).toBe(2);
   await studio.click('steps:prev');
   expect(await stepNow(studio)).toBe(1);
-  expect((await barSays(studio)).title).toBe('Step 2 of 31');
+  expect((await barSays(studio)).title).toBe('Step 2 of 30');
 
   for (let i = 2; i < SUNSHINE.steps; i++) await studio.click('steps:next');
   expect(await stepNow(studio)).toBe(SUNSHINE.steps - 1);
@@ -486,7 +486,7 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   await expect.poll(() => coursesDrawn(studio, points)).toEqual([true, true, false]);
 });
 
-test('Print covers the whole Sunshine studio: 157 pieces over 31 steps', async ({ studio, page }) => {
+test('Print covers the whole Sunshine studio: 155 pieces over 31 steps', async ({ studio, page }) => {
   // The studio draws the build 31 times over to make the pictures.
   test.slow();
   await countPrints(page);
@@ -501,7 +501,7 @@ test('Print covers the whole Sunshine studio: 157 pieces over 31 steps', async (
   const [cover, ...steps] = pages;
   expect(await printedTitle(page)).toBe('Sunshine Studio: Instructions');
   expect(cover.heading).toBe('Sunshine Studio');
-  expect(cover.summary).toBe('157 pieces in 31 steps');
+  expect(cover.summary).toBe('155 pieces in 31 steps');
   expect(quantity(cover.parts)).toBe(SUNSHINE.pieces);
 
   expect(steps.map((step) => step.heading)).toEqual(

@@ -41,7 +41,7 @@ test('K opens a mark for each step, a press goes there as one change, and later 
   await studio.click('history:go:1');
   d = await studio.diag();
   expect(d.revision, 'one change').toBe(revision + 1);
-  expect(d.timeline).toEqual({ at: 1, n, label: 'Turn 1 piece' });
+  expect(d.timeline).toEqual({ at: 1, n, label: 'Rotate 1 piece' });
   expect(d.history).toEqual({ undo: 1, redo: n - 1 });
   expect(await textShown(studio)).toContain(`Editing here drops ${n - 1} later steps`);
   await studio.click(`history:go:${n}`);
