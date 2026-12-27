@@ -3,8 +3,8 @@
 - `npm test`: 2,599 of 2,600 pass. The one that fails is the service worker's file list, which wants the two new files. With Linux key names the
   same one alone, run before the last three node tests and the lesson's mend. `npm run check`: clean.
 - Browser, on a Mac with one worker: 110 of the 119 specs were listed, 2,328 tests. Nine of 16 parts were run, 1,314 tests: 1,313 pass. The rest
-  was stopped, to be run with cad-67 on GitHub's machines. Not reached: about half of part 10 and everything after it, from
-  `steps-mixed.spec.js` on in the alphabet, but for `tree.spec.js`, which passes. The stored pictures of `visual.spec.js` are among those.
+  was stopped, to be run with cad-67 on GitHub's machines. Part 10 was stopped at 137 of 145 with no
+  failure. Not reached: everything from `steps-mixed.spec.js` on in the alphabet, but for `tree.spec.js`, which passes. The stored pictures of `visual.spec.js` are among those.
 - The one that failed: `camera-keys.spec.js` "a dialog opens and closes with nothing focused ...". The ghost of the keys ticked off the phone's lesson
   about a tap, and that saved the settings. It leaves the lesson alone now, the test is as it was and passes, and so do the 57 others run
   with it. The nine parts were run before that mend, which is one condition in `setAim`.
