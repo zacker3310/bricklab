@@ -97,11 +97,17 @@ export function framed(view, box, flat = false, shape = WIDE) {
   }
   return { position: middle.map((v, i) => v - look[i] * away), target: middle };
 }
+// The least part of a picture, each way, that a build is fitted into.
+const LEAST_FREE = 0.2;
 // A view that shows the whole of a box in what is free of a picture `shape` times as wide as high, from the side that
 // `view` is on and from no nearer than `least`. `edges` says how much is covered at the left, the right, the top and the
-// foot, as parts of the picture.
+// foot, as parts of the picture. Where next to nothing is free the build goes a little under what covers it, as from far
+// enough away to fit it would be a dot.
 export function clearView({ position, target }, box, { flat = false, shape, least = 0, edges = {} }) {
-  const { left = 0, right = 0, top = 0, foot = 0 } = edges,
+  const free = (a, b) => Math.min(1, (1 - LEAST_FREE) / (a + b || 1)),
+    { left: l = 0, right: r = 0, top: t = 0, foot: f = 0 } = edges,
+    [left, right] = [l, r].map((v) => v * free(l, r)),
+    [top, foot] = [t, f].map((v) => v * free(t, f)),
     look = unit(sub(target, position)),
     across = unit(cross(look, [0, 1, 0])),
     up = cross(across, look),
