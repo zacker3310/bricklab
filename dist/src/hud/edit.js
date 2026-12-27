@@ -178,7 +178,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     indent = Math.min(row.depth, 4) * 12,
     fold = row.kind === 'group',
     gone = row.hidden === 'all',
-    called = displayName(row.kind === 'piece' ? titled(row.name) : row.name),
+    called = displayName(row.kind === 'piece' || row.kind === 'loose' ? titled(row.name) : row.name),
     controls = [
       {
         id: `tree:eye:${key}`,

@@ -11,6 +11,7 @@ import { finishName, partsCsv, partsList } from '../dist/src/bom.js';
 import { matches } from '../dist/src/commands.js';
 import { searchParts } from '../dist/src/catalog.js';
 import { whyText } from '../dist/src/shelf.js';
+import { readLdraw, reportRows } from '../dist/src/exchange.js';
 import { MARQUEE } from '../dist/src/marquee.js';
 import { LIGHTS } from '../dist/src/view.js';
 
@@ -83,10 +84,14 @@ test('every part, group, colour, finish, light, starter and reason of a version 
   sound(['opened', 'auto', 'manual', 'before-restore', 'elsewhere', 'something else'].map(whyText));
 });
 
-test('every form has a title, fields and a last button in Title Case', () => {
+test('every form has a title, fields and a last button in Title Case, and so has every button in a list of them', () => {
   const titles = [];
-  for (const name of readdirSync(new URL('studio/', src)))
-    for (const n of source(`studio/${name}`)) {
+  for (const name of readdirSync(src, { recursive: true })) {
+    if (!/^(hud|studio)\/.*\.js$/.test(name)) continue;
+    for (const n of source(name)) {
+      // A control is named beside what it does: ['lib:copylink', 'Copy Link'].
+      if (n.type === 'ArrayExpression' && /^[a-z]+:/.test(words(n.elements[0])[0]))
+        titles.push(...words(n.elements[1]));
       if (n.type !== 'CallExpression' || !['askFields', 'askProgress'].includes(n.callee.name)) continue;
       const [title, fields, , done] = n.arguments;
       titles.push(...words(title), ...words(done));
@@ -94,7 +99,8 @@ test('every form has a title, fields and a last button in Title Case', () => {
         for (const f of nodes(fields))
           if (f.type === 'Property' && f.key.name === 'label') titles.push(...words(f.value));
     }
-  assert.ok(titles.length > 30, `${titles.length} titles`);
+  }
+  assert.ok(titles.length > 100, `${titles.length} titles`);
   sound(titles);
 });
 
@@ -103,16 +109,52 @@ const COUNTS = /^\d+ (pieces?|locked)$|^Step \d+ of \d+$/;
 test('every title, tab and button that a panel draws is in Title Case, on a desktop and on phones', () => {
   const model = new Model();
   model.replace(starter('studio'));
+  // One piece that LDraw has no part for.
+  model.add({ part: 'd22', x: 10, y: 0, z: 10, r: 0, color: COLORS[0][1] });
   const view = { panel: false, light: 'workshop', buffer: [1000, 700], png: 1 },
     panels = [
       ...[{}, { menu: true }, { sheet: true }, { view: { ...view, panel: true } }, { sel: [model.bricks[0].id] }],
       ...['help', 'new', 'settings', 'check', 'parts', 'design', 'plate', 'cams', 'export'].map((modal) => ({ modal })),
+      { sheet: 'tree' },
       ...['section', 'explode'].map((bar) => ({
         view: { ...view, bar, section: { axis: 'x', at: 1, flip: false }, cut: 1, explode: { spread: 0.5 } },
       })),
       ...GROUPS.map((category) => ({ category, sheet: true })),
     ],
     wrong = new Set();
+  // My Builds in each of its views, and what there is to say about a file.
+  const HOUSE = { id: 'h', name: 'House', pieces: 3, modified: 1, created: 1, deleted: 1 },
+    library = (more) => ({
+      modal: 'projects',
+      library: {
+        ...{
+          tab: 'builds',
+          view: 'grid',
+          id: 'h',
+          builds: [HOUSE],
+          trash: [HOUSE],
+          pictures: new Map(),
+          project: null,
+        },
+        ...{
+          versions: ['opened', 'manual'].map((reason) => ({ id: reason, label: null, reason, time: 1, pieces: 3 })),
+        },
+        ...{ version: 'manual', share: { id: 'h', name: 'House', state: 'ready', canSend: true }, reachable: true },
+        ...more,
+      },
+    }),
+    rows = reportRows(readLdraw('1 4 0 0 0 1 0 0 0 1 0 0 0 1 9999.dat', 'car.ldr'));
+  panels.push(
+    ...['builds', 'new', 'trash'].map((tab) => library({ tab })),
+    ...['build', 'versions', 'version', 'share'].map((view) => library({ view })),
+    library({ view: 'share', share: { id: 'h', name: 'House', state: 'large', canSendFile: true } }),
+    { modal: 'missing' },
+    { modal: 'reading', exchange: { file: 'car.ldr' } },
+    ...[true, false].map((opened) => ({
+      modal: 'report',
+      exchange: { rows, notes: [], opened, name: 'car', file: 'a' },
+    })),
+  );
   let looked = 0;
   for (const [w, h, coarse] of [
     [1440, 900, false],

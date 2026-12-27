@@ -80,7 +80,7 @@ test('the list of groups and the View panel take each other’s place', async ({
 test('Edit tools open the groups, and a tapped group is selected, moved and ungrouped', async ({ studio }) => {
   await studio.open({ project: HOUSE });
   let d = await openGroups(studio);
-  expect(rows(d)).toEqual(['Outer', 'Car', 'Loose pieces']);
+  expect(rows(d)).toEqual(['Outer', 'Car', 'Loose Pieces']);
   await studio.tap('tree:fold:outer');
   await studio.tap('tree:pick:group:inner');
   d = await view(studio);

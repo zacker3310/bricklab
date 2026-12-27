@@ -55,7 +55,7 @@ async function open(studio, project = HOUSE) {
 
 test('G puts the groups where the catalog was, and G, Esc and the cross put the catalog back', async ({ studio }) => {
   const d = await open(studio);
-  expect(names(d)).toEqual(['Outer 3', 'Car 2', 'Loose pieces 1']);
+  expect(names(d)).toEqual(['Outer 3', 'Car 2', 'Loose Pieces 1']);
   expect(d.zones.some((zone) => zone.id.startsWith('part:'))).toBe(false);
   for (const close of [() => studio.press('g'), () => studio.press('Escape'), () => studio.click('tree:close')]) {
     await close();
@@ -69,14 +69,14 @@ test('G puts the groups where the catalog was, and G, Esc and the cross put the 
 test('the arrow of a group opens it to its groups and its pieces', async ({ studio }) => {
   await open(studio);
   await studio.click('tree:fold:outer');
-  expect(names(await studio.diag())).toEqual(['Outer 3', '  Inner 2', '  Brick 2 × 2 1', 'Car 2', 'Loose pieces 1']);
+  expect(names(await studio.diag())).toEqual(['Outer 3', '  Inner 2', '  Brick 2 × 2 1', 'Car 2', 'Loose Pieces 1']);
   await studio.click('tree:fold:inner');
   expect((await studio.diag()).tree.rows.filter((row) => row.depth === 2).map((row) => row.id)).toEqual([
     'door',
     'knob',
   ]);
   await studio.click('tree:fold:outer');
-  expect(names(await studio.diag())).toEqual(['Outer 3', 'Car 2', 'Loose pieces 1']);
+  expect(names(await studio.diag())).toEqual(['Outer 3', 'Car 2', 'Loose Pieces 1']);
 });
 
 test('a group inside a group is picked and moved by itself, and Ungroup dissolves that one', async ({ studio }) => {
@@ -230,7 +230,7 @@ test('the eye hides the pieces of a row and shows them again, and a hidden row c
 
 test('a pattern has a row for its source and its copies, and takes a name', async ({ studio, page }) => {
   await open(studio, PATTERN);
-  expect(names(await studio.diag())).toEqual(['Row 2', 'Loose pieces 1']);
+  expect(names(await studio.diag())).toEqual(['Row 2', 'Loose Pieces 1']);
   await studio.click(pick('pattern', 'row'));
   expect((await studio.diag()).sel).toEqual(['post', 'row/1/0']);
   await studio.click('tree:rename');
@@ -307,7 +307,7 @@ test('opening another build folds the list and starts it at the top', async ({ s
   expect(d.tree.rows.every((row) => row.depth === 0)).toBe(true);
   await studio.press('ControlOrMeta+z');
   d = await studio.until((d) => d.project.name === 'House', 'undo to bring the house back');
-  expect(names(d)).toEqual(['Outer 3', 'Car 2', 'Loose pieces 1']);
+  expect(names(d)).toEqual(['Outer 3', 'Car 2', 'Loose Pieces 1']);
 });
 
 test('an assistant renames and regroups in one step, tries it first, and is refused what is not offered', async ({
