@@ -27,12 +27,12 @@ export function select(id) {
   showSelection();
   hud.dirty = true;
 }
-// In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
-export function stepSelection({ list, i, pick }) {
-  const seen = (id) => !isCutAway(id);
-  if (!pick.length) return list[i].ids.filter(seen);
-  const shown = shownAt(list, i);
-  return pick.filter((id) => shown.has(id) && seen(id));
+// In Steps that is what the step adds, or in its editor what is picked.
+export const stepSelection = ({ list, i, pick }) => (pick.length ? pick : list[i].ids.filter((id) => !isCutAway(id)));
+// Lets go of the picked pieces that are not drawn now, whatever took them out of sight: a key would move them unseen.
+function trimPick(steps) {
+  const shown = shownAt(steps.list, steps.i);
+  steps.pick = steps.pick.filter((id) => shown.has(id) && !state.visOff.has(id) && !isCutAway(id));
 }
 // Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
 // there are of each kind.
@@ -57,6 +57,7 @@ function noFrames() {
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
+  if (state.steps) trimPick(state.steps);
   held = state.exact && model.assemblies.length ? unitsOf(model, { ...state, hidden: outOfSight(state) }).groups : [];
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || !chooses(state)) state.replacing = false;

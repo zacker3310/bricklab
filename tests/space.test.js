@@ -81,7 +81,6 @@ const SPELLED = {
   ],
   // How high the camera and the evening sun stand on the default plate. They grow with the plate.
   'timeline.js': [
-    "to = w - (beside ? INSPECTOR : desk ? 16 : mode === 'landscape' ? safe.r + 8 : 8),",
     'space = narrow ? { x: x + 8, w: bw - 16 } : { x: x + 60, w: bw - 60 - 118 },',
   ],
   'view.js': [
