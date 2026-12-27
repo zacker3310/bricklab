@@ -155,11 +155,21 @@ test.describe('a start that fails', () => {
 
 test('a start that hangs says so after ten seconds and can be tried again', async ({ studio, page }) => {
   await page.route('**/src/wheel.js', () => {});
+  // The page's own clock says when the button came, however slow the machine that asks.
+  await page.addInitScript(() => {
+    const look = () => {
+      const button = document.querySelector('#splash button');
+      if (button && !button.hidden) window.cameAt ??= performance.now();
+      else if (button) window.wordsBefore = document.querySelector('#splash p').textContent;
+      if (!window.cameAt) requestAnimationFrame(look);
+    };
+    look();
+  });
   await go(page);
-  await page.waitForTimeout(8000);
-  await expect(words(page)).toHaveText(LOADING);
-  await expect(again(page)).toBeHidden();
-  await expect(again(page)).toBeVisible({ timeout: 6000 });
+  await expect(again(page)).toBeVisible({ timeout: 30_000 });
+  await page.waitForFunction(() => window.cameAt);
+  expect(await page.evaluate(() => window.wordsBefore)).toMatch(LOADING);
+  expect(await page.evaluate(() => window.cameAt)).toBeGreaterThan(9900);
   await expect(words(page)).toHaveText('The studio is taking longer than it should to load.');
   const box = await again(page).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);
@@ -170,17 +180,20 @@ test('a start that hangs says so after ten seconds and can be tried again', asyn
   await studio.ready();
 });
 
-for (const [seconds, told] of [
-  [3, false],
-  [12, true],
+for (const [long, told] of [
+  ['3 seconds', false],
+  ['until after the message', true],
 ])
-  test(`a start that takes ${seconds} seconds shows the studio and leaves no message`, async ({ studio, page }) => {
+  test(`a start that takes ${long} shows the studio and leaves no message`, async ({ studio, page }) => {
+    let seen;
+    const message = new Promise((resolve) => (seen = resolve));
     await page.route('**/src/wheel.js', async (r) => {
-      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      await (told ? message : new Promise((resolve) => setTimeout(resolve, 3000)));
       await r.continue();
     });
     await go(page);
-    if (told) await expect(again(page)).toBeVisible({ timeout: 12_000 });
+    if (told) await expect(again(page)).toBeVisible({ timeout: 30_000 });
+    seen();
     await studio.ready();
     await expect(page.locator('#splash')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Try Again' })).toHaveCount(0);
