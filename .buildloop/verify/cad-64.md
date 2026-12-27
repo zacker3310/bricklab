@@ -80,3 +80,8 @@ start. Found beside them, with a test: an open palette lay over the words.
 - **What the review could not run**: a full device with a library that takes 2.5 s and 6.5 s, a screen lost during such a save, and a real second tab that
   blocks the database or holds a write (`slow-library.spec.js`); the keys with a linked pattern, a carried piece, symmetry and a turned hinge.
 - Found by the join: Cmd+A with Select and nothing selected went to Move. Select All and Invert now leave Select in hand (`first-hour.spec.js`).
+- **The second look** (three small faults, each with a test that failed first): a key that is refused on the wheel keeps the tool, the wheel and the
+  selection (`clip.spec.js`); on a screen on its side under 314 pixels high Top View stands beside the View Panel button, clear of every bar
+  (`hinge-panel.test.js`); "3D could not start" is said only where the renderer did not start (`start.spec.js`).
+- **The browser suite on Linux**: 32 parts, 2,188 passed, 100 skipped, none failed. Parts 1 to 8 ran on 4c310d8 and parts 9 to 32 on 2bf3b18, where
+  `clip`, `first-hour`, `answers`, `camera-keys` and `commands-settings` ran once more: 228 passed. 24 pictures were redrawn there and looked at.
