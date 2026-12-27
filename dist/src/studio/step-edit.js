@@ -63,6 +63,7 @@ function startEditing() {
     return;
   }
   st.edit = true;
+  st.tools = 0;
   st.early = unheld(st.list, model.bricks);
   if (!st.began && state.tool === 'transform' && state.sel.length) {
     const sel = new Set(state.sel);
@@ -277,7 +278,11 @@ export function stepAction(id) {
   const what = id.slice(6),
     { steps } = state;
   if (what === 'cards') turnCards();
-  else if (what === 'edit') steps?.edit ? stopEditing() : startEditing();
+  else if (what === 'tools' && steps) {
+    // A low screen has room for some of the controls at a time.
+    steps.tools = (steps.tools ?? 0) + 1;
+    hud.dirty = true;
+  } else if (what === 'edit') steps?.edit ? stopEditing() : startEditing();
   else if (what === 'auto') reset();
   else if (what.startsWith('card:')) pickCard(+what.slice(5));
   else if (what === 'note:text' && steps && !steps.edit)

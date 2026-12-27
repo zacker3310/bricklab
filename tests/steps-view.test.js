@@ -61,3 +61,22 @@ test('something small is not looked at from nearer than asked', () => {
   assert.ok(Math.abs(Math.hypot(...sub(view.position, view.target)) - 13) < 1e-9);
   assert.deepEqual(view.target, [-1, 1.5 * UNIT, 0]);
 });
+
+test('where the bars leave little or nothing free, a build is still seen from a distance that shows it', () => {
+  const box = BOXES[0];
+  for (const edges of [
+    { left: 0.1, right: 0.07, top: 0.04, foot: 0.95 },
+    { left: 0.1, right: 0.07, top: 0.04, foot: 0.965 },
+    { left: 0.1, right: 0.07, top: 0.3, foot: 1.2 },
+    { left: 0.6, right: 0.6, top: 0, foot: 0 },
+    { left: 0.5, right: 0.5, top: 0.5, foot: 0.5 },
+  ])
+    for (const flat of [false, true]) {
+      const view = clearView(FROM[0], box, { flat, shape: 844 / 220, edges, least: 13 }),
+        far = Math.hypot(...sub(view.position, view.target)),
+        where = `${JSON.stringify(edges)}, ${flat}: ${far}`;
+      assert.ok(far >= 13 && far < 80, where);
+      for (const p of corners(box))
+        for (const v of onScreen(view, p, 844 / 220, flat)) assert.ok(v > 0 && v < 1, `${where}: ${v}`);
+    }
+});

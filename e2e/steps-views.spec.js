@@ -248,3 +248,85 @@ test('another plate chosen at a kept view is what the camera goes back to', asyn
   if ((await studio.diag()).steps) await studio.press('Escape');
   expect(near(await camera(studio), home)).toBe(true);
 });
+
+for (const flat of [false, true])
+  test(`the builder's camera comes back after a view was let go, whatever is done on that step (${flat ? 'flat' : 'perspective'})`, async ({
+    studio,
+  }) => {
+    await studio.open({ project: stair([{ ...PLAIN[0], camera: AT }, ...PLAIN.slice(1)]) });
+    if (flat) await studio.press('o');
+    const mine = await camera(studio);
+    expect(mine.projection).toBe(flat ? 'orthographic' : 'perspective');
+    for (const act of [
+      () => studio.press('e'),
+      async () => {
+        await studio.page.setViewportSize({ width: 1300, height: 800 });
+        await studio.frames(3);
+      },
+    ]) {
+      await studio.click('steps:open');
+      await studio.click('steps:edit');
+      await studio.click('steps:view');
+      const freed = await camera(studio);
+      await act();
+      expect(near(await camera(studio), freed)).toBe(true);
+      await studio.press('ArrowRight');
+      expect(near(await camera(studio), mine)).toBe(true);
+      await studio.click('steps:close');
+      expect(near(await camera(studio), mine)).toBe(true);
+      await studio.press('ControlOrMeta+Z');
+    }
+  });
+
+test('a view that is kept in a narrow window stays exactly there when only the strip comes and goes', async ({
+  studio,
+}) => {
+  // The step's pieces are partly past the side, where a view that is gone to would step back.
+  await play(studio, stair(), { edit: true });
+  await studio.page.setViewportSize({ width: 700, height: 900 });
+  await studio.page.evaluate(async () => {
+    const { world } = await import('./src/studio/stage.js');
+    world.look({ position: [5, 6, 14], target: [5, 1, 0], projection: 'perspective' });
+  });
+  const here = await camera(studio);
+  await studio.click('steps:view');
+  expect(near(await camera(studio), here)).toBe(true);
+  await studio.press('e');
+  expect(near(await camera(studio), here)).toBe(true);
+  await studio.press('e');
+  expect(near(await camera(studio), here)).toBe(true);
+  // Gone to from elsewhere it does step back, or this would show nothing.
+  await studio.press('ArrowRight');
+  await studio.drag({ x: 350, y: 150 }, { x: 250, y: 160 });
+  await studio.press('ArrowLeft');
+  expect(near(await camera(studio), here)).toBe(false);
+});
+
+test('another plate chosen in its dialog at a kept view is what the camera goes back to', async ({ studio }) => {
+  await play(studio, stair([{ ...PLAIN[0], camera: AT }, PLAIN[1], PLAIN[2]]));
+  await run(studio, 'Build plate…');
+  await studio.click('plate:64');
+  const home = await camera(studio);
+  expect(near(home, kept(AT))).toBe(false);
+  expect((await studio.diag()).steps).not.toBeNull();
+  await studio.click('steps:close');
+  expect(near(await camera(studio), home)).toBe(true);
+});
+
+test('Cancel on a fix over a step that let go of its view still gives the builder their own camera back', async ({
+  studio,
+}) => {
+  const project = stair([{ ids: [LEFT, RIGHT], camera: AT }, { ids: [MIDDLE] }, { ids: [CAP, 'loose'] }]);
+  project.bricks = [...project.bricks, { ...project.bricks[0], id: 'loose', x: 12, y: 9, z: 12 }];
+  await studio.open({ project });
+  const mine = await camera(studio);
+  await studio.click('steps:open');
+  await studio.click('steps:edit');
+  await studio.click('steps:view');
+  await run(studio, 'fix what');
+  await studio.until((d) => d.fix, 'the fix');
+  await studio.press('Escape');
+  await studio.until((d) => !d.fix && d.steps, 'the steps again');
+  await studio.press('ArrowRight');
+  expect(near(await camera(studio), mine)).toBe(true);
+});

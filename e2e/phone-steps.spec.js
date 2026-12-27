@@ -266,3 +266,40 @@ test('a view is kept and let go with a tap, and one from a wide window shows wha
   await studio.tap('steps:view');
   expect((await studio.diag()).project.instructions.steps[0].camera).toBeUndefined();
 });
+
+test('on a low screen the editor keeps to one row, and every control of it is a tap or two away', async ({
+  studio,
+}) => {
+  test.skip(!isLandscape(studio), 'Upright there is room for two rows');
+  await openSteps(studio, stair());
+  for (const size of [
+    [320, 568],
+    [375, 667],
+    [264, 568],
+  ]) {
+    await turnTo(studio, size);
+    await studio.tap('steps:edit');
+    const strip = async () =>
+        (await studio.diag()).zones.filter(
+          (z) =>
+            /^steps:(edit|shift|split|join|sub|note|view|auto|cards|tools)/.test(z.id) && z.id !== 'steps:note:text',
+        ),
+      found = new Set();
+    for (let k = 0; k < 4; k++) {
+      const zones = await strip();
+      expect(new Set(zones.map((z) => z.y)).size, `${size}`).toBe(1);
+      expect(zones.map((z) => z.id)).toContain('steps:edit');
+      await expectFits(studio, `${size}`);
+      for (const { id } of zones) found.add(id);
+      if (!zones.some((z) => z.id === 'steps:tools')) break;
+      await studio.tap('steps:tools');
+    }
+    found.delete('steps:tools');
+    expect([...found].sort(), `${size}`).toEqual(
+      ['auto', 'cards', 'edit', 'join', 'note', 'shift:-1', 'shift:1', 'split', 'sub', 'view'].map(
+        (id) => `steps:${id}`,
+      ),
+    );
+    await studio.tap('steps:edit');
+  }
+});

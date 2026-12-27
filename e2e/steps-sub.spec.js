@@ -243,3 +243,21 @@ test('an assistant makes, names and dissolves a sub-build with a dry run first',
   expect(await ask({ op: 'sub', step: 4, on: false })).toMatchObject({ ok: true, steps: 3 });
   expect((await studio.diag()).history.undo).toBe(3);
 });
+
+test('the picture of the build has every piece in its place while a sub-build stands on the plate', async ({
+  studio,
+}) => {
+  await studio.open({ project: stair(ASIDE) });
+  const taken = () =>
+    studio.page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js');
+      return JSON.stringify(await world.picture({ width: 160 }));
+    });
+  const whole = await taken();
+  await studio.click('steps:open');
+  await studio.press('ArrowRight');
+  expect((await studio.diag()).stepsView.lowered).toBeGreaterThan(0);
+  expect((await taken()) === whole).toBe(true);
+  // And the step is drawn as it was after it.
+  expect((await studio.diag()).stepsView.lowered).toBeGreaterThan(0);
+});

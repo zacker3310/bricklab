@@ -173,7 +173,8 @@ test('an assistant reads the steps, puts them in its own order and goes back to 
 
 test('an edit of the steps that names what is not there is refused with the first such thing', async ({ studio }) => {
   await open(studio);
-  const replace = (...steps) => ({ op: 'replace', steps });
+  const replace = (...steps) => ({ op: 'replace', steps }),
+    VIEW = { position: [10, 10, 10], target: [0, 0, 0] };
   for (const [edit, words] of [
     [{}, 'Supply an op'],
     [{ op: 'shuffle' }, 'Supply an op'],
@@ -199,6 +200,19 @@ test('an edit of the steps that names what is not there is refused with the firs
     [replace({ ids: ['a'], note: 'N', at: 'b' }), 'Step 1 points at'],
     [replace({ ids: ['a'], at: 'a' }), 'Step 1 points at'],
     [replace({ ids: ['a'], camera: 'top' }), 'Step 1 has a view'],
+    [
+      replace({ ids: ['a'], camera: { ...VIEW, projection: 'fisheye' } }),
+      'A projection is perspective or orthographic',
+    ],
+    [replace({ ids: ['a'], camera: { ...VIEW, zoom: 2 } }), 'not zoom'],
+    [
+      { op: 'view', step: 1, camera: { ...VIEW, projection: 'fisheye' } },
+      'A projection is perspective or orthographic',
+    ],
+    [{ op: 'view', step: 1, camera: { ...VIEW, zoom: 2 } }, 'not zoom'],
+    [{ op: 'sub_build', ids: ['a', 'b'], name: 'n'.repeat(61) }, 'Supply name as a text of at most 60 characters'],
+    [{ op: 'name', step: 1, name: 'n'.repeat(61) }, 'Supply name as a text of at most 60 characters'],
+    [replace({ ids: ['a'], sub: 'w' }, { attach: 'w', name: 'n'.repeat(61) }), 'Step 2 has a name'],
     [replace({ ids: ['a'] }, { attach: 'wing' }), 'no step before step 2 that builds the sub-build wing'],
     [replace({ ids: ['a'], sub: 'w' }, { attach: 'w' }, { attach: 'w' }), 'sub-build w joins twice'],
   ])
