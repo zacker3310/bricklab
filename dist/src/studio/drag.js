@@ -120,7 +120,8 @@ export function moveDrag(e) {
   }
   if (key === d.key) return;
   d.key = key;
-  d.click = null;
+  // A hand that trembles has not dragged it yet.
+  if (patches) d.click = null;
   d.patches = patches;
   const both = patches && sides({ update: patches }),
     err = both && whyNot(d, both.error ?? model.check(both.ops)),

@@ -30,7 +30,8 @@ function dropOpeningTap(dialog) {
       if (type === 'click') over.abort();
     });
 }
-// Drops a press that has just come down, with everything that comes of it until the next one.
+// Drops a press that has just come down, with everything that comes of it. The browser sends the last of that a moment after
+// the press has ended. A key or another press is no part of it, and the click that a key makes of a button is not either.
 function dropWhole(e) {
   const over = new AbortController(),
     drop = (event) => {
@@ -40,7 +41,10 @@ function dropWhole(e) {
   drop(e);
   for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
     window.addEventListener(type, drop, { capture: true, signal: over.signal });
-  window.addEventListener('pointerdown', () => over.abort(), { capture: true, signal: over.signal });
+  for (const type of ['pointerdown', 'keydown'])
+    window.addEventListener(type, () => over.abort(), { capture: true, signal: over.signal });
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(type, () => setTimeout(() => over.abort(), DOUBLE), { capture: true, signal: over.signal });
 }
 // The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
 // that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this

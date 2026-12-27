@@ -8,9 +8,8 @@ const before = new WeakMap();
 // Called after every change of the build, before the selection follows it.
 export function keepChosen() {
   const step = model.past.at(-1)?.state;
-  // After an undo or a redo there is no new step.
-  if (step && !model.future.length && !before.has(step))
-    before.set(step, { sel: state.sel, exact: state.exact, picked: state.picked });
+  // After an undo it is a step that was there. A redo makes a new one, from what is selected now.
+  if (step && !before.has(step)) before.set(step, { sel: state.sel, exact: state.exact, picked: state.picked });
 }
 // Called before an undo: gives what is to be done after it.
 export function chosenBefore() {

@@ -144,6 +144,20 @@ test('a press elsewhere applies a typed place and does nothing else', async ({ s
   expect((await studio.diag()).sel).toEqual([]);
 });
 
+test('after a press elsewhere the keyboard still works every button', async ({ studio, page }) => {
+  await open(studio);
+  await clickPiece(studio, c);
+  await typeIn(studio, 'field:x', '6');
+  const p = await studio.worldPoint(-8, 0, 8);
+  await studio.mouseClick(p.x, p.y);
+  // No press of the mouse from here on.
+  await command(studio, 'Set Position');
+  await fillForm(page, { x: '7' });
+  await page.keyboard.press('Enter');
+  await expect(form(page)).toHaveCount(0);
+  expect((await where(studio)).c).toEqual([7, 0, 4, 0]);
+});
+
 test('a value that cannot be read keeps the field open on Tab and on a press elsewhere, and says so', async ({
   studio,
 }) => {
@@ -432,6 +446,13 @@ test('a click on a piece under a handle picks it, and a drag from there still mo
   await studio.mouseClick(p.x, p.y);
   d = await studio.diag();
   expect([d.sel, d.history.undo]).toEqual([['n'], 0]);
+  // A hand is not that still.
+  await studio.press('Escape');
+  await clickPiece(studio, long);
+  await hold(studio, [p, { x: p.x + 2, y: p.y + 1 }], { steps: 2 });
+  await release(studio);
+  d = await studio.diag();
+  expect([d.sel, d.history.undo]).toEqual([['n'], 0]);
 });
 
 test('a click on a handle over the ground leaves the selection as it is', async ({ studio }) => {
@@ -493,6 +514,18 @@ test('Undo and Redo keep the selection, bring back what a delete took, and go ba
   await studio.press('ControlOrMeta+d');
   const copy = await studio.until((d) => d.pieces === 4, 'the copy');
   expect(copy.sel).not.toContain('a');
+  await studio.press('ControlOrMeta+z');
+  expect((await studio.diag()).sel).toEqual(['a']);
+  // Also a delete that was redone, with another edit after it.
+  await studio.press('Delete');
+  await studio.click('plate');
+  await studio.click('plate:48');
+  await studio.until((d) => d.plate === 48, 'the larger plate');
+  await studio.press('Escape');
+  await studio.press('ControlOrMeta+z');
+  await studio.press('ControlOrMeta+z');
+  await studio.press('ControlOrMeta+Shift+z');
+  expect((await studio.diag()).pieces).toBe(2);
   await studio.press('ControlOrMeta+z');
   expect((await studio.diag()).sel).toEqual(['a']);
   // A selection that was let go stays let go.
