@@ -4,7 +4,7 @@
 - On this Mac, both renderers, last state of the code: 408 of 408 in 20 files (smooth-cut, section, phone-section, true-cut, explode, hinge,
   clear-order, finishes, render-growth, render-cost, pick, visual, phone-visual, view, shadow, steps-views, steps-frames, as-opened,
   build-pictures, booklet). No stored picture changed. first-hour, plate and parts passed with an earlier state.
-- On Linux, last state, 12 of those files: 167 pass, none fails, 54 are skipped, most of them for WebGPU. With an earlier state 22 files:
+- On Linux, last state, 13 of those files: 167 pass, none fails, 54 are skipped, most of them for WebGPU. With an earlier state 22 files:
   two failed. One was a test of this work that took too long there, since made lighter. The other, `e2e/hinge.spec.js` "the buttons go
   by fifteen degrees ...", fails there 6 times of 6 with the studio before this one too, and so does `e2e/first-hour.spec.js`
   "wherever a ghost shows ...", which runs out of its time. Both pass here.
@@ -22,16 +22,17 @@ ms a shape, and one growth of the mesh of the clear pieces.
 
 ## Speed
 
-This Mac, 1440x900, processor time of a step in ms, median / 95th percentile / most, the first drag included. Load 2 to 6.
+This Mac, 1440x900, plane on X, processor time of a step in ms, median / 95th percentile / most, the first drag included. Load 2 to 6.
+On Y and Z the Concorde has 6.1 to 8.4 at the 95th percentile and 14.5 to 19.0 at most (an earlier state).
 
-|                                                       | Before             | Now               |
-| ----------------------------------------------------- | ------------------ | ----------------- |
-| Concorde, WebGPU                                      | 26.5 / 52.6 / 59.5 | 4.9 / 7.2 / 9.5   |
-| Concorde, WebGL 2                                     | 27.0 / 54.5 / 61.5 | 5.1 / 7.2 / 19.4  |
-| 300 pieces, ten kinds in three finishes, WebGPU       | 50.3 / 74.4 / 85.4 | 7.5 / 12.5 / 21.6 |
-| 300 pieces, ten kinds in three finishes, WebGL 2      | 54.5 / 77.3 / 91.4 | 7.2 / 12.3 / 26.0 |
-| Shaders written a step, Concorde                      | 14 / 30 / 32       | 0 / 0 / 0         |
-| The same, 300 pieces                                  | 26 / 34 / 38       | 0 / 0 / 1         |
+|                                                  | Before             | Now               |
+| ------------------------------------------------ | ------------------ | ----------------- |
+| Concorde, WebGPU                                 | 26.5 / 52.6 / 59.5 | 4.9 / 7.2 / 9.5   |
+| Concorde, WebGL 2                                | 27.0 / 54.5 / 61.5 | 5.1 / 7.2 / 19.4  |
+| 300 pieces, ten kinds in three finishes, WebGPU  | 50.3 / 74.4 / 85.4 | 7.5 / 12.5 / 21.6 |
+| 300 pieces, ten kinds in three finishes, WebGL 2 | 54.5 / 77.3 / 91.4 | 7.2 / 12.3 / 26.0 |
+| Shaders written a step, Concorde                 | 14 / 30 / 32       | 0 / 0 / 0         |
+| The same, 300 pieces                             | 26 / 34 / 38       | 0 / 0 / 1         |
 
 - With the card waited for after each step: Concorde 10.4 and 14.8 at the 95th percentile (WebGPU, WebGL 2), 12.8 and 30.4 at most; the
   300 pieces 15.8 and 19.5, 24.7 and 31.2 at most. In the slowest of the other runs, under load, 36.6 at most on WebGL 2.
