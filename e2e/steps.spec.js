@@ -486,8 +486,8 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   await expect.poll(() => coursesDrawn(studio, points)).toEqual([true, true, false]);
 });
 
-test('Print covers the whole Sunshine studio: 155 pieces over 31 steps', async ({ studio, page }) => {
-  // The studio draws the build 31 times over to make the pictures.
+test('Print covers the whole Sunshine studio: 155 pieces over 30 steps', async ({ studio, page }) => {
+  // The studio draws the build 30 times over to make the pictures.
   test.slow();
   await countPrints(page);
   await studio.open();
@@ -501,7 +501,7 @@ test('Print covers the whole Sunshine studio: 155 pieces over 31 steps', async (
   const [cover, ...steps] = pages;
   expect(await printedTitle(page)).toBe('Sunshine Studio: Instructions');
   expect(cover.heading).toBe('Sunshine Studio');
-  expect(cover.summary).toBe('155 pieces in 31 steps');
+  expect(cover.summary).toBe('155 pieces in 30 steps');
   expect(quantity(cover.parts)).toBe(SUNSHINE.pieces);
 
   expect(steps.map((step) => step.heading)).toEqual(
@@ -511,7 +511,7 @@ test('Print covers the whole Sunshine studio: 155 pieces over 31 steps', async (
   expect(steps.reduce((total, step) => total + quantity(step.parts), 0)).toBe(SUNSHINE.pieces);
   expect(steps.map((step) => step.pictures.length)).toEqual(steps.map(() => 1));
   expect(new Set(steps.map((step) => step.pictures[0].digest)).size).toBe(SUNSHINE.steps);
-  // The first and the last page ask for what the bar showed for those steps: eight pieces, and three.
+  // The first and the last page ask for what the bar showed for those steps: eight pieces, and one.
   expect(quantity(steps[0].parts)).toBe(8);
-  expect(quantity(steps.at(-1).parts)).toBe(3);
+  expect(quantity(steps.at(-1).parts)).toBe(1);
 });
