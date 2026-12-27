@@ -84,6 +84,7 @@ export function wheel(b, mobile) {
   );
   this.text(COLORS.find((c) => c[1] === b.color)?.[0] || '', cx, cy + 11, 10, C.muted, 500, 'center');
   if (s.wheel.ring) {
+    const from = this.items.length;
     const at = (i) => {
       const a = -Math.PI / 2 + (i * Math.PI * 2) / RING;
       return { x: cx + ring * Math.cos(a) - swatch / 2, y: cy + ring * Math.sin(a) - swatch / 2, w: swatch, h: swatch };
@@ -93,5 +94,7 @@ export function wheel(b, mobile) {
       this.swatch('wheelcolor:' + col, name, col, x, y, w, h, b.color === col, finishOf(b));
     });
     allColours(this, 'wheelcolor:all', at(RING - 1), finishOf(b));
+    // They stand as high as the slots, whose shadow then ends short of them.
+    for (const item of this.items.slice(from)) item.ring = true;
   }
 }
