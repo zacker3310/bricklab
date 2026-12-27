@@ -60,3 +60,16 @@ start. Found beside them, with a test: an open palette lay over the words.
 - Safari, Firefox, a real phone, a real screen reader, a graphics card that is really lost (the browser's own test hook was used).
 - The clipboard between two tabs: there is none, it lives as long as the page.
 - Shadows inside their tiles: by eye and by the stored pictures only.
+
+## Joined with cad-50, cad-62 and cad-63 (0.12.56)
+
+- **Gate 1 in full** (`BRICKLAB_FULL=1`: identical, joints-identity, oracle-1, oracle-2): 32 of 32. 18,531,776 places, 20,427 steps done and 9,905 refused,
+  141,417 steps with a turned hinge. The oracle of the hinge is byte for byte what `cad-62-land` has. `model.js` differs from `cad-50-land` in the Sunshine
+  Studio starter alone; its change is held by `fixtures.test.js` and `starters.json`.
+- **A copy of a turned hinge comes out closed**, and Copy, Cut, Paste and Copy Selection say so. Undo of a Cut brings the angle back (`hinge-kept.spec.js`).
+- **A lost context** opens the build again with the hinge at its angle (same file).
+- **The live region says values**: "Hinge angle, 0 to 180 degrees. Click to type. Now 105°", and so for X, Y and Z.
+- **The inspector with a hinge**: the angle on the first page and every verb within More at 760x560 and 1000x560 (`tidy-layout.test.js`).
+- **Cut of a group with a hidden piece** takes it and says so; Paste makes it a group again (`clip.spec.js`).
+- **One word**: a hinge is closed ("Close the hinge first"), no longer "set to 0". `hinge.spec.js` has the new words.
+- Found by the join: Cmd+A with Select and nothing selected went to Move. Select All and Invert now leave Select in hand (`first-hour.spec.js`).
