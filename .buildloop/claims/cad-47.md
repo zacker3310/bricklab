@@ -47,7 +47,11 @@ Browser tests: `e2e/steps-sub.spec.js` (S), `e2e/steps-note.spec.js` (N), `e2e/s
 
 - Kept to four places with its projection, replaced, let go, and refused when it is none: NC (four); V "a view is kept ...", "the same
   button lets a view go ...", "a flat view is kept as one ..." on both renderers.
-- The camera lands on it at once and goes back to the builder's own after it, and after Steps: V "a view is kept ...".
+- The camera lands on it at once and goes back to the builder's own after it, and after Steps: V "a view is kept ...". Until 0.12.48 that
+  was false once the view had been let go and the editor closed or the window changed. It holds then too, flat and in perspective: V "the
+  builder's camera comes back after a view was let go, ..." (twice), "Cancel on a fix over a step that let go ...".
+- One kept in a narrow window stays where it is when only the strip comes and goes: V "a view that is kept in a narrow window ...".
+- Another plate from its dialog: V "another plate chosen in its dialog ...".
 - It goes with its step when the order changes, and goes when its step is emptied: NC "a view goes with its step ...".
 - One kept in a wide window shows what is new on every phone: NC "on a narrow screen ..."; P "a view is kept and let go with a tap ...".
 - A step is printed from it, and the camera stays: V "a step with a view of its own is printed ...".
@@ -57,6 +61,11 @@ Browser tests: `e2e/steps-sub.spec.js` (S), `e2e/steps-note.spec.js` (N), `e2e/s
   ...", "another plate chosen ...". A view kept in a glide stays: V "a view that is kept while the camera still glides ...".
 - The command from outside Steps lets go of no view that nobody has seen: V "the command does nothing ...".
 
+## What happens to the pieces
+
+`e2e/steps-life.spec.js` (L): they fall, are replaced and painted, copied, grouped, come from a pattern that is dissolved, or go into a link
+that is made and opened by hand. Each piece stays in one step and each sub-build joins once (six).
+
 ## All four
 
 - Left in the middle by Escape, by Done, and after a piece was taken away and brought back, everything is as it was: M (three).
@@ -65,3 +74,9 @@ Browser tests: `e2e/steps-sub.spec.js` (S), `e2e/steps-note.spec.js` (N), `e2e/s
 - Cancel on a fix brings the step back with its view, note and sub-build: M "Cancel on a fix ...".
 - `edit_brick_steps` takes `sub`, `sub_build`, `name`, `note` and `view`, each with a dry run: S, N and V "an assistant ...".
 - The strip of ten buttons gives each 44 px: NL; P "the strip fits every screen ...".
+- On a screen lower than 480 the strip keeps to one row, with "…" for the rest: P "on a low screen the editor keeps to one row ...".
+- Where the bars leave next to nothing free a sub-build is still seen from near enough: NV "where the bars leave little or nothing free ...".
+- The tool refuses a wrong projection, another key in a view and a name of more than 60 characters, in every operation:
+  `e2e/webmcp-fields.spec.js` "an edit of the steps that names what is not there ...". A file is read as forgivingly as before.
+- The live region is one from the start: N "the place where a screen reader hears the steps ...".
+- The picture of the build is whole while a sub-build stands on the plate: S "the picture of the build ...".
