@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, part, UNIT } from './model.js';
 import { HINGES } from './joints.js';
+import { exactBox } from './cad.js';
 import { mould } from './mould.js';
 import { batchOf, cutIn, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
@@ -37,6 +38,9 @@ const LOWEST = Math.PI * 0.47,
 const TURN_SECONDS = 24;
 // The colours of the grid: its two middle lines, and the others.
 const GRID = ['#8bc0b7', '#719992'];
+// How many meshes for cut pieces are made ready before they are needed, for each finish at the most, and in one frame.
+const SPARES = 60,
+  AT_ONCE = 2;
 // The layer of what only casts a shadow.
 const SHADOWS = 1;
 const dummy = new T.Object3D(),
@@ -246,6 +250,14 @@ export class Workshop {
     this.standIns = new Map();
     // The meshes that have not been drawn yet.
     this.fresh = new Set();
+    // The empty meshes that were left out when X-ray went on or off.
+    this.missed = new WeakSet();
+    // The meshes of cut pieces that no batch has now, for the next ones: see retire().
+    this.spare = [];
+    // Those that were handed on and wait for the first drawing of their new pieces: see upToDate().
+    this.handed = new Set();
+    // How many of them there have to be, as { axis, most }, or null after a change of the build: see prepare().
+    this.needed = null;
     // Whether X-ray is on.
     this.seeThrough = false;
     // What draws the pieces that others are seen through, from the furthest to the nearest: see mingled(). Their own meshes
@@ -594,6 +606,7 @@ export class Workshop {
   section(plane) {
     this.cut = plane;
     this.sync();
+    if (!plane) this.dropSpare();
     this.select(this.selectedIds, this.outlineWarn);
   }
   // Draws every piece higher by `spread` times its height above the ground, or where it is with 0.
@@ -700,34 +713,166 @@ export class Workshop {
   }
   // Takes a batch of cut pieces away once it has none. The next place of the plane needs other shapes.
   dropCut(name) {
-    for (const mesh of [this.batches.get(name), this.standIns.get(name)]) if (mesh) this.letGo(mesh);
-    for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
+    if (this.batches.has(name)) this.retire(name);
     this.table.forget(name);
     const key = cutIn(name);
-    if ([...this.batches.keys()].some((other) => cutIn(other) === key)) return;
-    this.cuts.get(key).dispose();
+    if (!this.cuts.has(key) || [...this.batches.keys()].some((other) => cutIn(other) === key)) return;
+    this.freeShape(this.cuts.get(key));
     this.cuts.delete(key);
   }
-  // Takes a mesh away for good. WebGL keeps what it noted of a mesh's buffers for ever, and with it the buffers' memory,
-  // so that is deleted here: a note for each way the renderer draws the mesh. The renderer itself frees the buffers of a
-  // shape and not those that a mesh alone has, with a place and a colour for each piece.
+  // Keeps the mesh of a batch of cut pieces that has none any more, out of the scene, for a batch to come. The renderer
+  // writes the shaders of every mesh anew the first time each pass draws it, which is most of what a step of the plane
+  // would cost, and a mesh that is given another shape and other pieces keeps its own. Its buffers stay the same, and are
+  // written as those of any batch that changed. One that was never drawn has nothing worth keeping: see render().
+  retire(name) {
+    const mesh = this.batches.get(name),
+      other = this.standIns.get(name);
+    if (other) this.letGo(other);
+    for (const kept of [this.batches, this.standIns, this.changed, this.late]) kept.delete(name);
+    if (this.fresh.has(mesh)) {
+      this.letGo(mesh);
+      return;
+    }
+    this.handed.delete(mesh);
+    this.forgetArrays(mesh);
+    this.scene.remove(mesh);
+    this.spare.push(mesh);
+  }
+  // A kept mesh with room for `room` pieces for a batch of cut pieces, or null. The batches that the same step emptied give
+  // theirs up first.
+  reuse(name, room) {
+    for (const other of this.batches.keys()) if (planeIn(other) && !this.table.count(other)) this.retire(other);
+    const at = this.spare.findIndex(
+      (mesh) => finishIn(mesh.userData.part) === finishIn(name) && mesh.instanceColor.count >= room,
+    );
+    if (at < 0) return null;
+    const [mesh] = this.spare.splice(at, 1);
+    mesh.geometry = this.shapeOf(name);
+    mesh.userData.part = name;
+    this.scene.add(mesh);
+    this.batches.set(name, mesh);
+    this.handed.add(mesh);
+    return mesh;
+  }
+  // The renderer notes for each pass, and for each column of the matrices, how new what the card holds is. The pass that
+  // draws a mesh first sends what changed, and the notes of the others stay behind, so each would send all of the matrices
+  // once more in a later drawing. For a mesh that was handed on they are brought up to date here once its pieces are sent.
+  upToDate() {
+    const { _objects, _attributes } = this.renderer;
+    for (const mesh of this.handed) if (mesh.instanceMatrix.updateRanges.length) return;
+    for (const drawn of this.handed.size ? _objects._renderObjects : []) {
+      if (!this.handed.has(drawn.object)) continue;
+      for (const attribute of drawn.getAttributes()) {
+        const { data } = attribute;
+        if (data && !data.updateRanges.length && _attributes.has(attribute))
+          _attributes.get(attribute).version = data.version;
+      }
+    }
+    this.handed.clear();
+  }
+  // How many batches of cut pieces the plane needs at once in each finish, at the most, wherever it is put on its axis.
+  most() {
+    const { bricks } = this.synced,
+      { axis, flip } = this.cut,
+      places = new Map();
+    for (const b of bricks) {
+      const box = exactBox([b]),
+        finish = finishIn(batchOf(b)),
+        from = Math.floor(box[axis]) + 1;
+      for (let at = from; at < box[`${axis}2`]; at++) {
+        const cut = { axis, at, flip };
+        if (sectionSide(b, cut, this.extents, this.pose)) continue;
+        const key = `${at}|${finish ?? ''}`;
+        if (!places.has(key)) places.set(key, new Set());
+        places.get(key).add(batchOf(b, planeThrough(b, cut)));
+      }
+    }
+    const out = new Map();
+    for (const [key, { size }] of places) {
+      const finish = key.split('|')[1] || undefined;
+      out.set(finish, Math.min(SPARES, Math.max(out.get(finish) ?? 0, size)));
+    }
+    return out;
+  }
+  // Makes a few of the meshes ready that the plane will need further on, in a frame that has nothing else to draw, so that
+  // the first drag through a build is as smooth as the next. Each is drawn once with nothing in it, by the sun's pass too.
+  // Answers whether there was any to make. The sun's pass belongs to a frame's first drawing: see drawBuild().
+  prepare() {
+    if (this.drawn === this.renderer.info.frame) return false;
+    const { axis } = this.cut;
+    if (this.needed?.axis !== axis) this.needed = { axis, most: this.most() };
+    const made = [];
+    for (const [finish, most] of this.needed.most) {
+      const like = (name) => finishIn(name) === finish;
+      let there = this.spare.filter((mesh) => like(mesh.userData.part)).length;
+      for (const name of this.batches.keys()) if (planeIn(name) && like(name)) there++;
+      for (; there < most && made.length < AT_ONCE; there++) {
+        const { room } = this.table,
+          name = batchOf({ part: PARTS[0].id, finish }),
+          mesh = this.batch(name, new Float32Array(room * MATRIX), new Float32Array(room * 3), T.StaticDrawUsage);
+        mesh.frustumCulled = false;
+        made.push(mesh);
+      }
+    }
+    if (!made.length) return false;
+    this.recast();
+    this.render();
+    for (const mesh of made) {
+      mesh.frustumCulled = true;
+      this.forgetArrays(mesh);
+      this.scene.remove(mesh);
+      this.spare.push(mesh);
+    }
+    return true;
+  }
+  // Lets go of the kept meshes: once there is no plane, and where X-ray has every mesh made ready anew.
+  dropSpare() {
+    for (const mesh of this.spare) this.letGo(mesh);
+    this.spare = [];
+  }
+  // Frees a cut shape. The renderer does that when it hears that a shape goes, but takes the places and colours along of
+  // the mesh that was the first to draw it, and that mesh may be drawing other pieces by now.
+  freeShape(shape) {
+    const { _geometries, _attributes, info } = this.renderer,
+      heard = _geometries._geometryDisposeListeners.get(shape);
+    if (heard) {
+      shape.removeEventListener('dispose', heard);
+      _geometries._geometryDisposeListeners.delete(shape);
+      _geometries.delete(shape);
+      info.memory.geometries--;
+      for (const attribute of Object.values(shape.attributes)) _attributes.delete(attribute);
+    }
+    shape.dispose();
+  }
+  // Takes a mesh away for good. The renderer frees the buffers of a shape and not those that a mesh alone has, with a place
+  // and a colour for each piece.
   letGo(mesh) {
-    const { backend, _objects, _attributes } = this.renderer,
-      shape = new Set(Object.values(mesh.geometry.attributes)),
+    const own = this.forgetArrays(mesh);
+    this.scene.remove(mesh);
+    mesh.dispose();
+    for (const attribute of own) this.renderer._attributes.delete(attribute);
+    this.fresh.delete(mesh);
+    this.handed.delete(mesh);
+  }
+  // Has the renderer look up anew which buffers it draws a mesh from, and answers which of them are the mesh's own and not
+  // its shape's: that of its last drawing, which may be another than it has now. WebGL keeps what it noted of them for
+  // ever, and with it their memory, so that is deleted here: a note for each way the mesh is drawn.
+  forgetArrays(mesh) {
+    const { backend, _objects } = this.renderer,
       own = new Set();
-    for (const { object, attributes } of _objects._renderObjects) {
-      if (object !== mesh || !attributes) continue;
-      for (const attribute of attributes) if (!shape.has(attribute)) own.add(attribute);
+    for (const drawn of _objects._renderObjects) {
+      if (drawn.object !== mesh) continue;
+      const attributes = drawn.getAttributes(),
+        shape = Object.values(drawn.geometry.attributes);
+      for (const attribute of attributes) if (!shape.includes(attribute)) own.add(attribute);
       if (backend.vaoCache) {
         const key = backend._getVaoKey(attributes);
         backend.gl.deleteVertexArray(backend.vaoCache[key] ?? null);
         delete backend.vaoCache[key];
       }
+      drawn.attributes = drawn.attributesId = null;
     }
-    this.scene.remove(mesh);
-    mesh.dispose();
-    for (const attribute of own) _attributes.delete(attribute);
-    this.fresh.delete(mesh);
+    return own;
   }
   // Gives a part room for `room` pieces. A mesh that has been drawn cannot be given bigger buffers, so the part gets a
   // new mesh, whose buffers the renderer sends whole the first time it draws it and then only where they changed.
@@ -832,11 +977,24 @@ export class Workshop {
     this.recast();
     this.dirty = true;
   }
+  // Has the sun's pass and the camera's both draw every mesh in the next drawing, whether or not they can see it.
+  seeAll() {
+    for (const mesh of this.batches.values()) {
+      if (!mesh.visible) continue;
+      mesh.frustumCulled = false;
+      this.fresh.add(mesh);
+    }
+    this.recast();
+  }
   // Draws the pieces see-through, or as they are. They cast the shadows they always did, so the sun's map stands.
   xray(on) {
     // A part that changed since the last drawing would be drawn as it was, once it is made ready anew for another way of
     // taking shadows. Where the renderer has drawn in this frame already the sun's map would wait for the next one.
-    if (this.changed.size) {
+    // So would one that waits to be sent: a stand-in drew it, between two drawings of one frame, or it changed out of sight
+    // of both the sun and the camera. So here both draw every mesh, seen or not.
+    const waits = [...this.batches.values()].some((mesh) => mesh.visible && mesh.instanceMatrix.updateRanges.length);
+    if (this.changed.size || waits) {
+      this.seeAll();
       this.anotherFrame();
       this.render(false);
     }
@@ -844,8 +1002,12 @@ export class Workshop {
     // of are left out, and begin anew with the first piece: see sync().
     if (on !== this.seeThrough) {
       this.turned = true;
+      this.dropSpare();
       const used = new Set(this.model.bricks.map((b) => batchOf(b, null)));
-      for (const [name, mesh] of this.batches) if (!mesh.count && !used.has(name)) mesh.visible = false;
+      for (const [name, mesh] of this.batches) {
+        if (!mesh.count && !used.has(name)) mesh.visible = false;
+        if (!mesh.visible) this.missed.add(mesh);
+      }
     }
     this.seeThrough = on;
     // Every layer of a build is drawn, so each is kept cheap: no piece shows the shadows that fall on it.
@@ -885,6 +1047,7 @@ export class Workshop {
     const { hidden, hiddenSet, overrides, cut, spread, pose, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);
+    if (gone.length || come.length || pose?.key !== synced.pose?.key) this.needed = null;
     // An edit can give a piece the id of another, and the list then has more pieces than ids. The last piece with an id
     // is the one drawn, which only the whole list can tell, for as long as that lasts and once more when it is over.
     const twins = synced.ids.size < synced.bricks.length,
@@ -929,10 +1092,11 @@ export class Workshop {
       if (pose?.ids.has(id)) wanted.at(-1).pose = pose;
     }
     // X-ray has the renderer make every mesh ready anew, for the sun's pass and for the camera's, when that pass draws it
-    // next, and it takes a change that waits by then to be on the card. So both draw once before the first change.
+    // next, and it takes a change that waits by then to be on the card. So both draw once before the first change, those too
+    // that one of the two cannot see: see drawBuild().
     if (this.turned && (wanted.length || out.size)) {
       this.turned = false;
-      this.recast();
+      this.seeAll();
       this.anotherFrame();
       this.render(false);
     }
@@ -940,8 +1104,9 @@ export class Workshop {
     const write = (name, slot, b) => {
       let mesh = this.batches.get(name);
       const room = this.table.capacity(name);
-      // A batch that was left out while it was empty may have missed the same, so it begins anew.
-      if (!mesh || mesh.instanceColor.count < room || !mesh.visible) {
+      // A batch that was left out while it was empty may have missed X-ray, so it begins anew: see xray().
+      if (!mesh && planeIn(name)) mesh = this.reuse(name, room);
+      if (!mesh || mesh.instanceColor.count < room || (!mesh.visible && this.missed.has(mesh))) {
         mesh = this.remesh(name, room);
         made.add(name);
       }
@@ -1409,6 +1574,7 @@ export class Workshop {
       mesh.frustumCulled = true;
       this.fresh.delete(mesh);
     }
+    this.upToDate();
     for (const part of this.late) this.standIn(part, false);
   }
   // Whether the graphics card is gone. The page is told of that some time after it is so, but WebGL can be asked.
@@ -1815,6 +1981,6 @@ export class Workshop {
       this.frameMs = performance.now() - start;
       this.frames++;
       this.dirty = false;
-    }
+    } else if (this.cut && !this.spread && this.prepare()) this.frames++;
   }
 }

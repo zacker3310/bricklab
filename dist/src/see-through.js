@@ -102,12 +102,27 @@ export class SeeThrough {
     );
     return shape;
   }
+  // The shape at a place of a mesh, as shapeFor() made it. A mesh that takes the place of another has most of its shapes from
+  // there, and does not work them out again.
+  shapeFrom(mesh, at) {
+    const { vertexStart, vertexCount, indexStart, indexCount } = mesh.getGeometryRangeAt(at),
+      { attributes, index } = mesh.geometry,
+      shape = new T.BufferGeometry().setIndex(
+        Array.from(index.array.subarray(indexStart, indexStart + indexCount), (i) => i - vertexStart),
+      );
+    for (const [key, { array, itemSize }] of Object.entries(attributes))
+      shape.setAttribute(
+        key,
+        new T.BufferAttribute(array.slice(vertexStart * itemSize, (vertexStart + vertexCount) * itemSize), itemSize),
+      );
+    return shape;
+  }
   // Where the shape of a batch is, which is put in now if it is not there yet. Shapes that no piece has any more, as the
   // cuts of a section plane that moved on, are thrown out when there is no room left, and only then.
-  shapeAt(name) {
+  shapeAt(name, shape = null) {
     if (this.shapes.has(name)) return this.shapes.get(name);
-    const shape = this.shapeFor(name),
-      { count } = shape.index;
+    shape ??= this.shapeFor(name);
+    const { count } = shape.index;
     // Every corner is in the index, so there is room for the corners where there is for that.
     if (this.mesh.unusedIndexCount < count) {
       const { mesh, corners, room, slots, shapes } = this,
@@ -127,6 +142,7 @@ export class SeeThrough {
   // Makes a mesh with room for so many pieces and corners, which draws what the last one did.
   build(room, corners) {
     const old = this.mesh,
+      had = this.shapes,
       mesh = new T.BatchedMesh(room, corners, corners, this.material),
       boxes = new Float64Array(6 * room);
     // What it draws, and in what order, is settled in arrange() alone.
@@ -140,7 +156,10 @@ export class SeeThrough {
     const none = this.shapeAt(SPARE);
     for (let slot = 0; slot < room; slot++) mesh.addInstance(none);
     this.slots.forEach(({ name }, slot) => {
-      mesh.setGeometryIdAt(slot, this.shapeAt(name));
+      mesh.setGeometryIdAt(
+        slot,
+        this.shapeAt(name, !this.shapes.has(name) && had.has(name) ? this.shapeFrom(old, had.get(name)) : null),
+      );
       mesh.setMatrixAt(slot, old.getMatrixAt(slot, matrix));
       mesh.setColorAt(slot, old.getColorAt(slot, color));
     });
