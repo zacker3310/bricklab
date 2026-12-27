@@ -1,33 +1,47 @@
-// Getting the renderer up: what the splash says meanwhile, which renderer to use and why, what happens when WebGPU fails
-// in mid-session, and the message that stays on the splash when 3D cannot start at all.
+// Getting the renderer up: what the splash says meanwhile, which renderer to use and why, what happens when the graphics
+// fail in mid-session, and the message that stays on the splash when 3D cannot start at all. A module that never comes is
+// told by the script in index.html, since it can be this one.
 import { LIMIT } from '../model.js';
 import { StudioUI } from '../studio-ui.js';
+import { isEmpty } from '../keep.js';
 import { model, state, canvas, hud, world } from './stage.js';
+import { autosave, flush } from './persist.js';
+import { download, safeName } from './files.js';
 
 const RENDERER = 'bricklab.renderer.v1',
-  LOST = 'bricklab.webgpu-lost';
+  LOST = 'bricklab.webgpu-lost',
+  LOST_GL = 'bricklab.webgl-lost',
+  SAVED = 'bricklab.project.v1',
+  // How long a lost context is waited for before the studio opens again without it, in milliseconds.
+  RETURN = 6000;
 // Found or decided while the entry boots, so they have no value until updateSplash() and chooseRenderer() run. They are
 // exported as the other late bindings are, though so far only this module reads them, and `fallback` below likewise.
 export let splash, splashText, askedRenderer;
+// The splash again, for when the screen has gone.
+let cover;
 export function updateSplash() {
   // The splash in index.html covers the download of the scripts; once this module runs they're here, and the renderer is next.
   splash = document.getElementById('splash');
   splashText = splash?.querySelector('p');
   if (splashText) splashText.textContent = 'Warming up the renderer…';
+  cover = splash?.cloneNode(true);
   splashGone = !splash;
 }
 // The studio UI is drawn by the 3D renderer, so a failure to start it is reported on the splash, which stays up.
 function showFatal(message) {
   splash?.classList.add('error');
   if (splashText) splashText.textContent = message;
+  splash?.querySelector('button')?.removeAttribute('hidden');
 }
 // Fades the splash once the first frame with both the build and the studio UI is on screen.
 export let splashGone;
 export function hideSplash() {
   splashGone = true;
-  splash.classList.add('done');
-  const remove = () => splash.remove();
-  splash.addEventListener('transitionend', remove, { once: true });
+  // The one that goes, since another takes its place when the screen is lost.
+  const gone = splash,
+    remove = () => gone.remove();
+  gone.classList.add('done');
+  gone.addEventListener('transitionend', remove, { once: true });
   setTimeout(remove, 800);
 }
 export let fallback = null;
@@ -45,19 +59,18 @@ export function chooseRenderer() {
 // loss in a session reopens on WebGPU and only a second one switches. Each reload's pagehide autosaves the build.
 let switching = false;
 function onRendererFailure(info) {
-  if (askedRenderer || switching) return;
+  if (switching) return;
+  if (world.renderer.backend.isWebGLBackend) {
+    switching = true;
+    onContextLost(info);
+    return;
+  }
+  if (askedRenderer) return;
   switching = true;
-  if (info.lost) {
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(LOST) === '1';
-      sessionStorage.setItem(LOST, '1');
-    } catch {}
-    if (!seen) {
-      console.warn('[Bricklab] WebGPU device lost, reopening', info);
-      location.reload();
-      return;
-    }
+  if (info.lost && !lostBefore(LOST)) {
+    console.warn('[Bricklab] WebGPU device lost, reopening', info);
+    reopen();
+    return;
   }
   console.warn('[Bricklab] WebGPU failed on this device, reopening with WebGL 2', info);
   const reason = String(info.message || info.reason || '')
@@ -81,6 +94,84 @@ function onRendererFailure(info) {
     location.replace(url);
   }
 }
+// Whether this kind of loss was in this tab before, which it was from now on. Where session storage is refused the entry of
+// the browser's history remembers it.
+function lostBefore(key) {
+  try {
+    const seen = sessionStorage.getItem(key) === '1';
+    sessionStorage.setItem(key, '1');
+    return seen;
+  } catch {
+    const seen = !!history.state?.[key];
+    history.replaceState({ ...history.state, [key]: true }, '');
+    return seen;
+  }
+}
+function reopen() {
+  history.replaceState({ ...history.state, reopened: true }, '');
+  location.reload();
+}
+// The WebGL 2 context is gone, and with it all that the graphics card held. Three.js does not make that anew, so the
+// studio opens again, as it does for WebGPU: by itself once in a tab, and after that when somebody asks for it. A build
+// that nothing could save is never left that way.
+async function onContextLost(info) {
+  const back = Promise.race([
+    new Promise((resolve) =>
+      document.querySelector('#world').addEventListener('webglcontextrestored', resolve, { once: true }),
+    ),
+    new Promise((resolve) => setTimeout(resolve, RETURN)),
+  ]);
+  console.warn('[Bricklab] The WebGL context was lost', info.message);
+  autosave();
+  coverUp('The graphics stopped. Saving your build…');
+  const kept = isEmpty(model.serialize()) || isSaved() || (await flush());
+  if (!kept)
+    return coverUp('The graphics stopped, and your build could not be saved here. Download it before you try again.', [
+      ['Download Project', downloadBuild],
+    ]);
+  if (lostBefore(LOST_GL)) return coverUp('The graphics stopped again. Your build is saved.', []);
+  coverUp('The graphics stopped. Your build is saved, and the studio is opening again.');
+  await back;
+  // A tab that nobody sees may get no context.
+  if (document.hidden)
+    await new Promise((resolve) => document.addEventListener('visibilitychange', resolve, { once: true }));
+  reopen();
+}
+function isSaved() {
+  try {
+    return localStorage.getItem(SAVED) === JSON.stringify(model.serialize());
+  } catch {
+    return false;
+  }
+}
+const downloadBuild = () =>
+  download(
+    new Blob([JSON.stringify(model.serialize(), null, 2)], { type: 'application/json' }),
+    safeName() + '.bricklab',
+  );
+// Puts the splash back over a screen that has gone, with these words. `ways` are the buttons beside Try Again, and without
+// any list there is nothing to press yet.
+function coverUp(message, ways = null) {
+  if (splash.isConnected && splash !== cover) splash.remove();
+  splash = cover;
+  splash.classList.add('error');
+  splash.querySelector('p').textContent = message;
+  if (!splash.isConnected) document.body.prepend(splash);
+  if (!ways) return;
+  const again = splash.querySelector('button');
+  again.hidden = false;
+  again.addEventListener('click', () => location.reload());
+  again.before(
+    ...ways.map(([textContent, act]) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent });
+      button.addEventListener('click', act);
+      return button;
+    }),
+  );
+  // The keys belong to these buttons now, and not to the build behind them.
+  splash.addEventListener('keydown', (e) => e.stopPropagation());
+  splash.querySelector('button').focus();
+}
 export async function startRenderer() {
   try {
     await world.init(document.querySelector('#world'), canvas, model, {
@@ -94,6 +185,12 @@ export async function startRenderer() {
     world.ui.resize(innerWidth, innerHeight);
     hud.dirty = true;
     console.info('[Bricklab] Ready', { backend: world.backend, pieces: model.bricks.length, capacity: LIMIT });
+    if (history.state?.reopened) {
+      const { reopened: _, ...rest } = history.state;
+      history.replaceState(rest, '');
+      state.toast = 'The graphics stopped for a moment, so the studio opened again. Your build is as it was.';
+      state.toastUntil = performance.now() + 6000;
+    }
     if (fallback?.notice && !askedRenderer) {
       state.toast = 'WebGPU had trouble on this device, so the studio is using WebGL.';
       state.toastUntil = performance.now() + 6000;

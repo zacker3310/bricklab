@@ -117,7 +117,7 @@ function nearer(a, b) {
   return a.part === b.part ? a.slot < b.slot : rankOf(a.part) < rankOf(b.part);
 }
 export class Workshop {
-  // `webgl` picks the WebGL 2 backend over WebGPU. On WebGPU, `onFailure` hears of a lost device ({lost:true}) or an
+  // `webgl` picks the WebGL 2 backend over WebGPU. `onFailure` hears of a lost device or context ({lost:true}) and, on WebGPU, of an
   // uncaptured error, after Three has logged it. A pipeline the GPU rejects fails the frame that first uses it, so that
   // reaches it as an uncaptured error.
   async init(canvas, input, model, { webgl = false, onFailure = null } = {}) {
@@ -128,7 +128,7 @@ export class Workshop {
     this.renderer = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl });
     await this.renderer.init();
     this.backend = this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
-    if (this.backend === 'WebGPU' && onFailure) {
+    if (onFailure) {
       const r = this.renderer,
         lost = r.onDeviceLost.bind(r),
         failed = r.onError.bind(r);
@@ -138,7 +138,7 @@ export class Workshop {
       };
       r.onError = (info) => {
         failed(info);
-        onFailure(info);
+        if (this.backend === 'WebGPU') onFailure(info);
       };
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
