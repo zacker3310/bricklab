@@ -1,0 +1,106 @@
+{
+  "format": "bricklab",
+  "version": 9,
+  "name": "Garden gate",
+  "bricks": [
+    {
+      "id": "wall-01",
+      "part": "b12",
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "post-01",
+      "part": "hp11",
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#29333d"
+    },
+    {
+      "id": "arm-01",
+      "part": "ha14",
+      "x": 1,
+      "y": 3,
+      "z": 0,
+      "r": 0,
+      "color": "#2c6b4a",
+      "assembly": "leaf-01"
+    },
+    {
+      "id": "rail-01",
+      "part": "p14",
+      "x": 1,
+      "y": 6,
+      "z": 0,
+      "r": 0,
+      "color": "#eee7d3",
+      "assembly": "leaf-01"
+    },
+    {
+      "id": "pane-01",
+      "part": "b13",
+      "x": 1,
+      "y": 7,
+      "z": 0,
+      "r": 0,
+      "color": "#397bd6",
+      "assembly": "leaf-01",
+      "finish": "transparent"
+    },
+    {
+      "id": "wall-02",
+      "part": "b12",
+      "x": -1,
+      "y": 0,
+      "z": 8,
+      "r": 0,
+      "color": "#8c9ba6"
+    },
+    {
+      "id": "post-02",
+      "part": "hp11",
+      "x": 0,
+      "y": 3,
+      "z": 8,
+      "r": 0,
+      "color": "#29333d"
+    },
+    {
+      "id": "arm-02",
+      "part": "ha14",
+      "x": 1,
+      "y": 3,
+      "z": 8,
+      "r": 0,
+      "color": "#2c6b4a"
+    },
+    {
+      "id": "step-01",
+      "part": "p24",
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "r": 0,
+      "color": "#65a45b"
+    }
+  ],
+  "assemblies": [
+    {
+      "id": "leaf-01",
+      "name": "Leaf"
+    }
+  ],
+  "joints": [
+    {
+      "a": "post-01",
+      "b": "arm-01",
+      "angle": 725
+    }
+  ],
+  "plate": 32
+}

@@ -1920,9 +1920,9 @@ export class Model {
     };
   }
 }
-// The version a file needs: 8 for a colour or 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for
-// a piece half a stud off, 4 for another plate than the default one, 3 for a part that came with that, 2 for groups,
-// parameters and patterns, and otherwise 1.
+// The version a file needs: 9 for a hinge part, 8 for a colour or 7 for a part that came with it, 6 for a circular or a
+// mirror pattern, 5 for a piece half a stud off, 4 for another plate than the default one, 3 for a part that came with
+// that, 2 for groups, parameters and patterns, and otherwise 1.
 export const PLATE_VERSION = 4,
   HALF_VERSION = 5,
   KIND_VERSION = 6;
@@ -2059,7 +2059,7 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // What a file or an edit is told that asks for a plate there is not.
 const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
 // Whether a file of version 3 or later may say this of a piece. A finish nobody knows would not be honoured, and neither
@@ -2099,7 +2099,7 @@ function received(raw, version) {
 export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (
     data?.format !== 'bricklab' ||
-    !(FILE_VERSIONS.includes(data.version) || data.version === HINGE_VERSION) ||
+    !FILE_VERSIONS.includes(data.version) ||
     !Array.isArray(data.bricks) ||
     data.bricks.length > LIMIT
   )

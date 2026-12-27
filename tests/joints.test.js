@@ -47,10 +47,11 @@ function refused(m, edit, why) {
   assert.deepEqual([file(m), m.past.length, m.future.length, m.revision, m.undoLabel], before);
 }
 
-test('the two parts are known to the model, and no list, tab or older file version speaks of them yet', () => {
+test('the two parts are known to the model, and no list or tab speaks of them, and the file version that came with them is 9', () => {
   assert.deepEqual([part('hp11').full, part('ha14').full], ['Hinge 1 × 1, post', 'Hinge 1 × 4, arm']);
   assert.ok(!PARTS.some((p) => p.id === 'hp11' || p.id === 'ha14'));
-  assert.ok(!FILE_VERSIONS.includes(HINGE_VERSION) && HINGE_VERSION > 1000);
+  assert.equal(HINGE_VERSION, 9);
+  assert.equal(FILE_VERSIONS.at(-1), HINGE_VERSION);
   assert.equal(open().serialize().version, HINGE_VERSION);
   assert.equal(new Model().serialize().version, 1);
 });
@@ -665,7 +666,7 @@ test('a record that cannot be is refused, and the build on the plate stays', () 
 });
 test('below its version a field called joints is somebody else’s: carried, and no hinge turns beside it', () => {
   const foreign = [{ mine: true }];
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const m = new Model(),
       data = { format: 'bricklab', version, name: 'Old', bricks: [at('b', 'b11', 9, 0, 9)], joints: foreign };
     m.replace(structuredClone(data));

@@ -505,7 +505,7 @@ test('a document that is refused does not come between two nudges that are one s
       clock += 500;
       assert.equal(nudge(x)(m), null);
       assert.equal(m.past.length, steps);
-      assert.throws(() => m.replace({ ...SMALL, version: 9 }, { build: {} }));
+      assert.throws(() => m.replace({ ...SMALL, version: 10 }, { build: {} }));
       assert.equal(m.replace(m.serialize()), false);
     }
     // One that opens does.
@@ -719,7 +719,7 @@ test("what serialize() writes is the caller's own, for a build that was left as 
   const m = new Model(),
     ear = listen(m),
     write = (doc) => {
-      Object.assign(doc, { name: 'Mine', version: 9, tag: 'mine', later: 1 });
+      Object.assign(doc, { name: 'Mine', version: 10, tag: 'mine', later: 1 });
       doc.bricks[0].x = 9;
       doc.assemblies[0].name = 'Mine';
       doc.parameters[0].expr = '9';
@@ -1471,9 +1471,9 @@ test('only a build that was left is frozen: a step inside a build costs no time 
 });
 
 test('a file opens exactly when its version is one of FILE_VERSIONS', () => {
-  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(lib.FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const { version, ...none } = SMALL,
-    values = [...Array(10).keys(), -1, 1.5, '1', '2', null, NaN, Infinity, true, [1], undefined];
+    values = [...Array(11).keys(), -1, 1.5, '1', '2', null, NaN, Infinity, true, [1], undefined];
   assert.equal(version, 1);
   for (const data of [none, ...values.map((value) => ({ ...SMALL, version: value }))]) {
     const m = new Model(),

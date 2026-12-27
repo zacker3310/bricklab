@@ -1,7 +1,7 @@
-// tests/oracle-2/ holds the domain modules as they are without a hinge, byte for byte, of commit 4a5d1c2 (0.12.52, on its way
+// tests/oracle-2/ holds the domain modules as they are without a hinge, byte for byte, of commit c3c6700 (0.12.53, on its way
 // to main when it was cut). tests/joints-identity.test.js holds the live modules to them, so a copy must never be repaired to
 // make a difference go away. Before each gate it is cut again from the newest code:
-//   for f in tests/oracle-2/*.js; do git show 4a5d1c2:dist/src/$(basename $f) > $f; done     and then the pins below.
+//   for f in tests/oracle-2/*.js; do git show c3c6700:dist/src/$(basename $f) > $f; done     and then the pins below.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

@@ -196,7 +196,7 @@ function gate(r) {
     leaf = r.chance(0.7) ? { assembly: 'leaf' } : {},
     half = r.pick([{}, {}, {}, { dx: 10 }, { dx: 10, dz: 10 }]);
   return {
-    ...{ format: 'bricklab', version: 9050, name: 'Gate', plate: r.pick([32, 32, 64, 0]) },
+    ...{ format: 'bricklab', version: 9, name: 'Gate', plate: r.pick([32, 32, 64, 0]) },
     bricks: [
       ...(y ? [piece('base', y === 3 ? 'b11' : 'b11', 0, 0, 0, half)] : []),
       ...(y === 6 ? [piece('base2', 'b11', 0, 3, 0, half)] : []),

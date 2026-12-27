@@ -2,11 +2,10 @@
 // other parts this is arithmetic on whole numbers, and this file reads nothing but the arithmetic.
 import { PLATE, QUARTER, STUD, TURN } from './pose.js';
 
-// The number of a file with one of these parts in it. It is no release's: the merge gives it the next one there is, and
-// until then no file of this branch is kept.
-export const HINGE_VERSION = 9050;
-// Rows as parts.js has them. They stay out of that table, and so out of the catalog and every list of it, for as long as
-// nothing can draw them. `joints` says where a part turns:
+// The version of a file with one of these parts in it.
+export const HINGE_VERSION = 9;
+// Rows as parts.js has them. They are a prototype and stay out of that table, so its tabs and lists are as they were. The
+// catalog has a page for them that search and the palette open. `joints` says where a part turns:
 //   kind, gender  only one of each gender of one kind go together
 //   at            a point on the upright line, from the part's x-, bottom, z- corner, in twentieths of a stud
 //   lo, hi        how far the one of gender m turns, in tenths of a degree, when both parts are at the same quarter turn
