@@ -12,9 +12,12 @@ Node tests: `tests/palette.test.js` (PA), `tests/clip.test.js` (CL), `tests/tidy
    works leaves no message: S "a start that takes ... seconds ...".
 3. A lost WebGL 2 context keeps the build and opens the studio again, once: L "a lost WebGL 2 context keeps the build ...", "a second
    loss does not open it again by itself ...", "with session storage refused ...", "a build that nothing could save stays ...".
+   Behind its words no key edits the build and no dialog lies over them: L "behind the words no key ...". A build that is saved nowhere is
+   dropped only at a second press: L "Try Again does not throw away ...".
 4. No command is silent: A runs every command of the palette on an empty plate and on a lone selected piece.
 5. Copy, Cut and Paste, in one step, on the nearest free place, into another build too: CL, C "Copy and Paste ...", "Cut takes ...".
-   The keys act with every tool: C "with Build in hand ...". Ctrl+Y: C "Ctrl+Y is Redo". Fields keep them: C "in a field ...".
+   The keys act with every tool, and a
+   Delete held down only shows what would go: C "with Build in hand ...". Ctrl+Y: C "Ctrl+Y is Redo". Fields keep them: C "in a field ...".
 6. One polite live region, with messages and the focus: SP "there is one live region ...", "the control that gets the focus ...",
    "nothing is said twice in a row ...", "a drag and typing say nothing ...".
 7. A message goes when a dialog, a file or a build comes: SP "opening a dialog ...". Full storage is said only where the library has not
