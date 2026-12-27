@@ -154,7 +154,10 @@ test.describe('a start that fails', () => {
 });
 
 test('a start that hangs says so after ten seconds and can be tried again', async ({ studio, page }) => {
-  await page.route('**/src/wheel.js', () => {});
+  // The first request is held for good; only the page that opens again gets its file.
+  let held = true;
+  const seen = visits(page);
+  await page.route('**/src/wheel.js', (r) => (held ? undefined : r.continue()));
   // The page's own clock says when the button came, however slow the machine that asks.
   await page.addInitScript(() => {
     const look = () => {
@@ -173,11 +176,12 @@ test('a start that hangs says so after ten seconds and can be tried again', asyn
   await expect(words(page)).toHaveText('The studio is taking longer than it should to load.');
   const box = await again(page).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.keyboard.press('Tab');
   await expect(again(page)).toBeFocused();
+  held = false;
   await page.keyboard.press('Enter');
   await studio.ready();
+  expect(seen.n).toBe(2);
 });
 
 for (const [long, told] of [
