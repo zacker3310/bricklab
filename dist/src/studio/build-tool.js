@@ -25,7 +25,7 @@ let lastSolve = null,
   // Whether the pointer was beside the ground and on no piece when the last spot was looked for.
   offGround = false;
 // How far from the pointer a ghost at the edge of the plate may be, in studs.
-const BESIDE = 1;
+const BESIDE = 1.5;
 // The second click of a double one puts nothing down where the first just has. How soon that is, in milliseconds, and how
 // near, in pixels. `put` is the click that put a piece down last, with the tool and the build as it left them: after Undo or
 // with another tool a click is a new one.

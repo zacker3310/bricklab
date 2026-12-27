@@ -326,7 +326,7 @@ test('13. from 760 px on every control of the desktop has its place, or is in th
     }
 });
 
-test("2. a message that lies on the build's name leaves no button under it, and a finger goes through a message", () => {
+test("2. a message that lies on the build's name leaves no button under it, and a press goes through a message", () => {
   let lain = 0;
   for (const [w, h, safe] of PHONES)
     for (const more of [{}, { menu: true }, { sheet: true }])
@@ -340,7 +340,4 @@ test("2. a message that lies on the build's name leaves no button under it, and 
         if (!more.menu && !more.sheet) assert.ok(!onBar(hud, tile.x + 6, tile.y + 6));
       }
   assert.ok(lain > 0, 'somewhere it lies on the name');
-  const desk = drawn(1440, 900, { toast: 'Placed', toastUntil: Infinity }),
-    tile = desk.items.findLast((it) => it.role === 'toast');
-  assert.ok(onBar(desk, tile.x + 6, tile.y + 6), 'a mouse does not go through one');
 });

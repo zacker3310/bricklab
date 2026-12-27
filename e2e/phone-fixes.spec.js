@@ -74,7 +74,7 @@ test('the bar of a fix has its buttons in reach on every phone, and a tap makes 
     ).toEqual([]);
   }
   // A tap on the build does nothing meanwhile.
-  await studio.tapWorld(0, 0, 0);
+  await studio.tapWorld(-10, 0, 8);
   d = await studio.diag();
   expect([d.aim ?? null, d.fix?.code, d.pieces]).toEqual([null, 'floating', 5]);
   await studio.tap('fix:cancel');

@@ -249,7 +249,8 @@ export function action(id, { keep = false, add = false } = {}) {
       );
     else if (hidden) world.sync();
     carry(null);
-    setAim(null);
+    // So that Place cannot put down what nobody aims any more.
+    if (id === 'undo') setAim(null);
   } else if (id === 'home') {
     world.home();
     updatePreview();

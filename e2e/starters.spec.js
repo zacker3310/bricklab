@@ -2,6 +2,7 @@
 // step that Undo takes back, and a marquee build that cannot be fetched leaves the build alone.
 import { readFileSync } from 'node:fs';
 import { COLOR, shape } from './support/studio.js';
+import { call, listenForTools } from './support/tools.js';
 import {
   test,
   expect,
@@ -249,6 +250,7 @@ test('closing My builds while the Concorde is still on its way leaves the build 
 test('a build changed while the Concorde is still on its way is not replaced when the file arrives', async ({
   studio,
 }) => {
+  await listenForTools(studio.page);
   const arrive = await holdConcorde(studio);
   await studio.open();
   await buildWithHistory(studio);
@@ -256,9 +258,12 @@ test('a build changed while the Concorde is still on its way is not replaced whe
   await openMyBuilds(studio);
   await studio.click('marquee:concorde');
   await says(studio, 'Opening Concorde...');
-  // My builds stays open, and Undo from the keyboard reaches the build behind it: the first brick goes too.
+  // My builds stays open. No key reaches the build behind it, but an assistant may: the first brick goes too.
   await studio.press('ControlOrMeta+z');
-  await studio.until((d) => d.pieces === 0 && d.history.redo === 2, 'undo to take the first brick back');
+  const [first] = await studio.bricks();
+  expect(shape(first)).toEqual(brickAt(0, 0));
+  await call(studio, 'edit_brick_build', { remove: [first.id] });
+  await studio.until((d) => d.pieces === 0 && d.history.undo === 2, 'the first brick to be taken away');
   await studio.autosaved();
   const before = await kept(studio);
   expect(before.project.bricks).toEqual([]);
@@ -268,9 +273,9 @@ test('a build changed while the Concorde is still on its way is not replaced whe
   expect(await kept(studio)).toEqual(before);
   expect(await written(studio)).not.toContain(CONCORDE_OPENED);
 
-  // Nothing of the change was lost either: Redo still brings both bricks back.
-  await studio.press('ControlOrMeta+Shift+Z');
-  await studio.press('ControlOrMeta+Shift+Z');
-  const redone = await studio.until((d) => d.history.redo === 0, 'redo to bring both bricks back');
-  expect(redone.project.bricks.map(shape)).toEqual([brickAt(0, 0), brickAt(0, 4)]);
+  // Nothing of the change was lost either: with My Builds closed, Undo brings the brick back.
+  await studio.click('close');
+  await studio.press('ControlOrMeta+z');
+  const undone = await studio.until((d) => d.history.undo === 1, 'undo to bring the brick back');
+  expect(undone.project.bricks).toEqual([first]);
 });

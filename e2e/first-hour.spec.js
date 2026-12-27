@@ -430,8 +430,12 @@ test('12. dark words on yellow have ink of 7 to 1 all the way through', async ({
     bright = ([r, g, b]) => 0.2126 * light(r / 255) + 0.7152 * light(g / 255) + 0.0722 * light(b / 255),
     ground = bright(rows[0][0]),
     // How much brighter than the darkest of a line of pixels the tile is, for the lines that the word is on.
-    lines = rows.map((row) => (ground + 0.05) / (Math.min(...row.map(bright)) + 0.05)).filter((ratio) => ratio > 1.5);
-  expect(lines.length).toBeGreaterThanOrEqual(8);
+    lines = rows
+      .map((row) => (ground + 0.05) / (Math.min(...row.map(bright)) + 0.05))
+      .filter((ratio) => ratio > 1.5)
+      // The first and the last are the soft edges of the letters.
+      .slice(1, -1);
+  expect(lines.length).toBeGreaterThanOrEqual(6);
   expect(Math.min(...lines)).toBeGreaterThanOrEqual(7);
 });
 
