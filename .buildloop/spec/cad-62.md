@@ -6,6 +6,8 @@ Reproduce each before mending it. If one is not so, say it with what you saw, an
    presses, whole, also between their buttons. A click off the plate does nothing. Aiming close to the edge goes on working: keep
    today's reach where the ghost is drawn under the pointer or right beside it, and where no ghost is drawn nothing is placed.
    The wheel, orbiting from the empty table, and touch stay as they are. A drag that starts on a bar turns no camera.
+   The hint over the toolbar is no bar: it lets presses through to the build, as messages do, so that wherever a ghost shows a click
+   places a piece.
 2. **The build's name is a button** that opens Rename, on the desktop and on phones, with keyboard and a label.
 3. **Help can be read** at 320x568, 390x844, 568x320, 844x390, 568x264 and the desktop: nothing overlaps or shrinks under 12 px, one
    column with pages where two do not fit, and on a coarse pointer the text is about touch, not right-drag, Tab and Cmd+Z. Put back
