@@ -283,3 +283,9 @@ reads at most 16 (`no more pieces are looked at than are near, counted from outs
 Run again at `42326aa`: `npm test` 2,257 of 2,258, only the list of files of the service worker; `npm run check` 0; the gate harness
 short and in full, 5 of 5, no difference, with the same counts of steps as above; 65 planted mistakes, all caught; the dense builds
 within ruling 10, load 4.41. The reviewer's `family.mjs`, `fam2.mjs` and `fam3.mjs` throw nothing and leave no file that does not open.
+
+## Timed with no browser beside it (27 December, 02:22 to 02:27)
+
+`dense.mjs` five times over at a load of 4.1 to 4.6, gravity on, with no other work of this session running: the slowest single
+edit of all five runs took 26 ms at 2,000 pieces and 47 ms at 4,000. Ruling 10 allows 100. The three runs over it (106, 115, 117)
+had browsers beside them.
