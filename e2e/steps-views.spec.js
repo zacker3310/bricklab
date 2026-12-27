@@ -47,10 +47,20 @@ test('a view is kept for a step, gone to when the step comes, and left again for
   expect(near(await camera(studio), here)).toBe(true);
   await studio.press('ArrowRight');
   expect(near(await camera(studio), mine)).toBe(true);
-  // Turning away from it on its step, coming back to it, and leaving from it.
+});
+
+test('turning away from a kept view lasts until its step comes again, and leaving Steps from it gives the builder’s camera back', async ({
+  studio,
+}) => {
+  await play(studio, stair([{ ...PLAIN[0], camera: AT }, ...PLAIN.slice(1)]), { edit: true });
+  const here = kept(AT);
+  await studio.press('ArrowRight');
+  await orbit(studio, -300);
+  const mine = await camera(studio);
+  expect(near(mine, here)).toBe(false);
   await studio.press('ArrowLeft');
   await orbit(studio, 90);
-  d = await studio.settled();
+  const d = await studio.settled();
   expect([near(d.camera, here), d.stepsView.kept]).toEqual([false, false]);
   await studio.press('ArrowRight');
   await studio.press('ArrowLeft');
