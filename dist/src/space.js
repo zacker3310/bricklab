@@ -1,7 +1,7 @@
 // What the scene takes from the width of the ground a build stands on, as plain numbers. It knows no renderer and no page,
 // so it runs in Node.
 import { DEFAULT_PLATE, UNIT } from './model.js';
-import { namedView } from './view.js';
+import { namedView, roundAll } from './view.js';
 
 // Half the height of the camera's picture at one stud's distance. The camera sees 38 degrees from top to bottom.
 export const FOV = 38;
@@ -130,6 +130,53 @@ export function clearView({ position, target }, box, { flat = false, shape, leas
         }
       }
   const to = middle.map((v, i) => v - ways.reduce((sum, [way, half, at]) => sum + way[i] * half * at * away, 0));
+  return { position: to.map((v, i) => v - look[i] * away), target: to };
+}
+// The same way of looking for a picture with nothing over it, `shape` times as wide as high, as near as has every one of
+// the boxes in it. The box round them all can be mostly empty, and then this comes closer than clearView() would.
+export function closeView({ position, target }, boxes, { shape, least = 0 }) {
+  const look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    round = roundAll(boxes),
+    middle = [(round.x + round.x2) / 2, ((round.y + round.y2) / 2) * UNIT, (round.z + round.z2) / 2],
+    corners = [];
+  for (const b of boxes)
+    for (const x of [b.x, b.x2])
+      for (const y of [b.y, b.y2]) for (const z of [b.z, b.z2]) corners.push(sub([x, y * UNIT, z], middle));
+  const deep = corners.map((at) => dot(at, look)),
+    // Along each way of the picture: how far out every corner is, and how far it may be at one stud's distance.
+    ways = [
+      [across, CLEAR * HALF * shape],
+      [cross(across, look), CLEAR * HALF],
+    ].map(([way, reach]) => ({ way, reach, out: corners.map((at) => dot(at, way)) }));
+  let away = least;
+  for (const { reach, out } of ways) {
+    let most = -Infinity,
+      fewest = Infinity;
+    out.forEach((v, i) => {
+      most = Math.max(most, v - reach * deep[i]);
+      fewest = Math.min(fewest, v + reach * deep[i]);
+    });
+    away = Math.max(away, (most - fewest) / (2 * reach));
+  }
+  // From there, as much is left free on one side as on the other. Which corners are the outermost depends on where the
+  // middle is, so it is looked for again from each middle found.
+  const to = [...middle];
+  for (const { way, out } of ways) {
+    let at = 0;
+    for (let turn = 0; turn < 5; turn++) {
+      let high = 0,
+        low = 0;
+      const seen = (i) => (out[i] - at) / (deep[i] + away);
+      for (let i = 1; i < out.length; i++) {
+        if (seen(i) > seen(high)) high = i;
+        if (seen(i) < seen(low)) low = i;
+      }
+      const [a, b] = [deep[high] + away, deep[low] + away];
+      at = (out[high] * b + out[low] * a) / (a + b);
+    }
+    way.forEach((v, i) => (to[i] += v * at));
+  }
   return { position: to.map((v, i) => v - look[i] * away), target: to };
 }
 // A view that was kept for a step, as a picture `shape` times as wide as high shows it. One that is narrower than a

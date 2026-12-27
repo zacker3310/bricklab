@@ -1,7 +1,7 @@
 // The frames round the pieces that a step adds: on every colour of piece, on both renderers, through what is in front of
 // them, on paper, and gone when Steps is left.
-import { COLOR, expect } from './support/studio.js';
-import { test, picture, printedPages } from './support/panels.js';
+import { COLOR, expect, project } from './support/studio.js';
+import { PAPER, test, onPaper, picture, pressPrint, printedPages } from './support/panels.js';
 import { ON, run, stair } from './support/steps.js';
 import { build, piece } from './support/phone.js';
 
@@ -159,9 +159,11 @@ test('the frames are on paper and in no photo', async ({ studio }) => {
   await studio.click('steps:open');
   // The step that is showing has no yellow piece, so all the yellow there is would be the frames'.
   expect(await photo()).toBeLessThan(5);
-  const edge = await studio.screen(1, 3.5, 1.05),
-    near = [-3, -2, -1, 0, 1, 2, 3].map((dy) => ({ x: edge.x, y: edge.y + dy }));
   await studio.click('steps:print');
+  await pressPrint(studio.page);
+  const { view } = (await studio.diag()).booklet,
+    edge = project(view, PAPER, onPaper(1, 3.5, 1.05)),
+    near = Array.from({ length: 31 }, (_, i) => ({ x: edge.x, y: edge.y + i - 15 }));
   const [, first, second] = await printedPages(studio.page, near);
   // Averages of nine pixels, so the thin bar is a shade lighter there than on screen.
   const warm = ([r, g, b]) => r > 150 && g > 105 && g > b + 30 && r - g < 90;

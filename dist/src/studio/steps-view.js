@@ -1,11 +1,9 @@
-// Instruction playback: stepping through the build order, and printing it.
-import { part, fullName } from '../model.js';
-import { colourName, partsList } from '../bom.js';
+// Instruction playback: stepping through the build order. Printing it is in print.js.
 import { placeOf, resolveSteps, shownAt, unheld } from '../step-plan.js';
 import { armed } from '../wheel.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { carry, frameStep, framed, showSelection, stepSelection } from './selection.js';
+import { carry, framed, showSelection, stepSelection } from './selection.js';
 import { applyHidden, isCutAway } from './visibility.js';
 import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
@@ -303,60 +301,4 @@ export function closeSteps() {
   applyHidden();
   showSelection();
 }
-// Each step rendered to an image on a printable page, printed from a hidden frame so the studio stays as it is.
-export function printSteps() {
-  const st = state.steps,
-    canvas = document.querySelector('#world'),
-    at = st.i,
-    mine = world.view(),
-    // Where the builder looks from when no step says otherwise.
-    free = { ...(st.free ?? mine), projection: 'perspective' },
-    pages = [];
-  let looking = st.held;
-  world.gizmo(null);
-  world.xray(false);
-  // Nothing that was only set for looking is on paper.
-  world.section(null);
-  // From where the builder looks, but on paper a build is always drawn as the eye sees it.
-  if (looking) world.look(free);
-  world.flat = false;
-  looking = null;
-  st.list.forEach((step, n) => {
-    st.i = n;
-    applyHidden();
-    frameStep({ ...st, pick: [] }, null);
-    const want = wanted(step, st.list, free);
-    if (looking !== (want?.key ?? null)) world.look(want ? want.view() : free);
-    looking = want?.key ?? null;
-    // The sun's map is drawn once in a frame, and each step has its own shadows.
-    world.anotherFrame();
-    world.render(false);
-    const parts = step.parts
-        .map((p) => `<li>${p.qty} × ${esc(fullName(part(p.part)))}, ${esc(colourName(p.color, p.finish))}</li>`)
-        .join(''),
-      about = step.attach ? `Add ${step.name}` : step.sub ? `Build ${step.name} on its own` : '';
-    pages.push(
-      `<section><h2>Step ${n + 1} of ${st.list.length}</h2>${about && `<p>${esc(about)}</p>`}${step.note ? `<aside class="note" dir="auto">${esc(step.note)}</aside>` : ''}${parts && `<ul>${parts}</ul>`}<img alt="Step ${n + 1}" src="${canvas.toDataURL('image/jpeg', 0.82)}"></section>`,
-    );
-  });
-  st.i = at;
-  if (st.held || st.list.some((s) => s.sub || s.camera)) world.look(mine);
-  world.flat = mine.projection === 'orthographic';
-  world.section(state.view.section);
-  applyHidden();
-  world.xray(state.view.xray);
-  showSelection();
-  const l = partsList(model.bricks),
-    frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  frame.title = 'Printable instructions';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(model.name)}: instructions</title><style>body{font:14px system-ui,sans-serif;color:#17202a;margin:24px}section{break-after:page}img{width:100%;border-radius:8px}h1{margin:0 0 6px}h2{margin:0 0 6px}h2+p{margin:0 0 6px}.note{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#f4c747;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}ul{margin:0 0 12px;padding-left:18px}</style><section><h1>${esc(model.name)}</h1><p>${plural(l.total, 'piece')} in ${plural(st.list.length, 'step')}</p><ul>${l.rows.map((r) => `<li>${r.qty} × ${esc(r.name)}, ${esc(r.colour)}</li>`).join('')}</ul></section>${pages.join('')}`;
-  frame.onload = () => {
-    frame.contentWindow.print();
-    setTimeout(() => frame.remove(), 60000);
-  };
-  document.body.append(frame);
-  toast('Opening the print dialog');
-}
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

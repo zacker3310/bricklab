@@ -173,7 +173,8 @@ export function frames(list, i, bricks, { pick = [], unseen = new Set(), section
     { kind: 'pick', boxes: boxed((id) => picked.has(id)) },
   ].filter(({ boxes }) => boxes.length);
 }
-const roundAll = (boxes) =>
+// The box round some boxes.
+export const roundAll = (boxes) =>
   boxes.reduce((all, b) => ({
     x: Math.min(all.x, b.x),
     x2: Math.max(all.x2, b.x2),

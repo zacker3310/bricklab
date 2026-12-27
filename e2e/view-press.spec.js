@@ -2,7 +2,7 @@
 import { test, expect, COLOR } from './support/studio.js';
 import { piece, build } from './support/phone.js';
 import { clickPiece } from './support/wheel.js';
-import { palette, highlighted } from './support/panels.js';
+import { palette, highlighted, pressPrint } from './support/panels.js';
 
 const PAIR = build('Pair', [piece('a', 'b22', -4, 0, 0, COLOR.coral), piece('b', 'b22', 4, 0, 0, COLOR.azure)]);
 const ids = (d) => d.zones.map((zone) => zone.id);
@@ -193,14 +193,16 @@ test('printed steps are solid with X-ray on, and X-ray is on again after them', 
   await studio.click('steps:open');
   await page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js'),
-      { render } = world;
+      { readSoon } = world;
     window.e2eOpacity = [];
-    world.render = function (withUI = true) {
-      if (!withUI) window.e2eOpacity.push(world.material.opacity);
-      return render.call(world, withUI);
+    // How solid the pieces are when the picture of a page is taken.
+    world.readSoon = function (...args) {
+      window.e2eOpacity.push(world.material.opacity);
+      return readSoon.apply(world, args);
     };
   });
   await studio.click('steps:print');
+  await pressPrint(page);
   const drawn = await page.evaluate(() => window.e2eOpacity);
   expect(drawn.length).toBeGreaterThan(0);
   expect([...new Set(drawn)]).toEqual([1]);

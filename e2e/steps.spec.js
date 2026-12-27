@@ -13,6 +13,7 @@ import {
   picture,
   shows,
   colourShown,
+  onPaper,
   printedPages,
   printedTitle,
 } from './support/panels.js';
@@ -441,9 +442,13 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   await openSteps(studio);
   await studio.press('ArrowRight');
   await studio.click('steps:print');
-  expect(await textSeen(studio)).toContain('Opening the print dialog');
 
-  const pages = await printedPages(page, points);
+  const pages = await printedPages(
+    page,
+    // On paper the frame round the cap is over the middle of it, so that is looked at beside its middle.
+    COURSES.map(({ at }, i) => onPaper(...(i === 2 ? [-1.5, 7, -0.4] : at))),
+  );
+  expect(await textSeen(studio)).toContain('Opening the print dialog');
   await expect.poll(() => printsAsked(page)).toBe(1);
   expect(await printedTitle(page)).toBe('Stair: instructions');
   expect(pages.map(({ heading, summary, parts }) => ({ heading, summary, parts }))).toEqual([
@@ -457,17 +462,18 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
     { heading: 'Step 3 of 3', summary: null, parts: ['1 × Plate 2 × 2, Leaf'] },
   ]);
 
-  // The cover has no picture; each step has one, a JPEG the shape of the window.
-  const { width, height } = studio.viewport();
-  expect(pages[0].pictures).toEqual([]);
+  // The cover has a picture of the whole build and each step has its own, a JPEG as large in every window.
+  expect(pages[0].pictures).toHaveLength(1);
+  expect(pages[0].pictures[0].alt).toBe('Stair');
   for (const [i, step] of pages.slice(1).entries()) {
     expect(step.pictures).toHaveLength(1);
     expect(step.pictures[0].alt).toBe(`Step ${i + 1}`);
     expect(step.pictures[0].type).toBe('image/jpeg');
-    expect(step.pictures[0].width / step.pictures[0].height).toBeCloseTo(width / height, 2);
+    expect([step.pictures[0].width, step.pictures[0].height]).toEqual([1600, 1200]);
   }
   // Each picture shows the build as far as its step: one course, then two, then all three.
   const drawn = (step) => step.pictures[0].colours.map((rgb, i) => shows(rgb, COURSES[i].color));
+  expect(drawn(pages[0])).toEqual([true, true, true]);
   expect(pages.slice(1).map(drawn)).toEqual([
     [true, false, false],
     [true, true, false],

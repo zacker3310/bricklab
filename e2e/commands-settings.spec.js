@@ -81,6 +81,7 @@ const COMMANDS = [
   ['Parts list', ''],
   ['Download parts list as CSV', ''],
   ['Step through instructions', ''],
+  ['Print instructions', ''],
   ['Edit instruction steps', 'E'],
   ['Move this step or what is picked earlier', '['],
   ['Move this step or what is picked later', ']'],
