@@ -41,6 +41,8 @@ export function compare(studio, { area = null, across = 48, down = 30, press = [
         { x: left, y: top, w, h } = area || { x: 0, y: 0, w: innerWidth, h: innerHeight },
         ray = new T.Raycaster(),
         plate = new T.Plane(new T.Vector3(0, 1, 0), 0);
+      // The meshes of clear pieces are on a layer that the camera does not see: they are drawn by another one.
+      ray.layers.enableAll();
       const slowly = (x, y) => {
         ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, (-y / innerHeight) * 2 + 1), world.eye);
         const hits = ray.intersectObjects(
@@ -231,6 +233,7 @@ export function shuffle(studio, { seed, turns }) {
           [...world.geometries].map(([part, g]) => [part, new T.Box3().setFromBufferAttribute(g.attributes.position)]),
         ),
         near = (a, b) => a.every((value, i) => Math.abs(value - b[i]) < 1e-5);
+      ray.layers.enableAll();
       for (let turn = 0; turn < turns && found.wrong.length < 5; turn++) {
         const kind = model.bricks.length ? one(bag) : 'place',
           say = (what) => found.wrong.push(`turn ${turn}, ${kind}: ${what}`),
@@ -243,6 +246,7 @@ export function shuffle(studio, { seed, turns }) {
         found.most = Math.max(found.most, now.size);
         if (world.pickGrid.filed.size !== now.size)
           say(`the grid holds ${world.pickGrid.filed.size} of ${now.size} pieces`);
+        let clear = 0;
         for (const [part, mesh] of world.batches) {
           const ids = told.batches.get(part)?.ids || [];
           if (mesh.count !== ids.length) say(`${part} draws ${mesh.count} pieces and not ${ids.length}`);
@@ -262,6 +266,19 @@ export function shuffle(studio, { seed, turns }) {
               )
             )
               say(`${id} is drawn with ${matrix.elements} and is at ${b.x}, ${b.y}, ${b.z}, turned ${b.r}`);
+            // The mesh that draws the clear pieces in order has it as its own does.
+            if (world.mingled(part)) {
+              const { glass } = world,
+                there = glass.pieces.get(id);
+              clear++;
+              if (
+                there?.name !== part ||
+                glass.mesh.getGeometryIdAt(there.slot) !== glass.shapes.get(part) ||
+                !near(glass.mesh.getMatrixAt(there.slot, new T.Matrix4()).elements, matrix.elements) ||
+                !near(glass.mesh.getColorAt(there.slot, new T.Color()).toArray(), colour.set(b.color).toArray())
+              )
+                say(`${id} is not the same among the clear pieces`);
+            }
             mesh.getColorAt(slot, drawn);
             if (!near(drawn.toArray(), colour.set(b.color).toArray())) say(`${id} is not painted ${b.color}`);
             box.copy(extents.get(partIn(part))).applyMatrix4(matrix);
@@ -274,6 +291,7 @@ export function shuffle(studio, { seed, turns }) {
               say(`the grid has ${JSON.stringify(filed)} for ${id}`);
           });
         }
+        if (world.glass.pieces.size !== clear) say(`${world.glass.pieces.size} clear pieces are drawn, not ${clear}`);
         for (let i = 0; i < 4; i++) {
           const x = next() * innerWidth,
             y = next() * innerHeight,
