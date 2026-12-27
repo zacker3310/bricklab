@@ -1,5 +1,5 @@
 // The WebMCP tools: what an assistant in the browser may read and change. They are registered only where the browser
-// offers document.modelContext. What an assistant asks of My builds goes the way a person's presses do, through the keeper.
+// offers document.modelContext. What an assistant asks of My Builds goes the way a person's presses do, through the keeper.
 import {
   CEILING,
   COLORS,
@@ -15,6 +15,8 @@ import {
   HALF,
 } from '../model.js';
 import { diagnose } from '../check.js';
+import { repair } from '../repair.js';
+import { bothSides, sourcesOf } from '../symmetry.js';
 import { changeDesign, isKind, patternTexts, resolve } from '../params.js';
 import { partsList } from '../bom.js';
 import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructions.js';
@@ -35,7 +37,7 @@ import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
 import { duplicateBuild, pictureSoon } from './pictures.js';
 import { stepEdit } from './step-edit.js';
-import { stepsNow } from './steps-view.js';
+import { movedHome, stepsNow } from './steps-view.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -45,6 +47,24 @@ function foreign(items, allowed) {
     for (const key of Object.keys(item || {}))
       if (!allowed.includes(key)) return `Supply ${allowed.join(', ')}, not ${key}`;
   return null;
+}
+// What is wrong with the plane an edit is to be mirrored across, or null.
+function wrongMirror({ mirror, ...input }) {
+  if (['rename', 'regroup', 'patterns'].some((k) => input[k] !== undefined))
+    return 'mirror goes with add, update and remove only';
+  if (!mirror || typeof mirror !== 'object' || Array.isArray(mirror)) return 'mirror is { axis, at }';
+  if (!['x', 'z'].includes(mirror.axis)) return 'The axis of mirror is x or z';
+  if (!Number.isInteger(mirror.at * 2) || typeof mirror.at !== 'number' || Math.abs(mirror.at) > reach(model.plate))
+    return `at of mirror is a whole or half number from -${reach(model.plate)} to ${reach(model.plate)}`;
+  return foreign([mirror], ['axis', 'at']);
+}
+// An edit on both sides. One that names no pieces as it should is for the model to refuse.
+function mirroredEdit(ops, sym) {
+  try {
+    return bothSides(model.bricks, ops, sym, { keep: sourcesOf(model) });
+  } catch {
+    return { error: model.check(ops) || 'That edit cannot be mirrored' };
+  }
 }
 
 // What an edit of the groups asks for that cannot be read as one, or null. Names and ids are judged in ../outline.js.
@@ -122,6 +142,7 @@ const FINISHES = ['solid', 'transparent', 'metallic'],
   MORE = { dx: OFF, dz: OFF, finish: { type: 'string', enum: FINISHES }, locked: { type: 'boolean' } },
   POINT = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' } },
   VIEW = ['id', 'name', 'position', 'target', 'projection'],
+  PROJECTIONS = ['perspective', 'orthographic'],
   VIEWS = {
     type: 'array',
     maxItems: VIEW_LIMIT,
@@ -132,7 +153,7 @@ const FINISHES = ['solid', 'transparent', 'metallic'],
         name: { type: 'string', maxLength: 60 },
         position: POINT,
         target: POINT,
-        projection: { type: 'string', enum: ['perspective', 'orthographic'] },
+        projection: { type: 'string', enum: PROJECTIONS },
       },
       required: ['name', 'position', 'target'],
       additionalProperties: false,
@@ -151,12 +172,24 @@ function savedViews(list) {
   return list.map((v) => ({ ...rest.get(v?.id), ...v }));
 }
 
+// A view that a step keeps.
+const STEP_VIEW = {
+  type: 'object',
+  properties: { position: POINT, target: POINT, projection: { type: 'string', enum: PROJECTIONS } },
+  required: ['position', 'target'],
+  additionalProperties: false,
+};
 // What each edit of the steps is told beside its label.
 const STEP_EDITS = {
   move: ['ids', 'to'],
   split: ['ids', 'before'],
   join: ['step'],
   order: ['step', 'to'],
+  sub: ['step', 'on'],
+  sub_build: ['ids', 'name'],
+  name: ['step', 'name'],
+  note: ['step', 'text', 'piece'],
+  view: ['step', 'camera'],
   reset: [],
   replace: ['steps'],
 };
@@ -169,6 +202,13 @@ function badIds(ids, named = new Set()) {
     named.add(id);
   }
   return null;
+}
+// Why a view cannot be kept as it is given, or null.
+function badView(camera) {
+  return (
+    foreign([camera], ['position', 'target', 'projection']) ||
+    ([undefined, ...PROJECTIONS].includes(camera.projection) ? null : `A projection is ${PROJECTIONS.join(' or ')}`)
+  );
 }
 // Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
 // is right for a file and no answer for an assistant.
@@ -204,6 +244,8 @@ function badSteps(steps) {
     if (at !== undefined && !(note && (ids ?? subs.get(attach)).includes(at)))
       return `${step} points at something without a note, or at a piece it does not have`;
     if (camera !== undefined && !isView(camera)) return `${step} has a view that cannot be read`;
+    const bad = camera && badView(camera);
+    if (bad) return bad;
   }
   return null;
 }
@@ -228,7 +270,7 @@ function listSteps(input) {
   };
 }
 function changeSteps(input) {
-  const { op, label, dry_run: dry, step, to, before, ids, steps } = input ?? {},
+  const { op, label, dry_run: dry, step, to, before, ids, steps, on, name, text, piece, camera } = input ?? {},
     known = Object.hasOwn(STEP_EDITS, op ?? '') ? STEP_EDITS[op] : null,
     // Steps count from 1 here and from 0 in the plan.
     place = (n) => (Number.isInteger(n) ? n - 1 : undefined);
@@ -238,10 +280,31 @@ function changeSteps(input) {
   if (!refused && 'instructions' in model.extra) refused = FOREIGN_STEPS;
   if (!refused && known.includes('ids')) refused = badIds(ids);
   if (!refused && known.includes('steps')) refused = badSteps(steps);
+  if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
+  if (!refused && known.includes('name') && !(op === 'sub_build' && name === undefined))
+    if (typeof name !== 'string') refused = 'Supply name as a text';
+    else if (name.length > STEP_LIMITS.name)
+      refused = `Supply name as a text of at most ${STEP_LIMITS.name} characters`;
+  if (!refused && known.includes('text') && !(typeof text === 'string' && text.length <= STEP_LIMITS.note))
+    refused = `Supply text of at most ${STEP_LIMITS.note} characters`;
+  if (!refused && camera) refused = badView(camera);
   let done = null;
   if (!refused) {
     done = stepEdit(
-      { op, ids, steps, step: place(step), to: place(to), before: place(before) },
+      // A view that is left out is the one on screen.
+      {
+        op,
+        ids,
+        steps,
+        on,
+        name,
+        text,
+        at: piece,
+        camera: camera === undefined ? world.view() : camera,
+        step: place(step),
+        to: place(to),
+        before: place(before),
+      },
       { dryRun: !!dry, label: label && String(label).slice(0, 80) },
     );
     refused = done.error ?? null;
@@ -255,7 +318,7 @@ function changeSteps(input) {
   return { ok: true, ...answer };
 }
 
-// --- The builds of My builds ---
+// --- The builds of My Builds ---
 
 const ACTIONS = ['open', 'new', 'rename', 'duplicate', 'delete', 'restore', 'save_version', 'restore_version'],
   STARTERS = ['blank', 'studio', 'tower'],
@@ -478,7 +541,7 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
+        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My Builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {
@@ -546,10 +609,21 @@ export function registerTools() {
     register({
       name: 'check_brick_build',
       description:
-        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact.',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        'List buildability findings for the current build: floating, loose, weakly held and overhanging pieces, and separate structures. Findings marked estimate are rules of thumb; the others are fact. With repairs each finding also has repair: null, or { label, ops, fixed, of, brings } with ops that edit_brick_build takes as they are, how many of the pieces named they put right and how many pieces get a warning they did not have. Try them one at a time: making one can change what the others need.',
+      inputSchema: { type: 'object', properties: { repairs: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
-      execute: () => ({ findings: diagnose(model.bricks, model) }),
+      execute: (input) => {
+        const unknown = foreign([input], ['repairs']);
+        if (unknown) throw Error(unknown);
+        const findings = diagnose(model.bricks, model);
+        if (input?.repairs !== true) return { findings };
+        return {
+          findings: findings.map((f) => {
+            const { bricks, ...found } = repair(model, f) ?? {};
+            return { ...f, repair: bricks ? found : null };
+          }),
+        };
+      },
     });
     register({
       name: 'set_brick_parameters',
@@ -591,7 +665,8 @@ export function registerTools() {
         'Add, move or remove pieces as one atomic, undoable step. With dry_run the edit is only judged. Refused edits change nothing and return the reason. Patches take part, x, y, z, r, color, finish and locked, and dx and dz: 10 for half a stud further along x or z, where a piece cannot stand on a build plate, and 0 to take that back. So one edit can replace the part or the colour of many pieces. A locked piece takes no other change until it is unlocked. cameras replaces the whole list of saved views. ' +
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
-        'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay.',
+        'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay. ' +
+        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone, and a mirror image that a pattern is made from is not removed.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -691,16 +766,37 @@ export function registerTools() {
           },
           cameras: VIEWS,
           plate: { type: 'integer', enum: PLATES },
+          mirror: {
+            type: 'object',
+            properties: { axis: { type: 'string', enum: ['x', 'z'] }, at: { type: 'number', multipleOf: 0.5 } },
+            required: ['axis', 'at'],
+            additionalProperties: false,
+          },
         },
         additionalProperties: false,
       },
       execute: (input) => {
         const unknown = foreign(
           [input],
-          ['label', 'dry_run', 'add', 'update', 'remove', 'cameras', 'plate', 'rename', 'regroup', 'patterns'],
+          [
+            'label',
+            'dry_run',
+            'add',
+            'update',
+            'remove',
+            'cameras',
+            'plate',
+            'rename',
+            'regroup',
+            'patterns',
+            'mirror',
+          ],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
         if (unknown) return { ok: false, refused: unknown };
+        const unmirrored = input?.mirror === undefined ? null : wrongMirror(input);
+        if (unmirrored && !input.dry_run) throw Error(unmirrored);
+        if (unmirrored) return { ok: false, refused: unmirrored };
         if (input?.patterns !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
             { error, features, ids = [], gone } = patternEdit(input),
@@ -729,8 +825,8 @@ export function registerTools() {
           hud.dirty = true;
           return { ok: true, pieces: model.bricks.length, added: [] };
         }
-        const ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
-        const wrong =
+        let ops = { add: input?.add || [], update: input?.update || [], remove: input?.remove || [] };
+        let wrong =
           foreign(ops.add, PIECE) ||
           foreign(
             ops.update.map((u) => u?.patch),
@@ -740,21 +836,37 @@ export function registerTools() {
         if (input?.cameras !== undefined)
           ops.cameras = Array.isArray(input.cameras) ? savedViews(input.cameras) : input.cameras;
         if (input?.plate !== undefined) ops.plate = input.plate;
+        let mirrored;
+        if (input?.mirror && !wrong) {
+          const { axis, at } = input.mirror,
+            both = mirroredEdit(ops, { axis, at });
+          if (both.error) wrong = both.error;
+          else ({ ops, also: mirrored } = both);
+        }
         if (input?.dry_run) {
           const { error, ids: off } = wrong ? { error: wrong } : model.plan(ops, true);
           // A piece that is only planned has no id yet that anyone could use.
-          return { ok: !error, refused: error || null, ...(off && { off: off.filter((id) => model.piece(id)) }) };
+          return {
+            ok: !error,
+            refused: error || null,
+            ...(off && { off: off.filter((id) => model.piece(id)) }),
+            ...(!error && mirrored !== undefined && { mirrored }),
+          };
         }
         const from = model.plate;
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
         // Another ground is seen from its own place, as when a person chooses it.
-        if (model.plate !== from) world.home();
+        if (model.plate !== from) {
+          world.home();
+          movedHome();
+        }
         hud.dirty = true;
         return {
           ok: true,
           pieces: model.bricks.length,
           added: model.lastAdded,
+          ...(mirrored !== undefined && { mirrored }),
           ...(ops.plate !== undefined && { plate: model.plate }),
           ...(ops.cameras && { views: ops.cameras.length }),
         };
@@ -771,7 +883,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_steps',
       description:
-        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order, without its notes and views.',
+        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; sub with on true builds a step on its own, away from the build, and with on false in place again, which on a step with attach takes the whole sub-build back; sub_build makes a sub-build called name of ids, which joins the build after the step that had the last of them; name renames the sub-build that a step is of; note writes text on a step, plain text that points at the piece `piece` of the step if one is given, and an empty text takes the note off; view keeps a camera for a step, the one on screen when camera is left out, and lets go of it with null; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order with its notes and views.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -779,6 +891,11 @@ export function registerTools() {
           step: { type: 'integer', minimum: 1 },
           to: { type: 'integer', minimum: 1 },
           before: { type: 'integer', minimum: 1 },
+          on: { type: 'boolean' },
+          name: { type: 'string', maxLength: STEP_LIMITS.name },
+          text: { type: 'string', maxLength: STEP_LIMITS.note },
+          piece: { type: 'string' },
+          camera: { ...STEP_VIEW, type: ['object', 'null'] },
           ids: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
           steps: {
             type: 'array',
@@ -792,12 +909,7 @@ export function registerTools() {
                 name: { type: 'string', maxLength: STEP_LIMITS.name },
                 note: { type: 'string', maxLength: STEP_LIMITS.note },
                 at: { type: 'string' },
-                camera: {
-                  type: 'object',
-                  properties: { position: POINT, target: POINT },
-                  required: ['position', 'target'],
-                  additionalProperties: false,
-                },
+                camera: STEP_VIEW,
               },
               additionalProperties: false,
             },
@@ -866,7 +978,7 @@ export function registerTools() {
     register({
       name: 'list_brick_builds',
       description:
-        'List the builds in My builds, newest change first, and the trash. With the id of a build, read that one without opening it. With versions_of, the id of a build, list the versions kept of it, newest first.',
+        'List the builds in My Builds, newest change first, and the trash. With the id of a build, read that one without opening it. With versions_of, the id of a build, list the versions kept of it, newest first.',
       inputSchema: {
         type: 'object',
         properties: { id: { type: 'string' }, versions_of: { type: 'string' } },
@@ -878,7 +990,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_library',
       description:
-        'Open, make, rename, duplicate or delete a build in My builds, or restore one from the trash. save_version keeps the build on the plate as a version, with an optional label. restore_version puts a version back as one undo step, opens its build first if it is not on the plate, and keeps what the build was as a version. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
+        'Open, make, rename, duplicate or delete a build in My Builds, or restore one from the trash. save_version keeps the build on the plate as a version, with an optional label. restore_version puts a version back as one undo step, opens its build first if it is not on the plate, and keeps what the build was as a version. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
       inputSchema: {
         type: 'object',
         properties: {

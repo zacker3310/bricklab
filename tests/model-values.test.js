@@ -365,7 +365,7 @@ test('a function that throws half-way leaves the very objects that were there', 
   assert.deepEqual(touched(m, before, 'rollback'), []);
   assert.ok(m.bricks.length === 3 && m.bricks.every((b, i) => b === before.lists.bricks[i]));
   assert.ok(m.assemblies.every((a, i) => a === before.lists.assemblies[i]));
-  assert.deepEqual([m.name, m.past.length, m.revision], ['Untitled build', past, revision]);
+  assert.deepEqual([m.name, m.past.length, m.revision], ['Untitled Build', past, revision]);
   // A write in place cannot be undone by putting a list back, so it must not be possible.
   assert.throws(() => m.transaction(() => (m.bricks[0].x = 9)), TypeError);
   assert.equal(m.bricks[0].x, 0);

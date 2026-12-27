@@ -44,7 +44,7 @@ const opened = (pieces) => `Project opened: ${pieces} pieces`;
 
 const WELCOME = 'Make yourself at home. Add your first brick.';
 const WELCOME_BACK = 'Welcome back. Your build is right here.';
-const EMPTY = { format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] };
+const EMPTY = { format: 'bricklab', version: 1, name: 'Untitled Build', bricks: [] };
 
 const json = (file) => JSON.parse(file.bytes.toString('utf8'));
 
@@ -175,7 +175,7 @@ test.describe('the copy saved on this device', () => {
       expect(start.tool).toBe('build');
       expect(start.history).toEqual({ undo: 0, redo: 0 });
       // It has drawn its top bar, and nowhere does it claim to have brought a build back.
-      await says(studio, 'Untitled build');
+      await says(studio, 'Untitled Build');
       const lines = await written(studio);
       expect(lines).not.toContain(WELCOME_BACK);
       expect(lines).not.toContain('Restored on this device');

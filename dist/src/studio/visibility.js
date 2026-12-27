@@ -1,5 +1,5 @@
 // Which pieces are hidden: the ones the user hid and, during instruction playback, the ones that are not built yet.
-import { shownAt } from '../step-plan.js';
+import { lowered, shownAt } from '../step-plan.js';
 import { model, state, hud, world } from './stage.js';
 
 export function hideOthers() {
@@ -14,7 +14,13 @@ export function notBuiltYet() {
   const shown = shownAt(state.steps.list, state.steps.i);
   return model.bricks.filter((b) => !shown.has(b.id)).map((b) => b.id);
 }
+// Whether the section plane cuts a piece away where it is drawn. It leaves a sub-build that stands on the plate whole.
+export const isCutAway = (id) => state.behind.has(id) && !world.lowered.has(id);
 export function applyHidden() {
-  world.setHidden(new Set([...state.visOff, ...notBuiltYet()]));
+  const { steps } = state;
+  world.setHidden(
+    new Set([...state.visOff, ...notBuiltYet()]),
+    steps ? lowered(steps.list, steps.i, model.bricks) : undefined,
+  );
   hud.dirty = true;
 }

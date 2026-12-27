@@ -1356,6 +1356,8 @@ test('a build no edit can make is walked as often as it was, and left as it was'
   for (const [what, odd] of Object.entries(ODD)) {
     const [was, is] = [before, live.model].map(({ Model }) => {
       const m = new Model({ gravity: true });
+      // Of the same name on both sides: the one of an untitled build is spelled with a capital now.
+      m.name = 'Odd';
       fill(m, build);
       m.transaction(() => m.bricks.push(...odd(m)), 'By hand');
       return m;

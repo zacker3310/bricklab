@@ -212,7 +212,7 @@ test('of two windows in a row a pane goes into the one in front, and with nothin
   for (const y of [2, 4.5, 7]) expect(await put(0.3, y, 4.5), `pointed ${y} plates up`).toEqual([-2, 1, 4]);
   // The flat camera looks level here, so its ray meets no ground.
   await studio.press('o');
-  await command('Front view');
+  await command('Front View');
   expect(await put(0.3, 4.5, 4.5)).toEqual([-2, 1, 4]);
   expect(await put(9, 9, 4.5), 'beside the window there is nothing').toBeNull();
 });
@@ -233,7 +233,7 @@ test('a pane goes into no window that is hidden', async ({ studio }) => {
   expect((await put(0.3, 0, 5.6))[1], 'close to it, while it is there').toBe(1);
   await studio.press('w');
   await studio.clickWorld(0, 9, 4.5);
-  await command('Hide selection');
+  await command('Hide Selection');
   expect((await studio.diag()).hiddenByHand).toBe(1);
   await studio.press('b');
   await studio.click('part:wp43');

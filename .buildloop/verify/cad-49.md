@@ -62,3 +62,9 @@ The new one on the table opened in 14 ms on the phone, so the 409 ms are the stu
 - "the Concorde opens whole on an upright phone, ..." failed once on GitHub's Linux and in 4 of 16 runs here under load. It
   tapped Home before the studio had moved its buttons for the smaller window. The test now waits for that: 60 of 60 pass.
 - The other 104 tests of that run (`visual`, `phone-visual`, `phone-tools`, `phone-view`) passed on Linux, and its two new pictures were looked at.
+
+## The picture from above, made again
+
+CI refused `concorde-top.png` at 566 pixels, all of them on the clear pieces of the cockpit. Clear pieces take no shadow since 0.12.43, so the
+studs under them can be made out. Proved by taking out that one rule: the old picture matched again. The pictures of both systems were looked at and
+replaced; the one for Linux is the one that CI drew. The picture test had not been run after that change was merged in, which it should have been.

@@ -135,6 +135,10 @@ export class InstanceTable {
     }
     return changed;
   }
+  // Lets go of a batch that has no piece in it.
+  forget(batch) {
+    if (!this.count(batch)) this.batches.delete(batch);
+  }
   // The piece drawn in that slot, for picking.
   idAt(batch, slot) {
     return this.batches.get(batch)?.ids[slot];

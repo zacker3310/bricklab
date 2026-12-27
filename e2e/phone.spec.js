@@ -928,28 +928,37 @@ test.describe('menu and dialogs', () => {
   const DIALOGS = [
     {
       entry: 'projects',
-      name: 'My builds',
+      name: 'My Builds',
       zones: () => ['close', 'lib:tab:builds', 'lib:tab:new', 'lib:tab:trash', 'lib:open:plate', 'lib:more:plate'],
     },
-    { entry: 'export', name: 'Export', zones: () => ['close', 'download', 'photo', 'ldraw:export', 'gltf:export'] },
-    { entry: 'settings', name: 'Workshop settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
+    {
+      entry: 'export',
+      name: 'Export',
+      zones: (landscape) => {
+        const picture = ['photo', 'png:1', 'png:2', 'png:4', 'png:clear'],
+          others = ['ldraw:export', 'gltf:export'];
+        return ['close', 'download', ...(landscape ? [...others, ...picture] : [...picture, ...others])];
+      },
+    },
+    { entry: 'settings', name: 'Workshop Settings', zones: () => ['close', 'gravity', 'sound', 'half'] },
     { entry: 'help', name: 'Help', zones: () => ['close'] },
     {
       entry: 'check',
-      name: 'Check the build',
+      name: 'Check the Build',
       // A phone on its side is shorter, so a page of the dialog holds two findings where upright it holds four.
       zones: (landscape) => [
         'close',
-        ...range(landscape ? 2 : 4).map((i) => `check:show:${i}`),
+        // Every finding has a Show, and a Fix beside it where a repair may be had: all but the third here.
+        ...range(landscape ? 2 : 4).flatMap((i) => [`check:show:${i}`, ...(i === 2 ? [] : [`check:fix:${i}`])]),
         'page:prev',
         'page:next',
       ],
     },
-    { entry: 'parts', name: 'Parts list', zones: () => ['close', 'page:prev', 'page:next', 'parts:csv'] },
+    { entry: 'parts', name: 'Parts List', zones: () => ['close', 'page:prev', 'page:next', 'parts:csv'] },
     { entry: 'design', name: 'Design', zones: () => ['close', 'param:add'] },
     {
       entry: 'plate',
-      name: 'Build plate',
+      name: 'Build Plate',
       zones: () => ['close', 'plate:16', 'plate:32', 'plate:48', 'plate:64', 'plate:0'],
     },
   ];
@@ -1068,7 +1077,7 @@ test.describe('menu and dialogs', () => {
     expect(d.pieces).toBe(10);
     // The readout. The ocean brick ends 6 studs before the leaf one begins and starts 2 plates above its top. At 8 mm
     // a stud and 3.2 mm a plate that is a gap of 48 mm across and 6.4 mm up, with the centres 64 mm and 16 mm apart.
-    await says(studio, 'Clear gap 48.4 mm');
+    await says(studio, 'Clear Gap 48.4 mm');
     await says(studio, 'X 6 studs · Y 2 plates · Z 0 studs');
     await says(studio, 'Centres 66 mm apart');
   });
@@ -1079,7 +1088,7 @@ test.describe('menu and dialogs', () => {
     await menu(studio, 'projects');
     await studio.tap('lib:tab:new');
     await studio.tap('starter:tower');
-    const tower = await viewWhen(studio, (d) => d.project.name === 'Colour tower', 'the starter build to open');
+    const tower = await viewWhen(studio, (d) => d.project.name === 'Colour Tower', 'the starter build to open');
     expect(tower.pieces).toBe(109);
     expect(tower.modal).toBeNull();
     expect(tower.undoLabel).toBe('Open project');
@@ -1227,7 +1236,7 @@ test.describe('menu and dialogs', () => {
         const margin = { x: edge, y: top, w: right(zoneOf(d, 'close')) - edge, h: zoneOf(d, 'page:next').y - top };
         expect.soft(lettered(seen, margin), `${at}: words that run off the card`).toBe(false);
         const said = await lettering(studio);
-        const dialog = said.slice(said.findIndex(({ text }) => text === 'Check the build'));
+        const dialog = said.slice(said.findIndex(({ text }) => text === 'Check the Build'));
         expect
           .soft(
             dialog.filter((label) => label.size < 11),
@@ -1654,8 +1663,8 @@ test.describe('hidden pieces', () => {
   }
 
   for (const [name, hidden, left] of [
-    ['Isolate selection', 9, 1],
-    ['Hide selection', 1, 0],
+    ['Isolate Selection', 9, 1],
+    ['Hide Selection', 1, 0],
   ]) {
     test(`after ${name}, Show all is there with and without a selection until it is tapped`, async ({ studio }) => {
       await studio.open({ project: BUSY });
@@ -1688,7 +1697,7 @@ test.describe('hidden pieces', () => {
     await studio.tap('tool:transform');
     await studio.tapWorld(9, 3, 5);
     await studio.until((d) => d.sel.length === 1, 'the tap to select a piece');
-    await command(studio, 'Hide selection');
+    await command(studio, 'Hide Selection');
     await studio.until((d) => d.visOff === 1 && ids(d).includes('xf:showall'), 'the piece to be hidden');
   }
   const shown = async (studio) => {
@@ -2044,7 +2053,7 @@ test.describe('target sizes and fit', () => {
     await studio.open();
     await studio.tap('view');
     await studio.until((d) => d.view.panel && ids(d).includes('viewpanel:close'), 'the View panel');
-    await audit(studio, 'View panel', { screens: [...SCREENS, [390, 740]] });
+    await audit(studio, 'View Panel', { screens: [...SCREENS, [390, 740]] });
   });
 
   test('the home screen: every control is on screen and at least 44 px', async ({ studio }) => {
@@ -2104,9 +2113,9 @@ test.describe('target sizes and fit', () => {
   });
 
   for (const [entry, name] of [
-    ['projects', 'My builds'],
+    ['projects', 'My Builds'],
     ['export', 'Export'],
-    ['settings', 'Workshop settings'],
+    ['settings', 'Workshop Settings'],
     ['help', 'Help'],
   ]) {
     test(`${name}: every control is on screen and at least 44 px`, async ({ studio }) => {
@@ -2118,8 +2127,8 @@ test.describe('target sizes and fit', () => {
   }
 
   for (const [entry, name, project] of [
-    ['check', 'Check the build', BUSY],
-    ['parts', 'Parts list', BUSY],
+    ['check', 'Check the Build', BUSY],
+    ['parts', 'Parts List', BUSY],
     ['design', 'Design', DESIGNED],
   ]) {
     test(`${name}, every page: every control is on screen and at least 44 px`, async ({ studio }) => {

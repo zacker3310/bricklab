@@ -1,3 +1,4 @@
+import { PICTURED, standing } from './mould.js';
 import * as T from 'three';
 import { materialOf } from './finishes.js';
 // Builds the HUD's display list out of the same plastic as the bricks: panels and buttons are moulded tiles, labels and
@@ -590,6 +591,8 @@ export class StudioUI {
     // write depth, so they rely on this order rather than the depth buffer to sit under the scrim.
     let layer = 0;
     const decal = () => 1 + layer * 3;
+    // Where the tallest piece ends: what dims the screen lies over it.
+    let highest = 0;
     const stack = [],
       under = (x, y) => {
         for (let i = stack.length - 1; i >= 0; i--) {
@@ -600,7 +603,7 @@ export class StudioUI {
       };
     for (const it of items) {
       if (it.kind === 'scrim') {
-        const top = Math.max(0, ...stack.map((t) => t.top)) + 40,
+        const top = Math.max(highest + 1, 40, ...stack.map((t) => t.top + 40)),
           m = this.mesh(this.decal, this.flat(it.color));
         m.scale.set(this.w, this.h, 1);
         m.position.set(this.w / 2, -this.h / 2, top);
@@ -693,8 +696,6 @@ export class StudioUI {
       if (it.kind === 'piece') {
         const geometry = this.geometries.get(it.part);
         if (!geometry) continue;
-        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-        // Seen from above and in front, turned 45° so two side faces show, like the bricks on the plate.
         const base = under(it.x, it.y),
           s = it.scale * 1.55,
           m = this.mesh(
@@ -714,14 +715,11 @@ export class StudioUI {
             { cast: true, receive: false },
           );
         if (it.finish) m.renderOrder = layer * 3;
-        m.rotation.set(Math.PI * 0.21, -Math.PI / 4, 0);
+        const { x, y, z, top } = standing(T, geometry, s, base);
+        m.rotation.set(...PICTURED);
         m.scale.setScalar(s);
-        const centre = geometry.boundingSphere.center.clone().multiplyScalar(s).applyEuler(m.rotation);
-        m.position.set(
-          it.x - centre.x,
-          -(it.y + it.scale * 0.55) - centre.y,
-          base + geometry.boundingSphere.radius * s * 0.55 - centre.z,
-        );
+        m.position.set(it.x - x, -(it.y + it.scale * 0.55) - y, z);
+        highest = Math.max(highest, top);
         continue;
       }
       if (it.kind === 'text') {
@@ -730,10 +728,13 @@ export class StudioUI {
         measure.font = font;
         const width = Math.ceil(measure.measureText(it.str).width) + 4,
           height = Math.ceil(it.size * 1.5);
-        const tex = this.texture(`text|${font}|${it.color}|${it.str}`, width, height, (c) => {
+        const tex = this.texture(`text|${font}|${it.color}|${it.rtl ? 'rtl' : ''}|${it.str}`, width, height, (c) => {
           c.font = font;
           c.fillStyle = it.color;
           c.textBaseline = 'middle';
+          // Which way a line is written decides where its numbers and its full stop stand.
+          c.textAlign = 'left';
+          c.direction = it.rtl ? 'rtl' : 'ltr';
           c.fillText(it.str, 2, height / 2);
         });
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;

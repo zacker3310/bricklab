@@ -393,7 +393,7 @@ test('a name in any script goes in whole, and half a character does not', () => 
     assert.equal(name(project([at('b11', 0, 0, 0)], n)), n);
   assert.equal(name(project([], 'half \uD83E')), 'half');
   assert.equal(name(project([], 'line\r\nend')), 'line end');
-  assert.equal(name(project([], ' ')), 'Untitled build');
+  assert.equal(name(project([], ' ')), 'Untitled Build');
   assert.equal(name(project([], 'Build'), { name: 'Other' }), 'Other');
 });
 

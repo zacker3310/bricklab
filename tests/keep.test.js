@@ -38,7 +38,7 @@ test('a text and its smallest change have different hashes, and every hash is as
 });
 
 test('an empty build is one with no pieces, groups, parameters, patterns or fields this studio does not know', () => {
-  assert.equal(isEmpty(build('Untitled build', 0)), true);
+  assert.equal(isEmpty(build('Untitled Build', 0)), true);
   assert.equal(isEmpty(build('A name is no work', 0)), true);
   assert.equal(isEmpty(build('House', 0, { assemblies: [], parameters: [], features: [] })), true);
   assert.equal(isEmpty(build('House', 1)), false);
@@ -401,7 +401,7 @@ const NO_LIBRARY = { openStore: refuse };
 test('row 1: with nothing saved and no library the plate is empty and nothing is written', async () => {
   const shared = browser();
   const studio = await visit(shared, { openStore: refuse });
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal(studio.keeper.restored, false);
   assert.equal(studio.keeper.state, 'unavailable');
   assert.deepEqual(shared.storage.written, []);
@@ -427,7 +427,7 @@ test('row 2: with nothing in the mirror the current project opens, under the nam
 test('row 3: with nothing in the mirror and an empty library the plate is empty, and stays unwritten until an edit', async () => {
   const shared = browser();
   const studio = await visit(shared);
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal(studio.keeper.state, 'ready');
   assert.equal(studio.keeper.project, null);
   assert.deepEqual(shared.storage.written, []);
@@ -734,7 +734,7 @@ test('an empty build that 0.12 wrote is no project, and the current project open
   const shared = browser();
   left(shared, build('Untitled build', 0));
   const first = await visit(shared);
-  assert.deepEqual(first.doc(), build('Untitled build', 0));
+  assert.deepEqual(first.doc(), build('Untitled Build', 0));
   assert.deepEqual(await stored(shared), { projects: [], versions: [], trash: [], meta: [] });
   assert.deepEqual(shared.storage.written, []);
 
@@ -1532,7 +1532,7 @@ test('saving: where the mark does not fit the build is saved all the same, and t
   await visit(shared);
   assert.deepEqual(
     (await projects(shared)).map((project) => [project.name, project.doc]),
-    [['Untitled build', studio.doc()]],
+    [['Untitled Build', studio.doc()]],
   );
 });
 
@@ -1544,7 +1544,7 @@ test('saving: an empty plate is no project, and a build whose pieces were all de
   studio.keeper.autosave();
   studio.model.undo();
   assert.equal(await studio.keeper.flush(), true);
-  assert.deepEqual(mirror(shared), build('Untitled build', 0));
+  assert.deepEqual(mirror(shared), build('Untitled Build', 0));
   assert.deepEqual(await projects(shared), []);
   assert.equal((await visit(shared)).keeper.project, null);
 
@@ -1554,10 +1554,10 @@ test('saving: an empty plate is no project, and a build whose pieces were all de
   await studio.keeper.flush();
   assert.deepEqual(
     (await projects(shared)).map((project) => project.doc),
-    [build('Untitled build', 0)],
+    [build('Untitled Build', 0)],
   );
   const next = await visit(shared);
-  assert.deepEqual(next.doc(), build('Untitled build', 0));
+  assert.deepEqual(next.doc(), build('Untitled Build', 0));
   assert.equal(next.keeper.project, studio.keeper.project);
 });
 
@@ -1574,7 +1574,7 @@ test('saving: a build that was emptied while its first save was under way is sav
   assert.equal(await studio.keeper.flush(), true);
   assert.deepEqual(
     (await projects(shared)).map((project) => project.doc),
-    [build('Untitled build', 0)],
+    [build('Untitled Build', 0)],
   );
 });
 
@@ -1623,7 +1623,7 @@ test('row 7: a build the studio cannot open goes to the library as it is, and th
   const shared = browser();
   left(shared, LATER);
   const studio = await visit(shared);
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal(studio.keeper.restored, false);
   assert.equal(studio.keeper.project, null, 'the plate is no project until it is edited');
   assert.deepEqual(studio.said, [NOT_OPENED]);
@@ -1663,7 +1663,7 @@ test('row 7: the current project opens beside a text that does not, and stays th
       // This is so before anything else is done, so that a page closed here leaves it as it was.
       assert.equal(await shared.library.current(), id);
       await studio.keeper.flush();
-      assert.deepEqual(studio.doc(), opens ? doc : build('Untitled build', 0));
+      assert.deepEqual(studio.doc(), opens ? doc : build('Untitled Build', 0));
       assert.equal(studio.keeper.restored, opens);
       assert.deepEqual(studio.said, [refused === LATER ? NOT_OPENED : NOT_READ]);
       assert.equal(await shared.library.current(), id);
@@ -1738,7 +1738,7 @@ test('row 7: a text that is damaged or no build at all is kept as text', async (
     const shared = browser();
     left(shared, damaged);
     const studio = await visit(shared);
-    assert.deepEqual(studio.doc(), build('Untitled build', 0));
+    assert.deepEqual(studio.doc(), build('Untitled Build', 0));
     assert.deepEqual(studio.said, [NOT_READ]);
     assert.deepEqual(
       keptList(shared).map((entry) => entry.text),
@@ -1867,7 +1867,7 @@ for (const markFits of [true, false])
       assert.equal(shared.storage.getItem(MIRROR), junk);
       studio = next;
     }
-    assert.deepEqual(await named(shared), [['Untitled build', studio.doc()]]);
+    assert.deepEqual(await named(shared), [['Untitled Build', studio.doc()]]);
 
     // There is room again: the text gets its copy, and the build opens all the same.
     shared.storage.room += 100_000;
@@ -1910,7 +1910,7 @@ test('row 9: a current project that does not open is left as it is, and the plat
   await shared.library.open(id);
   const before = await stored(shared);
   const studio = await visit(shared);
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.deepEqual(studio.said, [NOT_OPENED]);
   assert.equal(studio.keeper.project, null);
   assert.deepEqual(await stored(shared), before);
@@ -1989,7 +1989,7 @@ test('the library: a visit with nothing to show waits for it, and two seconds at
     assert.equal(settled, false);
     studio.later(1);
     await studio.opened;
-    assert.deepEqual(studio.doc(), build('Untitled build', 0));
+    assert.deepEqual(studio.doc(), build('Untitled Build', 0));
     assert.equal(studio.keeper.state, 'unavailable');
     assert.deepEqual(studio.said, says);
   }
@@ -2054,12 +2054,12 @@ test('the library: one that opens and then says no more holds the start up for t
     studio.later(2000);
     await studio.opened;
     assert.equal(studio.keeper.state, 'unavailable');
-    assert.deepEqual(studio.doc(), build('Untitled build', 0));
+    assert.deepEqual(studio.doc(), build('Untitled Build', 0));
     assert.deepEqual(studio.said, seeded ? [NOT_READ] : []);
     // What it says after that is not taken up halfway.
     doors.unlock();
     await turns();
-    assert.deepEqual(studio.doc(), build('Untitled build', 0));
+    assert.deepEqual(studio.doc(), build('Untitled Build', 0));
     edit(studio);
     assert.deepEqual(mirror(shared), studio.doc());
   }
@@ -2450,19 +2450,19 @@ test('a build that is left: an empty plate makes no project, and a build that wa
   openBuild(studio, build('Boat', 4));
   openBuild(studio, build('Tower', 5));
   await studio.keeper.flush();
-  openBuild(studio, build('Untitled build', 0));
+  openBuild(studio, build('Untitled Build', 0));
   assert.equal(await studio.keeper.flush(), true);
   assert.deepEqual(await named(shared), [
     ['Boat', build('Boat', 4)],
     ['Tower', build('Tower', 5)],
   ]);
-  assert.deepEqual(mirror(shared), build('Untitled build', 0));
+  assert.deepEqual(mirror(shared), build('Untitled Build', 0));
   // The plate was left empty, and that is how it is found.
-  assert.deepEqual((await visit(shared)).doc(), build('Untitled build', 0));
+  assert.deepEqual((await visit(shared)).doc(), build('Untitled Build', 0));
   // All the way back to the empty plate the visit began with.
   for (let i = 0; i < 3; i++) studio.model.undo();
   await studio.keeper.flush();
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal((await projects(shared)).length, 2);
 });
 
@@ -2774,7 +2774,7 @@ test('a build that is left: while it has no place at all the studio does not say
 // Version 0.12. It reads the old key when it starts, writes it after every edit and when it is left, and knows of
 // nothing else.
 function old(shared) {
-  const doc = shared.storage.getItem(MIRROR) ? mirror(shared) : build('Untitled build', 0);
+  const doc = shared.storage.getItem(MIRROR) ? mirror(shared) : build('Untitled Build', 0);
   const leave = () => shared.storage.setItem(MIRROR, JSON.stringify(doc));
   return {
     leave,
@@ -2899,7 +2899,7 @@ test('0.12 by turns: the empty build it leaves behind when somebody only looked 
   const shared = browser();
   const studio = await visit(shared);
   old(shared).leave();
-  assert.deepEqual(mirror(shared), build('Untitled build', 0));
+  assert.deepEqual(mirror(shared), build('Untitled Build', 0));
   edit(studio);
   assert.deepEqual(keptList(shared), []);
   await studio.keeper.flush();
@@ -3457,7 +3457,7 @@ test('an answer that never came: a save or a first save that did its work is not
     await studio.keeper.flush();
     edit(studio);
     assert.equal(await studio.keeper.flush(), true);
-    assert.deepEqual(await named(shared), [['Untitled build', studio.doc()]]);
+    assert.deepEqual(await named(shared), [['Untitled Build', studio.doc()]]);
   }
 });
 
@@ -3482,7 +3482,7 @@ test('an answer that never came: the next visit finds what the library was given
     edit(studio);
     const next = await visit(shared);
     assert.deepEqual(next.doc(), studio.doc());
-    assert.deepEqual(await named(shared), [['Untitled build', studio.doc()]]);
+    assert.deepEqual(await named(shared), [['Untitled Build', studio.doc()]]);
   }
 });
 
@@ -3496,7 +3496,7 @@ test('the clock is set back: a save is still a later one, and is not taken for s
     edit(studio);
     await studio.keeper.flush();
   }
-  assert.deepEqual(await named(shared), [['Untitled build', studio.doc()]]);
+  assert.deepEqual(await named(shared), [['Untitled Build', studio.doc()]]);
   assert.deepEqual((await visit(shared)).doc(), studio.doc());
   assert.equal((await projects(shared)).length, 1);
 });
@@ -3998,9 +3998,9 @@ test('a new build that is refused, or an empty one: no project is made of it', a
     before = await everything(studio, shared);
   await assert.rejects(studio.keeper.openNew({ format: 'brick' }), /not a supported Bricklab project/);
   assert.deepEqual(await everything(studio, shared), before);
-  await studio.keeper.openNew(build('Untitled build', 0));
+  await studio.keeper.openNew(build('Untitled Build', 0));
   await studio.keeper.flush();
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal(studio.keeper.project, null);
   assert.deepEqual(await names(shared), ['Castle', 'House']);
 });
@@ -4133,12 +4133,12 @@ test('deleting the build on the plate opens an empty one that no visit makes a p
   add(studio);
   const house = studio.doc();
   await studio.keeper.remove(studio.house);
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.equal(studio.model.undoLabel, 'Delete build');
-  assert.deepEqual(mirror(shared), build('Untitled build', 0), 'at once, or the next visit would bring it back');
+  assert.deepEqual(mirror(shared), build('Untitled Build', 0), 'at once, or the next visit would bring it back');
   await studio.keeper.flush();
   const next = await visit(shared);
-  assert.deepEqual(next.doc(), build('Untitled build', 0));
+  assert.deepEqual(next.doc(), build('Untitled Build', 0));
   assert.deepEqual(await names(shared), ['Castle']);
   await shared.library.restore(studio.house);
   assert.deepEqual((await shared.library.read(studio.house)).doc, house);
@@ -4218,7 +4218,7 @@ test('deleting the build on the plate: an edit made while it is under way keeps 
   };
   await studio.keeper.remove(studio.house);
   assert.equal(edited.bricks.length, 3);
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   await shared.library.restore(studio.house);
   assert.deepEqual((await shared.library.read(studio.house)).doc, edited);
   assert.deepEqual(await names(shared), ['Castle', 'House']);
@@ -4417,7 +4417,7 @@ test('a library that was given up: the build on the plate is still known for the
   assert.equal(studio.keeper.state, 'ready');
   assert.equal(await studio.keeper.remove(studio.house), true);
   await studio.keeper.flush();
-  assert.deepEqual(studio.doc(), build('Untitled build', 0));
+  assert.deepEqual(studio.doc(), build('Untitled Build', 0));
   assert.deepEqual(await names(shared), ['Fort']);
 });
 

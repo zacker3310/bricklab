@@ -6,7 +6,9 @@ import { recordText, says } from './support/files.js';
 import { call, listenForTools } from './support/tools.js';
 import { ON, at, expectFits, run, stair, stored } from './support/steps.js';
 
-const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'auto', 'cards'].map((id) => `steps:${id}`);
+const STRIP = ['edit', 'shift:-1', 'shift:1', 'split', 'join', 'sub', 'note', 'view', 'auto', 'cards'].map(
+  (id) => `steps:${id}`,
+);
 const [LEFT, RIGHT, MIDDLE, CAP] = ['base-left', 'base-right', 'middle', 'cap'];
 const pick = (studio, id, options) => studio.clickWorld(...ON[id], options);
 const adding = async (studio, act) => {
@@ -234,17 +236,17 @@ test('a piece that nothing holds yet is said, and not refused', async ({ studio 
 
 test('the palette edits the steps too, and opens the editor first', async ({ studio, page }) => {
   await studio.open({ project: stair() });
-  await run(studio, 'Edit instruction steps');
+  await run(studio, 'Edit Instruction Steps');
   expect((await studio.diag()).stepsView.edit).toBe(true);
-  await run(studio, 'Move this step or what is picked later');
+  await run(studio, 'Move This Step or What Is Picked Later');
   expect(await stored(studio)).toEqual([[MIDDLE], [LEFT, RIGHT], [CAP]]);
-  await run(studio, 'Join this step with the one before');
+  await run(studio, 'Join This Step with the One Before');
   expect(await stored(studio)).toEqual([[MIDDLE, LEFT, RIGHT], [CAP]]);
   await pick(studio, RIGHT);
-  await run(studio, 'Put picked pieces in a new step');
+  await run(studio, 'Put Picked Pieces in a New Step');
   expect(await stored(studio)).toEqual([[MIDDLE, LEFT], [RIGHT], [CAP]]);
 
-  await run(studio, 'Move picked pieces to a step');
+  await run(studio, 'Move Picked Pieces to a Step');
   const dialog = page.locator('dialog.bl-dialog');
   await dialog.locator('input').fill('9');
   await page.keyboard.press('Enter');
@@ -256,14 +258,14 @@ test('the palette edits the steps too, and opens the editor first', async ({ stu
     [MIDDLE, LEFT],
     [CAP, RIGHT],
   ]);
-  await run(studio, 'Reset steps to the automatic order');
+  await run(studio, 'Reset Steps to the Automatic Order');
   expect((await studio.diag()).project).toEqual(stair());
   await expect(palette(page)).toHaveCount(0);
 });
 
 test('from outside Steps a command about a step only opens the editor', async ({ studio }) => {
   await studio.open({ project: stair() });
-  await run(studio, 'Move this step or what is picked later');
+  await run(studio, 'Move This Step or What Is Picked Later');
   const d = await studio.diag();
   expect(d.stepsView.edit).toBe(true);
   expect(d.history.undo).toBe(0);
@@ -355,7 +357,7 @@ test('Print from the editor prints every step and comes back to the picked piece
   await edit(studio, null, 1);
   await pick(studio, MIDDLE);
   await studio.click('steps:print');
-  await expect(page.locator('iframe[title="Printable instructions"]')).toHaveCount(1);
+  await expect(page.locator('iframe[title="Printable Instructions"]')).toHaveCount(1);
   expect(await at(studio)).toEqual([[MIDDLE], 1, 3]);
 });
 
@@ -415,13 +417,13 @@ test('Rotate and the commands for a selection leave Steps, because what they cha
 
   await begin();
   await pick(studio, RIGHT);
-  await run(studio, 'Lock selection');
+  await run(studio, 'Lock Selection');
   d = await studio.diag();
   expect(d.stepsView, 'after Lock').toBeNull();
   expect(d.project.bricks.filter((b) => b.locked).map((b) => b.id)).toEqual([CAP]);
-  await run(studio, 'Unlock selection');
+  await run(studio, 'Unlock Selection');
   await begin();
-  await run(studio, 'Delete selection');
+  await run(studio, 'Delete Selection');
   d = await studio.diag();
   expect(d.stepsView, 'after Delete').toBeNull();
   expect(d.project.bricks.map((b) => b.id)).toEqual([LEFT, RIGHT, MIDDLE]);

@@ -193,22 +193,32 @@ test('each printed step shows the pieces placed so far', async ({ studio, page }
   await studio.open({ project: { format: 'bricklab', version: 1, name: 'Three courses', bricks } });
   let d = await still(studio);
   expect(d.project.bricks).toEqual(bricks);
-  // The middle of each brick's front.
-  const points = colours.map((_, i) => project(d.camera, studio.viewport(), [1, (i * 3 + 1.5) * UNIT, 2]));
 
   await studio.click('steps:open');
   d = await studio.until((now) => now.steps, 'the steps to open');
   expect(d.steps).toEqual({ i: 0, n: 3 });
   await studio.click('steps:print');
-  const images = page.frameLocator('iframe[title="Printable instructions"]').locator('img');
-  await expect(images).toHaveCount(3);
-  const pictures = await images.evaluateAll((all) => all.map((image) => image.src.split(',')[1])),
+  const images = page.frameLocator('iframe[title="Printable Instructions"]').locator('img');
+  // The cover's, and one for each step.
+  await expect(images).toHaveCount(4);
+  // The middle of each brick's front.
+  const { view, size } = (await studio.diag()).booklet,
+    points = colours.map((_, i) => project(view, { width: size[0], height: size[1] }, [1, (i * 3 + 1.5) * UNIT, 2]));
+  const pictures = await images.evaluateAll((all) =>
+      Promise.all(
+        all.map(async (image) => {
+          const bytes = new Uint8Array(await (await fetch(image.src)).arrayBuffer());
+          return btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ''));
+        }),
+      ),
+    ),
     drawn = [];
   for (const picture of pictures) {
     const seen = await coloursAt(page, picture, points);
     drawn.push(seen.map((rgb, i) => shows(rgb, colours[i])));
   }
   expect(drawn).toEqual([
+    [true, true, true],
     [true, false, false],
     [true, true, false],
     [true, true, true],

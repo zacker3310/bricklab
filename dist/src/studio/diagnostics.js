@@ -5,15 +5,17 @@ import { lastCheck } from './changes.js';
 import { libraryReport } from './persist.js';
 import { notBuiltYet } from './visibility.js';
 import { stepsReport, worked } from './steps-view.js';
+import { bookletReport } from './print.js';
 import { interchangeReport } from './interchange.js';
 import { spotReport } from './spots.js';
 import { treeReport } from './edit-actions.js';
 import { shelf } from './catalog-actions.js';
 import { historyReport } from './history-bar.js';
+import { fixReport } from './fixes.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.44';
+const VERSION = '0.12.52';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -63,6 +65,8 @@ export function exposeDiagnostics() {
     // The step that is showing, and how often the studio has worked the order out since it was opened.
     stepsView: stepsReport(),
     stepsWorked: worked,
+    // The booklet that is being made, how many of its steps are drawn, or null.
+    booklet: bookletReport(),
     view: { ...state.view },
     // How many pieces are held by a lock, with the copies of locked ones.
     locked: lockedIds(model).size,
@@ -70,6 +74,10 @@ export function exposeDiagnostics() {
     snapWhy: state.snapWhy,
     findings: state.findings.map((f) => f.code),
     check: { ...lastCheck },
+    // The fix that is shown on the build, and the pieces that are drawn as it would have them.
+    ...fixReport(),
+    // Every piece that is drawn where it would go: the one in hand, or what a fix would add.
+    ghosts: world.ghostSpots(),
     library: libraryReport(),
     pictures: picturesReport(),
     exchange: interchangeReport(),
@@ -115,6 +123,7 @@ export function exposeDiagnostics() {
     shelf: { starred: shelf.starred(), recent: shelf.recent(), recentColours: shelf.recentColours() },
     tree: treeReport(),
     pivot: state.pivot,
+    symmetry: state.sym && { ...state.sym },
     snap: spotReport(),
     lasso: state.sticky?.id === 'lasso' ? (state.lasso ? 'drawing' : 'armed') : null,
     timeline: historyReport(),

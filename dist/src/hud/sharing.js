@@ -10,10 +10,10 @@ export function shareView(hud) {
     { id, name, state, copied, canSend, canSendFile } = share,
     ready = state === 'ready',
     buttons = [
-      ready && (copied === false ? ['lib:showlink', 'Show the link'] : ['lib:copylink', 'Copy link']),
-      ready && canSend && ['lib:sendlink', 'Send link…'],
-      !ready && canSendFile && ['lib:sendfile', 'Send file…'],
-      [`lib:file:${id}`, 'Download file'],
+      ready && (copied === false ? ['lib:showlink', 'Show the Link'] : ['lib:copylink', 'Copy Link']),
+      ready && canSend && ['lib:sendlink', 'Send Link…'],
+      !ready && canSendFile && ['lib:sendfile', 'Send File…'],
+      [`lib:file:${id}`, 'Download File'],
     ].filter(Boolean),
     at = libraryLayout(hud, { kind: 'page', buttons: buttons.length });
   frame(hud, at, `Share ${displayName(name)}`);

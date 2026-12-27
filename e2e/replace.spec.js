@@ -140,7 +140,7 @@ test('a finish is picked up and built with, and stays in hand when a colour of t
   let d = await studio.until((d) => !d.sticky, 'the piece to be picked up');
   expect(d.hand).toEqual({ part: 'b22', color: COLOR.coral, rotation: 1, finish: 'transparent' });
   expect(d.toast).toBe('Picked up Coral brick 2 × 2, clear');
-  expect(await textShown(studio)).toContain('Coral, clear');
+  expect(await textShown(studio)).toContain('Coral, Clear');
   await clickGround(studio, 1, 9);
   d = await studio.until((d) => d.pieces === 5, 'a piece to be placed');
   expect(d.project.bricks[4]).toMatchObject({ part: 'b22', color: COLOR.coral, finish: 'transparent' });
@@ -160,7 +160,7 @@ test('Replace gives the part in hand to the whole selection in one step, and say
   await studio.press('ControlOrMeta+a');
   await studio.click('edit:replace');
   expect(await textShown(studio)).toEqual(
-    expect.arrayContaining(['Replace 4 pieces', 'To Plate 2 × 2', 'To Leaf', 'Done']),
+    expect.arrayContaining(['Replace 4 Pieces', 'To Plate 2 × 2', 'To Leaf', 'Done']),
   );
   await studio.click('edit:replace:part');
   let d = await studio.diag();
@@ -252,7 +252,7 @@ test('a replacement that cannot stand, or that a lock or a pattern refuses, chan
   await studio.press('Escape');
   await command(studio, 'swap');
   d = await studio.until(
-    (d) => d.toast === 'Select some pieces with the Move tool first',
+    (d) => d.toast === 'Select some pieces with the Move Tool first',
     'to be told what is missing',
   );
   expect(d.history).toEqual(NONE);

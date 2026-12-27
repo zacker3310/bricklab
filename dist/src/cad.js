@@ -149,7 +149,12 @@ export function mirrored(list, axis, { plane = null } = {}) {
 }
 // Live symmetry. `sym` is { axis: 'x' | 'z', at }: the plane x = at or z = at, in studs, on a whole or a half stud.
 // Adding 0 makes a plane at -0 one at 0, which would otherwise reach a piece's position.
-const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at + 0 })[0].patch });
+export const imageOf = (b, sym) => ({ ...b, ...mirrored([b], sym.axis, { plane: sym.at + 0 })[0].patch });
+// Which side of the plane the middle of a piece is on: -1, 1, or 0 for on it.
+export function sideOf(b, sym) {
+  const a = bounds(b);
+  return Math.sign((sym.axis === 'x' ? a.X + a.X2 : a.Z + a.Z2) - 4 * sym.at);
+}
 // Where a piece stands and what it looks like there, as text. Two pieces with the same text can't be told apart by shape,
 // whatever turn each is written with.
 export const standing = (b) => {
@@ -173,7 +178,7 @@ export function partnerOf(bricks, b, sym, index = boxIndex(bricks)) {
   const p = index.get(standing(imageOf(b, sym)));
   return p && p.id !== b.id ? p : null;
 }
-const IMAGE_OVERLAPS = 'Its mirror image would overlap it. Centre it on the plane, or turn symmetry off.',
+export const IMAGE_OVERLAPS = 'Its mirror image would overlap it. Centre it on the plane, or turn symmetry off.',
   IMAGE_LOCKED = 'Its mirror image is locked. Unlock it, or turn symmetry off.';
 // A piece the model could place somewhere. Anything else has no image, and is left for the model to refuse.
 const placeable = (b) => part(b.part) && [b.x, b.y, b.z, b.r].every(Number.isInteger) && b.r >= 0 && b.r <= 3;
@@ -194,7 +199,11 @@ function imagePatch(patch, next, p, sym) {
 // pieces it reached on the other side, or { error }. What was asked for comes first in each list, and the images after it.
 // When a piece and its partner are both in the edit only one can go where it was sent, so one side leads throughout: the
 // side of the first piece named that has one. The other side gets the image of what the leading side does.
-export function symmetric(bricks, ops, sym) {
+// Given `how`, { held, keep }, `pairs` in the answer is what each piece named has for an image, by id, or null for none.
+// `held` is that of an earlier edit that this one goes on with: a piece is a pair then only with what it was one with before.
+// A piece in `keep` is not removed for being an image, and `kept` counts those.
+export function symmetric(bricks, ops, sym, how = null) {
+  const { held, keep } = how ?? {};
   const byId = new Map(bricks.map((b) => [b.id, b])),
     index = boxIndex(bricks),
     update = new Map((ops.update || []).map((u) => [u.id, u.patch || {}])),
@@ -202,15 +211,15 @@ export function symmetric(bricks, ops, sym) {
     named = [...new Set([...update.keys(), ...remove])]
       .map((id) => byId.get(id))
       .filter((b) => b && b.feature === undefined),
-    sideOf = (b) => {
-      const a = bounds(b);
-      return Math.sign((sym.axis === 'x' ? a.X + a.X2 : a.Z + a.Z2) - 4 * sym.at);
-    },
-    lead = named.map(sideOf).find((s) => s !== 0),
-    images = new Map();
+    lead = named.map((b) => sideOf(b, sym)).find((s) => s !== 0),
+    images = new Map(),
+    pairs = new Map();
+  let kept = 0;
   for (const b of named) {
-    const p = partnerOf(bricks, b, sym, index);
-    if (p && (update.has(p.id) || remove.has(p.id)) && sideOf(b) !== lead) continue;
+    const there = partnerOf(bricks, b, sym, index),
+      p = there && (!held?.has(b.id) || held.get(b.id) === there.id) ? there : null;
+    pairs.set(b.id, p?.id ?? null);
+    if (p && (update.has(p.id) || remove.has(p.id)) && sideOf(b, sym) !== lead) continue;
     let patch = null;
     if (!remove.has(b.id)) {
       const next = { ...b, ...update.get(b.id) };
@@ -223,6 +232,10 @@ export function symmetric(bricks, ops, sym) {
       if (p) patch = imagePatch(update.get(b.id), next, p, sym);
     }
     if (!p) continue;
+    if (!patch && keep?.has(p.id) && !remove.has(p.id)) {
+      kept++;
+      continue;
+    }
     // A lock lets nothing through but unlocking.
     if (p.locked === true && !(patch && Object.keys(patch).every((k) => k === 'locked')))
       return { error: IMAGE_LOCKED };
@@ -276,6 +289,7 @@ export function symmetric(bricks, ops, sym) {
       remove: [...remove],
     },
     mirrored: reached + twins.length,
+    ...(how && { pairs, kept }),
   };
 }
 // Patches that make every piece in the list another part. A part that fits the old footprint only when turned is turned;

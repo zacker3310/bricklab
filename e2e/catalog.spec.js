@@ -114,7 +114,7 @@ test.describe('any number of groups', () => {
 });
 
 test.describe('search', () => {
-  const box = (page) => palette(page).getByRole('combobox', { name: 'Search pieces' });
+  const box = (page) => palette(page).getByRole('combobox', { name: 'Search Pieces' });
 
   test('/ opens the search, and Enter puts the piece in hand and opens its tab', async ({ studio, page }) => {
     await studio.open();
@@ -154,7 +154,7 @@ test.describe('search', () => {
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('dome');
     await expect(palette(page).getByRole('status')).toHaveText('');
-    await expect(commands(page)).toHaveText(['Round 2 × 2 dome']);
+    await expect(commands(page)).toHaveText(['Round 2 × 2 Dome']);
     await page.keyboard.press('Escape');
 
     await studio.press('ControlOrMeta+K');
@@ -166,7 +166,7 @@ test.describe('search', () => {
     await studio.open();
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('search pieces');
-    await expect(commands(page)).toHaveText(['Search pieces…']);
+    await expect(commands(page)).toHaveText(['Search Pieces…']);
     await page.keyboard.press('Enter');
     await expect(box(page)).toBeFocused();
     await page.keyboard.type('cone');
@@ -404,10 +404,10 @@ test.describe('recent and starred', () => {
     await studio.until((d) => partsShown(d).join() === 'b24', 'the starred piece');
     expect(await spoken(page, 'star')).toBe('Unstar Brick 2 × 4. It is starred');
     await pick(studio, 'Round', 'd22');
-    expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 dome');
+    expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 Dome');
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('star this');
-    await expect(commands(page)).toHaveText(['Star this piece']);
+    await expect(commands(page)).toHaveText(['Star This Piece']);
     await page.keyboard.press('Enter');
     await studio.reload();
     await studio.click('category:Starred');
@@ -416,7 +416,7 @@ test.describe('recent and starred', () => {
     await studio.click('part:b24');
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('star this');
-    await expect(commands(page)).toHaveText(['Unstar this piece']);
+    await expect(commands(page)).toHaveText(['Unstar This Piece']);
     await page.keyboard.press('Enter');
     expect((await shelf(studio)).starred).toEqual(['d22']);
     // Taken off by mistake it can be starred again, since its tile stays until the tab is opened anew.

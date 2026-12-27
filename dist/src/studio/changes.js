@@ -10,11 +10,16 @@ import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
 import { brickOf, carry, followPivot, showSelection } from './selection.js';
 import { followSteps } from './steps-view.js';
+import { endBooklet } from './print.js';
+import { followExploded, followSection } from './inside.js';
+import { resetView } from './view-actions.js';
 import { ignoreId } from './aim.js';
 import { spotsFor } from './spots.js';
 import { endDrag } from './drag.js';
 import { updatePreview } from './build-tool.js';
 import { forgetEdits } from './edit-actions.js';
+import { closeFix } from './fixes.js';
+import { followSymmetry, spotFor } from './commit.js';
 
 let saveTimer;
 export function saveOnChange() {
@@ -27,8 +32,13 @@ export function saveOnChange() {
 export function watchModel() {
   // Undo and redo can flip gravity back, so the saved setting follows the model.
   model.onChange((left) => {
-    if (left) forgetEdits();
+    if (left) {
+      forgetEdits();
+      resetView();
+    }
+    endBooklet();
     if (state.drag) endDrag(false);
+    closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
     if (model.fallen)
       toast(
@@ -37,7 +47,7 @@ export function watchModel() {
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
     if (state.aim) {
-      state.aim.ok = !model.valid(state.aim, ignoreId());
+      state.aim.ok = !spotFor(state.aim, ignoreId()).why;
       if (state.aim.asked) Object.assign(state.aim, spotsFor(state.aim.asked, state.aim));
     }
     followSteps(left);
@@ -47,6 +57,8 @@ export function watchModel() {
     followPivot();
     state.sel = state.sel.filter(live);
     state.measure = state.measure.filter(live);
+    followSymmetry(followSection());
+    followExploded();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.
     if (session.pick) updatePreview();

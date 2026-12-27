@@ -124,9 +124,9 @@ test.describe('the View panel', () => {
     let d = await studio.diag();
     expect(d.view.panel).toBe(false);
     expect(d.zones.find((zone) => zone.id === 'view').disabled).toBe(true);
-    await command(studio, 'View panel');
+    await command(studio, 'View Panel');
     d = await studio.diag();
-    expect(d.toast).toBe('Leave Steps to open the View panel');
+    expect(d.toast).toBe('Leave Steps to open the View Panel');
     expect(d.view.panel).toBe(false);
     expect(d.steps).not.toBeNull();
     await studio.press('Escape');
@@ -146,14 +146,14 @@ test.describe('the View panel', () => {
     await studio.press('Space');
     const closed = await studio.diag();
     expect([closed.view.panel, closed.focus]).toEqual([false, null]);
-    await command(studio, 'View panel');
+    await command(studio, 'View Panel');
     expect((await studio.diag()).view.panel).toBe(true);
   });
 
   test('it stays through opening another build', async ({ studio }) => {
     await studio.open({ project: PAIR });
     await studio.click('view');
-    await command(studio, 'New build');
+    await command(studio, 'New Build');
     const d = await studio.until((now) => now.pieces === 0, 'the empty plate');
     expect(d.view.panel).toBe(true);
   });
@@ -336,6 +336,16 @@ for (const [renderer, name] of [
       await studio.press('x');
       await quiet(studio);
       expect((await studio.diag()).view.xray).toBe(true);
+      // The first time makes the mesh that draws what is seen through in order, with the shape of each part once.
+      const first = await takeUploads(page);
+      expect(total(first, 'vertex'), 'vertex bytes for the first X-ray').toBe(0);
+      expect(total(first, 'made'), 'bytes of new vertex buffers for the first X-ray').toBeLessThan(3_000_000);
+      expect((await takeMaps(studio)).maps, 'the first X-ray casts the shadows there were').toBe(0);
+      await studio.press('x');
+      await quiet(studio);
+      await takeUploads(page);
+      await studio.press('x');
+      await quiet(studio);
       const on = await takeUploads(page);
       expect(total(on, 'vertex'), 'vertex bytes for X-ray on').toBe(0);
       // No new buffer for a part either: 65 pieces have a matrix and a colour each, and what is made is for the toast.
@@ -352,7 +362,14 @@ for (const [renderer, name] of [
       expect(edit, 'vertex bytes for one piece').toBeLessThan(4096);
       await studio.press('x');
       await quiet(studio);
-      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes for X-ray off').toBe(0);
+      // The camera has not drawn the part that was edited since, so its matrices go over once more, 128 of 64 bytes.
+      const off = total(await takeUploads(page), 'vertex');
+      expect(off, 'vertex bytes for X-ray off after an edit').toBeLessThanOrEqual(128 * 64);
+      for (const what of ['on', 'off']) {
+        await studio.press('x');
+        await quiet(studio);
+        expect(total(await takeUploads(page), 'vertex'), `vertex bytes for X-ray ${what} without one`).toBe(0);
+      }
     });
 
     test('an edit and X right after a frame was drawn have the shadows they should too', async ({ studio }) => {
@@ -429,7 +446,7 @@ test('X with the wheel open still deletes, and the command turns X-ray on over S
 test('X-ray stays through opening another build and is gone after a reload', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.press('x');
-  await command(studio, 'New build');
+  await command(studio, 'New Build');
   await studio.until((d) => d.pieces === 0, 'the empty plate');
   expect((await studio.diag()).view.xray).toBe(true);
   await studio.reload();
@@ -586,7 +603,8 @@ test.describe('the turntable', () => {
     const drawn = () =>
       studio.page.evaluate(async () => {
         const { world } = await import('./src/studio/stage.js');
-        return [world.outline.visible, world.measureLine.visible];
+        // The pieces of a step have frames, and those of Measure an outline.
+        return [world.outline.visible || world.frameMeshes.length > 0, world.measureLine.visible];
       });
     await studio.open({ project: PAIR });
     await studio.press('m');
@@ -616,7 +634,7 @@ test.describe('the turntable', () => {
     await studio.open({ project: PAIR });
     await command(studio, 'Turntable');
     await turning(studio);
-    await command(studio, 'Front view');
+    await command(studio, 'Front View');
     await expectCamera(studio, FRONT);
     expect((await studio.diag()).view.turntable).toBe(false);
   });
@@ -656,7 +674,7 @@ test.describe('the turntable', () => {
 
     // The file is chosen before the turntable starts, and what was in it is said once it has been read.
     const chooser = studio.page.waitForEvent('filechooser');
-    await command(studio, 'Open a file…');
+    await command(studio, 'Open a File…');
     const file = await chooser;
     await command(studio, 'Turntable');
     await turning(studio);

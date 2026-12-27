@@ -15,7 +15,7 @@ cd bricklab
 python3 -m http.server 4173 --directory dist
 ```
 
-Open `http://localhost:4173`. A new workshop starts on an empty plate; the marquee and starter builds are under **My builds**. To force the WebGL 2 fallback, open `http://localhost:4173/?renderer=webgl`; `?renderer=webgpu` forces WebGPU. Either one applies to that visit only.
+Open `http://localhost:4173`. A new workshop starts on an empty plate; the marquee and starter builds are under **My Builds**. To force the WebGL 2 fallback, open `http://localhost:4173/?renderer=webgl`; `?renderer=webgpu` forces WebGPU. Either one applies to that visit only.
 
 Run the domain tests with Node 20 or later:
 
@@ -47,15 +47,16 @@ npm run test:e2e
 
 ## Architecture
 
-- `dist/builds/` and `dist/src/marquee.js`: marquee builds, stored as ordinary project files and listed for **My builds**. `node tools/concorde.mjs` regenerates the Concorde.
+- `dist/builds/` and `dist/src/marquee.js`: marquee builds, stored as ordinary project files and listed for **My Builds**. `node tools/concorde.mjs` regenerates the Concorde.
 - `dist/src/model.js`: integer stud/plate domain model, atomic validated transactions and batches, labelled undo/redo, assemblies, versioned project serialization, part catalog and starter builds.
 - `dist/src/cad.js`: nominal units, group turn, mirror and array, measuring, gizmo maths and typed-number parsing.
 - `dist/src/connect.js`: typed connectors and the connection graph.
 - `dist/src/snap.js`: the placement solver, which ranks nearby spots by distance and connection and explains its choice.
 - `dist/src/check.js`, `dist/src/bom.js`, `dist/src/steps.js`: build diagnostics, the parts list and support-ordered instruction steps. `checker.js` and `check-worker.js` run the diagnostics in a worker after an edit.
-- `dist/src/ldraw.js` and `dist/src/gltf.js`: a build as an LDraw file and back, with a report of what an import left out and why, and a build as binary glTF. The Export dialog writes both, and **Open project file** reads LDraw (`.ldr`, `.mpd`, `.dat`) in a worker, as a new build with a report of what was left out.
+- `dist/src/ldraw.js` and `dist/src/gltf.js`: a build as an LDraw file and back, with a report of what an import left out and why, and a build as binary glTF. The Export dialog writes both, and **Open Project File** reads LDraw (`.ldr`, `.mpd`, `.dat`) in a worker, as a new build with a report of what was left out.
 - `dist/src/commands.js`: the command palette and the HTML number inputs.
 - `dist/src/scene.js`: WebGPU renderer with Three.js automatic WebGL 2 fallback (and a report to `main.js` when WebGPU fails mid-session), geometry caches, instanced part batches, lighting, camera, raycasting and placement feedback.
+- `dist/src/see-through.js` and `dist/src/clear-order.js`: clear pieces, and every piece in X-ray, are drawn by one mesh from the furthest to the nearest. Their own meshes stay for shadows and picking.
 - `dist/src/hud.js`: the HUD: which layout a window gets, hit zones, hover, press and keyboard focus. It produces a display list and draws nothing itself.
 - `dist/src/hud/`: what the HUD lays out, as methods it attaches to itself (10 modules): `desktop.js` and `phone.js` are the layouts; `panels.js` holds the hint line, the inspector, Measure, instruction playback and Design; `dialogs.js` the dialogs and Settings; `piece-wheel.js` the wheel; `primitives.js` the tiles, text, buttons and fields everything is made of; `theme.js` the colours and sizes; `safe-area.js` the notch and home-bar insets.
 - `dist/src/studio-ui.js`: builds that display list out of the same plastic as the bricks, in a second 3D scene drawn over the build. Panels and buttons are moulded tiles, labels and icons are printed decals, catalog pieces use the real part geometry and colour swatches are round plates, all under one light.
@@ -68,15 +69,15 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 ## Implemented scope
 
-83 parametric pieces in ten groups (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 24 colours, each solid, clear or metal; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG snapshots; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
+83 parametric pieces in ten groups (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 24 colours, each solid, clear or metal; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG pictures at up to four times the size of the screen, with or without a background; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
 Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The shadows are drawn again only when a piece changed, not while the view turns. The model is capped at 4,000 pieces: the most that kept to 60 frames a second, to within a frame or two, on WebGL 2 while the view turns, on an Apple M4, in the densest build measured.
 
 ## On phones
 
-Press / or **Search pieces** to find a piece by name, size or shape, such as `4x2 roof`. **Recent** holds the last twelve pieces you placed, and **Starred** up to twelve you keep. Both stay on this device. The desktop layout needs a window 560 px high; a lower one gets the layout of a phone on its side.
+Press / or **Search Pieces** to find a piece by name, size or shape, such as `4x2 roof`. **Recent** holds the last twelve pieces you placed, and **Starred** up to twelve you keep. Both stay on this device. The desktop layout needs a window 560 px high; a lower one gets the layout of a phone on its side.
 
-On small screens, and on any screen whose main pointer is a finger, tablets included, the studio switches to a touch layout. Which one is chosen by the space available. In portrait, a slim top bar holds the menu, project name, Undo and Redo, and a dock at thumb height holds Build, Select, Move, the piece in hand and Turn. In landscape, the dock becomes a rail down the left edge and Undo, Redo and the menu sit in the top-right corner. The catalog is a sheet you open by tapping the piece in hand; picking a shape puts it away. Everything else lives in the ⋯ menu: My builds, Export, Snapshot, Workshop settings, Help, Check, Parts, Steps, Measure, Design and Commands. The bars, the dock, the rail, the sheet and the dialogs stay inside the device's safe areas, as do the piece wheel and the aim bubble, and every control is at least 44 px. Set position, among the Commands, moves the selection to typed numbers. While pieces are hidden, a Show all button is on screen.
+On small screens, and on any screen whose main pointer is a finger, tablets included, the studio switches to a touch layout. Which one is chosen by the space available. In portrait, a slim top bar holds the menu, project name, Undo and Redo, and a dock at thumb height holds Build, Select, Move, the piece in hand and Turn. In landscape, the dock becomes a rail down the left edge and Undo, Redo and the menu sit in the top-right corner. The catalog is a sheet you open by tapping the piece in hand; picking a shape puts it away. Everything else lives in the ⋯ menu: My Builds, Export, Snapshot, Workshop Settings, Help, Check, Parts, Steps, Measure, Design and Commands. The bars, the dock, the rail, the sheet and the dialogs stay inside the device's safe areas, as do the piece wheel and the aim bubble, and every control is at least 44 px. Set Position, among the Commands, moves the selection to typed numbers. While pieces are hidden, a Show All button is on screen.
 
 Touch has no hover, so a finger places pieces in two taps: the first aims (the ghost appears on the studs you tapped, red if it can't go there, with a bubble to turn, raise, lower, place or cancel) and tapping the ghost where it stands or Place puts it down. One-finger drag turns the camera, pinch zooms, two fingers pan, and pressing and holding a piece opens its wheel. A mouse keeps its hover ghost and one-click placing at any window size.
 
@@ -84,11 +85,11 @@ Touch has no hover, so a finger places pieces in two taps: the first aims (the g
 
 Every build is saved on this device half a second after an edit, and when the page is left. It goes to two places: a copy of the build on the plate, under the same key and in the same form as every version since the first, and a library of named builds in the browser's database. Opening a starter or a file makes a new build; the one that was on the plate stays in the library, and Undo still goes back to it.
 
-**My builds** shows them all, each with a picture, taken when you leave the build, save it or open this list. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built. If both were changed, the plate stays as it is and the other tab's copy is kept in the build's versions.
+**My Builds** shows them all, each with a picture, taken when you leave the build, save it or open this list. Open, make, rename, duplicate, download or delete a build there. The build on the plate is saved before another one opens, and Undo goes back to it, also across several builds. Deleted builds stay in the trash for 30 days. A tab you come back to shows what another tab built. If both were changed, the plate stays as it is and the other tab's copy is kept in the build's versions.
 
 **Versions** on a build's page lists what was kept of it: the build as you found it when you started, one about every ten minutes while it changes, one before a restore unless that state is in the list already, and any you save yourself under a name. Named versions stay; of the others the last 20 do. Restore one as a single Undo step, or open it as a copy.
 
-**Share** on a build's page, among the Commands and in the phone's menu copies a link that holds the whole build, up to roughly 300 pieces. Nothing is uploaded: the build is in the part of the address that a browser does not send. Whoever opens the link gets a copy in My builds, and the build they had stays. A build too big for a link is offered as a project file instead.
+**Share** on a build's page, among the Commands and in the phone's menu copies a link that holds the whole build, up to roughly 300 pieces. Nothing is uploaded: the build is in the part of the address that a browser does not send. Whoever opens the link gets a copy in My Builds, and the build they had stays. A build too big for a link is offered as a project file instead.
 
 An assistant can do the same through WebMCP:
 
@@ -98,7 +99,7 @@ An assistant can do the same through WebMCP:
 | `list_brick_builds`   | Lists the builds and the trash. With `id` it reads one without opening it, with `versions_of` it lists the versions kept of a build                                                                                                                                                                           |
 | `edit_brick_library`  | `action`: open, new, rename, duplicate, delete, restore, save_version (optional `label`), restore_version (needs `version`). Optional `id` (without it, the build on the plate; restore needs one), `name` (60 characters at most), `starter` (blank, studio, tower) and `dry_run`. It cannot delete for good |
 
-The first visit with this version takes the build of the earlier one into the library and leaves the old copy as it is, so going back to an earlier version loses nothing. A build this version cannot read is never written over: it is kept, and **Download the build that could not be opened** appears among the Commands. Two tabs with the same build keep both copies: one on the plate, the other among its versions, or as a build of its own where that is not possible. Where the browser offers no database (some private windows, or a page that is not served over https), only the copy on the device is kept, with the last three builds that were left, and the studio says so.
+The first visit with this version takes the build of the earlier one into the library and leaves the old copy as it is, so going back to an earlier version loses nothing. A build this version cannot read is never written over: it is kept, and **Download the Build That Could Not Be Opened** appears among the Commands. Two tabs with the same build keep both copies: one on the plate, the other among its versions, or as a build of its own where that is not possible. Where the browser offers no database (some private windows, or a page that is not served over https), only the copy on the device is kept, with the last three builds that were left, and the studio says so.
 
 ## Install and offline
 
@@ -117,14 +118,18 @@ Press **W** or pick Move. Click a piece to select it; Shift or ⌘ adds to the s
 - **Gizmo:** drag an arrow to move along X, Y or Z, the square to slide across the plate, or the ring to turn in quarter turns. Pieces follow on the stud grid, the outline turns red and the hint says why if the spot would be refused, and nothing changes until you let go.
 - **Numbers:** click a value in the panel and type. `7` or `-2` is an absolute position, `+3` or `~-1` is relative, and units convert: `24mm`, `2 studs`, `5 plates`. Values that land between grid positions are refused.
 - **Keys:** arrows nudge in the direction they look like on screen (Shift for 4 studs), `[` and `]` or Page Up and Down change height (Shift for a brick's height), R turns, ⌘D copies, ⌘G groups, ⇧⌘G ungroups, ⌘A selects all, ⌘I inverts, Delete removes and Esc clears.
-- **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show all. Hidden pieces still collide.
+- **Panel:** Flip mirrors in place, Twin makes a mirrored copy alongside, and Array repeats by a step. Linked selects everything gripped to the selection. Isolate hides everything else until Show All. Hidden pieces still collide.
 
-- **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select all, the box and the lasso leave locked pieces out and say how many. **Unlock all pieces** is among the Commands.
+- **Lock:** L, or the Lock button, locks what is selected and unlocks it again. A locked piece stays as it is, and the wheel says why. Select All, the box and the lasso leave locked pieces out and say how many. **Unlock All Pieces** is among the Commands.
 - **Replace:** gives the part or the colour in hand to the whole selection, as one undo step. If one piece cannot take it, nothing changes and the message says why.
 
 **I** picks up part, colour and finish from any piece, with any tool. **K**, or the clock beside Undo and Redo, shows the last steps in a row: press one to go there, and the later ones stay until you build something.
 
 Every action is one undo step, whatever it touches, and repeated nudges count as one. ⌘K opens the command palette, which searches every command.
+
+## Symmetry
+
+Press `Y` for live symmetry across X, then Z, then off, or use Symmetry in the Move tool or the palette. What you do on one side is done on the other in the same step. If a piece can't have an image, the studio says which one and why. Symmetry isn't saved with the build.
 
 ## Views
 
@@ -132,7 +137,7 @@ Press **O**, or **Ortho** in the View panel, for a flat (orthographic) view, whe
 
 ## The build plate
 
-The size at the top right, **Build plate** in the phone's menu or in the Commands, chooses what the build stands on: a plate of 16, 32, 48 or 64 studs a side, or a bare table 128 studs wide with no studs of its own. The change is one undo step. When pieces would be off the new plate it is refused, and **Show them** selects those pieces. A build on another ground than the plate of 32 is saved as version 4, which older copies of the studio refuse to open.
+The size at the top right, **Build Plate** in the phone's menu or in the Commands, chooses what the build stands on: a plate of 16, 32, 48 or 64 studs a side, or a bare table 128 studs wide with no studs of its own. The change is one undo step. When pieces would be off the new plate it is refused, and **Show Them** selects those pieces. A build on another ground than the plate of 32 is saved as version 4, which older copies of the studio refuse to open.
 
 ## Snapping
 
@@ -142,40 +147,50 @@ The Build tool keeps a spot that works exactly where you point. If the spot woul
 
 **Design** (or ⌘K) holds named parameters such as `gap = 2` or `posts = gap + 2`. Values can be arithmetic with `+ - * /`, parentheses, `min`, `max`, `round`, `floor` and `ceil`, and can name other parameters; a unit is just a label, with no conversion. Project files can only do arithmetic, since nothing is evaluated as code.
 
-In Array, turn on **Keep linked** and any field can use a parameter. The copies then stay derived from their source: move or repaint the source and they follow; change a parameter and they rebuild, as one undo step. Anything that wouldn't fit, like a pattern past the plate edge or a loop between parameters, is refused and changes nothing. Copies can't be edited alone, though a selection that includes their source can move or delete them together. Dissolve turns a pattern into plain pieces. With gravity on, a pattern whose pieces fall out of step dissolves itself and says so, and Undo brings it back. A pattern's copies follow its step only: they don't turn with the source's group, so turn a pattern by dissolving it first.
+In Array, turn on **Keep Linked** and any field can use a parameter. The copies then stay derived from their source: move or repaint the source and they follow; change a parameter and they rebuild, as one undo step. Anything that wouldn't fit, like a pattern past the plate edge or a loop between parameters, is refused and changes nothing. Copies can't be edited alone, though a selection that includes their source can move or delete them together. Dissolve turns a pattern into plain pieces. With gravity on, a pattern whose pieces fall out of step dissolves itself and says so, and Undo brings it back. A pattern's copies follow its step only: they don't turn with the source's group, so turn a pattern by dissolving it first.
 
-**Link around…** makes 2 or 4 copies in quarter turns about a point, and **Link mirror…** makes a mirror image across X or Z. Both follow their source, take parameters, and can be edited or dissolved in Design. A build with either is saved as version 6, which older copies of the studio refuse to open.
+**Link Around…** makes 2 or 4 copies in quarter turns about a point, and **Link Mirror…** makes a mirror image across X or Z. Both follow their source, take parameters, and can be edited or dissolved in Design. A build with either is saved as version 6, which older copies of the studio refuse to open.
 
 ## Half studs
 
 Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. Give the pane the clear finish to see through it. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
 
-The two jumper plates have one stud in the middle, between the studs of what is under them. A piece brought near it snaps there. To put pieces half a stud on by hand, turn on **Half steps** in Workshop settings: the arrow keys, the steppers and the phone's Move bar then go by half a stud. X and Z also take 3.5 or +0.5, and **Move selection by…** in the Commands moves in all directions at once. Half a stud off, a piece cannot stand on a plate, whose studs are where they are, but it can on the bare table. Such a build is saved as version 5, which older copies of the studio refuse to open.
+The two jumper plates have one stud in the middle, between the studs of what is under them. A piece brought near it snaps there. To put pieces half a stud on by hand, turn on **Half Steps** in Workshop Settings: the arrow keys, the steppers and the phone's Move bar then go by half a stud. X and Z also take 3.5 or +0.5, and **Move Selection By…** in the Commands moves in all directions at once. Half a stud off, a piece cannot stand on a plate, whose studs are where they are, but it can on the bare table. Such a build is saved as version 5, which older copies of the studio refuse to open.
 
 ## Check, parts and steps
 
-**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date, unless you are editing the steps.
+**Check** lists pieces that float, rest on smooth tops with nothing gripping them, carry a load on one stud or reach far past their support, structures that stand apart, and parameters and patterns that can't be worked out. Show selects and frames the pieces involved. What it says about smooth tops, single studs and long reaches goes by rules of thumb and is marked as an estimate; the rest is fact, and none of it is structural analysis. **Parts** lists quantities by part and colour and downloads as CSV. It shows no prices or weights because the studio has no data for them. **Steps** works out a build order from what holds what up, then steps through it with the arrow keys, and Print produces pages with a picture and parts for each step. Editing the build leaves Steps, since the order is then out of date, unless you are editing the steps. Where a safe repair is known, Fix stands beside Show. It shows on the build what would move or be added, and nothing changes until you press Apply. One Undo takes it back.
 
 The order can be your own. Press **Edit** in Steps, or E, and pick pieces by click, tap or part card. **Earlier** and **Later** (`[` and `]`) move them, **Split** puts them in a new step, and steps can be joined, reordered or set back to automatic. A piece that nothing holds yet is pointed out and not refused. Every edit can be undone, and the printed pages and the LDraw export follow the same order.
 
+**Print** makes a booklet: a cover with a picture, the parts, and each step with what it needs. The first steps of a large build are seen from nearer by. Sub-builds stand in a box, and a step is not cut in two unless it needs more than about 45 kinds of parts. You see how far it is and can cancel at any time. When it is ready, press Print.
+
+## Looking inside
+
+**Section Plane** cuts a build open along any axis, and pieces across it are cut and closed. **Exploded View** lifts every course off the one below. Both are in the View panel and the command palette, and neither changes the build.
+
+## Pictures
+
+**Export** saves a picture of your build at one, two or four times the size of the screen, with or without a background. The dialog says what will be in it, and a size that this device cannot manage is grey. **Snapshot** saves one the way you chose last.
+
 ## Colours and finishes
 
-The colours you use keep their places beside the pieces, and **All colours** opens a page with all twenty-four. **Solid**, **Clear** and **Metal** stand under them there. The paint ring opens the same page for the piece it is on, and there are commands too (`Finish: clear`). A build that uses one of the twelve newer colours is saved as version 8, which older copies of the studio refuse to open. A finish alone needs no newer version. LDraw files get clear and metal pieces as solid ones, and the studio says so; glTF files carry both.
+The colours you use keep their places beside the pieces, and **All Colours** opens a page with all twenty-four. **Solid**, **Clear** and **Metal** stand under them there. The paint ring opens the same page for the piece it is on, and there are commands too (`Finish: Clear`). A build that uses one of the twelve newer colours is saved as version 8, which older copies of the studio refuse to open. A finish alone needs no newer version. LDraw files get clear and metal pieces as solid ones, and the studio says so; glTF files carry both.
 
 ## Locks, finishes, views and steps in the file
 
-A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. **Lock selection** and **Unlock selection** are among the Commands; the other controls come in later versions.
+A project file can hold four more things about a build. The studio opens, keeps, saves and undoes all of them, and an assistant can edit them. **Lock Selection** and **Unlock Selection** are among the Commands; the other controls come in later versions.
 
 - **A locked piece** (`locked`) takes no edit but its unlocking: it cannot be moved, turned, painted, replaced or deleted, and the studio says why. The copies a pattern makes of it are locked with it for as long as the pattern is there. A copy of your own has the finish and not the lock.
 - **A finish** (`finish`: `transparent` or `metallic`) counts as a part of its own in the parts list and the printed steps. The studio draws `transparent` as Clear and `metallic` as Metal.
-- **Saved views** (`cameras`), 24 at most.
-- **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it. It does not show notes and views yet.
+- **Saved Views** (`cameras`), 24 at most.
+- **Building steps** (`instructions`) in an order of your own. Steps plays, prints and edits it, with sub-builds that are built on the plate and then joined, a note of up to 140 characters on a step, and a view kept for a step. New pieces have a frame.
 
 A value this version does not know is kept as it is. An older version opens such a file, keeps the fields and takes no notice of them. An assistant uses `edit_brick_build` for the first three, `list_brick_steps` and `edit_brick_steps` for the steps, all with `dry_run`.
 
 ## Gravity and support
 
-Gravity is off by default, so pieces stay wherever you put them, even in mid-air. Switch it on in **Workshop settings** (the gear in the top bar) and every piece has to be held up. The model then enforces this for every edit: placing, moving, rotating, raising, deleting, undo, import, autosave restore and the WebMCP tools.
+Gravity is off by default, so pieces stay wherever you put them, even in mid-air. Switch it on in **Workshop Settings** (the gear in the top bar) and every piece has to be held up. The model then enforces this for every edit: placing, moving, rotating, raising, deleting, undo, import, autosave restore and the WebMCP tools.
 
 - **Studded tops grip.** Bricks, plates, rounds and the baseplate have studs, so they hold the piece above them and the piece above holds them. A single stud is enough, which allows cantilevers and pieces hanging beneath a bridge.
 - **Smooth tops only carry weight.** Tiles, slopes and domes can have pieces resting on them, but nothing can hang beneath them.
@@ -191,7 +206,7 @@ The rules decide support only. There's no tipping, centre-of-mass or load-streng
 
 ## Known limitations
 
-- **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
+- **WebGPU falls back to WebGL 2 when it fails.** Any lost WebGPU device (twice in one session) or uncaptured WebGPU error makes the studio save the build, remember to use WebGL 2 in this browser, reopen on WebGL 2 and say so in a toast. Workshop Settings shows the renderer in use and the error that caused a switch. WebGPU gets another try once the browser updates (its user agent changes).
 - **WebGL 2 fallback.** On one macOS machine in October 2026, every three.js WebGL render (including a single cube) logged ANGLE "Metal error: Compiler encountered an internal error" and the studio's first WebGL frame did not finish within 60 seconds. The same machine no longer shows it: with Chromium 161 in December 2026 the WebGL 2 studio draws its first frame in about half a second and orbits a 2,000-piece build at 60 frames a second, and every browser test runs on WebGL 2. Reports from other machines are welcome.
 - **Messages on very small screens.** With the catalog or the menu open on a screen of about 320 by 568 there is no free spot, so a message covers a few of their controls for the seconds it is up. Its Undo can always be tapped. In Design on a screen of 568 by 264, Dissolve overlaps More.
 - **Without a library, few builds are kept.** Where the browser's database cannot be used, the build on the plate and the last three before it are all there is. If other tabs push a build off the device, its own tab saves it again when it is left, if there is room. On a full device a tab can go on saying "Saved on this device" until then.
@@ -205,7 +220,7 @@ This round added the browser tests; the studio itself is 0.12.0 unchanged.
 
 PASS: 225 tests under `npm test`, on this machine and on CI.
 
-PASS (headless Chromium 161 on WebGL 2; macOS on an Apple M4, and Linux drawn in software on CI): 450 browser tests in 18 files, driven by real pointer, touch and key events, with any console error failing the test it happened in. They cover placing, stacking, turning, the plate edge and refused placements; paint, copy, raise and lower, delete, with undo and redo; the piece wheel by click, right-click, hold and flick; the Move tool's handles, typed values, box select, group, isolate, mirror and array; Measure; the camera by mouse, wheel, keys and buttons; autosave and reload, the five fixture files of both format versions, damaged and oversized files, a full device store, project export and import, PNG and CSV downloads; the starters and the Concorde; Steps and its printed pages; Check, Parts, Design, the command palette, Workshop settings and Help; opening with no network; and the phone layouts upright and on their side by tap, hold, drag and pinch.
+PASS (headless Chromium 161 on WebGL 2; macOS on an Apple M4, and Linux drawn in software on CI): 450 browser tests in 18 files, driven by real pointer, touch and key events, with any console error failing the test it happened in. They cover placing, stacking, turning, the plate edge and refused placements; paint, copy, raise and lower, delete, with undo and redo; the piece wheel by click, right-click, hold and flick; the Move tool's handles, typed values, box select, group, isolate, mirror and array; Measure; the camera by mouse, wheel, keys and buttons; autosave and reload, the five fixture files of both format versions, damaged and oversized files, a full device store, project export and import, PNG and CSV downloads; the starters and the Concorde; Steps and its printed pages; Check, Parts, Design, the command palette, Workshop Settings and Help; opening with no network; and the phone layouts upright and on their side by tap, hold, drag and pinch.
 
 PASS: 11 pictures of the studio at rest per platform (5 desktop, 6 phone), compared on every run.
 
@@ -225,7 +240,7 @@ PASS (Chromium, macOS, WebGPU, and a click-through on `?renderer=webgl`): select
 
 PASS (Chromium): the Design panel adds parameters, refuses a dependency loop, an out-of-plate result and removing a parameter in use, regenerates a linked pattern, undoes exactly, survives a reload and dissolves keeping its pieces.
 
-NOT YET VERIFIED: a real print dialog or PDF, gizmo dragging by touch, and Safari or Firefox.
+NOT YET VERIFIED: a real printer (PDFs from Chromium in A4 and Letter were looked at), gizmo dragging by touch, and Safari or Firefox.
 
 ## Verification status: 5 October 2026 (before the mouse buttons swapped)
 
@@ -233,7 +248,7 @@ PASS: Seven model tests covering collision/stacking, rotated bounds, history, at
 
 PASS (Chrome, macOS, WebGPU): the starter scene renders with no runtime errors, a click places a brick and autosaves it, and drag-orbit works.
 
-PASS (phone layouts, headless Chrome with touch input): tap to aim, re-aim and place; turning the aimed ghost; the catalog sheet and ⋯ menu in portrait and landscape; long-press for the wheel; My builds and Help fitting a landscape phone. Desktop mouse flows unchanged.
+PASS (phone layouts, headless Chrome with touch input): tap to aim, re-aim and place; turning the aimed ghost; the catalog sheet and ⋯ menu in portrait and landscape; long-press for the wheel; My Builds and Help fitting a landscape phone. Desktop mouse flows unchanged.
 
 PASS: 9 piece-wheel tests covering slot order, flick direction, blocked actions (including gravity), wheel placement and mode labels. In headless Chrome: opening by click, right-click, long press and flick; rotate and raise keeping the wheel open; the paint ring; Move with the original hidden while carried; Shift+Delete applying to each next click; and the phone layout.
 

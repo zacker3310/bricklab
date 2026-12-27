@@ -925,7 +925,7 @@ test('an edit that looks a piece up and then puts another in its place is follow
 });
 
 test('what counts as an edit, and what as none, is the same in both', () => {
-  const whole = (what) => ({ op: 'transaction', what, name: 'Untitled build' }),
+  const whole = (what) => ({ op: 'transaction', what, name: 'Untitled Build' }),
     // Each patch twice, once through update and once through batch: the second time it sets what is already there.
     twice = (n, patches) =>
       patches.flatMap((patch) => [

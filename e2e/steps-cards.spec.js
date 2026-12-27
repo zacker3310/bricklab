@@ -39,7 +39,7 @@ test('More keeps the focus from the keyboard, and the palette has it too', async
   await studio.press('Enter');
   expect((await studio.diag()).focus).toBe('steps:cards');
   expect(await cards(studio)).toEqual([5]);
-  await run(studio, 'More parts of this step');
+  await run(studio, 'More Parts of This Step');
   expect(await cards(studio)).toEqual([1, 2]);
 });
 

@@ -15,6 +15,8 @@ import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
+import { explodeKey, sectionKey } from './inside.js';
+import { fixKey } from './fixes.js';
 import { lastPointerType } from './pointer.js';
 import { nextUnderPointer } from './spots.js';
 
@@ -187,8 +189,29 @@ export function bindKeyboard() {
       action('download');
       return;
     }
+    // So does a fix that is shown and not made yet.
+    if (!state.modal && state.fix) {
+      const own = e.ctrlKey || e.metaKey || e.altKey;
+      // The browser keeps its function keys. Its own Select all would take the page.
+      if (own ? key === 'a' : key.length < 2 || !/^f\d/.test(key)) e.preventDefault();
+      if (own || fixKey(key, e.repeat)) return;
+    }
+    // So does the exploded view, but for the keys that look at the build another way.
+    if (
+      state.view.explode &&
+      !state.modal &&
+      !(key === 'escape' && hud.mode !== 'desktop' && (state.sheet || state.menu))
+    ) {
+      if (!e.ctrlKey && !e.metaKey && explodeKey(key)) e.preventDefault();
+      else if (e.ctrlKey || e.metaKey || !['f', 't', 'o', 'x', 'h'].includes(key)) return;
+    }
     // A tool that waits for a press has Esc first.
-    if (!(key === 'escape' && armed(state.sticky)) && !e.ctrlKey && !e.metaKey && historyKey(key)) {
+    if (
+      !(key === 'escape' && armed(state.sticky)) &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (historyKey(key) || sectionKey(key, e.shiftKey))
+    ) {
       e.preventDefault();
       return;
     }
@@ -309,12 +332,13 @@ export function bindKeyboard() {
       l: 'edit:lock',
       i: 'edit:pick',
       k: 'edit:history',
+      y: 'edit:sym',
     };
     if (e.ctrlKey || e.metaKey) return;
     if (keys[key]) {
       e.preventDefault();
-      // Held down, X would have the whole build flash and O have it jump, and L, I and K would do and undo by turns.
-      if (!'xolik'.includes(key) || !e.repeat) action(keys[key]);
+      // Held down, X would have the whole build flash and O have it jump, and L, I, K and Y would do and undo by turns.
+      if (!'xoliky'.includes(key) || !e.repeat) action(keys[key]);
     }
     if (key === 't') {
       world.home('top');

@@ -20,6 +20,22 @@ import { resolve, patternCopies } from './params.js';
 // of thumb about clutch power, not structural analysis. The rest is fact.
 const OVERHANG = 4,
   ORDER = { error: 0, warning: 1, info: 2 };
+// How far a piece reaches past the studs that are under it, to each side: toward -x, +x, -z and +z. Null for one with nothing
+// under it.
+export function reaches(b, edges) {
+  const cells = edges.filter((e) => e.dir === 'below').flatMap((e) => e.at);
+  if (!cells.length) return null;
+  const a = bounds(b),
+    xs = cells.map((c) => c[0] - 0.5),
+    zs = cells.map((c) => c[2] - 0.5);
+  return [
+    Math.min(...xs) - a.X / 2,
+    a.X2 / 2 - 1 - Math.max(...xs),
+    Math.min(...zs) - a.Z / 2,
+    a.Z2 / 2 - 1 - Math.max(...zs),
+  ];
+}
+export const tooFar = (reach) => reach >= OVERHANG;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function diagnose(
   bricks,
@@ -98,8 +114,7 @@ export function diagnose(
     over = [];
   for (const b of bricks) {
     if (b.y === 0 || float.has(b.id)) continue;
-    const a = bounds(b),
-      edges = g.get(b.id),
+    const edges = g.get(b.id),
       under = edges.filter((e) => e.dir === 'below' && e.type !== 'rest'),
       top = edges.filter((e) => e.dir === 'above'),
       side = edges.filter((e) => e.type === 'side'),
@@ -108,18 +123,8 @@ export function diagnose(
         side.reduce((t, e) => t + e.count, 0);
     // What turns on a hinge has that to hold it as well.
     if (grip === 1 && top.length && !edges.some((e) => e.type === 'hinge')) weak.push(b.id);
-    const cells = edges.filter((e) => e.dir === 'below').flatMap((e) => e.at);
-    if (cells.length && !side.length) {
-      const xs = cells.map((c) => c[0] - 0.5),
-        zs = cells.map((c) => c[2] - 0.5),
-        reach = Math.max(
-          Math.min(...xs) - a.X / 2,
-          a.X2 / 2 - 1 - Math.max(...xs),
-          Math.min(...zs) - a.Z / 2,
-          a.Z2 / 2 - 1 - Math.max(...zs),
-        );
-      if (reach >= OVERHANG && !top.some((e) => e.type !== 'rest')) over.push(b.id);
-    }
+    const far = side.length ? null : reaches(b, edges);
+    if (far?.some(tooFar) && !top.some((e) => e.type !== 'rest')) over.push(b.id);
   }
   if (weak.length)
     out.push({

@@ -53,6 +53,8 @@ export function makeState() {
     tree: { open: new Set(), at: 0 },
     // The point that turns go about, as { x, z } in studs, or null for the middle of what is selected.
     pivot: null,
+    // The plane of live symmetry, as { axis: 'x' | 'z', at } in studs, or null while it is off: see symmetry.js.
+    sym: null,
     // The loop being drawn with the lasso: see lasso.js.
     lasso: null,
     // Whether the edit tools stand in place of the Move bar on a touch screen.
@@ -62,11 +64,31 @@ export function makeState() {
     // The history bar, or null while it is closed: how far its marks are scrolled, and the steps it last showed.
     history: null,
     visOff: new Set(),
+    // The pieces that the section plane cuts away. outOfSight() in ../view.js answers both.
+    behind: new Set(),
     measure: [],
     steps: null,
-    // Ways of looking, set in the View panel: see view-actions.js.
-    view: { panel: false, light: 'workshop', xray: false, ortho: false, turntable: false },
+    // Ways of looking, set in the View panel: see view-actions.js. And of a picture of it: how many times the size of the
+    // view, whether it has the pieces alone, and how large the canvas is that it is drawn on, in pixels.
+    view: {
+      panel: false,
+      light: 'workshop',
+      xray: false,
+      ortho: false,
+      turntable: false,
+      // The section plane, or null, how many pieces it cuts away, and which bar is open: see inside.js.
+      section: null,
+      cut: 0,
+      bar: null,
+      // How far the exploded view pulls the courses apart, as { spread }, or null.
+      explode: null,
+      png: 1,
+      clear: false,
+      buffer: [0, 0],
+    },
     findings: [],
+    // The fix that is shown on the build and not made yet, or null: see fixes.js.
+    fix: null,
     // The LDraw file being read, or the report of the last one: see interchange.js.
     exchange: null,
     page: 0,
@@ -124,6 +146,7 @@ export function openStage() {
 export function bindResize() {
   window.addEventListener('resize', () => {
     world.resize();
+    state.view.buffer = world.bufferSize;
     hud.resize();
     world.ui?.resize(innerWidth, innerHeight);
   });

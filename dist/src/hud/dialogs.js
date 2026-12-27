@@ -1,7 +1,8 @@
 // The dialogs: one frame and what each kind of dialog holds, and the Settings layout, which is measured first so the
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
-import { groundName, part } from '../model.js';
+import { repairable } from '../repair.js';
+import { groundName, part, titled } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
@@ -26,10 +27,10 @@ export function settingsLayout(mw) {
         ? 'Pieces need something to hold them up, and unsupported pieces fall.'
         : 'Pieces stay wherever you put them, even in mid-air.',
     ],
-    ['sound', 'Brick sounds', s.sound, 'A soft click when you place, paint or remove a piece.'],
+    ['sound', 'Brick Sounds', s.sound, 'A soft click when you place, paint or remove a piece.'],
     [
       'half',
-      'Half steps',
+      'Half Steps',
       s.half,
       s.half
         ? 'Pieces you move or place go by half a stud.'
@@ -66,20 +67,24 @@ export function settingsLayout(mw) {
 }
 // What Check says about each finding, set for a finger: the heading beside Show, and under the two of them why it matters
 // and what to do about it. A card is as high as the longest finding needs, so every page holds the same number of them.
+// Where one has a Fix, that stands beside Show, or on a narrow phone the two of them under the words.
 function findingCards(hud, mw) {
-  const cards = hud.s.findings.map((item) => {
+  const fixes = hud.s.findings.some(repairable),
+    below = fixes && mw < 500,
+    taken = below ? 86 : fixes ? 254 : 170,
+    cards = hud.s.findings.map((item) => {
       const why = hud.lines(item.why, mw - 86, 12);
       // A reason can quote a long expression. Three lines of it are enough to know it by.
       if (why.length > 3) why.splice(2, Infinity, why[2] + '…');
       return {
-        head: hud.lines(`${item.message}${item.estimate ? ' (estimate)' : ''}`, mw - 170, 15, 650),
+        head: hud.lines(`${item.message}${item.estimate ? ' (estimate)' : ''}`, mw - taken, 15, 650),
         why,
         fix: hud.lines(item.fix, mw - 86, 12),
       };
     }),
-    beside = Math.max(44, ...cards.map(({ head }) => head.length * 19)),
+    beside = Math.max(below ? 24 : 44, ...cards.map(({ head }) => head.length * 19)),
     under = Math.max(0, ...cards.map(({ why, fix }) => (why.length + fix.length) * 16));
-  return { cards, beside, height: 6 + beside + under + 10 };
+  return { cards, beside, below, height: 6 + beside + under + 10 + (below ? 50 : 0) };
 }
 export function modal(type) {
   const w = this.w,
@@ -87,11 +92,12 @@ export function modal(type) {
     s = this.s,
     touch = this.mode !== 'desktop';
   const mw = Math.min(w - 24, 620),
-    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room.
+    // Findings set for a finger. The dialog grows until it holds four of them, where the screen has the room between the
+    // island and the home indicator: it stands in the middle of the screen, so the greater of the two counts twice.
     found = type === 'check' && touch ? findingCards(this, mw) : null,
     tall = found ? Math.max(576, 126 + Math.min(4, found.cards.length) * (found.height + 8)) : touch ? 576 : 560,
     mh = Math.min(
-      h - 32,
+      h - (found ? Math.max(32, 2 * this.safe.t, 2 * this.safe.b) : 32),
       type === 'help'
         ? 580
         : type === 'settings'
@@ -113,18 +119,21 @@ export function modal(type) {
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
-  const ts = this.w < 500 ? 19 : 24;
+  const most = this.w < 500 ? 19 : 24;
   const titles = {
-    help: 'A little help. A lot of possibility.',
-    new: 'Start fresh?',
-    settings: 'Workshop settings',
-    check: 'Check the build',
-    parts: 'Parts list',
+    help: 'A Little Help. A Lot of Possibility.',
+    new: 'Start Fresh?',
+    settings: 'Workshop Settings',
+    check: 'Check the Build',
+    parts: 'Parts List',
     design: 'Design',
-    plate: 'Build plate',
-    cams: viewsTitle(this, mw - 84, ts),
+    plate: 'Build Plate',
+    cams: viewsTitle(this, mw - 84, most),
   };
   const title = titles[type] || exchangeTitle(this, type) || type,
+    // One that is only just too long is written a little smaller instead.
+    one = this.fit(title, mw - 84, most, 750),
+    ts = one < most - 2 ? most : one,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   exchangeDialog(this, type, x, y, mw, mh);
@@ -132,19 +141,19 @@ export function modal(type) {
   if (type === 'cams') viewsDialog(this, x, y, mw);
   if (type === 'help') {
     const rows = [
-      ['Place a brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
-      ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
+      ['Place a Brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
+      ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-      ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
-      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
-      ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
+      ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],
+      ['Act on a Piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
+      ['Keep Going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-      ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
-      ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
-      ['Measure and search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
+      ['Undo / Redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
+      ['Quick Views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
+      ['Precise Moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
+      ['Measure and Search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
       ['Brackets', 'Building sideways on them is not in the studio yet'],
-      ['Keep your work', 'Autosave is local to this browser and device'],
+      ['Keep Your Work', 'Autosave is local to this browser and device'],
     ];
     const twoCols = h < 620,
       perCol = twoCols ? Math.ceil(rows.length / 2) : rows.length,
@@ -161,7 +170,7 @@ export function modal(type) {
   if (type === 'check') {
     const f = s.findings,
       high = found ? found.height : 80,
-      per = Math.floor((mh - (found ? 126 : 140)) / (high + 8)),
+      per = Math.max(1, Math.floor((mh - (found ? 126 : 140)) / (high + 8))),
       pages = Math.max(1, Math.ceil(f.length / per)),
       page = Math.min(s.page, pages - 1);
     if (!f.length)
@@ -202,10 +211,19 @@ export function modal(type) {
           this.text(item.why, x + 54, yy + 40, this.fit(item.why, mw - 186, 12, 400), C.muted);
           this.text(item.fix, x + 54, yy + 60, this.fit(item.fix, mw - 186, 12, 400), C.muted);
         }
-        this.button('check:show:' + index, 'Show', x + mw - 108, yy + (touch ? 6 : 20), 76, touch ? 44 : 40, {
+        const mend = repairable(item),
+          right = x + mw - 108,
+          // On the desktop Fix stands under Show, which leaves the words their room.
+          [top, bh] = found ? [found.below ? high - 52 : 6, 44] : mend ? [6, 32] : [20, 40];
+        this.button('check:show:' + index, 'Show', right, yy + top, 76, bh, {
           small: true,
           aria: `Show ${item.message}`,
         });
+        if (mend)
+          this.button('check:fix:' + index, 'Fix', found ? right - 84 : right, yy + (found ? top : 42), 76, bh, {
+            small: true,
+            aria: `Show a fix for ${item.message}`,
+          });
       });
       if (pages > 1) this.pager(x, y, mw, mh, page, pages);
     }
@@ -227,12 +245,14 @@ export function modal(type) {
     );
     l.rows.slice(page * per, page * per + per).forEach((r, i) => {
       const yy = y + 92 + i * 46,
-        def = part(r.part);
+        def = part(r.part),
+        name = titled(r.name),
+        colour = titled(r.colour);
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
       this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex, r.finish);
-      this.text(r.name, x + 78, yy + 20, this.fit(r.name, mw - 260, 14, 600), C.text, 600);
+      this.text(name, x + 78, yy + 20, this.fit(name, mw - 260, 14, 600), C.text, 600);
       // A finish goes under the colour, because beside it there is no room for one.
-      (r.finish ? r.colour.split(', ') : [r.colour]).forEach((line, k, { length }) =>
+      (r.finish ? colour.split(', ') : [colour]).forEach((line, k, { length }) =>
         this.text(line, x + mw - 150, yy + 28 - 8 * length + 16 * k, 12, C.muted),
       );
       this.text(`× ${r.qty}`, x + mw - 36, yy + 20, 14, C.text, 700, 'right');

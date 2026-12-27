@@ -2,15 +2,16 @@
 // it on touch screens, the Measure panel, instruction playback, and the Design panel that the Design dialog shows.
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
-import { part, fullName } from '../model.js';
+import { part, partTitle, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
+import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
 import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
-import { cardPages, pickedOf, stepsBox, stepsStrip } from './steps.js';
+import { LEAST, cardPages, pickedOf, stepNote, stepsBox, stepsStrip } from './steps.js';
 import {
   editTools,
   groupInHand,
@@ -28,6 +29,8 @@ export function hint() {
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id),
     halves = s.half ? '  ·  Half steps on' : '';
   if (s.drag?.note) return s.drag.note;
+  if (s.view.explode) return 'Exploded view. Look around, then Done to keep building.';
+  if (s.fix) return 'This is what the fix would do  ·  Enter applies it  ·  Esc cancels';
   if (s.steps?.edit) return 'Click pieces to pick them  ·  [ and ] move them a step  ·  Esc stops editing';
   if (s.steps) return 'Arrow keys step through  ·  Orbit to look around  ·  Esc leaves';
   if (s.history && !s.sticky) return 'Click a mark to go to that step  ·  Arrow keys step through  ·  Esc leaves';
@@ -46,7 +49,7 @@ export function hint() {
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
   }
   if (slot && b) {
-    const why = blockedSlots(s.model, b)[slot.id];
+    const why = blockedSlots(s.model, b, s.sym)[slot.id];
     if (why) return `${slot.label}: ${why}`;
   }
   if (s.wheel)
@@ -70,6 +73,8 @@ export function inspector() {
     list = this.selected();
   if (!list.length) return;
   const box = exactBox(list),
+    // With both halves of something selected, the numbers are those of the half that goes where it is sent.
+    from = s.sym ? exactBox(leading(s.model.bricks, list, s.sym)) : box,
     w = this.w,
     pw = 212,
     x = w - pw - 72,
@@ -77,8 +82,8 @@ export function inspector() {
     one = list.length === 1,
     held = lockInHand(s).n,
     title =
-      (one ? fullName(part(list[0].part)) : `${list.length} pieces`) +
-      (held ? `, ${held < list.length ? `${held} ` : ''}locked` : ''),
+      (one ? partTitle(part(list[0].part)) : `${list.length} Pieces`) +
+      (held ? `, ${held < list.length ? `${held} ` : ''}Locked` : ''),
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
@@ -96,9 +101,9 @@ export function inspector() {
   this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
   let y = top + 56;
   [
-    ['x', 'X', box.x, 'studs'],
-    ['y', 'Y', box.y, 'plates'],
-    ['z', 'Z', box.z, 'studs'],
+    ['x', 'X', from.x, 'studs'],
+    ['y', 'Y', from.y, 'plates'],
+    ['z', 'Z', from.z, 'studs'],
   ].forEach(([a, label, v, unit]) => {
     const by = s.half && a !== 'y' ? 'half a stud' : 'one';
     this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
@@ -140,11 +145,11 @@ export function inspector() {
       ['xf:connected', 'Linked'],
     ],
     [
-      ['xf:samepart', 'Same part'],
-      ['xf:samecolor', 'Same colour'],
-      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
+      ['xf:samepart', 'Same Part'],
+      ['xf:samecolor', 'Same Colour'],
+      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
     ],
-    ...(links ? [linkTools(['Link around…', 'Link mirror…'])] : []),
+    ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
     ...(more ? [editTools(s), selectionTools(s)] : []),
   ];
   for (const row of grid) {
@@ -159,7 +164,7 @@ export function inspector() {
 export function showAll(hud, x, y, w, h) {
   const { model, visOff } = hud.s;
   if (visOff.size && model.bricks.some((b) => visOff.has(b.id)))
-    hud.button('xf:showall', 'Show all', x, y, w, h, { small: true, aria: 'Show all pieces' });
+    hud.button('xf:showall', 'Show All', x, y, w, h, { small: true, aria: 'Show All Pieces' });
 }
 // The same actions at finger size, sitting above the dock and as wide as it (or beside the rail, on one row where that
 // fits). On a tablet it stands in the middle.
@@ -226,7 +231,7 @@ export function measurePanel(touch) {
     { x, y } = touch ? clearSpot(top, room(this), solid(this)) || top : { x: this.w - pw - 72, y: 90 };
   this.rr(x, y, pw, 136, 16, '#172330f2');
   this.text('MEASURE', x + 14, y + 20, 11, C.muted, 700);
-  this.text(`Clear gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
+  this.text(`Clear Gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
   const axes = `X ${plural(m.gap.x, 'stud')} · Y ${plural(m.gap.y, 'plate')} · Z ${plural(m.gap.z, 'stud')}`;
   this.text(axes, x + 14, y + 68, this.fit(axes, pw - 28, 12, 400), C.muted);
   this.text(
@@ -252,10 +257,10 @@ export function stepsBar(touch) {
     { x, y, w: pw } = box;
   this.rr(x, y, pw, 84, 18, '#172330f7', null);
   const bw = 46;
-  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous step' });
+  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step' });
   this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
     disabled: i === list.length - 1,
-    aria: 'Next step',
+    aria: 'Next Step',
   });
   this.button('steps:close', 'Done', x + pw - 10 - 54, y + 19, 54, 46, { small: true, aria: 'Leave instructions' });
   if (!touch)
@@ -278,6 +283,12 @@ export function stepsBar(touch) {
     from = cards.wide ? x + 66 : start;
   this.stepCards = cards;
   if (!cards.wide) {
+    // While the steps are edited the words are where a sub-build gets its name.
+    if (edit && (step.sub || step.attach)) {
+      const name = { id: 'steps:name', x: x + 60, y: y + 12, w: Math.max(LEAST, words + 10), h: 60 };
+      this.rr(name.x, name.y, name.w, name.h, 10, '#22313e', C.line);
+      this.zones.push({ ...name, label: `Sub-build ${step.name}. Press to rename it.` });
+    }
     this.text(count, x + 66, y + 26, 14, C.text, 700);
     this.text(size, x + 66, y + 46, 12, C.muted);
     // The sub-build that this step is a part of.
@@ -298,6 +309,7 @@ export function stepsBar(touch) {
   const more = step.parts.length - cards.to;
   if (more) this.text(`+${more}`, from + (cards.to - cards.from) * 62, y + 42, 14, C.muted, 650);
   stepsStrip(this, box, cards);
+  stepNote(this, box);
 }
 // Parameters with their worked-out values, then the patterns built from them in the order they were made. On a touch
 // screen the fields and buttons are a finger high, and Add parameter goes up beside Close to leave the rows its place.
@@ -349,20 +361,20 @@ export function designPanel(x, y, mw, mh) {
     yy += rh;
   });
   if (touch) {
-    this.button('param:add', 'Add parameter', x + mw - 176, y + 8, 116, 44, { small: true });
+    this.button('param:add', 'Add Parameter', x + mw - 176, y + 8, 116, 44, { small: true });
     yy += rows.length ? 10 : rh;
   } else {
-    this.button('param:add', 'Add parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
+    this.button('param:add', 'Add Parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
     yy += rows.length ? 46 : 82;
   }
   this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
   yy += touch ? 10 : 14;
   if (!m.features.length)
     this.text(
-      'Array with Keep linked makes one. Copies follow their source.',
+      'Array with Keep Linked makes one. Copies follow their source.',
       x + 24,
       yy + 18,
-      this.fit('Array with Keep linked makes one. Copies follow their source.', mw - 48, 13, 400),
+      this.fit('Array with Keep Linked makes one. Copies follow their source.', mw - 48, 13, 400),
       C.muted,
     );
   m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {

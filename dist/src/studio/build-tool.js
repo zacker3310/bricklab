@@ -1,16 +1,19 @@
 // Placing in the world: where the piece in hand would go under the pointer, the ghost that previews it, and what a
 // plain click does with each tool.
-import { LIMIT, LIMIT_REACHED } from '../model.js';
+import { LIMIT, LIMIT_REACHED, describe, fullName, part } from '../model.js';
 import { putAt } from '../cad.js';
 import { solve } from '../snap.js';
+import { outOfSight, sectionSide } from '../view.js';
 import { model, session, state, hud, world } from './stage.js';
 import { armed } from '../wheel.js';
 import { toast, clickSound } from './feedback.js';
 import { addSel, brickOf, carry, select, showSelection, setSel } from './selection.js';
 import { openWheel, applySticky } from './wheel-actions.js';
-import { aimOrPlace } from './aim.js';
+import { aimOrPlace, ignoreId } from './aim.js';
+import { added, commit, leftOut, spotFor } from './commit.js';
 import { withFallen } from './transform.js';
 import { lastPointerType } from './pointer.js';
+import { orBehind } from './inside.js';
 import { closeViewPanel, lookOnly, picking } from './view-actions.js';
 import { pickStep } from './step-edit.js';
 import { pressArmed } from './edit-actions.js';
@@ -18,20 +21,32 @@ import { chosen } from './spots.js';
 import { used } from './catalog-actions.js';
 
 let lastSolve = null;
+const placed = () => added().at(-1);
+// Puts a new piece into the build, as Model.add does.
+export const place = (b) => commit({ add: [b] }, `Place ${fullName(part(b.part))}`, { plain: () => model.add(b) });
+// Gives one piece of the build other values, as Model.update does. `lift` is for the wheel: see commit().
+export const change = (b, patch, lift = null) =>
+  commit({ update: [{ id: b.id, patch }] }, describe(b, patch), { lift, plain: () => model.update(b.id, patch) });
 // Drops a carried piece (Move) or a copy of it (Copy) where the pointer points. A sticky Copy keeps the copy in hand.
 function dropCarried() {
   const c = state.carry;
   session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
   if (!session.candidate) return;
-  const err =
-    c.mode === 'move' ? model.update(c.id, putAt(brickOf(c.id), session.candidate)) : model.add(session.candidate);
+  const from = c.mode === 'move' && brickOf(c.id),
+    err = from ? change(from, putAt(from, session.candidate)) : place(session.candidate);
   if (err) {
     toast(err);
     return;
   }
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
-  toast(withFallen(c.mode === 'move' ? 'Moved' : 'Copy placed'), 'undo');
+  toast(
+    leftOut() ??
+      (c.mode === 'move'
+        ? orBehind(c.id, withFallen('Moved'), 'Moved')
+        : orBehind(placed(), withFallen('Copy placed'), 'Copied')),
+    'undo',
+  );
   updatePreview();
 }
 // Where the piece in hand would go: the Build piece, or a carried piece (Move/Copy) with its own shape, colour and turn.
@@ -57,7 +72,7 @@ export function makeCandidate(x, y) {
       point: hit.point,
       dir: hit.dir,
       eye: ray.origin,
-      unseen: state.visOff,
+      unseen: outOfSight(state),
       frameOnly: hit.frameOnly,
       ignore,
       offset: session.heightOffset,
@@ -70,9 +85,14 @@ export function makeCandidate(x, y) {
   lastSolve = found;
   return { part: id, color: c ? c.color : state.color, ...(finish && { finish }), ...found.spot };
 }
+const behind = (b) => !!state.view.section && sectionSide(b, state.view.section, world.extents) < 0;
 export function updatePreview() {
+  if (state.fix) {
+    world.preview(state.fix.ghosts, true);
+    return;
+  }
   if (state.aim) {
-    world.preview(state.modal || state.wheel ? null : state.aim, state.aim.ok);
+    world.preview(state.modal || state.wheel ? null : spotFor(state.aim, ignoreId()).ghosts, state.aim.ok);
     return;
   }
   if (
@@ -97,16 +117,22 @@ export function updatePreview() {
   session.candidate = makeCandidate(session.lastPointer.x, session.lastPointer.y);
   // A full build takes no new piece anywhere. One that only moves is already counted.
   const full = model.bricks.length >= LIMIT && state.carry?.mode !== 'move',
-    ok = !!session.candidate && lastSolve.ok && !full;
-  world.preview(session.candidate, ok);
+    // With symmetry on both sides have to be free, and the piece that is moved may go where its image was.
+    both = state.sym && session.candidate && spotFor(session.candidate, ignoreId()),
+    ok = !!session.candidate && (both ? !both.why : lastSolve.ok) && !full;
+  world.preview(both ? both.ghosts : session.candidate, ok);
   world.marks(ok ? lastSolve.marks : null);
   const why = !session.candidate
     ? ''
     : full
       ? LIMIT_REACHED
-      : session.pick
-        ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
-        : (lastSolve.snapped ? 'Snapped: ' : '') + lastSolve.why;
+      : both && !!both.why === lastSolve.ok
+        ? (both.why ?? '')
+        : session.pick
+          ? `${session.pick.i + 1} of ${session.pick.list.length}: ${lastSolve.why}`
+          : (behind(session.candidate) ? 'Behind the section plane. ' : '') +
+            (lastSolve.snapped ? 'Snapped: ' : '') +
+            lastSolve.why;
   if (why !== state.snapWhy) {
     state.snapWhy = why;
     state.spots = !!session.pick;
@@ -148,8 +174,8 @@ export function clickWorld(x, y, touch = false, mods = {}) {
           state.sel.filter((o) => !gone.has(o)),
           { exact, picked },
         );
-      } else addSel(group);
-    } else setSel(group);
+      } else addSel(group, id);
+    } else setSel(group, { first: id });
     if (state.sel.length) closeViewPanel();
     return;
   }
@@ -164,12 +190,14 @@ export function clickWorld(x, y, touch = false, mods = {}) {
   if (state.tool === 'build') {
     session.candidate = makeCandidate(x, y);
     if (session.candidate) {
-      const err = model.add(session.candidate);
+      const err = place(session.candidate);
       if (err) toast(err);
       else {
         clickSound();
         used({ part: session.candidate.part, colour: session.candidate.color });
-        if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
+        if (leftOut()) toast(leftOut(), 'undo');
+        else if (state.behind.has(placed())) toast(orBehind(placed(), '', 'Placed'), 'undo');
+        else if (model.bricks.length % 25 === 0) toast(model.bricks.length + ' pieces. Looking good!');
         updatePreview();
       }
     }

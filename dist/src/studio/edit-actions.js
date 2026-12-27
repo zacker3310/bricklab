@@ -5,7 +5,8 @@
 // that keeps going, so it has the same chip and the same Stop, and a change of tool ends it: `armed` in ../wheel.js
 // lists them.
 import { armed } from '../wheel.js';
-import { finishOf, fullName, part, reach, unheld } from '../model.js';
+import { outOfSight } from '../view.js';
+import { finishOf, fullName, part, reach, titled, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
 import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
@@ -22,11 +23,14 @@ import { used } from './catalog-actions.js';
 import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
 import { edit, lockPieces, need, plural, withFallen } from './transform.js';
+import { trial } from './commit.js';
+import { forgetSymmetry } from './symmetry.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 import { focusOn } from './keyboard.js';
 
-const units = () => unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden: state.visOff });
+const units = () =>
+  unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden: outOfSight(state) });
 
 // Does what a control or a command of these tools asks for, and answers whether the id was one of those.
 export function editAction(id, { add = false } = {}) {
@@ -141,7 +145,7 @@ function giveFinish(name) {
   if (!n) toast(`${list.length === 1 ? 'That is' : 'They are'} ${word} already`);
   else if (held && list.length > 1) toast(stuck(held));
   else if (edit({ update }, `Change the finish of ${what}`))
-    toast(`${what} ${n === 1 ? 'is' : 'are'} ${word} now`, 'undo');
+    toast(withFallen(`${what} ${n === 1 ? 'is' : 'are'} ${word} now`), 'undo');
 }
 // Gives the part or the colour in hand to everything selected, as one step, or to nothing.
 function replaceWith(what) {
@@ -153,7 +157,7 @@ function replaceWith(what) {
     left = list.length - update.length;
   if (!update.length) toast(paint ? 'Nothing to paint' : 'Nothing to replace');
   else if (held && list.length > 1) toast(stuck(held));
-  else if (!paint && list.length > 1 && model.check({ update }) === unheld(model.plate))
+  else if (!paint && list.length > 1 && trial({ update }) === unheld(model.plate))
     toast('They would not reach each other. Turn gravity off first.');
   else if (edit({ update }, `${paint ? 'Paint' : 'Replace'} ${plural(update.length)}`)) {
     used(paint ? { colour: state.color } : { part: state.part });
@@ -174,7 +178,7 @@ function toggleLock() {
   const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
   if (state.carry) carry(null);
   if (list.length) lockPieces(list, !allLocked(list));
-  else toast('Select some pieces with the Move tool first');
+  else toast('Select some pieces with the Move Tool first');
 }
 function unlockAll() {
   const list = model.bricks.filter((b) => b.locked === true);
@@ -253,6 +257,7 @@ export function forgetEdits() {
   state.pivot = null;
   state.replacing = false;
   state.history = null;
+  forgetSymmetry();
   if (armed(state.sticky)) stopSticky();
 }
 
@@ -283,6 +288,11 @@ function pick(key, add) {
     toast('These pieces are hidden. Show them to select them.');
     return;
   }
+  const unseen = outOfSight(state);
+  if (row.ids.length && row.ids.every((id) => unseen.has(id))) {
+    toast('These pieces are behind the section plane');
+    return;
+  }
   if (state.tool !== 'transform') action('tool:transform');
   const named = row.kind === 'group' || row.kind === 'pattern' ? [row.id] : [];
   if (!add && hud.mode === 'desktop') {
@@ -291,7 +301,7 @@ function pick(key, add) {
   }
   const on = new Set(state.sel),
     before = state.exact ? state.picked : units().groups;
-  if (row.ids.every((id) => on.has(id) || state.visOff.has(id))) {
+  if (row.ids.every((id) => on.has(id) || unseen.has(id))) {
     const gone = new Set(row.ids);
     setSel(
       state.sel.filter((id) => !gone.has(id)),
@@ -332,7 +342,7 @@ async function rename() {
   }
   const { kind, id, name } = about,
     typed = await askFields(
-      `Rename ${kind}`,
+      `Rename ${titled(kind)}`,
       [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
       (values) => (buildName(values.name) ? null : `A ${kind} needs a name`),
     );

@@ -135,7 +135,7 @@ test('when a version was made: the time of day, and the day in a word where it w
   assert.equal(momentText(NaN, now), '');
   for (const reason of ['opened', 'auto', 'manual', 'before-restore', 'elsewhere'])
     assert.notEqual(whyText(reason), whyText('x'));
-  assert.equal(whyText(null), 'Kept earlier');
+  assert.equal(whyText(null), 'Kept Earlier');
 });
 
 test('how long ago something was, at each boundary', () => {

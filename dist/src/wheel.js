@@ -1,4 +1,5 @@
 import { COLORS, COPY_LOCKED, LOCKED, groundName } from './model.js';
+import { bothSides, refusal, sourcesOf } from './symmetry.js';
 // The piece wheel: eight actions around a selected piece, always in the same direction so a hand can learn them.
 // Up raises and down lowers, rotate sits on the clockwise side, and Delete is kept away from the actions people repeat.
 // `kind` says how an action behaves: tweaks apply at once and keep the wheel open, the picker opens a colour ring,
@@ -33,12 +34,22 @@ export function tweak(id, b) {
 }
 // Why each tweak would be refused right now, as slot id → message. It asks the model, so the wheel never offers what the
 // build would refuse: collisions, plate edges, side-stud clashes and, with gravity on, support. A copy of a pattern and a
-// locked piece refuse every change, so of those only Copy and Use are left.
-export function blockedSlots(model, b) {
+// locked piece refuse every change, so of those only Copy and Use are left. With live symmetry the image has to be able to
+// follow, and `sym` is its plane. `held` is what its pairs are in a run of moves, see refusal().
+export function blockedSlots(model, b, sym = null, held = null) {
+  if (!sym || held) return blocked(model, b, sym, held);
+  // The wheel asks with every frame, and to look for the image takes a walk of the build.
+  const { revision, bricks } = model,
+    key = [revision, b.id, sym.axis, sym.at].join();
+  if (remembered.bricks !== bricks || remembered.key !== key) remembered = { bricks, key, out: blocked(model, b, sym) };
+  return remembered.out;
+}
+let remembered = {};
+function blocked(model, b, sym, held = null) {
   const out = {};
-  const held = b.feature ? COPY_LOCKED : b.locked === true && LOCKED;
-  if (held) {
-    for (const s of SLOTS) if (s.id !== 'copy' && s.id !== 'use') out[s.id] = held;
+  const fixed = b.feature ? COPY_LOCKED : b.locked === true && LOCKED;
+  if (fixed) {
+    for (const s of SLOTS) if (s.id !== 'copy' && s.id !== 'use') out[s.id] = fixed;
     return out;
   }
   for (const s of SLOTS) {
@@ -47,9 +58,11 @@ export function blockedSlots(model, b) {
       out.lower = `The ${groundName(model.plate)} is in the way`;
       continue;
     }
-    const err = model.valid({ ...b, ...tweak(s.id, b) }, b.id);
+    const err = refusal(model, { ...b, ...tweak(s.id, b) }, b.id, sym, held);
     if (err) out[s.id] = err;
   }
+  const { error } = sym ? bothSides(model.bricks, { remove: [b.id] }, sym, { keep: sourcesOf(model) }) : {};
+  if (error) for (const id of ['paint', 'delete', 'move']) out[id] = error;
   return out;
 }
 // The wheel's centre: on the piece, slid inward just enough to keep a wheel of the given radius on screen.

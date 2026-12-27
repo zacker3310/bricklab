@@ -18,6 +18,7 @@ import { watchPictures } from './studio/pictures.js';
 import { openSharedLink } from './studio/sharing.js';
 import { exposeDiagnostics } from './studio/diagnostics.js';
 import { registerTools } from './studio/webmcp.js';
+import { bindSteps } from './studio/steps-view.js';
 import { loop } from './studio/loop.js';
 
 // The service worker makes the studio installable and lets it open offline. It registers before the renderer starts, so
@@ -47,6 +48,7 @@ bindPointer();
 bindKeyboard();
 bindShelf();
 bindResize();
+bindSteps();
 tendBuilds();
 watchPictures();
 exposeDiagnostics();

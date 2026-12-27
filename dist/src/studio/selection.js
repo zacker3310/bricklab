@@ -4,10 +4,12 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
+import { frames, keptBox, outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
 import { lookOnly } from './view-actions.js';
+import { isCutAway } from './visibility.js';
 
 export const brickOf = (id) => model.piece(id);
 // Sets or clears the piece in hand; a piece being moved is hidden from the scene until it's dropped or put back.
@@ -24,31 +26,51 @@ export function select(id) {
   hud.dirty = true;
 }
 // In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
-function stepSelection({ list, i, pick }) {
-  if (!pick.length) return list[i].ids;
+export function stepSelection({ list, i, pick }) {
+  const seen = (id) => !isCutAway(id);
+  if (!pick.length) return list[i].ids.filter(seen);
   const shown = shownAt(list, i);
-  return pick.filter((id) => shown.has(id));
+  return pick.filter((id) => shown.has(id) && seen(id));
+}
+// Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
+// there are of each kind.
+export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
+export function frameStep({ list, i, pick }, section = state.view.section) {
+  const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
+    groups = frames(list, i, model.bricks, { pick, section, unseen: new Set([...state.visOff, ...cut]) });
+  world.highlight(groups.map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })));
+  framed = { ...NONE, ...Object.fromEntries(groups.map((g) => [g.kind, g.boxes.length])) };
+}
+const NONE = { step: 0, pick: 0, join: 0 };
+export let framed = NONE;
+function noFrames() {
+  world.highlight(null);
+  framed = NONE;
 }
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
-  // The turntable shows the build and nothing about it.
-  if (state.view.turntable) {
+  // The turntable and the exploded view show the build and nothing about it.
+  world.symmetryAt(lookOnly() ? null : state.sym);
+  if (state.view.turntable || state.view.explode) {
+    noFrames();
     world.select([]);
     world.gizmo(null);
     world.line(null);
     return;
   }
+  if (state.steps) frameStep(state.steps);
+  else noFrames();
   const onMove = state.tool === 'transform' && !state.wheel && !lookOnly(),
     list = onMove ? selBricks() : [];
   world.select(
     state.selected
       ? [state.selected]
       : state.steps
-        ? stepSelection(state.steps)
-        : onMove
+        ? []
+        : onMove || state.fix
           ? state.sel
           : state.tool === 'measure'
             ? state.measure
@@ -61,7 +83,7 @@ export function showSelection() {
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
-      const q = exactBox([o]);
+      const q = keptBox(o, state.view.section);
       return { x: (q.x + q.x2) / 2, y: ((q.y + q.y2) / 2) * UNIT, z: (q.z + q.z2) / 2 };
     };
     world.line(mid(a), mid(c));
@@ -99,19 +121,26 @@ export function followPivot() {
 export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // Selects these pieces, each with the whole of its topmost group. `exact` takes just these, as the hierarchy panel picks
 // them, and `picked` are the ids of the rows that were picked there.
-export function setSel(ids, { exact = false, picked = [] } = {}) {
-  const list = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids);
-  state.sel = [...list].filter((id) => !state.visOff.has(id));
+export function setSel(ids, { exact = false, picked = [], first = null } = {}) {
+  const whole = exact ? new Set(ids) : withGroups(model.bricks, model.assemblies, ids),
+    // The piece that was pointed at goes before the rest of its group: with symmetry on, the side of the first one leads.
+    list = whole.has(first) ? new Set([first, ...whole]) : whole;
+  const unseen = outOfSight(state);
+  state.sel = [...list].filter((id) => !unseen.has(id));
   state.exact = exact && state.sel.length > 0;
   state.picked = state.exact ? picked : [];
   showSelection();
   hud.dirty = true;
 }
 // Adds pieces that were picked on the build, with their groups. What was picked in the panel before stays as it is.
-export function addSel(ids) {
+export function addSel(ids, first = null) {
   const more = withGroups(model.bricks, model.assemblies, ids),
     { groups } = state.exact ? unitsOf(model, { sel: more }) : { groups: [] };
-  setSel([...state.sel, ...more], { exact: state.exact, picked: [...state.picked, ...groups] });
+  setSel([...state.sel, ...more], {
+    exact: state.exact,
+    picked: [...state.picked, ...groups],
+    first: state.sel[0] ?? first,
+  });
 }
 // Selects many pieces that nobody pointed at one by one, such as all of them or those in a box, and leaves locked ones
 // out, so that what is selected can be moved. With `add` they join the selection, which keeps a locked piece it had.
@@ -119,7 +148,8 @@ export function selectFree(ids, { add = false } = {}) {
   const before = add ? state.sel : [],
     had = new Set(before),
     locked = lockedIds(model),
-    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !state.visOff.has(id)),
+    unseen = outOfSight(state),
+    asked = [...withGroups(model.bricks, model.assemblies, ids)].filter((id) => !had.has(id) && !unseen.has(id)),
     free = asked.filter((id) => !locked.has(id)),
     left = asked.length - free.length;
   // A group whose locked pieces stay behind is not whole, and must not become so with the next piece that is added.

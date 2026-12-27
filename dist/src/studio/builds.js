@@ -181,10 +181,10 @@ export function refuse(err, id, name) {
   if (!(err instanceof LibraryError)) throw err;
   const text = reasonText(err.code, { name: displayName(name), reason: err.message }),
     ways = {
-      unsaved: [['lib:file', 'Download file']],
-      full: [['lib:trash', 'Open the trash']],
+      unsaved: [['lib:file', 'Download File']],
+      full: [['lib:trash', 'Open the Trash']],
       refused: [
-        [`lib:file:${id}`, 'Download file'],
+        [`lib:file:${id}`, 'Download File'],
         [`lib:delete:${id}`, 'Delete'],
       ],
     };
@@ -304,7 +304,7 @@ async function rename(id) {
   const { project, name } = about(id),
     { build } = model,
     typed = await askFields(
-      'Rename build',
+      'Rename Build',
       [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
       (values) => (buildName(values.name) ? null : 'Give the build a name'),
     );
@@ -393,8 +393,8 @@ function askToEmpty() {
   if (!trash?.length) return;
   emptied = trash[0].deleted + 1;
   notify(`Delete ${counted(trash.length, 'build')} for good? This cannot be undone.`, [
-    ['lib:empty:yes', 'Delete for good'],
-    ['lib:back', 'Keep them'],
+    ['lib:empty:yes', 'Delete for Good'],
+    ['lib:back', 'Keep Them'],
   ]);
 }
 async function emptyTrash() {
