@@ -1,7 +1,7 @@
 // A piece that is moved over the build with the arrow keys: what it comes down on, and where the next one goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLORS, HALF, Model, PARTS, bounds, overlap } from '../dist/src/model.js';
+import { COLORS, HALF, HINGE_VERSION, Model, PARTS, bounds, overlap } from '../dist/src/model.js';
 import { askedAt, comesDown, cornerOf, inside, landing, nextTo } from '../dist/src/walk.js';
 
 const color = COLORS[0][1],
@@ -63,6 +63,22 @@ test('what is hidden, cut away or in hand does not stop it', () => {
   assert.equal(comesDown(m, at('b22'), over(0, 0), { unseen: new Set([high.id]) }).target.id, low.id);
   assert.equal(comesDown(m, at('b22'), over(0, 0), { ignore: high.id }).y, 3);
 });
+test('a leaf that is turned away on its hinge does not stop it where it was', () => {
+  const m = new Model(),
+    bricks = [at('b11', 0, 0, 0), at('hp11', 0, 3, 0), at('ha14', 1, 3, 0)].map((b, i) => ({ ...b, id: 'pqr'[i] }));
+  m.replace({ format: 'bricklab', version: HINGE_VERSION, name: 'Gate', bricks, plate: 32 });
+  assert.ok(comesDown(m, at('b11'), over(3, 0)).y > 0);
+  assert.equal(m.setJoint({ a: 'q', b: 'r', angle: 900 }), null);
+  assert.equal(comesDown(m, at('b11'), over(3, 0)).y, 0);
+});
+test('half a stud is a place on the bare table, and the solver is told of half steps', () => {
+  const m = new Model(),
+    corner = { X: 3, Z: 0 };
+  m.replace({ format: 'bricklab', version: 4, name: 'Table', bricks: [], plate: 0 });
+  assert.deepEqual(cornerOf({ part: 'b22', ...landing(m, at('b22'), corner).spot }), corner);
+  assert.equal(landing(m, at('b22'), corner, { half: true }).asked.half, true);
+  assert.equal(landing(m, at('b22'), corner).asked.half, false);
+});
 test('the solver judges the spot, and the plates it is lifted are kept from stud to stud', () => {
   const m = built(at('b24', 0, 0, 0)),
     on = landing(m, at('b22'), over(1, 0));
@@ -113,6 +129,11 @@ test('with no room beside it the next one stays where the last one is, and `free
   assert.deepEqual(
     nextTo(m, m.bricks[0], WAYS, {}, () => false),
     { X: 0, Z: 0, way: RIGHT },
+  );
+  m.add(at('b24', 8, 0, 8));
+  assert.deepEqual(
+    nextTo(m, m.bricks[1], WAYS, {}, () => false),
+    { X: 16, Z: 16, way: RIGHT },
   );
   assert.deepEqual(nextTo(m, m.bricks[0], WAYS, {}, ({ x }) => x === 0).Z, 4);
 });

@@ -71,9 +71,7 @@ export function nextTo(model, placed, ways, how, free = () => true) {
   const { X, Z, X2, Z2 } = bounds(placed),
     open = [];
   for (const way of ways) {
-    const corner = { X: X + way.X * (X2 - X), Z: Z + way.Z * (Z2 - Z) },
-      kept = inside(model, placed, corner);
-    if (kept.X !== corner.X || kept.Z !== corner.Z) continue;
+    const corner = { X: X + way.X * (X2 - X), Z: Z + way.Z * (Z2 - Z) };
     const { ok, spot } = landing(model, placed, corner, how),
       there = ok && cornerOf({ part: placed.part, ...spot });
     if (!ok || there.X !== corner.X || there.Z !== corner.Z || !free(spot)) continue;
