@@ -205,6 +205,12 @@ function badIds(ids, named = new Set()) {
 }
 // Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
 // is right for a file and no answer for an assistant.
+function badView(camera) {
+  return (
+    foreign([camera], ['position', 'target', 'projection']) ||
+    ([undefined, ...PROJECTIONS].includes(camera.projection) ? null : `A projection is ${PROJECTIONS.join(' or ')}`)
+  );
+}
 function badSteps(steps) {
   if (!Array.isArray(steps) || !steps.length) return 'Supply steps as a list of at least one step';
   const named = new Set(),
@@ -237,6 +243,8 @@ function badSteps(steps) {
     if (at !== undefined && !(note && (ids ?? subs.get(attach)).includes(at)))
       return `${step} points at something without a note, or at a piece it does not have`;
     if (camera !== undefined && !isView(camera)) return `${step} has a view that cannot be read`;
+    const bad = camera && badView(camera);
+    if (bad) return bad;
   }
   return null;
 }
@@ -272,14 +280,12 @@ function changeSteps(input) {
   if (!refused && known.includes('ids')) refused = badIds(ids);
   if (!refused && known.includes('steps')) refused = badSteps(steps);
   if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
-  if (!refused && known.includes('name') && !(typeof name === 'string' || (op === 'sub_build' && name === undefined)))
-    refused = 'Supply name as a text';
+  if (!refused && known.includes('name') && !(op === 'sub_build' && name === undefined))
+    if (!(typeof name === 'string' && name.length <= STEP_LIMITS.name))
+      refused = `Supply name as a text of at most ${STEP_LIMITS.name} characters`;
   if (!refused && known.includes('text') && !(typeof text === 'string' && text.length <= STEP_LIMITS.note))
     refused = `Supply text of at most ${STEP_LIMITS.note} characters`;
-  if (!refused && camera)
-    refused =
-      foreign([camera], ['position', 'target', 'projection']) ||
-      ([undefined, ...PROJECTIONS].includes(camera.projection) ? null : `A projection is ${PROJECTIONS.join(' or ')}`);
+  if (!refused && camera) refused = badView(camera);
   let done = null;
   if (!refused) {
     done = stepEdit(
