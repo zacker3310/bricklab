@@ -53,10 +53,11 @@ function change(op, coalesce = null) {
   return done;
 }
 
-// Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected, at the step in which
-// the last of that is placed.
+// Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected. Where Steps was not
+// open it goes to the step in which the last of that is placed, and otherwise it stays at the step that is showing.
 function startEditing() {
-  if (!state.steps) openSteps();
+  const inside = !!state.steps;
+  if (!inside) openSteps();
   const st = state.steps;
   if (!st) return;
   if ('instructions' in model.extra) {
@@ -69,12 +70,8 @@ function startEditing() {
   if (!st.began && chooses(state) && state.sel.length) {
     const sel = new Set(state.sel);
     st.pick = [...sel];
-    goStep(
-      Math.max(
-        st.i,
-        st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))),
-      ),
-    );
+    if (inside) showSelection();
+    else goStep(st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))));
   }
   st.began = true;
   aimAgain();

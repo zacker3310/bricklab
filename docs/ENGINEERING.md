@@ -343,7 +343,8 @@ and 4,000 pieces.
 - The booklet was checked as PDFs from Chromium in A4 and Letter, upright and on its side, not on a real printer or phone, nor in
   Safari or Firefox. A step of 50 to 60 kinds of parts with long names may be cut in two. With X-ray on, a slow machine is
   held for up to about half a second a page.
-- LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
+- An LDraw file from another program gets the smallest of the grounds of 32, 48 and 64 studs and the table that holds it. Its own steps are
+  not read, and the report says so. Some sentences of the library say "on the plate" when there
   is only the table.
 - LDraw: 19 of the 83 parts have no counterpart in the tables. For the two brackets the library may have one. They are left out of a written file and named in its
   report. An import takes only parts that stand upright on whole or half studs and says what it left out. Where the browser has no

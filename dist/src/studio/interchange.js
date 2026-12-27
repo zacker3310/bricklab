@@ -12,6 +12,7 @@ import {
   reportRows,
   reportText,
   startReading,
+  stepNote,
   titleOf,
   unread,
 } from '../exchange.js';
@@ -63,6 +64,7 @@ function notesOn(report, fell) {
     report.recoloured && `${plural(report.recoloured)} took the nearest colour there is.`,
     report.ignoredLines &&
       `${number(report.ignoredLines)} ${report.ignoredLines === 1 ? 'line that only draws was' : 'lines that only draw were'} left out.`,
+    stepNote(report),
   ].filter(Boolean);
 }
 function showReport(result, file, notes) {

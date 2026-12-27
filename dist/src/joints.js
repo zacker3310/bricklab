@@ -5,7 +5,7 @@ import { PLATE, QUARTER, STUD, TURN } from './pose.js';
 // The version of a file with one of these parts in it.
 export const HINGE_VERSION = 9;
 // Rows as parts.js has them. They are a prototype and stay out of that table, so its tabs and lists are as they were. The
-// catalog has a page for them that search and the palette open. `joints` says where a part turns:
+// catalog has a page for them that search and the palette open: `words` are what they are looked for by. `joints` says where a part turns:
 //   kind, gender  only one of each gender of one kind go together
 //   at            a point on the upright line, from the part's x-, bottom, z- corner, in twentieths of a stud
 //   lo, hi        how far the one of gender m turns, in tenths of a degree, when both parts are at the same quarter turn
@@ -15,6 +15,7 @@ export const HINGES = [
     name: '1 × 1, post',
     full: 'Hinge 1 × 1, post',
     group: 'Hinges',
+    words: 'doors gates lids turning',
     w: 1,
     d: 1,
     h: 3,
@@ -26,6 +27,7 @@ export const HINGES = [
     name: '1 × 4, arm',
     full: 'Hinge 1 × 4, arm',
     group: 'Hinges',
+    words: 'doors gates lids turning',
     w: 4,
     d: 1,
     h: 3,

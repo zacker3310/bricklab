@@ -48,8 +48,8 @@ export function historyBar(hud) {
   if (warning && narrow) hud.text(warning, box.x + 14, line + 18, 12, C.muted);
   else if (warning) hud.text(warning, box.x + box.w - 14, line, 12, C.muted, 400, 'right');
   const button = (what, label, r, options) => hud.button(`history:${what}`, label, r.x, r.y, r.w, r.h, options);
-  if (back) button('back', '‹', back, { disabled: !at, aria: 'One step back' });
-  if (forward) button('forward', '›', forward, { disabled: !later, aria: 'One step forward' });
+  if (back) button('back', '‹', back, { disabled: !at, aria: 'One step back', keys: '←' });
+  if (forward) button('forward', '›', forward, { disabled: !later, aria: 'One step forward', keys: '→' });
   button('close', 'Done', done, { small: true, aria: 'Close the undo steps' });
   for (let i = first; i < first + fits; i++) {
     const x = track.x + (i - first) * pitch + 2,

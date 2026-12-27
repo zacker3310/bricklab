@@ -4,7 +4,7 @@
 // With a mouse the choice is kept in session.pick for as long as the solver would give the same answer: a turn, another
 // piece, an edit, or a move of the pointer that changes the answer ends it. On a touch screen it belongs to the ghost.
 import { LIMIT } from '../model.js';
-import { alternatives } from '../alternatives.js';
+import { places } from '../alternatives.js';
 import { model, session, state } from './stage.js';
 
 // What the solver was last asked about the piece in hand, and what it said.
@@ -19,7 +19,7 @@ function find(asked) {
   // Pointed at nothing but a frame, it has no other place to go.
   if (asked.frameOnly) return [];
   const target = (asked.target && model.piece(asked.target.id)) || null;
-  return alternatives(model, { ...asked, target }).filter((found) => found.ok);
+  return places(model, { ...asked, target }).filter((found) => found.ok);
 }
 // Takes note of what the solver said, and answers what to go by: that, or the spot that Tab went on to.
 export function chosen(asked, found) {

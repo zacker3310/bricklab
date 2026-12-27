@@ -656,6 +656,8 @@ export class StudioUI {
     const decal = () => 1 + layer * 3;
     // Where the tallest piece ends: what dims the screen lies over it.
     let highest = 0;
+    // Where the slots of the piece wheel stand.
+    let wheel = null;
     const stack = [],
       under = (x, y) => {
         for (let i = stack.length - 1; i >= 0; i--) {
@@ -704,7 +706,26 @@ export class StudioUI {
         continue;
       }
       if (it.kind === 'sector') {
-        const base = under(it.cx, it.cy),
+        // The slots stand side by side on whatever is highest under any of them, and not each on the one before: that made a
+        // tower of them, whose shadow fell on the colours of the ring.
+        if (wheel?.cx !== it.cx || wheel.cy !== it.cy)
+          wheel = {
+            cx: it.cx,
+            cy: it.cy,
+            base: Math.max(
+              0,
+              ...stack
+                .filter(
+                  (t) =>
+                    t.x < it.cx + it.r1 &&
+                    t.x + t.w > it.cx - it.r1 &&
+                    t.y < it.cy + it.r1 &&
+                    t.y + t.h > it.cy - it.r1,
+                )
+                .map((t) => t.top),
+            ),
+          };
+        const { base } = wheel,
           lift = it.pressed ? -2.5 : it.hover ? 3 : 0,
           depth = DEPTH.button,
           m = this.mesh(this.sectorGeometry(it.r0, it.r1, it.span, depth), this.plastic(it.fill), {
@@ -717,7 +738,7 @@ export class StudioUI {
         continue;
       }
       if (it.kind === 'swatch') {
-        const base = under(it.x + it.w / 2, it.y + it.h / 2),
+        const base = it.ring ? wheel.base : under(it.x + it.w / 2, it.y + it.h / 2),
           r = Math.min(it.w, it.h) / 2 - 1,
           lift = it.selected ? 3 : it.hover ? 1.5 : 0;
         // A round plate: a disc with one stud on top.

@@ -44,6 +44,9 @@ export class HUD {
     this.focus = -1;
     // Whether a message took the control of the build's name out of the list.
     this.nameless = false;
+    // The name of the button with only a picture that the mouse is on, for the line over the tools, and until when it stays.
+    this.named = null;
+    this.namedUntil = 0;
     this.dirty = true;
     this.version = 0;
     // The page of the catalog that was laid out last, and how many there are.
@@ -80,7 +83,9 @@ export class HUD {
   draw() {
     if (!this.dirty) return false;
     this.dirty = false;
-    const s = this.s;
+    const s = this.s,
+      picture = nameOver(this);
+    keepName(this, picture);
     this.zones = [];
     this.items = [];
     this.mode = this.layoutMode();
@@ -166,9 +171,28 @@ export class HUD {
     }
     const focused = this.zones[this.focus];
     if (focused) focusMark(this, focused.mark || focused);
+    // The button may have come, gone or got another name just now.
+    if (nameOver(this) !== picture) this.dirty = true;
     this.version++;
     return true;
   }
+}
+// What the control under the mouse is called, with its key, where only a picture on it says so. A dialog is over the line.
+function nameOver({ s, zones, hover, mode }) {
+  if (!hover || mode !== 'desktop' || s.modal || s.drag) return null;
+  const zone = zones.findLast((z) => z.id === hover);
+  return zone?.picture ? zone.label + (zone.keys ? ` (${zone.keys})` : '') : null;
+}
+// How long a name stays when the mouse goes off its button, in milliseconds: on the way to the next one it crosses a gap.
+const GAP = 150;
+function keepName(hud, over) {
+  const now = performance.now();
+  if (over) [hud.named, hud.namedUntil] = [over, Infinity];
+  else if (hud.hover || hud.s.modal || hud.s.drag) hud.named = null;
+  else if (hud.namedUntil === Infinity) {
+    hud.namedUntil = now + GAP;
+    setTimeout(() => (hud.dirty = true), GAP + 10);
+  } else if (now >= hud.namedUntil) hud.named = null;
 }
 // The white line round the control that keyboard focus is on, no nearer to the edge of the screen than can be seen.
 function focusMark(hud, { x, y, w, h }) {

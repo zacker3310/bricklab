@@ -40,30 +40,38 @@ export function swatch(id, name, col, x, y, w, h, selected, finish) {
   this.zones.push({ id, label: name, x, y, w, h, ...(selected && { on: true }) });
 }
 export function button(id, label, x, y, w, h, options = {}) {
-  const { active = false, disabled = false, icon = null, small = false, fill = null } = options;
+  // `lit` is for a switch that shows by its picture that it is on, and `keys` is the key that does the same.
+  const { active = false, disabled = false, icon = null, small = false, fill = null, lit = false, keys } = options;
   const over = this.hover === id && !disabled;
   this.rr(x, y, w, h, 10, fill || (active ? C.yellow : over ? '#344454' : '#24323f'), null, {
     role: 'button',
     id: disabled ? null : id,
   });
-  const fg = disabled ? '#677887' : active ? '#17202a' : C.text;
+  const fg = disabled ? '#677887' : active ? '#17202a' : lit ? C.yellow : C.text;
   if (icon) {
     this.icon(icon, x + w / 2, y + 18, fg);
     if (label) this.text(label, x + w / 2, y + h - 13, small ? 11 : 12, fg, 550, 'center');
-  } else
-    this.text(
-      label,
-      x + w / 2,
-      y + h / 2,
-      small ? (options.size ?? this.fit(label, w - 8, 12)) : 14,
-      fg,
-      550,
-      'center',
+  } else {
+    const rows = label.split('\n'),
+      size = small ? (options.size ?? evenSize(this, [label], w)) : 14;
+    rows.forEach((row, i) =>
+      this.text(row, x + w / 2, y + h / 2 + (i - (rows.length - 1) / 2) * (size + 3), size, fg, 550, 'center'),
     );
-  this.zones.push({ id, label: options.aria || label || id, x, y, w, h, disabled, ...(active && { on: true }) });
+  }
+  this.zones.push({
+    id,
+    label: options.aria || label || id,
+    ...{ x, y, w, h, disabled },
+    ...((active || lit) && { on: true }),
+    // With no word on it, not even a number, nothing on the button says what it is.
+    ...(!/[\p{L}\p{N}]/u.test(label) && { picture: true }),
+    ...(keys && { keys }),
+  });
 }
 // The one size of text for small buttons side by side: that of the word which needs the smallest.
-export const evenSize = (hud, labels, w) => Math.min(...labels.map((label) => hud.fit(label, w - 8, 12)));
+// A label may be on two lines.
+export const evenSize = (hud, labels, w) =>
+  Math.min(...labels.flatMap((label) => label.split('\n')).map((row) => hud.fit(row, w - 8, 12)));
 // The largest size, down to 8px, at which str fits in maxWidth.
 export function fit(str, maxWidth, size, weight = 550) {
   const c = this.ctx;

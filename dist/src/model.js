@@ -1008,7 +1008,7 @@ export class Model {
     if (!(coalesce && coalesce === this.coalesceKey && now - this.coalesceAt < COALESCE && this.past.length)) {
       this.past.push({ label, state: old });
       if (this.past.length > 80) this.past.shift();
-    }
+    } else if (coalesce.startsWith('hinge:')) this.past.at(-1).label = label;
     this.coalesceKey = coalesce;
     this.coalesceAt = now;
     this.future = [];
