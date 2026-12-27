@@ -1,6 +1,7 @@
 // How a piece of each finish is drawn: what its surface is like, which batch it is drawn in, and the room that metal
 // reflects. A solid piece is drawn as it was before there were finishes, in the batch that has the name of its part.
 import { PARTS, finishOf } from './model.js';
+import { HINGES } from './joints.js';
 
 export const SURFACES = {
   solid: { roughness: 0.3, metalness: 0.02 },
@@ -9,9 +10,9 @@ export const SURFACES = {
 };
 const KINDS = Object.keys(SURFACES),
   // How many pixels a face of the painted room is across.
-  FACE = 64,
-  // The order of the parts' meshes.
-  ORDER = PARTS.map((p) => p.id);
+  FACE = 64;
+// The order of the parts' meshes. Those of the hinges are made when the first such piece comes, and stand after the others.
+export const ORDER = [...PARTS, ...HINGES].map((p) => p.id);
 // Pieces that a section plane cuts to the same shape have a batch of their own, `part|finish|axis:way:constant` with the
 // plane as they see it: see planeFor() in ./view.js.
 export const batchOf = (b, plane = null) => {

@@ -1,6 +1,5 @@
 // The fixes of Check: a repair is worked out when it is asked for, shown on the build as it would be, and made or let go of
 // from its bar. The rules are in ../repair.js and the bar is drawn by ../hud/fix.js.
-import { boxOf } from '../cad.js';
 import { makeRepair, repair, repairable, same } from '../repair.js';
 import { model, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
@@ -63,7 +62,7 @@ function preview(finding, found, show) {
   world.setOverrides(new Map(changed.map((b) => [b.id, b])));
   showSelection();
   updatePreview();
-  const box = boxOf([...ids.map(brickOf), ...changed, ...ghosts]),
+  const box = world.round([...ids.map(brickOf), ...changed, ...ghosts]),
     // On a touch screen the bar lies over the foot of the picture, so the pieces go a little higher in it.
     down = hud.mode === 'desktop' ? 0 : 8;
   world.focus({ ...box, y: box.y - down, y2: box.y2 - down });

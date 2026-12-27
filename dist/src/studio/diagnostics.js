@@ -85,6 +85,9 @@ export function exposeDiagnostics() {
     redoLabel: model.redoLabel,
     backend: world.backend,
     pieces: model.bricks.length,
+    // How many hinges are open, and where the pieces they turn are drawn.
+    joints: model.joints.length,
+    posed: world.posed(),
     revision: model.revision,
     ...drawn,
     frames: world.frames,

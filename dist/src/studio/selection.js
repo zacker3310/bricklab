@@ -4,7 +4,8 @@ import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
 import { unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
-import { frames, keptBox, outOfSight } from '../view.js';
+import { frames, keptBox, outOfSight, roundAll } from '../view.js';
+import { shownBox } from '../turned.js';
 import { armed } from '../wheel.js';
 import { toast } from './feedback.js';
 import { model, state, hud, world } from './stage.js';
@@ -37,7 +38,12 @@ export function stepSelection({ list, i, pick }) {
 export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
 export function frameStep({ list, i, pick }, section = state.view.section) {
   const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
-    groups = frames(list, i, model.bricks, { pick, section, unseen: new Set([...state.visOff, ...cut]) });
+    groups = frames(list, i, model.bricks, {
+      pick,
+      section,
+      unseen: new Set([...state.visOff, ...cut]),
+      pose: world.pose,
+    });
   world.highlight(groups.map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })));
   framed = { ...NONE, ...Object.fromEntries(groups.map((g) => [g.kind, g.boxes.length])) };
 }
@@ -83,7 +89,7 @@ export function showSelection() {
   const [a, c] = state.tool === 'measure' && state.measure.length === 2 ? state.measure.map(brickOf) : [];
   if (a && c) {
     const mid = (o) => {
-      const q = keptBox(o, state.view.section);
+      const q = keptBox(o, state.view.section, world.pose);
       return { x: (q.x + q.x2) / 2, y: ((q.y + q.y2) / 2) * UNIT, z: (q.z + q.z2) / 2 };
     };
     world.line(mid(a), mid(c));
@@ -91,7 +97,8 @@ export function showSelection() {
 }
 // Where the Move tool's handles stand: on the pivot, or in the middle of the pieces, and always half way up them.
 export function gizmoPoint(list, pivot = state.pivot) {
-  const b = exactBox(list);
+  const { pose } = world,
+    b = pose ? roundAll(list.map((o) => shownBox(o, pose))) : exactBox(list);
   return { x: pivot?.x ?? (b.x + b.x2) / 2, y: ((b.y + b.y2) / 2) * UNIT, z: pivot?.z ?? (b.z + b.z2) / 2 };
 }
 // The selected pieces as they stood when they were last looked at, while there is a pivot.

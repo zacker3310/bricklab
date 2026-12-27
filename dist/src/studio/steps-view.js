@@ -9,8 +9,7 @@ import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSectionBar, inSight, leaveExploded, shownBox } from './inside.js';
-import { boxOf } from '../cad.js';
-import { frames } from '../view.js';
+import { frames, uprightBox } from '../view.js';
 import { clearView, keptView } from '../space.js';
 import { stepsEdges } from '../hud/steps.js';
 
@@ -121,7 +120,10 @@ function wanted(step, list, from, edges) {
   const { sub, camera } = step;
   if (camera) {
     const projection = camera.projection === 'orthographic' ? 'orthographic' : 'perspective',
-      boxes = () => frames(list, list.indexOf(step), model.bricks).flatMap((group) => group.boxes);
+      boxes = () =>
+        frames(list, list.indexOf(step), model.bricks, { pose: world.pose }).flatMap((group) =>
+          group.boxes.map(uprightBox),
+        );
     return {
       key: `view:${JSON.stringify(camera)}`,
       kept: { ...camera, projection },
@@ -138,7 +140,7 @@ function wanted(step, list, from, edges) {
   return {
     key: `sub:${sub}`,
     view: () => ({
-      ...clearView(from, boxOf(all), {
+      ...clearView(from, world.round(all), {
         flat: from.projection === 'orthographic',
         shape: world.camera.aspect,
         least: world.controls.minDistance,

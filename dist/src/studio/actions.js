@@ -1,5 +1,4 @@
 // The dispatcher. Every control, key and palette command ends in action(id), so each verb is done in one place.
-import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
@@ -44,7 +43,7 @@ function showPieces(ids) {
   }
   sectionOff();
   setSel(ids);
-  if (ids.length) world.focus(boxOf(selBricks()));
+  if (ids.length) world.focus(world.round(selBricks()));
 }
 // Whether an action changes what the Move tool has selected.
 const onSelection = (id) =>

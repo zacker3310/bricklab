@@ -1,6 +1,7 @@
 // The bars for looking inside a build: where the section plane is and everything that moves it, and how far apart the
 // exploded view pulls the courses. Plain functions that are given the HUD, not methods of it. What the controls do is in ../studio/inside.js.
 import { SPREAD_MAX, sectionRange } from '../view.js';
+import { poseOf } from '../turned.js';
 import { stepsBox } from './steps.js';
 import { C, plural } from './theme.js';
 
@@ -70,7 +71,7 @@ export function sectionBar(hud) {
   const { view, model } = hud.s,
     { axis, at, flip } = view.section,
     { box, beside, wide, cells, less, more, track } = sectionLayout(hud),
-    range = sectionRange(model.bricks, axis) ?? { min: at, max: at },
+    range = sectionRange(model.bricks, axis, poseOf(model)) ?? { min: at, max: at },
     unit = axis === 'y' ? 'plate' : 'stud',
     where = `${axis.toUpperCase()} at ${plural(at, unit)}`,
     gone = view.cut ? `${plural(view.cut, 'piece')} cut away` : 'No whole piece cut away';
