@@ -132,7 +132,9 @@ export function action(id, { keep = false, add = false } = {}) {
     transformAction('paste');
     if (model.revision !== revision) action('tool:transform');
   } else if (id.startsWith('xf:')) {
-    if (!chooses(state)) action('tool:transform');
+    // Select selects everything itself.
+    const selects = state.tool === 'select' && !state.sticky && ['xf:all', 'xf:invert'].includes(id);
+    if (!chooses(state) && !selects) action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));
   } else if (hingeAction(id));
