@@ -203,14 +203,15 @@ function badIds(ids, named = new Set()) {
   }
   return null;
 }
-// Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
-// is right for a file and no answer for an assistant.
+// Why a view cannot be kept as it is given, or null.
 function badView(camera) {
   return (
     foreign([camera], ['position', 'target', 'projection']) ||
     ([undefined, ...PROJECTIONS].includes(camera.projection) ? null : `A projection is ${PROJECTIONS.join(' or ')}`)
   );
 }
+// Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
+// is right for a file and no answer for an assistant.
 function badSteps(steps) {
   if (!Array.isArray(steps) || !steps.length) return 'Supply steps as a list of at least one step';
   const named = new Set(),
@@ -281,7 +282,8 @@ function changeSteps(input) {
   if (!refused && known.includes('steps')) refused = badSteps(steps);
   if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
   if (!refused && known.includes('name') && !(op === 'sub_build' && name === undefined))
-    if (!(typeof name === 'string' && name.length <= STEP_LIMITS.name))
+    if (typeof name !== 'string') refused = 'Supply name as a text';
+    else if (name.length > STEP_LIMITS.name)
       refused = `Supply name as a text of at most ${STEP_LIMITS.name} characters`;
   if (!refused && known.includes('text') && !(typeof text === 'string' && text.length <= STEP_LIMITS.note))
     refused = `Supply text of at most ${STEP_LIMITS.note} characters`;
