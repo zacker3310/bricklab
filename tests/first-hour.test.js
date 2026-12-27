@@ -7,6 +7,7 @@ import { faults } from './support/titles.js';
 import { readFileSync } from 'node:fs';
 import { Model, PARTS, STUD_CLASH, fullName } from '../dist/src/model.js';
 import { landing } from '../dist/src/symmetry.js';
+import { rotated } from '../dist/src/cad.js';
 import { blockedSlots } from '../dist/src/wheel.js';
 import { onBar } from '../dist/src/hud/primitives.js';
 import { helpLayout } from '../dist/src/hud/help.js';
@@ -304,6 +305,14 @@ test('7. what is named as in the way is a piece that stays where it is', () => {
   const ops = { update: [{ id: source.id, patch: { x: 4 } }] };
   assert.equal(row.check(ops), 'Space is occupied');
   assert.equal(refused(row.check(ops), row, ops), 'Space is occupied', 'a copy meets the plate, and no copy is named');
+  // Copies that were picked along with their source are made anew from it, and are not turned where they stand.
+  const turned = model(at('b22', 0, 0, 0)),
+    [first] = turned.bricks;
+  turned.addPattern({ id: 'new', name: 'Row', sources: [first.id], count: '3', x: '4', y: '0', z: '0' });
+  for (const piece of [at('t11', 4, 0, -4), at('p11', 8, 0, 4)]) assert.equal(turned.add(piece), null);
+  const spin = { update: rotated(turned.bricks.filter((b) => b.part === 'b22')) };
+  assert.equal(turned.check(spin), 'Space is occupied');
+  assert.doesNotMatch(refused(turned.check(spin), turned, spin), /tile/);
   // What does stand in the way is still named, a copy of another pattern or a piece.
   const onto = { update: [{ id: source.id, patch: { x: -3 } }] };
   assert.equal(refused(row.check(onto), row, onto), 'Space is occupied by a plate 1 × 1');

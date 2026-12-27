@@ -32,7 +32,10 @@ const BESIDE = 1.5;
 const TWICE = 300,
   NEAR = 6;
 let put = null;
-const putDown = (x, y, at, id) => (put = { x, y, at, id, tool: state.tool, revision: model.revision });
+const putDown = (x, y, at, id) => (put = { x, y, at, id, tool: state.tool, revision: model.revision, hand: inHand() });
+// What is in hand and how it goes down. Whoever changes that between two clicks means both of them.
+const inHand = () =>
+  [state.part, state.color, state.finish, state.rotation, state.carry?.r, session.heightOffset, state.half].join();
 // Half of the way on screen from a stud where `b` stands to the nearest one beside it, or before or behind it. Less than
 // that away a click is at the same stud.
 function halfStud({ x, y, z }) {
@@ -46,6 +49,7 @@ function halfStud({ x, y, z }) {
 // same stud the pointer may now be on the side of that piece, and the next would go beside it: it is a double click still.
 function again(x, y, at) {
   if (!put || put.tool !== state.tool || put.revision !== model.revision || at - put.at >= TWICE) return false;
+  if (put.hand !== inHand()) return false;
   const away = Math.hypot(x - put.x, y - put.y),
     b = model.piece(put.id);
   if (away >= NEAR) return false;
@@ -74,9 +78,9 @@ function dropCarried(at) {
     toast(err);
     return;
   }
-  putDown(session.lastPointer.x, session.lastPointer.y, at, from ? from.id : placed());
   clickSound();
   if (!(c.mode === 'copy' && state.sticky?.id === 'copy')) carry(null);
+  putDown(session.lastPointer.x, session.lastPointer.y, at, from ? from.id : placed());
   toast(
     leftOut() ??
       (c.mode === 'move'
