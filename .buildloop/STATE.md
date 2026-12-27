@@ -70,7 +70,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (23:39 on 2026-12-26)
+## In flight (00:54 on 2026-12-27)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -79,7 +79,7 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-48** (0.12.50), branch `cad-48-land`: the printed booklet. Reviewed, findings mended; its pull request comes next.
+1. **cad-48** (0.12.50), branch `cad-48-land`: the printed booklet. Reviewed, findings mended. PR #55 is open; its first checks had one red: a test of kept views ran past three minutes on a slow machine (it took 2.5 on 0.12.49 as well), so it is two tests now and all checks run again.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
