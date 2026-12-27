@@ -140,9 +140,26 @@ test('a press elsewhere applies a typed place and does nothing else', async ({ s
   await expect(inline(studio.page)).toHaveCount(0);
   d = await studio.diag();
   expect([spots(d.project.bricks).c, d.sel, d.history.undo]).toEqual([[7, 0, 4, 0], ['c'], 2]);
-  // The next press is one of its own again.
+  // The next press is one of its own again, once it can be no double click.
+  await studio.page.waitForTimeout(600);
   await studio.mouseClick(p.x, p.y);
   expect((await studio.diag()).sel).toEqual([]);
+});
+
+test('a double click elsewhere is one press, and its second half reaches nothing', async ({ studio, page }) => {
+  await open(studio);
+  await clickPiece(studio, c);
+  const p = await studio.worldPoint(-8, 0, 8);
+  await typeIn(studio, 'field:x', '6');
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(inline(page)).toHaveCount(0);
+  expect((await studio.diag()).sel).toEqual(['c']);
+  // On Undo it would take back at once what was typed.
+  const z = await studio.pointOn('undo');
+  await typeIn(studio, 'field:x', '7');
+  await page.mouse.dblclick(z.x, z.y);
+  await studio.frames();
+  expect((await where(studio)).c).toEqual([7, 0, 4, 0]);
 });
 
 test('after a press elsewhere the keyboard still works every button', async ({ studio, page }) => {
@@ -469,6 +486,42 @@ test('a group picked by its row is selected whole again too, and a piece taken o
   await studio.click('tree:eye:loose:');
   await studio.click('tree:eye:loose:');
   expect((await studio.diag()).sel).toEqual(['a']);
+});
+
+test('a piece taken out of a selection stays out of its edits when it is hidden, and comes back with its group', async ({
+  studio,
+}) => {
+  await open(studio, WING);
+  await studio.press('g');
+  await studio.click('tree:fold:wing');
+  await clickPiece(studio, a);
+  const row = () => studio.click('tree:pick:piece:b', { modifiers: ['Shift'] });
+  await row();
+  expect((await studio.diag()).sel).toEqual(['a']);
+  await command(studio, 'Isolate Selection');
+  await studio.press('Delete');
+  expect((await studio.bricks()).map((o) => o.id)).toEqual(['b', 'c']);
+  await said(studio, '1 piece deleted');
+  await undo(studio);
+  await command(studio, 'Show All Pieces');
+  expect((await studio.diag()).sel).toEqual(['a']);
+  // By the row of the group, and hidden by its own eye.
+  await studio.click('tree:pick:group:wing');
+  await row();
+  await studio.click('tree:eye:piece:b');
+  await studio.press(']');
+  expect((await studio.diag()).undoLabel).toBe('Move 1 piece');
+  await studio.click('tree:eye:piece:b');
+  expect((await studio.diag()).sel).toEqual(['a']);
+  // Taken in again, the group is whole as it was before, and its copy is a group.
+  await undo(studio);
+  await studio.click('tree:pick:group:wing');
+  await row();
+  await row();
+  expect([...(await studio.diag()).sel].sort()).toEqual(['a', 'b']);
+  await studio.press('ControlOrMeta+d');
+  await studio.until((d) => d.project.bricks.length === 5, 'the copy');
+  expect(Object.values(members(await studio.diag()))).toEqual([2, 2]);
 });
 
 test('pieces that the section plane gives back join the selection of their group', async ({ studio }) => {

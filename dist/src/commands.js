@@ -58,11 +58,19 @@ function dropSecondPress(dialog) {
   let last = null;
   // A click from the keyboard has no place, and a count of 0. One beside the dialog is on no button, and the next may be meant.
   dialog.addEventListener('click', (e) => (last = e.detail && e.target !== dialog ? e : null), true);
+  dropSecond(
+    () => last,
+    () => dialog.open,
+  );
+}
+// Drops the next press if it is the second of a double click whose first one is `first()`. While `busy()` it waits.
+function dropSecond(first, busy = () => false) {
   const waiting = new AbortController();
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (dialog.open) return;
+      if (busy()) return;
+      const last = first();
       waiting.abort();
       if (!last || e.timeStamp - last.timeStamp > DOUBLE) return;
       if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) >= NEAR) return;
@@ -71,7 +79,7 @@ function dropSecondPress(dialog) {
     { capture: true, signal: waiting.signal },
   );
   // A key in between says that the next press is meant.
-  window.addEventListener('keydown', () => dialog.open || waiting.abort(), { capture: true, signal: waiting.signal });
+  window.addEventListener('keydown', () => busy() || waiting.abort(), { capture: true, signal: waiting.signal });
 }
 let opening = () => {};
 // Has `fn` called just before a dialog opens.
@@ -169,8 +177,11 @@ export function inlineInput(rect, value, commit, { at = () => rect, next = () =>
       // The second press of a double click comes before anyone has read a word.
       if (again && e.timeStamp - refused.at < DOUBLE) return;
       if (again) close();
-      else if (!apply(true, 'Press elsewhere again to let go of it.'))
+      else if (!apply(true, 'Press elsewhere again to let go of it.')) {
         refused = { value: input.value, at: e.timeStamp };
+        return;
+      }
+      dropSecond(() => e);
     },
     { capture: true, signal: over.signal },
   );
