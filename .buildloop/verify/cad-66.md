@@ -27,7 +27,7 @@ On Linux the same 18 are to be drawn anew; those are not touched here.
 ## Looked at
 
 1440x900, 1280x720, 1000x560 with the section bar, the names, the report and the wide wall; 390x844, 844x390, 320x568, 568x320, 820x1180 and
-1180x820 with the report; the Move bar at 568x320.
+1180x820 with the report; the Move bar at 320x568 and 568x320.
 
 ## Not checked
 
