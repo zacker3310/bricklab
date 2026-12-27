@@ -81,6 +81,7 @@ const COMMANDS = [
   ['Finish: Clear', ''],
   ['Finish: Metal', ''],
   ['Star This Piece', ''],
+  ['Place a Piece with the Keys', 'Enter'],
   ['Next Spot for the Piece in Hand', 'Tab'],
   ['Parameters and Patterns', ''],
   ['Check the Build', ''],
@@ -310,6 +311,7 @@ const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
 // What Help says, with the shortcuts by the keys of Apple's keyboards or of any other.
 const helpOn = (apple) => [
   ['Place a Brick', 'Click the plate or a brick · Tab for the next spot'],
+  ['Without a Mouse', 'Enter shows the piece, arrows move it, Enter places it · G, then Tab goes from piece to piece'],
   ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
   ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
   ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],

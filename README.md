@@ -108,6 +108,12 @@ The studio is a progressive web app. Chrome, Edge and Android offer to install i
 
 The service worker (`dist/sw.js`) goes to the network first: online, every file comes from the server, so the studio is always one consistent version and local edits show on the next reload. Each response refreshes the offline copy, and installing a new version precaches the whole studio, so offline it serves the last version it saw. Its `VERSION` follows `package.json` and its file list covers everything in `dist/`; `tests/pwa.test.js` fails if either drifts. A page that was already open picks up the worker on its next load.
 
+## Building with the keyboard alone
+
+In Build, Enter, Space or an arrow shows the piece in hand on the build, in the middle of what is seen. The arrows move it in the direction they look like on screen (Shift for 4 studs), over and onto what stands there. `[` and `]` or Page Up and Down change its height, R turns it and Tab goes to the next spot. Enter places it, and the next one waits beside it. Esc takes it away, and so does the mouse once it moves on purpose. **Place a Piece with the Keys** among the Commands does the same from any tool.
+
+To pick one piece, press G for the panel of pieces and groups and then Tab. The arrows go from row to row and open groups and the loose pieces, and what a row stands for has a white frame on the build. Enter picks it, Shift+Enter adds it to the selection, and A opens the wheel of a single piece. W goes back to the build, where the arrows then move what is picked.
+
 ## The piece wheel
 
 Click the build's name to rename it. Click a piece with **Select**, or right-click or long-press it with any tool, and a wheel of eight actions opens around it. Each action always sits in the same direction: Raise (up), Paint, Rotate (right), Copy, Lower (down), Delete, Move (left) and Use. Rotate, Raise and Lower apply at once and keep the wheel open; Paint opens a ring of colours; Move and Copy pick the piece up to drop elsewhere; Delete removes it with Undo in the toast; Use switches to Build with that piece. Pressing on a piece with Select and flicking toward a slot picks it in one motion. Holding Shift (or pressing and holding a slot) keeps the action going for each piece you click next, until Esc or Stop on the chip that names it. Actions the build would refuse are dimmed, and the hint line says why.

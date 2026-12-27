@@ -202,7 +202,8 @@ function controls() {
       aria: 'Undo Steps (K)',
     });
   // On more lines where the window is too narrow for one.
-  const hints = this.lines(this.hint(), w - tx - 88, 13),
+  this.hintRoom = w - tx - 88;
+  const hints = this.lines(this.hint(), this.hintRoom, 13),
     // While the mouse is on a button with only a picture the line has its name. It stands where the hint does and as high, and
     // is no narrower, so that nothing moves.
     said = this.named ? [clip(this, this.named, w - tx - 88, 13)] : hints,

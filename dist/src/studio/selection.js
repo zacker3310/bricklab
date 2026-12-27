@@ -42,7 +42,7 @@ function trimPick(steps) {
 }
 // Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
 // there are of each kind.
-export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
+export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff', no: '#ff485d' };
 export function frameStep({ list, i, pick }, section = state.view.section) {
   const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
     groups = frames(list, i, model.bricks, {
@@ -56,8 +56,15 @@ export function frameStep({ list, i, pick }, section = state.view.section) {
 }
 const NONE = { step: 0, pick: 0, join: 0 };
 export let framed = NONE;
+// What the keyboard is on has a white frame, while nothing else is framed: the pieces of the row with the focus in the
+// hierarchy panel, or the ghost that the arrows move, which is red where it may not stand.
+export let keyFrame = null;
+export function frameKeys(box, color = FRAME.pick) {
+  keyFrame = box && { boxes: [box], color };
+  if (!state.steps) noFrames();
+}
 function noFrames() {
-  world.highlight(null);
+  world.highlight(keyFrame && [keyFrame]);
   framed = NONE;
 }
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces

@@ -23,6 +23,7 @@ import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
+import { startByCommand } from './aim-keys.js';
 import { updatePreview } from './build-tool.js';
 import { dropBox, endDrag } from './drag.js';
 import { dropLasso } from './lasso.js';
@@ -85,7 +86,8 @@ function endHalfDone(id) {
   } else if (state.box) dropBox();
   else if (state.lasso) dropLasso();
   else if (id === 'redo') return false;
-  else if (state.aim) setAim(null);
+  // The ghost of the keys waits again after every piece, so it is no thing of its own to end.
+  else if (state.aim && !state.aim.keys) setAim(null);
   else if (state.wheel?.ring) closeWheel();
   else return false;
   return true;
@@ -245,6 +247,7 @@ export function action(id, { keep = false, add = false, told = false } = {}) {
     const how = id.slice(4);
     if (how === 'place') placeAim();
     else if (how === 'next') nextSpot();
+    else if (how === 'keys') startByCommand();
     else if (how === 'cancel') {
       setAim(null);
       if (state.carry) carry(null);

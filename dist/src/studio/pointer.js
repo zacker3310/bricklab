@@ -7,6 +7,7 @@ import { session, state, canvas, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
+import { handOver } from './aim-keys.js';
 import { action } from './actions.js';
 import { covered, updatePreview, clickWorld } from './build-tool.js';
 import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
@@ -39,6 +40,7 @@ export function bindPointer() {
     (e) => {
       canvas.focus({ preventScroll: true });
       lastPointerType = e.pointerType;
+      handOver(e, true);
       activePointers.add(e.pointerId);
       if (activePointers.size > 1) {
         multiGesture = true;
@@ -149,6 +151,7 @@ export function bindPointer() {
       session.clicked = null;
     lastPointerType = e.pointerType;
     session.noSnap = e.altKey;
+    handOver(e);
     if (state.drag) {
       moveDrag(e);
       return;
