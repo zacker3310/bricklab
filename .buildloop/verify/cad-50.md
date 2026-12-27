@@ -37,13 +37,13 @@ fields, rows of the panel and double clicks ran again: 472 pass.
 
 **The five findings**, each with a test that failed first:
 
-| Finding | Now | Test |
-|---|---|---|
-| regroup answered ok and did nothing | `arrange()` can try, and the tool uses its answer both times | `an assistant is told that a piece cannot leave ...`; `what the panel of groups would be refused ...` |
-| a card kept the closed picture | `lookOf()` has the angle and what turns, only while a hinge is open | `the card in My Builds gets another picture ...`; `a turned hinge changes the look ...` |
-| two arms on a post | the open one is the hinge of the post | `of two arms on one post ...` |
-| X, Y and Z gone on a phone on its side | a row of their own behind More | `on its side the keys that move the hinge are behind More ...`; `on a screen on its side the keys ...` |
-| what turns | "Only pieces grouped with the turning part turn with it." | `what stands on the arm and is not grouped with it ...`; `a piece that grips the arm ...` |
+| Finding                                | Now                                                                 | Test                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| regroup answered ok and did nothing    | `arrange()` can try, and the tool uses its answer both times        | `an assistant is told that a piece cannot leave ...`; `what the panel of groups would be refused ...`  |
+| a card kept the closed picture         | `lookOf()` has the angle and what turns, only while a hinge is open | `the card in My Builds gets another picture ...`; `a turned hinge changes the look ...`                |
+| two arms on a post                     | the open one is the hinge of the post                               | `of two arms on one post ...`                                                                          |
+| X, Y and Z gone on a phone on its side | a row of their own behind More                                      | `on its side the keys that move the hinge are behind More ...`; `on a screen on its side the keys ...` |
+| what turns                             | "Only pieces grouped with the turning part turn with it."           | `what stands on the arm and is not grouped with it ...`; `a piece that grips the arm ...`              |
 
 **Other answers that were dropped.** One more was wrong: `copyInto()` of `copies.js`, new in 0.12.53. With a hinge open the copy of a whole
 group lost its group. It is asked again now, and a refusal is answered. `dissolvePattern` in `webmcp.js` uses its answer too. The others
@@ -80,11 +80,11 @@ was 9 to 23 for most of it. Nobody but the author has read this.
 
 **G1.** `tests/oracle-2/` is cut again from `4a5d1c2` and pinned. In full, 5 of 5, load 8.6 before and 8.7 after:
 
-| Claim | Steps | Found |
-|---|---|---|
-| I-1 | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
-| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone | no difference |
-| I-5 | 45,410 openings, 2,872 closed for want of support as designed | same bytes |
+| Claim         | Steps                                                                            | Found         |
+| ------------- | -------------------------------------------------------------------------------- | ------------- |
+| I-1           | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
+| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone                | no difference |
+| I-5           | 45,410 openings, 2,872 closed for want of support as designed                    | same bytes    |
 
 The reviewer's lattice sessions, base cut again from `4a5d1c2`, seeds 7000, 57000 and 97000: 82,228 steps, no difference. Their hinge
 sessions, seed 91000: 30,000 steps, no problem. 65 planted mistakes in the domain and 24 in the drawing and the controls: all caught.
@@ -115,12 +115,12 @@ history as before.
 
 **G7.** In the studio with its scene and controls, one press of the button, until it returns. Median (slowest) of 13, ms, load 10 to 14:
 
-| Pieces | that turn | a turn | paint one, open | paint one, closed |
-|---|---|---|---|---|
-| 1,990 | 996 | 11 (31) | 3 (5) | 1 (26) |
-| 1,990 | 1,792 | 15 (41) | 2 (3) | 1 (27) |
-| 3,990 | 1,996 | 19 (50) | 5 (8) | 1 (44) |
-| 3,990 | 3,871 | 40 (72) | 3 (8) | 1 (60) |
+| Pieces | that turn | a turn  | paint one, open | paint one, closed |
+| ------ | --------- | ------- | --------------- | ----------------- |
+| 1,990  | 996       | 11 (31) | 3 (5)           | 1 (26)            |
+| 1,990  | 1,792     | 15 (41) | 2 (3)           | 1 (27)            |
+| 3,990  | 1,996     | 19 (50) | 5 (8)           | 1 (44)            |
+| 3,990  | 3,871     | 40 (72) | 3 (8)           | 1 (60)            |
 
 The first edit in a fresh browser takes 160 to 220 ms more to its frame, with a nudge of a closed build as with a turn.
 
@@ -177,11 +177,11 @@ files on that list: 2,298 of 2,298. `npm run check` exits 0.
 **G1.** `tests/oracle-2/` is cut anew from `93375c8` and pinned; five of its 13 files are others than before (bom, check, model, parts,
 snap). The sessions now paint with three of the new colours as well. In full, load 1.91 before and 2.64 after, 5 of 5:
 
-| Claim | Steps | Found |
-|---|---|---|
-| I-1 | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
-| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone | no difference |
-| I-5 | 45,410 openings, 2,872 closed for want of support as designed | same bytes |
+| Claim         | Steps                                                                            | Found         |
+| ------------- | -------------------------------------------------------------------------------- | ------------- |
+| I-1           | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
+| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone                | no difference |
+| I-5           | 45,410 openings, 2,872 closed for want of support as designed                    | same bytes    |
 
 70 of those steps let something fall that the closed arm held, and end their session uncompared. On other seeds: 282,437 steps with
 twins, no difference; the reviewer's lattice sessions with their base cut anew, 57,796 steps and 23,578 files, no difference; the
@@ -200,17 +200,17 @@ at load 10.3. One had 98 (load 4). In those runs edits with the hinge closed wen
 edit of one piece was over 73 ms in any run. The last run, load 3.87 before and 3.92 after with up to 5.3 between, also took the time
 the process had a processor for, its collector's threads included. Median and (slowest), ms:
 
-| Edit | 2,000, 1,788 turn | processor | 4,000, 3,867 turn | processor |
-|---|---|---|---|---|
-| open the hinge | 11 (26) | 16 (60) | 31 (36) | 32 (52) |
-| turn on | 3 (4) | 3 (11) | 6 (6) | 6 (8) |
-| move one that stands | 17 (38) | 23 (55) | 33 (35) | 34 (39) |
-| take one away | 29 (37) | 27 (38) | 29 (37) | 30 (46) |
-| paint one | 2 (3) | 2 (8) | 3 (4) | 3 (4) |
-| paint all, open | 68 (83) | 69 (90) | 164 (167) | 165 (191) |
-| paint all, closed | 60 (113) | 63 (140) | 164 (276) | 165 (261) |
-| move all, open | 80 (95) | 86 (102) | 194 (200) | 195 (216) |
-| move all, closed | 100 (118) | 109 (141) | 322 (348) | 328 (365) |
+| Edit                 | 2,000, 1,788 turn | processor | 4,000, 3,867 turn | processor |
+| -------------------- | ----------------- | --------- | ----------------- | --------- |
+| open the hinge       | 11 (26)           | 16 (60)   | 31 (36)           | 32 (52)   |
+| turn on              | 3 (4)             | 3 (11)    | 6 (6)             | 6 (8)     |
+| move one that stands | 17 (38)           | 23 (55)   | 33 (35)           | 34 (39)   |
+| take one away        | 29 (37)           | 27 (38)   | 29 (37)           | 30 (46)   |
+| paint one            | 2 (3)             | 2 (8)     | 3 (4)             | 3 (4)     |
+| paint all, open      | 68 (83)           | 69 (90)   | 164 (167)         | 165 (191) |
+| paint all, closed    | 60 (113)          | 63 (140)  | 164 (276)         | 165 (261) |
+| move all, open       | 80 (95)           | 86 (102)  | 194 (200)         | 195 (216) |
+| move all, closed     | 100 (118)         | 109 (141) | 322 (348)         | 328 (365) |
 
 In that run no edit of one piece, in all six builds, took more than 40 ms on the clock or 60 of processor. An open hinge added at most
 8 ms to a median of the whole build. Closed, beside the base, 3,900 pieces, load 4.37: open 21.2 and 21.2, paint all 25.0 and 25.1,
@@ -249,23 +249,23 @@ Its table of times, for the builds it was made on:
 
 Gravity on. Three builds: an arm alone turns; half turns beside the half that stands; nearly all turns. 15 runs of each edit.
 
-| Edit | 2,000 pieces, slowest | 4,000 pieces, slowest | Walks of the build |
-|---|---|---|---|
-| closed: put a brick down | 1.9 ms | 0.4 ms | 0 |
-| closed: paint | 0.6 ms | 0.7 ms | 0 |
-| turn | 9.3 ms | 31.9 ms | 1 |
-| put a brick down | 5.3 ms | 7.0 ms | 0 |
-| move a brick | 8.7 ms | 31.1 ms | 1 |
-| paint | 7.1 ms | 22.6 ms | 1 |
-| paint every piece | 15.7 ms | 50.8 ms | 1 |
-| move the whole build | 17.1 ms | 50.2 ms | 1 |
-| take a brick away | 7.1 ms | 23.7 ms | 1 |
-| undo and redo | 0.2 ms | 0.0 ms | 0 |
-| ask of a place (after an edit) | 11.8 ms | 19.5 ms | 0 |
-| ask of a place (again) | 0.1 ms | 0.5 ms | 0 |
-| solve a place (again) | 1.2 ms | 0.6 ms | 0 |
-| close and open | 28.1 ms | 34.0 ms | 2 |
-| a fall of 1740 and 3740 pieces | 11.8 ms | 26.0 ms | 1 |
+| Edit                           | 2,000 pieces, slowest | 4,000 pieces, slowest | Walks of the build |
+| ------------------------------ | --------------------- | --------------------- | ------------------ |
+| closed: put a brick down       | 1.9 ms                | 0.4 ms                | 0                  |
+| closed: paint                  | 0.6 ms                | 0.7 ms                | 0                  |
+| turn                           | 9.3 ms                | 31.9 ms               | 1                  |
+| put a brick down               | 5.3 ms                | 7.0 ms                | 0                  |
+| move a brick                   | 8.7 ms                | 31.1 ms               | 1                  |
+| paint                          | 7.1 ms                | 22.6 ms               | 1                  |
+| paint every piece              | 15.7 ms               | 50.8 ms               | 1                  |
+| move the whole build           | 17.1 ms               | 50.2 ms               | 1                  |
+| take a brick away              | 7.1 ms                | 23.7 ms               | 1                  |
+| undo and redo                  | 0.2 ms                | 0.0 ms                | 0                  |
+| ask of a place (after an edit) | 11.8 ms               | 19.5 ms               | 0                  |
+| ask of a place (again)         | 0.1 ms                | 0.5 ms                | 0                  |
+| solve a place (again)          | 1.2 ms                | 0.6 ms                | 0                  |
+| close and open                 | 28.1 ms               | 34.0 ms               | 2                  |
+| a fall of 1740 and 3740 pieces | 11.8 ms               | 26.0 ms               | 1                  |
 
 Load 6.24 at the start and 5.30 at the end of that run. An earlier run, begun at load 2.24, had 69.8 ms as its slowest single edit
 (the fall of 3,740 pieces); "close and open" is two edits. The bound is 100 ms. An edit walks the build once (4,000 pieces asked). Pairs of
@@ -291,15 +291,15 @@ counts them: 6 where it was 4). No assertion about a build changed. `tests/ident
 
 `BRICKLAB_FULL=1 node --test tests/joints-identity.test.js`, 5 of 5 pass, 21.8 s, load 2.44 before and 2.48 after.
 
-| Claim | What was compared | Found |
-|---|---|---|
-| I-1 no hinge, same as the base | live modules against `tests/oracle-2/`, 13 files of `22fa74a` held by SHA-256: 26,880 steps with all 83 parts, 5,376 rounds of questions to every module; bytes, order, history, refusals and counts of work; then all of `tests/identical/` against the same oracle | no difference |
-| I-2 opened and closed again is the twin that never was | 141,417 steps in 2,400 sessions, 59,507 of them with the hinge open; closed again, state and answers | no difference |
-| I-3 undo and redo | 8,143 in the sessions, and every session taken all the way back and forth | same bytes |
-| I-4 turned file less `joints` and `version` is the twin's | after every step | same bytes |
-| I-5 turned file opens to its own bytes | 45,410 openings, gravity off and on. 2,877 closed their hinge because nothing held it with gravity on; each was then the same as the twin's file opened the same way | same bytes |
-| I-6 the sine table | SHA-256 of the table, `tests/pose.test.js` | as pinned |
-| I-7 no floating point decides | source of `pose.js`, `joints.js`, `hinge.js`, `check.js`, `connect.js`; every coordinate asked about in the sessions is a whole number | none |
+| Claim                                                     | What was compared                                                                                                                                                                                                                                                    | Found         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| I-1 no hinge, same as the base                            | live modules against `tests/oracle-2/`, 13 files of `22fa74a` held by SHA-256: 26,880 steps with all 83 parts, 5,376 rounds of questions to every module; bytes, order, history, refusals and counts of work; then all of `tests/identical/` against the same oracle | no difference |
+| I-2 opened and closed again is the twin that never was    | 141,417 steps in 2,400 sessions, 59,507 of them with the hinge open; closed again, state and answers                                                                                                                                                                 | no difference |
+| I-3 undo and redo                                         | 8,143 in the sessions, and every session taken all the way back and forth                                                                                                                                                                                            | same bytes    |
+| I-4 turned file less `joints` and `version` is the twin's | after every step                                                                                                                                                                                                                                                     | same bytes    |
+| I-5 turned file opens to its own bytes                    | 45,410 openings, gravity off and on. 2,877 closed their hinge because nothing held it with gravity on; each was then the same as the twin's file opened the same way                                                                                                 | same bytes    |
+| I-6 the sine table                                        | SHA-256 of the table, `tests/pose.test.js`                                                                                                                                                                                                                           | as pinned     |
+| I-7 no floating point decides                             | source of `pose.js`, `joints.js`, `hinge.js`, `check.js`, `connect.js`; every coordinate asked about in the sessions is a whole number                                                                                                                               | none          |
 
 In 70 of the 141,417 steps opening the hinge let a piece fall that the closed arm had held. From there the two are different
 builds, and the session ends uncompared. The test fails if that is ever 1 step in 100.
@@ -328,21 +328,21 @@ nothing and joins nothing looks at none and walks nothing (`a turn asks for coll
 
 The reviewer's dense builds of 4 x 4 plates, gravity on, 13 runs of each, median and (slowest) in ms, load 4.30 before, 3.76 after:
 
-| Edit | 2,000, 1,788 turn | 4,000, 3,588 turn | 4,000, 3,867 turn |
-|---|---|---|---|
-| open the hinge | 12 (26) | 31 (36) | 32 (33) |
-| turn on to another angle | 3 (4) | 6 (7) | 6 (6) |
-| close | 1 (1) | 2 (5) | 2 (3) |
-| put one down | 3 (7) | 5 (9) | 5 (9) |
-| move one that stands | 16 (28) | 34 (40) | 34 (39) |
-| move one that turns | 16 (18) | 35 (37) | 35 (43) |
-| take one away | 15 (17) | 31 (38) | 38 (49) |
-| paint one | 1 (2) | 3 (4) | 3 (4) |
-| rename the build | 2 (2) | 4 (5) | 3 (4) |
-| paint all, open | 71 (91) | 152 (194) | 176 (213) |
-| paint all, closed | 59 (67) | 154 (160) | 171 (200) |
-| move all, open | 81 (85) | 192 (198) | 209 (227) |
-| move all, closed | 104 (138) | 298 (322) | 348 (397) |
+| Edit                     | 2,000, 1,788 turn | 4,000, 3,588 turn | 4,000, 3,867 turn |
+| ------------------------ | ----------------- | ----------------- | ----------------- |
+| open the hinge           | 12 (26)           | 31 (36)           | 32 (33)           |
+| turn on to another angle | 3 (4)             | 6 (7)             | 6 (6)             |
+| close                    | 1 (1)             | 2 (5)             | 2 (3)             |
+| put one down             | 3 (7)             | 5 (9)             | 5 (9)             |
+| move one that stands     | 16 (28)           | 34 (40)           | 34 (39)           |
+| move one that turns      | 16 (18)           | 35 (37)           | 35 (43)           |
+| take one away            | 15 (17)           | 31 (38)           | 38 (49)           |
+| paint one                | 1 (2)             | 3 (4)             | 3 (4)             |
+| rename the build         | 2 (2)             | 4 (5)             | 3 (4)             |
+| paint all, open          | 71 (91)           | 152 (194)         | 176 (213)         |
+| paint all, closed        | 59 (67)           | 154 (160)         | 171 (200)         |
+| move all, open           | 81 (85)           | 192 (198)         | 209 (227)         |
+| move all, closed         | 104 (138)         | 298 (322)         | 348 (397)         |
 
 Three more builds (half turning at 2,000 and 4,000, and a wider side) were timed in the same run. In all six the slowest edit of one
 piece took 49 ms, where 100 is allowed. Of the whole build at 4,000, an open hinge added at most 5 ms to a median and 37 ms to a
@@ -374,7 +374,7 @@ for them the planted mistakes are the proof.
    and it can only be met with a post and an arm in the build.
 3. **A decision turns out to need floating point.** None did.
 4. **Slice 3's shapes cannot be tested turned without changing one of its five predicates.** They can. `git diff 22fa74a --
-   dist/src/shape.js` is empty. For all 83 parts, the two new ones and every quarter turn, the boxes of a turned piece are its
+dist/src/shape.js` is empty. For all 83 parts, the two new ones and every quarter turn, the boxes of a turned piece are its
    plastic, half cell by half cell.
 
 ## Verdict of gate 1, second pass
@@ -445,3 +445,9 @@ within ruling 10, load 4.41. The reviewer's `family.mjs`, `fam2.mjs` and `fam3.m
 `dense.mjs` five times over at a load of 4.1 to 4.6, gravity on, with no other work of this session running: the slowest single
 edit of all five runs took 26 ms at 2,000 pieces and 47 ms at 4,000. Ruling 10 allows 100. The three runs over it (106, 115, 117)
 had browsers beside them.
+
+### Time on a quiet Mac (G7, settled)
+
+The joined code, `dense-land.mjs`, no browser running, 27 December 2026 at 09:28, load 4 to 6. The slowest of 13 of every edit of one piece,
+over six dense builds: 27 ms at 2,000 pieces and 42 ms at 4,000, a turn among them. The bound is 100. Edits of the whole build cost no more
+with the hinge open than closed, but for a repaint, which costs up to 8 ms more. The bound there is 50. In Node, without the drawing.
