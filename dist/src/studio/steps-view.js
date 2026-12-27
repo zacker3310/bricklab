@@ -171,10 +171,17 @@ function aimCamera(again = false) {
   st.landed = world.view();
 }
 // Sets it anew where the step still holds it and the builder has not turned it: another part of the screen is free now.
-// A kept view does not go by the bars, only by the shape of the screen: `turned` says that this is another.
+// A kept view does not go by the bars, only by the shape of the screen: `turned` says that this is another. One that was
+// let go of is no longer the step's, and the camera stays.
 export function aimAgain(turned = false) {
   const st = state.steps;
-  if (!st?.held || !sameView(world.view(), st.landed) || (st.held.startsWith('view:') && !turned)) return;
+  if (
+    !st?.held ||
+    st.held === 'freed' ||
+    !sameView(world.view(), st.landed) ||
+    (st.held.startsWith('view:') && !turned)
+  )
+    return;
   st.held = null;
   aimCamera(true);
 }

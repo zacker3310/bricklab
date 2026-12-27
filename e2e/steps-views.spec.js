@@ -248,3 +248,32 @@ test('another plate chosen at a kept view is what the camera goes back to', asyn
   if ((await studio.diag()).steps) await studio.press('Escape');
   expect(near(await camera(studio), home)).toBe(true);
 });
+
+for (const flat of [false, true])
+  test(`the builder's camera comes back after a view was let go, whatever is done on that step (${flat ? 'flat' : 'perspective'})`, async ({
+    studio,
+  }) => {
+    await studio.open({ project: stair([{ ...PLAIN[0], camera: AT }, ...PLAIN.slice(1)]) });
+    if (flat) await studio.press('o');
+    const mine = await camera(studio);
+    expect(mine.projection).toBe(flat ? 'orthographic' : 'perspective');
+    for (const act of [
+      () => studio.press('e'),
+      async () => {
+        await studio.page.setViewportSize({ width: 1300, height: 800 });
+        await studio.frames(3);
+      },
+    ]) {
+      await studio.click('steps:open');
+      await studio.click('steps:edit');
+      await studio.click('steps:view');
+      const freed = await camera(studio);
+      await act();
+      expect(near(await camera(studio), freed)).toBe(true);
+      await studio.press('ArrowRight');
+      expect(near(await camera(studio), mine)).toBe(true);
+      await studio.click('steps:close');
+      expect(near(await camera(studio), mine)).toBe(true);
+      await studio.press('ControlOrMeta+Z');
+    }
+  });
