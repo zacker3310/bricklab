@@ -108,7 +108,9 @@ test('the switch turns half steps on, and arrow keys and the steppers then go ha
   const [from] = await studio.bricks();
   await studio.click('xf:nudge:x:1');
   expect(await where(studio, 'a')).toEqual([from.x + 1, from.y, from.z, from.dx ?? 0, from.dz ?? 0]);
-  expect(await hint(studio)).toContain('Arrows nudge');
+  // While the mouse is on the button the line has the name of that.
+  await studio.page.mouse.move(700, 120);
+  await expect.poll(() => hint(studio)).toContain('Arrows nudge');
 });
 test('on a plate with studs half a step is refused with the reason and changes nothing', async ({ studio }) => {
   await openWithMove(studio, later([piece('a', 'b22', 0, 0, 0, COLOR.coral)]), HALF);

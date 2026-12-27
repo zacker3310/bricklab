@@ -1,0 +1,35 @@
+# Verification
+
+- `npm test`: 2,580 of 2,580 pass, and 2,579 of 2,579 with Linux key names (before the last test was added). `npm run check`: clean.
+- The new tests were seen to fail first. For the steps of frames that was done afterwards, by putting the old `steps.js` under them: the
+  house and the random pairs fail there, and the five about what stays the same pass.
+- The import against the old one, over 6,000 random files: 2,891 fit 32 studs and come out byte for byte the same, and of the 3,109 wider ones
+  2,996 keep more pieces and none keeps fewer.
+- Tab at about 4,000 pieces, median ms before and after: on a floor 1.4 to 2.4 and 2.6 to 4.3, on a block 4.4 to 14.0 and 4.2 to 12.0, on walls
+  1.5 to 3.4 and 1.8 to 3.5. The worst single one is 16.8. Never more than 8 offers.
+- The browser suite in 18 parts. Parts 1 to 12 on Linux: what failed is stored Linux pictures and one test in `offsets.spec.js`, which read the
+  hint with the mouse on a button; it now moves the mouse off first. Parts 13 to 18 on a Mac: 767 passed, 1 skipped.
+- On a Mac also the 571 tests of the specs these changes reach, and the pictures: all pass.
+
+## Pictures
+
+18 on a Mac were drawn anew. Each was compared with the one before it: they differ in the 18 by 18 pixels of the grid's button, but for
+`piece-wheel` (the slots stand level), and `brought-back` and `steps-third` (the mouse rests on a button, and the line names it).
+On Linux the same 18 are to be drawn anew; those are not touched here.
+
+## Tests that changed
+
+- `ldraw.test.js`: two tests about a file too large for 32 studs now name that plate in the file, and the report may have `steps`.
+- `joints.test.js`: grouping both sides of an open hinge has its new words.
+- `history-bar.spec.js`: the second message, where Undo is lit. `offsets.spec.js`: the mouse leaves the button.
+- `steps-edit.spec.js`: the editor that goes to the step of the pieces is opened by Edit itself.
+
+## Looked at
+
+1440x900, 1280x720, 1000x560 with the section bar, the names, the report and the wide wall; 390x844, 844x390, 320x568, 568x320, 820x1180 and
+1180x820 with the report; the Move bar at 568x320.
+
+## Not checked
+
+A real phone, a real screen reader, Safari and Firefox. At 568x320 the import report has no room for its notes, as before; they are in the
+text that Copy Report gives.
