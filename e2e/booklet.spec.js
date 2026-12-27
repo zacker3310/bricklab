@@ -676,7 +676,7 @@ test('two presses in one turn ask about a long booklet once', async ({ studio, p
   for (let i = 0; i < 2; i++) {
     await twice();
     await expect(question).toHaveCount(1);
-    await question.getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
   }
 });

@@ -59,6 +59,8 @@ function dropSecondPress(dialog) {
     },
     { capture: true, signal: waiting.signal },
   );
+  // A key in between says that the next press is meant.
+  window.addEventListener('keydown', () => dialog.open || waiting.abort(), { capture: true, signal: waiting.signal });
 }
 // Shows a dialog that is on the page, and keeps the presses that open and close it from doing anything else.
 function show(dialog) {
