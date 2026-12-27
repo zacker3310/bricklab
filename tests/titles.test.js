@@ -268,3 +268,21 @@ test('under Recent and Starred no name reaches past its tile, and a build whose 
   assert.ok(whole.size >= 13 && whole.size < 15, `written at ${whole.size}`);
   assert.equal(cards('W'.repeat(room + 1))[0].size, 15, 'and one that is cut is as large as ever');
 });
+
+test('the bar of a fix has its title in Title Case, whatever the fix is, and a name that somebody gave stays', () => {
+  const title = (code, label) =>
+    drawn(1440, 900, { fix: { code, found: { label, fixed: 2, of: 2, brings: 0 }, ghosts: [] } })
+      .items.filter((it) => it.kind === 'text' && it.weight === 700 && it.size === 14)
+      .map((it) => it.str)
+      .join(' ');
+  for (const [code, label, shown] of [
+    ['floating', 'Drop 2 pieces', 'Drop 2 Pieces'],
+    ['loose', 'Swap 1 tile for a plate', 'Swap 1 Tile for a Plate'],
+    ['loose', 'Swap 4 tiles for plates', 'Swap 4 Tiles for Plates'],
+    ['cantilever', 'Add 3 pieces under 2 long overhangs', 'Add 3 Pieces Under 2 Long Overhangs'],
+    ['pattern', 'Dissolve 2 patterns', 'Dissolve 2 Patterns'],
+    ['pattern', 'Dissolve Row of 3 pieces', 'Dissolve Row of 3 pieces'],
+    ['pattern', 'Dissolve my row', 'Dissolve my row'],
+  ])
+    assert.ok(title(code, label).includes(shown), `${title(code, label)}, not ${shown}`);
+});

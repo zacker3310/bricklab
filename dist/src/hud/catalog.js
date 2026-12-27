@@ -16,11 +16,14 @@ const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // What a tile says, a comma being the end of a line. The tab of a group says what kind its pieces are. Recent and Starred
 // hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words or
 // where the kind takes two.
-const kindOf = (p) => (p.group === 'Studs' ? 'Studs' : fullName(p).slice(0, -p.name.length - 1));
-const tileName = (p, category) =>
-  !(category in SHELF)
-    ? p.name
-    : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) && !kindOf(p).includes(' ') ? ' ' : ', ') + p.name;
+// A part with a full name of its own says that, its kind being what stands before the size.
+function shelfName(p) {
+  const full = fullName(p),
+    size = full.endsWith(' ' + p.name) ? p.name : full.slice(full.search(/\d/)),
+    kind = p.group === 'Studs' && size === p.name ? 'Studs' : full.slice(0, -size.length - 1);
+  return kind + (/^\d+ × \d+(,|$)/.test(size) && !kind.includes(' ') ? ' ' : ', ') + size;
+}
+const tileName = (p, category) => (category in SHELF ? shelfName(p) : p.name);
 const linesIn = (name) => name.split(', ').length;
 // How many lines the longest name in the open tab is written on.
 export const linesOf = (pieces, { category }) => Math.max(1, ...pieces.map((p) => linesIn(tileName(p, category))));

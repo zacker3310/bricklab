@@ -41,3 +41,19 @@ stops at its first picture that differs.
 
 - Safari and Firefox, and a real phone.
 - The Linux pictures beyond the first in each test.
+
+## The review, and what came of it
+
+A reviewer who did not write this compared every changed test (347 of 363 hunks differ only in capitals, the other 16 were
+read, none is weaker), old code against new in 383 ways over files and searches (no difference), and the layout at seven
+sizes. Verdict: ship after the first of these.
+
+- **Mended:** the bar of a fix still said "Swap 1 tile for a plate" and "Add 3 pieces under 2 long overhangs", and could
+  change a name that somebody gave a pattern. `tests/titles.test.js` failed before.
+- **Mended, older than this:** under Recent and Starred, 14 parts with a full name of their own had broken names ("Wind" for
+  a window frame). `tests/catalog-drawing.test.js` failed before, and holds every part to the words of its own name now.
+- **Left as sentences on purpose:** what Check finds ("1 piece floating") and where Undo Steps stands ("2 of 5 · Rename
+  build"). They are messages and history labels.
+- **Linux pictures:** 23 redrawn on GitHub's machines; every changed pixel was marked, and only letters differ.
+
+Not checked: Safari, Firefox, a real phone.

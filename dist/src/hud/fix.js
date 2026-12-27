@@ -20,7 +20,7 @@ export function fixBar(hud) {
     room = narrow ? box.w - 28 : box.w - 2 * bw - 44,
     size = 14,
     // It is a title here. The name that somebody gave a pattern stays as it is.
-    name = found.label.replace(/\d+ (pieces?|patterns)$/, (count) => titled(count)),
+    name = code === 'pattern' && !/^Dissolve \d+ patterns$/.test(found.label) ? found.label : titled(found.label),
     label = evenLines(hud, name, Math.min(2, hud.lines(name, room, size, 700).length), size, 700, room),
     { fixed, of, brings } = found,
     warns = `${brings === 1 ? '1 piece gets' : `${brings} pieces get`} a warning`,

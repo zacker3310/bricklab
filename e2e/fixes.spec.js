@@ -128,7 +128,7 @@ test('the bar, the message, Undo and an assistant count the copies that go with 
     { findings } = await call(studio, 'check_brick_build', { repairs: true });
   expect(findings[0].repair.label).toBe(label);
   expect((await askFix(studio)).preview.map((b) => b.part)).toEqual(['p22', 'p22']);
-  expect(await textShown(studio)).toContain(label);
+  expect(await textShown(studio)).toContain('Swap 2 Tiles for Plates');
   await studio.click('fix:apply');
   const d = await studio.until((now) => !now.fix, 'the swap');
   expect([d.undoLabel, d.project.bricks.map((b) => b.part)]).toEqual([label, ['p22', 'p22', 'b22']]);

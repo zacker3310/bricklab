@@ -375,7 +375,14 @@ test('under Recent and Starred every tile says which kind of piece it is, and no
   }
   assert.equal(said.size, PARTS.length);
   assert.equal(new Set(said.values()).size, PARTS.length, [...said.values()].join('; '));
+  // Every word is one of the piece's own name, and only "Side" may be left out.
+  const words = (name) => name.replaceAll(',', '').split(' ').sort();
+  for (const p of PARTS)
+    assert.deepEqual(words(said.get(`part:${p.id}`)), words(partTitle(p).replace(/^Side /, '')), p.id);
   assert.equal(said.get('part:b24'), 'Brick 2 × 4');
+  assert.equal(said.get('part:wf43'), 'Window Frame 1 × 4 × 3');
+  assert.equal(said.get('part:a14'), 'Arch 1 × 4');
+  assert.equal(said.get('part:ku12'), 'Bracket 1 × 2 Up');
   assert.equal(said.get('part:rp22'), 'Round 2 × 2 Plate');
   assert.equal(said.get('part:n12o'), 'Studs 1 × 2 2 Sides');
 });
