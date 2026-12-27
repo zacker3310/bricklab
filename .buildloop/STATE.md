@@ -104,7 +104,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slic
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.
 - Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
-  production (`gh workflow run ci.yml ... -f address=...`). **Ask the owner before starting that run.**
+  production (`gh workflow run ci.yml ... -f address=...`). The owner agreed to that one run on 27 December at 09:39: once, after the last release of slice 10. A second one needs a new yes.
 
 ## What the next landings must not forget
 
@@ -137,7 +137,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slic
   `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`. Nothing else.
 - **No full browser run against production after a release, nor against a Vercel preview** (the owner's rule of 27 December).
   The pull request ran the suite on the same files, and a run sends about 130,000 requests that count, alert and cost. One is
-  kept for the final regression of slice 10, and the owner is asked before it starts. No landing waits for such a run.
+  kept for the final regression of slice 10, and the owner has agreed to that one. No landing waits for such a run.
 - Every PR that changes `dist/` bumps the version (package.json, `sw.js` VERSION and, from 0.12.17, VERSION in `studio/diagnostics.js`) so "live" is checkable.
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).
