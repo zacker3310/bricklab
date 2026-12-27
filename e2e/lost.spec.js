@@ -80,3 +80,44 @@ test('a build that nothing could save stays, and can be downloaded', async ({ st
   await page.waitForTimeout(4000);
   expect(await page.evaluate(() => window.beforeLoss)).toBe(true);
 });
+
+test('Try Again does not throw away a build that nobody has yet at the first press', async ({ studio, page }) => {
+  studio.allowErrors(/./);
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+  });
+  await studio.open();
+  await placeBrick(studio, 0, 0);
+  await lose(page);
+  const again = page.locator('#splash').getByRole('button', { name: 'Try Again' });
+  await again.click();
+  await expect(page.locator('#splash p')).toContainText('once more');
+  expect(await page.evaluate(() => window.beforeLoss)).toBe(true);
+  await again.click();
+  await isNew(page);
+});
+
+test('behind the words no key edits the build, and an open palette does not lie over them', async ({
+  studio,
+  page,
+}) => {
+  await studio.open();
+  await placeBrick(studio, 0, 0);
+  await lose(page);
+  await isNew(page);
+  await studio.ready();
+  await studio.press('ControlOrMeta+k');
+  await lose(page);
+  const again = page.locator('#splash').getByRole('button', { name: 'Try Again' });
+  await expect(again).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.mouse.click(20, 20);
+  for (const key of ['ControlOrMeta+a', 'Delete', 'Delete', 'ControlOrMeta+z']) await page.keyboard.press(key);
+  await again.click();
+  await isNew(page);
+  await studio.ready();
+  expect((await studio.diag()).pieces).toBe(1);
+});

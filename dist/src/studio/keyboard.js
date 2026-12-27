@@ -101,7 +101,8 @@ function editKey(e, key) {
     : { delete: 'delete', backspace: 'delete' }[key];
   if (!verb) return false;
   e.preventDefault();
-  if (e.repeat && ['copy', 'cut', 'paste'].includes(verb)) return true;
+  // A key held down shows what is about to go, and does not take it away as well.
+  if (e.repeat && ['copy', 'cut', 'paste', 'delete'].includes(verb)) return true;
   // The tool in hand stays where there is nothing to do.
   if (!state.sel.length && !['all', 'invert', 'paste'].includes(verb)) need();
   else if (['delete', 'cut'].includes(verb) && !chooses(state)) {

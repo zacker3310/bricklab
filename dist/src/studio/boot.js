@@ -25,6 +25,8 @@ export function updateSplash() {
   splashText = splash?.querySelector('p');
   if (splashText) splashText.textContent = 'Warming up the renderer…';
   cover = splash?.cloneNode(true);
+  // The page may have offered it already, for a start that took long.
+  cover?.querySelector('button').setAttribute('hidden', '');
   splashGone = !splash;
 }
 // The studio UI is drawn by the 3D renderer, so a failure to start it is reported on the splash, which stays up.
@@ -152,7 +154,13 @@ const downloadBuild = () =>
 // Puts the splash back over a screen that has gone, with these words. `ways` are the buttons beside Try Again, and without
 // any list there is nothing to press yet.
 function coverUp(message, ways = null) {
-  if (splash.isConnected && splash !== cover) splash.remove();
+  if (splash !== cover) {
+    if (splash.isConnected) splash.remove();
+    // It is not for the first frame to take away, and no key reaches the build behind it. A dialog would lie over it.
+    splashGone = true;
+    window.addEventListener('keydown', (e) => e.stopImmediatePropagation(), true);
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  }
   splash = cover;
   splash.classList.add('error');
   splash.querySelector('p').textContent = message;
@@ -160,7 +168,14 @@ function coverUp(message, ways = null) {
   if (!ways) return;
   const again = splash.querySelector('button');
   again.hidden = false;
-  again.addEventListener('click', () => location.reload());
+  // With a build that is nowhere yet the first press only says what the second one costs.
+  let sure = !ways.length;
+  again.addEventListener('click', () => {
+    if (sure) return location.reload();
+    sure = true;
+    splash.querySelector('p').textContent =
+      'Your build is not saved. Download it first, or press Try Again once more to go on without it.';
+  });
   again.before(
     ...ways.map(([textContent, act]) => {
       const button = Object.assign(document.createElement('button'), { type: 'button', textContent });
@@ -168,8 +183,6 @@ function coverUp(message, ways = null) {
       return button;
     }),
   );
-  // The keys belong to these buttons now, and not to the build behind them.
-  splash.addEventListener('keydown', (e) => e.stopPropagation());
   splash.querySelector('button').focus();
 }
 export async function startRenderer() {

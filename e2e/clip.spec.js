@@ -45,7 +45,7 @@ test('Cut takes the pieces away, and Paste brings them into the build that is op
   ]);
 });
 
-test('with Build in hand the keys do what the palette says beside them', async ({ studio }) => {
+test('with Build in hand the keys do what the palette says beside them', async ({ studio, page }) => {
   await studio.open({ project: TWO });
   await studio.press('ControlOrMeta+a');
   await studio.until((d) => d.sel.length === 2 && d.tool === 'transform', 'everything to be selected');
@@ -56,8 +56,11 @@ test('with Build in hand the keys do what the palette says beside them', async (
   await studio.press('ControlOrMeta+d');
   await studio.until((d) => d.pieces === 4, 'copies');
   await studio.press('b');
-  // What is about to go is shown first.
-  await studio.press('Delete');
+  // What is about to go is shown first, also to a key that is held down.
+  await page.keyboard.down('Delete');
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Delete');
+  await page.keyboard.up('Delete');
+  await studio.frames();
   expect((await studio.diag()).pieces).toBe(4);
   await studio.press('Delete');
   await studio.until((d) => d.pieces === 2, 'the copies to go');
