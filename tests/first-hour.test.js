@@ -325,3 +325,22 @@ test('13. from 760 px on every control of the desktop has its place, or is in th
       else for (const z of menu.zones) assert.ok(z.y + z.h <= h, `${where}: ${z.id}`);
     }
 });
+
+test("2. a message that lies on the build's name leaves no button under it, and a finger goes through a message", () => {
+  let lain = 0;
+  for (const [w, h, safe] of PHONES)
+    for (const more of [{}, { menu: true }, { sheet: true }])
+      for (const toastAction of [null, { id: 'undo', label: 'Undo' }]) {
+        const said = { toast: 'Brick 2 × 4 deleted', toastUntil: Infinity, toastAction },
+          hud = drawn(w, h, { coarse: true, ...(safe && { safe }), ...more, ...said }),
+          tile = hud.items.findLast((it) => it.kind === 'tile' && it.role === 'toast'),
+          name = lit(hud, 'lib:rename');
+        if (name) assert.ok(!lapped(name, tile), `${w} by ${h} ${JSON.stringify(more)}`);
+        else lain++;
+        if (!more.menu && !more.sheet) assert.ok(!onBar(hud, tile.x + 6, tile.y + 6));
+      }
+  assert.ok(lain > 0, 'somewhere it lies on the name');
+  const desk = drawn(1440, 900, { toast: 'Placed', toastUntil: Infinity }),
+    tile = desk.items.findLast((it) => it.role === 'toast');
+  assert.ok(onBar(desk, tile.x + 6, tile.y + 6), 'a mouse does not go through one');
+});

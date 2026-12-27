@@ -141,7 +141,8 @@ export const solid = (hud) =>
 // Whether a point is on a bar, a panel or any other tile. A press there is not one on the build, also between the controls.
 export const onBar = (hud, x, y) =>
   hud.items.some(
-    (it) => it.kind === 'tile' && it.fill && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h,
+    (it) =>
+      it.kind === 'tile' && it.fill && !it.passes && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h,
   );
 // The screen inside its safe areas, less a margin: `side` pixels left and right, 8 above and below.
 export const room = ({ w, h, safe }, side = 8) => ({

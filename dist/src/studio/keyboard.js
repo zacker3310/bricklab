@@ -174,7 +174,9 @@ export function bindKeyboard() {
       e.preventDefault();
       return;
     }
-    if (over && !state.modal && key !== 'escape' && !e.ctrlKey && !e.metaKey) return;
+    // The search for a piece is no edit, and the catalog that is open is where it is wanted.
+    const search = e.key === '/' && !state.modal;
+    if (over && !state.modal && key !== 'escape' && !search && !e.ctrlKey && !e.metaKey) return;
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
     if ((e.ctrlKey || e.metaKey) && key === 'z') {
@@ -263,7 +265,7 @@ export function bindKeyboard() {
       hud.dirty = true;
       return;
     }
-    if (over) return;
+    if (over && !search) return;
     const w = state.wheel;
     if (chooses(state) && !w && !state.carry && !state.aim) {
       const cmd = e.ctrlKey || e.metaKey,

@@ -602,9 +602,9 @@ test('a piece on top dims Raise and a neighbour dims Rotate, and each says why',
   const onLow = await studio.until(wheelIsOpen('low'), 'the wheel to open on the low brick');
   expect(unavailable(onLow)).toEqual(['raise', 'lower']);
   await hoverSlot(studio, 'raise');
-  await expectPrinted(studio, 'Raise: Space is occupied', 1);
+  await expectPrinted(studio, 'Raise: Space is occupied by a brick 1 × 1', 1);
   await pickSlot(studio, 'raise');
-  await expectPrinted(studio, 'Raise: Space is occupied', 2);
+  await expectPrinted(studio, 'Raise: Space is occupied by a brick 1 × 1', 2);
   expect((await studio.diag()).history).toEqual(UNTOUCHED);
   await studio.press('Escape');
 
@@ -612,9 +612,9 @@ test('a piece on top dims Raise and a neighbour dims Rotate, and each says why',
   const onBar = await openWheel(studio, 'bar');
   expect(unavailable(onBar)).toEqual(['rotate', 'lower']);
   await hoverSlot(studio, 'rotate');
-  await expectPrinted(studio, 'Rotate: Space is occupied', 1);
+  await expectPrinted(studio, 'Rotate: Space is occupied by a brick 1 × 1', 1);
   await pickSlot(studio, 'rotate');
-  await expectPrinted(studio, 'Rotate: Space is occupied', 2);
+  await expectPrinted(studio, 'Rotate: Space is occupied by a brick 1 × 1', 2);
   const refused = await studio.diag();
   expect(refused.project.bricks).toEqual([low, high, bar, post]);
   expect(refused.history).toEqual(UNTOUCHED);

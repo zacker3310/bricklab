@@ -109,8 +109,11 @@ export function phone() {
         rx - 104 - 8 - nx,
         12 + Math.max(this.textWidth(s.model.name, 15, 750), this.textWidth(s.saved, 11)),
       );
-    this.rr(nx, 12, nw, 44, 14, '#131e2bea', null);
-    buildsName(this, { x: nx, y: 12, w: nw, h: 44 });
+    // The wheel of a piece and what Measure reads out need the room, or they would stand further down over the build.
+    if (!s.wheel && !(s.tool === 'measure' && s.measure.length === 2)) {
+      this.rr(nx, 12, nw, 44, 14, '#131e2bea', null);
+      buildsName(this, { x: nx, y: 12, w: nw, h: 44 });
+    }
   }
   // The first time a tool is used on a touch screen, a coach mark says what it wants.
   if (

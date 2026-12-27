@@ -494,11 +494,15 @@ test('a linked array follows the parameter it uses, and regenerates as one undo 
   expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '4 pieces · posts × (gap, 0, 0)']);
 
   // One undo takes the parameter and every copy back together, and one redo brings them all again.
+  // The keys leave a build alone that a dialog lies over, so Design closes for them.
+  await studio.click('close');
   await studio.press('ControlOrMeta+Z');
   const back = await studio.until((d) => d.pieces === 3, 'undo to take the change back');
   expect(back.project).toEqual(linked.project);
   expect(back.history).toEqual({ undo: 1, redo: 1 });
+  await openDesign(studio);
   expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '3 pieces · posts × (gap, 0, 0)']);
+  await studio.click('close');
   await studio.press('ControlOrMeta+Shift+Z');
   const again = await studio.until((d) => d.pieces === 4, 'redo to make the change again');
   expect(again.project).toEqual(wider.project);
@@ -669,10 +673,12 @@ test('with gravity on, a pattern whose copy falls dissolves itself and says so, 
   expect((await patternsListed(studio))[0]).toBe(NO_PATTERNS);
 
   // One undo puts the brick back under the post and the pattern back over all three.
+  await studio.click('close');
   await studio.press('ControlOrMeta+Z');
   const back = await studio.until((d) => d.history.undo === 0, 'undo to take the nudge back');
   expect(back.project).toEqual(RAISED);
   expect(back.history).toEqual({ undo: 0, redo: 1 });
+  await openDesign(studio);
   expect((await patternsListed(studio)).slice(0, 2)).toEqual(['1. Pattern', '3 pieces · 3 × (2, 0, 0)']);
 });
 
@@ -899,6 +905,7 @@ test('a parameter that cannot be worked out leaves the rest of Design free to ch
 
   // Each change was one step, and four of them take it all back.
   expect(longer.history).toEqual({ undo: 4, redo: 0 });
+  await studio.click('close');
   for (let i = 0; i < 4; i++) await studio.press('ControlOrMeta+Z');
   const back = await studio.until((d) => d.history.redo === 4, 'undo to take the four changes back');
   expect(back.project).toEqual(TROUBLED);

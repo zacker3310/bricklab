@@ -191,6 +191,8 @@ function stopChip(hud, touch) {
 }
 // Zones that are not controls: what a press lands on beside the catalog or the menu, and the catalog's own panel.
 const BACKDROP = [
+  // Where nothing else is free a message may lie on the build's name, which is no button for as long.
+  'lib:rename',
   'colours:close',
   'colours:panel',
   'sheet:close',
@@ -243,6 +245,14 @@ function message(hud, touch) {
   const { x, y, w, h, rows } = best,
     bh = touch ? 44 : 30;
   hud.rr(x, y, w, h, 12, '#263a43', '#5f8586', { role: 'toast' });
+  // A finger reaches the build through a message, which comes and goes over it by itself.
+  hud.items.at(-1).passes = touch;
+  const name = hud.zones.findIndex((z) => z.id === 'lib:rename'),
+    under = hud.zones[name];
+  if (under && x < under.x + under.w && under.x < x + w && y < under.y + under.h && under.y < y + h) {
+    hud.zones.splice(name, 1);
+    if (hud.focus > name) hud.focus--;
+  }
   rows.forEach((row, i) => {
     const line = y + h / 2 + (i - (rows.length - 1) / 2) * 19;
     if (act) hud.text(row, x + 18, line, 14, C.text, 500);
