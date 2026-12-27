@@ -18,6 +18,10 @@ const ASIDE = [
   { ids: ['cap'], sub: 'a', camera: { position: [9, 14, 20], target: [0, 1, 0], projection: 'orthographic' } },
   { attach: 'a', name: 'Roof' },
 ];
+const EACH = Array.from({ length: 201 }, (_, i) =>
+  piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
+);
+const LONG = build('Long', EACH, { instructions: { steps: EACH.map(({ id }) => ({ ids: [id] })) } });
 // Counts what is asked of the printer.
 const counted = (page) =>
   page.addInitScript(() => {
@@ -40,6 +44,7 @@ const everything = (page) =>
         fog: [scene.fog.near, scene.fog.far, scene.background.getHex()],
         light: [world.lit.name, world.sun.position],
         hidden: [...world.hiddenSet].sort(),
+        inHand: world.hidden ?? null,
         lowered: [...world.lowered],
         cut: world.cut,
         spread: world.spread,
@@ -94,6 +99,9 @@ for (const renderer of BOTH)
         for (const key of ['x', 'o']) await studio.press(key);
         await run(studio, 'Section Plane');
         await studio.click('section:done');
+        await run(studio, 'Lighting');
+        await studio.click('light:next');
+        await studio.press('Escape');
       }
       await studio.click('steps:open');
       await studio.press('ArrowRight');
@@ -102,6 +110,7 @@ for (const renderer of BOTH)
       await silent(studio);
       const before = await everything(page),
         shot = await page.screenshot();
+      expect(before.light[0] === 'Workshop', 'the light that pages are drawn in').toBe(looking === 'as it opens');
       await page.evaluate(() => {
         // Whatever goes to the screen's canvas: on WebGL a drawing or a wiping while no target is bound, on WebGPU its
         // texture, which has to be asked for in every frame that shows anything.
@@ -191,6 +200,33 @@ test('Cancel at every page stops at once, prints nothing and leaves everything a
   expect(await everything(page)).toEqual(before);
 });
 
+for (const [width, height] of [
+  [1440, 900],
+  [820, 1180],
+])
+  test(`Cancel stays where it is as the last picture comes in, at ${width} by ${height}`, async ({ studio, page }) => {
+    await counted(page);
+    await page.setViewportSize({ width, height });
+    await studio.open({ project: stair() });
+    const button = progress(page).getByRole('button', { name: 'Cancel' });
+    await gate(page);
+    await run(studio, 'Print Instructions');
+    await arrives(page, 1);
+    // With no picture, with one, and when it is ready.
+    const places = [await button.boundingBox()];
+    await expect(progress(page).getByRole('button', { name: 'Print' })).toHaveCount(0);
+    await letThrough(page, 1);
+    await arrives(page, 2);
+    places.push(await button.boundingBox());
+    await letThrough(page, 1000);
+    await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+    places.push(await button.boundingBox());
+    expect(places).toEqual([places[0], places[0], places[0]]);
+    await page.mouse.click(places[0].x + places[0].width / 2, places[0].y + places[0].height / 2);
+    await expect(progress(page)).toHaveCount(0);
+    expect(await asked(page)).toBe(0);
+  });
+
 test('it goes to print on a press of its own, once, and again after that', async ({ studio, page }) => {
   await counted(page);
   await studio.open({ project: stair() });
@@ -269,34 +305,60 @@ for (const renderer of BOTH)
     for (const n of amber.slice(1)) expect(n).toBeGreaterThan(500);
   });
 
-test('no step is taller than a page of A4 or Letter, with everything in it at its longest', async ({ page }) => {
-  const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>')}`,
-    named = [...PARTS].sort((a, b) => b.name.length - a.name.length),
-    wide = 'W'.repeat(60);
-  await page.emulateMedia({ media: 'print' });
-  for (const kinds of [1, 14, 15, 30, 45]) {
-    const bricks = named.slice(0, kinds).map(({ id }, i) => piece(`p${i}`, id, 0, i * 9, 0, COLOR.azure)),
-      steps = [
-        { ids: bricks.map(({ id }) => id), sub: 'a', note: 'W'.repeat(140) },
-        { attach: 'a', name: wide },
-      ],
-      list = resolveSteps(bricks, { steps });
-    await page.setContent(
-      bookletHtml(bookletPages({ name: wide, bricks }, list), { cover: picture, steps: [picture, picture] }),
-    );
-    // What the margins of 12 mm leave, in millimetres.
-    for (const [paper, width, height] of [
-      ['A4', 186, 273],
-      ['Letter', 191.9, 255.4],
-    ]) {
-      await page.setViewportSize({ width: Math.floor((width * 96) / 25.4), height: 900 });
+// What the margins of 12 mm leave of each paper, in millimetres, upright and on its side.
+const PAPERS = [
+  ['A4', 186, 273],
+  ['Letter', 191.9, 255.4],
+].flatMap(([format, width, height]) => [
+  { format, landscape: false, width, height },
+  { format, landscape: true, width: height, height: width },
+]);
+const DRAWN = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>')}`;
+// As many kinds of parts, those with the longest names first.
+const kindsOf = (n) =>
+  [...PARTS]
+    .sort((a, b) => b.name.length - a.name.length)
+    .slice(0, n)
+    .map(({ id }, i) => piece(`p${i}`, id, 0, i * 9, 0, COLOR.azure));
+const laidOut = (name, bricks, steps) => {
+  const list = resolveSteps(bricks, { steps });
+  return bookletHtml(bookletPages({ name, bricks }, list), { cover: DRAWN, steps: list.map(() => DRAWN) });
+};
+
+for (const { format, landscape, width, height } of PAPERS) {
+  const paper = `${format}${landscape ? ' on its side' : ''}`;
+
+  test(`no step and no cover is taller than a page of ${paper}, with everything in it at its longest`, async ({
+    page,
+  }) => {
+    const wide = 'W'.repeat(60),
+      mm = (n) => Math.floor((n * 96) / 25.4);
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: mm(width), height: mm(height) });
+    for (const kinds of [1, 14, 15, 30, 45]) {
+      const bricks = kindsOf(kinds),
+        steps = [
+          { ids: bricks.map(({ id }) => id), sub: 'a', note: 'W'.repeat(140) },
+          { attach: 'a', name: wide },
+        ];
+      await page.setContent(laidOut(wide, bricks, steps));
       for (const what of ['.front', '.sub']) {
         const box = await page.locator(what).boundingBox();
-        expect((box.height * 25.4) / 96, `${what} with ${kinds} kinds on ${paper}`).toBeLessThan(height);
+        expect((box.height * 25.4) / 96, `${what} with ${kinds} kinds`).toBeLessThan(height);
       }
     }
-  }
-});
+  });
+
+  test(`the cover, the parts and a step are a page each on ${paper}`, async ({ page }) => {
+    const name = 'A lighthouse on a rock, with a keeper’s cottage and a boat';
+    for (const kinds of [1, 14, 45]) {
+      const bricks = kindsOf(kinds);
+      await page.setContent(laidOut(name, bricks, [{ ids: bricks.map(({ id }) => id), note: 'Press down firmly' }]));
+      const file = (await page.pdf({ format, landscape })).toString('latin1');
+      expect(file.match(/\/Type \/Page\b/g), `${kinds} kinds`).toHaveLength(3);
+    }
+  });
+}
 
 test('a ring stands on the piece that a note is about, and on no other page', async ({ studio, page }) => {
   await counted(page);
@@ -304,9 +366,9 @@ test('a ring stands on the piece that a note is about, and on no other page', as
   await studio.click('steps:open');
   await studio.click('steps:print');
   await pressPrint(page);
-  const { view } = (await studio.diag()).booklet,
+  const { views } = (await studio.diag()).booklet,
     // The middle of the top of the piece, and from there out to both sides.
-    { x, y } = project(view, PAPER, onPaper(-1, 3, 0)),
+    { x, y } = project(views[0], PAPER, onPaper(-1, 3, 0)),
     line = Array.from({ length: 101 }, (_, i) => ({ x: x + i - 50, y }));
   const dark = (step) => {
     const at = line.flatMap((_, i) => (Math.max(...step.pictures[0].colours[i]) < 60 ? [i - 50] : []));
@@ -509,12 +571,7 @@ test('a graphics card that goes between two pages ends it with a word', async ({
 });
 
 test('an edit while a long booklet is asked about ends it, and says so', async ({ studio, page }) => {
-  const bricks = Array.from({ length: 201 }, (_, i) =>
-    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
-  );
-  await studio.open({
-    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
-  });
+  await studio.open({ project: LONG });
   await studio.click('steps:open');
   await studio.click('steps:print');
   await expect(page.locator('dialog.bl-dialog')).toContainText('It has 201 steps');
@@ -526,12 +583,7 @@ test('an edit while a long booklet is asked about ends it, and says so', async (
 
 test('a long booklet is asked about first', async ({ studio, page }) => {
   await counted(page);
-  const bricks = Array.from({ length: 201 }, (_, i) =>
-    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
-  );
-  await studio.open({
-    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
-  });
+  await studio.open({ project: LONG });
   await studio.click('steps:open');
   await studio.click('steps:print');
   const question = page.locator('dialog.bl-dialog');
@@ -544,4 +596,205 @@ test('a long booklet is asked about first', async ({ studio, page }) => {
   await expect(progress(page)).toContainText(/Step \d+ of 201/);
   await cancel(page);
   await expect(progress(page)).toHaveCount(0);
+});
+
+test('printing from the palette leaves a build that is pulled apart as it is', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.press('o');
+  await run(studio, 'Exploded View');
+  await studio.settled();
+  const before = await everything(page);
+  expect(before.view.explode).toBeTruthy();
+  await run(studio, 'Print Instructions');
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  await cancel(page);
+  await studio.settled();
+  expect(await everything(page)).toEqual(before);
+  await run(studio, 'Print Instructions');
+  await pressPrint(page);
+  await studio.settled();
+  expect(await everything(page)).toEqual(before);
+  expect(await asked(page)).toBe(1);
+});
+
+// The middle of a button of the dialog that is open.
+const middleOf = async (button) => {
+  const { x, y, width, height } = await button.boundingBox();
+  return [x + width / 2, y + height / 2];
+};
+const pieces = async (studio) => (await studio.diag()).pieces;
+
+test('a double click on a button that closes a dialog builds nothing, and the next press does', async ({
+  studio,
+  page,
+}) => {
+  await counted(page);
+  // A piece is in hand, and the plate is under the dialogs.
+  await studio.open({ project: stair() });
+  const dialog = page.locator('dialog.bl-dialog');
+  let at;
+  for (const [command, name] of [
+    ['Print Instructions', 'Cancel'],
+    ['Print Instructions', 'Print'],
+    ['Rename Build', 'Cancel'],
+    ['Rename Build', 'Apply'],
+  ]) {
+    await run(studio, command);
+    const button = dialog.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    if (command.startsWith('Print')) await expect(progress(page)).toContainText('The Booklet Is Ready');
+    at = await middleOf(button);
+    await page.mouse.dblclick(...at);
+    await expect(dialog).toHaveCount(0);
+    await studio.frames(3);
+    expect(await pieces(studio), `after ${name} of ${command}`).toBe(4);
+  }
+  // A command of the palette, whose second click is over the plate.
+  await studio.press('ControlOrMeta+K');
+  await page.locator('dialog.bl-palette input').fill('Toggle Grid');
+  const item = dialog.locator('li').first();
+  await page.mouse.dblclick(...(await middleOf(item)));
+  await expect(dialog).toHaveCount(0);
+  await studio.frames(3);
+  expect(await pieces(studio), 'after a command').toBe(4);
+  // A press somewhere else right after a dialog is one of its own.
+  await run(studio, 'Rename Build');
+  const button = dialog.getByRole('button', { name: 'Cancel' });
+  at = await middleOf(button);
+  const { x, y } = await studio.screen(8, 0, 8);
+  await page.mouse.click(...at);
+  await page.mouse.click(x, y);
+  await studio.until((d) => d.pieces === 5, 'a piece where it was pressed');
+});
+
+test('two presses in one turn ask about a long booklet once', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: LONG });
+  const twice = () =>
+    page.evaluate(async () => {
+      const { action } = await import('./src/studio/actions.js');
+      action('steps:print');
+      action('steps:print');
+    });
+  const question = page.locator('dialog.bl-dialog');
+  for (let i = 0; i < 2; i++) {
+    await twice();
+    await expect(question).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+  }
+});
+
+test('an edit while the booklet waits for the press ends it, and says so', async ({ studio, page }) => {
+  await counted(page);
+  await listenForTools(page);
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  await call(studio, 'edit_brick_build', { remove: ['cap'] });
+  await expect(progress(page)).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await textSeen(studio)).toContain('The build changed. Print again.');
+  expect(await asked(page)).toBe(0);
+});
+
+test('a sub-build is drawn where it is built, on the plate, and not where it goes', async ({ studio, page }) => {
+  await counted(page);
+  const bricks = [
+      ...Array.from({ length: 6 }, (_, i) => piece(`t${i}`, 'b22', 0, i * 3, 0, COLOR.coral)),
+      piece('top', 'b22', 0, 18, 0, COLOR.sunflower),
+    ],
+    steps = [{ ids: bricks.slice(0, 6).map(({ id }) => id) }, { ids: ['top'], sub: 'a' }, { attach: 'a', name: 'Top' }];
+  await studio.open({ project: build('Tower', bricks, { instructions: { steps } }) });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  const pages = await printedPages(page, [{ x: 800, y: 640 }]),
+    [red, , blue] = pages[2].pictures[0].colours[0];
+  expect(red - blue, 'the middle of its picture is yellow').toBeGreaterThan(60);
+});
+
+// The build has it until it is put down somewhere else, so the parts and the steps count it.
+test('a piece that is in hand is on paper where it was taken from, and in hand afterwards', async ({
+  studio,
+  page,
+}) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.click('tool:select');
+  await clickPiece(studio, 'cap');
+  await studio.until((d) => d.wheel, 'the wheel on it');
+  await studio.press('m');
+  await studio.until((d) => d.carry?.mode === 'move', 'the cap to be picked up');
+  const before = await everything(page);
+  expect(before.inHand).toBe('cap');
+  await run(studio, 'Print Instructions');
+  const pages = await printedPages(page, [onPaper(...ON.cap)]);
+  for (const { pictures } of [pages[0], pages.at(-1)]) {
+    const [red, green] = pictures[0].colours[0];
+    expect(green - red).toBeGreaterThan(20);
+  }
+  expect((await everything(page)).inHand).toBe('cap');
+  expect((await studio.diag()).carry).toEqual({ mode: 'move' });
+});
+
+test('the pictures and what they were drawn on are given back', async ({ studio, page }) => {
+  await counted(page);
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const { createObjectURL, revokeObjectURL } = URL,
+      gl = WebGL2RenderingContext.prototype,
+      { texStorage2D, deleteTexture } = gl;
+    window.addresses = new Set();
+    window.sheets = new Set();
+    window.made = 0;
+    URL.createObjectURL = (what) => {
+      const url = createObjectURL.call(URL, what);
+      if (what.type === 'image/jpeg') window.addresses.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      window.addresses.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+    gl.texStorage2D = function (target, levels, format, width, height) {
+      if (width === 1600 && height === 1200) {
+        window.sheets.add(this.getParameter(this.TEXTURE_BINDING_2D));
+        window.made++;
+      }
+      return texStorage2D.call(this, target, levels, format, width, height);
+    };
+    gl.deleteTexture = function (texture) {
+      window.sheets.delete(texture);
+      return deleteTexture.call(this, texture);
+    };
+  });
+  await studio.open({ project: stair() });
+  await studio.click('steps:open');
+  const held = () => page.evaluate(() => [window.addresses.size, window.sheets.size]),
+    ready = () => expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  // The cover and three steps, for as long as they may be read.
+  await studio.click('steps:print');
+  await ready();
+  expect(await page.evaluate(() => window.made), 'targets for the pages').toBeGreaterThan(0);
+  expect(await held()).toEqual([4, 0]);
+  await cancel(page);
+  await expect.poll(held).toEqual([0, 0]);
+  // Those that went to print are let go of as the next ones are made.
+  await studio.click('steps:print');
+  await pressPrint(page);
+  expect(await held()).toEqual([4, 0]);
+  await studio.click('steps:print');
+  await ready();
+  expect(await held()).toEqual([4, 0]);
+  // Cancelled in the middle.
+  await cancel(page);
+  await gate(page);
+  await studio.click('steps:print');
+  await letThrough(page, 1);
+  await arrives(page, 2);
+  await cancel(page);
+  await letThrough(page, 1000);
+  await expect.poll(held).toEqual([0, 0]);
 });

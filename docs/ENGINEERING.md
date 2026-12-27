@@ -291,8 +291,9 @@ review asked for.
 - Group turn or mirror of a selection that includes pattern copies changes the source only; copies regenerate by their step.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
 - Selection and hidden state are not saved. Steps are worked out afresh until somebody edits them.
-- The booklet was checked as PDFs from Chromium in A4 and Letter, not on a real printer or phone, nor in Safari or Firefox. A
-  step with about 60 kinds of parts is cut in two. With X-ray on, a slow machine is held for up to about half a second a page.
+- The booklet was checked as PDFs from Chromium in A4 and Letter, upright and on its side, not on a real printer or phone, nor in
+  Safari or Firefox. A step of 50 to 60 kinds of parts with long names may be cut in two. With X-ray on, a slow machine is
+  held for up to about half a second a page.
 - LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
   is only the table.
 - LDraw: 19 of the 83 parts have no counterpart in the tables. For the two brackets the library may have one. They are left out of a written file and named in its

@@ -161,16 +161,18 @@ export const onPaper = (x, plates, z) => [x, plates * UNIT, z];
 // The printable instructions the studio lays out in a hidden frame, one entry per page. Every picture has to decode;
 // it comes back as its type, its size, a digest of its data (enough to tell two pictures apart) and its colour at each
 // of `points`. The booklet is first sent to print, which takes a press of its own once it is ready. A point is a place in
-// the picture as { x, y } in its pixels, or one in the build as onPaper() gives it, where a step without a view of its own
-// has it.
+// the picture as { x, y } in its pixels, or one in the build as onPaper() gives it, which is looked for in each picture where
+// that one has it.
 export async function printedPages(page, points = []) {
   const frame = printFrame(page);
   await frame.locator('section').first().waitFor({ state: 'attached', timeout: 120_000 });
   if (await progress(page).count()) await pressPrint(page);
-  // The report has where a step without a view of its own is seen from.
-  const { view } = (await page.evaluate(() => window.bricklabDiagnostics().booklet)) ?? {},
-    spots = points.map((point) => (Array.isArray(point) ? project(view, PAPER, point) : point));
-  return frame.locator('body').evaluate(async (body, points) => {
+  // The report has where the cover and each step are seen from.
+  const { view, views } = (await page.evaluate(() => window.bricklabDiagnostics().booklet)) ?? { views: [] },
+    spots = [view, ...views].map((seen) =>
+      points.map((point) => (Array.isArray(point) ? project(seen, PAPER, point) : point)),
+    );
+  return frame.locator('body').evaluate(async (body, spots) => {
     await Promise.all([...body.querySelectorAll('img')].map((image) => image.decode()));
     const digest = (bytes) => {
       let hash = 2166136261;
@@ -183,7 +185,7 @@ export async function printedPages(page, points = []) {
       files.set(image, { type: file.type, digest: digest(new Uint8Array(await file.arrayBuffer())) });
     }
     // The average of the 3 x 3 block around each point, as [red, green, blue].
-    const colours = (image) => {
+    const colours = (image, points) => {
       const canvas = document.createElement('canvas');
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
@@ -194,7 +196,7 @@ export async function printedPages(page, points = []) {
         return [0, 1, 2].map((c) => Math.round(data.filter((_, i) => i % 4 === c).reduce((a, b) => a + b, 0) / 9));
       });
     };
-    return [...body.querySelectorAll('section')].map((section) => ({
+    return [...body.querySelectorAll('section')].map((section, n) => ({
       heading: section.querySelector('h1, h2')?.textContent ?? null,
       summary: section.querySelector('p')?.textContent ?? null,
       parts: [...section.querySelectorAll('li')].map((item) => item.textContent),
@@ -203,7 +205,7 @@ export async function printedPages(page, points = []) {
         ...files.get(image),
         width: image.naturalWidth,
         height: image.naturalHeight,
-        colours: colours(image),
+        colours: colours(image, spots[n]),
       })),
     }));
   }, spots);

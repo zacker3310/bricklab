@@ -161,8 +161,8 @@ test('the frames are on paper and in no photo', async ({ studio }) => {
   expect(await photo()).toBeLessThan(5);
   await studio.click('steps:print');
   await pressPrint(studio.page);
-  const { view } = (await studio.diag()).booklet,
-    edge = project(view, PAPER, onPaper(1, 3.5, 1.05)),
+  const { views } = (await studio.diag()).booklet,
+    edge = project(views[0], PAPER, onPaper(1, 3.5, 1.05)),
     near = Array.from({ length: 31 }, (_, i) => ({ x: edge.x, y: edge.y + i - 15 }));
   const [, first, second] = await printedPages(studio.page, near);
   // Averages of nine pixels, so the thin bar is a shade lighter there than on screen.

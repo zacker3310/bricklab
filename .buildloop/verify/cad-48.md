@@ -50,8 +50,29 @@ booklet ended it without a word; the turntable did not go on after it; the line 
 off; the pages stayed where a browser never says it is done; work in `pageView` that did nothing; tests for the ring, the hidden tab
 and Cancel at the last picture. Left as it is: the focus goes to Print when the booklet is ready.
 
+## After the independent review
+
+- Each point had a test that failed first. `npm test`: 2,326 pass, 0 fail. `npm run check`: clean. On a Mac: the booklet, the steps,
+  printing and commands-settings (257), then sixteen specs with dialogs (554), then the phone specs with dialogs (364) at d78557e.
+  Two failed on the way, both named below, and passed after the change. On Linux, at 3ebc4fe: the booklet, steps and
+  printing, 195 passed, 17 skipped. The two last changes to the double click came after that.
+- PDFs on paper on its side, A4 and Letter: 45 and 60 kinds in a step, the house, markup in every name. The cover, the parts and each step
+  are on a page of their own. Before, the cover went over three.
+- Looked at: steps 1 to 40 of the Concorde, 20 of the house and a build that begins with a lone piece. The Concorde is seen from three
+  places (steps 1, 12 and 23), the house from one.
+- The dialog again on all six sizes: Cancel is at one place in every frame, from the first to the last.
+- Six mistakes that the review had planted were planted again, and each new test failed: an edit while the booklet is ready, `lowered`
+  left out, the light, a piece in hand, the addresses, the target.
+- Two old tests found faults in the first form of the double click: a press after one beside the palette, and a quick tap a little beside
+  the last, are meant. The code was changed and not the tests.
+- 4,000 pieces of 40 kinds in 25 steps: no task over 50 ms, 1.5 s on WebGL and 1.6 s on WebGPU, load 5.6 to 8.4. All the places are
+  worked out in 58 ms in Node.
+
 ## Not tested
 
 - A real phone, a real printer, Safari and Firefox. The tests go up to `print()`, the PDFs through Chromium.
-- A step of about 60 kinds of parts with the longest names is taller than Letter, and would be cut in two.
+- A step of 50 to 60 kinds of parts with the longest names, in a sub-build with a long note, is taller than Letter and may be cut in two.
+- The second tap of a finger that lands 4 px or more from the first is taken as one of its own. A keyboard's Enter on Cancel at the
+  moment the booklet gets ready goes to Print, which then has the focus.
+- With X-ray on, the order in which clear faces are drawn changes by printing, as it does by going through Steps.
 - Printing from a tab that stays hidden the whole time in a browser that slows its timers down.

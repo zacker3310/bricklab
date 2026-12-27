@@ -2,7 +2,7 @@
 // The pictures are drawn one at a time, where the screen shows none of them, and the studio answers in between. A dialog
 // says how far it is, and its Print button opens the browser's own dialog: that is only sure to come from a press. What the
 // pages say is in ../booklet.js.
-import { bookletHtml, bookletPages, coverView, pageView } from '../booklet.js';
+import { bookletHtml, bookletPages, pageViews } from '../booklet.js';
 import { askFields, askProgress } from '../commands.js';
 import { lowered, shownAt } from '../step-plan.js';
 import { frames } from '../view.js';
@@ -23,10 +23,11 @@ const READ = 60000,
   UNHEARD = 600000;
 const steps = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 // The booklet that is being made, or was made last and may still be on its way to the printer.
-let booklet = null;
+let booklet = null,
+  asking = false;
 
 export async function printSteps() {
-  if (booklet?.state === 'drawing' || booklet?.state === 'ready') return;
+  if (asking || booklet?.state === 'drawing' || booklet?.state === 'ready') return;
   if (!model.bricks.length) {
     toast('There is nothing to build yet');
     return;
@@ -36,15 +37,18 @@ export async function printSteps() {
   if (list.length > MANY) {
     const { revision } = model,
       about = `It has ${list.length} steps, each with a picture. You can cancel at any time.`;
-    if (!(await askFields('Make a Long Booklet?', [], undefined, 'Make It', about))) return;
+    asking = true;
+    const yes = await askFields('Make a Long Booklet?', [], undefined, 'Make It', about);
+    asking = false;
+    if (!yes) return;
     if (model.revision !== revision) {
       toast(CHANGED);
       return;
     }
   }
   putAway();
-  const progress = askProgress('Making the Booklet', `${steps(list.length)} to draw`),
-    mine = { state: 'drawing', done: 0, of: list.length, view: null, cover: null, urls: [], progress };
+  const progress = askProgress('Making the Booklet', `${steps(list.length)} to draw`, 'Print'),
+    mine = { state: 'drawing', done: 0, of: list.length, view: null, views: null, cover: null, urls: [], progress };
   booklet = mine;
   progress.signal.addEventListener('abort', () => {
     // Cancelled, or gone to print.
@@ -69,7 +73,8 @@ async function draw(mine, list) {
     // The side the builder looks from when no step says otherwise.
     from = state.steps?.free ?? world.view(),
     sheet = document.createElement('canvas');
-  mine.view = coverView(bricks, from);
+  const { cover, steps } = pageViews(list, bricks, from);
+  Object.assign(mine, { view: cover, views: steps });
   // Draws one, and says whether to go on.
   const take = async (page, words) => {
     const url = await pictureOn(sheet, page, progress.signal);
@@ -86,7 +91,7 @@ async function draw(mine, list) {
     for (const [i, { note, at }] of list.entries()) {
       const shown = shownAt(list, i),
         page = {
-          view: pageView(list, i, bricks, from, mine.view),
+          view: mine.views[i],
           hidden: new Set(bricks.filter((b) => !shown.has(b.id)).map((b) => b.id)),
           lowered: lowered(list, i, bricks),
           frames: frames(list, i, bricks).map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })),
@@ -139,7 +144,7 @@ async function layOut(mine, list) {
   });
   if (progress.signal.aborted) return;
   mine.state = 'ready';
-  progress.ready('The Booklet Is Ready', `A cover, the parts and ${steps(mine.of)}`, 'Print', () => {
+  progress.ready('The Booklet Is Ready', `A cover, the parts and ${steps(mine.of)}`, () => {
     mine.state = 'sent';
     progress.close();
     toast('Opening the print dialog');
@@ -160,9 +165,9 @@ function dropped(old) {
   if (booklet === old) booklet = null;
 }
 const putAway = () => booklet && dropped(booklet);
-// What diagnostics says of it. `view` is where every step is seen from that has no view of its own.
+// What diagnostics says of it. `view` is where the cover is seen from, and `views` where each step is.
 export function bookletReport() {
   if (!booklet) return null;
-  const { state, done, of, view } = booklet;
-  return { state, done, of, size: SIZE, view };
+  const { state, done, of, view, views } = booklet;
+  return { state, done, of, size: SIZE, view, views };
 }
