@@ -114,3 +114,13 @@ test('a piece out of sight comes into sight when its row is reached', async ({ s
   expect(wheel.y).toBeGreaterThan(80);
   expect(wheel.y).toBeLessThan(height - 100);
 });
+test.describe('in a narrow window', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('A puts the list away, so that the whole wheel is in sight', async ({ studio }) => {
+    await studio.open({ project: THREE });
+    await keys(studio, 'g', 'Tab', 'ArrowRight', 'ArrowDown', 'a');
+    const d = await studio.diag();
+    expect(d.wheel).toMatchObject({ id: 'a' });
+    expect(d.tree).toBeNull();
+  });
+});

@@ -535,6 +535,8 @@ function wheelOf(row) {
     return;
   }
   hud.focus = -1;
+  // The sheet of a phone would lie over the wheel.
+  if (hud.mode !== 'desktop') state.sheet = false;
   openWheel(row.ids[0]);
 }
 // The keys of a list, once one of its rows has the focus. Answers whether the key was one of them.
