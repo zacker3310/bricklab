@@ -66,3 +66,13 @@ On Y and Z the Concorde has 6.1 to 8.4 at the 95th percentile and 14.5 to 19.0 a
 - One pair of pictures that differed by 15 pixels in an early round, on WebGL 2 with an older state, was never explained and never seen again.
 - The scene now reads more of the inside of Three.js: `_geometries._geometryDisposeListeners`, `_renderObjects` and their attributes. To be
   looked at when Three.js is updated.
+
+## The independent review (`cad6/review-65/`): ship
+
+- 132 random sessions, about 3,560 pictures compared with 0.12.56 on both renderers. Where they differed much, the old one was wrong, but for a
+  second drawing in the frame that made meshes ready, which nothing in the studio does. "1 level" above is too kind: on WebGPU 2 pixels by
+  up to 16 were seen after a change of the window's size.
+- 28,214 cuts of all 85 parts: no byte differs. The stale piece: 53 of 1,500 before, 0 now. A lost card with a plane set: the build came back.
+- 4,000 pieces of 40 kinds in three finishes: 25 ms a step in the middle and 42 to 50 at the 95th percentile, where it was 246 and 317 to 343. About
+  ten times faster, and still not smooth.
+- Old and unchanged: each switch of X-ray with edits between leaves notes behind (160 attributes, on WebGL 40 vertex arrays).
