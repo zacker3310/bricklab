@@ -133,9 +133,20 @@ test('the other controls of the inspector stay on the screen and off each other,
     for (const visOff of [new Set(), new Set(['base'])]) {
       const hud = open(w, h, { visOff }),
         verbs = hud.zones.filter((z) => /^(xf|edit|field|hinge):/.test(z.id) && z.x >= w - 284 && z.y < h - 110),
-        where = `${w} by ${h}`;
+        where = `${w} by ${h}`,
+        panel = hud.items.find(
+          (it) =>
+            it.kind === 'tile' &&
+            it.h > 200 &&
+            holds(
+              it,
+              verbs.find((z) => z.id === 'field:x'),
+            ),
+        );
+      assert.ok(panel, `${where}: the panel`);
       for (const z of verbs) {
         assert.ok(holds({ x: 0, y: 0, w, h }, z), `${where}: ${z.id}`);
+        if (z.x < panel.x + panel.w) assert.ok(holds(panel, z), `${where}: ${z.id} hangs out of the panel`);
         for (const other of hud.zones) if (other !== z) assert.ok(apart(z, other), `${where}: ${z.id} on ${other.id}`);
       }
       assert.equal(
@@ -163,6 +174,8 @@ test('on a touch screen every control of the hinge is a fingertip large, on the 
         bar.some((z) => z.id === 'edit:more'),
         `${where}: the other tools`,
       );
+      // Upright the pieces can be nudged as before, and on its side the screen has no room for that.
+      assert.equal(bar.filter((z) => z.id.startsWith('xf:nudge:')).length, w > h ? 0 : 6, where);
       if (more.locked)
         assert.ok(
           bar.some((z) => z.id === 'xf:unlock'),

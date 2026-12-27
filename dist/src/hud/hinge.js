@@ -14,7 +14,7 @@ const STEP = 150;
 // The next multiple of that one way, or the end of the way if that is nearer.
 export function steppedAngle({ angle, lo, hi }, way) {
   const next = way < 0 ? (Math.ceil(angle / STEP) - 1) * STEP : (Math.floor(angle / STEP) + 1) * STEP;
-  return Math.max(lo, Math.min(hi, next)) + 0;
+  return Math.max(lo, Math.min(hi, next));
 }
 const limits = ({ lo, hi }) => `${degrees(lo)} to ${degrees(hi)} degrees`;
 const stepper = (h, way) => ({

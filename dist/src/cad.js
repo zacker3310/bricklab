@@ -509,7 +509,7 @@ export function parseAngle(text, now) {
   if (!m) throw Error('Enter an angle in degrees, like 45 or +15');
   const by = Number(m[2]) * 10;
   if (!Number.isInteger(by)) throw Error('Angles go to a tenth of a degree');
-  return by + (m[1] ? now : 0) + 0;
+  return by + (m[1] ? now : 0);
 }
 // A typed position: "7" or "-2" is absolute, "+3" or "~-1" is relative, and a unit converts (24mm, 2 studs, 5 plates).
 // The result has to land on the lattice, which has a place every `step`: 1, or 0.5 where a half will do.
