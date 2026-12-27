@@ -32,7 +32,7 @@ export function desktop() {
     most = start - 12 - 210,
     long = Math.max(this.textWidth(s.model.name, 14, 550), this.textWidth(s.saved, 11));
   this.text('/', 193, 41, 20, C.muted);
-  buildsName(this, { x: 210, y: 21, w: Math.min(most, long + 14), h: 40 }, { size: 14, weight: 550 });
+  buildsName(this, { x: 210, y: 23, w: Math.min(most, long + 14), h: 40 }, { size: 14, weight: 550 });
   if (hasMenu(this)) {
     this.menuX = start;
     this.button('menu:toggle', '', start, 24, 36, 34, { icon: 'menu', aria: 'Menu', active: s.menu });
