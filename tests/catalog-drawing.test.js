@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.webgpu.js';
-import { geometry } from '../dist/src/mould.js';
+import { geometry, standing } from '../dist/src/mould.js';
 import { drawn } from './support/drawn.js';
 import { high, pictureScale } from '../dist/src/hud/primitives.js';
 import { PARTS, GROUPS, COLORS, fullName } from '../dist/src/model.js';
@@ -391,5 +391,25 @@ test('a small picture of a door is no higher than that of the parts there were, 
       tallest = Math.max(...older.map((p) => high(p) * pictureScale(p, most, wide)));
     for (const p of older) assert.equal(pictureScale(p, most, wide), Math.min(most, wide / (p.w + p.d)), p.id);
     for (const p of PARTS) assert.ok(high(p) * pictureScale(p, most, wide) < tallest + 0.5, p.id);
+  }
+});
+
+test('every piece stands on its tile and no part of it is in it, and what dims the screen is over all of it', () => {
+  const turn = new T.Euler(Math.PI * 0.21, -Math.PI / 4, 0),
+    at = new T.Vector3();
+  for (const p of REAL.PARTS) {
+    const g = geometry(kit, p),
+      { x, y, z, top } = standing(T, g, 9, 100),
+      place = g.attributes.position;
+    let least = Infinity,
+      most = -Infinity;
+    for (let i = 0; i < place.count; i++) {
+      at.fromBufferAttribute(place, i).multiplyScalar(9).applyEuler(turn);
+      least = Math.min(least, at.z + z);
+      most = Math.max(most, at.z + z);
+    }
+    assert.ok(least >= 100 && least < 101, `${p.id} stands ${least - 100} over its tile`);
+    assert.ok(Math.abs(top - most) < 1e-3, `${p.id} ends at ${most}, not at ${top}`);
+    assert.ok([x, y].every(Number.isFinite));
   }
 });
