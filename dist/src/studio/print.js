@@ -43,7 +43,7 @@ export async function printSteps() {
     }
   }
   putAway();
-  const progress = askProgress('Making the booklet', `${steps(list.length)} to draw`),
+  const progress = askProgress('Making the booklet', `${steps(list.length)} to draw`, 'Print'),
     mine = { state: 'drawing', done: 0, of: list.length, view: null, cover: null, urls: [], progress };
   booklet = mine;
   progress.signal.addEventListener('abort', () => {
@@ -139,7 +139,7 @@ async function layOut(mine, list) {
   });
   if (progress.signal.aborted) return;
   mine.state = 'ready';
-  progress.ready('The booklet is ready', `A cover, the parts and ${steps(mine.of)}`, 'Print', () => {
+  progress.ready('The booklet is ready', `A cover, the parts and ${steps(mine.of)}`, () => {
     mine.state = 'sent';
     progress.close();
     toast('Opening the print dialog');

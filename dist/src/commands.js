@@ -150,9 +150,10 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
   });
 }
 // A dialog over work that takes a while: a bar, a line of words, the last picture and Cancel. Its `signal` is aborted when
-// it goes, by Cancel, Esc or close(). say() tells how far the work is, and ready() puts a yellow button in it for what is
-// done with the result. That is called straight from the press, as the browser asks of printing.
-export function askProgress(title, about) {
+// it goes, by Cancel, Esc or close(). say() tells how far the work is, and ready() shows a yellow button, `label`, for what
+// is done with the result. That is called straight from the press, as the browser asks of printing.
+// Everything that comes or goes has its room from the start, so that Cancel never moves from under a finger.
+export function askProgress(title, about, label) {
   const over = new AbortController(),
     heading = el('h2', { textContent: title }),
     // Only the beginning and the end are read out, not every step of the way.
@@ -160,9 +161,11 @@ export function askProgress(title, about) {
     bar = el('progress', { max: 1, value: 0 }),
     count = el('p'),
     picture = el('img', { alt: '', hidden: true }),
+    frame = el('div', { className: 'bl-shot' }, picture),
     cancel = el('button', { type: 'button', textContent: 'Cancel' }),
-    actions = el('div', { className: 'bl-actions' }, cancel),
-    dialog = el('dialog', { className: 'bl-dialog bl-progress' }, heading, news, picture, bar, count, actions);
+    go = el('button', { type: 'button', className: 'bl-primary bl-away', textContent: label }),
+    actions = el('div', { className: 'bl-actions' }, cancel, go),
+    dialog = el('dialog', { className: 'bl-dialog bl-progress' }, heading, news, frame, bar, count, actions);
   dialog.setAttribute('aria-label', title);
   bar.setAttribute('aria-label', title);
   // The browser tells of a closed dialog a moment later, and what goes on under it is to stop now.
@@ -190,14 +193,13 @@ export function askProgress(title, about) {
       count.textContent = words;
       if (src) Object.assign(picture, { src, hidden: false });
     },
-    ready(says, about, label, act) {
-      const go = el('button', { type: 'button', className: 'bl-primary', textContent: label });
+    ready(says, about, act) {
       go.addEventListener('click', act);
       heading.textContent = says;
       dialog.setAttribute('aria-label', says);
       news.textContent = about;
-      bar.hidden = count.hidden = true;
-      actions.append(go);
+      for (const done of [bar, count]) done.classList.add('bl-away');
+      go.classList.remove('bl-away');
       go.focus();
     },
     close,

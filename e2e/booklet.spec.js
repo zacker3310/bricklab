@@ -191,6 +191,33 @@ test('Cancel at every page stops at once, prints nothing and leaves everything a
   expect(await everything(page)).toEqual(before);
 });
 
+for (const [width, height] of [
+  [1440, 900],
+  [820, 1180],
+])
+  test(`Cancel stays where it is as the last picture comes in, at ${width} by ${height}`, async ({ studio, page }) => {
+    await counted(page);
+    await page.setViewportSize({ width, height });
+    await studio.open({ project: stair() });
+    const button = progress(page).getByRole('button', { name: 'Cancel' });
+    await gate(page);
+    await run(studio, 'Print instructions');
+    await arrives(page, 1);
+    // With no picture, with one, and when it is ready.
+    const places = [await button.boundingBox()];
+    await expect(progress(page).getByRole('button', { name: 'Print' })).toHaveCount(0);
+    await letThrough(page, 1);
+    await arrives(page, 2);
+    places.push(await button.boundingBox());
+    await letThrough(page, 1000);
+    await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+    places.push(await button.boundingBox());
+    expect(places).toEqual([places[0], places[0], places[0]]);
+    await page.mouse.click(places[0].x + places[0].width / 2, places[0].y + places[0].height / 2);
+    await expect(progress(page)).toHaveCount(0);
+    expect(await asked(page)).toBe(0);
+  });
+
 test('it goes to print on a press of its own, once, and again after that', async ({ studio, page }) => {
   await counted(page);
   await studio.open({ project: stair() });
