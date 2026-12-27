@@ -20,7 +20,7 @@ browser check behind them. Build artifacts for each slice live in `.buildloop/`.
 | Engineering             | `dist/src/check.js`, `bom.js`, `steps.js`                                                                    | Diagnostics, parts list, instruction order                                                                                                                                                                                                                                                                                                              |
 | Interchange             | `dist/src/ldraw.js`, `gltf.js`, `exchange.js`, `ldraw-worker.js`, `hud/exchange.js`, `studio/interchange.js` | A build as LDraw and back with a report, and as binary glTF. `exchange.js` reads in a worker that can be cancelled and is given up when it does not answer                                                                                                                                                                                              |
 | Background check        | `dist/src/checker.js`, `check-worker.js`                                                                     | Runs the diagnostics in a worker after an edit, drops answers that are out of date, and checks on the page where the worker cannot be used                                                                                                                                                                                                              |
-| Rendering               | `dist/src/scene.js`, `instances.js`, `pick-grid.js`                                                          | Instanced drawing, picking through a grid over the plate, gizmo and overlays. Holds no document state                                                                                                                                                                                                                                                   |
+| Rendering               | `dist/src/scene.js`, `instances.js`, `see-through.js`, `clear-order.js`, `pick-grid.js`                      | Instanced drawing, picking through a grid over the plate, gizmo and overlays. Clear pieces, and every piece in X-ray, are drawn by one mesh (`see-through.js`) from the furthest to the nearest (`clear-order.js`); their own meshes are on a layer only the sun sees, for shadows and picking. Holds no document state                                 |
 | Part shapes for rules   | `dist/src/shape.js`                                                                                          | Turns a row of the parts table into where a part has plastic, studs and what takes them, and says whether two pieces overlap, stand on each other or grip. Collision, contact, holding, falls, the graph, the steps and the checks all ask it. A row is compiled once, for all four turns                                                               |
 | Part shapes for drawing | `dist/src/mould.js`                                                                                          | Makes the geometry of a part from its row: the first 54 to the byte as they always were, and those of slice 3. The scene and the glTF export take it from here                                                                                                                                                                                          |
 | Catalog                 | `dist/src/catalog.js`, `hud/catalog.js`, `studio/catalog-actions.js`                                         | `catalog.js` says where the tabs, pieces and colours go, searches the parts and keeps the starred and recent ones on this device (`bricklab.catalog.v1`, never part of a project). `hud/catalog.js` draws it for both layouts, `catalog-actions.js` holds search and the shelf. `state.leaf` is the open page; null means the page of the piece in hand |
@@ -234,9 +234,9 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 
 ## Measurements
 
-Domain operations on one machine under Node 22 at 2,000 pieces. Rendering at this scale has no record yet: the harness
-for frame time, edit latency and memory is in `e2e/perf/` (`npm run perf`), and its first record follows the fixes its
-review asked for.
+Domain operations on one machine under Node 22 at 2,000 pieces. Frame time, edit latency and memory are measured in a
+browser by the harness in `e2e/perf/` (`npm run perf`). `docs/perf/` holds its record: 0.12.0 beside 0.12.52 at 200, 2,000
+and 4,000 pieces.
 
 | Operation                       | Time                                                                             |
 | ------------------------------- | -------------------------------------------------------------------------------- |
@@ -274,6 +274,9 @@ review asked for.
 - The phone's menu has 14 entries and arranges them by their number. Look at every phone size when one is added.
 - A tool that waits for a press is `state.sticky` with an id in `WAITING` of `wheel.js`; `pressArmed` in `studio/edit-actions.js` does
   what the press asks. The lasso has its own path in `pointer.js`. `alternatives.js` only asks the solver.
+- See-through pieces are drawn whole, one after the other. Three in a ring, a piece inside another's box, and the front
+  studs of a clear plate under a clear brick have no right order. Sorting them costs WebGL 2 about a tenth of its frame
+  rate at 4,000 pieces.
 - In X-ray no piece shows the shadows that fall on it, and every piece glows a little so that black ones can be seen. On an
   Apple M4 at 1440 x 900 a full build turns at 59 to 60 frames a second in it. On a screen of double density that is 37 on
   WebGPU and 30 on WebGL 2, where the solid build has 60 and 34.

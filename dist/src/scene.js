@@ -8,6 +8,7 @@ import { mould } from './mould.js';
 import { batchOf, cutIn, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
 import { PickGrid } from './pick-grid.js';
+import { SeeThrough } from './see-through.js';
 import { slice } from './slice.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
 import {
@@ -34,6 +35,8 @@ const LOWEST = Math.PI * 0.47,
 const TURN_SECONDS = 24;
 // The colours of the grid: its two middle lines, and the others.
 const GRID = ['#8bc0b7', '#719992'];
+// The layer of what only casts a shadow.
+const SHADOWS = 1;
 const dummy = new T.Object3D(),
   color = new T.Color(),
   box = new T.Box3();
@@ -164,6 +167,7 @@ export class Workshop {
     // recast(). The renderer draws it the first time without being asked.
     sun.shadow.autoUpdate = false;
     sun.shadow.needsUpdate = true;
+    sun.shadow.camera.layers.enable(SHADOWS);
     this.scene.add(sun);
     this.sun = sun;
     this.fill = new T.DirectionalLight();
@@ -221,6 +225,13 @@ export class Workshop {
     this.fresh = new Set();
     // Whether X-ray is on.
     this.seeThrough = false;
+    // What draws the pieces that others are seen through, from the furthest to the nearest: see mingled(). Their own meshes
+    // only cast their shadows then, and are what is picked.
+    this.glass = new SeeThrough({
+      scene: this.scene,
+      shapeOf: (name) => this.shapeOf(name),
+      letGo: (mesh) => this.letGo(mesh),
+    });
     // Every material that pieces are drawn in, by its finish, with what X-ray changes about it as it is at rest.
     this.brickMaterials = new Map();
     this.ghosts = new Map();
@@ -560,6 +571,7 @@ export class Workshop {
     const ghosts = [...this.ghosts].filter(([key]) => key?.startsWith('metallic')).map(([, material]) => material);
     for (const material of [this.brickMaterials.get('metallic')?.material, ...ghosts])
       if (material) material.envMapIntensity = this.lit.hemi / LIGHTS.workshop.hemi;
+    this.glass.shine.value = this.lit.hemi / LIGHTS.workshop.hemi;
   }
   // The material that pieces of a finish are drawn in.
   brickMaterial(finish) {
@@ -610,8 +622,26 @@ export class Workshop {
     mesh.castShadow = true;
     mesh.receiveShadow = !this.seeThrough && finishIn(name) !== 'transparent';
     mesh.userData.part = name;
+    mesh.layers.set(this.mingled(name) ? SHADOWS : 0);
     this.scene.add(mesh);
     return mesh;
+  }
+  // Whether the pieces of a batch are seen through, and so drawn one by one among all the others that are.
+  mingled(name) {
+    return this.seeThrough || finishIn(name) === 'transparent';
+  }
+  // Has the piece in a slot of a batch drawn that way, where its mesh has it. Its box is a little smaller than its cells,
+  // which it does not fill either, so that rounding never has two that touch run into each other.
+  mingle(id, name, slot) {
+    const mesh = this.batches.get(name),
+      { w, d, h } = dims({ part: partIn(name), r: 0 });
+    if (finishIn(name) === 'metallic') this.glass.reflect(this.shine());
+    mesh.getMatrixAt(slot, dummy.matrix);
+    mesh.getColorAt(slot, color);
+    box.min.set(0.001 - w / 2, 0.001, 0.001 - d / 2);
+    box.max.set(w / 2 - 0.001, h * UNIT - 0.001, d / 2 - 0.001);
+    const { min, max } = box.applyMatrix4(dummy.matrix);
+    this.glass.put(id, name, dummy.matrix, color, [...min, ...max]);
   }
   // The shape of a batch's pieces: the part's, or what a section plane leaves of it, which is the same in every finish.
   shapeOf(name) {
@@ -776,6 +806,15 @@ export class Workshop {
     for (const mesh of [...this.batches.values(), ...this.standIns.values()])
       mesh.receiveShadow = !on && finishIn(mesh.userData.part) !== 'transparent';
     for (const known of this.brickMaterials.values()) this.thin(known);
+    for (const [name, mesh] of this.batches) {
+      for (const one of [mesh, this.standIns.get(name)]) one?.layers.set(this.mingled(name) ? SHADOWS : 0);
+      for (let slot = 0; slot < mesh.count; slot++) {
+        const id = this.table.idAt(name, slot);
+        if (this.mingled(name)) this.mingle(id, name, slot);
+        else this.glass.drop(id);
+      }
+    }
+    this.glass.thin(on ? XRAY : null, on ? XRAY_GLOW : '#000000');
     this.dirty = true;
   }
   // Makes a material what X-ray has it be now.
@@ -865,8 +904,13 @@ export class Workshop {
       mesh.getMatrixAt(slot, dummy.matrix);
       const { min, max } = box.copy(this.extents.get(partIn(name))).applyMatrix4(dummy.matrix);
       this.pickGrid.put({ id: b.id, part: name, slot, x: min.x, y: min.y, z: min.z, x2: max.x, y2: max.y, z2: max.z });
+      if (this.mingled(name)) this.mingle(b.id, name, slot);
     };
-    const changed = this.table.sync(wanted, write, (id) => this.pickGrid.remove(id), all ? null : out);
+    const drop = (id) => {
+      this.pickGrid.remove(id);
+      this.glass.drop(id);
+    };
+    const changed = this.table.sync(wanted, write, drop, all ? null : out);
     for (const [part, batch] of changed) {
       const mesh = this.batches.get(part);
       if (!batch.count && planeIn(part)) {
@@ -1283,6 +1327,11 @@ export class Workshop {
     const { shadow } = this.sun,
       due = shadow.needsUpdate;
     if (again) shadow.needsUpdate = false;
+    const { position } = this.camera;
+    this.glass.arrange(
+      (this.flat ? this.controls.target.clone().sub(position).normalize() : position).toArray(),
+      this.flat,
+    );
     if (this.flat) this.drawFlat();
     else r.render(this.scene, this.camera);
     if (again) shadow.needsUpdate = due;
@@ -1314,6 +1363,7 @@ export class Workshop {
   laidOver() {
     const { sky, sun, fill, ground, base, studs, grid, batches, standIns } = this,
       belongs = new Set([sky, sun, fill, ground, base, studs, grid, ...batches.values(), ...standIns.values()]);
+    belongs.add(this.glass.mesh);
     return this.scene.children.filter((o) => o.visible && !belongs.has(o));
   }
   // The size of the canvas in pixels, which is that of a picture of the view, and of each tile of a larger one.

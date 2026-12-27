@@ -134,6 +134,34 @@ for (const [renderer, name] of [
       await expectAsOpened(studio, renderer);
     });
 
+    // Only the sun draws the solid pieces' own meshes while X-ray is on, so the camera meets every edit at once when it goes off.
+    test('pieces painted and moved one after the other while X-ray is on are all so once it is off', async ({
+      studio,
+    }) => {
+      await openOn(studio, renderer, { project: FOUR });
+      await studio.press('x');
+      await studio.press('w');
+      for (const [one, colour] of [
+        [LEFT, COLOR.azure],
+        [FRONT, COLOR.sunflower],
+        [BACK, COLOR.coral],
+      ]) {
+        await clickPiece(studio, one);
+        await studio.press('ArrowRight');
+        await studio.click(`color:${colour}`);
+        await command(studio, 'Paint Selection with the Colour in Hand');
+        await studio.press('Escape');
+        await quiet(studio);
+      }
+      const d = await studio.diag();
+      expect(d.project.bricks.map((b) => b.color)).toEqual([COLOR.azure, COLOR.sunflower, COLOR.leaf, COLOR.coral]);
+      await expectAsOpened(studio, renderer);
+      // An edit in the same breath as X-ray going off.
+      await clickPiece(studio, RIGHT);
+      await atOnce(studio, ['ArrowRight', 'x']);
+      await expectAsOpened(studio, renderer);
+    });
+
     test('metal that was there before the light changed looks like metal that came after', async ({ studio }) => {
       const evening = async (studio) => {
         await studio.click('view');

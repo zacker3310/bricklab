@@ -41,7 +41,7 @@ export const rankOf = (batch) =>
 // The material of a finish, for Three as `T`. `shine` gives the room that metal reflects, and is asked only for metal.
 // Both sides of a clear piece are drawn, so its far walls and its studs show through it. Metal with no room to reflect
 // would be black, so it is less of a metal then.
-const DULL = { metalness: 0.4 };
+export const DULL = { metalness: 0.4 };
 export const materialOf = (T, finish, shine, more = {}) => {
   const room = finish === 'metallic' && shine();
   return new T.MeshStandardMaterial({
