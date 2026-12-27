@@ -55,7 +55,7 @@ const everything = (page) =>
       }),
     );
   });
-// Has every picture of a page wait until the test lets it through.
+// Has every picture of a page wait until the test lets it through, and no other picture, such as that of the build's card.
 const gate = (page) =>
   page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js'),
@@ -63,6 +63,10 @@ const gate = (page) =>
     window.letThrough = 0;
     window.arrived = 0;
     world.topDown = async function (...args) {
+      const [pixels, , , white] = args;
+      if (!white) return topDown.apply(this, args);
+      // It may fail while it is held here, where nobody has asked for it yet.
+      Promise.resolve(pixels).catch(() => {});
       const mine = ++window.arrived;
       while (window.letThrough < mine) await new Promise((resolve) => setTimeout(resolve, 5));
       return topDown.apply(this, args);
