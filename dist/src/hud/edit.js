@@ -15,7 +15,7 @@ const PANEL = '#172330',
   SHEET = '#16212d';
 
 // Keeps what `work` answers until one of the things it was made from is another.
-function remembered(work) {
+export function remembered(work) {
   let from = [],
     answer;
   return (s, ...on) => {

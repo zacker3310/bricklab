@@ -30,6 +30,7 @@ import { leftOut } from './commit.js';
 import { closeHistory, historyAction } from './history-bar.js';
 import { cancelFix, closeFix, fixAction } from './fixes.js';
 import { openPlates, choosePlate } from './plate.js';
+import { hingeAction } from './hinge.js';
 import { copyReport, exportGltf, exportLdr, writeLdr } from './interchange.js';
 
 // Leaves whatever is open and shows these pieces: selected, in the middle, and none hidden.
@@ -47,7 +48,7 @@ function showPieces(ids) {
 }
 // Whether an action changes what the Move tool has selected.
 const onSelection = (id) =>
-  /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace))/.test(id) ||
+  /^(xf:(?!showall$|focus$)|edit:(lock|unlock|replace)|hinge:(?!parts$)|field:hinge$)/.test(id) ||
   (/^(rotate$|finish:)/.test(id) &&
     state.tool === 'transform' &&
     !state.wheel &&
@@ -57,7 +58,7 @@ const onSelection = (id) =>
 // What edits the build, chooses pieces of it or takes up something to build with. None of that is done in the exploded
 // view, so it is left first.
 const WORK =
-  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:(?!print$)|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
+  /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:(?!print$)|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$|hinge:)/;
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
@@ -114,7 +115,8 @@ export function action(id, { keep = false, add = false } = {}) {
     if (state.tool !== 'transform') action('tool:transform');
     else if (state.carry) carry(null);
     transformAction(id.slice(3));
-  } else if (id.startsWith('field:')) typeField(id.slice(6));
+  } else if (hingeAction(id));
+  else if (id.startsWith('field:')) typeField(id.slice(6));
   else if (id === 'check' || id === 'parts') {
     runCheck();
     state.modal = id;
@@ -270,18 +272,20 @@ export function action(id, { keep = false, add = false } = {}) {
     toast(state.half ? 'Half steps on' : 'Half steps off');
     updatePreview();
   } else if (id === 'gravity') {
-    model.setGravity(!model.gravity);
-    carry(null);
+    const err = model.setGravity(!model.gravity);
+    if (!err) carry(null);
     toast(
-      leftOut()
-        ? `Gravity ${model.gravity ? 'on' : 'off'}. ${leftOut()}`
-        : !model.gravity
-          ? 'Gravity off. Pieces stay where you put them.'
-          : model.fallen === 1
-            ? 'Gravity on. 1 piece fell. Undo to bring it back.'
-            : model.fallen
-              ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
-              : 'Gravity on',
+      err
+        ? err
+        : leftOut()
+          ? `Gravity ${model.gravity ? 'on' : 'off'}. ${leftOut()}`
+          : !model.gravity
+            ? 'Gravity off. Pieces stay where you put them.'
+            : model.fallen === 1
+              ? 'Gravity on. 1 piece fell. Undo to bring it back.'
+              : model.fallen
+                ? `Gravity on. ${model.fallen} pieces fell. Undo to bring them back.`
+                : 'Gravity on',
     );
   } else if (id === 'kept:download') download(new Blob([keptText()], { type: 'text/plain' }), 'bricklab-kept.txt');
   else if (id === 'download') {

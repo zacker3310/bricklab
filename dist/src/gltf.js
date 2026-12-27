@@ -2,6 +2,7 @@ import { UNIT, bounds, finishOf, fullName, part, validateProject } from './model
 import { colourName } from './bom.js';
 import { SURFACES } from './finishes.js';
 import { linear, oneLine } from './ldraw.js';
+import { isTurned, shownBox } from './turned.js';
 // glTF is the format most 3D programs open. This module writes a build as one binary glTF 2.0 file: a header, a chunk of
 // JSON that says what is where, and a chunk of numbers with the shapes. It draws nothing itself; it is handed the shape of
 // each part, and every piece of a part shares that one shape.
@@ -23,7 +24,12 @@ const even = (n) => Math.ceil(n / 4) * 4,
       [0, Math.SQRT1_2, 0, Math.SQRT1_2],
       [0, 1, 0, 0],
       [0, Math.SQRT1_2, 0, -Math.SQRT1_2],
-    ][r];
+    ][r],
+  // The same further round, for a piece of an open hinge.
+  further = ([, y, , w], turn) => {
+    const [s, c] = [Math.sin(turn / 2), Math.cos(turn / 2)];
+    return [0, y * c + w * s, 0, w * c - y * s];
+  };
 // One wrong number in a shape makes a file that opens nowhere, so a shape is checked before it is written. Gives its
 // normals at length 1 and its indices in the narrowest type that can name every vertex, or null if it cannot be written.
 function sound(shape) {
@@ -47,8 +53,8 @@ function sound(shape) {
 // A build as a binary glTF file in `bytes`. `geometries` gives the shape of a part by its id, in the scene's own units and
 // frame: `positions` and `normals`, three numbers to a vertex, `indices` or null, and `colors`, a shade to multiply the
 // piece's colour by, or null. The root carries the scale to metres; every piece hangs from it, placed as the scene places
-// it. `name` names the root in place of the build's own name. The build is checked by the model first.
-export function exportGlb(doc, geometries, { name } = {}) {
+// it. `name` names the root in place of the build's own name, and `pose` is that of an open hinge: see turned.js. The build is checked by the model first.
+export function exportGlb(doc, geometries, { name, pose = null } = {}) {
   const { name: build, bricks } = validateProject(doc),
     views = [],
     accessors = [],
@@ -116,6 +122,13 @@ export function exportGlb(doc, geometries, { name } = {}) {
     }
     return paints.get(key);
   };
+  const posed = (b) => {
+    const q = shownBox(b, pose);
+    return {
+      translation: [(q.x + q.x2) / 2, b.y * UNIT, (q.z + q.z2) / 2],
+      rotation: further(turned(b.r), pose.turn),
+    };
+  };
   for (const b of bricks) {
     const a = bounds(b),
       shape = shapeOf(b.part),
@@ -136,6 +149,7 @@ export function exportGlb(doc, geometries, { name } = {}) {
       mesh: painted.get(key),
       translation: [(a.X + a.X2) / 4, b.y * UNIT, (a.Z + a.Z2) / 4],
       rotation: turned(b.r),
+      ...(isTurned(b, pose) && posed(b)),
     });
   }
   // The format allows no empty lists, so an empty build is a root by itself with no binary chunk.

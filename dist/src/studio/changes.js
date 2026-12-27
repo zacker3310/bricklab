@@ -40,10 +40,12 @@ export function watchModel() {
     if (state.drag) endDrag(false);
     closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
-    if (model.fallen)
-      toast(
+    const news = [
+      model.closed && 'The hinge was closed, because nothing held its turning side.',
+      model.fallen &&
         `${model.fallen === 1 ? '1 piece' : model.fallen + ' pieces'} fell${model.dissolved ? '. Patterns they belonged to are now plain pieces.' : ''}`,
-      );
+    ].filter(Boolean);
+    if (news.length) toast(news.join(' '));
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
     if (state.aim) {

@@ -288,8 +288,8 @@ export function transformAction(how) {
   } else if (verb === 'ungroup') {
     const r = groupInHand(state);
     if (r) {
-      model.ungroup(r.id);
-      toast(`${r.name} ungrouped`);
+      const err = model.ungroup(r.id);
+      toast(err || `${r.name} ungrouped`);
     }
   } else if (verb === 'clear') setSel([]);
   else if (verb === 'all') selectWhere(() => true);

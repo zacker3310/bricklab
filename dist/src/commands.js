@@ -69,12 +69,15 @@ function show(dialog) {
   dialog.showModal();
 }
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
-// What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
+// What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is, and
+// so is a hinge's, which says how far it goes. The
 // example names no parameter, since in that parameter's own box it would be refused.
-const inlineLabel = ({ id, label }) =>
-  id.startsWith('param:')
-    ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
-    : 'Position: a number, +2 for relative, or a unit like 24mm';
+export const inlineLabel = ({ id, label }) =>
+  id === 'field:hinge'
+    ? `${label.replace(/\. Click to type\.$/, '')}: a number, or +15 for relative`
+    : id.startsWith('param:')
+      ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
+      : 'Position: a number, +2 for relative, or a unit like 24mm';
 // A text box dropped over a drawn field, whose hit zone is `rect`. Enter commits, Esc or clicking away cancels. `commit`
 // returns an error to keep it open.
 export function inlineInput(rect, value, commit) {

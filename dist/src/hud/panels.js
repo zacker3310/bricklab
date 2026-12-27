@@ -9,6 +9,7 @@ import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
+import { hingeInHand, hingeKeys, hingeRow } from './hinge.js';
 import { clip, solid, room, clearSpot, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
 import { LEAST, cardPages, pickedOf, stepNote, stepsBox, stepsStrip } from './steps.js';
@@ -92,12 +93,16 @@ export function inspector() {
     // A low window has no room for the rows of the edit tools. Their keys and the command palette are always there.
     more = this.h >= 680,
     // And a row of two that takes one height more.
-    links = this.h >= 714;
-  const rows = 5 + (more ? 2 : 0) + (links ? 1 : 0),
-    ph = 56 + 3 * (rh + 4) + 22 + rows * (30 + 4) + 12;
+    links = this.h >= 714,
+    hinge = hingeInHand(s),
+    turned = list.some((b) => s.model.turned?.has(b.id));
+  // The angle of a hinge takes the place of the row that selects by part and by colour.
+  const rows = (hinge ? 4 : 5) + (more ? 2 : 0) + (links ? 1 : 0),
+    ph = 56 + (hinge ? 4 : 3) * (rh + 4) + 22 + rows * (30 + 4) + 12;
   this.rr(x, top, pw, ph, 16, '#172330f2');
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
-  const size = `${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
+  // What stands here of a side that is turned is what it has with the hinge closed.
+  const size = `${turned ? 'Closed: ' : ''}${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
   this.text(size, x + 14, top + 38, this.fit(size, pw - 28, 11, 400), C.muted);
   let y = top + 56;
   [
@@ -115,43 +120,42 @@ export function inspector() {
       y,
       pw - 30 - 14 - 2 * rh - 8,
       rh,
-      `${label} position in ${unit}. Click to type.`,
+      `${label} position in ${unit}${turned ? ' with the hinge closed' : ''}. Click to type.`,
     );
     this.button(`xf:nudge:${a}:1`, '+', x + pw - 14 - rh, y, rh, rh, { aria: `Move ${label} up ${by}` });
     y += rh + 4;
   });
+  if (hinge) {
+    hingeRow(this, hinge, x + 14, x + pw - 14, y, rh);
+    y += rh + 4;
+  }
   const real = `${sx * STUD_MM} × ${sz * STUD_MM} × ${+(sy * PLATE_MM).toFixed(1)} mm nominal`;
   this.text(real, x + 14, y + 9, this.fit(real, pw - 28, 11, 400), C.muted);
   y += 22;
-  const grid = [
-    [
-      ['xf:rotate', 'Turn'],
-      ['xf:mirror:x', 'Flip X'],
-      ['xf:mirror:z', 'Flip Z'],
-    ],
-    [
-      ['xf:dup', 'Copy'],
-      ['xf:mirrorcopy:x', 'Twin X'],
-      ['xf:mirrorcopy:z', 'Twin Z'],
-    ],
-    [
-      ['xf:array', 'Array…'],
-      [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
-      ['xf:delete', 'Delete'],
-    ],
-    [
-      ['xf:all', 'All'],
-      ['xf:invert', 'Invert'],
-      ['xf:connected', 'Linked'],
-    ],
-    [
-      ['xf:samepart', 'Same Part'],
-      ['xf:samecolor', 'Same Colour'],
-      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
-    ],
-    ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
-    ...(more ? [editTools(s), selectionTools(s)] : []),
-  ];
+  const hiding = s.visOff.size ? ['xf:showall', 'Show All'] : null,
+    grid = [
+      [
+        ['xf:rotate', 'Turn'],
+        ['xf:mirror:x', 'Flip X'],
+        ['xf:mirror:z', 'Flip Z'],
+      ],
+      [
+        ['xf:dup', 'Copy'],
+        ['xf:mirrorcopy:x', 'Twin X'],
+        ['xf:mirrorcopy:z', 'Twin Z'],
+      ],
+      [
+        ['xf:array', 'Array…'],
+        [grouped ? 'xf:ungroup' : 'xf:group', grouped ? 'Ungroup' : 'Group'],
+        ['xf:delete', 'Delete'],
+      ],
+      [['xf:all', 'All'], hinge && hiding ? hiding : ['xf:invert', 'Invert'], ['xf:connected', 'Linked']],
+      ...(hinge
+        ? []
+        : [[['xf:samepart', 'Same Part'], ['xf:samecolor', 'Same Colour'], hiding ?? ['xf:isolate', 'Isolate']]]),
+      ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
+      ...(more ? [editTools(s), selectionTools(s)] : []),
+    ];
   for (const row of grid) {
     const wide = (pw - 24 - (row.length - 1) * 4) / row.length;
     row.forEach(([id, label, options], i) =>
@@ -200,15 +204,24 @@ export function transformBar() {
     top = row(one ? 13 : 6),
     under = one ? top : row(more ? 7 : 6),
     height = one ? 58 : 112,
-    y0 = this.dockY - height - (land ? 4 : 6) + 6;
+    y0 = this.dockY - height - (land ? 4 : 6) + 6,
+    hinge = hingeInHand(s),
+    // Upright a hinge has a strip of its own over the bar. On its side the screen has no height for one, and its keys take
+    // the place of the ones that nudge.
+    strip = hinge && !land ? 64 : 0;
   if (more) acts.push(['edit:more', 'More', MORE_BUTTON]);
   this.rr(left, y0 - 6, width, height, 16, '#172330f5', null);
-  nudges.forEach(([a, d, label], i) => {
-    const half = s.half && a !== 'y';
-    this.button(`xf:nudge:${a}:${d}`, half ? `${label}½` : label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
-      aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
+  if (strip) {
+    this.rr(left, y0 - 6 - strip, width, 58, 16, '#172330f5', null);
+    hingeKeys(this, hinge, left + 8, y0 - strip, room, 4);
+  } else if (hinge) hingeKeys(this, hinge, left + 8, y0, 6 * top.bw + 5 * gap, gap);
+  if (strip || !hinge)
+    nudges.forEach(([a, d, label], i) => {
+      const half = s.half && a !== 'y';
+      this.button(`xf:nudge:${a}:${d}`, half ? `${label}½` : label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
+        aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
+      });
     });
-  });
   acts.forEach(([id, label, options], i) =>
     this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,
@@ -216,8 +229,8 @@ export function transformBar() {
       ...options,
     }),
   );
-  if (!more) moreOver(this, left + width, y0 - 58);
-  lockedChip(this, left, y0 - 64);
+  if (!more) moreOver(this, left + width, y0 - 58 - strip);
+  lockedChip(this, left, y0 - 64 - strip);
 }
 // What two picked pieces measure, in lattice units and nominal millimetres. On a touch screen it stands where messages
 // do, beside the controls that are up there and no wider than they leave room for.
@@ -225,12 +238,20 @@ export function measurePanel(touch) {
   const s = this.s,
     [a, b] = s.measure.map((id) => s.model.bricks.find((o) => o.id === id));
   if (!a || !b) return;
-  const m = measure(a, b),
+  // Distances are counted in studs along the plate, and a piece that is turned lies along no row of them.
+  const turned = [a, b].some((o) => s.model.turned?.has(o.id)),
+    m = measure(a, b),
     pw = touch ? Math.min(this.w - 72, 300) : 250,
     top = { x: (this.w - pw) / 2, y: this.toastY, w: pw, h: 136 },
     { x, y } = touch ? clearSpot(top, room(this), solid(this)) || top : { x: this.w - pw - 72, y: 90 };
   this.rr(x, y, pw, 136, 16, '#172330f2');
   this.text('MEASURE', x + 14, y + 20, 11, C.muted, 700);
+  if (turned) {
+    this.lines('There is a turned piece in this. Close the hinge to measure to it.', pw - 28, 13).forEach((line, i) =>
+      this.text(line, x + 14, y + 44 + i * 18, 13, C.text),
+    );
+    return;
+  }
   this.text(`Clear Gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
   const axes = `X ${plural(m.gap.x, 'stud')} · Y ${plural(m.gap.y, 'plate')} · Z ${plural(m.gap.z, 'stud')}`;
   this.text(axes, x + 14, y + 68, this.fit(axes, pw - 28, 12, 400), C.muted);

@@ -75,7 +75,9 @@ const COALESCE = 1200,
   // The table is laid out in squares so many studs a side, as far as the build needs with so many studs to spare.
   SQUARE = 16,
   SPARE = 4;
-const ROWS = [...PARTS, ...HINGES],
+// Every part there is, with those that have no tab in the catalog.
+export const EVERY_PART = [...PARTS, ...HINGES];
+const ROWS = EVERY_PART,
   BY_ID = new Map(ROWS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
 // The four turned shapes of every row, made once, here. A row that no part can be stops the studio.
@@ -1085,10 +1087,10 @@ export class Model {
   // is open that is the hinge as it is open, whichever side is selected.
   hingeOf(ids) {
     const some = new Set(ids),
-      index = some.size && columns(this.bricks);
-    for (const id of some) {
-      const b = this.piece(id);
-      if (!b || !isHinge(b)) continue;
+      parts = [...some].map((id) => this.piece(id)).filter((b) => b && isHinge(b)),
+      index = parts.length && columns(this.bricks);
+    for (const b of parts) {
+      const { id } = b;
       const mine = this.members(id);
       if (mine.length !== some.size || !mine.every((o) => some.has(o))) return null;
       for (const a of hingedTo(b, index)) {

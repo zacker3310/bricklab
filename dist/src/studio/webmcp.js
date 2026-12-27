@@ -4,7 +4,7 @@ import {
   CEILING,
   COLORS,
   LIMIT,
-  PARTS,
+  EVERY_PART,
   PLATES,
   TABLE,
   VIEW_LIMIT,
@@ -14,6 +14,7 @@ import {
   validateProject,
   HALF,
 } from '../model.js';
+import { HINGE, mateOf } from '../hinge.js';
 import { diagnose } from '../check.js';
 import { repair } from '../repair.js';
 import { bothSides, sourcesOf } from '../symmetry.js';
@@ -50,7 +51,7 @@ function foreign(items, allowed) {
 }
 // What is wrong with the plane an edit is to be mirrored across, or null.
 function wrongMirror({ mirror, ...input }) {
-  if (['rename', 'regroup', 'patterns'].some((k) => input[k] !== undefined))
+  if (['rename', 'regroup', 'patterns', 'joints'].some((k) => input[k] !== undefined))
     return 'mirror goes with add, update and remove only';
   if (!mirror || typeof mirror !== 'object' || Array.isArray(mirror)) return 'mirror is { axis, at }';
   if (!['x', 'z'].includes(mirror.axis)) return 'The axis of mirror is x or z';
@@ -68,16 +69,47 @@ function mirroredEdit(ops, sym) {
 }
 
 // What an edit of the groups asks for that cannot be read as one, or null. Names and ids are judged in ../outline.js.
-function badGroups({ rename = [], regroup = [], add, update, remove, cameras, plate }) {
+function badGroups({ rename = [], regroup = [], add, update, remove, cameras, plate, joints }) {
   if (!Array.isArray(rename) || !Array.isArray(regroup)) return 'Supply rename and regroup as lists';
-  if ([add, update, remove].some((list) => list?.length) || cameras !== undefined || plate !== undefined)
-    return 'Renaming and regrouping is an edit of its own. Supply add, update, remove, cameras and plate in another.';
+  if (
+    [add, update, remove].some((list) => list?.length) ||
+    cameras !== undefined ||
+    plate !== undefined ||
+    joints !== undefined
+  )
+    return 'Renaming and regrouping is an edit of its own. Supply add, update, remove, cameras, plate and joints in another.';
   const wrong = foreign(rename, ['id', 'name']) || foreign(regroup, ['pieces', 'groups', 'to']);
   if (wrong) return wrong;
   const lists = regroup.flatMap((r) => [r?.pieces, r?.groups]);
   if (!lists.every((l) => l === undefined || (Array.isArray(l) && l.every((id) => typeof id === 'string'))))
     return 'Supply pieces and groups as lists of ids';
   return [...rename, ...regroup].every((o) => o && typeof o === 'object') ? null : 'Supply rename and regroup as lists';
+}
+
+// --- Hinges ---
+
+const JOINTS = 'Supply joints as a list of { a, b, angle }, with the ids of two pieces and an angle in degrees';
+// The open hinges after an edit that names some of them, as the model takes them, { joints }, or { error }. Those that are
+// not named stay as they are, and one at 0 is closed.
+function jointEdit(list) {
+  if (!Array.isArray(list) || !list.length || !list.every((j) => j && typeof j === 'object')) return { error: JOINTS };
+  const wrong = foreign(list, ['a', 'b', 'angle']);
+  if (wrong) return { error: wrong };
+  let { joints } = model;
+  const named = new Set();
+  for (const { a, b, angle } of list) {
+    if (typeof a !== 'string' || typeof b !== 'string' || typeof angle !== 'number') return { error: JOINTS };
+    if (!Number.isInteger(angle * 10)) return { error: HINGE.angle };
+    const [stands, turns] = [a, b].map((id) => model.piece(id)),
+      pair = JSON.stringify([a, b].sort());
+    if (named.has(pair)) return { error: 'Name a hinge once' };
+    named.add(pair);
+    if (!stands || !turns || !mateOf(stands, turns)) return { error: HINGE.none };
+    if (joints.some((j) => j.a === b && j.b === a)) return { error: HINGE.other };
+    const rest = joints.filter((j) => j.a !== a || j.b !== b);
+    joints = angle ? [...rest, { a, b, angle: angle * 10 }] : rest;
+  }
+  return { joints };
 }
 
 // --- Patterns ---
@@ -160,7 +192,7 @@ const FINISHES = ['solid', 'transparent', 'metallic'],
     },
   };
 const catalog = () => ({
-  parts: PARTS.map((p) => ({ id: p.id, name: fullName(p), group: p.group, w: p.w, d: p.d, h: p.h })),
+  parts: EVERY_PART.map((p) => ({ id: p.id, name: fullName(p), group: p.group, w: p.w, d: p.d, h: p.h })),
   colours: COLORS.map(([name, hex]) => ({ name, hex })),
   finishes: FINISHES,
 });
@@ -541,7 +573,7 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My Builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
+        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My Builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y. While a hinge is open joints says so: piece b is turned with its whole group about the line it shares with piece a, by angle degrees, and the places in project are those with the hinge closed.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {
@@ -550,6 +582,7 @@ export function registerTools() {
         const across = [-reach(model.plate), reach(model.plate)];
         return {
           project: model.serialize(),
+          ...(model.joints.length && { joints: model.joints.map(({ a, b, angle }) => ({ a, b, angle: angle / 10 })) }),
           capacity: LIMIT,
           plate: model.plate,
           bounds: { x: across, y: [0, CEILING], z: across },
@@ -666,7 +699,8 @@ export function registerTools() {
         `plate changes what the build stands on: ${PLATES.filter(Boolean).join(', ')} for a plate that many studs wide, or 0 for a bare table of ${TABLE} studs without studs of its own; when pieces would be off it the edit is refused, and a dry run lists their ids in off. ` +
         'In an edit of its own, rename gives groups and patterns new names, and regroup moves pieces and whole groups into the group `to`, or out of all groups when it is null; the ids are in inspect_brick_build. ' +
         'patterns, also in an edit of its own, makes and changes linked patterns, whose copies follow their sources: a new one has sources and, by its kind, for linear count, x, y and z, the step from each copy to the next; for circular count, 2 or 4 around in quarter turns, and the centre cx and cz; for mirror axis, x or z, and at, where the plane is. An entry with an id changes that pattern, and with dissolve true makes its copies plain pieces. All but the axis may be expressions that name parameters. Patterns that are not in the list stay. ' +
-        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone, and a mirror image that a pattern is made from is not removed.',
+        'mirror makes the add, update and remove of this edit on both sides of a plane across axis, x or z, that stands at a whole or half stud; mirrored is how many pieces it reached besides those named. A piece without a mirror image changes alone, and a mirror image that a pattern is made from is not removed. ' +
+        'joints turns hinges, one at a time: piece a stands and piece b turns with its whole group, by an angle in degrees with at most one decimal from the place it has with the hinge closed, and 0 closes the hinge. a and b are a post and an arm that share the line they turn about, already in the build. A positive angle swings x toward -z.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -766,6 +800,17 @@ export function registerTools() {
           },
           cameras: VIEWS,
           plate: { type: 'integer', enum: PLATES },
+          joints: {
+            type: 'array',
+            minItems: 1,
+            maxItems: LIMIT,
+            items: {
+              type: 'object',
+              properties: { a: { type: 'string' }, b: { type: 'string' }, angle: { type: 'number' } },
+              required: ['a', 'b', 'angle'],
+              additionalProperties: false,
+            },
+          },
           mirror: {
             type: 'object',
             properties: { axis: { type: 'string', enum: ['x', 'z'] }, at: { type: 'number', multipleOf: 0.5 } },
@@ -790,6 +835,7 @@ export function registerTools() {
             'regroup',
             'patterns',
             'mirror',
+            'joints',
           ],
         );
         if (unknown && !input.dry_run) throw Error(unknown);
@@ -836,6 +882,11 @@ export function registerTools() {
         if (input?.cameras !== undefined)
           ops.cameras = Array.isArray(input.cameras) ? savedViews(input.cameras) : input.cameras;
         if (input?.plate !== undefined) ops.plate = input.plate;
+        if (input?.joints !== undefined && !wrong) {
+          const { joints, error } = jointEdit(input.joints);
+          if (error) wrong = error;
+          else ops.joints = joints;
+        }
         let mirrored;
         if (input?.mirror && !wrong) {
           const { axis, at } = input.mirror,
