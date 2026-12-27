@@ -336,7 +336,8 @@ export function editPill(hud) {
     aria: 'Edit Tools',
   });
 }
-export function editBar(hud) {
+// `above` draws a row of its own over the others, from a corner, as wide and high as they are.
+export function editBar(hud, above = null) {
   const { s } = hud,
     tools = [
       ...editTools(s),
@@ -355,13 +356,17 @@ export function editBar(hud) {
     one = (width - 16 - (tools.length - 1) * 4) / tools.length >= 58,
     half = Math.ceil(tools.length / 2),
     rows = one ? [tools] : [tools.slice(0, half), tools.slice(half)],
-    height = 6 + rows.length * 52,
+    // Three rows stand closer, or they would reach the buttons beside the build on a low screen.
+    [high, step] = above && !one ? [44, 48] : [46, 52],
+    over = above ? step : 0,
+    height = 6 + rows.length * step,
     y = hud.dockY - height - (land ? 4 : 6);
-  hud.rr(left, y, width, height, 16, '#172330f5', null);
+  hud.rr(left, y - over, width, height + over, 16, '#172330f5', null);
+  if (above) above(left + 8, y + 6 - over, width - 16, high);
   rows.forEach((row, j) => {
     const bw = (width - 16 - (row.length - 1) * 4) / row.length;
     row.forEach(([id, label, options], i) =>
-      hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * 52, bw, 46, { small: true, ...options }),
+      hud.button(id, label, left + 8 + i * (bw + 4), y + 6 + j * step, bw, high, { small: true, ...options }),
     );
   });
 }

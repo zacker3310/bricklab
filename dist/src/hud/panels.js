@@ -19,6 +19,7 @@ import {
   linkTools,
   lockedChip,
   lockInHand,
+  editBar,
   moreOver,
   MORE_BUTTON,
   selectionTools,
@@ -172,6 +173,31 @@ export function showAll(hud, x, y, w, h) {
 }
 // The same actions at finger size, sitting above the dock and as wide as it (or beside the rail, on one row where that
 // fits). On a tablet it stands in the middle.
+const NUDGES = [
+  ['x', -1, 'X−'],
+  ['x', 1, 'X+'],
+  ['y', -1, 'Y−'],
+  ['y', 1, 'Y+'],
+  ['z', -1, 'Z−'],
+  ['z', 1, 'Z+'],
+];
+// Six keys in a line, `bw` wide and `gap` apart.
+function nudgeKeys(hud, x, y, bw, gap, high = 46) {
+  NUDGES.forEach(([a, d, label], i) => {
+    const half = hud.s.half && a !== 'y';
+    hud.button(`xf:nudge:${a}:${d}`, half ? `${label}½` : label, x + i * (bw + gap), y, bw, high, {
+      aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
+    });
+  });
+}
+// The tools behind More, with the keys that nudge where the bar has none.
+export const moreTools = (hud) =>
+  editBar(
+    hud,
+    hud.mode === 'landscape' && hingeInHand(hud.s)
+      ? (x, y, wide, high) => nudgeKeys(hud, x, y, (wide - 20) / 6, 4, high)
+      : null,
+  );
 export function transformBar() {
   const s = this.s,
     land = this.mode === 'landscape',
@@ -180,14 +206,6 @@ export function transformBar() {
     width = Math.min(free, land ? 760 : 584),
     left = from + (free - width) / 2,
     room = width - 16,
-    nudges = [
-      ['x', -1, 'X−'],
-      ['x', 1, 'X+'],
-      ['y', -1, 'Y−'],
-      ['y', 1, 'Y+'],
-      ['z', -1, 'Z−'],
-      ['z', 1, 'Z+'],
-    ],
     acts = [
       ['xf:dup', 'Copy'],
       ['xf:mirrorcopy:x', 'Twin'],
@@ -207,7 +225,7 @@ export function transformBar() {
     y0 = this.dockY - height - (land ? 4 : 6) + 6,
     hinge = hingeInHand(s),
     // Upright a hinge has a strip of its own over the bar. On its side the screen has no height for one, and its keys take
-    // the place of the ones that nudge.
+    // the place of the ones that nudge, which are behind More then.
     strip = hinge && !land ? 64 : 0;
   if (more) acts.push(['edit:more', 'More', MORE_BUTTON]);
   this.rr(left, y0 - 6, width, height, 16, '#172330f5', null);
@@ -215,13 +233,7 @@ export function transformBar() {
     this.rr(left, y0 - 6 - strip, width, 58, 16, '#172330f5', null);
     hingeKeys(this, hinge, left + 8, y0 - strip, room, 4);
   } else if (hinge) hingeKeys(this, hinge, left + 8, y0, 6 * top.bw + 5 * gap, gap);
-  if (strip || !hinge)
-    nudges.forEach(([a, d, label], i) => {
-      const half = s.half && a !== 'y';
-      this.button(`xf:nudge:${a}:${d}`, half ? `${label}½` : label, left + 8 + i * (top.bw + gap), y0, top.bw, 46, {
-        aria: `Move ${a.toUpperCase()} by ${half ? d / 2 : d}`,
-      });
-    });
+  if (strip || !hinge) nudgeKeys(this, left + 8, y0, top.bw, gap);
   acts.forEach(([id, label, options], i) =>
     this.button(id, label, left + 8 + (one ? i + 6 : i) * (under.bw + gap), one ? y0 : y0 + 52, under.bw, 46, {
       small: true,

@@ -2,7 +2,7 @@
 // screen the design names, a fingertip large where fingers press them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawn } from './support/drawn.js';
+import { drawn, state } from './support/drawn.js';
 import { Model } from '../dist/src/model.js';
 import { HINGE_VERSION } from '../dist/src/joints.js';
 import { parseAngle } from '../dist/src/cad.js';
@@ -102,12 +102,32 @@ test('a press goes to the next fifteen degrees and no further than the hinge doe
 });
 
 test('there is a hinge in hand for a whole side of one, and for nothing else', () => {
-  const state = (model, sel) => ({ model, sel });
-  assert.deepEqual(hingeInHand(state(gate(), ['arm'])), { a: 'post', b: 'arm', angle: 0, lo: 0, hi: 1800 });
-  assert.deepEqual(hingeInHand(state(gate(), ['post'])), { a: 'arm', b: 'post', angle: 0, lo: -1800, hi: 0 });
-  assert.equal(hingeInHand(state(gate(455), ['post'])).angle, 455);
-  for (const sel of [[], ['base'], ['base', 'post'], ['arm', 'post']])
-    assert.equal(hingeInHand(state(gate(), sel)), null, sel.join());
+  const of = (model, sel) => hingeInHand(state({ model, sel }));
+  assert.deepEqual(of(gate(), ['arm']), { a: 'post', b: 'arm', angle: 0, lo: 0, hi: 1800 });
+  assert.deepEqual(of(gate(), ['post']), { a: 'arm', b: 'post', angle: 0, lo: -1800, hi: 0 });
+  assert.equal(of(gate(455), ['post']).angle, 455);
+  for (const sel of [[], ['base'], ['base', 'post'], ['arm', 'post']]) assert.equal(of(gate(), sel), null, sel.join());
+});
+
+test('pieces of the group that are out of sight take nothing away from the hinge in hand', () => {
+  const model = gate();
+  model.bricks = [...model.bricks, { id: 'top', part: 'b11', x: 3, y: 6, z: 0, r: 0, color: COLOR }];
+  assert.equal(model.group(['arm', 'top']), null);
+  const of = (sel, more = {}) => hingeInHand(state({ model, sel, ...more }));
+  assert.equal(of(['arm', 'top']).b, 'arm');
+  assert.equal(of(['arm']), null, 'one of two that are in sight');
+  assert.equal(of(['arm'], { visOff: new Set(['top']) }).b, 'arm');
+  assert.equal(
+    of(['top'], { behind: new Set(['arm']) }).b,
+    'arm',
+    'the part with the hinge can be the one that is hidden',
+  );
+  assert.equal(of(['top'], { visOff: new Set(['arm']), exact: true }), null, 'one piece of the group, picked alone');
+  // It is seen when the hidden pieces change and nothing else does.
+  const s = state({ model, sel: ['arm'] });
+  assert.equal(hingeInHand(s), null);
+  s.visOff.add('top');
+  assert.equal(hingeInHand(s)?.b, 'arm');
 });
 
 test('on the desktop the row is in the inspector, over no other control, and gone for any other selection', () => {
@@ -174,13 +194,41 @@ test('on a touch screen every control of the hinge is a fingertip large, on the 
         bar.some((z) => z.id === 'edit:more'),
         `${where}: the other tools`,
       );
-      // Upright the pieces can be nudged as before, and on its side the screen has no room for that.
+      // Upright the pieces can be nudged as before. On its side the screen has no room for that beside the hinge.
       assert.equal(bar.filter((z) => z.id.startsWith('xf:nudge:')).length, w > h ? 0 : 6, where);
       if (more.locked)
         assert.ok(
           bar.some((z) => z.id === 'xf:unlock'),
           `${where}: the way out of the lock`,
         );
+    }
+});
+
+test('on a screen on its side the keys that nudge the side of a hinge are behind More, all six a fingertip large', () => {
+  const nudges = (hud) => hud.zones.filter((z) => z.id.startsWith('xf:nudge:'));
+  for (const [w, h, safe] of PHONES)
+    for (const more of [{}, { half: true }, { locked: true }]) {
+      const hud = open(w, h, { angle: 455, coarse: true, safe, tools: true, ...more }),
+        where = `${w} by ${h}`;
+      // Upright they are in the bar.
+      const { mode } = hud;
+      assert.equal(nudges(hud).length, mode === 'landscape' ? 6 : 0, where);
+      const bar = hud.zones.filter((z) => /^(xf|edit|field|hinge):/.test(z.id));
+      assert.ok(bar.some((z) => z.id === 'edit:more'));
+      for (const z of bar) {
+        assert.ok(z.w >= 44 && z.h >= 44, `${where}: ${z.id} is ${z.w} by ${z.h}`);
+        assert.ok(holds({ x: safe.l, y: safe.t, w: w - safe.l - safe.r, h: h - safe.t - safe.b }, z), where);
+        for (const other of hud.zones) if (other !== z) assert.ok(apart(z, other), `${where}: ${z.id} on ${other.id}`);
+      }
+      // The panel itself stays off the buttons beside the build.
+      const [top] = bar.toSorted((a, b) => a.y - b.y),
+        panel = hud.items.find((it) => it.kind === 'tile' && it.w > w / 2 && it.h > 50 && holds(it, top));
+      assert.ok(panel, `${where}: the panel`);
+      for (const z of hud.zones.filter((o) => !bar.includes(o) && o.id !== 'scene'))
+        if (!holds(panel, z)) assert.ok(apart(panel, z), `${where}: the panel on ${z.id}`);
+      // For anything else the panel is what it was.
+      const plain = open(w, h, { sel: ['base'], coarse: true, safe, tools: true, ...more });
+      assert.equal(nudges(plain).length, 0, where);
     }
 });
 

@@ -44,6 +44,8 @@ export const HINGE = {
   falls: 'Pieces would fall into a turned hinge. Set the hinge to 0 first.',
   loose: 'Not all of the turned hinge would be held. Set the hinge to 0 first.',
   hangs: 'Part of the turning side would have nothing to hold it.',
+  // Said after what stopped a turn or what fell, where that was a piece the builder may have meant to turn.
+  grouped: 'Only pieces grouped with the turning part turn with it.',
   gravity: 'Close the hinge, or rest the build on the ground, to turn gravity on.',
   // Said, and no refusal: a build that is opened is let settle.
   closed: 'The hinge was closed, because nothing held its turning side.',
@@ -289,6 +291,18 @@ export function carriedOn(joints, was, bricks) {
   for (const id of was.turned) if (left.has(id)) return { error: HINGE.apart };
   return CLOSED;
 }
+// Whether something that is not in the group of a piece stands on the studs of that group. It does not turn with it.
+export function carries(model, id) {
+  const index = columns(model.bricks),
+    side = new Set(model.members(id));
+  return [...side].some((o) => [...contacts(model.piece(o), index).gripAbove.keys()].some((p) => !side.has(p.id)));
+}
+// Why a hinge does not turn: a piece is in the way. One that grips the turning side looks as if it belonged to it.
+function blockedBy(b, side, index) {
+  const { gripBelow, gripAbove, beside } = contacts(b, index),
+    gripped = [...gripBelow.keys(), ...gripAbove.keys(), ...beside].some((o) => side.has(o));
+  return `Blocked by ${fullName(part(b.part))}.${gripped ? ` ${HINGE.grouped}` : ''}`;
+}
 // What becomes of a build with its hinge open: { bricks, joints, fallen } with whatever fell where it landed, or { error }.
 // The closed build is known to fit. `was` is the hinge before the edit, from sides(), or null. `changed` are the pieces the
 // edit is refused for if nothing holds them, and `turning` says that the angle is what the edit sets.
@@ -309,7 +323,8 @@ export function judged(
   const still = !!was && unmoved(was, bricks),
     clear = still && was.angle === joints[0].angle && was.plate === plate,
     stop = clear ? null : blocked(frame, index, plate, work);
-  if (stop) return { error: stop.error ?? (turning ? `Blocked by ${fullName(part(stop.by.part))}.` : HINGE.way) };
+  if (stop?.error) return stop;
+  if (stop) return { error: turning ? blockedBy(stop.by, side, index) : HINGE.way };
   if (!gravity || (still && was.gravity && was.all.size === bricks.length)) return { bricks, joints, fallen: 0 };
   work.walked = bricks.length;
   const held = heldOpen(bricks, frame);

@@ -1,11 +1,14 @@
 // Turning a hinge: the buttons, the typed angle and the palette's commands. Its drawing is in ../hud/hinge.js.
-import { degrees } from '../hinge.js';
+import { HINGE, carries, degrees } from '../hinge.js';
+import { outOfSight } from '../view.js';
 import { parseAngle } from '../cad.js';
-import { askFields, inlineInput } from '../commands.js';
+import { askFields } from '../commands.js';
 import { hingeInHand, steppedAngle } from '../hud/hinge.js';
 import { model, state, hud } from './stage.js';
 import { clickSound, toast } from './feedback.js';
 import { openCatalog } from './catalog-actions.js';
+import { typeInto } from './fields.js';
+import { wentAlong } from './whole.js';
 
 // Does what a control or a command asks for, and answers whether the id was one of these.
 export function hingeAction(id) {
@@ -34,27 +37,39 @@ function turn({ a, b, angle }, to, run = null) {
   const err = model.setJoint({ a, b, angle: to }, null, run);
   if (err) return err;
   clickSound();
-  if (state.sym) toast('Only this hinge was turned. Symmetry does not turn its mirror image.');
+  const hidden = outOfSight(state),
+    along = hidden.size ? model.members(b).filter((id) => hidden.has(id)).length : 0,
+    news = [
+      // What stands on the turning side and is no part of it falls, or stays in the air where there is no gravity.
+      model.fallen
+        ? `${model.fallen === 1 ? '1 piece' : `${model.fallen} pieces`} fell. ${HINGE.grouped}`
+        : !angle && !model.gravity && carries(model, b) && HINGE.grouped,
+      along && `${wentAlong(along)}.`,
+      state.sym && 'Only this hinge was turned. Symmetry does not turn its mirror image.',
+    ].filter(Boolean);
+  if (news.length) toast(news.join(' '), model.fallen ? 'undo' : null);
   return null;
 }
 const said = (err) => err && toast(err);
 const step = (h, way) => said(turn(h, steppedAngle(h, way), `hinge:${h.a}:${h.b}`));
-// Turns it to a typed angle, and answers what is wrong with that, or null.
-function typed(h, text) {
+// Turns it to a typed angle, and answers what is wrong with that, or null. An assistant may have changed the build while the
+// field was open.
+function typed({ a, b }, text) {
+  const h = hingeInHand(state);
+  if (h?.a !== a || h.b !== b) return 'This hinge is not selected any more. Esc closes the field.';
   try {
     return turn(h, parseAngle(text, h.angle));
   } catch (e) {
     return e.message;
   }
 }
-function typeAngle(h) {
-  const zone = hud.zones.find((z) => z.id === 'field:hinge');
-  if (zone) inlineInput(zone, degrees(h.angle), (text) => typed(h, text));
-}
+const typeAngle = (h) => typeInto('field:hinge', degrees(h.angle), (text) => typed(h, text));
 function askAngle(h) {
   askFields(
     'Hinge Angle',
     [{ name: 'angle', label: `Degrees (${degrees(h.lo)} to ${degrees(h.hi)})`, value: degrees(h.angle) }],
     ({ angle }) => typed(h, angle),
+    'Turn',
+    HINGE.grouped,
   );
 }

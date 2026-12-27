@@ -1061,9 +1061,9 @@ export class Model {
     return !!this.joints.length && inSwing(b, this.hinge().frame, this.hinge().cover);
   }
   // Makes an edit that is a function of its own. Returns null, or why an open hinge does not let it be made.
-  guarded(fn, label, coalesce = null) {
+  guarded(fn, label, coalesce = null, found = null) {
     try {
-      this.transaction(fn, label, coalesce);
+      this.transaction(fn, label, coalesce, found);
       return null;
     } catch (err) {
       if (err instanceof Refused) return err.message;

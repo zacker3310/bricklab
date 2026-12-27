@@ -92,6 +92,12 @@ export function unitsOf({ bricks, assemblies }, { sel, exact = false, picked = [
     copies: alone.filter((b) => b.feature !== undefined).map((b) => b.id),
   };
 }
+// The pieces out of sight that belong to a selection of pieces in sight: those of the groups that are selected whole.
+export function unseenOf(doc, about) {
+  if (!about.sel.length || !about.hidden.size || !doc.assemblies.length) return [];
+  const on = new Set(about.sel);
+  return piecesIn(doc, unitsOf(doc, about).groups).filter((id) => !on.has(id));
+}
 // The group that Ungroup dissolves, or null. On the build that is the topmost one, when it holds the whole selection. In
 // the panel it is the one group picked, or else the nearest one round every piece picked.
 export function sharedGroup(doc, about) {

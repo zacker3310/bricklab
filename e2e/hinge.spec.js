@@ -169,6 +169,88 @@ test('the field says what is wrong with an angle and stays open, and the palette
   expect(angleOf(await studio.until((d) => angleOf(d) !== 455, 'the second turn'))).toBe(605);
 });
 
+test('the field keeps what is typed as the others do: a press elsewhere and Tab apply it, and Esc drops it', async ({
+  studio,
+}) => {
+  const box = inline(studio.page),
+    open = async (text) => {
+      await studio.click('field:hinge');
+      await box.fill(text);
+    };
+  await studio.open({ project: gate() });
+  const before = await pick(studio);
+  await open('30');
+  // On the build, where a press would let go of the arm.
+  await studio.page.mouse.click(500, 700);
+  await expect(box).toHaveCount(0);
+  let d = await studio.until((now) => angleOf(now) === 300, 'the press to apply it');
+  expect(d.sel).toEqual(['arm']);
+  await open('45');
+  await studio.page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await studio.frames();
+  expect(angleOf(await studio.diag())).toBe(300);
+  // Tab goes on to X and comes round to the angle again from Z.
+  await open('+15');
+  await studio.page.keyboard.press('Tab');
+  await studio.until((now) => angleOf(now) === 450, 'Tab to apply it');
+  await expect(box).toHaveAttribute('aria-label', /^Position/);
+  await studio.page.keyboard.press('Shift+Tab');
+  await expect(box).toHaveAttribute('aria-label', /^Hinge angle/);
+  // An angle that is refused keeps the box open.
+  await box.fill('200');
+  await studio.page.keyboard.press('Tab');
+  expect(await inlineError(studio.page)).toContain('This hinge turns from 0 to 180 degrees');
+  await studio.page.keyboard.press('Escape');
+  d = await studio.diag();
+  expect([angleOf(d), d.history.undo]).toEqual([450, before.history.undo + 2]);
+});
+
+test('what stands on the arm and is not grouped with it stays behind, and the studio says why', async ({ studio }) => {
+  const why = 'Only pieces grouped with the turning part turn with it.';
+  await studio.open({ project: gate({ more: [block('load', 3, 6, 0)] }), settings: { gravity: true } });
+  await studio.click('tool:transform');
+  const { x, y, z } = armTop(0, 1.5);
+  await studio.clickWorld(x, y, z);
+  await studio.until((d) => d.sel.join() === 'arm', 'the arm to be selected');
+  await studio.click('hinge:more');
+  await said(studio, `Blocked by Brick 1 × 1. ${why}`);
+  await type(studio, '90');
+  await said(studio, `1 piece fell. ${why}`);
+  await studio.press('Control+z');
+  const d = await studio.until((now) => !angleOf(now), 'Undo to take it back');
+  expect(d.project.bricks.find((b) => b.id === 'load').y).toBe(6);
+  // Without gravity it stays in the air.
+  await studio.click('settings');
+  await studio.click('gravity');
+  await studio.click('close');
+  await type(studio, '90');
+  await expect.poll(() => textSeen(studio)).toContainEqual(why);
+  // The form says it before anything is turned.
+  await command(studio, 'turn hinge');
+  await expect(studio.page.locator('dialog')).toContainText(why);
+});
+
+test('a door with a piece of it hidden turns as one, and the studio says that a hidden piece went along', async ({
+  studio,
+}) => {
+  const doc = gate({ more: [block('load', 3, 6, 0)] });
+  doc.assemblies = [{ id: 'leaf', name: 'Leaf' }];
+  doc.bricks = doc.bricks.map((b) => (['arm', 'load'].includes(b.id) ? { ...b, assembly: 'leaf' } : b));
+  await studio.open({ project: doc });
+  await studio.press('g');
+  await studio.click('tree:fold:leaf');
+  await studio.click('tree:eye:piece:load');
+  await studio.press('g');
+  await studio.click('tool:transform');
+  const { x, y, z } = armTop(0, 1.5);
+  await studio.clickWorld(x, y, z);
+  await studio.until((d) => d.sel.join() === 'arm', 'the arm to be selected');
+  await type(studio, '90');
+  await said(studio, '1 hidden piece went along.');
+  expect(angleOf(await studio.diag())).toBe(900);
+});
+
 test('Tab reaches the row and Enter works it', async ({ studio }) => {
   await studio.open({ project: gate() });
   await pick(studio);

@@ -1,13 +1,19 @@
 // The controls of a hinge: a row in the desktop inspector, and a strip that goes with the Move bar on touch screens. They
 // are there while the selection is one whole side of a hinge. What they do is in ../studio/hinge.js.
 import { degrees } from '../hinge.js';
+import { unseenOf } from '../outline.js';
+import { outOfSight } from '../view.js';
 import { C } from './theme.js';
 import { remembered } from './edit.js';
 
-const handFor = remembered((s) => s.model.hingeOf(s.sel));
-// The hinge that the selection is a side of, { a, b, angle, lo, hi }, or null. It is looked for again when the build or the
-// selection changes.
-export const hingeInHand = (s) => handFor(s, s.model, s.model.revision, s.sel);
+const handFor = remembered((s) => {
+  const { model, sel, exact, picked } = s;
+  return model.hingeOf([...sel, ...unseenOf(model, { sel, exact, picked, hidden: outOfSight(s) })]);
+});
+// The hinge that the selection is a side of, { a, b, angle, lo, hi }, or null. Hidden pieces of a selected group count as
+// selected. It is looked for again when the build, the selection or what is hidden changes.
+export const hingeInHand = (s) =>
+  handFor(s, s.model, s.model.revision, s.sel, s.exact, s.picked, s.visOff, s.visOff.size, s.behind);
 
 // Fifteen degrees, in tenths.
 const STEP = 150;

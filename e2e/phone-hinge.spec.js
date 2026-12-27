@@ -3,6 +3,7 @@
 import { expect } from './support/studio.js';
 import { applyForm, fillForm, formError } from './support/panels.js';
 import { angleOf, armTop, expectPosed, gate } from './support/hinge.js';
+import { recordText, says } from './support/files.js';
 import { SCREENS, atRest, smallTargets, tapUndo, test, turnTo, view, viewWhen } from './support/phone.js';
 import { picture } from './support/visual.js';
 
@@ -68,6 +69,40 @@ test('the arm is picked where it is drawn and not where it was, and undo gives e
     await viewWhen(studio, (d) => !angleOf(d), 'the hinge to close');
     // A message may still be up for a few seconds.
     await expect.poll(async () => unlike(before, await picture(studio)), { timeout: 20_000 }).toBe(0);
+  }
+});
+
+test('on its side the keys that move the hinge are behind More, and they move it', async ({ studio }) => {
+  await recordText(studio.page);
+  await studio.open({ project: gate({ angle: 450 }) });
+  for (const [width, height] of [
+    [844, 390],
+    [568, 320],
+  ]) {
+    await studio.page.setViewportSize({ width, height });
+    await studio.frames(2);
+    if (!(await studio.diag()).sel.length) await pick(studio, 450);
+    await viewWhen(studio, (now) => keys(now).length === 4, 'the strip of the hinge');
+    let d = await view(studio);
+    expect(d.zones.some((z) => z.id === 'xf:nudge:y:1')).toBe(false);
+    await studio.tap('edit:more');
+    d = await viewWhen(studio, (now) => now.zones.some((z) => z.id === 'xf:nudge:y:1'), 'the keys that nudge');
+    const six = d.zones.filter((z) => z.id.startsWith('xf:nudge:'));
+    expect(six).toHaveLength(6);
+    expect(smallTargets(six)).toEqual([]);
+    for (const { id } of six) await studio.pointOn(id);
+    // The turned side cannot go alone, and with its hinge closed it can.
+    await studio.tap('xf:nudge:y:1');
+    await says(studio, /This would pull/);
+    await studio.tap('edit:more');
+    await studio.tap('hinge:close');
+    await viewWhen(studio, (now) => !angleOf(now), 'the hinge to close');
+    await studio.tap('edit:more');
+    await studio.tap('xf:nudge:x:1');
+    await viewWhen(studio, (now) => now.project.bricks.find((b) => b.id === 'arm').x === 2, 'the nudge');
+    for (let i = 0; i < 2; i++) await tapUndo(studio);
+    await viewWhen(studio, (now) => angleOf(now) === 450, 'both to be undone');
+    if (await studio.hasZone('xf:nudge:y:1')) await studio.tap('edit:more');
   }
 });
 

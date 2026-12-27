@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../dist/src/model.js';
 import { HINGES, boxesAt, boxesOf, mate } from '../dist/src/joints.js';
-import { blocked, frameOf, heldOpen } from '../dist/src/hinge.js';
+import { blocked, carries, frameOf, heldOpen } from '../dist/src/hinge.js';
 import { meets } from '../dist/src/pose.js';
 import { diagnose } from '../dist/src/check.js';
 import { answer, createChecker } from '../dist/src/checker.js';
@@ -101,7 +101,11 @@ test('an angle that is no angle, past the limits, or of two pieces that are no h
 });
 test('the other side can be the one that turns, and which one it is changes only through 0', () => {
   const m = open([POST, ARM]);
-  assert.equal(turn(open(), -450, 'arm', 'post'), 'Blocked by Brick 1 × 1.', 'the post stands on a stud');
+  assert.equal(
+    turn(open(), -450, 'arm', 'post'),
+    `Blocked by Brick 1 × 1. ${HINGE.grouped}`,
+    'the post stands on a stud',
+  );
   assert.equal(turn(m, -450, 'arm', 'post'), null);
   refused(m, () => turn(m, 450), HINGE.other);
   refused(m, () => turn(m, 0), HINGE.other);
@@ -236,6 +240,26 @@ const SIDE = [
   ],
   LEAF = { assemblies: [{ id: 'leaf', name: 'Leaf' }] },
   leaf = (angle = 450, more = {}) => open(SIDE, { ...LEAF, angle, ...more });
+test('a piece that grips the arm and is not in its group does not turn with it, and the refusal says why', () => {
+  const on = at('on', 'b11', 3, 6, 0),
+    under = at('under', 'b11', 3, 0, 0);
+  for (const other of [on, under])
+    refused(open([...GATE, other]), (m) => turn(m, 150), `Blocked by Brick 1 × 1. ${HINGE.grouped}`);
+  // One that only stands in the way has nothing to do with groups.
+  refused(open([...GATE, at('stop', 'b11', 3, 3, -1)]), (m) => turn(m, 450), 'Blocked by Brick 1 × 1.');
+  const group = { assemblies: [{ id: 'leaf', name: 'Leaf' }] },
+    m = open([BASE, POST, { ...ARM, assembly: 'leaf' }, { ...on, assembly: 'leaf' }], group);
+  assert.equal(turn(m, 150), null);
+  assert.deepEqual([...m.turned].sort(), ['arm', 'on']);
+});
+test('whether something stands on the turning side that does not turn with it', () => {
+  const on = at('on', 'b11', 3, 6, 0),
+    m = open([...GATE, on, at('under', 'b11', 2, 0, 0)]);
+  assert.equal(carries(m, 'arm'), true);
+  assert.equal(m.group(['arm', 'on']), null);
+  assert.equal(carries(m, 'arm'), false, 'what it stands on itself is no matter');
+  assert.equal(carries(open(), 'arm'), false);
+});
 test('the whole top-level group of the arm turns with it', () => {
   const m = open([...SIDE, at('high', 'b11', 1, 6, -4)], LEAF);
   assert.equal(turn(m, 890), 'Blocked by Brick 1 × 1.', 'the brick on the arm meets it, and the arm alone would not');
@@ -524,7 +548,7 @@ test('Check and the graph speak of the build as it stands turned', () => {
   // A tile that lay on the arm, with gravity off, is left hanging, and closing the hinge puts the arm under it again.
   const rider = open([...GATE, at('rider', 'b11', 3, 6, 0)]);
   assert.equal(diagnose(rider.bricks, rider).length, 0);
-  assert.equal(turn(rider, 1), 'Blocked by Brick 1 × 1.', 'it sits on the studs of the arm');
+  assert.equal(turn(rider, 1), `Blocked by Brick 1 × 1. ${HINGE.grouped}`, 'it sits on the studs of the arm');
   assert.equal(turn(rider, 1800), null);
   assert.deepEqual(
     diagnose(rider.bricks, rider)
@@ -1182,7 +1206,12 @@ test('no piece is overlooked for standing in cells the turned one does not come 
               boxes(wall).some((q) => p.y < q.y2 && q.y < p.y2 && meets(p, q, 20, 0, angle)),
             ),
             why = turn(m, angle);
-          assert.equal(why, meet ? `Blocked by ${model.fullName(part('n11a'))}.` : null, `${angle}: ${x}, ${z}`);
+          // Beside the arm it grips it by its side studs, and that is said too.
+          assert.equal(
+            why?.replace(` ${HINGE.grouped}`, '') ?? null,
+            meet ? `Blocked by ${model.fullName(part('n11a'))}.` : null,
+            `${angle}: ${x}, ${z}`,
+          );
           near += meet;
         }
   assert.ok(near > 100);
