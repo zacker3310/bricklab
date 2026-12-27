@@ -2,6 +2,7 @@
 // the screen now, and which one Tab goes to next.
 import { inlineInput } from '../commands.js';
 import { state, hud } from './stage.js';
+import { toast } from './feedback.js';
 import { action } from './actions.js';
 import { focusOn } from './keyboard.js';
 
@@ -32,8 +33,17 @@ function goOn(id, step) {
   }
   if (zoneOf(to)) action(to);
 }
-// `commit` is given what was typed, and returns why it is refused, or null.
-export function typeInto(id, value, commit) {
-  const zone = zoneOf(id);
-  if (zone) inlineInput(zone, value, commit, { at: () => zoneOf(id), next: (step) => goOn(id, step) });
+// `id` is the value's own, or a function that gives it as it is by now. `commit` is given what was typed, and returns why it
+// is refused, or null. `lost` says why there is nothing left to type over, or null: the field closes then, whatever is in it.
+export function typeInto(id, value, commit, lost = () => null) {
+  const now = typeof id === 'function' ? id : () => id,
+    at = () => zoneOf(now()),
+    zone = at();
+  if (!zone) return;
+  const take = (text) => {
+    const why = lost();
+    if (why) toast(why);
+    return why ? null : commit(text);
+  };
+  inlineInput(zone, value, take, { at, next: (step) => lost() || goOn(now(), step) });
 }

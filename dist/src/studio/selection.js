@@ -2,7 +2,7 @@
 // being measured, with the outline, gizmo and line that show them in the scene.
 import { UNIT, bounds, lockedIds } from '../model.js';
 import { exactBox } from '../cad.js';
-import { unitsOf, withGroups } from '../outline.js';
+import { piecesIn, unitsOf, withGroups } from '../outline.js';
 import { shownAt } from '../step-plan.js';
 import { frames, keptBox, outOfSight } from '../view.js';
 import { armed } from '../wheel.js';
@@ -50,6 +50,7 @@ function noFrames() {
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
+  held = state.exact && model.assemblies.length ? unitsOf(model, { ...state, hidden: outOfSight(state) }).groups : [];
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || state.tool !== 'transform') state.replacing = false;
   // The turntable and the exploded view show the build and nothing about it.
@@ -117,6 +118,23 @@ export function followPivot() {
       standing,
       standing.map((b) => brickOf(b.id)),
     );
+}
+// The groups that are whole in a selection made in the panel, as it was when it was last looked at.
+let held = [];
+// Called when pieces may have come into sight or gone into another group. A group that was selected has all of its pieces in
+// sight selected again, or the next move would pull it apart. A piece that was picked for itself stays alone. Answers
+// whether any joined.
+export function keepWhole() {
+  if (!state.sel.length || !model.assemblies.length) return false;
+  const on = new Set(state.sel),
+    unseen = outOfSight(state),
+    whole = state.exact
+      ? held.map((id) => piecesIn(model, [id])).filter((ids) => ids.some((id) => on.has(id)))
+      : [[...withGroups(model.bricks, model.assemblies, state.sel)]],
+    more = whole.flat().filter((id) => !on.has(id) && !unseen.has(id));
+  if (!more.length) return false;
+  state.sel = [...state.sel, ...more];
+  return true;
 }
 export const selBricks = () => state.sel.map(brickOf).filter(Boolean);
 // Selects these pieces, each with the whole of its topmost group. `exact` takes just these, as the hierarchy panel picks

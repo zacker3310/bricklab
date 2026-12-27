@@ -1,6 +1,7 @@
 // Which pieces are hidden: the ones the user hid and, during instruction playback, the ones that are not built yet.
 import { lowered, shownAt } from '../step-plan.js';
 import { model, state, hud, world } from './stage.js';
+import { keepWhole, showSelection } from './selection.js';
 
 export function hideOthers() {
   const keep = new Set(state.sel);
@@ -22,5 +23,6 @@ export function applyHidden() {
     new Set([...state.visOff, ...notBuiltYet()]),
     steps ? lowered(steps.list, steps.i, model.bricks) : undefined,
   );
+  if (keepWhole()) showSelection();
   hud.dirty = true;
 }

@@ -6,14 +6,14 @@ import { outOfSight } from '../view.js';
 import { model, state } from './stage.js';
 import { selBricks } from './selection.js';
 
-// The pieces of the selection that are out of sight. The ones in sight are selBricks().
+// The pieces of the selected groups that are out of sight, and no others. The ones in sight are selBricks().
 export function unseenOfSel() {
   const hidden = outOfSight(state);
   if (!state.sel.length || !hidden.size || !model.assemblies.length) return [];
   const { groups } = unitsOf(model, { sel: state.sel, exact: state.exact, picked: state.picked, hidden }),
     on = new Set(state.sel);
   return piecesIn(model, groups)
-    .filter((id) => !on.has(id))
+    .filter((id) => hidden.has(id) && !on.has(id))
     .map((id) => model.piece(id));
 }
 // All of them. Those in sight come first, since with symmetry on the side of the first one leads.

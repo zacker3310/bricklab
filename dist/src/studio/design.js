@@ -26,10 +26,19 @@ export function addParameter() {
 export function editParameter(i) {
   const p = model.parameters[i];
   if (!p) return;
-  typeInto(`param:edit:${i}`, p.expr, (text) => {
-    const parameters = model.parameters.map((o, k) => (k === i ? { ...o, expr: text } : o));
-    return changeDesign(model, { parameters }, `Change ${p.name}`, p.name);
-  });
+  // An assistant may put the parameters in another order while the field is open. A file may give two of them one name.
+  const alike = () => model.parameters.flatMap((o, k) => (o.name === p.name ? [k] : [])),
+    nth = alike().indexOf(i),
+    at = () => alike()[nth];
+  typeInto(
+    () => (at() === undefined ? null : `param:edit:${at()}`),
+    p.expr,
+    (text) => {
+      const parameters = model.parameters.map((o, k) => (k === at() ? { ...o, expr: text } : o));
+      return changeDesign(model, { parameters }, `Change ${p.name}`, p.name);
+    },
+    () => (at() === undefined ? 'That parameter is gone' : null),
+  );
 }
 export function removeParameter(i) {
   const p = model.parameters[i];

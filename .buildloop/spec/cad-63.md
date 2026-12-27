@@ -10,8 +10,8 @@ Reproduce each before mending it. If one is not so, say it with what you saw, an
    in a list, and `set_brick_parameters {}` are refused with a sentence that says what is wrong, in a dry run as well, and change
    nothing. No raw JavaScript error leaves a tool. What is accepted today and does something goes on being accepted.
 4. **A typed value is kept.** In every number field over the build Tab applies it and goes to the next field, Shift+Tab to the one before,
-   Enter applies, a press elsewhere applies it and does nothing else, and only Esc drops it. A value that cannot be read keeps the
-   field open and says so. An open field follows a resize of the window and a turn of the phone. Array takes units as the position
+   Enter applies, a press elsewhere applies it and does nothing else. A value that is refused keeps the field open and says so. Esc drops
+   what was typed, and so does the second press elsewhere on a refused value that was not changed since: a phone has no Esc. An open field follows a resize of the window and a turn of the phone. Array takes units as the position
    fields do ("24mm").
 5. **A group moves whole.** With some of its pieces hidden or behind the section plane it is not pulled apart: moving, turning and deleting
    take all of it, and the message says how many hidden pieces went along. A locked piece in it goes on refusing as today.

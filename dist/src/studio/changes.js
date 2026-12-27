@@ -8,7 +8,7 @@ import { missingParts } from '../exchange.js';
 import { model, session, settings, state, hud } from './stage.js';
 import { saveSettings, saving, autosave } from './persist.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, followPivot, showSelection } from './selection.js';
+import { brickOf, carry, followPivot, keepWhole, showSelection } from './selection.js';
 import { keepChosen } from './chosen.js';
 import { followSteps } from './steps-view.js';
 import { endBooklet } from './print.js';
@@ -63,6 +63,7 @@ export function watchModel() {
     state.measure = state.measure.filter(live);
     followSymmetry(followSection());
     followExploded();
+    keepWhole();
     showSelection();
     // The spot that Tab went on to belonged to the build as it was.
     if (session.pick) updatePreview();

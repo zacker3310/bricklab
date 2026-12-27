@@ -35,16 +35,19 @@ function dropOpeningTap(dialog) {
 function dropWhole(e) {
   const over = new AbortController(),
     drop = (event) => {
+      // A click that no pointer made, as a screen reader's, is one of its own.
+      if (event.type === 'click' && !event.detail) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
   drop(e);
-  for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
-    window.addEventListener(type, drop, { capture: true, signal: over.signal });
   for (const type of ['pointerdown', 'keydown'])
     window.addEventListener(type, () => over.abort(), { capture: true, signal: over.signal });
   for (const type of ['pointerup', 'pointercancel'])
     window.addEventListener(type, () => setTimeout(() => over.abort(), DOUBLE), { capture: true, signal: over.signal });
+  // After the listeners above, as it keeps the event from any that come later.
+  for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
+    window.addEventListener(type, drop, { capture: true, signal: over.signal });
 }
 // The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
 // that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this
@@ -92,7 +95,8 @@ const inlineLabel = ({ id, label }) =>
       ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
       : 'Position: a number, +2 for relative, or a unit like 24mm';
 // A text box dropped over a drawn field, whose hit zone is `rect`. What is typed is kept: Enter applies it, Tab and Shift+Tab
-// apply it and call `next` with 1 or -1, and a press anywhere else applies it and does nothing more. Only Esc drops it.
+// apply it and call `next` with 1 or -1, and a press anywhere else applies it and does nothing more. Esc drops it, and
+// so does the second press elsewhere on a value that was refused at the first: a phone has no Esc.
 // `commit` returns an error to keep the box open. `at` gives the zone as it is on screen now, and the box goes along with
 // it; where that zone is gone the box stays where it was, on the screen.
 export function inlineInput(rect, value, commit, { at = () => rect, next = () => {} } = {}) {
@@ -128,13 +132,13 @@ export function inlineInput(rect, value, commit, { at = () => rect, next = () =>
     document.querySelector('#hud')?.focus({ preventScroll: true });
   };
   // Answers whether the box is closed. Left as it was, a value is not judged: it may be one that a file brought broken.
-  const apply = (leaving) => {
+  const apply = (leaving, more = '') => {
     const err = leaving && input.value === before ? null : commit(input.value);
     if (!err) {
       close();
       return true;
     }
-    input.setCustomValidity(err);
+    input.setCustomValidity(more ? `${err.replace(/\.$/, '')}. ${more}` : err);
     input.reportValidity();
     return false;
   };
@@ -151,12 +155,19 @@ export function inlineInput(rect, value, commit, { at = () => rect, next = () =>
   input.addEventListener('blur', () => {
     if (!over.signal.aborted && document.hasFocus()) apply(true);
   });
+  // The value that a press elsewhere was refused with, and when.
+  let refused = null;
   window.addEventListener(
     'pointerdown',
     (e) => {
       if (e.target === input) return;
       dropWhole(e);
-      apply(true);
+      const again = refused?.value === input.value;
+      // The second press of a double click comes before anyone has read a word.
+      if (again && e.timeStamp - refused.at < DOUBLE) return;
+      if (again) close();
+      else if (!apply(true, 'Press elsewhere again to let go of it.'))
+        refused = { value: input.value, at: e.timeStamp };
     },
     { capture: true, signal: over.signal },
   );
