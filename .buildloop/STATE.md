@@ -62,16 +62,16 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #53             | `e6d3e8a`                               | cad-47: sub-builds, notes, frames round new pieces and a kept view in the steps                                                                   | 0.12.48 |
 | #54             | `3a0365b`                               | cad-61: pieces in the catalog are whole and stand on their tiles                                                                                  | 0.12.49 |
 | #55             | `f64d3bd`                               | cad-48: a printed booklet with a cover, a parts list, progress and Cancel                                                                         | 0.12.50 |
+| #56             | `1076689`                               | cad-60: titles in Title Case, whole names under Recent and Starred                                                                                | 0.12.51 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
 
-Slice 0 is done but for two things: lane B's second half with lane A (tests for build, wheel, move and panels;
-`lane-a.js`; after cad-21 to cad-24, which change the same files), and the 0.12.0 performance record, which needs a quiet
-machine.
+Slice 0 is done but for one thing: lane B's second half with lane A (tests for build, wheel, move and panels;
+`lane-a.js`; after cad-21 to cad-24, which change the same files). The performance record of 0.12.0 is in `docs/perf/`.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (02:14 on 2026-12-27)
+## In flight (03:19 on 2026-12-27)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -80,20 +80,21 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-60** (0.12.51), branch `cad-60-land`: titles in Title Case, and whole names under Recent and Starred. Reviewed, findings mended.
-2. **cad-59** (0.12.52), branch `cad-59-land`: clear pieces drawn from the furthest to the nearest. In review.
+1. **cad-59** (0.12.52), branch `cad-59-land`: clear pieces drawn from the furthest to the nearest, and the record of speed (`docs/perf/`). Reviewed, papers corrected.
 
-A full run against production, 52073617215, is on for 0.12.50: nothing lands before it ends.
+A full run against production is on for 0.12.51: nothing lands before it ends. The one for 0.12.50 (52073617215) was green.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree   | Step                                                                                                                                                                                               | Owns                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `cad-50-*` | the hinge prototype, resting at `8971f3f` on the code of 0.12.44. Gate 1 passed again; its times on a quiet Mac are still to be taken. J4 (`design/slice-9-j4.md` there) and J6 wait for the scene | its own copy of the model |
+| Worktree                 | Step                                                                                                                                       | Owns                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `cad-50-hinge-prototype` | the hinge prototype: J4 (drawing) and J6 (setting the angle) on the code of `cad-59-land`. Timed without browsers beside it: 47 ms at most | `scene.js`, `model.js` and what draws |
+| `cad-62-first-hour`      | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                                        | pointer, keyboard, dialogs, layouts   |
+| `polish-look`            | read only: a power user's pass, findings to `cad6/polish-2/`                                                                               | nothing                               |
 
 ## Next
 
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-62 (cad-57 is slice 10).
+The regrouped plan is `.claude/design/regroup.md`; next free number cad-63 (slice 10 is cad-57, cad-62 and on).
 
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.
