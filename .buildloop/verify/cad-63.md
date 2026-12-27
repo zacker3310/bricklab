@@ -67,3 +67,14 @@ Red in one part of twenty, with two old tests that the lane had not run and that
   2,000 pieces that the removal took. Its counts of bytes are as they were and pass.
 - `e2e/print.spec.js` "in the middle of a drag ..." took its picture through the palette. A dialog now ends a drag, so the test asks for the
   picture directly. Everything it checks about the picture and the drag is as it was.
+
+## The second look of the reviewer
+
+- Must be mended, and is: a piece taken out of a selection with Shift went along again once it was hidden, since its group then lacked
+  nothing in sight. Such a group is no longer picked, until every piece taken out of it is back. B "a piece taken out of a selection ...",
+  which failed first.
+- The second half of a double click elsewhere reached the build, or Undo. B "a double click elsewhere is one press ...", which failed first.
+- Left as they are: a refused value that has become right in the meantime is let go of by the second press, as its message says; and the
+  field of a piece that an assistant puts into a group while the field is open moves that piece alone.
+
+Run after it: 2,353 unit tests, `npm run check`, and the 14 specs that use rows of the panel, typed fields or double clicks (356 passed).

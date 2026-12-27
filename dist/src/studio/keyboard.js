@@ -39,8 +39,9 @@ const covered = () =>
   !!state.modal ||
   !!state.menu ||
   (hud.mode !== 'desktop' && !!(state.palette || (state.sheet === 'tree' ? treeShown(state) : state.sheet)));
-// The rows of the open menu. Nothing else takes the focus while it is open.
-const inMenu = ({ id }) => id.startsWith('menu:') && id !== 'menu:toggle' && id !== 'menu:close';
+// The controls of the open menu, which are its rows and what closes it. Nothing else takes the focus while it is open.
+const inMenu = ({ id }) => id.startsWith('menu:') && id !== 'menu:toggle',
+  isRow = (zone) => inMenu(zone) && zone.id !== 'menu:close';
 const ONCE = new Set(['pieces', 'star']);
 // The control that was just pressed keeps the focus where the press put others before it in the list or took them away,
 // as turning a page of the catalog does. It may be off now, as More is on the last page.
@@ -148,7 +149,7 @@ export function bindKeyboard() {
       // Unless the press gave the focus to another control, as Replace gives it to the first of its choices.
       if (focused === before) {
         follow(z?.id);
-        if (z?.id === 'menu:toggle' && state.menu) focusOn(hud.zones.find(inMenu).id);
+        if (z?.id === 'menu:toggle' && state.menu) focusOn(hud.zones.find(isRow).id);
       }
       dropStaleFocus();
       return;

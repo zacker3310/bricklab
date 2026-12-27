@@ -29,6 +29,6 @@ Tests named `N. ...` are in `e2e/first-hour.spec.js` (desktop), `e2e/phone-first
 12. The foot of the desktop has tiles behind its words, and dark words on yellow have ink of 7 to 1 or more in every line of
     their strokes, measured in a picture. Tests `12. ...`.
 13. From 760 to 1119 px there is a "..." menu, and no control lies over another. Opened by
-    key it has the focus on its first row, Tab stays in it, and Cmd+K and Cmd+S close it. Tests `13. ...`.
+    key it has the focus on its first row, Tab stays in it (its rows and what closes it), and Cmd+K and Cmd+S close it. Tests `13. ...`.
 
 Not claimed: see the verify record.

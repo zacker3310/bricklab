@@ -647,30 +647,31 @@ test.describe('13. the menu of a narrow window, with the keyboard', () => {
       all = rows(d);
     expect(all.length).toBeGreaterThan(3);
     expect(d.focus).toBe(all[0]);
-    for (const id of [...all.slice(1), all[0]]) {
+    // What closes it comes before the first row.
+    for (const id of [...all.slice(1), 'menu:close', all[0]]) {
       await studio.press('Tab');
       expect((await studio.diag()).focus).toBe(id);
     }
-    for (const id of [...all].reverse()) {
+    for (const id of ['menu:close', ...[...all].reverse()]) {
       await studio.press('Shift+Tab');
       expect((await studio.diag()).focus).toBe(id);
     }
     await studio.press('Enter');
-    const after = await studio.until((now) => !now.menu, 'the row to act');
+    const after = await studio.until((now) => !now.menu && now.modal === 'help', 'the row to act');
     expect(after.pieces).toBe(3);
   });
 
-  test('opened with the mouse, Tab begins at its first row and Shift+Tab at its last', async ({ studio, page }) => {
+  test('opened with the mouse, Tab begins at what closes it and Shift+Tab at its last row', async ({ studio, page }) => {
     await page.setViewportSize({ width: 1000, height: 700 });
     await studio.open({ project: TRIO });
     for (const [key, at] of [
-      ['Tab', 0],
-      ['Shift+Tab', -1],
+      ['Tab', () => 'menu:close'],
+      ['Shift+Tab', (d) => rows(d).at(-1)],
     ]) {
       await studio.click('menu:toggle');
       await studio.press(key);
       const d = await studio.diag();
-      expect(d.focus).toBe(rows(d).at(at));
+      expect(d.focus).toBe(at(d));
       await studio.press('Escape');
     }
   });

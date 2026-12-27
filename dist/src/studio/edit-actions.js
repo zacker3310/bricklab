@@ -303,18 +303,35 @@ function pick(key, add) {
   }
   addExactly(row.ids, named);
 }
+// The pieces that were taken out of a selection and the groups that are no longer picked for it, by the `picked` it has now.
+// A group that only lacked a piece would count as whole again as soon as that piece is hidden.
+const without = new WeakMap();
 // Adds just these pieces to the selection, or takes them out of it where all of them are in it.
 function addExactly(ids, named = []) {
   const on = new Set(state.sel),
     unseen = outOfSight(state),
-    before = state.exact ? state.picked : units().groups;
+    before = state.exact ? state.picked : units().groups,
+    { out = new Set(), broken = [] } = without.get(state.picked) ?? {},
+    holdsAny = (group, some) => piecesIn(model, [group]).some((id) => some.has(id));
   if (ids.every((id) => on.has(id) || unseen.has(id))) {
-    const gone = new Set(ids);
+    const gone = new Set(ids),
+      others = before.filter((id) => !named.includes(id)),
+      picked = others.filter((id) => !holdsAny(id, gone));
+    without.set(picked, {
+      out: new Set([...out, ...gone]),
+      broken: [...broken, ...others.filter((id) => !picked.includes(id))],
+    });
     setSel(
       state.sel.filter((id) => !gone.has(id)),
-      { exact: true, picked: before.filter((id) => !named.includes(id)) },
+      { exact: true, picked },
     );
-  } else setSel([...state.sel, ...ids], { exact: true, picked: [...before, ...named] });
+  } else {
+    const still = new Set([...out].filter((id) => !ids.includes(id))),
+      lacking = broken.filter((id) => holdsAny(id, still)),
+      picked = [...before, ...broken.filter((id) => !lacking.includes(id)), ...named];
+    without.set(picked, { out: still, broken: lacking });
+    setSel([...state.sel, ...ids], { exact: true, picked });
+  }
 }
 // One piece of a group, picked on the build.
 export function pickOne(id, add) {
