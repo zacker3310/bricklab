@@ -86,8 +86,14 @@ export function plainly(why, bricks, pieces, gone = [], turned = null) {
 // The same of an edit, as Model.batch takes it, with all that it does on both sides of a plane in it.
 export function refused(why, model, { add = [], update = [], remove = [] }) {
   if (!why) return why;
-  const pieces = [...add, ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch }))];
-  return plainly(why, model.bricks, pieces, moving(model, [...update.map(({ id }) => id), ...remove]), model.turned);
+  const going = new Set([...update.map(({ id }) => id), ...remove]),
+    led = new Set(model.features.filter((f) => f.sources.some((id) => going.has(id))).map((f) => f.id)),
+    // Copies in the edit whose source is in it too are made anew from that, and do not go where the edit says.
+    pieces = [
+      ...add,
+      ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch })).filter((b) => !led.has(b.feature)),
+    ];
+  return plainly(why, model.bricks, pieces, moving(model, going), model.turned);
 }
 // The same of a slot of the piece wheel that is dimmed for `b`. `sym` and `held` are those that blockedSlots() was asked with.
 export function slotWhy(model, b, slot, why, sym = null, held = null) {

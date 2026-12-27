@@ -561,6 +561,19 @@ test.describe('11. a double click', () => {
         await studio.until((d) => d.pieces === 2, 'the next one');
       });
 
+  for (const [what, press] of [
+    ['R', (studio) => studio.press('r')],
+    ['another height', (studio) => studio.press(']')],
+  ])
+    test(`with ${what} in between is two clicks`, async ({ studio }) => {
+      await studio.open();
+      const p = await studio.worldPoint(0.5, 0, 4.5);
+      await clicksAt(studio, [p.x, p.y, 0]);
+      await press(studio);
+      await clicksAt(studio, [p.x, p.y, 0]);
+      expect((await studio.diag()).pieces).toBe(2);
+    });
+
   test('a brisk stacker loses no click', async ({ studio }) => {
     await studio.open();
     const p = await studio.worldPoint(0, 0, 4);
@@ -678,6 +691,26 @@ test.describe('13. the menu of a narrow window, with the keyboard', () => {
       await studio.press('Escape');
     }
   });
+
+  for (const [w, h] of [
+    [760, 560],
+    [390, 844],
+  ])
+    test(`keeps Tab while a message lies over the name of the build: ${w} x ${h}`, async ({ studio, page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await studio.open();
+      await studio.click('menu:toggle');
+      const d = await studio.until((now) => now.menu, 'the menu');
+      expect(ids(d), 'the message over the name').not.toContain('lib:rename');
+      for (const id of ['menu:close', ...rows(d).slice(0, 3)]) {
+        await studio.press('Tab');
+        await studio.frames(6);
+        expect((await studio.diag()).focus).toBe(id);
+      }
+      // The name has its control again once the message is gone, and the focus stays where it is.
+      await studio.until((now) => ids(now).includes('lib:rename'), 'the message to go', { timeout: 20000 });
+      expect((await studio.diag()).focus).toBe(rows(d)[2]);
+    });
 
   test('closes for the commands, and the keys work afterwards', async ({ studio, page }) => {
     await open(studio);

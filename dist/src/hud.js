@@ -42,6 +42,8 @@ export class HUD {
     this.hover = null;
     this.pressed = null;
     this.focus = -1;
+    // Whether a message took the control of the build's name out of the list.
+    this.nameless = false;
     this.dirty = true;
     this.version = 0;
     // The page of the catalog that was laid out last, and how many there are.
@@ -153,7 +155,15 @@ export class HUD {
     if (s.palette && !touch && !s.modal) palettePage(this);
     if (s.menu && !touch && !s.modal) this.menu();
     if (s.modal) this.modal(s.modal);
+    const had = this.nameless,
+      name = this.zones.findIndex((z) => z.id === 'lib:rename');
+    this.nameless = false;
     if (s.toast && performance.now() < s.toastUntil) message(this, touch);
+    // The focus is a place in the list, which has one fewer while a message lies over the name of the build.
+    if (name >= 0 && had !== this.nameless) {
+      if (this.nameless && this.focus > name) this.focus--;
+      else if (had && this.focus >= name) this.focus++;
+    }
     const focused = this.zones[this.focus];
     if (focused) focusMark(this, focused.mark || focused);
     this.version++;
@@ -260,7 +270,7 @@ function message(hud, touch) {
     under = hud.zones[name];
   if (under && x < under.x + under.w && under.x < x + w && y < under.y + under.h && under.y < y + h) {
     hud.zones.splice(name, 1);
-    if (hud.focus > name) hud.focus--;
+    hud.nameless = true;
   }
   rows.forEach((row, i) => {
     const line = y + h / 2 + (i - (rows.length - 1) / 2) * 19;

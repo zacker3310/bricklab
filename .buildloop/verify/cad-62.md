@@ -48,4 +48,17 @@ that Tab test on the two phones. After mending it and merging cad-63 again: true
 lock, phone-edit, first-hour, phone-first-hour, phone, phone-explode and phone-tools: 549 passed. `npm test`: 2368 pass, 0 fail.
 
 ## Not tested
+
 A real phone or tablet, a pen, Safari and Firefox, a screen reader, and the last commits on Linux.
+
+## The second look of the reviewer
+
+- Had to be mended, and is: while a message lay over the name of the build, the focus slipped by one with every draw, so Tab left the open
+  "..." menu and never came on. "keeps Tab while a message lies over the name ..." (two sizes), which failed first.
+- Mended as well, each with a test that failed first: a refusal named the wrong piece when copies of a pattern were turned with their source
+  (72 of 20,000 random builds, now none), and a click after R, another height or another piece within 300 ms was taken for the second of a
+  double click.
+- Left as it is: a double click whose second click drifts 3 to 5 px, seen from far away, may place two, since that is as far as the next stud.
+
+Run after it: 2,368 unit tests, `npm run check`, and `first-hour`, `phone-first-hour`, `titles`, `build`, `commands-settings`, `phone`,
+`visual`, `phone-visual`, `wheel`, `tree`, `move-tool` and `lock`: all pass, one of them after a mistake in the last mend was put right.

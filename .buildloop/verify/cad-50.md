@@ -2,6 +2,19 @@
 
 One hinge. **The joined code stands first**, then gate 2 and gate 1 as they were written then.
 
+## Joined with cad-62 as 0.12.55
+
+On `cad-62-land` at `89ede20` (0.12.54), and its last fix `6bf1b60`. `tests/oracle-2/` is cut from `89ede20` and has the same bytes as before.
+
+- Gate 1 in full, 5 of 5: 26,880 and 141,417 steps, 45,410 openings, no difference.
+- 36 browser specs with all of the pictures on the Mac: 932 pass, and no picture changed. They ran before `6bf1b60` came in.
+- **A fault of the join.** The new words of a refusal named a turned piece as in the way where it only stands when it is closed.
+  `plainly()` is told what is turned now. Test: `beside a turned hinge only a piece that is where it is seen is named ...`, seen failing.
+- The hinge goes by `chooses()`: the same controls with Select as with Move, none with Build or Measure.
+- A file with a hinge that cannot be says so in words of its own. Every reason of `hinge.js` goes through the test of `refusals.js`.
+- The row is counted in the inspector's height, which ends over the hint from 760 to 1440 px wide and 560 to 900 high, open and closed.
+  Looked at: 1440x900, 1000x560 and 760x560.
+
 ## Joined with 0.12.53, after the review of gate 2
 
 On `cad-63-land`, merged into the branch at `c3c6700` (0.12.53) and again up to `c4b2861`, as that branch went on. The file number is 9. Other lanes ran browsers all the while, and the load
