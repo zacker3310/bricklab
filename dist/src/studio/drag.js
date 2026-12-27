@@ -5,10 +5,10 @@ import { model, session, state, hud, world } from './stage.js';
 import { toast, clickSound } from './feedback.js';
 import { gizmoPoint, pivotMoved, selectFree, showSelection, selBricks } from './selection.js';
 import { bindPress } from './press.js';
-import { wentAlong, wholeSel } from './whole.js';
+import { wholeSel } from './whole.js';
 import { middlesOnScreen } from './lasso.js';
 import { commit as make, sides, toCopy } from './commit.js';
-import { plural, turnError, withFallen } from './transform.js';
+import { plural, tellAlong, turnError } from './transform.js';
 import { clickWorld } from './build-tool.js';
 import { closeViewPanel } from './view-actions.js';
 
@@ -152,7 +152,7 @@ export function endDrag(commit) {
     if (err) toast(whyNot(d, err));
     else {
       clickSound();
-      if (d.along) toast(withFallen(wentAlong(d.along), 'Moved'));
+      tellAlong(d.along, 'Moved');
     }
   }
   // An edit has already redrawn the build. Without one the pieces go back here.

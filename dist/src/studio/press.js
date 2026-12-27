@@ -29,6 +29,8 @@ export function bindPress() {
     if (!state.drag || e.pointerId === state.drag.pointer) return;
     others.add(e.pointerId);
     keep(e);
+    // With another finger beside it, the first one is no tap any more, however soon it lifts.
+    if (state.drag.tap) state.drag.tap.at = -Infinity;
     // The drag is not an edit yet, so it is what Undo takes back, also while there is nothing else to undo.
     if (['undo', 'redo'].includes(hud.hit(e.clientX, e.clientY)?.id)) endDrag(false);
   });

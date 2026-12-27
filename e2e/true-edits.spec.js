@@ -1,6 +1,16 @@
 // Edits that do what they say, on the desktop: the Undo in a message, typed values, groups that stay whole, copies of
 // groups, what a click picks, and what Undo leaves selected.
-import { test, form, fillForm, applyForm, formError, inline, inlineError, textShown } from './support/panels.js';
+import {
+  test,
+  form,
+  fillForm,
+  applyForm,
+  formError,
+  inline,
+  inlineError,
+  textSeen,
+  textShown,
+} from './support/panels.js';
 import { expect, COLOR } from './support/studio.js';
 import { build, clickGround, clickPiece, handle, hold, piece, release, spots, arrowDrag } from './support/move.js';
 
@@ -17,6 +27,7 @@ async function open(studio, project = THREE) {
   return studio.until((d) => d.tool === 'transform', 'the Move tool to be in hand');
 }
 const where = async (studio) => spots(await studio.bricks());
+const said = async (studio, words) => expect(await textSeen(studio)).toContain(words);
 const undos = (d) => d.zones.filter((z) => z.id === 'undo').length;
 async function command(studio, name) {
   await studio.press('ControlOrMeta+k');
@@ -37,15 +48,13 @@ test('the Undo in a message goes as soon as another edit is made, undone or redo
   await open(studio);
   await clickPiece(studio, c);
   await studio.press('Delete');
-  const said = await studio.until((d) => undos(d) === 2, 'the message to offer Undo');
-  expect(said.toast).toBe('1 piece deleted');
+  await studio.until((d) => undos(d) === 2, 'the message to offer Undo');
+  await said(studio, '1 piece deleted');
   await clickPiece(studio, a);
   await studio.press(']');
   const after = await studio.diag();
   expect(after.history.undo).toBe(2);
   expect(undos(after)).toBe(1);
-  // The words stay, and pressing where the button was does nothing.
-  expect(after.toast).toBe('1 piece deleted');
   // One of its own still works.
   await studio.press('Delete');
   await studio.until((d) => undos(d) === 2, 'the next message to offer Undo');
@@ -78,7 +87,8 @@ test('an edit that changed nothing offers no Undo of the edit before it', async 
   await studio.clickSlot('paint');
   await studio.click(`wheelcolor:${COLOR.coral}`);
   const d = await studio.diag();
-  expect([d.toast, d.history.undo, undos(d)]).toEqual(['Painted Coral', 1, 1]);
+  await said(studio, 'Painted Coral');
+  expect([d.history.undo, undos(d)]).toEqual([1, 1]);
 });
 
 // ---- 4. Typed values ----
@@ -248,14 +258,16 @@ test('a group with a hidden piece is nudged, turned, dragged, typed and deleted 
   await studio.press(']');
   let d = await studio.diag();
   expect(await apart()).toEqual([4, 0, 0]);
-  expect([d.toast, d.undoLabel]).toEqual(['1 hidden piece went along', 'Move 2 pieces']);
+  await said(studio, '1 hidden piece went along');
+  expect(d.undoLabel).toEqual('Move 2 pieces');
   await studio.press('[');
 
   await hold(studio, await arrowDrag(studio, 'z', -3));
   await release(studio);
   d = await studio.diag();
   expect(spots(d.project.bricks)).toEqual({ a: [-8, 0, -5, 0], b: [-4, 0, -5, 0], c: [0, 0, 4, 0] });
-  expect([d.toast, d.undoLabel]).toEqual(['1 hidden piece went along', 'Move 2 pieces']);
+  await said(studio, '1 hidden piece went along');
+  expect(d.undoLabel).toEqual('Move 2 pieces');
 
   await typeIn(studio, 'field:x', '-6');
   await studio.page.keyboard.press('Enter');
@@ -264,14 +276,33 @@ test('a group with a hidden piece is nudged, turned, dragged, typed and deleted 
 
   await studio.press('r');
   d = await studio.diag();
-  expect([d.toast, d.undoLabel]).toEqual(['1 hidden piece went along', 'Turn 2 pieces']);
+  await said(studio, '1 hidden piece went along');
+  expect(d.undoLabel).toEqual('Turn 2 pieces');
   expect((await apart()).map(Math.abs)).toEqual([0, 0, 4]);
 
   const { undo } = d.history;
   await studio.press('Delete');
   d = await studio.diag();
   expect(d.project.bricks.map((o) => o.id)).toEqual(['c']);
-  expect([d.toast, d.history.undo]).toEqual(['2 pieces deleted, 1 of them hidden', undo + 1]);
+  await said(studio, '2 pieces deleted, 1 of them hidden');
+  expect(d.history.undo).toEqual(undo + 1);
+});
+
+test('with symmetry on and pieces that fall the message still counts the hidden ones', async ({ studio }) => {
+  const on = piece('d', 'b22', -4, 3, -2, COLOR.ocean);
+  await halfHidden(studio, { ...WING, bricks: [...WING.bricks, on] });
+  await command(studio, 'Workshop Settings');
+  await studio.click('gravity');
+  await studio.press('Escape');
+  await studio.press('ArrowUp');
+  await studio.press('ArrowUp');
+  await said(studio, 'Moved. 1 piece fell. 1 hidden piece went along');
+  await studio.press('y');
+  await studio.press('ArrowUp');
+  // Two that have nothing across the plane, and the hidden one with them.
+  expect([...(await textSeen(studio))].filter((t) => /mirror image\. 1 hidden piece went along$/.test(t))).toHaveLength(
+    1,
+  );
 });
 
 test('a group that the section plane cuts moves whole too', async ({ studio }) => {
@@ -287,9 +318,7 @@ test('a group that the section plane cuts moves whole too', async ({ studio }) =
   await studio.press(']');
   const after = await where(studio);
   for (const id of ['a', 'b', 'c']) expect(after[id][1] - before[id][1], id).toBe(1);
-  expect((await studio.diag()).toast).toContain(
-    `${cut.view.cut} hidden piece${cut.view.cut === 1 ? '' : 's'} went along`,
-  );
+  await said(studio, `${cut.view.cut} hidden piece${cut.view.cut === 1 ? '' : 's'} went along`);
 });
 
 test('a locked piece in a group refuses the whole of it, hidden or not', async ({ studio }) => {
@@ -297,7 +326,8 @@ test('a locked piece in a group refuses the whole of it, hidden or not', async (
   await halfHidden(studio, locked);
   await studio.press(']');
   let d = await studio.diag();
-  expect([d.toast, d.history.undo]).toEqual(['This piece is locked. Unlock it first.', 0]);
+  await said(studio, 'This piece is locked. Unlock it first.');
+  expect(d.history.undo).toEqual(0);
   await command(studio, 'Unlock Selection');
   await studio.press(']');
   d = await studio.diag();

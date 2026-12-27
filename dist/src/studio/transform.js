@@ -54,8 +54,13 @@ function needWhole() {
   const unseen = unseenOfSel();
   return { list: [...seen, ...unseen], along: unseen.length };
 }
-// Says of an edit that was made that hidden pieces were in it. Without any it needs no words.
-const tellAlong = (along, did) => along && toast(withFallen(wentAlong(along), did));
+// Says of an edit that was made that hidden pieces were in it, after what else there is to say of it. Without any it needs
+// no words.
+export function tellAlong(along, did) {
+  if (!along) return;
+  const other = leftOut() ?? (model.fallen ? withFallen(did) : null);
+  toast(other ? `${other.replace(/\.$/, '')}. ${wentAlong(along)}` : wentAlong(along));
+}
 // Adds copies of `list`, one round after another, with the groups that are whole in `all`, and says so of hidden ones.
 function addCopies(add, label, { list, all }, along) {
   const make = (ops, called) => copyInto(model, ops, called, { list, all, sym: state.sym, asked: add.length });
