@@ -3,6 +3,9 @@ name: CI
 # On every pull request. Not again on main: a merge is refused unless the branch holds everything on main, so main gets
 # the tree that was tested here. By hand, with an address, the browser tests drive the studio that is deployed there:
 #   gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/
+# Not after a release, and not against a preview: that is about 130,000 requests to Vercel for files that were tested
+# here already. A release gets `node tools/ship.mjs live` and the @smoke test. The whole suite against production is for a
+# final regression, and the owner is asked before it starts.
 on:
   pull_request:
   workflow_dispatch:

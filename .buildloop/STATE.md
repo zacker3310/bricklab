@@ -82,16 +82,13 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-0.12.53 is live; its full run against production is 52116347746.
+0.12.53 is live. Its full run against production, 52116347746, was the last after a release: it may finish, and nothing waits for it.
 
 1. **cad-62** (0.12.54), branch `cad-62-land`: joined, reviewed (`cad6/review-62/`), its findings mended, the last specs running.
 2. **cad-50**, the hinge, `201ce0a`: gate 2 passed, its findings mended (`cad6/review-50b/`), file version 9. Wants the version, Linux pictures, and one timing with `cad6/lane-50/dense-cpu.mjs` on a quiet Mac.
 3. **cad-64** after them.
 
 To add to `docs/perf/2026-12-27.md` with the next landing: a unit test run of a lane overlapped the first run of 0.12.52 (02:38, 20 s) and short Node tests the second of 0.12.0 (02:41 to 02:43). Run by run the numbers agree but for one (opening 200 pieces on WebGPU, 526 where the others have 443 and 432), and the medians do not move.
-
-A full run against production is on for 0.12.52: nothing lands before it ends. The one for 0.12.51
-(52080388141) was green.
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
@@ -107,7 +104,7 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slic
 - **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
 - **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.
 - Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
-  production (`gh workflow run ci.yml ... -f address=...`).
+  production (`gh workflow run ci.yml ... -f address=...`). **Ask the owner before starting that run.**
 
 ## What the next landings must not forget
 
@@ -137,7 +134,10 @@ The regrouped plan is `.claude/design/regroup.md`; next free number cad-65 (slic
 - Merge gate: `node tools/ship.mjs merge <pr>`. It merges only when unit CI, browser CI and the Vercel preview are green
   on the head commit and the branch contains main, and it merges exactly that commit.
 - After merge: `node tools/ship.mjs live` (every file in `dist/` equals what production serves), then
-  `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`.
+  `BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`. Nothing else.
+- **No full browser run against production after a release, nor against a Vercel preview** (the owner's rule of 27 December).
+  The pull request ran the suite on the same files, and a run sends about 130,000 requests that count, alert and cost. One is
+  kept for the final regression of slice 10, and the owner is asked before it starts. No landing waits for such a run.
 - Every PR that changes `dist/` bumps the version (package.json, `sw.js` VERSION and, from 0.12.17, VERSION in `studio/diagnostics.js`) so "live" is checkable.
 - Subagents never push, never touch `dist/sw.js`, `package.json` version or `.buildloop/STATE.md`.
 - Local browser runs need `PLAYWRIGHT_BROWSERS_PATH=/Volumes/silver/cache/ms-playwright` (the system disk is nearly full).

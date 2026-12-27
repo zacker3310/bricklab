@@ -67,8 +67,15 @@ so the merge gate does: `node tools/ship.mjs merge <pr>` refuses unless `test`, 
 are green on the commit it is about to merge. It also refuses a branch that is behind main, so main always gets the tree
 that was tested, and CI does not run a second time after the merge.
 
-The same twenty machines can drive a studio that is already deployed. Check first that it serves the files of the branch
-the tests come from (`node tools/ship.mjs live`), then
+After a merge only two things run against production: `node tools/ship.mjs live`, which proves that it serves the files
+that were tested, and the smoke test,
+`BASE_URL=https://bricklab-three.vercel.app/studio/ npm run test:e2e -- --grep @smoke`. The whole suite does not: the pull
+request ran it on those same files, on the machines' own server, and against production it sends about 130,000 requests,
+which count towards Vercel's allowance, set off its traffic alerts and cost observability events. A Vercel preview uses
+the same allowance, so the suite does not run against one either.
+
+The twenty machines can still drive a deployed studio, for a final regression and only when the owner has agreed to that
+run: `node tools/ship.mjs live` first, then
 `gh workflow run ci.yml --ref main -f address=https://bricklab-three.vercel.app/studio/`. `e2e/offline.spec.js` starts a
 server of its own and tests the checked-out files even then.
 
