@@ -256,3 +256,23 @@ test('a note of any length from a file is shown to its first 140 characters, rea
   const d = await studio.diag();
   expect([d.history.undo, d.project.instructions.steps[0].note.length]).toEqual([0, 6000]);
 });
+
+test('the place where a screen reader hears the steps is set up before the first words are in it', async ({
+  studio,
+  page,
+}) => {
+  await studio.open({ project: noted('Start here', LEFT) });
+  await expect(page.locator('#a11y')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#a11y')).toHaveText('');
+  await studio.click('steps:open');
+  await expect(page.getByRole('status')).toHaveText('Step 1 of 3. 2 pieces. Note: Start here');
+});
+
+test('a long note from a file stays whole when only what it points at is changed', async ({ studio }) => {
+  const note = 'word '.repeat(60).trim();
+  await play(studio, noted(note, LEFT), { edit: true });
+  await studio.clickWorld(...ON[RIGHT]);
+  await studio.click('steps:note');
+  await applyForm(studio.page);
+  await expect.poll(async () => (await steps(studio))[0]).toEqual({ ids: [LEFT, RIGHT], note, at: RIGHT });
+});

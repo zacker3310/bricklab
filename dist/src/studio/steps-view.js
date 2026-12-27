@@ -114,7 +114,6 @@ function tell() {
       .filter(Boolean)
       .join(' ');
   }
-  region.setAttribute('role', 'status');
   if (region.textContent !== words) region.textContent = words;
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. The view that is kept for it goes first. A
