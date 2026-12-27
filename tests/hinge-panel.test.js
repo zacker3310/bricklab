@@ -238,23 +238,28 @@ test('on a screen on its side the keys that nudge the side of a hinge are behind
     }
 });
 
-test('with Select in hand the controls of a hinge are where they are with Move', () => {
-  const at = (hud) => own(hud).map(({ id, x, y, w, h }) => [id, x, y, w, h]);
-  for (const [w, h] of DESKS) {
-    const [move, select] = ['transform', 'select'].map((tool) => at(open(w, h, { angle: 455, tool })));
-    assert.equal(select.length, 3);
-    assert.deepEqual(select, move, `${w} by ${h}`);
-  }
-  for (const [w, h, safe] of PHONES)
-    for (const tools of [false, true]) {
-      const [move, select] = ['transform', 'select'].map((tool) =>
-        open(w, h, { angle: 455, coarse: true, safe, tools, tool }),
-      );
-      assert.deepEqual(at(select), at(move), `${w} by ${h}`);
-      const nudges = (hud) => hud.zones.filter((z) => z.id.startsWith('xf:nudge:')).map(({ x, y }) => [x, y]);
-      assert.deepEqual(nudges(select), nudges(move), `${w} by ${h}`);
+// The hint under the panel names keys, and "Ctrl" is longer than "⌘": on two lines, it leaves the panel less room.
+for (const platform of ['MacIntel', 'Win32', 'Linux x86_64'])
+  test(`with Select in hand the controls of a hinge are where they are with Move, on ${platform}`, (t) => {
+    const before = Object.getOwnPropertyDescriptor(navigator, 'platform');
+    Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
+    t.after(() => (before ? Object.defineProperty(navigator, 'platform', before) : delete navigator.platform));
+    const at = (hud) => own(hud).map(({ id, x, y, w, h }) => [id, x, y, w, h]);
+    for (const [w, h] of DESKS) {
+      const [move, select] = ['transform', 'select'].map((tool) => at(open(w, h, { angle: 455, tool })));
+      assert.equal(select.length, 3);
+      assert.deepEqual(select, move, `${w} by ${h}`);
     }
-});
+    for (const [w, h, safe] of PHONES)
+      for (const tools of [false, true]) {
+        const [move, select] = ['transform', 'select'].map((tool) =>
+          open(w, h, { angle: 455, coarse: true, safe, tools, tool }),
+        );
+        assert.deepEqual(at(select), at(move), `${w} by ${h}`);
+        const nudges = (hud) => hud.zones.filter((z) => z.id.startsWith('xf:nudge:')).map(({ x, y }) => [x, y]);
+        assert.deepEqual(nudges(select), nudges(move), `${w} by ${h}`);
+      }
+  });
 
 test('with a hinge in it the inspector ends over the hint, at every size of window', () => {
   for (let w = 760; w <= 1440; w += 40)

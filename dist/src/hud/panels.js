@@ -25,6 +25,13 @@ import {
   MORE_BUTTON,
   selectionTools,
 } from './edit.js';
+// What Move and Select say of the selection, or of how to make one.
+export const pickHint = (s, tool) =>
+  tool === 'select'
+    ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
+    : s.sel.length
+      ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
+      : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const s = this.s,
@@ -43,12 +50,7 @@ export function hint() {
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
-  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry)))
-    return s.tool === 'select'
-      ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
-      : s.sel.length
-        ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
-        : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry))) return pickHint(s, s.tool);
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to turn  ·  ${esc}${halves}`;
@@ -102,9 +104,10 @@ export function inspector() {
   // The angle of a hinge takes the place of the row that selects by part and by colour.
   const fields = hinge ? 4 : 3,
     rows = (hinge ? 4 : 5) + (more ? 2 : 0) + (links ? 1 : 0),
-    // It ends over the hint. Where it would not, everything in it is set closer and the millimetres are left out.
+    // It ends over the hint, whichever of Move and Select is in hand. Where it would not, everything in it is set closer
+    // and the millimetres are left out.
     high = (field, button, gap, words) => 56 + fields * (field + gap) + words + rows * (button + gap) + 12,
-    tight = top + high(34, 30, 4, 22) > this.hintTop,
+    tight = top + high(34, 30, 4, 22) > Math.min(this.hintTop, ...this.pickTops),
     [rh, bh, gap, words] = tight ? [28, 26, 3, 0] : [34, 30, 4, 22],
     ph = high(rh, bh, gap, words);
   this.rr(x, top, pw, ph, 16, '#172330f2');

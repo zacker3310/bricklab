@@ -121,6 +121,12 @@ test('the buttons go by fifteen degrees, a run of them is one step, and Close an
   await studio.open({ project: gate({ angle: 200 }) });
   await pick(studio, 200);
   const undo = (await studio.diag()).history.undo;
+  // Presses within 1.2 seconds are a run. A machine that draws in software takes longer for each, so its clock goes slowly.
+  await studio.page.evaluate(() => {
+    const real = performance.now.bind(performance),
+      from = real();
+    performance.now = () => from + (real() - from) / 50;
+  });
   for (const angle of [300, 450]) {
     await studio.click('hinge:more');
     expect(angleOf(await studio.diag())).toBe(angle);
@@ -128,6 +134,7 @@ test('the buttons go by fifteen degrees, a run of them is one step, and Close an
   await studio.click('hinge:less');
   let d = await studio.diag();
   expect([angleOf(d), d.history.undo]).toEqual([300, undo + 1]);
+  await studio.page.evaluate(() => delete performance.now);
   await studio.press('Control+z');
   expect(angleOf(await studio.diag())).toBe(200);
   await studio.press('Control+Shift+z');

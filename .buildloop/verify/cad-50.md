@@ -452,3 +452,11 @@ The joined code, `dense-land.mjs`, 27 December 2026 at 09:28, no browser running
 turn among them, over six dense builds: 27, 26, 24 ms at 2,000 pieces and 42, 67, 37 ms at 4,000. Unit tests ran beside the end of the second run and the
 start of the third. The bound is 100. Edits of the whole build cost no more with the hinge open than closed, but for a repaint, which costs
 a few ms more; the bound there is 50. In Node, without the drawing.
+
+### What GitHub's machines found
+
+- The first run of pull request 60 failed in the unit tests, and Vercel's build with it. On Windows and Linux the hint says "Ctrl" where a Mac
+  has "⌘", so in some windows it takes two lines with one tool and one with the other, and the inspector's rows moved between Move and Select. The
+  inspector now goes by the taller of the two. The test runs with the names of all three systems, and failed for two of them first.
+- "the buttons go by fifteen degrees, a run of them is one step" pressed more than 1.2 s apart on a machine that draws in software, which are
+  rightly separate steps. The test slows the page's clock for the run.
