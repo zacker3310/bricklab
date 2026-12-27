@@ -31,9 +31,13 @@ export const sectionBarShown = (s, touch) =>
   !s.wheel &&
   !(touch && (s.sheet || s.menu || s.palette));
 
+// Whether the arrow keys move the plane. A piece in hand or a ghost that waits to be placed has the keys first.
+export const sectionKeys = (s, touch) => sectionBarShown(s, touch) && !s.carry && !s.aim;
+
 // Where the bar, its buttons and its track go. It ends where the bar of Steps does: over the dock, beside the rail, or
-// over the hint of the desktop, right of the catalog. `beside` says whether it leaves the inspector its place.
-export function sectionLayout({ w, h, mode, safe, dockY, s }) {
+// over the hint of the desktop, right of the catalog, with room for two lines of that, so that it does not move while the
+// words change. `beside` says whether it leaves the inspector its place.
+export function sectionLayout({ w, h, mode, safe, dockY, hintTop, s }) {
   const desk = mode === 'desktop',
     land = mode === 'landscape',
     inspector = desk && chooses(s) && s.sel.length > 0,
@@ -48,7 +52,7 @@ export function sectionLayout({ w, h, mode, safe, dockY, s }) {
     wide = bw >= least + 2 * EDGE + WORDS,
     head = wide ? 0 : LINE,
     bh = EDGE + head + ROW + GAP + 2 + ROW + EDGE,
-    y = desk ? h - 152 - bh : land ? h - safe.b - 8 - bh : dockY - 12 - bh,
+    y = desk ? Math.min(h - 170, (hintTop ?? h) - 11) - bh : land ? h - safe.b - 8 - bh : dockY - 12 - bh,
     cw = wide ? 48 : (bw - 2 * EDGE - (n - 1) * GAP) / n,
     first = x + bw - EDGE - n * cw - (n - 1) * GAP,
     row = y + EDGE + head,

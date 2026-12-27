@@ -161,8 +161,10 @@ test('the editor starts with what the Move tool had selected, at the step that p
   await studio.click('tool:transform');
   await pick(studio, CAP);
   expect((await studio.diag()).sel).toEqual([CAP]);
-  await studio.click('steps:open');
-  await studio.click('steps:edit');
+  // Opened by Edit itself. Pressed inside Steps it stays on the step that is open: second-look-files.spec.js.
+  await studio.press('ControlOrMeta+k');
+  await studio.page.keyboard.type('Edit Instruction Steps');
+  await studio.press('Enter');
   expect(await at(studio)).toEqual([[CAP], 2, 3]);
   // Only the first time: whoever let go of it means to pick something else.
   await studio.press('Escape');

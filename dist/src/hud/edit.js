@@ -349,7 +349,7 @@ export function editBar(hud, above = null) {
       ...editTools(s),
       ...selectionTools(s),
       symmetryTool(s, 'Sym'),
-      ...linkTools(['Around', 'Mirror']),
+      ...linkTools(['Link\nAround', 'Link\nMirror']),
       groupInHand(s) ? ['xf:ungroup', 'Ungroup'] : ['xf:group', 'Group'],
       ['edit:more', 'Back', { aria: 'Close the edit tools' }],
     ],

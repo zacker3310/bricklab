@@ -3,13 +3,14 @@
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
 import { part, partTitle, fullName } from '../model.js';
-import { SLOTS, blockedSlots, chooses, stickyLabel } from '../wheel.js';
+import { SLOTS, armed, blockedSlots, chooses, stickyLabel } from '../wheel.js';
 import { slotWhy } from '../refusals.js';
 import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
 import { mm, C, plural } from './theme.js';
+import { sectionKeys } from './inside.js';
 import { hingeInHand, hingeKeys, hingeRow } from './hinge.js';
 import { clip, solid, room, clearSpot, evenSize, pictureScale } from './primitives.js';
 import { colourName } from '../bom.js';
@@ -32,8 +33,35 @@ export const pickHint = (s, tool) =>
     : s.sel.length
       ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
       : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+// While the section bar is up the arrows move the plane and Esc closes the bar, so the line says that in place of what else
+// they do. Of what a tool says in general only the first part stays, so that it is all one line on a narrow window; anything
+// else is kept `whole`. A tool that waits for a press keeps Esc.
+const GAP = '  ·  ';
+export function withSection(s, touch, line, whole = false) {
+  if (!sectionKeys(s, touch)) return line;
+  const waits = armed(s.sticky),
+    said = line.split(GAP).slice(0, whole ? undefined : 1);
+  return [
+    ...said.filter((part) => !part.startsWith('Arrows ') && (waits || !part.startsWith('Esc '))),
+    'Arrows move the plane',
+    'Shift further',
+    ...(waits ? [] : ['Esc closes its bar']),
+  ].join(GAP);
+}
+// Whether the line says something that belongs to what is going on, and not what the tool says in general.
+const asks = (s) =>
+  !!(s.drag || s.view.explode || s.fix || s.steps || s.history || s.sticky || s.carry || s.wheel) ||
+  (s.tool === 'measure' && s.measure.length === 1) ||
+  (s.tool === 'build' && !!s.snapWhy);
+// Whether the line may give its place to the name of a button.
+export const givesWay = (s) => !asks(s) && !sectionKeys(s, false);
 // The line above the toolbar says what a click will do right now.
 export function hint() {
+  const { s } = this,
+    line = clickHint.call(this);
+  return withSection(s, this.mode !== 'desktop', line, asks(s) && line !== pickHint(s, s.tool));
+}
+function clickHint() {
   const s = this.s,
     slot = this.hover?.startsWith('slot:') ? SLOTS.find((x) => 'slot:' + x.id === this.hover) : null,
     b = s.wheel && s.model.bricks.find((b) => b.id === s.wheel.id),
@@ -336,10 +364,11 @@ export function stepsBar(touch) {
     { x, y, w: pw } = box;
   this.rr(x, y, pw, 84, 18, '#172330f7', null);
   const bw = 46;
-  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step' });
+  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step', keys: '←' });
   this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
     disabled: i === list.length - 1,
     aria: 'Next Step',
+    keys: '→',
   });
   this.button('steps:close', 'Done', x + pw - 10 - 54, y + 19, 54, 46, { small: true, aria: 'Leave instructions' });
   if (!touch)

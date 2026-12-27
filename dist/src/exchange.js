@@ -196,6 +196,9 @@ export function reportRows({ doc, report }) {
     { id: 'grid', label: 'Off the Grid', count: off?.count || 0, names: off?.examples || [] },
   ];
 }
+// What there is to say of a file that has an order of its own, or null.
+export const stepNote = ({ steps }) =>
+  steps ? "The file's own steps were not kept. The steps here are worked out afresh." : null;
 // A report as text to paste somewhere.
 export const reportText = ({ name, file, rows, notes }) =>
   [

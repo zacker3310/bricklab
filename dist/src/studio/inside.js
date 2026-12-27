@@ -6,7 +6,7 @@ import { chooses } from '../wheel.js';
 import { withGroups } from '../outline.js';
 import { SPREAD_START, cutAway, defaultSection, explodedBox, sectionAt, stepSection, stepSpread } from '../view.js';
 import { framed } from '../space.js';
-import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
+import { alongTrack, sectionBarShown, sectionKeys, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, keepWhole, select, selBricks, showSelection } from './selection.js';
@@ -163,8 +163,7 @@ export const orBehind = (id, words, did) => (state.behind.has(id) ? `${did} behi
 
 // The keys while the bar is up. Answers whether the key was one of them.
 export function sectionKey(key, far) {
-  // A piece in hand or a ghost that waits to be placed has the keys first.
-  if (!shown() || state.carry || state.aim) return false;
+  if (!sectionKeys(state, hud.mode !== 'desktop')) return false;
   const way = { arrowright: 1, arrowup: 1, arrowleft: -1, arrowdown: -1 }[key];
   if (key === 'escape') closeSectionBar();
   else if (way) move(way, far);

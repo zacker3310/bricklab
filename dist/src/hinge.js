@@ -32,6 +32,7 @@ export const HINGE = {
   one: 'One turned hinge at a time. Close the other one first.',
   other: 'This hinge turns its other side. Close it first.',
   together: 'Both sides of this hinge are in one group. Ungroup them first.',
+  both: 'These are both sides of a turned hinge. Close the hinge first.',
   another: 'Another hinge holds this side where it is.',
   bad: 'Invalid joint',
   copy: 'A copy of a pattern does not turn. Dissolve the pattern first.',
@@ -312,7 +313,9 @@ export function judged(
 ) {
   const frame = frameOf(bricks, assemblies, joints[0], index),
     { error, side } = frame;
-  if (error) return { error: turning || error === HINGE.together || error === HINGE.another ? error : HINGE.apart };
+  // What is open was not in one group, so an edit would make it one.
+  if (error === HINGE.together && !turning) return { error: HINGE.both };
+  if (error) return { error: turning || error === HINGE.another ? error : HINGE.apart };
   if (was) {
     if (frame.off !== was.off) return { error: HINGE.apart };
     for (const b of bricks)

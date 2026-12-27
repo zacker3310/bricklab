@@ -129,7 +129,11 @@ test('with nothing to undo it says so, and the steps of another build are not in
   d = await studio.until((d) => d.pieces === 0 && !d.modal, 'an empty plate');
   expect(d.timeline, 'the bar was about the build before').toBeNull();
   await studio.press('k');
-  await studio.until((d) => d.toast === 'Nothing to undo yet', 'to be told that this one has none');
+  // Undo is lit: it brings back the build before this one.
+  await studio.until(
+    (d) => d.toast === 'No steps in this build yet. Undo goes back to the one before.',
+    'to be told that this one has none',
+  );
 });
 
 test('one bar at a time: Steps, the View panel and another tool take its place', async ({ studio }) => {

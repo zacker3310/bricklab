@@ -3,7 +3,7 @@
 import { chooses } from '../wheel.js';
 import { FOREIGN_STEPS, STEP_LIMITS } from '../instructions.js';
 import { piecesIn } from '../outline.js';
-import { besideOrder, editSteps, placeOf, resolveSteps, shift, unheld } from '../step-plan.js';
+import { besideOrder, editSteps, placeOf, resolveSteps, shift, shownAt, unheld } from '../step-plan.js';
 import { ofKind } from '../steps.js';
 import { askFields } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
@@ -53,10 +53,12 @@ function change(op, coalesce = null) {
   return done;
 }
 
-// Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected, at the step in which
-// the last of that is placed.
+// Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected. Where Steps was not
+// open it goes to the step in which the last of that is placed. Otherwise it stays at the step that is showing, and begins
+// with those of the pieces that are drawn there, because a key would move the others unseen.
 function startEditing() {
-  if (!state.steps) openSteps();
+  const inside = !!state.steps;
+  if (!inside) openSteps();
   const st = state.steps;
   if (!st) return;
   if ('instructions' in model.extra) {
@@ -69,12 +71,10 @@ function startEditing() {
   if (!st.began && chooses(state) && state.sel.length) {
     const sel = new Set(state.sel);
     st.pick = [...sel];
-    goStep(
-      Math.max(
-        st.i,
-        st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))),
-      ),
-    );
+    if (inside) {
+      const shown = shownAt(st.list, st.i);
+      setPick(st.pick.filter((id) => shown.has(id) && !state.visOff.has(id) && !isCutAway(id)));
+    } else goStep(st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))));
   }
   st.began = true;
   aimAgain();

@@ -102,7 +102,7 @@ export function star(hud, { x, y, w, h }) {
     id = 'star';
   hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
   hud.icon(on ? 'starred' : 'star', x + w / 2, y + h / 2, on ? C.yellow : C.text);
-  hud.zones.push({ id, label: on ? `Unstar ${name}. It is starred` : `Star ${name}`, x, y, w, h });
+  hud.zones.push({ id, label: on ? `Unstar ${name}. It is starred` : `Star ${name}`, x, y, w, h, picture: true });
 }
 export function turners(hud, { prev, next, pages }) {
   if (!prev) return;

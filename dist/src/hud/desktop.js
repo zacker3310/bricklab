@@ -6,7 +6,8 @@ import { panelLayout } from '../catalog.js';
 import { shortcut } from '../commands.js';
 import { colourName } from '../bom.js';
 import { C, plural } from './theme.js';
-import { pickHint, showAll } from './panels.js';
+import { clip } from './primitives.js';
+import { pickHint, withSection, showAll } from './panels.js';
 import { buildsName } from './phone.js';
 import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
@@ -135,6 +136,8 @@ function controls() {
     this.button(v, '', w - 62, 150 + i * 47, 42, 40, {
       icon: v,
       aria: { home: 'Reset View', plus: 'Zoom In', minus: 'Zoom Out', grid: 'Toggle Grid' }[v],
+      keys: { home: 'F' }[v],
+      lit: v === 'grid' && s.grid,
     }),
   );
   this.button('view', 'View', w - 62, 343, 42, 34, {
@@ -183,11 +186,13 @@ function controls() {
     icon: 'undo',
     disabled: !s.model.past.length,
     aria: 'Undo',
+    keys: shortcut('Z'),
   });
   this.button('redo', '', tx + tw * n + 122, ty, 43, th, {
     icon: 'redo',
     disabled: !s.model.future.length,
     aria: 'Redo',
+    keys: shortcut('Z', { shift: true }),
   });
   if (history)
     this.button('edit:history', '', tx + tw * n + 171, ty, 43, th, {
@@ -197,7 +202,10 @@ function controls() {
     });
   // On more lines where the window is too narrow for one.
   const hints = this.lines(this.hint(), w - tx - 88, 13),
-    hw = Math.max(...hints.map((line) => this.textWidth(line, 13))) + 24,
+    // While the mouse is on a button with only a picture the line has its name. It stands where the hint does and as high, and
+    // is no narrower, so that nothing moves.
+    said = this.named ? [clip(this, this.named, w - tx - 88, 13)] : hints,
+    hw = Math.max(...[...hints, ...said].map((line) => this.textWidth(line, 13))) + 24,
     hh = 28 + (hints.length - 1) * 18;
   this.rr(tx - 12, h - 113 - hh, hw, hh, 14, '#131e2bd9', null);
   // A press goes through it to the build. Its words change with the ghost, and it would grow under the pointer.
@@ -205,9 +213,9 @@ function controls() {
   this.hintTop = h - 113 - hh;
   // And where it would stand with Move and with Select, so that the inspector keeps its rows from one to the other.
   this.pickTops = ['transform', 'select'].map(
-    (tool) => h - 123 - 18 * this.lines(pickHint(s, tool), w - tx - 88, 13).length,
+    (tool) => h - 123 - 18 * this.lines(withSection(s, false, pickHint(s, tool)), w - tx - 88, 13).length,
   );
-  hints.forEach((line, i) => this.text(line, tx, h - 99 - hh + i * 18, 13, C.muted));
+  said.forEach((line, i) => this.text(line, tx, h - 99 - hh + i * 18, 13, this.named ? C.text : C.muted));
   // What stands over the build has a ground of its own, or a bright piece behind it takes the words away.
   const drawing = s.backend || 'Starting renderer';
   this.rr(14, h - 42, 130 + this.textWidth(drawing, 12), 28, 14, '#131e2bd9', null);
@@ -223,5 +231,6 @@ function controls() {
   // In the narrowest window the bar of the tools ends where it would begin.
   this.button('help', '?', Math.max(w - 52, Math.min(w - 44, 716)), h - 49, 32, 32, {
     aria: 'Help and Keyboard Shortcuts',
+    keys: 'H',
   });
 }

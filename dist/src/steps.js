@@ -1,8 +1,11 @@
-import { columns, contacts, finishOf } from './model.js';
+import { columns, contacts, finishOf, shapeOf } from './model.js';
 // Instruction steps from how the build holds together, not from arbitrary batches. A piece is ready once something placed
 // holds it and everything it sits on is down; each step takes the lowest ready pieces, alike ones first, up to a handful.
 // When nothing qualifies (a piece that hangs from what it also carries, or one that floats) the rule relaxes, then gives up
 // on support, so no piece is ever left out.
+//
+// A frame and the leaf or the pane in it lie on each other: the leaf on the sill and the lintel on the leaf. The frame
+// does not wait for the leaf, and the step after it brings the leaf, so that a door is whole before the wall goes on.
 //
 // The contacts are found once. After that a piece is looked at again only when one of its neighbours is placed, and
 // the pieces that can go next wait in queues kept in rank order, so the work grows with the build and its contacts and
@@ -64,6 +67,8 @@ export function tally(pieces) {
   }
   return [...parts.values()];
 }
+// Whether `sheet`, which lies on `frame` and has it lying on it, stands on the rail of it.
+const fills = (sheet, frame) => shapeOf(frame).rails.length > 0 && shapeOf(sheet).grooves.length > 0;
 export function buildSteps(bricks, { perStep = MAX } = {}) {
   const index = columns(bricks),
     links = new Map(bricks.map((b) => [b, contacts(b, index)])),
@@ -77,10 +82,17 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
     waiting = order.map((b) => links.get(b).below.size),
     held = order.map(() => false),
     down = order.map(() => false),
+    // The sheets that stand in each frame, for the few that have one.
+    sheets = new Map(),
     steps = [];
   order.forEach((b, i) => {
     const { below, gripAbove, beside } = links.get(b);
-    for (const o of below) carries[place.get(o)].push(i);
+    for (const o of below) {
+      if (links.get(o).below.has(b) && fills(o, b)) {
+        waiting[i]--;
+        sheets.set(i, [...(sheets.get(i) ?? []), place.get(o)]);
+      } else carries[place.get(o)].push(i);
+    }
     for (const o of [...below, ...beside, ...gripAbove.keys()]) holds[place.get(o)].push(i);
   });
   // Pieces are alike when their part, their colour and their finish are the same, by ===. `kind` is a number for each
@@ -127,11 +139,13 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
   };
   let next = 0,
     left = order.length;
+  // The sheets of the frames that went down last, which go before anything else that can.
+  const due = queues();
   while (left) {
     // The ready pieces go first. With none, the pieces that are only held may go. With none of those either, the first
     // piece left goes on with no support, queued as if it were ready.
-    let from = ready;
-    if (first(ready.all) === undefined) {
+    let from = first(due.all) === undefined ? ready : due;
+    if (first(from.all) === undefined) {
       from = holding;
       if (first(holding.all) === undefined) {
         while (down[next]) next++;
@@ -166,6 +180,7 @@ export function buildSteps(bricks, { perStep = MAX } = {}) {
     for (const i of chosen) {
       for (const j of holds[i]) hold(j);
       for (const j of carries[i]) if (--waiting[j] === 0) join(ready, j);
+      for (const j of sheets.get(i) ?? []) if (!waiting[j]) join(due, j);
     }
     left -= chosen.length;
     steps.push({ ids: chosen.map((i) => order[i].id), y, parts: [...parts.values()] });

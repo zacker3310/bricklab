@@ -162,8 +162,10 @@ export function bindPointer() {
       return;
     }
     const z = hud.hit(e.clientX, e.clientY);
-    if (hud.hover !== z?.id) {
+    const byTouch = e.pointerType !== 'mouse';
+    if (hud.hover !== z?.id || hud.byTouch !== byTouch) {
       hud.hover = z?.id;
+      hud.byTouch = byTouch;
       hud.dirty = true;
     }
     canvas.style.cursor = z
@@ -297,9 +299,13 @@ export function bindPointer() {
     world.controls.enabled = true;
   });
   // A finger lifting also counts as leaving, so this clears only the hover preview; an aimed ghost stays until placed or cancelled.
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', (e) => {
     if (!session.start) {
       session.lastPointer = null;
+      if (e.pointerType === 'mouse' && hud.hover) {
+        hud.hover = null;
+        hud.dirty = true;
+      }
       updatePreview();
     }
   });

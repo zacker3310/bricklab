@@ -15,7 +15,7 @@ import { fixReport } from './fixes.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.57';
+const VERSION = '0.12.58';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -49,7 +49,7 @@ export function exposeDiagnostics() {
     // the desktop layout has a hint.
     focus: hud.zones[hud.focus]?.id ?? null,
     toast: state.toast && performance.now() < state.toastUntil ? state.toast : null,
-    hint: hud.mode === 'desktop' ? hud.hint() : null,
+    hint: hud.mode === 'desktop' ? (hud.named ?? hud.hint()) : null,
     grid: world.grid.visible,
     // What the build stands on, 0 for the bare table, and what is drawn of it: how wide the ground is, and how many studs.
     plate: model.plate,
