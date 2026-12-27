@@ -1,17 +1,19 @@
 // What the catalog on the desktop and the one on a phone have in common: which pieces a tab holds, which page of it is
 // open, and how the tabs, the pieces, the colours and the buttons that turn a page are drawn in the boxes that
 // catalog.js gives them. Nothing here is a method of the HUD: every function takes it as its first argument.
+import { HINGES } from '../joints.js';
 import { PARTS, GROUPS, part, partTitle, titled, fullName } from '../model.js';
 import { pageOf } from '../catalog.js';
 import { C } from './theme.js';
 import { allColours, slotsOf } from './colours.js';
 import { high } from './primitives.js';
 
-// The two tabs after the groups, with what each says while it is empty. The state has the pieces of the open one.
+// The two tabs after the groups, with what each says while it is empty. The state has the pieces of the open one. The
+// parts of a hinge have no tab: a command and the search open their page.
 const SHELF = { Recent: 'Pieces you place show up here', Starred: 'Tap the star to keep a piece here' };
 export const TABS = () => [...GROUPS, ...Object.keys(SHELF)];
 export const piecesOf = ({ category, shelved }) =>
-  category in SHELF ? shelved.map(part) : PARTS.filter((p) => p.group === category);
+  category in SHELF ? shelved.map(part) : [...PARTS, ...HINGES].filter((p) => p.group === category);
 const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // What a tile says, a comma being the end of a line. The tab of a group says what kind its pieces are. Recent and Starred
 // hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words or
@@ -23,7 +25,7 @@ function shelfName(p) {
     kind = p.group === 'Studs' && size === p.name ? 'Studs' : full.slice(0, -size.length - 1);
   return kind + (/^\d+ × \d+(,|$)/.test(size) && !kind.includes(' ') ? ' ' : ', ') + size;
 }
-const tileName = (p, category) => (category in SHELF ? shelfName(p) : p.name);
+const tileName = (p, category) => (category in SHELF || !GROUPS.includes(category) ? shelfName(p) : p.name);
 const linesIn = (name) => name.split(', ').length;
 // How many lines the longest name in the open tab is written on.
 export const linesOf = (pieces, { category }) => Math.max(1, ...pieces.map((p) => linesIn(tileName(p, category))));

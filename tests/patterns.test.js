@@ -496,7 +496,7 @@ test('a file is of version 6 exactly while it has a circular or a mirror pattern
           assert.equal(versionFor(list, held, plate, [{ count: '2' }]), was);
           assert.equal(versionFor(list, held, plate, [{ kind: 'mirror' }]), 6);
         }
-  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(FILE_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 test('a file of version 6 comes back to the byte, with every other field beside the patterns', () => {
   const m = open(
@@ -609,9 +609,9 @@ test('a studio that knows versions up to 5 calls such a build newer and refuses 
     assert.equal(isNewer(await decodeShare(link)), true);
     assert.throws(() => validateProject(doc), /not a supported/);
   } finally {
-    FILE_VERSIONS.push(6, 7, 8);
+    FILE_VERSIONS.push(6, 7, 8, 9);
   }
-  assert.equal(isNewer({ ...doc, version: 9 }), true);
+  assert.equal(isNewer({ ...doc, version: 10 }), true);
 });
 
 // ---- Everything that reads patterns

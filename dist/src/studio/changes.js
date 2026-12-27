@@ -3,6 +3,7 @@
 // Leaving the page saves at once. Saving has a listener of its own, which goes before all others: it must hear of every
 // change, also when one of the others fails.
 import { diagnose } from '../check.js';
+import { HINGE } from '../hinge.js';
 import { createChecker } from '../checker.js';
 import { missingParts } from '../exchange.js';
 import { model, session, settings, state, hud } from './stage.js';
@@ -43,10 +44,12 @@ export function watchModel() {
     if (state.drag) endDrag(false);
     closeFix();
     if (model.gravity !== settings.gravity) saveSettings();
-    if (model.fallen)
-      toast(
+    const news = [
+      model.closed && HINGE.closed,
+      model.fallen &&
         `${model.fallen === 1 ? '1 piece' : model.fallen + ' pieces'} fell${model.dissolved ? '. Patterns they belonged to are now plain pieces.' : ''}`,
-      );
+    ].filter(Boolean);
+    if (news.length) toast(news.join(' '));
     if (state.selected && !brickOf(state.selected)) state.selected = null;
     if (state.carry?.mode === 'move' && !brickOf(state.carry.id)) carry(null);
     if (state.aim) {

@@ -2,7 +2,7 @@
 // file from this device.
 import { fileName } from '../shelf.js';
 import { model, state, hud, world } from './stage.js';
-import { toast } from './feedback.js';
+import { toast, toastOpened } from './feedback.js';
 import { closeWheel } from './wheel-actions.js';
 import { plural } from './transform.js';
 import { pictureNotes, pictureOf } from '../view.js';
@@ -79,7 +79,7 @@ export function bindFileInput() {
         if (file.size > LARGEST.project)
           return tell('This file is larger than the 8 MB a project may have, so it was not opened.');
         doc = JSON.parse(await file.text());
-        if (await openNew(doc)) toast(`Project opened: ${plural(model.bricks.length)}`);
+        if (await openNew(doc)) toastOpened(`Project opened: ${plural(model.bricks.length)}`);
       }
     } catch (err) {
       console.warn('[Bricklab] The file could not be opened', err);

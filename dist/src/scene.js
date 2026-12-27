@@ -2,8 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, UNIT } from './model.js';
-import { boxOf } from './cad.js';
+import { DEFAULT_PLATE, HALF, PARTS, PLATES, dims, finishOf, part, UNIT } from './model.js';
+import { HINGES } from './joints.js';
 import { mould } from './mould.js';
 import { batchOf, cutIn, finishIn, lightRoom, materialOf, partIn, planeIn, rankOf } from './finishes.js';
 import { InstanceTable } from './instances.js';
@@ -11,8 +11,10 @@ import { PickGrid } from './pick-grid.js';
 import { SeeThrough } from './see-through.js';
 import { slice } from './slice.js';
 import { FOV, PICTURE_SHAPE, flatLens, framed, pictureView, spaceRig } from './space.js';
+import { boxRound, poseOf, turnedPoint } from './turned.js';
 import {
   explodedBox,
+  framedBox,
   keptBox,
   lifted,
   namedView,
@@ -39,7 +41,8 @@ const GRID = ['#8bc0b7', '#719992'];
 const SHADOWS = 1;
 const dummy = new T.Object3D(),
   color = new T.Color(),
-  box = new T.Box3();
+  box = new T.Box3(),
+  spin = new T.Matrix4();
 // The studs of the largest plate, as the cells they stand in, from the middle outward ring by ring: the first of them are
 // those of every smaller plate.
 const WIDEST = Math.max(...PLATES),
@@ -116,6 +119,26 @@ function nearer(a, b) {
   if (a.distance !== b.distance) return a.distance < b.distance;
   return a.part === b.part ? a.slot < b.slot : rankOf(a.part) < rankOf(b.part);
 }
+// Turns the matrix at a place in a list about an upright line.
+function turnBar(list, at, about) {
+  dummy.matrix.fromArray(list, at);
+  spin.makeRotationY(about.turn).multiply(dummy.matrix);
+  const e = spin.elements,
+    [x, z] = turnedPoint(about, list[at + 12], list[at + 14]);
+  list.set([...e.slice(0, 12), x, list[at + 13], z, 1], at);
+}
+// Shapes by the id of their part. Those of the hinges are made when one is first asked for, so a build without any has none.
+class Shapes extends Map {
+  constructor(make) {
+    super();
+    this.make = make;
+  }
+  get(id) {
+    if (!this.has(id) && HINGES.some((p) => p.id === id)) this.set(id, this.make(id));
+    return super.get(id);
+  }
+}
+
 export class Workshop {
   // `webgl` picks the WebGL 2 backend over WebGPU. On WebGPU, `onFailure` hears of a lost device ({lost:true}) or an
   // uncaptured error, after Three has logged it. A pipeline the GPU rejects fails the frame that first uses it, so that
@@ -202,7 +225,7 @@ export class Workshop {
     grid.material.transparent = true;
     this.scene.add(grid);
     this.grid = grid;
-    this.geometries = new Map();
+    this.geometries = new Shapes((id) => mould(kit, part(id)));
     // The shapes of the batches whose pieces are cut by the section plane, by the name cutIn() has for them.
     this.cuts = new Map();
     // One mesh for each part draws every solid piece of that part, and one for each part and finish, made when the first
@@ -213,7 +236,7 @@ export class Workshop {
     // For finding the piece under a point (see hit()): the pieces that are drawn, by where they stand, the box around
     // each part's geometry, and a mesh of one piece, never drawn, that stands in for any of them in the ray test.
     this.pickGrid = new PickGrid();
-    this.extents = new Map();
+    this.extents = new Shapes((id) => this.extentOf(id));
     // What render() needs to know to draw a part that changed between two of the renderer's frames: the parts that
     // changed since the scene was last drawn, the frame that drawing was in, the parts that have changed since that
     // frame's first drawing, and the stand-ins that draw those.
@@ -238,7 +261,7 @@ export class Workshop {
     this.material = this.brickMaterial();
     for (const p of PARTS) {
       this.geometries.set(p.id, mould(kit, p));
-      this.extents.set(p.id, new T.Box3().setFromBufferAttribute(this.geometries.get(p.id).attributes.position));
+      this.extents.set(p.id, this.extentOf(p.id));
       this.remesh(p.id, this.table.capacity(p.id));
     }
     this.single = new T.InstancedMesh(this.geometries.get('b24'), this.material, 1);
@@ -278,6 +301,7 @@ export class Workshop {
       overrides: this.overrides,
       cut: null,
       spread: 0,
+      pose: null,
     };
     this.buildOverlays();
     this.ray = new T.Raycaster();
@@ -536,10 +560,32 @@ export class Workshop {
   placed(id) {
     return this.overrides.get(id) ?? this.lowered.get(id);
   }
-  // The box of a piece as it is drawn, which is that of what a plane leaves of it.
-  boxDrawn(b) {
+  // How the pieces of an open hinge are drawn, or null: see ./turned.js. The line goes along with a side that is dragged.
+  get pose() {
+    return poseOf(this.model, (id) => this.placed(id));
+  }
+  // The upright box round pieces, or null for none, with the ones of an open hinge where they are drawn.
+  round(list) {
+    return list.length ? boxRound(list, this.pose) : null;
+  }
+  // The box of a piece as it is drawn, which is that of what a plane leaves of it. One that is turned is in an upright box,
+  // or with framedBox() in its own.
+  boxDrawn(b, box = keptBox) {
     const over = this.placed(b.id);
-    return over ? keptBox({ ...b, ...over }, null) : keptBox(b, this.cut);
+    return over ? box({ ...b, ...over }, null, this.pose) : box(b, this.cut, this.pose);
+  }
+  // Where the pieces of an open hinge are drawn, as their mesh has them, for diagnostics: the middle of each one's foot, in
+  // studs, and how far it is turned in all, in radians.
+  posed() {
+    const out = [];
+    for (const id of this.pose?.ids ?? []) {
+      const known = this.table.pieces.get(id);
+      if (!known) continue;
+      this.batches.get(known.batch).getMatrixAt(known.slot, dummy.matrix);
+      const e = dummy.matrix.elements;
+      out.push({ id, x: e[12], z: e[14], turn: Math.atan2(e[8], e[0]) });
+    }
+    return out;
   }
   // Cuts the build at a section plane, as ../view.js has one, or at none with null. What is behind it is neither drawn nor
   // picked and casts no shadow, and a piece that it goes through is drawn, picked and lit as what is left of it, closed
@@ -836,7 +882,7 @@ export class Workshop {
   // ones the meshes draw.
   sync() {
     this.setStage(this.model.plate, this.model.width);
-    const { hidden, hiddenSet, overrides, cut, spread, synced } = this,
+    const { hidden, hiddenSet, overrides, cut, spread, pose, synced } = this,
       bricks = [...this.model.bricks],
       { gone, come } = difference(synced.bricks, bricks);
     // An edit can give a piece the id of another, and the list then has more pieces than ids. The last piece with an id
@@ -847,7 +893,7 @@ export class Workshop {
       for (const b of gone) ids.delete(b.id);
       for (const b of come) ids.add(b.id);
     }
-    this.synced = { bricks, ids, hidden, hiddenSet, overrides, cut, spread };
+    this.synced = { bricks, ids, hidden, hiddenSet, overrides, cut, spread, pose };
     // Another set of hidden pieces, another plane or another spread may change how any of them is drawn, so all are looked
     // at then too.
     const all =
@@ -862,12 +908,16 @@ export class Workshop {
     // once more when that is over.
     for (const id of [synced.hidden, hidden, ...synced.overrides.keys(), ...overrides.keys()])
       if (id != null && !look.has(id)) look.set(id, this.model.piece(id));
+    // Nor does a piece say that it turns, or no longer does.
+    if (pose?.key !== synced.pose?.key || pose?.ids !== synced.pose?.ids)
+      for (const id of [...(synced.pose?.ids ?? []), ...(pose?.ids ?? [])])
+        if (!look.has(id)) look.set(id, this.model.piece(id));
     const wanted = [];
     for (const [id, stored] of all ? bricks.map((b) => [b.id, b]) : look) {
       out.add(id);
       if (!stored || id === hidden || hiddenSet.has(id)) continue;
       const over = this.placed(id);
-      const side = cut && !over ? sectionSide(stored, cut, this.extents) : 1;
+      const side = cut && !over ? sectionSide(stored, cut, this.extents, pose) : 1;
       if (side < 0) continue;
       out.delete(id);
       const b = over ? { ...stored, ...over } : stored;
@@ -876,6 +926,7 @@ export class Workshop {
         z = exact(b.z, b.dz),
         plane = side || spread ? null : planeThrough(b, cut);
       wanted.push({ id, batch: batchOf(b, plane), x, y, z, r: b.r, color: b.color });
+      if (pose?.ids.has(id)) wanted.at(-1).pose = pose;
     }
     // X-ray has the renderer make every mesh ready anew, for the sun's pass and for the camera's, when that pass draws it
     // next, and it takes a change that waits by then to be on the card. So both draw once before the first change.
@@ -896,6 +947,11 @@ export class Workshop {
       }
       dummy.position.set(...this.footOf({ ...b, part: partIn(name) }));
       dummy.rotation.set(0, (b.r * Math.PI) / 2, 0);
+      if (b.pose) {
+        const { position, rotation } = dummy;
+        [position.x, position.z] = turnedPoint(b.pose, position.x, position.z);
+        rotation.y += b.pose.turn;
+      }
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       mesh.setMatrixAt(slot, dummy.matrix);
@@ -930,6 +986,9 @@ export class Workshop {
       this.recast();
     }
     this.dirty = true;
+  }
+  extentOf(id) {
+    return new T.Box3().setFromBufferAttribute(this.geometries.get(id).attributes.position);
   }
   // The middle of a piece's foot, which its shape is made round.
   footOf(b) {
@@ -1041,7 +1100,7 @@ export class Workshop {
       out = [];
     for (const stored of this.model.bricks) {
       if (!wanted.has(stored.id)) continue;
-      const q = this.boxDrawn(stored),
+      const q = this.boxDrawn(stored, framedBox),
         x0 = q.x - 0.04,
         x1 = q.x2 + 0.04,
         y0 = q.y * UNIT - 0.04,
@@ -1122,6 +1181,9 @@ export class Workshop {
         y1,
         z1,
       );
+      if (!q.about) continue;
+      for (let i = out.length - 72; i < out.length; i += 3)
+        [out[i], out[i + 2]] = turnedPoint(q.about, out[i], out[i + 2]);
     }
     this.outline.visible = out.length > 0;
     if (out.length) {
@@ -1133,7 +1195,8 @@ export class Workshop {
   }
   // Frames round any number of lattice boxes, given as [{ boxes, color }], or none with null: twelve bars to a box, a
   // bright one inside a dark one, so that one of the two stands out from a piece of any colour. What is behind something
-  // shows faintly through it. However many there are, it is two draws. Nothing is made before the first is asked for.
+  // shows faintly through it. However many there are, it is two draws. Nothing is made before the first is asked for. A
+  // box that says so is turned: see framedBox() in ./view.js.
   highlight(groups) {
     const key = groups?.length ? JSON.stringify(groups) : null;
     if (key === this.framedKey) return;
@@ -1179,6 +1242,7 @@ export class Workshop {
             matrices[at + 12 + i] = j ? (far ? high[i] : low[i]) : (low[i] + high[i]) / 2;
           }
           matrices[at + 15] = 1;
+          if (q.about) turnBar(matrices, at, q.about);
           colors.set(rgb, n * 3);
         }
     }
@@ -1244,7 +1308,7 @@ export class Workshop {
     const { K } = this.rig,
       own = namedView(view, K, this.flat),
       { bricks } = this.model,
-      box = bricks.length ? (this.spread ? explodedBox(bricks, this.spread) : boxOf(bricks)) : null,
+      box = bricks.length && this.spread ? explodedBox(bricks, this.spread, this.pose) : this.round(bricks),
       seen = framed(own, box, this.flat, this.camera.aspect),
       { position, target } = seen;
     this.controls.target.set(...target);
@@ -1491,7 +1555,7 @@ export class Workshop {
     this.flat = false;
     try {
       for (const o of over) o.visible = false;
-      const { position, target, K } = pictureView(model.bricks.length ? boxOf(model.bricks) : null, this.stage.side),
+      const { position, target, K } = pictureView(this.round(model.bricks), this.stage.side),
         rig = spaceRig(K * DEFAULT_PLATE);
       camera.position.set(...position);
       camera.lookAt(...target);

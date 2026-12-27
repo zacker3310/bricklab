@@ -3936,7 +3936,7 @@ test('opening a build again after its edits: both openings are one build, and an
 test('opening a build that is gone, or that this studio cannot open: the plate stays and the reason is told', async () => {
   const shared = browser(),
     studio = await twoBuilds(shared),
-    later = await shared.library.create({ doc: { ...build('Later', 1), version: 9 } }),
+    later = await shared.library.create({ doc: { ...build('Later', 1), version: 10 } }),
     clash = build('Clash', 2);
   clash.bricks[1].y = 0;
   const broken = await shared.library.create({ doc: clash }),

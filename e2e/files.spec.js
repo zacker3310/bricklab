@@ -26,6 +26,7 @@ import { library, keptTexts } from './support/library.js';
 import {
   FIELDS,
   COLOURED,
+  HINGED,
   HALVED,
   LANDS_AT,
   LATER,
@@ -139,7 +140,16 @@ test.describe('the copy saved on this device', () => {
     expect(await studio.saved()).toEqual(edited);
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED]) {
+  for (const { file, name, pieces } of [
+    ...VALID,
+    ...FIELDS,
+    ...LATER,
+    ...PLATED,
+    ...HALVED,
+    ...LINKED,
+    ...COLOURED,
+    ...HINGED,
+  ]) {
     test(`${file} left on this device by an earlier visit comes back whole`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open({ project: data });
@@ -442,7 +452,16 @@ test.describe('project files the studio is given', () => {
     );
   });
 
-  for (const { file, name, pieces } of [...VALID, ...FIELDS, ...LATER, ...PLATED, ...HALVED, ...LINKED, ...COLOURED]) {
+  for (const { file, name, pieces } of [
+    ...VALID,
+    ...FIELDS,
+    ...LATER,
+    ...PLATED,
+    ...HALVED,
+    ...LINKED,
+    ...COLOURED,
+    ...HINGED,
+  ]) {
     test(`Open project file loads ${file} exactly, as one step that Undo takes back`, async ({ studio }) => {
       const data = dataOf(file);
       await studio.open();

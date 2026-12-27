@@ -94,14 +94,17 @@ function show(dialog) {
   dialog.showModal();
 }
 export const typing = () => !!document.querySelector('dialog[open], input.bl-inline');
-// What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
+// What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is, and
+// so is a hinge's, which says how far it goes. The
 // example names no parameter, since in that parameter's own box it would be refused.
-const inlineLabel = ({ id, label }) =>
+export const inlineLabel = ({ id, label }) =>
   id === 'sym:at'
     ? 'Symmetry plane, in studs: a number, +2 for relative, or a unit like 24mm'
-    : id.startsWith('param:')
-      ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
-      : 'Position: a number, +2 for relative, or a unit like 24mm';
+    : id === 'field:hinge'
+      ? `${label.replace(/\. Click to type\.$/, '')}: a number, or +15 for relative`
+      : id.startsWith('param:')
+        ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
+        : 'Position: a number, +2 for relative, or a unit like 24mm';
 // A text box dropped over a drawn field, whose hit zone is `rect`. What is typed is kept: Enter applies it, Tab and Shift+Tab
 // apply it and call `next` with 1 or -1, and a press anywhere else applies it and does nothing more. Esc drops it, and
 // so does the second press elsewhere on a value that was refused at the first: a phone has no Esc.

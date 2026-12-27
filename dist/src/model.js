@@ -2,7 +2,27 @@ import { isKind, patternCopies, patternTexts, problems, resolve } from './params
 import { PARTS, COLORS, GROUPS } from './parts.js';
 import { FOREIGN_STEPS, copied, foreignSteps, validInstructions } from './instructions.js';
 import { compile, facing, fall, grips, ground, overlap, placed, side as between, studClash, touch } from './shape.js';
-export { PARTS, COLORS, GROUPS };
+import { HINGES, HINGE_VERSION, isHinge } from './joints.js';
+import {
+  CLOSED,
+  HINGE,
+  Refused,
+  carriedOn,
+  coverOf,
+  degrees,
+  frameOf,
+  heldOpen,
+  hingedTo,
+  inSwing,
+  judged,
+  isList,
+  mateOf,
+  partsHinge,
+  readJoints,
+  sides,
+  unmoved,
+} from './hinge.js';
+export { PARTS, COLORS, GROUPS, HINGE, HINGE_VERSION, Refused };
 // What two pieces do to each other is asked of their shapes, by their bounds(). So is what the plate makes of a piece.
 export { facing, ground, overlap };
 // Domain model: integer stud coordinates; one plate is the vertical unit. A stud pitch is 8 mm and a plate 3.2 mm, so in
@@ -55,10 +75,13 @@ const COALESCE = 1200,
   // The table is laid out in squares so many studs a side, as far as the build needs with so many studs to spare.
   SQUARE = 16,
   SPARE = 4;
-const BY_ID = new Map(PARTS.map((p) => [p.id, p]));
+// Every part there is, with those that have no tab in the catalog.
+export const EVERY_PART = [...PARTS, ...HINGES];
+const ROWS = EVERY_PART,
+  BY_ID = new Map(ROWS.map((p) => [p.id, p]));
 export const part = (id) => BY_ID.get(id);
 // The four turned shapes of every row, made once, here. A row that no part can be stops the studio.
-const SHAPES = new Map(PARTS.map((p) => [p.id, compile(p, PARTS)]));
+const SHAPES = new Map(ROWS.map((p) => [p.id, compile(p, ROWS)]));
 // Of a turn that is none of the four, which only a caller can make up, the box is what dims() says.
 export function shapeOf(b) {
   const turns = SHAPES.get(b.part);
@@ -235,6 +258,8 @@ export function contacts(b, index) {
     }
     for (const k of ring) for (const o of index.get(k) || []) if (between(a, bounds(o)) === 'grip') beside.add(o);
   }
+  // A hinge holds as a side grip does.
+  if (isHinge(b)) for (const o of hingedTo(b, index)) beside.add(o);
   return { below, above, beside, gripBelow, gripAbove };
 }
 // Every piece that could touch or overlap b: those in its footprint's columns and in the ring of cells just outside it.
@@ -262,7 +287,7 @@ export function holders(b, index) {
 const holdersAmong = ({ below, gripAbove, beside }) => [...below, ...gripAbove.keys(), ...beside];
 // And everything a piece holds, from the same look-up: whatever sits on it, side grips, and what hangs from it by studs of
 // its own.
-const heldBy = ({ above, beside, gripBelow }) => [...above, ...beside, ...gripBelow.keys()];
+export const heldBy = ({ above, beside, gripBelow }) => [...above, ...beside, ...gripBelow.keys()];
 export function heldSet(bricks, index) {
   const out = new Set(),
     queue = bricks.filter((b) => b.y === 0);
@@ -388,6 +413,7 @@ export function loosened({ taken, put }, bricks, index, only = null) {
 const sameOffset = (a, b) => (a.dx === HALF) === (b.dx === HALF) && (a.dz === HALF) === (b.dz === HALF),
   sameSpot = (a, b) =>
     a.part === b.part && a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && sameOffset(a, b);
+export { sameSpot };
 // Whether every piece of `before` is still in its place in `after`: the same object, or another that stands exactly
 // where it stood and is frozen, so it will go on standing there. `after` may go on past the end of `before`.
 function stays(before, after) {
@@ -466,7 +492,7 @@ function clearance(group, index) {
 // grip each other hold each other, so all of a rigid group is held as soon as one of it is, and only its lowest piece is
 // asked. A piece that falls comes back as a new object, and one that does not is the object it was. `near`, if the
 // pieces were looked up before, is what touches each of them where it stands.
-function dropped(bricks, loose, index, near = null) {
+export function dropped(bricks, loose, index, near = null) {
   const from = bricks.filter((b) => loose.has(b)),
     to = from.map((b) => ({ ...b })),
     copy = new Map(from.map((b, i) => [b, to[i]])),
@@ -509,7 +535,7 @@ function dropped(bricks, loose, index, near = null) {
   };
 }
 // How many pieces of a list fell. They go by their ids, so of two that share one the later in the list speaks for both.
-function fell(before, after) {
+export function fell(before, after) {
   const start = new Map(before.map((b) => [b.id, b.y]));
   return after.filter((b) => b.y !== start.get(b.id)).length;
 }
@@ -652,7 +678,7 @@ const writable = (v) => (Array.isArray(v) || plainObject(v)) && !FROZEN.has(v);
 // Freezes `o`, which the model has just made, all the way down: a list or an object inside it that somebody can still
 // write to is replaced by a frozen copy. Each is copied once, one after the other, because a file can hold them nested
 // deeper than a function can call itself.
-function deepFrozen(o) {
+export function deepFrozen(o) {
   const copies = new Map([[o, o]]);
   // Copying what is inside adds to the map, so this goes on until there is nothing further in.
   for (const c of copies.values()) {
@@ -815,6 +841,13 @@ export class Model {
     // Which build is on the plate: an object that belongs to whoever opened the build. It is carried as it is, never
     // looked into and never written to, and it is no part of the document.
     this.build = {};
+    // The hinge that is open: a list of one record, or of none, which nobody writes to. It is not one of HOLDS, because a
+    // build without an open hinge says nothing of it anywhere: not in a file, and not in a step kept for undo.
+    this.joints = CLOSED;
+    // How many hinges the last opening of a build closed, because nothing would have held them open.
+    this.closed = 0;
+    // How often a piece was looked at to tell whether a turned one meets it, since the model was made.
+    this.poseAsked = 0;
     this.lastAdded = [];
     this.listeners = new Set();
     this.idIndex = null;
@@ -858,6 +891,7 @@ export class Model {
       gravity: this.gravity,
       ...ofEach((how, key) => how.keep(this[key])),
       bricks,
+      ...(this.joints.length && { joints: this.joints }),
     };
   }
   // Puts a snapshot back, and with it what was known about its pieces being held. The model adds to its list of pieces
@@ -869,6 +903,7 @@ export class Model {
       state,
       ofEach((how, key) => how.lend(state[key])),
     );
+    this.joints = state.joints ?? CLOSED;
     this.bricks = [...state.bricks];
     this.resting = RESTED.has(state.bricks) ? state.bricks : null;
     this.seen = state.bricks;
@@ -902,7 +937,9 @@ export class Model {
   // What a caller's own function does is not known beforehand. After one, after gravity is switched on, and at the first
   // edit after pieces were put in place from outside, the whole build is settled. supportPasses counts those walks.
   transaction(fn, label = 'Edit', coalesce = null, found = null) {
-    const old = this.snapshot();
+    const old = this.snapshot(),
+      { closed } = this;
+    this.closed = 0;
     this.spaceCache = null;
     this.idIndex = null;
     try {
@@ -920,7 +957,13 @@ export class Model {
         (this.rests() ||
           (RESTED.has(old.bricks) && this.bricks.length === old.bricks.length && stays(old.bricks, this.bricks)));
       let fallen = 0;
-      if (this.gravity && !rested) {
+      // With a hinge open the lattice does not say what is held. Whoever made the edit has had it judged, or it is now.
+      const open = this.joints.length ? found?.open || this.reopened(old) : null;
+      if (open?.error) throw new Refused(open.error);
+      if (open) ({ bricks: this.bricks, joints: this.joints, fallen } = open);
+      if (this.joints.length) {
+        // Nothing falls that has not.
+      } else if (this.gravity && !rested) {
         if (!found) {
           this.supportPasses++;
           this.supportAsked += this.bricks.length;
@@ -948,6 +991,7 @@ export class Model {
         this.resting = rested || found || this.bricks.every(Object.isFrozen) ? [...this.bricks] : null;
     } catch (err) {
       this.restore(old);
+      this.closed = closed;
       this.spaceCache = null;
       throw err;
     }
@@ -955,6 +999,7 @@ export class Model {
       old.build === this.build &&
       old.name === this.name &&
       old.gravity === this.gravity &&
+      sameAll(old.joints ?? CLOSED, this.joints) &&
       sameAll(old.bricks, this.bricks) &&
       HOLDS.every(([key, how]) => how.same(old[key], this[key]))
     )
@@ -969,6 +1014,111 @@ export class Model {
     this.future = [];
     this.emit(old);
     return true;
+  }
+  // What an edit made by a function of the caller's own has left of a build with its hinge open, as judged() says it.
+  reopened(old) {
+    const was = old.joints?.length ? sides(old.bricks, frameOf(old.bricks, old.assemblies, old.joints[0]), old) : null,
+      goesOn = was && old.joints === this.joints,
+      joints = goesOn ? carriedOn(this.joints, was, this.bricks) : this.joints;
+    if (joints.error) return joints;
+    // When that takes the whole turning side away, what is left is a build like any other.
+    if (!joints.length) return { bricks: this.bricks, joints, fallen: 0 };
+    return this.judgeOpen({ joints }, { was: goesOn ? was : null, turning: !goesOn });
+  }
+  // What judged() says of the document with these changes to it, with its work counted.
+  judgeOpen(changes, about) {
+    const { bricks, assemblies, joints, plate, gravity } = this,
+      work = { asked: 0, walked: 0 },
+      out = judged({ bricks, assemblies, joints, plate, gravity, ...changes }, { ...about, work });
+    this.poseAsked += work.asked;
+    if (work.walked) this.supportPasses++;
+    this.supportAsked += work.walked;
+    return out;
+  }
+  // The hinge that is open: its frame, whose pieces turn, and what of the rest is held, each worked out once for a build.
+  hinge() {
+    const c = this.hingeCache;
+    if (c && c.revision === this.revision && c.bricks === this.bricks) return c;
+    const { revision, bricks, joints } = this,
+      frame = frameOf(bricks, this.assemblies, joints[0]);
+    let cover = null;
+    return (this.hingeCache = {
+      revision,
+      bricks,
+      frame,
+      ...sides(bricks, frame, this),
+      get cover() {
+        return (cover ??= coverOf(frame));
+      },
+    });
+  }
+  // The ids of the pieces that are turned, or null when no hinge is open.
+  get turned() {
+    return this.joints.length ? this.hinge().turned : null;
+  }
+  // Whether a piece would stand in the way of the open hinge.
+  inSwing(b) {
+    return !!this.joints.length && inSwing(b, this.hinge().frame, this.hinge().cover);
+  }
+  // Makes an edit that is a function of its own. Returns null, or why an open hinge does not let it be made.
+  guarded(fn, label, coalesce = null, found = null) {
+    try {
+      this.transaction(fn, label, coalesce, found);
+      return null;
+    } catch (err) {
+      if (err instanceof Refused) return err.message;
+      throw err;
+    }
+  }
+  // Why an open hinge would not let such an edit be made, or null. Nothing changes.
+  refusal(fn) {
+    if (!this.joints.length) return null;
+    const old = this.snapshot();
+    try {
+      this.editing++;
+      fn();
+      return this.reopened(old).error ?? null;
+    } finally {
+      this.editing--;
+      this.restore(old);
+      this.spaceCache = null;
+    }
+  }
+  // Turns a hinge: piece b, with its whole top-level group, stands `angle` tenths of a degree round from its closed place
+  // about the line it shares with piece a. 0 closes it. Returns null, or why not.
+  setJoint({ a, b, angle }, label = null, coalesce = null) {
+    const [had] = this.joints;
+    if (angle === 0 && !(had?.a === a && had.b === b)) {
+      if (had?.a === b && had.b === a) return HINGE.other;
+      const [stands, turns] = [a, b].map((id) => this.piece(id));
+      return stands && turns && mateOf(stands, turns) ? null : HINGE.none;
+    }
+    if (!Number.isInteger(angle)) return HINGE.angle;
+    label ??= angle ? `Turn hinge to ${degrees(angle)}°` : 'Close hinge';
+    return this.batch({ joints: angle ? [{ a, b, angle }] : [] }, label, coalesce);
+  }
+  // The hinge that a selection is one whole side of, { a, b, angle, lo, hi } with b on the side that turns, or null. Where
+  // one of its hinges is open it is that one, as it is open, whichever side is selected.
+  hingeOf(ids) {
+    const some = new Set(ids),
+      parts = [...some].map((id) => this.piece(id)).filter((b) => b && isHinge(b)),
+      index = parts.length && columns(this.bricks);
+    let first = null;
+    for (const b of parts) {
+      const { id } = b;
+      const mine = this.members(id);
+      if (mine.length !== some.size || !mine.every((o) => some.has(o))) return null;
+      for (const a of hingedTo(b, index)) {
+        if (some.has(a.id) || a.feature || mine.some((o) => o.feature)) continue;
+        const open = this.joints.find((j) => (j.a === a.id && j.b === id) || (j.a === id && j.b === a.id)),
+          pair = open ?? { a: a.id, b: id, angle: 0 },
+          { lo, hi } = mateOf(this.piece(pair.a), this.piece(pair.b)),
+          found = { a: pair.a, b: pair.b, angle: pair.angle, lo, hi };
+        if (open) return found;
+        first ??= found;
+      }
+    }
+    return first;
   }
   // Whether the build as it stands is known to be wholly held: entry for entry, it is the list last seen to be.
   rests() {
@@ -1059,13 +1209,21 @@ export class Model {
     const list = ignore ? this.bricks.filter((b) => b.id !== ignore) : this.bricks,
       index = columns(list);
     let holding = null;
+    // With a hinge open only what stands can hold a piece that is put down.
+    const { turned } = this,
+      standingHeld = () => {
+        const there = new Set(list),
+          side = new Set(list.filter((b) => turned.has(b.id))),
+          links = this.hinge().frame.links.filter((pair) => pair.every((b) => there.has(b)));
+        return new Set([...heldOpen(list, { side, links })].filter((b) => !side.has(b)));
+      };
     return (this.spaceCache = {
       revision: this.revision,
       size: this.bricks.length,
       ignore,
       index,
       get holding() {
-        return (holding ??= heldSet(list, index));
+        return (holding ??= turned ? standingHeld() : heldSet(list, index));
       },
     });
   }
@@ -1102,22 +1260,33 @@ export class Model {
     if (isOff(a, plate)) return `Outside the build ${plate ? 'plate' : 'space'}`;
     const jammed = !!plate && ground(a) === 'clash' && !this.stoodDown(b);
     let clash = false,
-      studs = jammed;
+      studs = jammed,
+      closes = false;
     for (const o of others) {
       if (o.id === ignore || o === b) continue;
       const ob = bounds(o);
-      if (overlap(a, ob)) return 'Space is occupied';
+      if (overlap(a, ob)) {
+        if (!this.reserves(o, b)) return 'Space is occupied';
+        closes = true;
+      }
       const side = between(a, ob) === 'clash',
         stud = studClash(a, ob) || studClash(ob, a);
       if (!(side || stud) || this.stood(b, o)) continue;
       clash ||= side;
       studs ||= stud;
     }
+    if (closes) return HINGE.closes;
     return clash ? SIDE_CLASH : jammed && isHalf(b) ? OFF_STUDS : studs ? STUD_CLASH : null;
+  }
+  // Whether what is in the way of b is the closed place of a piece that is turned away from it.
+  reserves(o, b) {
+    const { turned } = this;
+    return !!turned && turned.has(o.id) && !turned.has(b.id);
   }
   // Fits, and with gravity on is held once placed. `ignore` is the piece being replaced, so a move can't lean on the spot it leaves.
   valid(b, ignore = null) {
     const err = this.fits(b, ignore);
+    if (!err && this.joints.length) return this.validOpen(b, ignore);
     if (err || !this.gravity) return err;
     // The plate holds whatever stands on it, so there is nothing to look up.
     if (b.y === 0) return null;
@@ -1132,6 +1301,26 @@ export class Model {
     this.supportAsked += asked;
     return held ? null : unheld(this.plate);
   }
+  // The same with a hinge open. A new piece takes nothing away, so it is asked about alone, and one that moves is judged with
+  // all that its move does.
+  validOpen(b, ignore) {
+    const was = ignore === null ? null : this.piece(ignore);
+    if (was) {
+      const next = { ...(was.assembly !== undefined && { assembly: was.assembly }), ...b, id: ignore },
+        bricks = this.bricks.map((o) => (o === was ? next : o));
+      return this.judgeOpen({ bricks }, { was: this.hinge(), changed: [next] }).error ?? null;
+    }
+    // A part that turns may make a hinge of its own with the turning side, and so may a piece that comes with a group.
+    if (isHinge(b) || b.assembly !== undefined) {
+      const next = { ...b, id: '' },
+        bricks = [...this.bricks, next];
+      return this.judgeOpen({ bricks }, { was: this.hinge(), changed: [next] }).error ?? null;
+    }
+    if (this.inSwing(b)) return HINGE.way;
+    if (!this.gravity || b.y === 0) return null;
+    const { index, holding } = this.space();
+    return holdersAmong(contacts(b, index)).some((o) => holding.has(o)) ? null : unheld(this.plate);
+  }
   add(b) {
     if (this.bricks.length >= LIMIT) return LIMIT_REACHED;
     const err = this.valid(b) || (OPTIONS.some((key) => key in b) && !brought(b) ? 'Invalid brick' : null);
@@ -1140,7 +1329,8 @@ export class Model {
       piece = deepFrozen(plain({ ...b, id })),
       index = this.tracked(),
       // valid() has just found the piece held, so a build that rested still does with the piece in it.
-      rested = this.gravity && this.rests();
+      { joints } = this,
+      rested = this.gravity && !joints.length && this.rests();
     this.transaction(
       () => {
         this.bricks.push(piece);
@@ -1151,6 +1341,8 @@ export class Model {
         if (rested) this.resting = [...this.bricks];
       },
       `Place ${fullName(part(b.part))}`,
+      null,
+      joints.length ? { open: { bricks: [...this.bricks, piece], joints, fallen: 0 } } : null,
     );
     this.lastAdded = [id];
     return null;
@@ -1171,9 +1363,23 @@ export class Model {
       features = this.features,
       cameras = this.cameras,
       plate = this.plate,
+      joints = this.joints,
+      assemblies = this.assemblies,
     },
     dry = false,
   ) {
+    if (!isList(joints)) return { error: HINGE.bad };
+    // A record keeps what else it holds when the same hinge is turned on.
+    if (joints !== this.joints)
+      joints = joints.map((j) => {
+        const had = this.joints.find((o) => o.a === j.a && o.b === j.b);
+        return deepFrozen({ ...had, ...j });
+      });
+    const turning = !sameAll(joints, this.joints);
+    if (turning) {
+      const error = this.mayTurn(joints);
+      if (error) return { error };
+    }
     if (plate !== this.plate && !PLATES.includes(plate)) return { error: UNKNOWN_PLATE };
     const gone = new Set(remove),
       patches = new Map(update.map((u) => [u.id, u.patch])),
@@ -1194,6 +1400,9 @@ export class Model {
       if (error) return { error };
     }
     for (const id of gone) if (byId.get(id)?.locked === true) return { error: LOCKED };
+    // A record goes by the ids of its two pieces, so no piece changes its id while a hinge is open.
+    if (this.joints.length || joints.length)
+      for (const [id, patch] of patches) if (patch && 'id' in patch && patch.id !== id) return { error: HINGE.apart };
     if (cameras !== this.cameras) {
       const { cameras: had } = this.extra;
       if ('cameras' in this.extra && !(Array.isArray(had) && !had.length)) return { error: FOREIGN_VIEWS };
@@ -1232,6 +1441,19 @@ export class Model {
       };
       return Object.keys(own[i]).length ? deepFrozen({ ...b, ...own[i] }) : Object.freeze(b);
     });
+    if (changed.filter(isHinge).length > 1) {
+      const from = this.bricks.filter((b) => patches.get(b.id) && !gone.has(b.id)),
+        error = partsHinge(from, changed);
+      // Of the pair that is open the rules of an open hinge speak.
+      if (error) {
+        const pair = from.flatMap((b, i) => (this.joints.some((j) => j.a === b.id || j.b === b.id) ? [i] : [])),
+          own = partsHinge(
+            pair.map((i) => from[i]),
+            pair.map((i) => changed[i]),
+          );
+        return { error: own ? HINGE.apart : error };
+      }
+    }
     after.push(...added);
     changed.push(...added);
     // Patterns rebuild from their sources' final state, and every copy is judged like any other changed piece.
@@ -1321,11 +1543,48 @@ export class Model {
       const err = this.fits(b, null, neighbours(b, index), plate);
       if (err) return { error: err };
     }
+    const was = this.joints.length ? this.hinge() : null;
+    if (turning || was) {
+      const next = turning ? joints : carriedOn(joints, was, finished);
+      if (next.error) return next;
+      if (turning) {
+        // A lock on the turning side holds the hinge, open or closed. The records have been read, so this can.
+        const still = lockedIds({ bricks: finished, features: nextFeatures }),
+          frame = next.length ? frameOf(finished, assemblies, next[0], index) : was.frame;
+        if (!frame.error && [...frame.side].some((b) => still.has(b.id))) return { error: LOCKED };
+      }
+      if (next.length) {
+        const own = Object.freeze(next),
+          open = this.judgeOpen({ bricks: finished, assemblies, joints: own, plate }, { index, was, changed, turning });
+        if (open.error) return open;
+        return {
+          after: finished,
+          added,
+          features: nextFeatures,
+          parameters,
+          cameras,
+          plate,
+          joints: own,
+          found: { open },
+        };
+      }
+      joints = CLOSED;
+    }
     // `found` is what the edit will leave without support, where that can be told without walking the build. Where it
     // cannot, `rests` says whether the walk found the finished build wholly held, so that the edit need not settle it.
     let found = null,
       rests = false;
-    if (cells) found = this.judge(moves(edit), finished, index, dry ? changed : null);
+    if (was && this.gravity) {
+      // The hinge is closed now. What it held open it holds closed, so there is a walk only if something moved or went.
+      const all = was.all.size === finished.length && unmoved(was, finished);
+      if (!all) {
+        this.supportPasses++;
+        this.supportAsked += finished.length;
+      }
+      const holding = all ? null : heldOpen(finished, { side: new Set(), links: [] });
+      if (holding && !changed.every((b) => holding.has(b))) return { error: unheld(plate) };
+      rests = (all || holding.size === finished.length) && finished.every(Object.isFrozen);
+    } else if (cells) found = this.judge(moves(edit), finished, index, dry ? changed : null);
     else if (this.gravity && this.rests() && stays(this.bricks, finished))
       // Every piece that was there is held as it was. Only the pieces after them in the list are in question.
       found = this.judge({ taken: [], put: finished.slice(this.bricks.length) }, finished, index);
@@ -1337,7 +1596,16 @@ export class Model {
       rests = holding.size === finished.length && finished.every(Object.isFrozen);
     }
     if (found && changed.some((b) => found.loose.has(b))) return { error: unheld(plate) };
-    return { after: finished, added, features: nextFeatures, parameters, cameras, plate, rests, found };
+    return { after: finished, added, features: nextFeatures, parameters, cameras, plate, joints, rests, found };
+  }
+  // Why these cannot be the open hinges of this build, before anything is asked of its pieces, or null.
+  mayTurn(joints) {
+    const [had] = this.joints,
+      [next] = joints;
+    if ('joints' in this.extra) return HINGE.foreign;
+    if (joints.length > 1) return HINGE.one;
+    if (!had || !next || (had.a === next.a && had.b === next.b)) return null;
+    return had.a === next.b && had.b === next.a ? HINGE.other : HINGE.one;
   }
   // A dry run: null if the batch would be accepted, otherwise why not.
   check(ops) {
@@ -1354,6 +1622,7 @@ export class Model {
         this.parameters = plan.parameters;
         this.cameras = plan.cameras;
         this.plate = plan.plate;
+        this.joints = plan.joints;
         this.instructions = followed(this.instructions, was, plan.features);
         // An empty list that a file came with makes way for what is saved under its name.
         if (plan.cameras.length) delete this.extra.cameras;
@@ -1377,8 +1646,10 @@ export class Model {
     const bar = barred(b, patch);
     if (bar) return bar;
     if (this.features.length) return this.batch({ update: [{ id, patch }] }, describe(b, patch));
-    const next = edited(b, patch),
-      cells = sameSpot(b, next) ? null : this.restingCells();
+    const next = edited(b, patch);
+    // The place of the piece alone is asked first, for the same reason in the same order as with the hinge closed.
+    if (this.joints.length) return this.fits(next, id) || this.batch({ update: [{ id, patch }] }, describe(b, patch));
+    const cells = sameSpot(b, next) ? null : this.restingCells();
     let err = cells ? this.fits(next, id) : this.valid(next, id),
       found = null;
     if (cells && !err) {
@@ -1408,6 +1679,7 @@ export class Model {
     const b = this.piece(id);
     if (!b || b.feature) return;
     if (b.locked === true) return LOCKED;
+    if (this.joints.length) return this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`) ?? undefined;
     if (this.features.length) {
       this.batch({ remove: [id] }, `Delete ${fullName(part(b.part))}`);
       return;
@@ -1454,9 +1726,10 @@ export class Model {
     return width;
   }
   // Turning gravity on drops floating pieces as one undoable step; undo brings back both the setting and the positions.
+  // It is refused, and says why, when that would pull an open hinge down.
   setGravity(on) {
     if (on === this.gravity) return;
-    this.transaction(() => (this.gravity = on), on ? 'Gravity on' : 'Gravity off');
+    if (this.guarded(() => (this.gravity = on), on ? 'Gravity on' : 'Gravity off')) return HINGE.gravity;
   }
   undo() {
     return this.go(-1) !== 0;
@@ -1481,6 +1754,7 @@ export class Model {
     this.restore(state);
     this.coalesceKey = null;
     this.fallen = 0;
+    this.closed = 0;
     this.emit(before);
     return back ? -steps : steps;
   }
@@ -1488,21 +1762,28 @@ export class Model {
   // changed. `build` is the object that says which build the document is; left out, the build on the plate stays the one
   // it is and only its content changes. A document that is refused throws what validateProject throws and changes nothing.
   replace(data, { label = 'Open project', build = this.build } = {}) {
-    const clean = validateProject(data, { gravity: this.gravity });
+    const { closed = 0, ...clean } = validateProject(data, { gravity: this.gravity }),
+      { bricks, joints } = clean;
     // With gravity on, validateProject has just settled the whole build, so the edit need not do it a second time.
     if (this.gravity) {
       this.supportPasses++;
       this.supportAsked += clean.bricks.length;
     }
-    return this.transaction(() => {
-      Object.assign(
-        this,
-        ofEach((how) => how.start()),
-        clean,
-        { build },
-      );
-      if (this.gravity) this.resting = [...this.bricks];
-    }, label);
+    return this.transaction(
+      () => {
+        Object.assign(
+          this,
+          ofEach((how) => how.start()),
+          { joints: CLOSED },
+          clean,
+          { build, closed },
+        );
+        if (this.gravity) this.resting = [...this.bricks];
+      },
+      label,
+      null,
+      joints ? { open: { bricks, joints, fallen: 0 } } : null,
+    );
   }
   // Stores the builder's own order of the steps, as editSteps() in step-plan.js gives it, or goes back to the automatic
   // one with null. What else the file says beside the steps stays. Holding a text to its limits is for whoever made it.
@@ -1584,7 +1865,7 @@ export class Model {
     const roots = new Set(list.map((b) => this.rootOf(b)?.id || null));
     if (roots.size === 1 && !roots.has(null)) return 'These pieces are already one group';
     const id = crypto.randomUUID();
-    this.transaction(() => {
+    return this.guarded(() => {
       const assemblies = [...this.assemblies];
       for (const r of roots) {
         const i = assemblies.findIndex((a) => a.id === r);
@@ -1596,7 +1877,6 @@ export class Model {
         ids.includes(b.id) && !b.assembly ? Object.freeze({ ...b, assembly: id }) : b,
       );
     }, `Group ${list.length} pieces`);
-    return null;
   }
   // Dissolves one assembly: its pieces go loose and anything nested inside it comes out a level.
   ungroup(id) {
@@ -1604,13 +1884,12 @@ export class Model {
     if (!a) return 'That group is gone';
     // What was inside `a` moves up to where `a` was, or comes loose if `a` was at the top.
     const lifted = (o, key) => (a.parent ? Object.freeze({ ...o, [key]: a.parent }) : without(o, key));
-    this.transaction(() => {
+    return this.guarded(() => {
       this.assemblies = this.assemblies
         .map((o) => (o.parent === id ? lifted(o, 'parent') : o))
         .filter((o) => o.id !== id);
       this.bricks = this.bricks.map((b) => (b.assembly === id ? lifted(b, 'assembly') : b));
     }, `Ungroup ${a.name}`);
-    return null;
   }
   // Gravity is a workshop setting, not part of the project, so files never carry it. A file gets the lowest version that
   // says all of it, so an older studio can still open it. Fields this version doesn't know pass through.
@@ -1628,15 +1907,22 @@ export class Model {
       const value = how.write(state[key]);
       if (value !== undefined) out[key] = value;
     }
+    if (state.joints?.length) out.joints = state.joints.map((j) => ({ ...j }));
     // From version 6 on that word says something, so one that came from an older file and says nothing is left out.
     if (version >= KIND_VERSION) out.features?.forEach((f, i) => strangeKind(state.features[i]) && delete f.kind);
     // From the version that came with it on, a file always says what the build stands on.
-    return { ...out, ...state.extra, ...(version >= PLATE_VERSION && { plate: state.plate }) };
+    const { joints, ...extra } = state.extra ?? {};
+    // From the version on that has hinges, that word is theirs, and what an older file had under it is left out.
+    return {
+      ...out,
+      ...(version >= HINGE_VERSION ? extra : state.extra),
+      ...(version >= PLATE_VERSION && { plate: state.plate }),
+    };
   }
 }
-// The version a file needs: 8 for a colour or 7 for a part that came with it, 6 for a circular or a mirror pattern, 5 for
-// a piece half a stud off, 4 for another plate than the default one, 3 for a part that came with that, 2 for groups,
-// parameters and patterns, and otherwise 1.
+// The version a file needs: 9 for a hinge part, 8 for a colour or 7 for a part that came with it, 6 for a circular or a
+// mirror pattern, 5 for a piece half a stud off, 4 for another plate than the default one, 3 for a part that came with
+// that, 2 for groups, parameters and patterns, and otherwise 1.
 export const PLATE_VERSION = 4,
   HALF_VERSION = 5,
   KIND_VERSION = 6;
@@ -1773,7 +2059,7 @@ export function camerasProblem(raw) {
   return null;
 }
 // The file versions this studio opens.
-export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+export const FILE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // What a file or an edit is told that asks for a plate there is not.
 const UNKNOWN_PLATE = 'Bricklab does not have a build plate of that size';
 // Whether a file of version 3 or later may say this of a piece. A finish nobody knows would not be honoured, and neither
@@ -1848,8 +2134,16 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
     putIn(index, b);
     ids.add(b.id);
   }
+  // An open hinge has to be one, and clear of everything. That nothing holds it is no reason to refuse a file: then it is
+  // closed, and the build settles as any other does.
+  const hinged = data.version >= HINGE_VERSION && data.joints !== undefined,
+    joints = hinged ? readJoints(data.joints) : CLOSED,
+    ask = (gravity) => judged({ bricks: m.bricks, assemblies, joints, plate, gravity }, { index });
+  if (!joints || (joints.length && ask(false).error)) throw Error('Invalid joint');
+  const open = joints.length ? ask(gravity) : null,
+    opens = !!open && !open.error;
   // With gravity on, floating pieces settle onto whatever is below them rather than failing the import.
-  const settled = gravity ? settle(m.bricks) : { bricks: m.bricks, fallen: 0 },
+  const settled = opens ? open : gravity ? settle(m.bricks) : { bricks: m.bricks, fallen: 0 },
     out = { name: String(data.name || 'Untitled Build').slice(0, 60), bricks: settled.bricks };
   const parameters = validParameters(data.parameters);
   let features = validFeatures(data.features, out.bricks, data.version);
@@ -1862,8 +2156,12 @@ export function validateProject(data, { gravity = DEFAULT_GRAVITY } = {}) {
   if (parameters.length) out.parameters = parameters;
   if (features.length) out.features = features;
   if (plate !== DEFAULT_PLATE) out.plate = plate;
+  if (opens) out.joints = joints;
+  if (open && !opens) out.closed = joints.length;
   const extra = Object.fromEntries(
-    Object.entries(data).filter(([k]) => !KNOWN.has(k) && !(k === 'plate' && data.version >= PLATE_VERSION)),
+    Object.entries(data).filter(
+      ([k]) => !KNOWN.has(k) && !(k === 'plate' && data.version >= PLATE_VERSION) && !(k === 'joints' && hinged),
+    ),
   );
   // What is under a later name is taken when it can be read. Otherwise it stays with the unknown fields as it is, and so
   // does an empty list, which the studio does not write itself.

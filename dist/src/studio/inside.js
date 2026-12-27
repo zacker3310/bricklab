@@ -3,7 +3,6 @@
 // and lifts what is pulled apart by itself.
 import { UNIT } from '../model.js';
 import { chooses } from '../wheel.js';
-import { boxOf } from '../cad.js';
 import { withGroups } from '../outline.js';
 import { SPREAD_START, cutAway, defaultSection, explodedBox, sectionAt, stepSection, stepSpread } from '../view.js';
 import { framed } from '../space.js';
@@ -60,7 +59,7 @@ export function insideAction(id, { keep = false } = {}) {
 // The plane across an axis, through the middle of what is selected, or of all there is.
 function fresh(axis) {
   const chosen = chooses(state) ? selBricks() : [];
-  return defaultSection(chosen.length ? chosen : model.bricks, world.eye.position, axis);
+  return defaultSection(chosen.length ? chosen : model.bricks, world.eye.position, axis, world.pose);
 }
 function openSection() {
   if (state.steps) {
@@ -99,7 +98,7 @@ function across(axis) {
   if (axis !== state.view.section.axis && model.bricks.length) setSection(fresh(axis));
 }
 const move = (way, far) =>
-  setSection(stepSection(state.view.section, model.bricks, way * (far ? FAR[state.view.section.axis] : 1)));
+  setSection(stepSection(state.view.section, model.bricks, way * (far ? FAR[state.view.section.axis] : 1), world.pose));
 // The scene and the list of what is cut away go by the plane that is set here.
 function setSection(section) {
   const was = state.view.section;
@@ -115,7 +114,7 @@ function setSection(section) {
 // not cut away before, and how many that are still in sight were let go with their group.
 function lookBehind() {
   const before = state.behind;
-  state.behind = new Set(cutAway(model.bricks, state.view.section, world.extents));
+  state.behind = new Set(cutAway(model.bricks, state.view.section, world.extents, world.pose));
   state.view.cut = state.behind.size;
   const seen = (id) => !state.behind.has(id),
     gone = [...state.behind].filter((id) => !before.has(id));
@@ -177,7 +176,10 @@ export function grabSection(zone, e) {
 }
 export function dragSection(e) {
   // The bar may have gone while the track was held.
-  if (shown()) setSection(sectionAt(state.view.section, model.bricks, alongTrack(sectionLayout(hud).track, e.clientX)));
+  if (shown())
+    setSection(
+      sectionAt(state.view.section, model.bricks, alongTrack(sectionLayout(hud).track, e.clientX), world.pose),
+    );
 }
 
 // --- The exploded view ---
@@ -190,8 +192,8 @@ export function inSight() {
 // The box round pieces as they are drawn.
 export const shownBox = (list) =>
   state.view.explode
-    ? explodedBox(list, state.view.explode.spread)
-    : boxOf(list.map((b) => ({ ...b, ...world.lowered.get(b.id) })));
+    ? explodedBox(list, state.view.explode.spread, world.pose)
+    : world.round(list.map((b) => ({ ...b, ...world.lowered.get(b.id) })));
 // What the camera looked at before, how far away it was, and where in x and z it was turned to in here.
 let before = null;
 function explode() {

@@ -6,6 +6,7 @@ import { bookletHtml, bookletPages, pageViews } from '../booklet.js';
 import { askFields, askProgress } from '../commands.js';
 import { lowered, shownAt } from '../step-plan.js';
 import { frames } from '../view.js';
+import { poseOf } from '../turned.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
 import { FRAME } from './selection.js';
@@ -73,7 +74,7 @@ async function draw(mine, list) {
     // The side the builder looks from when no step says otherwise.
     from = state.steps?.free ?? world.view(),
     sheet = document.createElement('canvas');
-  const { cover, steps } = pageViews(list, bricks, from);
+  const { cover, steps } = pageViews(list, bricks, from, poseOf(model));
   Object.assign(mine, { view: cover, views: steps });
   // Draws one, and says whether to go on.
   const take = async (page, words) => {
@@ -94,7 +95,10 @@ async function draw(mine, list) {
           view: mine.views[i],
           hidden: new Set(bricks.filter((b) => !shown.has(b.id)).map((b) => b.id)),
           lowered: lowered(list, i, bricks),
-          frames: frames(list, i, bricks).map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })),
+          frames: frames(list, i, bricks, { pose: poseOf(model) }).map(({ kind, boxes }) => ({
+            boxes,
+            color: FRAME[kind],
+          })),
           at: note ? at : null,
         };
       mine.done = i + 1;

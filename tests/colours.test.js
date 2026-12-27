@@ -84,7 +84,7 @@ test('a link carries them, and a studio that does not know version 8 would call 
     back = await decodeShare(await encodeShare(doc));
   assert.deepEqual(back, doc);
   assert.equal(isNewer(back), false);
-  assert.equal(isNewer({ ...back, version: 9 }), true);
+  assert.equal(isNewer({ ...back, version: 10 }), true);
 });
 
 test('LDraw gets a code for each later colour, the first twelve keep theirs, and all of them read back', () => {

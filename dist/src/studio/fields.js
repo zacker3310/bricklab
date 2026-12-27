@@ -9,7 +9,8 @@ import { focusOn } from './keyboard.js';
 const zoneOf = (id) => hud.zones.findLast((zone) => zone.id === id);
 // The values that Tab goes round, by the id of one of them. A parameter may stand on another page.
 function round(id) {
-  if (id.startsWith('field:')) return ['x', 'y', 'z'].map((axis) => `field:${axis}`);
+  if (id.startsWith('field:'))
+    return ['x', 'y', 'z', 'hinge'].map((name) => `field:${name}`).filter((field) => zoneOf(field) || field === id);
   if (id.startsWith('param:edit:')) return state.model.parameters.map((_, i) => `param:edit:${i}`);
   return [id];
 }

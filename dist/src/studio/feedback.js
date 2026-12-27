@@ -1,4 +1,5 @@
 // What the studio says back: the toast at the bottom of the screen, and the click a placed brick makes.
+import { HINGE } from '../hinge.js';
 import { model, state, hud } from './stage.js';
 
 let audioContext;
@@ -27,6 +28,9 @@ export function toast(message, actionId = null, time = 3400) {
   unseen = time;
   hud.dirty = true;
 }
+// Says that a build has come on the plate, and whether its hinge had to be closed for that.
+export const toastOpened = (message, actionId) =>
+  toast(model.closed ? `${message.replace(/\.?$/, '.')} ${HINGE.closed}` : message, actionId);
 // The frame that has just been drawn had the message in it.
 export function toastSeen() {
   if (!unseen) return;

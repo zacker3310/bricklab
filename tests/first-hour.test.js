@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
 import { faults } from './support/titles.js';
 import { readFileSync } from 'node:fs';
-import { Model, PARTS, STUD_CLASH, fullName } from '../dist/src/model.js';
+import { Model, PARTS, STUD_CLASH, fullName, validateProject } from '../dist/src/model.js';
 import { landing } from '../dist/src/symmetry.js';
 import { rotated } from '../dist/src/cad.js';
 import { blockedSlots } from '../dist/src/wheel.js';
@@ -13,6 +13,7 @@ import { onBar } from '../dist/src/hud/primitives.js';
 import { helpLayout } from '../dist/src/hud/help.js';
 import { fileRefusal, moving, plainly, reasonOf, refused, slotWhy } from '../dist/src/refusals.js';
 import { chooses } from '../dist/src/wheel.js';
+import { HINGE } from '../dist/src/hinge.js';
 
 const YELLOW = '#f4c747';
 const at = (part, x, y, z, more = {}) => ({ part, x, y, z, r: 0, color: YELLOW, ...more });
@@ -204,6 +205,20 @@ test('7. why a file was not opened, whatever is in it', () => {
   assert.match(fileRefusal(Error('x'), { ...doc, version: 99 }), /newer version/);
   assert.match(fileRefusal(Error('x'), { ...doc, bricks: Array(4001).fill({}) }), /more than the 4,000 pieces/);
   assert.match(fileRefusal(Error('Space is occupied'), doc), /^Two pieces of this file/);
+  const hinged = (joints) => ({ ...doc, version: 9, joints });
+  for (const joints of [7, [null], [{ a: 'a', b: 'none', angle: 300 }], [{}, {}]]) {
+    let err = null;
+    try {
+      validateProject(hinged(joints));
+    } catch (e) {
+      err = e;
+    }
+    assert.equal(
+      fileRefusal(err, hinged(joints)),
+      'What this file says of a turned hinge cannot be, so it was not opened.',
+      JSON.stringify(joints),
+    );
+  }
   assert.equal(fileRefusal(Error('Invalid pattern'), doc), 'Could not open this file: Invalid pattern.');
   assert.doesNotMatch(fileRefusal(raw, doc), /null|properties/);
   // A build of the library wraps the first error.
@@ -254,19 +269,23 @@ test('7. only a pane, a door leaf and a hanging bracket are told where they go, 
 });
 
 test('7. every reason the model has reaches a person as a sentence, and none is taken for another', () => {
-  const source = readFileSync(new URL('../dist/src/model.js', import.meta.url), 'utf8'),
+  const source = ['model', 'hinge']
+      .map((name) => readFileSync(new URL(`../dist/src/${name}.js`, import.meta.url), 'utf8'))
+      .join('\n'),
     found = [...source.matchAll(/(?:return|Error\(|error:|\? |: |= )\s*(['"])([A-Z][^'"\n]* [^'"\n]*)\1/g)].map(
       (m) => m[2],
     ),
-    reasons = [...new Set([...found, 'Outside the build plate', 'Outside the build space'])],
+    // And all that is said of a hinge.
+    reasons = [...new Set([...found, 'Outside the build plate', 'Outside the build space', ...Object.values(HINGE)])],
     doc = { format: 'bricklab', version: 1, name: 'x', bricks: [{ id: 'a', ...at('b24', 0, 0, 0) }] },
     b = at('b24', 0, 0, 0);
-  assert.ok(reasons.length > 30, `${reasons.length}`);
+  assert.ok(reasons.length > 50, `${reasons.length}`);
   const OWN = {
     'Invalid brick': 'This file has a piece that cannot be read, so it was not opened.',
     'Invalid or duplicate brick ID': 'This file has a piece that cannot be read, so it was not opened.',
     'Space is occupied': 'Two pieces of this file are in the same space, so it was not opened.',
     'Outside the build plate': 'This file has a piece off the build plate, so it was not opened.',
+    'Invalid joint': 'What this file says of a turned hinge cannot be, so it was not opened.',
     'Outside the build space': 'This file has a piece outside the build space, so it was not opened.',
   };
   for (const why of reasons) {
@@ -319,6 +338,45 @@ test('7. what is named as in the way is a piece that stays where it is', () => {
   const mine = row.bricks.at(-1),
     into = { update: [{ id: mine.id, patch: { x: 4 } }] };
   assert.equal(refused(row.check(into), row, into), 'Space is occupied by a brick 2 × 2');
+});
+
+test('7. beside a turned hinge only a piece that is where it is seen is named as in the way', () => {
+  // The arm lies along x from the post when it is closed, and is turned away from there.
+  const m = new Model(),
+    brick = (id, part, x, y, z) => ({ id, ...at(part, x, y, z) });
+  m.replace({
+    format: 'bricklab',
+    version: 9,
+    name: 'Gate',
+    bricks: [
+      brick('base', 'b11', 0, 0, 0),
+      brick('post', 'hp11', 0, 3, 0),
+      brick('arm', 'ha14', 1, 3, 0),
+      brick('stop', 'p11', 5, 3, 0),
+      brick('stand', 'b11', 5, 0, 0),
+      brick('loose', 'b11', 5, 0, 8),
+    ],
+    joints: [{ a: 'post', b: 'arm', angle: 900 }],
+  });
+  assert.deepEqual([...m.turned], ['arm']);
+  const closed = at('b11', 3, 3, 0),
+    both = at('b14', 3, 3, 0, { r: 1 }),
+    say = (b) => plainly(m.valid(b), m.bricks, [b], [], m.turned);
+  assert.equal(say(closed), HINGE.closes);
+  // This one meets the closed place of the arm, which comes first in the list, and the plate beyond it.
+  const long = [both, at('b14', 3, 3, 0)].find((b) => m.valid(b) === 'Space is occupied');
+  assert.ok(long);
+  assert.equal(say(long), 'Space is occupied by a plate 1 × 1');
+  assert.equal(refused(m.check({ add: [long] }), m, { add: [long] }), 'Space is occupied by a plate 1 × 1');
+  // Moved there instead of placed.
+  const ops = { update: [{ id: 'loose', patch: { part: long.part, x: long.x, y: 3, z: 0, r: long.r } }] };
+  assert.equal(refused(m.check(ops), m, ops), 'Space is occupied by a plate 1 × 1');
+  // The turned piece is named to one that turns with it, and what stands is named to the turned piece.
+  assert.equal(m.valid({ ...m.piece('arm'), x: 2 }, 'arm'), 'Space is occupied');
+  const pushed = { update: [{ id: 'arm', patch: { x: 2 } }] };
+  assert.equal(refused(m.check(pushed), m, pushed), 'Space is occupied by a plate 1 × 1');
+  // What stops a turn is said as the hinge says it.
+  assert.equal(refused(m.setJoint({ a: 'post', b: 'arm', angle: 455.5 }), m, {}), HINGE.angle);
 });
 
 test('8. each tool says what it wants on a touch screen, big enough to read and off every control', () => {

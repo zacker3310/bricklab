@@ -1,7 +1,7 @@
 // Which groups the copies of some pieces are in, with no renderer in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Model } from '../dist/src/model.js';
+import { HINGE_VERSION, Model } from '../dist/src/model.js';
 import { arrayed } from '../dist/src/cad.js';
 import { bothSides, leading } from '../dist/src/symmetry.js';
 import { copyGroups, copyInto, nextName, wholeGroups } from '../dist/src/copies.js';
@@ -52,6 +52,48 @@ test('the copy of a group has the groups in it, with names of their own and what
   assert.equal(place.has('loose/0'), false);
   assert.equal(assemblies.find((g) => g.name === 'Wing 2').mark, 'kept');
   assert.equal(new Set([...d.assemblies, ...assemblies].map((g) => g.id)).size, 6);
+});
+
+test('a group that is copied while a hinge is open is a group again, and one that cannot be is refused in words', () => {
+  const color = '#ef6454',
+    piece = (id, part, x, y, z, assembly) => ({ id, part, x, y, z, r: 0, color, ...(assembly && { assembly }) }),
+    model = new Model({ gravity: true });
+  model.replace({
+    format: 'bricklab',
+    version: HINGE_VERSION,
+    name: 'Gate',
+    bricks: [
+      piece('base', 'b11', 0, 0, 0),
+      piece('post', 'hp11', 0, 3, 0),
+      piece('arm', 'ha14', 1, 3, 0, 'leaf'),
+      piece('top', 'b11', 3, 6, 0, 'leaf'),
+      piece('low', 'b11', 9, 0, 9, 'hut'),
+      piece('roof', 'b11', 9, 3, 9, 'hut'),
+    ],
+    assemblies: [
+      { id: 'leaf', name: 'Leaf' },
+      { id: 'hut', name: 'Hut' },
+    ],
+    joints: [{ a: 'post', b: 'arm', angle: 900 }],
+  });
+  const copy = (ids, step) => {
+    const list = ids.map((id) => model.piece(id)),
+      add = arrayed(list, 2, step);
+    return copyInto(model, { add }, 'Copy', { list, asked: add.length });
+  };
+  assert.equal(copy(['low', 'roof'], { x: 2 }), null);
+  const [low, roof] = model.lastAdded.map((id) => model.piece(id));
+  assert.equal(model.assemblies.find((a) => a.id === low.assembly)?.name, 'Hut 2');
+  assert.equal(roof.assembly, low.assembly);
+  assert.equal(model.joints[0].angle, 900);
+  // The turned side with its post and base: the copy is a closed hinge.
+  assert.equal(copy(['base', 'post', 'arm', 'top'], { z: 5 }), null);
+  assert.equal(model.joints.length, 1);
+  const arm = model.piece(model.lastAdded[2]);
+  assert.equal(model.assemblies.find((a) => a.id === arm.assembly)?.name, 'Leaf 2');
+  const before = [JSON.stringify(model.serialize()), model.past.length];
+  assert.equal(copy(['low', 'roof'], { x: -8, z: -11 }), 'A turned hinge is in the way.');
+  assert.deepEqual([JSON.stringify(model.serialize()), model.past.length], before);
 });
 
 test('a part of a group is copied loose, but for the whole groups in it', () => {

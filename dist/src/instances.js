@@ -10,7 +10,8 @@
 // call for each run.
 const RUNS = 8;
 
-const same = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && a.color === b.color;
+const same = (a, b) =>
+  a.x === b.x && a.y === b.y && a.z === b.z && a.r === b.r && a.color === b.color && a.pose?.key === b.pose?.key;
 
 // The runs of consecutive slots in a sorted list, as { start, count }.
 function ranges(slots) {
@@ -34,9 +35,10 @@ export class InstanceTable {
     this.batches = new Map();
     // Piece id to what was last written for it: { id, batch, slot, x, y, z, r, color }. These are the table's own
     // copies: a caller may go on writing to a piece it handed over, and a kept reference would always look unchanged.
+    // One that turns with an open hinge has its `pose` as well, which nobody writes to: see poseOf() in turned.js.
     this.pieces = new Map();
   }
-  // `wanted` is every piece that should be drawn now: { id, batch, x, y, z, r, color }. Hidden pieces, a piece being
+  // `wanted` is every piece that should be drawn now: { id, batch, x, y, z, r, color, pose? }. Hidden pieces, a piece being
   // carried and pieces that were deleted are simply not in it.
   //
   // A caller that knows what is different from last time can say just that and pay for just that. `gone` is then the ids
@@ -92,6 +94,8 @@ export class InstanceTable {
         if (same(known, piece)) continue;
         mark(known.batch, known.slot);
         Object.assign(known, { x: piece.x, y: piece.y, z: piece.z, r: piece.r, color: piece.color });
+        if (piece.pose) known.pose = piece.pose;
+        else delete known.pose;
         continue;
       }
       let batch = this.batches.get(piece.batch);
@@ -110,6 +114,7 @@ export class InstanceTable {
         z: piece.z,
         r: piece.r,
         color: piece.color,
+        ...(piece.pose && { pose: piece.pose }),
       });
       batch.ids.push(piece.id);
     }

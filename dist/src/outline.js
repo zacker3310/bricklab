@@ -92,6 +92,12 @@ export function unitsOf({ bricks, assemblies }, { sel, exact = false, picked = [
     copies: alone.filter((b) => b.feature !== undefined).map((b) => b.id),
   };
 }
+// The pieces out of sight that belong to a selection of pieces in sight: those of the groups that are selected whole.
+export function unseenOf(doc, about) {
+  if (!about.sel.length || !about.hidden.size || !doc.assemblies.length) return [];
+  const on = new Set(about.sel);
+  return piecesIn(doc, unitsOf(doc, about).groups).filter((id) => about.hidden.has(id) && !on.has(id));
+}
 // The group that Ungroup dissolves, or null. On the build that is the topmost one, when it holds the whole selection. In
 // the panel it is the one group picked, or else the nearest one round every piece picked.
 export function sharedGroup(doc, about) {
@@ -155,8 +161,8 @@ export function arranged({ bricks, assemblies, features = [] }, { rename = [], r
   }
   return { assemblies: [...groups.values()], features: [...patterns.values()], place };
 }
-// Does it as one step of undo, or changes nothing and says why not.
-export function arrange(model, asked, label) {
+// Does it as one step of undo, or changes nothing and says why not. With `dry` it only says so.
+export function arrange(model, asked, label, dry = false) {
   const { error, assemblies, features, place } = arranged(model, asked);
   if (error) return error;
   // What reads as it did stays the object it was, and the rest is the document's from here on.
@@ -167,7 +173,7 @@ export function arrange(model, asked, label) {
       return was.name === o.name && was.parent === o.parent ? was : Object.freeze(o);
     });
   };
-  model.transaction(() => {
+  const edit = () => {
     model.assemblies = kept(assemblies, model.assemblies);
     model.features = kept(features, model.features);
     model.bricks = model.bricks.map((b) => {
@@ -176,8 +182,8 @@ export function arrange(model, asked, label) {
       const { assembly, ...rest } = b;
       return Object.freeze(to === null ? rest : { ...b, assembly: to });
     });
-  }, label);
-  return null;
+  };
+  return dry ? model.refusal(edit) : model.guarded(edit, label);
 }
 
 // Which rows of a list are in sight: from `first` up to `last`, with the list scrolled `at` rows down, at most `most`.

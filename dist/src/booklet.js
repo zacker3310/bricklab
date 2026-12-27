@@ -2,7 +2,7 @@
 // page, so it runs in Node. The pictures come from studio/print.js.
 import { part, partTitle, titled } from './model.js';
 import { colourName, partsList } from './bom.js';
-import { exactBox } from './cad.js';
+import { shownBox } from './turned.js';
 import { PICTURE_SHAPE, closeDistances, closeView } from './space.js';
 import { lowered } from './step-plan.js';
 
@@ -39,8 +39,8 @@ const FURTHER = 1.4;
 // cover has the whole build in it. A step has what is built by then, and is seen from where the one before was for as long
 // as that will do, so that a reader finds the build where it was. A step may have a view of its own, and a sub-build is built
 // aside and has its pictures to itself.
-export function pageViews(list, bricks, from) {
-  const boxes = new Map(bricks.map((b) => [b.id, exactBox([b])])),
+export function pageViews(list, bricks, from, pose = null) {
+  const boxes = new Map(bricks.map((b) => [b.id, shownBox(b, pose)])),
     fit = { shape: PICTURE_SHAPE, least: NEAREST },
     around = (all) => ({ ...closeView(from, all, fit), projection: 'perspective' }),
     // What each step adds to the build.
@@ -60,7 +60,7 @@ export function pageViews(list, bricks, from) {
     }
     if (sub && !subs.has(sub)) {
       const low = lowered(list, i, bricks);
-      subs.set(sub, around(bricks.filter((b) => low.has(b.id)).map((b) => exactBox([{ ...b, ...low.get(b.id) }]))));
+      subs.set(sub, around(bricks.filter((b) => low.has(b.id)).map((b) => shownBox({ ...b, ...low.get(b.id) }, pose))));
     }
     steps[i] = camera ? keptAs(camera) : sub ? subs.get(sub) : view;
   }

@@ -2,6 +2,7 @@
 // variables that more than one module writes, and the three things on the page (the interface's canvas, the interface
 // and the 3D world).
 import { Model, COLORS, DEFAULT_GRAVITY } from '../model.js';
+import { HINGE } from '../hinge.js';
 import { Workshop } from '../scene.js';
 import { HUD } from '../hud.js';
 import { restored } from './persist.js';
@@ -39,7 +40,10 @@ export const session = {
 export let state, canvas, hud, world;
 const greeting = () =>
   restored
-    ? { saved: 'Restored on this device', toast: 'Welcome back. Your build is right here.' }
+    ? {
+        saved: 'Restored on this device',
+        toast: model.closed ? HINGE.closed : 'Welcome back. Your build is right here.',
+      }
     : { saved: 'Autosave on this device', toast: 'Make yourself at home. Add your first brick.' };
 // The build of the last visit came from the library, after the state had been made.
 export function welcome() {

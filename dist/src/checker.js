@@ -47,10 +47,17 @@ export function createChecker({ spawn, check, deliver, gaveUp = () => {} }) {
 
   // The message is put together from the build as it is now, which is at least as new as the request.
   function post() {
-    const { bricks, parameters, features, plate } = wanted.doc;
+    const { bricks, parameters, features, plate, joints, assemblies } = wanted.doc;
     busy = wanted.job;
     try {
-      worker.postMessage({ job: busy, bricks, parameters, features, plate });
+      worker.postMessage({
+        job: busy,
+        bricks,
+        parameters,
+        features,
+        plate,
+        ...(joints?.length && { joints, assemblies }),
+      });
     } catch (err) {
       giveUp(err);
     }

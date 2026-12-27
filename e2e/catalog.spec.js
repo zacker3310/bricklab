@@ -121,7 +121,7 @@ test.describe('search', () => {
     await studio.press('/');
     await expect(box(page)).toBeFocused();
     await expect(box(page), 'the key itself is not typed').toHaveValue('');
-    await expect(commands(page), 'every piece is there to begin with').toHaveCount(83);
+    await expect(commands(page), 'every piece is there to begin with').toHaveCount(85);
     await page.keyboard.type('4x2 roof');
     await expect(commands(page)).toHaveText(['Slope 2 × 4']);
     await page.keyboard.press('Enter');

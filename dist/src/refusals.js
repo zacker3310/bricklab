@@ -2,6 +2,7 @@
 // assistants, files and tests go by as well, so those stay as they are, and what a person reads is made of them here. No
 // words of the browser's own, such as a JSON parser's, get past this module.
 import { LIMIT, STUD_CLASH, bounds, fullName, overlap, part } from './model.js';
+import { HINGE } from './hinge.js';
 import { isNewer } from './shelf.js';
 import { bothSides, sourcesOf } from './symmetry.js';
 import { tweak } from './wheel.js';
@@ -25,6 +26,7 @@ export function fileRefusal(err, doc) {
     return 'This file has a piece off the build plate, so it was not opened.';
   if (err?.message === 'Outside the build space')
     return 'This file has a piece outside the build space, so it was not opened.';
+  if (err?.message === HINGE.bad) return 'What this file says of a turned hinge cannot be, so it was not opened.';
   // The rules throw plain errors. Any other kind is the browser's.
   return err?.constructor === Error
     ? `Could not open this file: ${err.message.replace(/\.$/, '')}.`
@@ -66,16 +68,18 @@ export function moving({ bricks, features }, ids) {
 }
 // What a person is told of `why`, an answer of the model about `pieces` as they would be. `gone` are the ids of the pieces
 // that would no longer be where they are, and none of those is named. What is named stays and is in the way of one of
-// `pieces`. Where nothing is, as when a copy of a pattern is what has no room, nothing is named.
-export function plainly(why, bricks, pieces, gone = []) {
+// `pieces`. Where nothing is, as when a copy of a pattern is what has no room, nothing is named. `turned` are the ids of what
+// an open hinge has turned away, as Model.turned gives them: to a piece that stands, none of those is in the way where it
+// would be with the hinge closed.
+export function plainly(why, bricks, pieces, gone = [], turned = null) {
   if (why !== OCCUPIED && why !== STUD_CLASH) return why;
   const left = new Set(gone),
     others = bricks.filter((o) => !left.has(o.id));
   if (why === STUD_CLASH) return (pieces.length === 1 && belongs(pieces[0], others)) || why;
-  const placed = pieces.map((b) => bounds(b)),
+  const placed = pieces.map((b) => ({ box: bounds(b), turns: !!turned?.has(b.id) })),
     inWay = others.find((o) => {
       const box = bounds(o);
-      return placed.some((a) => overlap(a, box));
+      return placed.some((a) => (a.turns || !turned?.has(o.id)) && overlap(a.box, box));
     });
   return inWay ? `${OCCUPIED} by ${named(inWay)}` : why;
 }
@@ -89,7 +93,7 @@ export function refused(why, model, { add = [], update = [], remove = [] }) {
       ...add,
       ...update.map(({ id, patch }) => ({ ...model.piece(id), ...patch })).filter((b) => !led.has(b.feature)),
     ];
-  return plainly(why, model.bricks, pieces, moving(model, going));
+  return plainly(why, model.bricks, pieces, moving(model, going), model.turned);
 }
 // The same of a slot of the piece wheel that is dimmed for `b`. `sym` and `held` are those that blockedSlots() was asked with.
 export function slotWhy(model, b, slot, why, sym = null, held = null) {

@@ -15,7 +15,7 @@ import { fixReport } from './fixes.js';
 import { picturesReport } from './pictures.js';
 
 // The studio's version. It follows package.json, as the one in sw.js does.
-const VERSION = '0.12.54';
+const VERSION = '0.12.55';
 
 // What the last drawn frame took. The renderer starts counting again in every animation frame, also in the ones that draw
 // nothing, so each frame's counts are taken down as soon as it is drawn.
@@ -85,6 +85,9 @@ export function exposeDiagnostics() {
     redoLabel: model.redoLabel,
     backend: world.backend,
     pieces: model.bricks.length,
+    // How many hinges are open, and where the pieces they turn are drawn.
+    joints: model.joints.length,
+    posed: world.posed(),
     revision: model.revision,
     ...drawn,
     frames: world.frames,

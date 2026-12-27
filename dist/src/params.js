@@ -1,5 +1,6 @@
 import { LIMIT, LIMIT_REACHED, bounds, finishOf, isHalf, offsetsOf } from './model.js';
 import { circled, mirrored, standing } from './cad.js';
+import { partsHinge } from './hinge.js';
 // Named numbers and patterns built from them. Expressions go through this small parser, never eval, so a project file can only
 // do arithmetic. Parameters carry an optional unit as a label; there is no unit arithmetic.
 const FUNCTIONS = { min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
@@ -215,7 +216,10 @@ const KINDS = {
     rounds(f, sources, values, errors) {
       if (f.axis !== 'x' && f.axis !== 'z') throw Error('A mirror goes across X or Z');
       const plane = halves('Plane', f.at, values, errors);
-      return [mirrored(sources, f.axis, { plane }).map(({ patch }, k) => ({ ...sources[k], ...patch }))];
+      const images = mirrored(sources, f.axis, { plane }).map(({ patch }, k) => ({ ...sources[k], ...patch })),
+        parted = partsHinge(sources, images);
+      if (parted) throw Error(parted);
+      return [images];
     },
   },
 };

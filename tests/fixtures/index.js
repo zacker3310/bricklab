@@ -87,6 +87,9 @@ export const LINKED = [
 // A file with every colour that came with version 8, beside some of the first twelve and with parts of every version.
 export const COLOURED = [{ file: 'colours-v8.bricklab', version: 8, name: 'Autumn market', pieces: 15 }];
 
+// A file with an open hinge and a closed one, which came with version 9. The open one turns a group.
+export const HINGED = [{ file: 'hinge-v9.bricklab', version: 9, name: 'Garden gate', pieces: 9 }];
+
 // The pieces of floating-v1 that hang in mid-air, and the height in plates each one lands at when gravity is on.
 export const LANDS_AT = { 'air-01': 3, 'air-02': 0 };
 

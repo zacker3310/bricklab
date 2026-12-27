@@ -466,6 +466,41 @@ export function familyBody(T, p) {
   return prism(T, p, along, joined(flat), list[0][c], list[0][c + 3]);
 }
 
+// A part of a hinge: a brick whose edge on the line is cut into three knuckles, of a plate each. The post has the lower and
+// the upper one and the arm has the one between, and where a knuckle is left out the pin shows. The line is a corner of the
+// part, so nothing goes round it but what is on its own side, and the drawing keeps to the part's box however far it turns.
+const NOTCH = 6,
+  PIN = 3,
+  PIN_IN = 8;
+function hinge(T, p) {
+  const [w, d] = [STUD * p.w, STUD * p.d],
+    [{ gender, at }] = p.joints,
+    right = at[0] > 0,
+    whole = [
+      [0, 0],
+      [w, 0],
+      [w, d],
+      [0, d],
+    ],
+    cut = right
+      ? [[0, 0], [w - NOTCH, 0], [w - NOTCH, NOTCH], [w, NOTCH], ...whole.slice(2)]
+      : [[NOTCH, 0], ...whole.slice(1), [0, NOTCH], [NOTCH, NOTCH]],
+    // A quarter of a round pin, which is what lies on this side of the line, as far inside its place as the faces are.
+    [px, pz] = [at[0] + (right ? -GAP[0] : GAP[0]), at[2] + GAP[2]],
+    round = Array.from({ length: PIN_IN + 1 }, (_, i) => {
+      const t = (Math.PI / 2) * (i / PIN_IN) + (right ? Math.PI / 2 : 0);
+      return [px + PIN * Math.cos(t), pz + PIN * Math.sin(t)];
+    }),
+    pin = new T.Shape([[px, pz], ...round].map(([x, z]) => new T.Vector2(x / STUD - p.w / 2, p.d / 2 - z / STUD))),
+    high = p.h * UNIT - 0.1;
+  return {
+    body: Array.from({ length: p.h }, (_, i) =>
+      prism(T, p, 'y', [(i % 2 === 1) === (gender === 'm') ? whole : cut], PLATE * i, PLATE * (i + 1)),
+    ),
+    pin: new T.ExtrudeGeometry(pin, { depth: high, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.05, 0),
+  };
+}
+
 // The plates that hold plastic somewhere in a cell, as bits. A row says it by the cell, or by the half cell in a list
 // four times as long.
 function plates(p, i, j) {
@@ -490,7 +525,8 @@ export function studs(p) {
 
 // Any part there is: from its own mould if it has one, and as geometry() draws it if not.
 export function mould(T, p) {
-  const body = familyBody(T, p);
+  const turns = p.joints && hinge(T, p),
+    body = turns ? T.mergeGeometries(turns.body) : familyBody(T, p);
   if (!body) return geometry(T, p);
   const parts = [];
   const add = (g, shade = 1) => {
@@ -499,6 +535,7 @@ export function mould(T, p) {
     parts.push(g.setAttribute('color', new T.Float32BufferAttribute(color, 3)));
   };
   add(body);
+  if (turns) add(turns.pin, 0.4);
   for (const [X, Z, level] of studs(p)) {
     const stand = (g, up) => g.translate((X - p.w) / 2, level * UNIT + up, (Z - p.d) / 2);
     if (X % 2 && Z % 2) add(stand(new T.CylinderGeometry(0.285, 0.295, 0.15, 12), 0.055));

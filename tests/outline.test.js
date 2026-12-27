@@ -3,7 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Model, COLORS, COPY_LOCKED, validateProject } from '../dist/src/model.js';
-import { withGroups, joinedTo, unitsOf, sharedGroup, arranged, arrange, listWindow } from '../dist/src/outline.js';
+import {
+  withGroups,
+  joinedTo,
+  unitsOf,
+  sharedGroup,
+  arranged,
+  arrange,
+  listWindow,
+  unseenOf,
+} from '../dist/src/outline.js';
 import { connectedTo } from '../dist/src/connect.js';
 const c = COLORS[0][1];
 
@@ -331,4 +340,12 @@ test('a pattern with the id of a group stays a pattern, and the group a group, w
   assert.equal(arrange(m, { regroup: [{ pieces: ['post'], to: null }] }, 'Out'), null);
   assert.equal(m.assemblies[0], group);
   assert.equal(m.features[0], pattern);
+});
+
+test('only pieces out of sight go along with a selected group, and not those that are merely not selected', () => {
+  const { m, id } = town(),
+    ask = (sel, hidden) => unseenOf(m, { sel, hidden: new Set(hidden) });
+  assert.deepEqual(ask([id.door], [id.knob]), [id.knob]);
+  assert.deepEqual(ask([id.door, id.knob, id.wall, id.roof], [id.loose]), []);
+  assert.deepEqual(ask([], [id.knob]), []);
 });
