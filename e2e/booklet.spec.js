@@ -1,12 +1,14 @@
 // Making the booklet: that the studio goes on under it and is as it was afterwards, however it ends, that the screen shows
 // none of its pictures, and that it goes to print on a press of its own. What the pages say is held to in
 // tests/booklet.test.js.
-import { expect } from './support/studio.js';
+import { COLOR, expect } from './support/studio.js';
 import { clickPiece } from './support/wheel.js';
 import { test, onPaper, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
+import { bookletHtml, bookletPages } from '../dist/src/booklet.js';
+import { PARTS } from '../dist/src/model.js';
+import { resolveSteps } from '../dist/src/step-plan.js';
 import { ON, run, stair } from './support/steps.js';
 import { call, listenForTools } from './support/tools.js';
-import { COLOR } from './support/studio.js';
 import { build, piece } from './support/phone.js';
 
 const BOTH = ['webgl', 'webgpu'];
@@ -261,6 +263,35 @@ for (const renderer of BOTH)
     expect(amber[0], 'on the cover').toBeLessThan(amber[1] / 2);
     for (const n of amber.slice(1)) expect(n).toBeGreaterThan(500);
   });
+
+test('no step is taller than a page of A4 or Letter, with everything in it at its longest', async ({ page }) => {
+  const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>')}`,
+    named = [...PARTS].sort((a, b) => b.name.length - a.name.length),
+    wide = 'W'.repeat(60);
+  await page.emulateMedia({ media: 'print' });
+  for (const kinds of [1, 14, 15, 30, 45]) {
+    const bricks = named.slice(0, kinds).map(({ id }, i) => piece(`p${i}`, id, 0, i * 9, 0, COLOR.azure)),
+      steps = [
+        { ids: bricks.map(({ id }) => id), sub: 'a', note: 'W'.repeat(140) },
+        { attach: 'a', name: wide },
+      ],
+      list = resolveSteps(bricks, { steps });
+    await page.setContent(
+      bookletHtml(bookletPages({ name: wide, bricks }, list), { cover: picture, steps: [picture, picture] }),
+    );
+    // What the margins of 12 mm leave, in millimetres.
+    for (const [paper, width, height] of [
+      ['A4', 186, 273],
+      ['Letter', 191.9, 255.4],
+    ]) {
+      await page.setViewportSize({ width: Math.floor((width * 96) / 25.4), height: 900 });
+      for (const what of ['.front', '.sub']) {
+        const box = await page.locator(what).boundingBox();
+        expect((box.height * 25.4) / 96, `${what} with ${kinds} kinds on ${paper}`).toBeLessThan(height);
+      }
+    }
+  }
+});
 
 test('a white piece has a line round it on white paper', async ({ studio, page }) => {
   await counted(page);

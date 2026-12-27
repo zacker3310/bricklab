@@ -64,7 +64,7 @@ export function pageView(list, i, bricks, from, whole = coverView(bricks, from))
 
 const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ESCAPED[c]);
-// As many kinds as fit beside a picture. More stand under it.
+// As many kinds as fit beside a picture. More stand under a smaller one, about 45 of them before a step is a whole page.
 const BESIDE = 14;
 // Everything is ink on white. A browser leaves backgrounds away on paper, so the colours of the parts are drawn, and each
 // is named as well. No size of paper is asked for: the one in the printer is right.
@@ -84,7 +84,7 @@ const STYLE = [
   '.cover ul,.many ul{columns:3;column-gap:6mm}',
   '.step{break-inside:avoid;padding:4mm 0}',
   '.what{display:grid;grid-template-columns:5fr 2fr;gap:6mm;margin-top:2mm}',
-  '.many .what{display:block}.many ul{margin-top:4mm}',
+  '.many .what{display:block}.many figure{width:50%}.many ul{margin-top:4mm;font-size:9pt}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +
     '-webkit-box-decoration-break:clone;box-decoration-break:clone}',
