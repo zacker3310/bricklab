@@ -404,7 +404,7 @@ test.describe('recent and starred', () => {
     await studio.until((d) => partsShown(d).join() === 'b24', 'the starred piece');
     expect(await spoken(page, 'star')).toBe('Unstar Brick 2 × 4. It is starred');
     await pick(studio, 'Round', 'd22');
-    expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 dome');
+    expect(await spoken(page, 'star')).toBe('Star Round 2 × 2 Dome');
     await studio.press('ControlOrMeta+K');
     await page.keyboard.type('star this');
     await expect(commands(page)).toHaveText(['Star This Piece']);

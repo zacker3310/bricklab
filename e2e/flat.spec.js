@@ -61,7 +61,7 @@ test('O, the button and the command change it, the message says to what, and no 
   await studio.open({ project: PAIR });
   await studio.press('o');
   let d = await studio.diag();
-  expect([d.camera.projection, d.toast]).toEqual(['orthographic', 'Orthographic Camera']);
+  expect([d.camera.projection, d.toast]).toEqual(['orthographic', 'Orthographic camera']);
   await studio.click('view');
   expect(await spoken(studio.page, 'ortho')).toBe('Orthographic Camera');
   await studio.click('ortho');

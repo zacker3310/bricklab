@@ -190,7 +190,7 @@ test('2: a link opened at the start of a visit is a build of its own, once, and 
   await visit(studio, await fragment(fort));
   const d = await studio.until((d) => d.project.name === 'Fort', 'Fort to open');
   expect([d.project, d.undoLabel, d.modal]).toEqual([fort, 'Open link', null]);
-  await says(studio, /Opened Fort from a link\. It is in My builds\./);
+  await says(studio, /Opened Fort from a link\. It is in My Builds\./);
   expect(await address(page)).toBe('');
   expect(new URL(page.url()).search).toBe('?renderer=webgl');
   let held = await everything(page);
