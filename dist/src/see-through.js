@@ -12,7 +12,9 @@ const { attribute, pmremTexture, uniform } = T.TSL,
   matrix = new T.Matrix4(),
   color = new T.Color(),
   // The shape that a slot has while no piece is in it. The mesh gives up a slot whose shape is taken out.
-  SPARE = 't11';
+  SPARE = 't11',
+  // The room of the first mesh, in pieces and in corners of shapes.
+  FIRST = [64, 60000];
 
 export class SeeThrough {
   // `shapeOf` gives the shape of a batch's pieces, and `letGo` takes a mesh that is no longer wanted out of the scene.
@@ -149,7 +151,7 @@ export class SeeThrough {
   // corner and the highest.
   put(id, name, at, shade, box) {
     let piece = this.pieces.get(id);
-    if (!this.mesh) this.build(64, 1 << 16);
+    if (!this.mesh) this.build(...FIRST);
     if (!piece && this.slots.length === this.room) this.build(2 * this.room, this.corners);
     // Asked for first: it may take another mesh.
     const shape = this.shapeAt(name);
