@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
-import { Model, PARTS } from '../dist/src/model.js';
+import { Model, PARTS, starter } from '../dist/src/model.js';
 import { C } from '../dist/src/hud/theme.js';
 
 const chosen = () => {
@@ -172,4 +172,50 @@ test('the page of the build on the plate has no yellow line round its picture', 
       .filter((it) => it.kind === 'tile' && it.role === 'card' && it.stroke === C.yellow),
     [],
   );
+});
+
+test('a message covers no title, however low or narrow the screen', () => {
+  const model = new Model();
+  model.addMany(starter('tower').bricks);
+  const view = { png: 1, buffer: [568, 264], light: 'workshop' },
+    library = {
+      view: 'grid',
+      tab: 'builds',
+      builds: [],
+      trash: [],
+      project: 'p',
+      reachable: true,
+      pictures: new Map(),
+    },
+    dialogs = ['help', 'settings', 'parts', 'check', 'export', 'design', 'plate', 'cams'].map((modal) => ({
+      modal,
+      view,
+    }));
+  for (const [w, h] of [
+    [320, 568],
+    [568, 264],
+    [568, 320],
+    [844, 390],
+    [390, 844],
+  ])
+    for (const more of [
+      ...dialogs,
+      ...['builds', 'new', 'trash'].map((tab) => ({ modal: 'projects', library: { ...library, tab } })),
+    ])
+      for (const toast of ['Redone: Place Brick 2 × 4', 'Device storage is full. Export your project to keep it.']) {
+        const hud = drawn(w, h, { coarse: true, model, ...more, toast, toastUntil: Infinity }),
+          at = hud.items.findLastIndex((it) => it.role === 'toast'),
+          front = hud.items.slice(
+            hud.items.findLastIndex((it) => it.kind === 'scrim'),
+            at,
+          );
+        for (const it of front.filter((it) => it.kind === 'text' && it.weight >= 700 && it.size >= 16)) {
+          const wide = hud.textWidth(it.str, it.size, it.weight),
+            box = { x: it.x, y: it.y - it.size / 2, w: wide, h: it.size };
+          assert.ok(
+            !cuts(hud.items[at], box),
+            `${w}x${h} ${more.modal} ${more.library?.tab ?? ''}: “${toast}” on “${it.str}”`,
+          );
+        }
+      }
 });

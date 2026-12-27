@@ -208,7 +208,7 @@ const inFront = ({ zones }) =>
 // The message of the moment and the button it may carry. It stands under the top bar in the middle of the screen, or as
 // near to that as it can without lying over a control, on two or three lines where one would have to move further. It
 // keeps off everything the HUD has drawn while there is room for that. An open dialog can leave none: then it lies on the
-// dialog, off its words, or over them, and takes more lines if it has to. Over an open catalog or menu it may lie on the
+// dialog, off its words, or over them but never over a title, and takes more lines if it has to. Over an open catalog or menu it may lie on the
 // controls behind. A message is always drawn: where no spot is clear of every control, it covers as little of them as it can.
 function message(hud, touch) {
   const s = hud.s,
@@ -216,7 +216,8 @@ function message(hud, touch) {
     frame = room(hud, touch ? 8 : 16),
     limit = frame.w - 36 - (act ? 80 : 0),
     all = controls(hud.zones),
-    places = [solid(hud), [...all, ...words(hud)], all],
+    heads = titles(hud),
+    places = [solid(hud), [...all, ...words(hud)], [...all, ...heads]],
     set = (rows) => {
       const w = Math.max(
           touch ? 0 : 220,
@@ -228,7 +229,8 @@ function message(hud, touch) {
   let best = null;
   for (const [blocks, counts, gap] of [
     ...places.map((blocks) => [blocks, [1, 2, 3]]),
-    [inFront(hud), [1, 2, 3, 4, 5, 6], 0],
+    [[...all, ...heads], [1, 2, 3, 4, 5, 6], 0],
+    [[...inFront(hud), ...heads], [1, 2, 3, 4, 5, 6], 0],
   ]) {
     for (const n of counts) {
       const box = set(evenLines(hud, s.toast, n, 14, 500, limit)),
@@ -240,7 +242,7 @@ function message(hud, touch) {
   }
   if (!best) {
     const box = set(hud.lines(s.toast, limit, 14, 500));
-    best = { ...box, ...leastSpot(box, frame, inFront(hud)) };
+    best = { ...box, ...leastSpot(box, frame, [...inFront(hud), ...heads]) };
   }
   const { x, y, w, h, rows } = best,
     bh = touch ? 44 : 30;
@@ -261,9 +263,11 @@ function message(hud, touch) {
   if (act) hud.button(act.id, act.label, x + w - 78, y + (h - bh) / 2, 68, bh, { small: true });
 }
 // The boxes of the words and catalog pieces that are in front: over the last scrim, where there is one.
-function words(hud) {
+const titles = (hud) => words(hud, (it) => it.kind === 'text' && it.weight >= 700 && it.size >= 16);
+function words(hud, which = () => true) {
   const front = hud.items.findLastIndex((it) => it.kind === 'scrim') + 1;
   return hud.items.slice(front).flatMap((it) => {
+    if (!which(it)) return [];
     if (it.kind === 'piece') return [{ x: it.x - 24, y: it.y - 20, w: 48, h: 48 }];
     if (it.kind !== 'text') return [];
     const w = hud.textWidth(it.str, it.size, it.weight),
