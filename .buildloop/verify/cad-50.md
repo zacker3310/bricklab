@@ -1,5 +1,92 @@
 # VERIFY cad-50
 
+One hinge. **Gate 2 stands first**; gate 1, on the domain alone, is below it as it was written then.
+
+## Gate 2, with the hinge drawn (J4) and turned by hand (J6)
+
+On `cad-59-land` at `4a5d1c2` (0.12.52), merged into the branch. Other lanes ran browsers and tests all the while, and the load average
+was 9 to 23 for most of it. Nobody but the author has read this.
+
+### Evidence
+
+**G1.** `tests/oracle-2/` is cut again from `4a5d1c2` and pinned. In full, 5 of 5, load 8.6 before and 8.7 after:
+
+| Claim | Steps | Found |
+|---|---|---|
+| I-1 | 26,880 steps, 5,376 rounds of questions, 83 parts, and all of `tests/identical/` | no difference |
+| I-2, I-3, I-4 | 141,417 steps, 59,483 with the hinge open, 8,139 undone or redone | no difference |
+| I-5 | 45,410 openings, 2,872 closed for want of support as designed | same bytes |
+
+The reviewer's lattice sessions, base cut again from `4a5d1c2`, seeds 7000, 57000 and 97000: 82,228 steps, no difference. Their hinge
+sessions, seed 91000: 30,000 steps, no problem. 65 planted mistakes in the domain and 24 in the drawing and the controls: all caught.
+
+**G2.** `npm test`: 2,483 of 2,484. The one that fails is the list of files of the service worker. In a throwaway copy with the six files on
+that list: 2,484 of 2,484, and the seven offline browser tests pass. `npm run check` exits 0. The whole browser suite
+ran here on the last code: 1,992 pass, 1 is skipped, and the five that fail are offline tests, for the same list of files. In a run before that ten
+tests failed that name every command or count every piece. They pass after these changes to old files:
+
+- `e2e/catalog.spec.js`: 83 pieces in the search are 85.
+- `e2e/commands-settings.spec.js`: the three new commands in the list of all, and two searches more.
+- `e2e/support/move.js`: the sizes of the two parts.
+- `tests/limit.test.js`, `tests/support.test.js`, `tests/support/with-rows.js`: file version and parts, since the domain.
+
+**G3.** The fixtures open and save the same bytes (`npm test`, `e2e/files.spec.js`).
+
+**G4.** `e2e/hinge.spec.js` and `e2e/phone-hinge.spec.js`, 14 and 6 tests, real input. 30, 90 and 180 degrees on the desktop, on 390x844 and on 844x390:
+the matrix in the mesh is that of `radians()` and the closed place to 1e-5. A click on the arm where it is drawn picks it. Where it was
+it picks nothing: at 30, 90 and 180 on the desktop, from above; at 90 and 180 on the phones. At 30 from the side the drawn arm really is
+behind the place it had, and is picked. After undo no pixel of the build differs, 0 at each angle on all three. A dragged pair is drawn
+before the release where it is after it.
+
+**G5.** One brick 3 studs out and 2 back, 19 angles, close round 33.7 and 72.4 to a tenth: refused exactly where `meets()` says, document and
+history as before.
+
+**G6.** Every picture baseline for the Mac passes and none was changed. `render-cost.spec.js`, `render-growth.spec.js` and
+`tests/instances.test.js` pass unchanged. No shape or mesh is made for the two parts before one is drawn.
+
+**G7.** In the studio with its scene and controls, one press of the button, until it returns. Median (slowest) of 13, ms, load 10 to 14:
+
+| Pieces | that turn | a turn | paint one, open | paint one, closed |
+|---|---|---|---|---|
+| 1,990 | 996 | 11 (31) | 3 (5) | 1 (26) |
+| 1,990 | 1,792 | 15 (41) | 2 (3) | 1 (27) |
+| 3,990 | 1,996 | 19 (50) | 5 (8) | 1 (44) |
+| 3,990 | 3,871 | 40 (72) | 3 (8) | 1 (60) |
+
+The first edit in a fresh browser takes 160 to 220 ms more to its frame, with a nudge of a closed build as with a turn.
+
+The domain alone, `dense-cpu.mjs`, six dense builds, three runs at a load of 11 to 23: **no run was quiet, so the clock decides
+nothing here.** An edit of one piece had medians up to 95 ms and single ones up to 215; of processor time, the slowest was 103. A turn that goes on
+had a median of at most 24. A fourth run at load 18 to 23 was worse: medians to 254 on the clock, 119 of processor time at the slowest.
+Of the whole build at 4,000, open beside closed added up to 124 ms on the clock and up to 58 of processor time in a median, over the 50 allowed, but
+in the same runs it also took up to 380 less. The counts of looks are what they were in the runs that settled this point (58,454 at most for
+a turn), and those had 26 ms at 2,000 and 47 at 4,000 for the slowest edit of one piece, and 8 ms for the whole build. Since then `hinge.js` has other
+words and no other work. Without a hinge, 3,900 pieces beside main, load 10: open 47.4 for 46.7, paint all 54.9 for 50.1, check 44.9 for 40.8.
+
+**Looked at.** Pictures of the desktop, 390x844, 844x390, 320x568, 568x320 and a tablet of 820x1180, with the form for the angle; a clear arm, X-ray,
+a frame in Steps, a level section, the wheel, the catalog, and WebGPU. The arm, its frame and its shadow agree in all of them. On 320x568
+the strip and More leave little of the build in sight.
+
+**Found by using it and mended.** A build whose hinge had to be closed on opening did not say so, against ruling 5, because the message
+of the opening came after it. It does now, for a file, a build, a version and a link, and at the start of a visit. Deleting the brick under an open hinge said that pieces would fall into it, which was not so. It now says
+"Not all of the turned hinge would be held. Set the hinge to 0 first."
+
+### Verdict
+
+G1 to G6 hold. G7 holds for a turn as a person makes it, 72 ms at the slowest with drawing and controls. For the other
+edits and for the whole build it is **not confirmed on the joined code**: it held when it was settled, the work counted is the same, and the clock could
+not be read today. `dense-cpu.mjs` has to be run once on a quiet Mac.
+
+### Not tested
+
+- A person with a real phone, a screen reader, Safari and Firefox.
+- A printed booklet of a turned build, looked at. Its views are held by a Node test.
+- The Linux pictures. None should change.
+- An upright section through a turned piece is not drawn cut: the piece is whole until the plane has passed it.
+- More than one hinge, and any other kind of joint: ruling 1.
+
+## Gate 1, the domain
+
 One hinge, domain only: J1, J2, J3 and J5 of `.buildloop/design/slice-9.md`, base `22fa74a`. Nothing draws it and no hand can
 turn it yet. All of it ran on one Mac (Apple M4, Node 24.22.3) that other work shared; the load average (1, 5 and 15 minutes)
 stands beside every time.

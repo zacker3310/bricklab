@@ -1,6 +1,6 @@
 # CLAIMS cad-50
 
-One hinge in the document, domain only. Tests are in `tests/joints.test.js` unless another file is named.
+One hinge: in the document, drawn, and turned by hand. Tests are in `tests/joints.test.js` unless another file is named.
 
 - A build without a hinge does what main did: `I-1.` (four tests), `tests/joints-identity.test.js`, against the files that
   `tests/oracle-2.test.js` pins.
@@ -24,7 +24,7 @@ One hinge in the document, domain only. Tests are in `tests/joints.test.js` unle
   turned arm would hinge on as well is refused, however it is put down`, `a post that would fall to where a turned arm hinges on it
   as well is not let fall`.
 - Opening a file never refuses for gravity: `opening never refuses for gravity: a hinge that is not held is closed, the build
-  settles, and it is said`. The model says it in `closed`; no screen shows it yet.
+  settles, and it is said`. The model says it in `closed`, and the studio in a message.
 - Somebody else's `joints` in an older file is kept: `below its version a field called joints is somebody else's: carried, and no
   hinge turns beside it`.
 - The work of a turn does not grow with the height of the turning side, and an edit that moves and joins nothing asks nothing about
@@ -54,5 +54,27 @@ One hinge in the document, domain only. Tests are in `tests/joints.test.js` unle
 - A hinge beside every newer thing writes the hinge's number and opens again: `a hinge with all that came later beside it writes the
   number of the hinge, open and closed, and opens again`.
 - pins, axles, clips and wheels are designed as the same kind of record and are not proven by this prototype.
-- For the integrator: `dist/sw.js` needs `src/hinge.js`, `src/joints.js` and `src/pose.js`. The merge number goes in
-  `HINGE_VERSION`, `dist/src/joints.js`, and in `FILE_VERSIONS`.
+
+Drawn and turned (J4 and J6). Tests are in `e2e/hinge.spec.js` (desktop) unless another file is named.
+
+- A post and an arm are placed from the catalog and turned to 30, 90 and 180 degrees, and the mesh stands where `pose.js` says to
+  1e-5: `a post and an arm are placed from the catalog ...`; under a finger, upright and on its side, `a finger sets 30, 90 and 180
+  degrees, ...`, `e2e/phone-hinge.spec.js`.
+- A click reaches the arm where it is drawn and not where it was, and undo gives every pixel of the build back: `a click reaches the
+  arm where it is drawn ...`; `the arm is picked where it is drawn and not where it was, ...`, `e2e/phone-hinge.spec.js`.
+- A dragged pair is drawn where it will be when it is let go: `while a turned pair is dragged ...`.
+- A brick in the swing refuses the angles at which `meets()` says they meet, and nothing changes: `a brick in the swing refuses ...`.
+- The buttons go by fifteen degrees, a run is one undo step, Close and undo take it back, a reload keeps it: `the buttons go by ...`.
+- The field and the palette's form say what is wrong and stay open: `the field says what is wrong with an angle ...`.
+- The keyboard reaches the row: `Tab reaches the row and Enter works it`.
+- Every control of the touch strip is 44 px or more, on the screen and off every other: `on a touch screen every control ...`,
+  `tests/hinge-panel.test.js`; `the strip is large enough for a finger on every screen`, `e2e/phone-hinge.spec.js`.
+- An assistant turns a hinge, with a dry run that gives the same words: `an assistant turns a hinge, ...`.
+- What is refused is said, and changes nothing: `a group that a turned hinge needs ...`, `gravity that cannot come on ...`, `taking away
+  what holds an open hinge ...`.
+- A 3D model has the hinge as it is drawn, an LDraw file has it closed and says so, a link keeps it, and the booklet looks at it where
+  it is: `tests/hinge-out.test.js`.
+- Sections, frames, boxes and views go by the drawn place: `tests/turned.test.js`.
+
+For the integrator: `dist/sw.js` needs `src/hinge.js`, `src/joints.js`, `src/pose.js`, `src/turned.js`, `src/hud/hinge.js` and
+`src/studio/hinge.js`. The merge number goes in `HINGE_VERSION`, `dist/src/joints.js`, and in `FILE_VERSIONS`.
