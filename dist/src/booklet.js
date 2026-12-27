@@ -75,13 +75,17 @@ const STYLE = [
   'ul{list-style:none}',
   'li{break-inside:avoid;padding:0 0 1.5mm 6mm;text-indent:-6mm}',
   'li svg{width:4mm;height:4mm;margin-right:2mm;vertical-align:-.6mm}',
-  'img{display:block;width:100%;border:.2mm solid #aab4bc;border-radius:2mm}',
-  '.front{break-after:page}.front p{margin:2mm 0 8mm;font-size:13pt}',
+  // As wide as there is room for, and never so high that it goes over the page with a long name or note above it.
+  'img{display:block;max-width:100%;max-height:calc(100vh - 62mm);border:.2mm solid #aab4bc;border-radius:2mm}',
+  '.front{break-after:page}.front img{max-height:calc(100vh - 55mm)}.front p{margin:2mm 0 8mm;font-size:13pt}',
   '.cover{break-after:page}.cover h2{margin-bottom:4mm}',
   '.cover ul,.many ul{columns:3;column-gap:6mm}',
   '.step{break-inside:avoid;padding:4mm 0}',
   '.what{display:grid;grid-template-columns:5fr 2fr;gap:6mm;margin-top:2mm}',
   '.many .what{display:block}.many figure{width:50%}.many ul{margin-top:4mm;font-size:9pt}',
+  // Paper on its side has the room beside the picture and not under it.
+  '@media (orientation:landscape){.many .what{display:grid;grid-template-columns:1fr 2fr}.many figure{width:auto}' +
+    '.many ul{margin:0}.many li{padding-bottom:.8mm}}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +
     '-webkit-box-decoration-break:clone;box-decoration-break:clone}',

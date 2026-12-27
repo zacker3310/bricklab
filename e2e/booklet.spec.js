@@ -269,34 +269,60 @@ for (const renderer of BOTH)
     for (const n of amber.slice(1)) expect(n).toBeGreaterThan(500);
   });
 
-test('no step is taller than a page of A4 or Letter, with everything in it at its longest', async ({ page }) => {
-  const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>')}`,
-    named = [...PARTS].sort((a, b) => b.name.length - a.name.length),
-    wide = 'W'.repeat(60);
-  await page.emulateMedia({ media: 'print' });
-  for (const kinds of [1, 14, 15, 30, 45]) {
-    const bricks = named.slice(0, kinds).map(({ id }, i) => piece(`p${i}`, id, 0, i * 9, 0, COLOR.azure)),
-      steps = [
-        { ids: bricks.map(({ id }) => id), sub: 'a', note: 'W'.repeat(140) },
-        { attach: 'a', name: wide },
-      ],
-      list = resolveSteps(bricks, { steps });
-    await page.setContent(
-      bookletHtml(bookletPages({ name: wide, bricks }, list), { cover: picture, steps: [picture, picture] }),
-    );
-    // What the margins of 12 mm leave, in millimetres.
-    for (const [paper, width, height] of [
-      ['A4', 186, 273],
-      ['Letter', 191.9, 255.4],
-    ]) {
-      await page.setViewportSize({ width: Math.floor((width * 96) / 25.4), height: 900 });
+// What the margins of 12 mm leave of each paper, in millimetres, upright and on its side.
+const PAPERS = [
+  ['A4', 186, 273],
+  ['Letter', 191.9, 255.4],
+].flatMap(([format, width, height]) => [
+  { format, landscape: false, width, height },
+  { format, landscape: true, width: height, height: width },
+]);
+const DRAWN = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>')}`;
+// As many kinds of parts, those with the longest names first.
+const kindsOf = (n) =>
+  [...PARTS]
+    .sort((a, b) => b.name.length - a.name.length)
+    .slice(0, n)
+    .map(({ id }, i) => piece(`p${i}`, id, 0, i * 9, 0, COLOR.azure));
+const laidOut = (name, bricks, steps) => {
+  const list = resolveSteps(bricks, { steps });
+  return bookletHtml(bookletPages({ name, bricks }, list), { cover: DRAWN, steps: list.map(() => DRAWN) });
+};
+
+for (const { format, landscape, width, height } of PAPERS) {
+  const paper = `${format}${landscape ? ' on its side' : ''}`;
+
+  test(`no step and no cover is taller than a page of ${paper}, with everything in it at its longest`, async ({
+    page,
+  }) => {
+    const wide = 'W'.repeat(60),
+      mm = (n) => Math.floor((n * 96) / 25.4);
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: mm(width), height: mm(height) });
+    for (const kinds of [1, 14, 15, 30, 45]) {
+      const bricks = kindsOf(kinds),
+        steps = [
+          { ids: bricks.map(({ id }) => id), sub: 'a', note: 'W'.repeat(140) },
+          { attach: 'a', name: wide },
+        ];
+      await page.setContent(laidOut(wide, bricks, steps));
       for (const what of ['.front', '.sub']) {
         const box = await page.locator(what).boundingBox();
-        expect((box.height * 25.4) / 96, `${what} with ${kinds} kinds on ${paper}`).toBeLessThan(height);
+        expect((box.height * 25.4) / 96, `${what} with ${kinds} kinds`).toBeLessThan(height);
       }
     }
-  }
-});
+  });
+
+  test(`the cover, the parts and a step are a page each on ${paper}`, async ({ page }) => {
+    const name = 'A lighthouse on a rock, with a keeper’s cottage and a boat';
+    for (const kinds of [1, 14, 45]) {
+      const bricks = kindsOf(kinds);
+      await page.setContent(laidOut(name, bricks, [{ ids: bricks.map(({ id }) => id), note: 'Press down firmly' }]));
+      const file = (await page.pdf({ format, landscape })).toString('latin1');
+      expect(file.match(/\/Type \/Page\b/g), `${kinds} kinds`).toHaveLength(3);
+    }
+  });
+}
 
 test('a ring stands on the piece that a note is about, and on no other page', async ({ studio, page }) => {
   await counted(page);
