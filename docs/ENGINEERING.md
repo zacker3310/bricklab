@@ -273,7 +273,7 @@ and 4,000 pieces.
 - The View panel's light is kept on the device under `bricklab.view.v1`. X-ray and the turntable last for the visit, and no
   view option is in the document. Whatever moves the sun calls `recast()`; X-ray and the turntable do not. `lookOnly()` is the
   one question for the modes in which a press does nothing.
-- Two clicks within 400 ms and 6 px place one piece, and off the plate a click places one only within 1.5 studs of the pointer (`studio/build-tool.js`).
+- A second click within 300 ms at the same spot places nothing more, and off the plate a click places one only within 1.5 studs of the pointer (`studio/build-tool.js`).
 - The Undo in a message belongs to the step it was shown for (`studio/feedback.js`) and goes with the next edit, undo or redo.
 - A message's time begins with the frame that first shows it (`toastSeen` in `studio/feedback.js`), so a slow machine does not miss it.
 - The phone's menu has 14 entries and arranges them by their number. Look at every phone size when one is added.

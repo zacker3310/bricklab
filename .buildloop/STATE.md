@@ -64,6 +64,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #55             | `f64d3bd`                               | cad-48: a printed booklet with a cover, a parts list, progress and Cancel                                                                         | 0.12.50 |
 | #56             | `1076689`                               | cad-60: titles in Title Case, whole names under Recent and Starred                                                                                | 0.12.51 |
 | #57             | `8b50c07`                               | cad-59: clear pieces drawn from the furthest to the nearest; the record of speed, 0.12.0 beside 0.12.52                                           | 0.12.52 |
+| #58             | `cfa7812`                               | cad-63: edits do what they say (Undo in a message, typed values, whole groups, the assistant's dry runs)                                          | 0.12.53 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -72,7 +73,7 @@ Slice 0 is done but for one thing: lane B's second half with lane A (tests for b
 `lane-a.js`; after cad-21 to cad-24, which change the same files). The performance record of 0.12.0 is in `docs/perf/`.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (04:33 on 2026-12-27)
+## In flight (08:34 on 2026-12-27)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -81,7 +82,11 @@ git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad 
 
 **Landing, in this order** (each stacked on the one before)
 
-1. **cad-63** (0.12.53), branch `cad-63-land`, PR #58: edits do what they say.
+0.12.53 is live; its full run against production is 52116347746.
+
+1. **cad-62** (0.12.54), branch `cad-62-land`: joined, reviewed (`cad6/review-62/`), its findings mended, the last specs running.
+2. **cad-50**, the hinge, `201ce0a`: gate 2 passed, its findings mended (`cad6/review-50b/`), file version 9. Wants the version, Linux pictures, and one timing with `cad6/lane-50/dense-cpu.mjs` on a quiet Mac.
+3. **cad-64** after them.
 
 To add to `docs/perf/2026-12-27.md` with the next landing: a unit test run of a lane overlapped the first run of 0.12.52 (02:38, 20 s) and short Node tests the second of 0.12.0 (02:41 to 02:43). Run by run the numbers agree but for one (opening 200 pieces on WebGPU, 526 where the others have 443 and 432), and the medians do not move.
 
@@ -90,11 +95,10 @@ A full run against production is on for 0.12.52: nothing lands before it ends. T
 
 **Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
 
-| Worktree                    | Step                                                                                                                                                                | Owns                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `cad-50-hinge-prototype`    | the hinge prototype at `11d5e8f`: J4 and J6 are built, G1 to G6 hold by its author, G7 wants one more run on a quiet Mac. In its second review (`cad6/review-50b/`) | nothing now                         |
-| `cad-62-first-hour`         | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                                                                 | pointer, keyboard, dialogs, layouts |
-| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land`                                                 | commands, boot, messages            |
+| Worktree                    | Step                                                                                                                | Owns                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `cad-62-first-hour`         | what stopped a first-time builder in the first polish pass, `design/cad-62-spec.md`                                 | pointer, keyboard, dialogs, layouts |
+| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land` | commands, boot, messages            |
 
 ## Next
 
