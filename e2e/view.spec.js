@@ -336,6 +336,16 @@ for (const [renderer, name] of [
       await studio.press('x');
       await quiet(studio);
       expect((await studio.diag()).view.xray).toBe(true);
+      // The first time makes the mesh that draws what is seen through in order, with the shape of each part once.
+      const first = await takeUploads(page);
+      expect(total(first, 'vertex'), 'vertex bytes for the first X-ray').toBe(0);
+      expect(total(first, 'made'), 'bytes of new vertex buffers for the first X-ray').toBeLessThan(3_000_000);
+      expect((await takeMaps(studio)).maps, 'the first X-ray casts the shadows there were').toBe(0);
+      await studio.press('x');
+      await quiet(studio);
+      await takeUploads(page);
+      await studio.press('x');
+      await quiet(studio);
       const on = await takeUploads(page);
       expect(total(on, 'vertex'), 'vertex bytes for X-ray on').toBe(0);
       // No new buffer for a part either: 65 pieces have a matrix and a colour each, and what is made is for the toast.
@@ -352,7 +362,14 @@ for (const [renderer, name] of [
       expect(edit, 'vertex bytes for one piece').toBeLessThan(4096);
       await studio.press('x');
       await quiet(studio);
-      expect(total(await takeUploads(page), 'vertex'), 'vertex bytes for X-ray off').toBe(0);
+      // The camera has not drawn the part that was edited since, so its matrices go over once more, 128 of 64 bytes.
+      const off = total(await takeUploads(page), 'vertex');
+      expect(off, 'vertex bytes for X-ray off after an edit').toBeLessThanOrEqual(128 * 64);
+      for (const what of ['on', 'off']) {
+        await studio.press('x');
+        await quiet(studio);
+        expect(total(await takeUploads(page), 'vertex'), `vertex bytes for X-ray ${what} without one`).toBe(0);
+      }
     });
 
     test('an edit and X right after a frame was drawn have the shadows they should too', async ({ studio }) => {
