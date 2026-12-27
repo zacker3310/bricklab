@@ -39,9 +39,9 @@ async function roomy() {
     [/\bLIMIT = [\d_]+/g, 'LIMIT = 1e9', 1],
     [/\(plate \|\| TABLE\) \/ 2/g, '64', 1],
     [
-      /'\.\/(params|parts|shape|instructions)\.js'/g,
+      /'\.\/(params|parts|shape|instructions|joints|hinge)\.js'/g,
       (all, name) => JSON.stringify(new URL(`./${name}.js`, file).href),
-      4,
+      6,
     ],
     [/export function bounds\(b\) \{/g, 'export const tally = { asked: 0 };\n$&\n  tally.asked++;', 1],
   ]) {

@@ -2,6 +2,7 @@
 // build over in both formats. What an assistant is given of this (webmcp.js) goes through the same functions.
 import { oneLine, exportLdraw } from '../ldraw.js';
 import { exportGlb } from '../gltf.js';
+import { poseOf } from '../turned.js';
 import {
   BROKEN,
   LARGEST,
@@ -149,7 +150,7 @@ export function copyTheOldWay(text) {
 // The build as LDraw and as binary glTF, each with its report.
 export const asLdraw = () => exportLdraw(model.serialize(), { name: safeName() });
 export function asGlb() {
-  return exportGlb(model.serialize(), (id) => {
+  const shapeOf = (id) => {
     const { attributes, index } = world.geometries.get(id);
     return {
       positions: attributes.position.array,
@@ -157,7 +158,8 @@ export function asGlb() {
       colors: attributes.color?.array ?? null,
       indices: index?.array ?? null,
     };
-  });
+  };
+  return exportGlb(model.serialize(), shapeOf, { pose: poseOf(model) });
 }
 function nothingToExport() {
   if (!model.bricks.length) toast('There is nothing to export yet. Add a brick first.');

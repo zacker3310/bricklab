@@ -104,7 +104,7 @@ export function copyInto(model, ops, label, about) {
   if (plan.error) return plan.error;
   const { assemblies, place } = copyGroups(model, whole, copiedFrom(model, whole, about, plan.added)),
     bricks = plan.after.map((b) => (place.has(b.id) ? Object.freeze({ ...b, assembly: place.get(b.id) }) : b));
-  model.transaction(
+  const refused = model.guarded(
     () => {
       model.bricks = bricks;
       model.features = plan.features;
@@ -113,9 +113,11 @@ export function copyInto(model, ops, label, about) {
     },
     label,
     null,
-    // Pieces that are added take no support from any other, so nothing falls that was held.
-    plan.found && { ...plan.found, loose: new Set() },
+    // Pieces that are added take no support from any other, so nothing falls that was held. What was found of an open hinge
+    // is of the copies without their groups, so that is asked again.
+    plan.found && !plan.found.open ? { ...plan.found, loose: new Set() } : null,
   );
+  if (refused) return refused;
   model.lastAdded = plan.added.map((b) => b.id);
   return null;
 }

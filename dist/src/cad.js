@@ -502,6 +502,15 @@ export function tree({ bricks, assemblies, features }, { hidden = new Set(), loc
     hidden: state(list, isHidden),
   }));
 }
+// An angle as it is typed, in degrees with at most one decimal: 45, or +15 and ~-15 from what it is `now`. Angles are in
+// tenths of a degree here, and ten times what is typed is one of these for every tenth there is, to the last bit.
+export function parseAngle(text, now) {
+  const m = /^\s*([+~])?\s*(-?\d*\.?\d+)\s*°?\s*$/.exec(text);
+  if (!m) throw Error('Enter an angle in degrees, like 45 or +15');
+  const by = Number(m[2]) * 10;
+  if (!Number.isInteger(by)) throw Error('Angles go to a tenth of a degree');
+  return by + (m[1] ? now : 0);
+}
 // A typed position: "7" or "-2" is absolute, "+3" or "~-1" is relative, and a unit converts (24mm, 2 studs, 5 plates).
 // The result has to land on the lattice, which has a place every `step`: 1, or 0.5 where a half will do.
 export function parseNumber(text, current, unit, step = 1) {

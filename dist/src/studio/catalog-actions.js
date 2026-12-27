@@ -1,6 +1,6 @@
 // What the catalog does beyond picking from it: finding a piece by typing, and the shelf with the pieces used last and
 // the starred ones.
-import { PARTS, COLORS, part, partTitle, fullName } from '../model.js';
+import { EVERY_PART, COLORS, part, partTitle, fullName } from '../model.js';
 import { Shelf, searchParts } from '../catalog.js';
 import { openPalette } from '../commands.js';
 import { state, hud } from './stage.js';
@@ -13,7 +13,7 @@ const row = (p) => ({ id: p.id, label: partTitle(p) });
 // opens where it is. Steps has no catalog to pick from, so there it does nothing.
 export function searchPieces() {
   if (state.steps) return;
-  const find = (query) => searchParts(query).map(row),
+  const find = (query) => searchParts(query, EVERY_PART).map(row),
     pick = (id) => {
       state.category = part(id).group;
       state.leaf = null;
@@ -31,7 +31,7 @@ export function searchPieces() {
 // A browser can refuse even to hand its storage over, so it is asked for with every call.
 export const shelf = new Shelf(
   { getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
-  PARTS.map((p) => p.id),
+  EVERY_PART.map((p) => p.id),
   COLORS.map(([, hex]) => hex),
 );
 const LISTS = { Recent: () => shelf.recent(), Starred: () => shelf.starred() };

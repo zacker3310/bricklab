@@ -1,7 +1,7 @@
 // What the Move tool does to the selection: nudge, turn, mirror, copy, array, delete, group and typed positions, and the
 // verbs that change the selection itself or what is hidden.
 import { COPY_LOCKED } from '../model.js';
-import { boxOf, exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber, IMAGE_OVERLAPS } from '../cad.js';
+import { exactBox, moved, rotated, mirrored, arrayed, fresh, parseNumber, IMAGE_OVERLAPS } from '../cad.js';
 import { joinedTo } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { changeDesign, parseExpression, evaluate, resolve } from '../params.js';
@@ -360,8 +360,8 @@ export function transformAction(how) {
   } else if (verb === 'ungroup') {
     const r = groupInHand(state);
     if (r) {
-      model.ungroup(r.id);
-      toast(`${r.name} ungrouped`);
+      const err = model.ungroup(r.id);
+      toast(err || `${r.name} ungrouped`);
     }
   } else if (verb === 'clear') setSel([]);
   else if (verb === 'all') selectWhere(() => true);
@@ -390,6 +390,6 @@ export function transformAction(how) {
     sectionOff();
   } else if (verb === 'focus') {
     const list = need();
-    if (list) world.focus(boxOf(list));
+    if (list) world.focus(world.round(list));
   }
 }

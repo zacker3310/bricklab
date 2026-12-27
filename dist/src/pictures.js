@@ -5,19 +5,28 @@
 //
 // A picture is { id, look, time, jpeg }: the id of its project, what the build looked like (see lookOf), when it was
 // taken, and the bytes of the image. Whoever has the build at hand tells by the look whether the picture is still right.
+import { frameOf } from './hinge.js';
 import { hashOf } from './keep.js';
 import { DEFAULT_PLATE, finishOf, validateProject } from './model.js';
 
 // A picture of 320 by 240 has about 15,000 bytes. One that is larger than this is something else.
 const LARGEST = 200_000;
 
+// What an open hinge adds to that: how far it is open, round which piece, and which pieces turn. They go by their places in
+// the list, for an id is not to be seen.
+const turned = ({ bricks, assemblies = [], joints = [] }) =>
+  joints.map((joint) => {
+    const { a, b, angle, side } = frameOf(bricks, assemblies, joint);
+    return [bricks.indexOf(a), bricks.indexOf(b), angle, bricks.flatMap((o, i) => (side.has(o) ? [i] : []))];
+  });
 // What a build looks like: two builds with the same look have the same picture. Its name, its groups and its steps are not
 // to be seen.
-export const lookOf = ({ plate = DEFAULT_PLATE, bricks }) =>
+export const lookOf = ({ plate = DEFAULT_PLATE, bricks, assemblies, joints }) =>
   hashOf(
     JSON.stringify([
       plate,
       bricks.map((b) => [b.part, b.x, b.y, b.z, b.r, b.color, b.dx, b.dz, ...(finishOf(b) ? [b.finish] : [])]),
+      ...turned({ bricks, assemblies, joints }),
     ]),
   );
 // What a document will look like on the plate, as long as nothing falls there.

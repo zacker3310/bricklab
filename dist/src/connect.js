@@ -1,5 +1,8 @@
 import { bounds, columns, contacts } from './model.js';
 import { joins as between } from './shape.js';
+import { isHinge, linesOf } from './joints.js';
+import { hingedTo } from './hinge.js';
+import { PLATE, STUD } from './pose.js';
 // Connections as data. A connector is a typed point on a piece; a graph edge says which pieces those points actually join.
 // The model's grip rules stay the authority: the graph reads them, and tests hold connector matching to the same answer.
 export const COMPATIBLE = {
@@ -49,6 +52,10 @@ export function worldConnectors(b) {
   for (const p of s.pins) put('pin', p, 'y-');
   for (const p of s.rails) put('rail', p, 'y+');
   for (const p of s.grooves) put('groove', p, 'y-');
+  // The line of a hinge turns, which none of the others does.
+  if (isHinge(b))
+    for (const { px, y, pz, gender } of linesOf(b, a))
+      out.push({ ...meta(gender === 'f' ? 'hingePost' : 'hingeArm', [px / STUD, y / PLATE, pz / STUD], 'y+'), dof: 1 });
   return out;
 }
 export const connectors = (p) => worldConnectors({ part: p.id, x: 0, y: 0, z: 0, r: 0 });
@@ -65,11 +72,19 @@ export function edgesOf(b, index) {
   for (const o of below) join(o, 'below');
   for (const o of above) join(o, 'above');
   for (const o of beside) join(o, 'side');
+  if (isHinge(b)) {
+    const [{ px, pz }] = linesOf(b, a);
+    for (const o of hingedTo(b, index))
+      out.push({ id: o.id, type: 'hinge', count: 1, at: [[px / STUD, a.y + a.h / 2, pz / STUD]], dir: 'side' });
+  }
   return out;
 }
-export function graph(bricks) {
-  const index = columns(bricks);
-  return new Map(bricks.map((b) => [b.id, edgesOf(b, index)]));
+// With the frame of an open hinge, as hinge.js has it, nothing but the hinge joins the side that turns to the rest.
+export function graph(bricks, frame = null) {
+  const index = columns(bricks),
+    turned = frame && new Set([...frame.side].map((b) => b.id)),
+    stays = (b) => (e) => e.type === 'hinge' || turned.has(e.id) === turned.has(b.id);
+  return new Map(bricks.map((b) => [b.id, frame ? edgesOf(b, index).filter(stays(b)) : edgesOf(b, index)]));
 }
 // Sets of piece ids joined by real grips. Resting on a smooth top doesn't join anything.
 export function components(bricks, g = graph(bricks), joins = (e) => e.type !== 'rest') {

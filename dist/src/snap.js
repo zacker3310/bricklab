@@ -16,6 +16,7 @@ import {
   UNIT,
 } from './model.js';
 import { edgesOf } from './connect.js';
+import { HINGE } from './hinge.js';
 // The snap solver: given where the pointer lands, find where the piece should go and say why. A spot that already works is
 // kept exactly, so snapping never argues with a clear placement. Only a refused spot (or a side-feature piece that could be
 // gripping and isn't) searches nearby: slid, lifted onto what's in the way, or turned, ranked by distance and connection.
@@ -25,7 +26,7 @@ const SLIDE = 2,
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const grips = (edges) => edges.reduce((t, e) => t + (e.type === 'rest' ? 0 : e.count), 0);
 function explain(c, edges, { bricks, plate }) {
-  const studs = edges.filter((e) => !['rest', 'side', 'rail'].includes(e.type)),
+  const studs = edges.filter((e) => !['rest', 'side', 'rail', 'hinge'].includes(e.type)),
     onto = new Set(studs.map((e) => e.id)).size,
     sides = edges.filter((e) => e.type === 'side'),
     rails = edges.filter((e) => e.type === 'rail'),
@@ -43,6 +44,7 @@ function explain(c, edges, { bricks, plate }) {
       )} in holes`,
     );
   for (const e of rails) out.push(`${e.dir === 'below' ? 'Stands in' : 'Takes'} ${named(e)}`);
+  for (const e of edges) if (e.type === 'hinge') out.push(`Turns on ${named(e)}`);
   if (out.length) return out.join(', ');
   if (edges.some((e) => e.type === 'rest'))
     return `Rests on ${bounds(c).s.footing ? 'a smooth top' : 'it'}, with nothing gripping it`;
@@ -159,14 +161,17 @@ export function solve(
   const p = part(id),
     space = model.space(ignore),
     spotAt = askedSpot(model, { part: id, r, target, point, dir, at }),
-    base = { ...spotAt, y: Math.max(0, spotAt.y + offset), r };
+    base = { ...spotAt, y: Math.max(0, spotAt.y + offset), r },
+    turned = model.turned ?? null;
   const judge = (spot) => {
     const c = { part: id, color, ...spot };
     let err = model.fits(c, ignore, []);
     if (err) return { c, err };
     err = model.fits(c, ignore, nearby(c));
     if (err) return { c, err };
-    const edges = edgesOf(c, space.index);
+    // What is turned away is not there to stand on or to hold.
+    if (turned && model.inSwing(c)) return { c, err: HINGE.way };
+    const edges = turned ? edgesOf(c, space.index).filter((e) => !turned.has(e.id)) : edgesOf(c, space.index);
     if (model.gravity && c.y !== 0 && !edges.some((e) => holds(e) && space.holding.has(brick(e.id))))
       return { c, err: unheld(model.plate), edges };
     return { c, err: null, edges };
@@ -193,6 +198,8 @@ export function solve(
     const mid = centre(c);
     return Math.hypot(mid.x - point.x, mid.z - point.z);
   };
+  if (turned && (turned.has(target?.id) || turned.has(ignore)))
+    return done({ c: { part: id, color, ...base }, err: HINGE.build }, HINGE.build, false, false);
   let first = judge(base);
   if (half) {
     const free = [first, ...AROUND.map(([X, Z]) => judge({ ...base, ...halfOn(base, X, Z) }))].filter((j) => !j.err);

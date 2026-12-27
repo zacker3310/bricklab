@@ -102,12 +102,15 @@ export const toCopy = (list) => (state.sym ? leading(model.bricks, list, state.s
 let spot = {};
 export function spotFor(b, ignore) {
   if (!state.sym)
-    return { why: plainly(model.valid(b, ignore), model.bricks, [b], moving(model, [ignore])), ghosts: b };
+    return {
+      why: plainly(model.valid(b, ignore), model.bricks, [b], moving(model, [ignore]), model.turned),
+      ghosts: b,
+    };
   const { part, x, y, z, r, dx, dz, color, finish } = b,
     key = JSON.stringify([part, x, y, z, r, dx, dz, color, finish, ignore, state.sym, model.revision]);
   if (spot.key !== key) {
     const { why, ghosts, gone } = landing(model, b, ignore, state.sym);
-    spot = { key, why: plainly(why, model.bricks, ghosts, moving(model, gone)), ghosts };
+    spot = { key, why: plainly(why, model.bricks, ghosts, moving(model, gone), model.turned), ghosts };
   }
   return spot;
 }

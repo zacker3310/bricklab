@@ -2,6 +2,7 @@
 // picture goes with its build and with no other. The browser's files behind it are in e2e/build-pictures.spec.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HINGE_VERSION } from '../dist/src/joints.js';
 import { Pictures, isFull, lookOf, lookOfDoc } from '../dist/src/pictures.js';
 import { Model } from '../dist/src/model.js';
 
@@ -157,6 +158,45 @@ test('a document looks as the build does that is made of it, whatever version it
   assert.equal(model.setPlate(48), null);
   assert.notEqual(lookOfDoc(model.serialize()), look);
   assert.equal(lookOfDoc(model.serialize()), lookOf(model));
+});
+
+test('a turned hinge changes the look, by its angle and by what turns with it, and a closed one leaves the look alone', () => {
+  const color = '#f4c747',
+    bricks = [
+      { id: 'post', part: 'hp11', x: 0, y: 3, z: 0, r: 0, color },
+      { id: 'arm', part: 'ha14', x: 1, y: 3, z: 0, r: 0, color },
+      { id: 'top', part: 'b11', x: 3, y: 6, z: 0, r: 0, color },
+    ],
+    build = (more = {}, list = bricks) => {
+      const model = new Model({ gravity: false });
+      model.replace({ format: 'bricklab', version: HINGE_VERSION, name: 'Gate', bricks: list, ...more });
+      return model;
+    },
+    model = build(),
+    closed = lookOf(model),
+    seen = new Set([closed]);
+  assert.equal(closed, lookOf({ plate: model.plate, bricks }), 'as it was before there were hinges');
+  for (const angle of [450, 460, 900]) {
+    assert.equal(model.setJoint({ a: 'post', b: 'arm', angle }), null);
+    assert.equal(lookOfDoc(model.serialize()), lookOf(model));
+    seen.add(lookOf(model));
+  }
+  assert.equal(seen.size, 4);
+  // The same angle with the brick on the arm turned too.
+  const grouped = build(
+    { assemblies: [{ id: 'leaf', name: 'Leaf' }], joints: [{ a: 'post', b: 'arm', angle: 900 }] },
+    bricks.map((b) => (b.id === 'post' ? b : { ...b, assembly: 'leaf' })),
+  );
+  assert.equal(grouped.joints.length, 1);
+  assert.notEqual(lookOf(grouped), lookOf(model));
+  // Ids are not to be seen.
+  const renamed = build(
+    { joints: [{ a: 'p', b: 'a', angle: 900 }] },
+    bricks.map((b, i) => ({ ...b, id: 'pat'[i] })),
+  );
+  assert.equal(lookOf(renamed), lookOf(model));
+  assert.equal(model.setJoint({ a: 'post', b: 'arm', angle: 0 }), null);
+  assert.equal(lookOf(model), closed);
 });
 
 test('the pictures of builds that are gone are swept, and those of the others stay', async () => {

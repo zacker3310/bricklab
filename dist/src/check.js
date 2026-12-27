@@ -14,6 +14,7 @@ import {
 } from './model.js';
 import { graph, components } from './connect.js';
 import { studClash } from './shape.js';
+import { frameOf, heldOpen } from './hinge.js';
 import { resolve, patternCopies } from './params.js';
 // Buildability findings, most serious first. Those marked `estimate` (smooth tops, single studs and long reaches) are rules
 // of thumb about clutch power, not structural analysis. The rest is fact.
@@ -36,11 +37,15 @@ export function reaches(b, edges) {
 }
 export const tooFar = (reach) => reach >= OVERHANG;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-export function diagnose(bricks, { parameters = [], features = [], plate = DEFAULT_PLATE } = {}) {
+export function diagnose(
+  bricks,
+  { parameters = [], features = [], plate = DEFAULT_PLATE, joints = [], assemblies = [] } = {},
+) {
   if (!bricks.length) return [];
   const index = columns(bricks),
-    holding = heldSet(bricks, index),
-    g = graph(bricks),
+    open = joints.length ? frameOf(bricks, assemblies, joints[0], index) : null,
+    holding = open ? heldOpen(bricks, open) : heldSet(bricks, index),
+    g = graph(bricks, open),
     byId = new Map(bricks.map((b) => [b.id, b])),
     out = [];
   const floating = bricks.filter((b) => !holding.has(b)).map((b) => b.id);
@@ -116,7 +121,8 @@ export function diagnose(bricks, { parameters = [], features = [], plate = DEFAU
       grip =
         (under.length ? under : top.filter((e) => e.type !== 'rest')).reduce((t, e) => t + e.count, 0) +
         side.reduce((t, e) => t + e.count, 0);
-    if (grip === 1 && top.length) weak.push(b.id);
+    // What turns on a hinge has that to hold it as well.
+    if (grip === 1 && top.length && !edges.some((e) => e.type === 'hinge')) weak.push(b.id);
     const far = side.length ? null : reaches(b, edges);
     if (far?.some(tooFar) && !top.some((e) => e.type !== 'rest')) over.push(b.id);
   }

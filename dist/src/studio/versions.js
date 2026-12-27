@@ -7,7 +7,7 @@ import { askFields } from '../commands.js';
 import { displayName, momentText, reasonText } from '../shelf.js';
 import { model, state, hud, world } from './stage.js';
 import { keeper } from './persist.js';
-import { toast } from './feedback.js';
+import { toastOpened } from './feedback.js';
 import { applyHidden } from './visibility.js';
 import { about, during, expect, follow, keepForGood, once, onPlate } from './builds.js';
 import { putDown, refuse, show, showOpened, tell } from './builds.js';
@@ -119,7 +119,7 @@ export function showRestored({ name }, time) {
   state.visOff = new Set();
   applyHidden();
   world.home();
-  toast(`${displayName(name)} is as it was ${momentText(time, Date.now())}`, 'undo');
+  toastOpened(`${displayName(name)} is as it was ${momentText(time, Date.now())}`, 'undo');
 }
 async function openAsCopy(id) {
   const wish = expect(`copy:${id}`);

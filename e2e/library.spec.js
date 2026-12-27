@@ -718,7 +718,7 @@ test('a build that a newer studio saved is kept, and can be downloaded as it is'
     const { openStore } = await import('./src/library-idb.js');
     const store = await openStore(),
       record = await store.get('meta', `project:${id}`);
-    record.doc = { ...record.doc, version: 9, later: 'more' };
+    record.doc = { ...record.doc, version: 10, later: 'more' };
     await store.batch([{ put: 'meta', value: record }]);
   }, castle);
   await studio.open();
@@ -726,7 +726,7 @@ test('a build that a newer studio saved is kept, and can be downloaded as it is'
   await openShelf(studio);
   await studio.click(`lib:open:${castle}`);
   const file = await download(studio, () => studio.click(`lib:file:${castle}`));
-  expect(JSON.parse(file.bytes)).toEqual({ ...CASTLE, version: 9, later: 'more' });
+  expect(JSON.parse(file.bytes)).toEqual({ ...CASTLE, version: 10, later: 'more' });
   expect((await studio.diag()).project).toEqual(HOUSE);
   expect(recordOf(await everything(page), castle)).toEqual(recordOf(before, castle));
 });

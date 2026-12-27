@@ -13,13 +13,14 @@ const TAP = 12;
 // Where the middle of every piece in sight is on the screen, as { id, x, y }. Pieces behind the camera are left out.
 export function middlesOnScreen() {
   const { eye } = world,
-    unseen = outOfSight(state);
+    unseen = outOfSight(state),
+    { pose } = world;
   eye.updateMatrixWorld();
   const e = eye.matrixWorldInverse.elements,
     out = [];
   for (const b of model.bricks) {
     if (unseen.has(b.id)) continue;
-    const q = keptBox(b, state.view.section),
+    const q = keptBox(b, state.view.section, pose),
       [x, y, z] = [(q.x + q.x2) / 2, ((q.y + q.y2) / 2) * UNIT, (q.z + q.z2) / 2];
     if (e[2] * x + e[6] * y + e[10] * z + e[14] < 0) out.push({ id: b.id, ...world.project(x, y, z) });
   }

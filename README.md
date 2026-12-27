@@ -51,6 +51,7 @@ npm run test:e2e
 - `dist/src/model.js`: integer stud/plate domain model, atomic validated transactions and batches, labelled undo/redo, assemblies, versioned project serialization, part catalog and starter builds.
 - `dist/src/cad.js`: nominal units, group turn, mirror and array, measuring, gizmo maths and typed-number parsing.
 - `dist/src/connect.js`: typed connectors and the connection graph.
+- `dist/src/hinge.js`, `joints.js`, `pose.js` and `turned.js`: a build with its hinge open: what turns, what is in the way and what is held, and where it is drawn.
 - `dist/src/snap.js`: the placement solver, which ranks nearby spots by distance and connection and explains its choice.
 - `dist/src/check.js`, `dist/src/bom.js`, `dist/src/steps.js`: build diagnostics, the parts list and support-ordered instruction steps. `checker.js` and `check-worker.js` run the diagnostics in a worker after an edit.
 - `dist/src/ldraw.js` and `dist/src/gltf.js`: a build as an LDraw file and back, with a report of what an import left out and why, and a build as binary glTF. The Export dialog writes both, and **Open Project File** reads LDraw (`.ldr`, `.mpd`, `.dat`) in a worker, as a new build with a report of what was left out.
@@ -69,7 +70,7 @@ Once loaded, the only visible element is the 3D canvas: the studio UI is rendere
 
 ## Implemented scope
 
-83 parametric pieces in ten groups (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 24 colours, each solid, clear or metal; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG pictures at up to four times the size of the screen, with or without a background; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
+83 parametric pieces in ten groups and the two parts of a hinge (bricks, plates, tiles, slopes and inverted slopes, rounds and cones, side-stud bricks and brackets, bricks with holes, links, wedge plates, and walls with arches, panels, windows and doors); 24 colours, each solid, clear or metal; stud-grid placement and stacking; collision and build-volume bounds; gravity and support constraints; a piece wheel with move, copy, paint, rotate, raise, lower, delete and use; 80-level undo/redo; three starter scenes; a marquee Concorde build; project import/export; PNG pictures at up to four times the size of the screen, with or without a background; a library of builds on the device; orbit, pan and zoom; a View panel with six named views, four lights, X-ray (`X`) and a turntable; touch and keyboard controls. On top of that: a Move tool with a transform gizmo, numeric entry and multi-selection; a panel of groups and pieces (`G`), selecting by drawing a loop (`J`), a set point to turn about (`N`), and Tab to go round the spots a piece in hand could take; mirror, array and groups; a snap solver; measuring; a build check; a parts list; step-by-step instructions; and a command palette.
 
 Rendering is invalidated on demand, pixel ratio is capped at 1.75, geometry is shared and instanced by part type, and an edit sends only the pieces it changed to the graphics card. The shadows are drawn again only when a piece changed, not while the view turns. The model is capped at 4,000 pieces: the most that kept to 60 frames a second, to within a frame or two, on WebGL 2 while the view turns, on an Apple M4, in the densest build measured.
 
@@ -157,6 +158,21 @@ In Array, turn on **Keep Linked** and any field can use a parameter. The copies 
 Windows and doors come in two pieces: a frame, and the pane or leaf that goes into it. Point at a frame with the pane or leaf in hand and it stands in it, turned to fit. Give the pane the clear finish to see through it. The bracket that points down goes over the edge of whatever has studs. Building sideways on brackets is not in the studio yet. A build with one of these parts is saved as version 7, which older copies of the studio refuse to open.
 
 The two jumper plates have one stud in the middle, between the studs of what is under them. A piece brought near it snaps there. To put pieces half a stud on by hand, turn on **Half Steps** in Workshop Settings: the arrow keys, the steppers and the phone's Move bar then go by half a stud. X and Z also take 3.5 or +0.5, and **Move Selection By…** in the Commands moves in all directions at once. Half a stud off, a piece cannot stand on a plate, whose studs are where they are, but it can on the bare table. Such a build is saved as version 5, which older copies of the studio refuse to open.
+
+## Hinges
+
+A hinge is two pieces that share an upright line: a **post** (Hinge 1 × 1, Post) and an **arm** (Hinge 1 × 4, Arm). Type `hinge` in Search Pieces, or run **Hinge Parts** from the Commands, and put the arm with one end against the post, in line with it. Closed, the two hold each other as any other grip does.
+
+Pick the Move tool and click the side that should turn. The panel, or a strip by the Move bar on a phone, then has the angle: 15 degrees back or on at a press, or any angle typed, to a tenth of a degree. `45` is an angle, `+15` goes on from where it is, and 0 closes the hinge. **Set Hinge Angle…** and **Close Hinge** are among the Commands, and an assistant turns a hinge with `joints` in `edit_brick_build`.
+
+- **Only pieces grouped with the turning part turn with it.** To make a door of several pieces, group them with the arm. A piece that only sits on the arm is in the way, stays in the air or falls, and the studio says so.
+- **What is in the way stops it.** The studio names the piece, and nothing changes. Only the place where the hinge ends up is asked about, not the way there. The place the turning side has with the hinge closed stays reserved.
+- **One hinge can be open at a time.** A copy that a pattern makes does not turn, and symmetry does not turn the mirror image.
+- **With gravity on**, an open hinge holds up its own side, and what stood on it from outside falls. Opening a build is never refused for that: a hinge that nothing holds is closed, the build settles, and the studio says so.
+
+Some things know only the closed hinge. An LDraw file has it closed, and the export says so. Measure asks you to close it before it measures to a turned piece, and the position and size in the panel are those of the closed one. Pictures, printed steps and glTF files show it open.
+
+A build with one of these two parts is saved as version 9, which older copies of the studio refuse to open. This is a first try at things that move: pins, axles, clips and wheels are designed as the same kind of record and are not proven by this prototype.
 
 ## Check, parts and steps
 

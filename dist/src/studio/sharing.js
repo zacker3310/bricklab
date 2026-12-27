@@ -11,7 +11,7 @@ import { ShareError, decodeShare, readShare } from '../share.js';
 import { displayName, fileName } from '../shelf.js';
 import { model, state, hud, world } from './stage.js';
 import { keeper, talks } from './persist.js';
-import { toast } from './feedback.js';
+import { toast, toastOpened } from './feedback.js';
 import { applyHidden } from './visibility.js';
 import { closeWheel } from './wheel-actions.js';
 import { copyTheOldWay } from './interchange.js';
@@ -207,7 +207,7 @@ async function take(text, doc, wanted) {
   state.visOff = new Set();
   applyHidden();
   // What the library has to say at the start of a visit stays on screen.
-  if (!talks()) toast(opened(model.name, { kept: keeper.project !== null, over: over && !keeper.reachable }));
+  if (!talks()) toastOpened(opened(model.name, { kept: keeper.project !== null, over: over && !keeper.reachable }));
 }
 // Says once why a link is not opened. It leaves the address with the notice, except one that an update would open.
 function refuseLink(text, { text: why, newer }) {

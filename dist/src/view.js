@@ -3,6 +3,7 @@
 import { UNIT, bounds } from './model.js';
 import { exactBox } from './cad.js';
 import { lowered, shownAt } from './step-plan.js';
+import { isTurned, shownBox, turnedBox } from './turned.js';
 
 // What the camera looks at in every named view, and where it stands for each, on the default plate. `iso` is the one the
 // studio opens with. On a larger plate all of it is `K` times as far out, as spaceRig() in space.js has it.
@@ -59,21 +60,29 @@ export const viewRemoved = (cameras, id) => cameras.filter((c) => c.id !== id);
 //
 // A section is { axis, at, flip } or null for none: a plane across an axis, `at` whole studs along x or z, or plates up y.
 // What is beyond it is cut away, and with `flip` what is before it.
+//
+// `pose` is that of an open hinge, as turned.js has it, or null. A piece that is turned goes by the upright box round it as it
+// is drawn. A level plane cuts it as any other. An upright one would need a shape of its own for every place and angle, so
+// it leaves a turned piece whole until all of it is behind the plane.
 
 // How long one step along each axis is in the scene.
 const STEP = { x: 1, y: UNIT, z: 1 };
 // From where to where a piece reaches along an axis.
-function spanOf(b, axis) {
+function spanOf(b, axis, pose) {
+  if (axis !== 'y' && isTurned(b, pose)) {
+    const q = shownBox(b, pose);
+    return [near(q[axis]), near(q[`${axis}2`])];
+  }
   const a = bounds(b);
   return axis === 'y' ? [a.y, a.y2] : axis === 'x' ? [a.X / 2, a.X2 / 2] : [a.Z / 2, a.Z2 / 2];
 }
 // The whole steps from one end of the pieces to the other, or null for no pieces.
-export function sectionRange(bricks, axis) {
+export function sectionRange(bricks, axis, pose = null) {
   if (!bricks.length) return null;
   let min = Infinity,
     max = -Infinity;
   for (const b of bricks) {
-    const [low, high] = spanOf(b, axis);
+    const [low, high] = spanOf(b, axis, pose);
     min = Math.min(min, low);
     max = Math.max(max, high);
   }
@@ -81,19 +90,20 @@ export function sectionRange(bricks, axis) {
 }
 // -1 for a piece that is cut away whole, 1 for one that is kept whole, and 0 for one that the plane goes through. A piece
 // need not fill its place: with `extents`, the corners of every part's own shape by its id, it goes by those.
-export function sectionSide(b, section, extents = null) {
+export function sectionSide(b, section, extents = null, pose = null) {
   const { axis, at, flip } = section,
-    [low, high] = spanOf(b, axis);
+    [low, high] = spanOf(b, axis, pose);
   if (high <= at) return flip ? -1 : 1;
   if (low >= at) return flip ? 1 : -1;
+  if (axis !== 'y' && isTurned(b, pose)) return 1;
   if (!extents) return 0;
   const { normal, constant } = planeThrough(b, section),
     { min, max } = extents.get(b.part),
     ends = [min, max].map(({ x, y, z }) => normal[0] * x + normal[1] * y + normal[2] * z + constant);
   return ends.every((d) => d > -1e-6) ? 1 : ends.every((d) => d < 1e-6) ? -1 : 0;
 }
-export const cutAway = (bricks, section, extents) =>
-  section ? bricks.filter((b) => sectionSide(b, section, extents) === -1).map((b) => b.id) : [];
+export const cutAway = (bricks, section, extents, pose = null) =>
+  section ? bricks.filter((b) => sectionSide(b, section, extents, pose) === -1).map((b) => b.id) : [];
 // The ids of the pieces that are out of sight in the studio's state: hidden by hand, or behind the section plane.
 let union = [];
 export function outOfSight({ visOff, behind }) {
@@ -103,21 +113,21 @@ export function outOfSight({ visOff, behind }) {
   return union[3];
 }
 // The plane through the middle of the pieces, with the side cut away that `eye` is on: a point in the scene.
-export function defaultSection(bricks, eye, axis) {
-  const range = sectionRange(bricks, axis);
+export function defaultSection(bricks, eye, axis, pose = null) {
+  const range = sectionRange(bricks, axis, pose);
   if (!range) return null;
   const at = Math.floor((range.min + range.max + 1) / 2);
   return { axis, at, flip: eye[axis] < at * STEP[axis] };
 }
-const within = (section, bricks, to) => {
-  const range = sectionRange(bricks, section.axis);
+const within = (section, bricks, to, pose) => {
+  const range = sectionRange(bricks, section.axis, pose);
   return range ? { ...section, at: Math.max(range.min, Math.min(range.max, to)) } : section;
 };
-export const stepSection = (section, bricks, by) => within(section, bricks, section.at + by);
+export const stepSection = (section, bricks, by, pose = null) => within(section, bricks, section.at + by, pose);
 // The plane at a part of the way from one end of the pieces to the other.
-export function sectionAt(section, bricks, part) {
-  const range = sectionRange(bricks, section.axis);
-  return range ? within(section, bricks, Math.round(range.min + part * (range.max - range.min))) : section;
+export function sectionAt(section, bricks, part, pose = null) {
+  const range = sectionRange(bricks, section.axis, pose);
+  return range ? within(section, bricks, Math.round(range.min + part * (range.max - range.min)), pose) : section;
 }
 // The plane in the scene: a point p is kept where normal . p + constant is not below 0.
 export function sectionPlane({ axis, at, flip }) {
@@ -143,11 +153,21 @@ export function planeThrough(b, section) {
   return planeFor(section, [(x + x2) / 2, y * UNIT, (z + z2) / 2], b.r);
 }
 // The box of what is left of a piece, in studs and plates.
-export function keptBox(b, section) {
+export function keptBox(b, section, pose = null) {
+  const box = ownBox(b, section, pose);
+  return isTurned(b, pose) ? turnedBox(pose, box) : box;
+}
+// The same before the hinge turns it.
+function ownBox(b, section, pose) {
   const box = exactBox([b]);
-  if (!section || sectionSide(b, section)) return box;
+  if (!section || sectionSide(b, section, null, pose)) return box;
   const { axis, at, flip } = section;
   return { ...box, [flip ? axis : `${axis}2`]: at };
+}
+// The same for whoever turns the box itself: with `about`, the line and the turn, when there is any.
+export function framedBox(b, section, pose = null) {
+  const box = ownBox(b, section, pose);
+  return isTurned(b, pose) ? { ...box, about: { x: pose.x, z: pose.z, turn: pose.turn } } : box;
 }
 
 // --- The frames in Steps ---
@@ -155,24 +175,28 @@ export function keptBox(b, section) {
 // What is framed at step i, as a list of { kind, boxes } with the kinds that have any: `step` for the pieces that it adds,
 // each in its own box, `join` for the one box round all of a sub-build that joins, and `pick` for the pieces that are
 // picked in the editor, as far as the step shows them. The boxes go round the pieces as they are drawn: on the plate while
-// a sub-build is built aside, and what the section plane leaves of them. The ids in `unseen` have none.
-export function frames(list, i, bricks, { pick = [], unseen = new Set(), section = null } = {}) {
+// a sub-build is built aside, and what the section plane leaves of them. The ids in `unseen` have none. The box of a piece
+// that is turned with an open hinge says so: see framedBox().
+export function frames(list, i, bricks, { pick = [], unseen = new Set(), section = null, pose = null } = {}) {
   const here = list[i];
   if (!here) return [];
   const low = lowered(list, i, bricks),
     shown = shownAt(list, i),
     picked = new Set(pick),
     added = new Set(here.ids),
-    boxed = (wanted) =>
+    boxFor = here.attach ? keptBox : framedBox,
+    boxed = (wanted, box = framedBox) =>
       bricks
         .filter((b) => wanted(b.id) && shown.has(b.id) && !unseen.has(b.id))
-        .map((b) => (low.has(b.id) ? keptBox({ ...b, ...low.get(b.id) }, null) : keptBox(b, section))),
-    fresh = boxed((id) => added.has(id) && (here.attach || !picked.has(id)));
+        .map((b) => (low.has(b.id) ? box({ ...b, ...low.get(b.id) }, null, pose) : box(b, section, pose))),
+    fresh = boxed((id) => added.has(id) && (here.attach || !picked.has(id)), boxFor);
   return [
     here.attach ? { kind: 'join', boxes: fresh.length ? [roundAll(fresh)] : [] } : { kind: 'step', boxes: fresh },
     { kind: 'pick', boxes: boxed((id) => picked.has(id)) },
   ].filter(({ boxes }) => boxes.length);
 }
+// The upright box round one of them.
+export const uprightBox = ({ about, ...box }) => (about ? turnedBox(about, box) : box);
 // The box round some boxes.
 export const roundAll = (boxes) =>
   boxes.reduce((all, b) => ({
@@ -195,8 +219,8 @@ export const SPREAD_START = 0.5,
 export const lifted = (y, spread) => y * (1 + spread);
 export const stepSpread = (spread, by) => Math.max(0, Math.min(SPREAD_MAX, spread + by * SPREAD_STEP));
 // The box round pieces that stand apart like that.
-export function explodedBox(bricks, spread) {
-  const box = exactBox(bricks);
+export function explodedBox(bricks, spread, pose = null) {
+  const box = pose ? roundAll(bricks.map((b) => shownBox(b, pose))) : exactBox(bricks);
   for (const b of bricks) box.y2 = Math.max(box.y2, lifted(b.y, spread) + bounds(b).y2 - b.y);
   return { ...box, y: lifted(box.y, spread) };
 }

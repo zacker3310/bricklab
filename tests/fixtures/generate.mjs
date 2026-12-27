@@ -563,6 +563,27 @@ function market() {
   return saved(m);
 }
 
+// --- Version 9: a hinge ---
+
+// A gate that stands open: the arm with a rail and a pane on it is one group, and turns on a post on a wall. Beside it is
+// a hinge that is closed.
+function gate() {
+  const m = workshop('Garden gate');
+  put(m, 'wall-01', 'b12', -1, 0, 0, 0, colour.stone);
+  put(m, 'post-01', 'hp11', 0, 3, 0, 0, colour.ink);
+  put(m, 'arm-01', 'ha14', 1, 3, 0, 0, LATER[3]);
+  put(m, 'rail-01', 'p14', 1, 6, 0, 0, colour.cream);
+  put(m, 'pane-01', 'b13', 1, 7, 0, 0, colour.azure);
+  refuse(m.update('pane-01', { finish: 'transparent' }));
+  put(m, 'wall-02', 'b12', -1, 0, 8, 0, colour.stone);
+  put(m, 'post-02', 'hp11', 0, 3, 8, 0, colour.ink);
+  put(m, 'arm-02', 'ha14', 1, 3, 8, 0, LATER[3]);
+  put(m, 'step-01', 'p24', 8, 0, 0, 0, colour.leaf);
+  group(m, 'leaf-01', 'Leaf', ['arm-01', 'rail-01', 'pane-01']);
+  refuse(m.setJoint({ a: 'post-01', b: 'arm-01', angle: 725 }));
+  return saved(m);
+}
+
 const files = {
   'plain-v1.bricklab': opens(plain()),
   'assemblies-v2.bricklab': opens(assemblies()),
@@ -594,6 +615,7 @@ const files = {
   'doors-v7.bricklab': opens(doors()),
   'brackets-v7.bricklab': opens(brackets()),
   'colours-v8.bricklab': opens(market()),
+  'hinge-v9.bricklab': opens(gate()),
   'refused-unknown-pattern-v6.bricklab': spiral(),
   'refused-unknown-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 40 },
   'refused-off-small-plate-v4.bricklab': { ...saved(plated('Refused', 48)), plate: 16 },

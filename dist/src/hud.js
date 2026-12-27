@@ -6,8 +6,17 @@ import { evenLines, solid, room, clearSpot, leastSpot } from './hud/primitives.j
 import { desktop, hasMenu } from './hud/desktop.js';
 import { phone, pieceChip, viewButtons, sheet, menu, aimBubble } from './hud/phone.js';
 import { wheel } from './hud/piece-wheel.js';
-import { hint, selected, inspector, transformBar, measurePanel, stepsBar, designPanel } from './hud/panels.js';
-import { editBar, editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
+import {
+  hint,
+  selected,
+  inspector,
+  transformBar,
+  moreTools,
+  measurePanel,
+  stepsBar,
+  designPanel,
+} from './hud/panels.js';
+import { editPill, lassoLine, outlinePanel, replacePanel, treeShown } from './hud/edit.js';
 import { palettePage } from './hud/colours.js';
 import { historyBar, historyShown } from './hud/history.js';
 import { fixBar, fixShown } from './hud/fix.js';
@@ -125,7 +134,7 @@ export class HUD {
     if (!panel && !alone && !s.view.turntable && !s.modal && !s.wheel && !sheet && !s.menu) {
       if (s.steps) this.stepsBar(touch);
       else if (s.replacing) replacePanel(this, touch);
-      else if (chooses(s) && touch) s.tools ? editBar(this) : s.sel.length ? this.transformBar() : editPill(this);
+      else if (chooses(s) && touch) s.tools ? moreTools(this) : s.sel.length ? this.transformBar() : editPill(this);
       else if (chooses(s) && s.sel.length) this.inspector();
       else if (s.tool === 'measure' && s.measure.length === 2) this.measurePanel(touch);
     }

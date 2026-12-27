@@ -426,7 +426,7 @@ function partLine(b, row) {
 // A piece whose part the library does not hold is left out and counted in the report; nothing stands in for it. `name`
 // is the file's name; the title is the build's own. The build is checked by the model first and refused in its words.
 export function exportLdraw(doc, { name } = {}) {
-  const { name: build, bricks, instructions, plate } = validateProject(doc),
+  const { name: build, bricks, instructions, plate, joints } = validateProject(doc),
     byId = new Map(bricks.map((b) => [b.id, b])),
     lines = ['0 ' + title(build), `0 Name: ${stem(name ?? build)}.ldr`],
     skipped = new Map(),
@@ -462,6 +462,8 @@ export function exportLdraw(doc, { name } = {}) {
       ...(unlike.size && { far: [...unlike].map(([hex, count]) => ({ hex, name: UNLIKE.get(hex), count })) }),
       // Pieces with a finish, which are written as solid ones.
       ...(finished && { finished }),
+      // The format could hold a hinge that is open, and no studio could read it back, so every piece is at its closed place.
+      ...(joints && { closed: true }),
     },
   };
 }
