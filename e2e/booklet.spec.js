@@ -662,3 +662,21 @@ test('a double click on a button that closes a dialog builds nothing, and the ne
   await page.mouse.click(x, y);
   await studio.until((d) => d.pieces === 5, 'a piece where it was pressed');
 });
+
+test('two presses in one turn ask about a long booklet once', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: LONG });
+  const twice = () =>
+    page.evaluate(async () => {
+      const { action } = await import('./src/studio/actions.js');
+      action('steps:print');
+      action('steps:print');
+    });
+  const question = page.locator('dialog.bl-dialog');
+  for (let i = 0; i < 2; i++) {
+    await twice();
+    await expect(question).toHaveCount(1);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+  }
+});

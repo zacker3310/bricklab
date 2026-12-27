@@ -23,10 +23,11 @@ const READ = 60000,
   UNHEARD = 600000;
 const steps = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 // The booklet that is being made, or was made last and may still be on its way to the printer.
-let booklet = null;
+let booklet = null,
+  asking = false;
 
 export async function printSteps() {
-  if (booklet?.state === 'drawing' || booklet?.state === 'ready') return;
+  if (asking || booklet?.state === 'drawing' || booklet?.state === 'ready') return;
   if (!model.bricks.length) {
     toast('There is nothing to build yet');
     return;
@@ -36,7 +37,10 @@ export async function printSteps() {
   if (list.length > MANY) {
     const { revision } = model,
       about = `It has ${list.length} steps, each with a picture. You can cancel at any time.`;
-    if (!(await askFields('Make a long booklet?', [], undefined, 'Make it', about))) return;
+    asking = true;
+    const yes = await askFields('Make a long booklet?', [], undefined, 'Make it', about);
+    asking = false;
+    if (!yes) return;
     if (model.revision !== revision) {
       toast(CHANGED);
       return;
