@@ -18,6 +18,10 @@ const ASIDE = [
   { ids: ['cap'], sub: 'a', camera: { position: [9, 14, 20], target: [0, 1, 0], projection: 'orthographic' } },
   { attach: 'a', name: 'Roof' },
 ];
+const EACH = Array.from({ length: 201 }, (_, i) =>
+  piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
+);
+const LONG = build('Long', EACH, { instructions: { steps: EACH.map(({ id }) => ({ ids: [id] })) } });
 // Counts what is asked of the printer.
 const counted = (page) =>
   page.addInitScript(() => {
@@ -562,12 +566,7 @@ test('a graphics card that goes between two pages ends it with a word', async ({
 });
 
 test('an edit while a long booklet is asked about ends it, and says so', async ({ studio, page }) => {
-  const bricks = Array.from({ length: 201 }, (_, i) =>
-    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
-  );
-  await studio.open({
-    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
-  });
+  await studio.open({ project: LONG });
   await studio.click('steps:open');
   await studio.click('steps:print');
   await expect(page.locator('dialog.bl-dialog')).toContainText('It has 201 steps');
@@ -579,12 +578,7 @@ test('an edit while a long booklet is asked about ends it, and says so', async (
 
 test('a long booklet is asked about first', async ({ studio, page }) => {
   await counted(page);
-  const bricks = Array.from({ length: 201 }, (_, i) =>
-    piece(`p${i}`, 'b11', (i % 32) - 16, 0, Math.floor(i / 32), COLOR.coral),
-  );
-  await studio.open({
-    project: build('Long', bricks, { instructions: { steps: bricks.map(({ id }) => ({ ids: [id] })) } }),
-  });
+  await studio.open({ project: LONG });
   await studio.click('steps:open');
   await studio.click('steps:print');
   const question = page.locator('dialog.bl-dialog');
@@ -597,4 +591,24 @@ test('a long booklet is asked about first', async ({ studio, page }) => {
   await expect(progress(page)).toContainText(/Step \d+ of 201/);
   await cancel(page);
   await expect(progress(page)).toHaveCount(0);
+});
+
+test('printing from the palette leaves a build that is pulled apart as it is', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: stair() });
+  await studio.press('o');
+  await run(studio, 'Exploded view');
+  await studio.settled();
+  const before = await everything(page);
+  expect(before.view.explode).toBeTruthy();
+  await run(studio, 'Print instructions');
+  await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
+  await cancel(page);
+  await studio.settled();
+  expect(await everything(page)).toEqual(before);
+  await run(studio, 'Print instructions');
+  await pressPrint(page);
+  await studio.settled();
+  expect(await everything(page)).toEqual(before);
+  expect(await asked(page)).toBe(1);
 });
