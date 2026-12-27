@@ -160,7 +160,7 @@ test('Replace gives the part in hand to the whole selection in one step, and say
   await studio.press('ControlOrMeta+a');
   await studio.click('edit:replace');
   expect(await textShown(studio)).toEqual(
-    expect.arrayContaining(['Replace 4 pieces', 'To Plate 2 × 2', 'To Leaf', 'Done']),
+    expect.arrayContaining(['Replace 4 Pieces', 'To Plate 2 × 2', 'To Leaf', 'Done']),
   );
   await studio.click('edit:replace:part');
   let d = await studio.diag();

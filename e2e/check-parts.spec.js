@@ -114,7 +114,7 @@ const pager = (d) =>
 const { coral, azure, leaf, sunflower } = COLOR;
 const TINTS = { coral, azure, leaf, sunflower };
 
-// The names the studio gives the parts these lists use, and a [part, colour, quantity] row as Parts prints it.
+// The names the studio gives the parts these lists use, as the file has them and as Parts shows them, and a [part, colour, quantity] row as Parts prints it.
 const NAME = {
   b11: 'Brick 1 × 1',
   p11: 'Plate 1 × 1',
@@ -123,9 +123,10 @@ const NAME = {
   t11: 'Tile 1 × 1',
   n11o: 'Side studs 1 × 1, 2 sides',
 };
+const SHOWN = { ...NAME, r11: 'Round 1 × 1 Brick', rp11: 'Round 1 × 1 Plate', n11o: 'Side Studs 1 × 1, 2 Sides' };
 const tint = (hex) => Object.keys(TINTS).find((name) => TINTS[name] === hex);
 const colourName = (hex) => tint(hex)[0].toUpperCase() + tint(hex).slice(1);
-const printed = ([part, color, quantity]) => [NAME[part], colourName(color), `× ${quantity}`];
+const printed = ([part, color, quantity]) => [SHOWN[part], colourName(color), `× ${quantity}`];
 
 // Pieces laid out on the plate with a stud between neighbours: `quantity` of each [part, colour, quantity] row.
 function scattered(rows) {
@@ -241,7 +242,7 @@ test('Show closes Check, selects exactly the floating pieces with the Move tool 
   expect([...after.sel].sort()).toEqual(['air-high', 'air-low']);
   expect(zoneIds(after)).toContain('field:x');
   // The Move tool's panel is up for the pair.
-  expect(await textShown(studio)).toContain('2 pieces');
+  expect(await textShown(studio)).toContain('2 Pieces');
 
   // The camera now looks at the middle of the two bricks, from the side it was on, as close as it goes (13 studs).
   [7, 4.2, 7].forEach((value, i) => expect(after.camera.target[i]).toBeCloseTo(value, 5));
@@ -472,7 +473,7 @@ test('Parts lists each part and colour once, most used first', async ({ studio }
       ['Brick 1 × 1', 'Azure', '× 3'],
       ['Plate 1 × 1', 'Leaf', '× 2'],
       ['Plate 1 × 1', 'Sunflower', '× 2'],
-      ['Side studs 1 × 1, 2 sides', 'Azure', '× 1'],
+      ['Side Studs 1 × 1, 2 Sides', 'Azure', '× 1'],
     ],
     page: null,
   });

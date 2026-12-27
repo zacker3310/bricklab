@@ -154,7 +154,7 @@ test.describe('search', () => {
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('dome');
     await expect(palette(page).getByRole('status')).toHaveText('');
-    await expect(commands(page)).toHaveText(['Round 2 × 2 dome']);
+    await expect(commands(page)).toHaveText(['Round 2 × 2 Dome']);
     await page.keyboard.press('Escape');
 
     await studio.press('ControlOrMeta+K');

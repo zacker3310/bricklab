@@ -21,7 +21,7 @@ test('Search pieces finds a piece, the sheet goes, and the aimed ghost becomes t
   const box = palette(page).getByRole('combobox', { name: 'Search Pieces' });
   await expect(box).toBeFocused();
   await page.keyboard.type('side by side 1x4');
-  await expect(commands(page)).toHaveText(['Link 1 × 4, side by side']);
+  await expect(commands(page)).toHaveText(['Link 1 × 4, Side by Side']);
   await commands(page).first().tap();
   await expect(palette(page)).toHaveCount(0);
   const d = await viewWhen(studio, (now) => !now.sheet, 'the sheet to go');

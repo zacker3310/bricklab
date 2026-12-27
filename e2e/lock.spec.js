@@ -48,7 +48,7 @@ test('L locks what is selected in one step and unlocks it again, and the panel s
   expect(d.sel, 'they stay selected').toEqual(['a', 'b']);
   expect(d.undoLabel).toBe('Lock 2 pieces');
   expect(d.history.undo).toBe(1);
-  expect(await textShown(studio)).toEqual(expect.arrayContaining(['2 pieces, locked', 'Unlock']));
+  expect(await textShown(studio)).toEqual(expect.arrayContaining(['2 Pieces, Locked', 'Unlock']));
   await studio.press('l');
   d = await studio.diag();
   expect(lockedOnes(d)).toEqual([]);
@@ -62,9 +62,9 @@ test('the Lock button locks the rest of a selection that is locked in part', asy
   await open(studio, locking('a'));
   await clickPiece(studio, at('a'));
   expect((await studio.diag()).sel, 'a click still selects a locked piece').toEqual(['a']);
-  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Brick 2 × 2, locked', 'Unlock']));
+  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Brick 2 × 2, Locked', 'Unlock']));
   await clickPiece(studio, at('b'), { modifiers: ['Shift'] });
-  expect(await textShown(studio)).toEqual(expect.arrayContaining(['2 pieces, 1 locked', 'Lock']));
+  expect(await textShown(studio)).toEqual(expect.arrayContaining(['2 Pieces, 1 Locked', 'Lock']));
   await studio.click('edit:lock');
   let d = await studio.diag();
   expect(lockedOnes(d)).toEqual(['a', 'b']);

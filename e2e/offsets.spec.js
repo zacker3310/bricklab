@@ -196,7 +196,7 @@ test('with half steps on a piece in hand goes to the nearest half on the table',
   await studio.click('part:b11');
   await studio.clickWorld(6, 0, 6.5);
   expect(place(await last(studio))).toEqual([5, 0, 6, 10, 0]);
-  expect(await hint(studio)).toContain('Half Steps');
+  expect(await hint(studio)).toContain('Half steps');
 });
 test('the ghost is drawn where the click then puts the piece, half a stud on along x and along z', async ({
   studio,
