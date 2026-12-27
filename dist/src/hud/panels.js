@@ -25,6 +25,13 @@ import {
   MORE_BUTTON,
   selectionTools,
 } from './edit.js';
+// What Move and Select say of the selection, or of how to make one.
+export const pickHint = (s, tool) =>
+  tool === 'select'
+    ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
+    : s.sel.length
+      ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
+      : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const s = this.s,
@@ -43,12 +50,7 @@ export function hint() {
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
-  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry)))
-    return s.tool === 'select'
-      ? `Shift adds and takes out  ·  Shift-drag a box  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Arrows nudge'}  ·  Click a piece for actions`
-      : s.sel.length
-        ? `Drag a handle  ·  Arrows ${s.half ? 'go half a stud' : 'nudge'}  ·  Click a value to type  ·  ${groupInHand(s) ? 'Alt-click picks one piece' : 'Shift-drag a box'}  ·  ${shortcut('K')} commands`
-        : `Click pieces to select  ·  Shift or ${commandKey()} adds  ·  Shift-drag a box`;
+  if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry))) return pickHint(s, s.tool);
   if (s.carry) {
     const esc = s.carry.mode === 'copy' ? 'Esc cancels' : 'Esc puts it back';
     return `${s.snapWhy || 'Click where it should go'}${s.spots ? '  ·  Tab for the next' : ''}  ·  R to rotate  ·  ${esc}${halves}`;
@@ -149,7 +151,8 @@ export function inspector() {
 }
 const MORE_TOOLS = 'More of what can be done with the selection';
 // The rows of buttons that the inspector shows, and how high everything in it is: `field` for each row with a number, or
-// none, `words` for the millimetres and `pitch` for a row of buttons. It ends over the hint. Where not all of them fit it
+// none, `words` for the millimetres and `pitch` for a row of buttons. It ends over the hint, whichever of Move and Select is
+// in hand, so that the rows keep their places from one to the other. Where not all of them fit it
 // is set closer, and where that is not enough More turns to the rest, which leaves the numbers out.
 function inspectorRows(hud, top, fields) {
   const { s } = hud,
@@ -186,7 +189,7 @@ function inspectorRows(hud, top, fields) {
     ];
   // What was hidden can be shown again without a look behind More.
   if (s.visOff.size) all.splice(1, 0, ...all.splice(5, 1));
-  const room = hud.hintTop - top - 56 - 12,
+  const room = Math.min(hud.hintTop, ...hud.pickTops) - top - 56 - 12,
     fits = ({ field, words, pitch }, n) => fields * field + words + n * pitch <= room,
     roomy = { field: 38, words: 22, pitch: 34 },
     close = { field: 34, words: 0, pitch: 30 },
