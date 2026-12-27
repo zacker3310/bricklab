@@ -46,7 +46,7 @@ test('Fix shows what would fall where, changes nothing, and Apply makes it one s
     { id: 'air-low', part: 'b22', x: 6, y: 0, z: 6 },
     { id: 'air-high', part: 'b22', x: 6, y: 3, z: 6 },
   ]);
-  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Drop 2 pieces', 'Cancel', 'Apply']));
+  expect(await textShown(studio)).toEqual(expect.arrayContaining(['Drop 2 Pieces', 'Cancel', 'Apply']));
   // It is seen in the scene: the pieces are drawn where they would be.
   const drawn = await studio.page.evaluate(async () => {
     const { world } = await import('./src/studio/stage.js');
@@ -128,7 +128,7 @@ test('the bar, the message, Undo and an assistant count the copies that go with 
     { findings } = await call(studio, 'check_brick_build', { repairs: true });
   expect(findings[0].repair.label).toBe(label);
   expect((await askFix(studio)).preview.map((b) => b.part)).toEqual(['p22', 'p22']);
-  expect(await textShown(studio)).toContain(label);
+  expect(await textShown(studio)).toContain('Swap 2 Tiles for Plates');
   await studio.click('fix:apply');
   const d = await studio.until((now) => !now.fix, 'the swap');
   expect([d.undoLabel, d.project.bricks.map((b) => b.part)]).toEqual([label, ['p22', 'p22', 'b22']]);
@@ -244,7 +244,7 @@ test('Cancel and Esc give back what was hidden, the section plane, the tool and 
   await studio.clickWorld(1, 3, 1);
   await studio.click('xf:isolate');
   await studio.until((d) => d.visOff === 2, 'the floating ones to be hidden');
-  await command(studio, 'Section plane');
+  await command(studio, 'Section Plane');
   await studio.until((d) => d.view.section, 'the section plane');
   await studio.click('section:done');
   const looks = (d) => [d.tool, d.sel, d.visOff, d.hiddenByHand, d.view.section, d.view.cut, d.view.bar],

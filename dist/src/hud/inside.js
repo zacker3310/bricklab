@@ -131,7 +131,7 @@ export function explodeBar(hud) {
       ['explode:done', 'Done', 54, { small: true, active: true, aria: 'Put the build together again' }],
     ];
   hud.rr(x, y, w, h, 18, '#172330f7', null);
-  hud.text(small ? 'Exploded' : 'Exploded view', x + 16, y + 32, 14, C.text, 700);
+  hud.text(small ? 'Exploded' : 'Exploded View', x + 16, y + 32, 14, C.text, 700);
   hud.text(`${small ? '' : 'Spread '}${Math.round(spread * 100)}%`, x + 16, y + 54, 12, C.muted);
   let right = x + w - 10;
   for (const [id, label, bw, options] of buttons.toReversed()) {

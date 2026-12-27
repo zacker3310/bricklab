@@ -68,7 +68,7 @@ test('a mirrored copy keeps the finish', async ({ studio }) => {
   await studio.clickWorld(1, 6, 1);
   await studio.until((d) => d.sel[0] === 'a', 'the piece to be selected');
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('Mirror copy in Z');
+  await studio.page.keyboard.type('Mirror Copy in Z');
   await studio.press('Enter');
   const d = await studio.until((d) => d.project.bricks.length === 3, 'the mirrored copy');
   expect(d.project.bricks[2].finish).toBe('metallic');

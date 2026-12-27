@@ -155,7 +155,7 @@ test('a flat camera chosen during a sub-build is kept after it', async ({ studio
 test('pieces of a sub-build are picked where they are drawn, also behind a section plane', async ({ studio }) => {
   await studio.open({ project: stair(ASIDE) });
   // The plane across y cuts everything above the first course away.
-  await run(studio, 'Section plane');
+  await run(studio, 'Section Plane');
   await studio.click('section:y');
   while (!(await studio.zone('section:less')).disabled) await studio.click('section:less');
   await studio.click('section:done');
@@ -179,7 +179,7 @@ test('the name is asked for in a form, from the bar and from the palette, and an
   await expect.poll(async () => (await steps(studio)).at(-1)).toEqual({ attach: 'sub-1', name: '<b>Dach</b>' });
   expect((await studio.diag()).undoLabel).toBe('Rename sub-build');
   expect((await studio.diag()).steps.i).toBe(1);
-  await run(studio, 'Name this sub-build');
+  await run(studio, 'Name This Sub-build');
   await fillForm(studio.page, { name: '' });
   await applyForm(studio.page);
   await expect.poll(async () => (await steps(studio)).at(-1)).toEqual({ attach: 'sub-1' });

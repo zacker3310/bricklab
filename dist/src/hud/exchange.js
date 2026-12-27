@@ -15,10 +15,10 @@ const small = (hud) => (hud.w < 500 ? 11 : 12);
 
 export function exchangeTitle(hud, type) {
   return {
-    export: 'Take your build with you',
-    missing: 'Not every piece can go',
-    reading: 'Reading the file',
-    report: hud.s.exchange?.opened ? 'LDraw file opened' : 'Nothing was opened',
+    export: 'Take Your Build with You',
+    missing: 'Not Every Piece Can Go',
+    reading: 'Reading the File',
+    report: hud.s.exchange?.opened ? 'LDraw File Opened' : 'Nothing Was Opened',
   }[type];
 }
 const LAYOUT = { export: exportLayout, missing: missingLayout, reading: readingLayout, report: reportLayout },
@@ -61,7 +61,7 @@ function exportLayout(hud, mw) {
     files = [
       [
         'download',
-        'Download project (.bricklab)',
+        'Download Project (.bricklab)',
         'Project (.bricklab)',
         'Editable file • every brick, colour and position',
       ],
@@ -79,7 +79,7 @@ function exportLayout(hud, mw) {
             'LDraw (.ldr)',
             'For other brick programs, in the order of the steps',
           ],
-      ['gltf:export', 'Download 3D model (.glb)', '3D model (.glb)', 'For 3D programs, 8 mm to a stud'],
+      ['gltf:export', 'Download 3D Model (.glb)', '3D Model (.glb)', 'For 3D programs, 8 mm to a stud'],
     ],
     picture = pictureOf(hud.s, hud.coarse),
     says = pictureWords(picture),
@@ -102,7 +102,7 @@ function exportLayout(hud, mw) {
       photo = () => {
         // Beside each other the sizes get what a finger needs of them first.
         const w = wide ? Math.max((inner - 12) / 2, 230) : inner;
-        buttons.push({ id: 'photo', label: 'Save image (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
+        buttons.push({ id: 'photo', label: 'Save Image (.png)', x: 0, y, w: wide ? inner - 12 - w : w, h: bh });
         if (!wide) y += bh + GAP;
         sizes(inner - w, y, w);
         y += bh;
@@ -212,7 +212,7 @@ function missingDialog(hud, l, { x, y, mw, mh }) {
   const bw = (mw - 60) / 2,
     yy = y + mh - 60;
   hud.button('export', 'Back', x + 24, yy, l.rest ? bw : mw - 48, 44);
-  if (l.rest) hud.button('ldraw:anyway', 'Export anyway', x + 36 + bw, yy, bw, 44, { active: true });
+  if (l.rest) hud.button('ldraw:anyway', 'Export Anyway', x + 36 + bw, yy, bw, 44, { active: true });
 }
 
 // --- Reading ---
@@ -302,5 +302,5 @@ function reportDialog(hud, l, { x, y, mw, mh }) {
     if (col === l.cols - 1) yy += h + GAP;
   });
   print(hud, l.notes, x + 24, yy + 6, l.size, C.muted);
-  hud.button('report:copy', 'Copy report', x + 24, y + mh - 56, mw - 48, 44);
+  hud.button('report:copy', 'Copy Report', x + 24, y + mh - 56, mw - 48, 44);
 }

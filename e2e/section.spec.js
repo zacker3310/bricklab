@@ -26,7 +26,7 @@ async function command(studio, text, name) {
   await expect(palette(studio.page)).toHaveCount(0);
   await studio.frames();
 }
-const open = (studio) => command(studio, 'section', 'Section plane');
+const open = (studio) => command(studio, 'section', 'Section Plane');
 // The colour of the middle of a piece's front face and of its top.
 async function seen(studio, [x, y, z]) {
   const d = await studio.settled(),
@@ -283,7 +283,7 @@ test('Undo of a delete behind the plane brings the piece back unseen, and it is 
   expect(d.view.cut).toBe(1);
   await studio.clickWorld(7, 1.5, 2);
   expect((await studio.diag()).sel).toEqual([]);
-  await command(studio, 'unhide', 'Show all pieces');
+  await command(studio, 'unhide', 'Show All Pieces');
   expect((await studio.diag()).view).toMatchObject({ section: null, bar: null, cut: 0 });
   await studio.clickWorld(7, 1.5, 2);
   expect((await studio.diag()).sel).toEqual(['right']);
@@ -363,7 +363,7 @@ test('another build, and Undo back to the first, come without a section, and the
   await studio.open({ project: PAIR });
   await studio.press('x');
   await open(studio);
-  await command(studio, 'new build', 'New build');
+  await command(studio, 'new build', 'New Build');
   await studio.until((d) => d.pieces === 0, 'the empty plate');
   let d = await studio.diag();
   expect(d.view).toMatchObject({ section: null, bar: null, cut: 0, xray: true });

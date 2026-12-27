@@ -726,7 +726,7 @@ for (const { name, use } of DEVICES)
       const { castle, house } = await twoBuilds(studio, page);
       await stored(studio, 1);
       await openShelf(studio);
-      const grid = await studio.until((d) => d.library.state === 'ready' && d.modal === 'projects', 'My builds');
+      const grid = await studio.until((d) => d.library.state === 'ready' && d.modal === 'projects', 'My Builds');
       const has = await page.evaluate(async () => {
         const { hud } = await import('./src/studio/stage.js'),
           { pageOf } = await import('./src/hud/builds.js');

@@ -335,7 +335,7 @@ test('go() with no step to make changes nothing and tells nobody, and an edit af
   m.transaction(() => (m.name = 'B'), 'Rename', 'name');
   assert.equal(m.past.length, 2);
   assert.equal(m.go(-1), -1);
-  assert.equal(m.name, 'Untitled build');
+  assert.equal(m.name, 'Untitled Build');
   // A walk parts two edits that would have been one step.
   m.go(1);
   m.transaction(() => (m.name = 'C'), 'Rename', 'name');
@@ -359,7 +359,7 @@ test('a walk past an opening hands the listeners the build that was left, as und
   assert.deepEqual(left, [now, undefined]);
   assert.equal(m.go(2), 2);
   assert.equal(left[2].bricks.length, 0);
-  assert.equal(left[2].name, 'Untitled build');
+  assert.equal(left[2].name, 'Untitled Build');
 });
 test('after a walk nothing has just fallen, whatever the last edit let fall', () => {
   const m = new Model({ gravity: true });

@@ -126,7 +126,7 @@ async function moveTo() {
     return;
   }
   const typed = await askFields(
-    'Move picked pieces to a step',
+    'Move Picked Pieces to a Step',
     [{ name: 'step', label: `Step, 1 to ${list.length}`, value: state.steps.i + 1, inputMode: 'numeric' }],
     ({ step }) =>
       /^\s*\d+\s*$/.test(step) ? (stepEdit(opOf(step), { dryRun: true }).error ?? null) : 'Type the number of a step',
@@ -164,7 +164,7 @@ async function rename({ list, i }) {
     return;
   }
   const { build } = model,
-    typed = await askFields('Name this sub-build', [
+    typed = await askFields('Name This Sub-build', [
       { name: 'name', label: 'Name', value: name, wide: true, maxLength: STEP_LIMITS.name },
     ]),
     at = typed ? placeAfter(list[i], i, build) : -1;
@@ -178,14 +178,14 @@ async function writeNote({ list, i, pick }) {
     { note, at, ids } = step,
     picked = pick.find((id) => ids.includes(id)),
     typed = await askFields(
-      `Note on step ${i + 1}`,
+      `Note on Step ${i + 1}`,
       [
         { name: 'note', label: 'Note', value: note ?? '', wide: true, dir: 'auto', maxLength: STEP_LIMITS.note },
         ...(picked || at
           ? [
               {
                 name: 'at',
-                label: picked ? 'Point at the picked piece' : 'Keep pointing at its piece',
+                label: picked ? 'Point at the Picked Piece' : 'Keep Pointing at Its Piece',
                 type: 'checkbox',
                 value: true,
               },
@@ -242,7 +242,7 @@ async function reset() {
     { instructions } = model;
   if (lost) {
     const about = `This removes ${lost} from the steps. Undo brings all of it back.`;
-    if (!(await askFields('Back to automatic steps?', [], undefined, 'Reset', about))) return;
+    if (!(await askFields('Back to Automatic Steps?', [], undefined, 'Reset', about))) return;
     // What was asked about may be gone by now, and other notes there instead.
     if (model.instructions !== instructions) {
       toast('The steps have changed meanwhile. Reset them again if you still want to.');
@@ -286,7 +286,7 @@ export function stepAction(id) {
   else if (what === 'auto') reset();
   else if (what.startsWith('card:')) pickCard(+what.slice(5));
   else if (what === 'note:text' && steps && !steps.edit)
-    askFields(`Note on step ${steps.i + 1}`, [], undefined, 'Done', steps.list[steps.i].note);
+    askFields(`Note on Step ${steps.i + 1}`, [], undefined, 'Done', steps.list[steps.i].note);
   else if (what in EDITS) {
     const { i } = steps ?? {};
     if (!steps?.edit) startEditing();

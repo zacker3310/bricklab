@@ -6,7 +6,7 @@ import * as T from '../dist/vendor/three.webgpu.js';
 import { geometry, standing } from '../dist/src/mould.js';
 import { drawn } from './support/drawn.js';
 import { high, pictureScale } from '../dist/src/hud/primitives.js';
-import { PARTS, GROUPS, COLORS, fullName } from '../dist/src/model.js';
+import { PARTS, GROUPS, COLORS, partTitle } from '../dist/src/model.js';
 
 const REAL = { PARTS: [...PARTS], GROUPS: [...GROUPS], COLORS: [...COLORS] };
 // Runs `look` with more groups and colours in the parts table: each new group holds a few of the parts under other ids.
@@ -240,7 +240,7 @@ test('the catalog opens on the page of the piece in hand, and on the first where
 test('the tiles say what they are, and the heading says how many there are', () => {
   const hud = drawn(1440, 900, { category: 'Links' });
   for (const p of PARTS.filter((p) => p.group === 'Links'))
-    assert.equal(hud.zones.find((z) => z.id === `part:${p.id}`).label, fullName(p));
+    assert.equal(hud.zones.find((z) => z.id === `part:${p.id}`).label, partTitle(p));
 });
 
 test('both catalogs have a button that searches the pieces, and the open tab says how many shapes it has', () => {
@@ -252,7 +252,7 @@ test('both catalogs have a button that searches the pieces, and the open tab say
   ]) {
     const button = hud.zones.find((z) => z.id === 'pieces'),
       say = (name) => hud.zones.find((z) => z.id === `category:${name}`).label;
-    assert.equal(button.label, 'Search pieces');
+    assert.equal(button.label, 'Search Pieces');
     assert.ok(button.w >= wide && button.h >= high, `${button.w} by ${button.h}`);
     assert.equal(say('Bricks'), 'Bricks, 11 shapes');
     assert.equal(say('Plates'), 'Plates');
@@ -305,9 +305,9 @@ test('the star is about the piece in hand: filled where it is starred, and it sa
     };
     const [off, empty] = look(['b24']),
       [on, filled] = look(['b24', 'l14s']);
-    assert.equal(off.label, 'Star Link 1 × 4, side by side');
+    assert.equal(off.label, 'Star Link 1 × 4, Side by Side');
     assert.deepEqual(empty, ['star']);
-    assert.equal(on.label, 'Unstar Link 1 × 4, side by side. It is starred');
+    assert.equal(on.label, 'Unstar Link 1 × 4, Side by Side. It is starred');
     assert.deepEqual(filled, ['starred']);
     assert.deepEqual([on.w, on.h], [size, size]);
   }
@@ -317,7 +317,7 @@ test('the name and the turn of the piece in hand stay clear of the star on the d
   for (const { id } of PARTS) {
     const hud = drawn(1000, 700, { part: id, rotation: 3 }),
       star = hud.zones.find((z) => z.id === 'star'),
-      name = hud.items.find((it) => it.str === fullName(PARTS.find((p) => p.id === id))),
+      name = hud.items.find((it) => it.str === partTitle(PARTS.find((p) => p.id === id))),
       turn = hud.items.find((it) => it.str === '270°');
     assert.ok(name.x + hud.textWidth(name.str, name.size, name.weight) <= star.x, id);
     assert.ok(name.size >= 10, `${id} is written at ${name.size} px`);
@@ -375,9 +375,16 @@ test('under Recent and Starred every tile says which kind of piece it is, and no
   }
   assert.equal(said.size, PARTS.length);
   assert.equal(new Set(said.values()).size, PARTS.length, [...said.values()].join('; '));
+  // Every word is one of the piece's own name, and only "Side" may be left out.
+  const words = (name) => name.replaceAll(',', '').split(' ').sort();
+  for (const p of PARTS)
+    assert.deepEqual(words(said.get(`part:${p.id}`)), words(partTitle(p).replace(/^Side /, '')), p.id);
   assert.equal(said.get('part:b24'), 'Brick 2 × 4');
-  assert.equal(said.get('part:rp22'), 'Round 2 × 2 plate');
-  assert.equal(said.get('part:n12o'), 'Studs 1 × 2 2 sides');
+  assert.equal(said.get('part:wf43'), 'Window Frame 1 × 4 × 3');
+  assert.equal(said.get('part:a14'), 'Arch 1 × 4');
+  assert.equal(said.get('part:ku12'), 'Bracket 1 × 2 Up');
+  assert.equal(said.get('part:rp22'), 'Round 2 × 2 Plate');
+  assert.equal(said.get('part:n12o'), 'Studs 1 × 2 2 Sides');
 });
 
 test('a small picture of a door is no higher than that of the parts there were, and theirs are as they were', () => {

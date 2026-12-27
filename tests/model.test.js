@@ -82,10 +82,10 @@ test('defaults: gravity is off and a new workshop starts on an empty plate', asy
   assert.equal(DEFAULT_GRAVITY, false);
   const m = new Model();
   assert.equal(m.gravity, false);
-  assert.equal(m.name, 'Untitled build');
+  assert.equal(m.name, 'Untitled Build');
   const first = starter();
   assert.equal(first.bricks.length, 0);
-  assert.equal(first.name, 'Untitled build');
+  assert.equal(first.name, 'Untitled Build');
   const floating = { format: 'bricklab', version: 1, name: 'Floaty', bricks: [{ id: 'a', ...b, y: 9 }] };
   assert.equal(validateProject(floating).bricks[0].y, 9);
 });

@@ -60,7 +60,7 @@ test('a finish chosen on the page is in hand, is seen before it is placed, stays
     [COLOR.coral, undefined],
   ]);
   expect('finish' in d.project.bricks[3]).toBe(false);
-  await command(studio, 'Finish: metal');
+  await command(studio, 'Finish: Metal');
   expect((await studio.diag()).hand.finish).toBe('metallic');
   await studio.reload();
   d = await studio.diag();
@@ -106,13 +106,13 @@ test('a command gives a whole selection a finish in one step, and refuses as pai
   // All but the locked one.
   await studio.press('ControlOrMeta+a');
   await studio.until((d) => d.sel.length === 3, 'three pieces');
-  await command(studio, 'Finish: clear');
+  await command(studio, 'Finish: Clear');
   let d = await studio.until((now) => now.history.undo === 1, 'the finish');
   expect(await finishes(studio)).toEqual(['transparent', 'transparent', 'transparent', undefined]);
   expect(d.undoLabel).toBe('Change the finish of 2 pieces');
   expect(d.toast).toBe('2 pieces are clear now');
   expect(d.hand.finish).toBeUndefined();
-  await command(studio, 'Finish: clear');
+  await command(studio, 'Finish: Clear');
   d = await studio.diag();
   expect([d.toast, d.history.undo]).toEqual(['They are clear already', 1]);
   await studio.press('Control+z');
@@ -121,7 +121,7 @@ test('a command gives a whole selection a finish in one step, and refuses as pai
   // With a locked one among them nothing changes at all.
   await clickPiece(studio, project.bricks[3], { modifiers: ['Shift'] });
   await studio.until((d) => d.sel.length === 4, 'the locked one as well');
-  await command(studio, 'Finish: metal');
+  await command(studio, 'Finish: Metal');
   d = await studio.diag();
   expect(d.toast).toBe('1 piece is locked. Unlock it first.');
   expect(d.history.undo).toBe(0);
@@ -160,13 +160,13 @@ test('a copy that a pattern makes takes no finish of its own, and all of them ta
   const copy = project.bricks.find((b) => b.id !== 'a');
   await clickPiece(studio, copy);
   await studio.until((d) => d.sel.length === 1 && d.sel[0] === copy.id, 'the copy alone');
-  await command(studio, 'Finish: metal');
+  await command(studio, 'Finish: Metal');
   const d = await studio.diag();
   expect(d.toast).toBe('This piece comes from a pattern. Edit its source, or dissolve the pattern first.');
   expect(d.project).toEqual(project);
   await clickPiece(studio, source);
   await studio.until((now) => now.sel[0] === 'a', 'the source');
-  await command(studio, 'Finish: metal');
+  await command(studio, 'Finish: Metal');
   await studio.until((now) => now.history.undo === 2, 'the finish');
   expect(await finishes(studio)).toEqual(Array(4).fill('metallic'));
 });
@@ -177,16 +177,16 @@ test('a command for the selection leaves the steps editor, which does not show i
   await studio.open({ project: build([piece('a', -8, COLOR.coral), piece('b', 4, COLOR.azure)]) });
   await studio.click('steps:open');
   await studio.click('steps:edit');
-  await command(studio, 'Finish: clear');
+  await command(studio, 'Finish: Clear');
   expect((await studio.diag()).steps).toBeTruthy();
-  await command(studio, 'Finish: solid');
+  await command(studio, 'Finish: Solid');
   await studio.click('steps:edit');
   await studio.click('steps:close');
   await studio.press('w');
   await clickPiece(studio, piece('a', -8, COLOR.coral));
   await studio.click('steps:open');
   await studio.click('steps:edit');
-  await command(studio, 'Finish: metal');
+  await command(studio, 'Finish: Metal');
   const d = await studio.until((now) => now.history.undo === 1, 'the finish');
   expect(d.steps).toBeFalsy();
   expect(await finishes(studio)).toEqual(['metallic', undefined]);
@@ -205,7 +205,7 @@ test('the buttons on the page are for the piece in hand, also while pieces are s
   expect(d.project).toEqual(project);
   // With the page closed the command is for what is selected.
   await studio.press('Escape');
-  await command(studio, 'Finish: clear');
+  await command(studio, 'Finish: Clear');
   d = await studio.until((now) => now.history.undo === 1, 'the finish');
   expect([d.hand.finish, ...d.project.bricks.map((b) => b.finish)]).toEqual(['metallic', 'transparent', undefined]);
 });

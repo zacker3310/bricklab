@@ -48,7 +48,7 @@ test('copies around a point are made in one step, follow their source, stay over
   await studio.open({ project: TOWER });
   await pick(studio, tower);
   await studio.click('xf:around');
-  await expect(form(page).locator('h2')).toHaveText('Copies around a point');
+  await expect(form(page).locator('h2')).toHaveText('Copies Around a Point');
   expect(await formValues(page)).toEqual({ count: '4', cx: '0', cz: '0' });
   for (const [values, why] of [
     [{ count: '3' }, 'A circular pattern is 2 or 4 around; 3 comes to 3'],
@@ -135,7 +135,7 @@ test('a linked mirror image takes the far side of the selection, and turns a rig
   await studio.open({ project: build([wing]) });
   await pick(studio, wing);
   await studio.click('xf:reflect');
-  await expect(form(page).locator('h2')).toHaveText('Linked mirror image');
+  await expect(form(page).locator('h2')).toHaveText('Linked Mirror Image');
   const { axis, at: right } = await formValues(page);
   expect([axis, right]).toEqual(['x', '5']);
   // The plane is offered anew for the other axis, but not over a number that was typed.
@@ -178,7 +178,7 @@ test('the centre is offered where the pivot is, and beside a piece that stands o
   const middle = piece('middle', 'b24', -1, 0, -1, COLOR.leaf);
   await studio.open({ project: build([middle]) });
   await pick(studio, middle);
-  await run(studio, 'around', 'Linked copies around a point…');
+  await run(studio, 'around', 'Linked Copies Around a Point…');
   // The corner of the piece that is nearest: about the middle its copies would stand in it.
   const { cx, cz } = await formValues(page);
   expect([Math.abs(cx), Math.abs(cz)]).toEqual([1, 1]);
@@ -206,9 +206,9 @@ test('a copy cannot be the source of another pattern, and nothing selected asks 
     });
   await studio.open({ project });
   await studio.press('w');
-  await run(studio, 'reflection', 'Linked mirror image…');
+  await run(studio, 'reflection', 'Linked Mirror Image…');
   await expect(form(page)).toHaveCount(0);
-  expect(await textSeen(studio)).toContain('Select some pieces with the Move tool first');
+  expect(await textSeen(studio)).toContain('Select some pieces with the Move Tool first');
   await studio.press('ControlOrMeta+a');
   for (const id of ['xf:around', 'xf:reflect']) {
     await studio.click(id);

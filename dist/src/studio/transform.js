@@ -38,7 +38,7 @@ export function edit(ops, label, coalesce = null) {
 export function need() {
   const list = selBricks();
   if (!list.length) {
-    toast('Select some pieces with the Move tool first');
+    toast('Select some pieces with the Move Tool first');
     return null;
   }
   return list;
@@ -104,11 +104,11 @@ async function arrayDialog() {
     values = await askFields(
       'Array',
       [
-        { name: 'count', label: 'How many in total', value: 3 },
+        { name: 'count', label: 'How Many in Total', value: 3 },
         { name: 'x', label: 'Step in X (studs)', value: Math.ceil(b.x2 - b.x) },
         { name: 'y', label: 'Step in Y (plates)', value: 0 },
         { name: 'z', label: 'Step in Z (studs)', value: 0 },
-        { name: 'link', label: 'Keep linked to the source', type: 'checkbox', value: false },
+        { name: 'link', label: 'Keep Linked to the Source', type: 'checkbox', value: false },
       ],
       (v) => {
         try {
@@ -167,14 +167,14 @@ function centreFor(b) {
   return { cx: near(b.x, b.x2), cz: near(b.z, b.z2) };
 }
 const linkAround = () =>
-  linkDialog('Copies around a point', 'The copies stand in quarter turns and follow their source.', (b) => ({
+  linkDialog('Copies Around a Point', 'The copies stand in quarter turns and follow their source.', (b) => ({
     kind: 'circular',
     count: 4,
     ...centreFor(b),
   }));
 // The plane is offered at the far side, where the copy of Twin stands.
 const linkMirror = () =>
-  linkDialog('Linked mirror image', 'The image follows its source.', (b) => ({ kind: 'mirror', axis: 'x', at: b.x2 }), {
+  linkDialog('Linked Mirror Image', 'The image follows its source.', (b) => ({ kind: 'mirror', axis: 'x', at: b.x2 }), {
     at: (list) => (v) => exactBox(list)[v.axis === 'x' ? 'x2' : 'z2'],
   });
 // A step as it was typed or read, in studs and plates, as moved() takes it: half a stud is the least there is.
@@ -218,7 +218,7 @@ async function positionDialog(by = false) {
         ),
       ),
     values = await askFields(
-      by ? 'Move by' : 'Position',
+      by ? 'Move By' : 'Position',
       [
         { name: 'x', label: 'X (studs)', value: now.x },
         { name: 'y', label: 'Y (plates)', value: now.y },

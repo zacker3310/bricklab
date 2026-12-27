@@ -61,11 +61,11 @@ const verbs = {
 // Opens the panel in front of whatever has its place, and answers whether it is open. Steps keeps its own.
 function openViewPanel() {
   if (state.steps) {
-    toast('Leave Steps to open the View panel');
+    toast('Leave Steps to open the View Panel');
     return false;
   }
   if (state.view.explode) {
-    toast('Leave the exploded view to open the View panel');
+    toast('Leave the exploded view to open the View Panel');
     return false;
   }
   closeWheel();

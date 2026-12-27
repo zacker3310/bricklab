@@ -80,7 +80,7 @@ for (const { name, use } of DEVICES)
       const [start] = versionsIn(await everything(page), house);
       await until(() => versionZones(studio)).toEqual([start.id]);
       expect([start.reason, start.doc]).toEqual(['opened', HOUSE]);
-      await says(studio, 'Before you started');
+      await says(studio, 'Before You Started');
       await says(studio, /^today \d\d:\d\d · 2 pieces$/);
       await press(studio, `lib:version:${start.id}`);
       await fits(studio, page, 'version');
@@ -121,7 +121,7 @@ for (const { name, use } of DEVICES)
       await says(studio, /^today \d\d:\d\d · 3 pieces$/);
       await fits(studio, page, 'saved');
       await press(studio, `lib:version:${kept.id}`);
-      await says(studio, 'Saved by you');
+      await says(studio, 'Saved by You');
       // It is what is on the plate, so there is nothing to restore.
       await press(studio, `lib:revert:${kept.id}`);
       // A narrow screen has it on two lines.
@@ -231,7 +231,7 @@ test('5: two tabs on one build: the second one to save keeps the copy of the fir
   expect(versions[0]).toMatchObject({ reason: 'elsewhere', doc: theirs });
   expect(namesIn(await everything(page))).toEqual(['Castle', 'House']);
   await openVersions(studio);
-  await says(studio, 'Changed in another tab');
+  await says(studio, 'Changed in Another Tab');
   await studio.click(`lib:version:${versions[0].id}`);
   await studio.click(`lib:revert:${versions[0].id}`);
   expect((await studio.until((d) => d.modal === null, 'it to be restored')).project).toEqual(theirs);
@@ -338,7 +338,7 @@ test('7: both commands are in the palette, and with the keyboard alone one gets 
     await palette(page).getByRole('combobox').fill(name);
     await studio.press('Enter');
   };
-  await run('Save a version');
+  await run('Save a Version');
   await applyForm(page);
   await until(async () => (await studio.diag()).toast).toBe('Version saved');
   await run('Versions');
@@ -375,7 +375,7 @@ test('7: without a library, and with nothing on the plate, the commands say why 
   await studio.reload();
   await studio.until((d) => d.library.state === 'unavailable', 'the library to be refused');
   await placeBrick(studio, 0, 0);
-  for (const name of ['Versions', 'Save a version']) {
+  for (const name of ['Versions', 'Save a Version']) {
     await run(name);
     await until(async () => (await studio.diag()).toast).toMatch(/^This window cannot keep a library/);
     await studio.page.waitForTimeout(3600);

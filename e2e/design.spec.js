@@ -85,7 +85,7 @@ const RAISED = build(
 
 // What Design says when there is nothing to list.
 const NO_PARAMETERS = 'Name a number, like gap = 2, and patterns can use it.';
-const NO_PATTERNS = 'Array with Keep linked makes one. Copies follow their source.';
+const NO_PATTERNS = 'Array with Keep Linked makes one. Copies follow their source.';
 // What the studio says when asked to change a piece that a pattern made.
 const COPY_LOCKED = 'This piece comes from a pattern. Edit its source, or dissolve the pattern first.';
 
@@ -123,7 +123,7 @@ async function typeExpression(studio, i, text) {
 async function parametersListed(studio) {
   const rows = [];
   let row = [];
-  for (const label of after(await textShown(studio), 'PARAMETERS', 'Add parameter')) {
+  for (const label of after(await textShown(studio), 'PARAMETERS', 'Add Parameter')) {
     if (label === '×') {
       rows.push(row);
       row = [];
@@ -162,11 +162,11 @@ async function complaintsShown(studio, count) {
 test('Add parameter asks for a name and a value, and Design lists what each one comes to', async ({ studio, page }) => {
   await studio.open({ project: FENCE });
   expect(zoneIds(await openDesign(studio))).toEqual(['close', 'param:add']);
-  expect(after(await textShown(studio), 'PARAMETERS', 'Add parameter')).toEqual([NO_PARAMETERS]);
+  expect(after(await textShown(studio), 'PARAMETERS', 'Add Parameter')).toEqual([NO_PARAMETERS]);
   expect((await patternsListed(studio))[0]).toBe(NO_PATTERNS);
 
   await studio.click('param:add');
-  await expect(form(page).locator('h2')).toHaveText('Add a parameter');
+  await expect(form(page).locator('h2')).toHaveText('Add a Parameter');
   expect(await formValues(page)).toEqual({ name: 'p1', expr: '2', unit: '' });
   // Spaces typed around the name or the unit are not part of them.
   await fillForm(page, { name: ' gap ', expr: '2', unit: ' studs ' });

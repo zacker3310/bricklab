@@ -128,7 +128,7 @@ test('the share view speaks of pieces and never of characters, and says nothing 
 });
 test('what is said of an opened link says where the build is only when it is there', () => {
   const doc = validateProject(build([brick(0)], { name: 'a\u202etxet' }));
-  assert.equal(opened(doc.name, { kept: true }), 'Opened atxet from a link. It is in My builds.');
+  assert.equal(opened(doc.name, { kept: true }), 'Opened atxet from a link. It is in My Builds.');
   assert.equal(opened('Fort', { kept: false }), 'Opened Fort from a link.');
   assert.equal(opened('Fort', { kept: false, over: true }), 'Opened Fort from a link. Undo brings yours back.');
 });

@@ -312,7 +312,7 @@ test('a tower moved 66 times while nothing draws it is sent once, whole, when it
   expect(total(await takeUploads(page), 'vertex'), 'vertex bytes while nothing draws the tower').toBe(0);
 
   await studio.press('Control+k');
-  await page.keyboard.type('Frame selection');
+  await page.keyboard.type('Frame Selection');
   await studio.press('Enter');
   await studio.settled();
   d = await quiet(studio);

@@ -85,7 +85,7 @@ test('Esc, Back and a click beside it close the page and do nothing else, and ot
 
 test('the command opens the page, and Tab and Enter pick a colour from it', async ({ studio, page }) => {
   await studio.open();
-  await command(studio, 'All colours…');
+  await command(studio, 'All Colours…');
   await studio.until((d) => d.palette, 'the page');
   await expect(palette(page)).toHaveCount(0);
   const ids = (await studio.diag()).zones.map((zone) => zone.id);

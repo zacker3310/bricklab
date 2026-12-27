@@ -2,7 +2,7 @@
 // frame can grow to fit its text. These functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this`
 // is the HUD.
 import { repairable } from '../repair.js';
-import { groundName, part } from '../model.js';
+import { groundName, part, titled } from '../model.js';
 import { partsList } from '../bom.js';
 import { shortcut } from '../commands.js';
 import { SEVERITY, C, plural } from './theme.js';
@@ -27,10 +27,10 @@ export function settingsLayout(mw) {
         ? 'Pieces need something to hold them up, and unsupported pieces fall.'
         : 'Pieces stay wherever you put them, even in mid-air.',
     ],
-    ['sound', 'Brick sounds', s.sound, 'A soft click when you place, paint or remove a piece.'],
+    ['sound', 'Brick Sounds', s.sound, 'A soft click when you place, paint or remove a piece.'],
     [
       'half',
-      'Half steps',
+      'Half Steps',
       s.half,
       s.half
         ? 'Pieces you move or place go by half a stud.'
@@ -119,18 +119,21 @@ export function modal(type) {
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
-  const ts = this.w < 500 ? 19 : 24;
+  const most = this.w < 500 ? 19 : 24;
   const titles = {
-    help: 'A little help. A lot of possibility.',
-    new: 'Start fresh?',
-    settings: 'Workshop settings',
-    check: 'Check the build',
-    parts: 'Parts list',
+    help: 'A Little Help. A Lot of Possibility.',
+    new: 'Start Fresh?',
+    settings: 'Workshop Settings',
+    check: 'Check the Build',
+    parts: 'Parts List',
     design: 'Design',
-    plate: 'Build plate',
-    cams: viewsTitle(this, mw - 84, ts),
+    plate: 'Build Plate',
+    cams: viewsTitle(this, mw - 84, most),
   };
   const title = titles[type] || exchangeTitle(this, type) || type,
+    // One that is only just too long is written a little smaller instead.
+    one = this.fit(title, mw - 84, most, 750),
+    ts = one < most - 2 ? most : one,
     tl = evenLines(this, title, this.lines(title, mw - 84, ts, 750).length, ts, 750);
   tl.forEach((line, i) => this.text(line, x + 24, y + 37 + (i - (tl.length - 1) / 2) * 22, ts, C.text, 750));
   exchangeDialog(this, type, x, y, mw, mh);
@@ -138,19 +141,19 @@ export function modal(type) {
   if (type === 'cams') viewsDialog(this, x, y, mw);
   if (type === 'help') {
     const rows = [
-      ['Place a brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
-      ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
+      ['Place a Brick', `Click the ${groundName(s.model.plate)} or a brick · Tab for the next spot`],
+      ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
       ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-      ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
-      ['Act on a piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
-      ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
+      ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],
+      ['Act on a Piece', 'Click it with Select, or right-click it, for the wheel · 1-8 pick · I eyedropper'],
+      ['Keep Going', 'Hold Shift (or press and hold) when picking · Esc stops'],
       ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-      ['Undo / redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
-      ['Quick views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
-      ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
-      ['Measure and search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
+      ['Undo / Redo', `${shortcut('Z')} · ${shortcut('Z', { shift: true })}`],
+      ['Quick Views', 'F reset view · O ortho · T top view · X X-ray · K undo steps · Esc cancel'],
+      ['Precise Moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
+      ['Measure and Search', `M measures · / finds a piece · ${shortcut('K')} finds a command`],
       ['Brackets', 'Building sideways on them is not in the studio yet'],
-      ['Keep your work', 'Autosave is local to this browser and device'],
+      ['Keep Your Work', 'Autosave is local to this browser and device'],
     ];
     const twoCols = h < 620,
       perCol = twoCols ? Math.ceil(rows.length / 2) : rows.length,
@@ -242,12 +245,14 @@ export function modal(type) {
     );
     l.rows.slice(page * per, page * per + per).forEach((r, i) => {
       const yy = y + 92 + i * 46,
-        def = part(r.part);
+        def = part(r.part),
+        name = titled(r.name),
+        colour = titled(r.colour);
       this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
       this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex, r.finish);
-      this.text(r.name, x + 78, yy + 20, this.fit(r.name, mw - 260, 14, 600), C.text, 600);
+      this.text(name, x + 78, yy + 20, this.fit(name, mw - 260, 14, 600), C.text, 600);
       // A finish goes under the colour, because beside it there is no room for one.
-      (r.finish ? r.colour.split(', ') : [r.colour]).forEach((line, k, { length }) =>
+      (r.finish ? colour.split(', ') : [colour]).forEach((line, k, { length }) =>
         this.text(line, x + mw - 150, yy + 28 - 8 * length + 16 * k, 12, C.muted),
       );
       this.text(`× ${r.qty}`, x + mw - 36, yy + 20, 14, C.text, 700, 'right');

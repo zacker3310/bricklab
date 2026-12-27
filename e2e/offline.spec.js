@@ -142,7 +142,7 @@ test('opens and draws with no network, still holding the build saved on this dev
   await reopenOffline(studio, context);
   const back = await studio.diag();
   expectDrawn(back);
-  expect(back.project.name).toBe('Untitled build');
+  expect(back.project.name).toBe('Untitled Build');
   expect(back.project.bricks.map(shape)).toEqual([{ part: 'b24', x: 0, y: 0, z: 0, r: 0, color: COLOR.sunflower }]);
 });
 
@@ -159,7 +159,7 @@ test('opens with no network at the address the installed app starts from', async
   expect(new URL(page.url()).search).toBe('');
   const back = await studio.diag();
   expectDrawn(back);
-  expect(back.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] });
+  expect(back.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled Build', bricks: [] });
 });
 
 test('opens the Concorde from My builds with no network', async ({ studio, context }) => {

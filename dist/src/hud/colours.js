@@ -1,6 +1,6 @@
 // The colours that have a place beside the pieces and round the paint ring, and the page with all of them. The functions
 // take the HUD as their first argument.
-import { COLORS, finishOf } from '../model.js';
+import { COLORS, finishOf, titled } from '../model.js';
 import { Shelf, colourSlots, paletteLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
@@ -35,7 +35,7 @@ export function allColours(hud, id, { x, y, w, h }, finish) {
       hover: hud.hover === id,
     }),
   );
-  hud.zones.push({ id, label: 'All colours', x, y, w, h });
+  hud.zones.push({ id, label: 'All Colours', x, y, w, h });
 }
 
 // The finishes by what their buttons and commands say.
@@ -79,9 +79,9 @@ export function palettePage(hud) {
     desk ? '#172330f2' : '#16212d',
     desk ? C.line : null,
   );
-  hud.zones.push({ id: 'colours:panel', label: 'All colours', ...panel, still: true });
-  const heading = wheel ? 'Paint this piece' : 'All colours',
-    now = colourName(chosen, finish),
+  hud.zones.push({ id: 'colours:panel', label: 'All Colours', ...panel, still: true });
+  const heading = wheel ? 'Paint This Piece' : 'All Colours',
+    now = titled(colourName(chosen, finish)),
     middle = title.y + title.h / 2;
   hud.text(heading, title.x, middle - 8, hud.fit(heading, title.w, desk ? 14 : 16, 750), C.text, 750);
   hud.text(now, title.x, middle + 9, hud.fit(now, title.w, 12, 400), C.muted);
@@ -123,7 +123,7 @@ export function palettePage(hud) {
     hud.button(`finish:${name}`, label, x, y, w, h, {
       active: name === (finish ?? 'solid'),
       small: true,
-      aria: `Finish: ${label.toLowerCase()}`,
+      aria: `Finish: ${label}`,
     });
   });
   if (layout.prev) {

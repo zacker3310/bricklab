@@ -1,11 +1,11 @@
 // The phone layouts, portrait and landscape: the controls that stay on screen (a top bar and a dock, or a rail), the
 // piece in hand, the view buttons, the catalog sheet, the menu and the bubble that touch placement shows. These
 // functions run as HUD methods: hud.js attaches them to HUD.prototype, so `this` is the HUD.
-import { groundName, part, fullName } from '../model.js';
+import { groundName, part, partTitle, titled } from '../model.js';
 import { sheetLayout } from '../catalog.js';
 import { colourName } from '../bom.js';
 import { C } from './theme.js';
-import { solid, room, clearSpot, pictureScale } from './primitives.js';
+import { solid, room, clearSpot, pictureScale, evenLines } from './primitives.js';
 import { showAll } from './panels.js';
 import { viewPanelShown } from './view.js';
 import { sectionBarShown } from './inside.js';
@@ -118,7 +118,7 @@ export function phone() {
       cx = (w - cw) / 2;
     this.rr(cx, this.coachY, cw, 46, 16, C.yellow, null, { role: 'toast', id: 'coach:dismiss' });
     this.text(text, w / 2, this.coachY + 23, this.fit(text, cw - 24, 14, 650), '#17202a', 650, 'center');
-    this.zones.push({ id: 'coach:dismiss', label: 'Dismiss tip', x: cx, y: this.coachY, w: cw, h: 46 });
+    this.zones.push({ id: 'coach:dismiss', label: 'Dismiss Tip', x: cx, y: this.coachY, w: cw, h: 46 });
   }
 }
 // The piece in hand: tapping it opens the catalog sheet.
@@ -126,26 +126,32 @@ export function pieceChip(x, y, w, h, square) {
   const s = this.s,
     p = part(s.part),
     id = 'sheet:toggle',
-    colour = colourName(s.color, s.finish);
+    colour = titled(colourName(s.color, s.finish));
   this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
   if (square) this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
   else {
     this.piece(p, x + 30, y + 16, pictureScale(p, 10, 26), s.color, s.finish);
-    const name = fullName(p);
-    this.text(name, x + 60, y + 21, this.fit(name, w - 68, 14, 700), C.text, 700);
-    this.text(colour, x + 60, y + 39, this.fit(colour, w - 68, 12, 400), C.muted);
+    // A name that would be too small to read on one line, or reach past the chip, stands on two, with its size in one piece.
+    const name = partTitle(p),
+      one = this.fit(name, w - 68, 14, 700),
+      rows = one < 10 ? evenLines(this, name.replaceAll(' × ', '\u00a0×\u00a0'), 2, 10, 700) : [name],
+      size = rows.length > 1 ? Math.min(...rows.map((row) => this.fit(row, w - 68, 10, 700))) : one;
+    rows.forEach((row, i) =>
+      this.text(row.replaceAll('\u00a0', ' '), x + 60, y + (rows.length > 1 ? 15 + i * 12 : 21), size, C.text, 700),
+    );
+    this.text(colour, x + 60, y + (rows.length > 1 ? 43 : 39), this.fit(colour, w - 68, 12, 400), C.muted);
   }
-  this.zones.push({ id, label: `Choose a piece and colour. In hand: ${colour} ${fullName(p)}`, x, y, w, h });
+  this.zones.push({ id, label: `Choose a piece and colour. In hand: ${colour} ${partTitle(p)}`, x, y, w, h });
 }
 export function viewButtons(x, y) {
-  this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset view' });
-  this.button('topview', '', x, y + 52, 44, 44, { icon: 'grid', aria: 'Top view' });
+  this.button('home', '', x, y, 44, 44, { icon: 'home', aria: 'Reset View' });
+  this.button('topview', '', x, y + 52, 44, 44, { icon: 'grid', aria: 'Top View' });
   // Beside Home, not under Top view: on a small phone the ring of colours needs all the height there is below.
   this.button('view', '', x - 52, y, 44, 44, {
     icon: 'camera',
     active: viewPanelShown(this.s, true),
     disabled: !!(this.s.steps || this.s.view.explode),
-    aria: 'View panel',
+    aria: 'View Panel',
   });
   // On a phone's side the space under these belongs to the bars along the bottom, so it stands beside them.
   if (this.mode === 'landscape') showAll(this, x - 144, y, 84, 44);
@@ -181,7 +187,7 @@ export function sheet() {
   this.rr(handle.x + (handle.w - bar) / 2, handle.y + 3, bar, 6, 3, '#4d6172', null, { role: 'card' });
   this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', ...handle });
   this.text('Pieces', handle.x, handle.y + 27, this.fit('Pieces', handle.w, 18, 800), C.text, 800);
-  this.button('pieces', 'Search pieces', search.x, search.y, search.w, search.h, { small: true });
+  this.button('pieces', 'Search Pieces', search.x, search.y, search.w, search.h, { small: true });
   star(this, layout.star);
   tabs(this, layout.tabs, open);
   tiles(this, pieces, layout, open, {
@@ -206,17 +212,17 @@ export function menu() {
   this.items.push({ kind: 'scrim', color: '#080f1844' });
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
   const items = [
-    ['projects', 'My builds', 'Your builds, starters and files'],
-    ['plate', 'Build plate', 'Its size, or the bare table'],
+    ['projects', 'My Builds', 'Your builds, starters and files'],
+    ['plate', 'Build Plate', 'Its size, or the bare table'],
     ['lib:share', 'Share', 'A link that holds this build'],
     ['export', 'Export', 'Download the project or a picture'],
     ['photo', 'Snapshot', 'Save a picture of the build'],
-    ['settings', 'Workshop settings', 'Gravity, sounds and half steps'],
+    ['settings', 'Workshop Settings', 'Gravity, sounds and half steps'],
     ['help', 'Help', 'Gestures and shortcuts'],
-    ['check', 'Check the build', 'Floating, loose and weak pieces'],
-    ['parts', 'Parts list', 'Counts by part and colour'],
+    ['check', 'Check the Build', 'Floating, loose and weak pieces'],
+    ['parts', 'Parts List', 'Counts by part and colour'],
     ['steps:open', 'Steps', 'Instructions, step by step'],
-    ['edit:history', 'Undo steps', 'Go back to any step'],
+    ['edit:history', 'Undo Steps', 'Go back to any step'],
     ['tool:measure', 'Measure', 'Distance between two pieces'],
     ['design', 'Design', 'Parameters and patterns'],
     ['palette', 'Commands', 'Every action, searchable'],

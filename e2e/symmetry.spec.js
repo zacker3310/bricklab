@@ -51,7 +51,7 @@ test('Y goes from off to X to Z to off, the chip moves the plane, and another bu
   await studio.until((now) => now.sel.length === 1, 'the piece to be selected');
   expect((await mirrorOn(studio)).symmetry).toEqual({ axis: 'x', at: 5 });
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('New build');
+  await studio.page.keyboard.type('New Build');
   await studio.page.keyboard.press('Enter');
   await studio.until((now) => now.pieces === 0, 'an empty plate');
   expect((await studio.diag()).symmetry).toBeNull();
@@ -473,7 +473,7 @@ test('the plane stays put in a drag, stays on the plate, ends Steps, and leaves 
   await studio.click('steps:open');
   await studio.until((now) => now.steps, 'Steps');
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('Symmetry across X');
+  await studio.page.keyboard.type('Symmetry Across X');
   await studio.page.keyboard.press('Enter');
   expect((await studio.until((now) => now.symmetry, 'symmetry')).steps).toBeNull();
 });
@@ -520,7 +520,7 @@ test('paint, finish, replace and the lock reach a hidden image too, and a sticky
   await studio.press('w');
   await studio.clickWorld(-5, 3, 1);
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('Hide selection');
+  await studio.page.keyboard.type('Hide Selection');
   await studio.page.keyboard.press('Enter');
   await studio.until((d) => d.hiddenByHand === 1, 'the left one to be hidden');
   await mirrorOn(studio);
@@ -573,7 +573,7 @@ test('an image that goes behind the section plane is told, and pulls no group ap
   await studio.open({ project: GROUP });
   await mirrorOn(studio);
   await studio.press('ControlOrMeta+k');
-  await studio.page.keyboard.type('Section plane');
+  await studio.page.keyboard.type('Section Plane');
   await studio.page.keyboard.press('Enter');
   await studio.until((d) => d.view.section, 'the section plane');
   if ((await studio.diag()).view.section.flip) await studio.click('section:flip');
@@ -616,7 +616,7 @@ test('what is left alone is told together with what went behind the section plan
     await studio.page.keyboard.type(command);
     await studio.page.keyboard.press('Enter');
   };
-  await run('Section plane');
+  await run('Section Plane');
   await studio.click('section:z');
   // The two at z 0 are to be cut away, and the one in the middle is not.
   if ((await studio.diag()).view.cut === 1) await studio.click('section:flip');

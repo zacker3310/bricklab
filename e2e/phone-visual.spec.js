@@ -13,7 +13,7 @@ import { test, expect, VIEW, expectView, matches, spot, still, swatches } from '
 function frame(studio) {
   const { width, height } = studio.viewport();
   return height > width
-    ? ['Untitled build', 'Autosave on this device', 'Build', 'Select', 'Move', 'Brick 2 × 4', 'Sunflower', 'Turn']
+    ? ['Untitled Build', 'Autosave on this device', 'Build', 'Select', 'Move', 'Brick 2 × 4', 'Sunflower', 'Turn']
     : ['Build', 'Select', 'Move', 'Turn'];
 }
 
@@ -23,7 +23,7 @@ test('the home screen matches its picture', async ({ studio }) => {
   await studio.open();
   // The tip about tapping to aim shows on every load of a touch screen, so it belongs in the picture.
   const d = await still(studio, [...frame(studio), 'Tap the plate to aim a brick, then tap Place.']);
-  expect(d.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled build', bricks: [] });
+  expect(d.project).toEqual({ format: 'bricklab', version: 1, name: 'Untitled Build', bricks: [] });
   expect(d.tool).toBe('build');
   expect(d.sheet).toBe(false);
   expect(d.menu).toBe(false);
@@ -44,7 +44,7 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
   const d = await still(studio, [
     ...frame(studio),
     'Pieces',
-    'Search pieces',
+    'Search Pieces',
     ...[
       'Bricks',
       'Plates',
@@ -59,7 +59,7 @@ test('the catalog sheet matches its picture', async ({ studio }) => {
       'Recent',
       'Starred',
     ],
-    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'corner'],
+    ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'Corner'],
   ]);
   expect(d.sheet).toBe(true);
   expect(d.menu).toBe(false);
@@ -86,17 +86,17 @@ test('the menu matches its picture', async ({ studio }) => {
   await studio.until((d) => d.menu, 'the menu to open');
   const d = await still(studio, [
     ...frame(studio),
-    ...['My builds', 'Your builds, starters and files'],
-    ...['Build plate', 'Its size, or the bare table'],
+    ...['My Builds', 'Your builds, starters and files'],
+    ...['Build Plate', 'Its size, or the bare table'],
     ...['Share', 'A link that holds this build'],
     ...['Export', 'Download the project or a picture'],
     ...['Snapshot', 'Save a picture of the build'],
-    ...['Workshop settings', 'Gravity, sounds and half steps'],
+    ...['Workshop Settings', 'Gravity, sounds and half steps'],
     ...['Help', 'Gestures and shortcuts'],
-    ...['Check the build', 'Floating, loose and weak pieces'],
-    ...['Parts list', 'Counts by part and colour'],
+    ...['Check the Build', 'Floating, loose and weak pieces'],
+    ...['Parts List', 'Counts by part and colour'],
     ...['Steps', 'Instructions, step by step'],
-    ...['Undo steps', 'Go back to any step'],
+    ...['Undo Steps', 'Go back to any step'],
     ...['Measure', 'Distance between two pieces'],
     ...['Design', 'Parameters and patterns'],
     ...['Commands', 'Every action, searchable'],

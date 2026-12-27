@@ -198,7 +198,7 @@ test('each printed step shows the pieces placed so far', async ({ studio, page }
   d = await studio.until((now) => now.steps, 'the steps to open');
   expect(d.steps).toEqual({ i: 0, n: 3 });
   await studio.click('steps:print');
-  const images = page.frameLocator('iframe[title="Printable instructions"]').locator('img');
+  const images = page.frameLocator('iframe[title="Printable Instructions"]').locator('img');
   // The cover's, and one for each step.
   await expect(images).toHaveCount(4);
   // The middle of each brick's front.

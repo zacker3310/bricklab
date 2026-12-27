@@ -358,7 +358,7 @@ test.describe('piece wheel', () => {
   });
 });
 
-test.describe('Move tool', () => {
+test.describe('Move Tool', () => {
   test('each tap adds a piece to the selection, a tap on the plate keeps it, and Done clears it', async ({
     studio,
   }) => {

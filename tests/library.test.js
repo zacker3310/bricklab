@@ -180,7 +180,7 @@ test('a doc the studio would refuse is stored all the same, because checking a d
   const { library } = fresh();
   const odd = { format: 'something else', version: 99, bricks: 'not a list', name: 42 };
   const made = await library.create({ doc: odd });
-  assert.equal(made.name, 'Untitled build');
+  assert.equal(made.name, 'Untitled Build');
   assert.equal(made.pieces, 0);
   assert.deepEqual((await library.open(made.id)).doc, odd);
 });
@@ -244,8 +244,8 @@ test('an empty name is refused with a message a person can read, and nothing cha
 });
 test('a build with a blank name is still kept: a new project is Untitled build, a save keeps the name', async () => {
   const { library } = fresh();
-  assert.equal((await library.create({ doc: build('   ') })).name, 'Untitled build');
-  assert.equal((await library.create({ doc: { bricks: [] } })).name, 'Untitled build');
+  assert.equal((await library.create({ doc: build('   ') })).name, 'Untitled Build');
+  assert.equal((await library.create({ doc: { bricks: [] } })).name, 'Untitled Build');
   const named = await library.create({ doc: build('Tower') });
   for (const blank of ['', '  ', undefined, null, 12]) {
     // Spread over the helper's own name: build(undefined) would fall back to the helper's default, "House".
@@ -2200,16 +2200,16 @@ test('the mark of an earlier version fits in 60 characters and is not added twic
   const again = (await library.adoptLegacy(oldKey('Castle' + EARLIER))).project;
   assert.equal(again.name, 'Castle' + EARLIER);
   const blank = (await library.adoptLegacy(oldKey('   '))).project;
-  assert.equal(blank.name, 'Untitled build' + EARLIER);
+  assert.equal(blank.name, 'Untitled Build' + EARLIER);
 });
 test('a legacy build with a blank name, or one the studio would refuse, is still adopted', async () => {
   const first = fresh().library;
-  assert.equal((await first.adoptLegacy(oldKey(' \t '))).project.name, 'Untitled build');
+  assert.equal((await first.adoptLegacy(oldKey(' \t '))).project.name, 'Untitled Build');
   const second = fresh().library;
   const odd = '{"format":"bricklab","version":99,"bricks":[{"part":"no such part"}],"name":7}';
   const result = await second.adoptLegacy(odd);
   assert.equal(result.status, 'adopted');
-  assert.equal(result.project.name, 'Untitled build');
+  assert.equal(result.project.name, 'Untitled Build');
   assert.equal(result.project.pieces, 1);
   assert.deepEqual((await second.open(result.project.id)).doc, JSON.parse(odd));
 });
@@ -2311,7 +2311,7 @@ class Expected {
     return [...this.projects.keys()].map((id) => this.summary(id)).sort((a, b) => b.modified - a.modified);
   }
   create(id, now, { name, doc }) {
-    const called = name == null ? (clean(doc.name) ?? 'Untitled build') : clean(name);
+    const called = name == null ? (clean(doc.name) ?? 'Untitled Build') : clean(name);
     if (called === null) throw 'name';
     const time = this.tick(now);
     this.projects.set(id, { name: called, created: time, modified: time, pieces: doc.bricks.length, thumb: null, doc });
@@ -2444,7 +2444,7 @@ class Expected {
     }
     if (doc?.format !== 'bricklab' || !Array.isArray(doc.bricks)) return { status: 'unreadable' };
     const migration = this.newest === null,
-      base = clean(doc.name) ?? 'Untitled build',
+      base = clean(doc.name) ?? 'Untitled Build',
       name =
         migration || base.endsWith(EARLIER)
           ? base

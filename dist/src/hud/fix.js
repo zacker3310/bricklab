@@ -1,5 +1,6 @@
 // The bar of a fix that is shown on the build: what it would do, with Apply and Cancel, in the place of the Steps bar. A
 // plain function that is given the HUD, not a method of it. What the buttons do is in ../studio/fixes.js.
+import { titled } from '../model.js';
 import { stepsBox } from './steps.js';
 import { C } from './theme.js';
 import { evenLines } from './primitives.js';
@@ -18,7 +19,9 @@ export function fixBar(hud) {
     by = narrow ? y + h - bh - 10 : y + (h - bh) / 2,
     room = narrow ? box.w - 28 : box.w - 2 * bw - 44,
     size = 14,
-    label = evenLines(hud, found.label, Math.min(2, hud.lines(found.label, room, size, 700).length), size, 700, room),
+    // It is a title here. The name that somebody gave a pattern stays as it is.
+    name = code === 'pattern' && !/^Dissolve \d+ patterns$/.test(found.label) ? found.label : titled(found.label),
+    label = evenLines(hud, name, Math.min(2, hud.lines(name, room, size, 700).length), size, 700, room),
     { fixed, of, brings } = found,
     warns = `${brings === 1 ? '1 piece gets' : `${brings} pieces get`} a warning`,
     note =

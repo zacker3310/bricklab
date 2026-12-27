@@ -64,8 +64,8 @@ test('a piece of a sub-build that falls stays in it, with its note, and one undo
 test('a piece that is replaced or painted keeps its step, its note and its view', async ({ studio }) => {
   await open(studio);
   await select(studio, MIDDLE);
-  await run(studio, 'Replace selection with the part in hand');
-  await run(studio, 'Paint selection with the colour in hand');
+  await run(studio, 'Replace Selection with the Part in Hand');
+  await run(studio, 'Paint Selection with the Colour in Hand');
   const d = await studio.diag();
   expect(brick(d, MIDDLE).part).toBe('b24');
   expect(d.project.instructions.steps).toEqual(FULL);

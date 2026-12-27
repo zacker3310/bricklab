@@ -150,7 +150,7 @@ test('Move selection by takes all three at once: a spot off along both, where ha
   await studio.page.keyboard.type('move selection by');
   await studio.page.keyboard.press('Enter');
   const dialog = studio.page.locator('dialog.bl-dialog');
-  await expect(dialog.locator('h2')).toHaveText('Move by');
+  await expect(dialog.locator('h2')).toHaveText('Move By');
   await dialog.locator('input[name="x"]').fill('-3.5');
   await dialog.locator('input[name="z"]').fill('0.5');
   await dialog.getByRole('button', { name: 'Apply' }).click();
@@ -374,5 +374,5 @@ test('“half steps” in the Commands finds the switch first', async ({ studio,
   await studio.open({ project: null });
   await studio.press('ControlOrMeta+K');
   await page.keyboard.type('half steps');
-  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Half steps on or off');
+  await expect(page.locator('dialog.bl-palette li[role=option] span').first()).toHaveText('Half Steps On or Off');
 });
