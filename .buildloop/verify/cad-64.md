@@ -4,7 +4,14 @@
   integrator's. `npm run check`: clean, exit code 0.
 - The new tests were seen to fail first, but for these: `starts.spec.js` "under New every card ..." was written after the code; "a message
   covers no title" was run against the old `hud.js` afterwards, and failed there.
-- @@RUN@@
+- The whole browser suite on GitHub's machines (Linux), in 64ths and sixteenths. Parts 3 to 16 of 16, at 007a1b7: 1,782 passed, 75 were skipped,
+  19 failed: eighteen pictures, all looked at, which are to be drawn anew on Linux, and `true-cut.spec.js` on a lost graphics card, mended. Parts 1 and
+  2 ran into the time limit there and ran again in eight smaller parts, at d5b5f4b: 246 passed, 25
+  were skipped, one ran out of time, a part of `answers.spec.js`, which opened the studio for each of its commands. It now opens it only where the
+  command before changed something, in a smaller window and in eight parts: 32 of 32 passed (each part twice), and it still fails for a command made silent.
+- That run found what the choice of specs had missed: a booklet that lost its last word when the screen went, Paste with nothing copied
+  that changed the tool, "Section Off" that said nothing (it came with cad-62), and three old tests about the order of the top bar and Tab. All
+  mended. After that: twelve specs that the mending reaches, 238 passed on a Mac. Parts 3 to 16 did not run again as a whole.
 - On a Mac, at loads of 11 to 25, in parts as the work went on: `move-tool`, `commands-settings`, `lasso-pivot`, `catalog`, `history-bar`,
   `exchange` and `snapshot` 162 passed; `phone`, `phone-tools`, `phone-first-hour`, `phone-true-edits`, `steps`, `files` and `view` 511
   passed and one failed (30 printed steps, not 31, mended, passed); the pictures 27 passed after they were drawn anew.
@@ -43,6 +50,10 @@ start. Found beside them, with a test: an open palette lay over the words.
   pieces in 30 steps (10).
 - `lasso-pivot`, `history-bar`, `move-tool`, `phone-visual`, `symmetry`, `true-edits`, `visual`: the words of point 11 and the place of Design. In
   `visual` the spots on the cards of New are beside the pictures, which are not flat.
+- `check-parts.spec.js`, `check-worker.spec.js`: the words of the Check button are read up to Design, which now stands after it (11).
+- `camera-keys.spec.js` "Tab reaches Undo and Redo ...": the pointer goes to the controls first, as over the build Tab goes on to the next spot (8).
+- `true-cut.spec.js` "... a graphics card that goes ...": on WebGL 2 the words over the screen are awaited, and the keys no longer move a plane that
+  nobody sees (3). On WebGPU, and in everything about the build, it is as it was.
 
 ## Not tested
 

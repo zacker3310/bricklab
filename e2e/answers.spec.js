@@ -16,7 +16,9 @@ const seen = async (studio, page) => {
 // Words that were not on the screen before the command are an answer as well.
 const listen = (page) => page.evaluate(() => (window.textSeen = new Set(window.textShown)).size);
 const heard = (page) => page.evaluate(() => window.textSeen.size);
-const PARTS = 4,
+const PARTS = 8,
+  // Settings, which show in no report of the studio.
+  KEPT = /sound|gravity|half|quality|light|star|shadow|metal|colou?r/i,
   LONE = build('Lone', [piece('a', 'b24', 0, 0, 0, '#ef6454')]);
 // The Move Tool is in hand, which most commands take up first, so that this alone is no answer.
 const PLACES = {
@@ -36,31 +38,43 @@ for (const [place, prepare] of Object.entries(PLACES))
       const all = await commands(studio.page).allTextContents(),
         silent = [];
       expect(all.length).toBeGreaterThan(100);
+      let context, page, fresh, start;
+      let asked = 0;
+      const whole = async () => JSON.stringify([await seen(fresh, page), (await fresh.diag()).project]);
       for (const name of all.filter((_, i) => i % PARTS === part)) {
-        // Another visitor each time, since a command may change what is kept.
-        const context = await browser.newContext(),
-          page = await context.newPage(),
+        // Another visitor where the command before changed anything, since that may be kept. The window is about as small as
+        // the desktop layout gets, as a machine without a graphics card pays for every pixel.
+        if (!context) {
+          context = await browser.newContext({ viewport: { width: 800, height: 560 } });
+          page = await context.newPage();
           fresh = new Studio(page);
-        let asked = 0;
-        page.on('download', () => asked++);
-        page.on('filechooser', () => asked++);
-        await page.addInitScript(listenForText);
-        await fresh.open({ project: place.includes('lone') ? LONE : null });
-        await prepare(fresh);
+          page.on('download', () => asked++);
+          page.on('filechooser', () => asked++);
+          await page.addInitScript(listenForText);
+          await fresh.open({ project: place.includes('lone') ? LONE : null });
+          await prepare(fresh);
+          start = await whole();
+        }
         await fresh.press('ControlOrMeta+k');
         await paletteInput(page).fill(name);
         await expect(commands(page).first()).toHaveText(name);
         await fresh.frames();
         const said = await listen(page),
-          before = await seen(fresh, page);
+          before = await seen(fresh, page),
+          asks = asked;
         await page.keyboard.press('Enter');
         await expect
-          .poll(async () => asked > 0 || (await heard(page)) > said || (await seen(fresh, page)) !== before, {
-            timeout: 1500,
+          .poll(async () => asked > asks || (await heard(page)) > said || (await seen(fresh, page)) !== before, {
+            timeout: 8000,
           })
           .toBe(true)
           .catch(() => silent.push(name));
-        await context.close();
+        await fresh.frames();
+        if (asked > asks || KEPT.test(name) || (await whole()) !== start) {
+          await context.close();
+          context = null;
+        }
       }
+      await context?.close();
       expect(silent).toEqual([]);
     });
