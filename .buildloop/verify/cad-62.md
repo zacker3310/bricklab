@@ -62,3 +62,7 @@ A real phone or tablet, a pen, Safari and Firefox, a screen reader, and the last
 
 Run after it: 2,368 unit tests, `npm run check`, and `first-hour`, `phone-first-hour`, `titles`, `build`, `commands-settings`, `phone`,
 `visual`, `phone-visual`, `wheel`, `tree`, `move-tool` and `lock`: all pass, one of them after a mistake in the last mend was put right.
+
+On CI "wherever a ghost shows, a click there places a piece" ran out of its three minutes: 97 spots one after the other, 27 s on this Mac.
+It is six tests now, with the same spots and together a higher least number of ghosts (61 became 69). `clear-order.spec.js` "the order holds
+in Steps, ..." took 2.9 of its three minutes on a slow machine and has the longer limit that such tests have.
