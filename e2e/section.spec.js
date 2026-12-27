@@ -507,7 +507,8 @@ test('printed steps have the whole build, and the cut is back after them', async
   await studio.click('steps:print');
   await pressPrint(page);
   const printed = await page.evaluate(() => window.e2ePrinted);
-  expect(printed).toEqual([2]);
+  // On the cover and in the only step.
+  expect(printed).toEqual([2, 2]);
   await studio.press('Escape');
   expect(await drawnPieces(page)).toBe(1);
   expect((await studio.diag()).view.cut).toBe(1);

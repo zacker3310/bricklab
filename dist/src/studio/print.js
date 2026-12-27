@@ -2,18 +2,22 @@
 // The pictures are drawn one at a time, where the screen shows none of them, and the studio answers in between. A dialog
 // says how far it is, and its Print button opens the browser's own dialog: that is only sure to come from a press. What the
 // pages say is in ../booklet.js.
-import { bookletHtml, bookletPages } from '../booklet.js';
+import { bookletHtml, bookletPages, coverView, pageView } from '../booklet.js';
 import { askFields, askProgress } from '../commands.js';
 import { lowered, shownAt } from '../step-plan.js';
 import { frames } from '../view.js';
 import { model, state, world } from './stage.js';
 import { toast } from './feedback.js';
 import { FRAME } from './selection.js';
-import { stepsNow, wanted } from './steps-view.js';
+import { stepsNow } from './steps-view.js';
 import { stopTurntable } from './view-actions.js';
 
 // From how many steps on a person is asked first. Each picture takes a moment, and about a tenth of a megabyte.
 const MANY = 200;
+// The size of a picture in pixels: about 330 to the inch where a step has it on paper.
+const SIZE = [1600, 1200];
+const INK = '#17202a';
+const steps = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 // The booklet that is being made, or was made last and may still be on its way to the printer.
 let booklet = null;
 
@@ -33,8 +37,8 @@ export async function printSteps() {
       return;
   }
   putAway();
-  const progress = askProgress('Making the booklet', `${list.length} ${list.length === 1 ? 'step' : 'steps'} to draw`),
-    mine = { state: 'drawing', done: 0, of: list.length, urls: [], progress };
+  const progress = askProgress('Making the booklet', `${steps(list.length)} to draw`),
+    mine = { state: 'drawing', done: 0, of: list.length, view: null, cover: null, urls: [], progress };
   booklet = mine;
   progress.signal.addEventListener('abort', () => {
     // Cancelled, or gone to print.
@@ -52,53 +56,76 @@ export async function printSteps() {
     if (booklet === mine || !booklet) world.endPages();
   }
 }
-// Draws the steps one after the other, each in a turn of its own.
+// Draws the cover's picture and then those of the steps, each in a turn of its own.
 async function draw(mine, list) {
   const { progress, urls } = mine,
-    st = state.steps,
-    here = world.view(),
-    // Where the builder looks from when no step says otherwise. On paper a build is drawn as the eye sees it.
-    free = { ...(st?.free ?? here), projection: 'perspective' },
-    sheet = document.createElement('canvas'),
-    ink = sheet.getContext('2d');
+    { bricks } = model,
+    // The side the builder looks from when no step says otherwise.
+    from = state.steps?.free ?? world.view(),
+    sheet = document.createElement('canvas');
+  mine.view = coverView(bricks, from);
+  // Draws one, and says whether to go on.
+  const take = async (page, words) => {
+    const url = await pictureOn(sheet, page, progress.signal);
+    if (!url) return false;
+    urls.push(url);
+    progress.say(mine.done, mine.of, words, url);
+    // Presses and frames go before the next one.
+    await new Promise((resolve) => setTimeout(resolve));
+    return !progress.signal.aborted;
+  };
   try {
-    for (const [i, step] of list.entries()) {
+    if (!(await take({ view: mine.view, hidden: new Set(), lowered: new Map() }, 'The cover'))) return;
+    mine.cover = urls[0];
+    for (const [i, { note, at }] of list.entries()) {
       const shown = shownAt(list, i),
-        low = lowered(list, i, model.bricks),
-        drawn = await world.page({
-          view: wanted(step, list, free, undefined, low)?.view() ?? free,
-          size: world.bufferSize,
-          hidden: new Set(model.bricks.filter((b) => !shown.has(b.id)).map((b) => b.id)),
-          lowered: low,
-          frames: frames(list, i, model.bricks).map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })),
-          now: document.hidden,
-        });
-      if (progress.signal.aborted) return;
-      Object.assign(sheet, { width: drawn.width, height: drawn.height });
-      ink.putImageData(new ImageData(drawn.data, drawn.width, drawn.height), 0, 0);
-      const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/jpeg', 0.82));
-      if (progress.signal.aborted) return;
-      if (!blob) throw new Error('The browser made no file of a picture');
-      urls.push(URL.createObjectURL(blob));
+        page = {
+          view: pageView(list, i, bricks, from, mine.view),
+          hidden: new Set(bricks.filter((b) => !shown.has(b.id)).map((b) => b.id)),
+          lowered: lowered(list, i, bricks),
+          frames: frames(list, i, bricks).map(({ kind, boxes }) => ({ boxes, color: FRAME[kind] })),
+          at: note ? at : null,
+        };
       mine.done = i + 1;
-      progress.say(mine.done, mine.of, `Step ${mine.done} of ${mine.of}`, urls.at(-1));
-      // Presses and frames go before the next one.
-      await new Promise((resolve) => setTimeout(resolve));
-      if (progress.signal.aborted) return;
+      if (!(await take(page, `Step ${mine.done} of ${mine.of}`))) return;
     }
   } finally {
     // Its memory is wanted back now.
     sheet.width = sheet.height = 0;
   }
 }
+// Draws one page and gives the address of its picture, or null when the work was cancelled meanwhile.
+async function pictureOn(sheet, page, signal) {
+  const [width, height] = SIZE,
+    { data, spot } = await world.page({ ...page, size: SIZE, now: document.hidden });
+  if (signal.aborted) return null;
+  Object.assign(sheet, { width, height });
+  const ink = sheet.getContext('2d');
+  ink.putImageData(new ImageData(data, width, height), 0, 0);
+  // What the note is about: an amber ring in a dark one, which is as clear without colours.
+  if (spot)
+    for (const [line, colour] of [
+      [17, INK],
+      [9, FRAME.step],
+    ]) {
+      ink.beginPath();
+      ink.arc(spot[0] * width, spot[1] * height, 34, 0, 2 * Math.PI);
+      Object.assign(ink, { lineWidth: line, strokeStyle: colour });
+      ink.stroke();
+    }
+  const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/jpeg', 0.85));
+  if (signal.aborted) return null;
+  if (!blob) throw new Error('The browser made no file of a picture');
+  return URL.createObjectURL(blob);
+}
 // Puts the pages in their frame, and once every picture is in it lets them be printed.
 async function layOut(mine, list) {
-  const { progress, urls } = mine,
+  const { progress, cover, urls } = mine,
     frame = document.createElement('iframe');
   mine.frame = frame;
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.title = 'Printable instructions';
-  frame.srcdoc = bookletHtml(bookletPages(model, list), { steps: urls });
+  frame.srcdoc = bookletHtml(bookletPages(model, list), { cover, steps: urls.slice(1) });
   await new Promise((resolve) => {
     frame.onload = resolve;
     progress.signal.addEventListener('abort', resolve);
@@ -106,7 +133,7 @@ async function layOut(mine, list) {
   });
   if (progress.signal.aborted) return;
   mine.state = 'ready';
-  progress.ready('The booklet is ready', 'Print', () => {
+  progress.ready('The booklet is ready', `A cover, the parts and ${steps(mine.of)}`, 'Print', () => {
     mine.state = 'sent';
     progress.close();
     toast('Opening the print dialog');
@@ -127,9 +154,9 @@ function dropped(old) {
   if (booklet === old) booklet = null;
 }
 const putAway = () => booklet && dropped(booklet);
-// What diagnostics says of it.
+// What diagnostics says of it. `view` is where every step is seen from that has no view of its own.
 export function bookletReport() {
   if (!booklet) return null;
-  const { state, done, of } = booklet;
-  return { state, done, of };
+  const { state, done, of, view } = booklet;
+  return { state, done, of, size: SIZE, view };
 }

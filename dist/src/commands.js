@@ -190,13 +190,13 @@ export function askProgress(title, about) {
       count.textContent = words;
       if (src) Object.assign(picture, { src, hidden: false });
     },
-    ready(says, label, act) {
+    ready(says, about, label, act) {
       const go = el('button', { type: 'button', className: 'bl-primary', textContent: label });
       go.addEventListener('click', act);
       heading.textContent = says;
       dialog.setAttribute('aria-label', says);
-      news.textContent = '';
-      bar.hidden = true;
+      news.textContent = about;
+      bar.hidden = count.hidden = true;
       actions.append(go);
       go.focus();
     },

@@ -1,7 +1,7 @@
 // A view that is kept for a step: kept and let go in the editor, gone to when the step comes, and left again for where the
 // builder had the camera.
-import { expect } from './support/studio.js';
-import { test, printedPages, textSeen } from './support/panels.js';
+import { expect, project } from './support/studio.js';
+import { PAPER, test, onPaper, printedPages, textSeen } from './support/panels.js';
 import { call, listenForTools } from './support/tools.js';
 import { run, stair } from './support/steps.js';
 
@@ -141,7 +141,7 @@ test('a step with a view of its own is printed from there, and the camera stays'
   const before = await camera(studio);
   await studio.press('ArrowRight');
   // Its front, straight on and well to the left. From the builder's own side it is somewhere else.
-  const spot = await studio.screen(-1, 4.5, 1),
+  const spot = project(flat, PAPER, onPaper(-1, 4.5, 1)),
     there = await camera(studio);
   await studio.click('steps:print');
   const pages = await printedPages(studio.page, [spot]);

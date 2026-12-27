@@ -2,6 +2,10 @@
 // page, so it runs in Node. The pictures come from studio/print.js.
 import { fullName, part } from './model.js';
 import { colourName, partsList } from './bom.js';
+import { exactBox } from './cad.js';
+import { PICTURE_SHAPE, closeView, keptView } from './space.js';
+import { lowered } from './step-plan.js';
+import { frames } from './view.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const line = (row) => ({
@@ -28,6 +32,35 @@ export function bookletPages({ name, bricks }, list) {
     })),
   };
 }
+// The nearest that a page is seen from, in studs, so that a build of one small piece looks small.
+const NEAREST = 8;
+// Where the pages are seen from: the side that `from` looks from, with all of the pieces in the picture. So a reader finds
+// each step where the one before was.
+export const coverView = (bricks, from) => ({
+  ...closeView(
+    from,
+    bricks.map((b) => exactBox([b])),
+    { shape: PICTURE_SHAPE, least: NEAREST },
+  ),
+  projection: 'perspective',
+});
+// The same for step i, which may have a view of its own. A sub-build is built aside, and has the picture to itself. `whole`
+// is the view of the cover, which every other step has.
+export function pageView(list, i, bricks, from, whole = coverView(bricks, from)) {
+  const { sub, camera } = list[i];
+  if (camera) {
+    const { projection = 'perspective' } = camera,
+      boxes = frames(list, i, bricks).flatMap((group) => group.boxes),
+      flat = projection === 'orthographic';
+    return { ...keptView(camera, boxes, { flat, shape: PICTURE_SHAPE }), projection };
+  }
+  if (!sub) return whole;
+  const low = lowered(list, i, bricks);
+  return coverView(
+    bricks.filter((b) => low.has(b.id)).map((b) => ({ ...b, ...low.get(b.id) })),
+    from,
+  );
+}
 
 const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ESCAPED[c]);
@@ -50,7 +83,7 @@ const STYLE = [
   '.cover{break-after:page}.cover h2{margin-bottom:4mm}',
   '.cover ul,.many ul{columns:3;column-gap:6mm}',
   '.step{break-inside:avoid;padding:4mm 0}',
-  '.what{display:grid;grid-template-columns:2fr 1fr;gap:6mm;margin-top:2mm}',
+  '.what{display:grid;grid-template-columns:5fr 2fr;gap:6mm;margin-top:2mm}',
   '.many .what{display:block}.many ul{margin-top:4mm}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +

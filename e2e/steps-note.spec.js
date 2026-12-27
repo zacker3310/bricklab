@@ -113,7 +113,8 @@ test('markup in a note is the text it is, on screen, on paper and read out', asy
   await expect(body.locator('.note')).toHaveText([NASTY]);
   await expect(body.locator('.note *')).toHaveCount(0);
   await expect(body.locator('script')).toHaveCount(0);
-  await expect(body.locator('img')).toHaveCount(3);
+  // Of the cover and the steps.
+  await expect(body.locator('img')).toHaveCount(4);
   expect(await studio.page.evaluate(() => window.ran)).toBe(0);
   await expect(studio.page.locator('#a11y *')).toHaveCount(0);
 });

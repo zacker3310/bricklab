@@ -23,7 +23,26 @@ test('Print in the Steps strip makes a booklet that ends on a Print button, on e
     const at = size?.join(' by ') ?? 'this phone',
       zone = (await studio.diag()).zones.find(({ id }) => id === 'steps:print');
     expect(Math.min(zone.w, zone.h), `Print at ${at}`).toBeGreaterThanOrEqual(44);
+    // The first picture is let through and the others wait.
+    await page.evaluate(async () => {
+      const { world } = await import('./src/studio/stage.js'),
+        { topDown } = Object.getPrototypeOf(world);
+      let n = 0;
+      window.letThrough = 1;
+      world.topDown = async function (...args) {
+        const mine = ++n;
+        while (window.letThrough < mine) await new Promise((resolve) => setTimeout(resolve, 5));
+        return topDown.apply(this, args);
+      };
+    });
     await studio.tap('steps:print');
+    // While it is drawn too, with a picture in the dialog.
+    await expect(progress(page).locator('img')).toBeVisible();
+    const cancel = await progress(page).getByRole('button', { name: 'Cancel' }).boundingBox();
+    expect(cancel.y + cancel.height, `Cancel while it is drawn at ${at}`).toBeLessThanOrEqual(
+      page.viewportSize().height - 4,
+    );
+    await page.evaluate(() => (window.letThrough = 1000));
     const go = progress(page).getByRole('button', { name: 'Print' });
     await expect(go).toBeVisible();
     const { width, height } = page.viewportSize();

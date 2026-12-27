@@ -24,6 +24,9 @@ import {
 // How much of a piece X-ray leaves.
 const XRAY = 0.35,
   XRAY_GLOW = '#33465a';
+// On a printed page: how solid a pixel is at most that has nothing in it, and how dark the line round a build is.
+const FAINT = 8,
+  LINE = 100;
 // How far over the camera may be turned: to just above the plate, and to level with it in the flat camera.
 const LOWEST = Math.PI * 0.47,
   LEVEL = Math.PI / 2;
@@ -63,7 +66,9 @@ const BARS = 12,
   BAR = 0.08,
   BAR_STEP = 1.5,
   BAR_STEPS = 2,
-  BAR_EDGE = 1.9;
+  BAR_EDGE = 1.9,
+  // On a printed page every frame is as thin, however large the build: this many pixels of the picture.
+  PAPER_BAR = 5;
 // One bar along x with its dark one. Of that only the far side is drawn, so it shows round the bright one and never over
 // it.
 function frameBar() {
@@ -1090,8 +1095,9 @@ export class Workshop {
   // step of plates would be all frame. It goes in steps, since a change is every bar's.
   barWidth() {
     const tall =
-        2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.controls.target),
-      wanted = Math.log(tall / (this.sheetHigh ?? innerHeight) / BAR) / Math.log(BAR_STEP);
+      2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.controls.target);
+    if (this.sheetHigh) return (tall / this.sheetHigh) * PAPER_BAR;
+    const wanted = Math.log(tall / innerHeight / BAR) / Math.log(BAR_STEP);
     if (Math.abs(wanted - this.barStep) > 0.6) this.barStep = Math.max(0, Math.min(BAR_STEPS, Math.round(wanted)));
     return BAR * BAR_STEP ** this.barStep;
   }
@@ -1489,18 +1495,29 @@ export class Workshop {
         data[i + 1] += under;
         data[i + 2] += under;
       }
+    if (white) this.lineRound(data, width);
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
     return data;
   }
+  // Draws a thin grey line along the inside of everything that is in a see-through picture. A white piece would be lost on
+  // white paper without it.
+  lineRound(data, width) {
+    const row = width * 4,
+      reach = [-8, 8, -2 * row, 2 * row];
+    for (let i = 2 * row + 3; i < data.length - 2 * row; i += 4) {
+      if (data[i] <= FAINT || !reach.some((by) => data[i + by] <= FAINT)) continue;
+      data[i - 3] = data[i - 2] = data[i - 1] = LINE;
+    }
+  }
   // A picture for a page of the printed instructions, as { width, height, data, spot } with four bytes to a pixel from the
   // top left. `view` is where it is seen from, `hidden` and `lowered` are as setHidden() has them, and `frames` as
-  // highlight() has them. A `clear` one has the pieces alone on white, in the light of a new studio. Pieces that are in hand,
+  // highlight() has them. It has the pieces alone on white, in the light of a new studio. Pieces that are in hand,
   // dragged, cut or pulled apart are where the document has them, X-ray is off, and nothing else that is laid over the
   // build is in it. `spot` is where the top of the piece `at` is, as parts of the width and height, or null out of the picture.
   //
   // As picture() does, this draws into a target of its own and has put everything back when it returns, but for the pixels
   // that are waited for. So the screen shows none of it, and whatever happens between two pages finds the studio as it was.
-  async page({ view, size: [width, height], hidden, lowered, frames = [], clear = false, at = null, now = false }) {
+  async page({ view, size: [width, height], hidden, lowered, frames = [], at = null, now = false }) {
     if (this.lost) throw new Error('The graphics card is gone');
     const { renderer: r, camera, controls, scene, lit, seeThrough, dirty } = this,
       { background, fog } = scene,
@@ -1511,7 +1528,7 @@ export class Workshop {
       wasFramed = { framed, framedKey, frameMeshes, barDrawn, barStep },
       fogged = { near: fog.near, far: fog.far },
       place = [camera.position.clone(), camera.quaternion.clone(), controls.target.clone()],
-      relit = clear && lit !== LIGHTS.workshop,
+      relit = lit !== LIGHTS.workshop,
       over = this.laidOver();
     if (this.sheet?.width !== width || this.sheet.height !== height) {
       this.sheet?.dispose();
@@ -1519,7 +1536,7 @@ export class Workshop {
     }
     // Where X-ray goes off and on again the scene has itself drawn: see xray() and sync(). Nobody looks at that.
     this.scrap ??= new T.RenderTarget(8, 8, { depthBuffer: false });
-    if (clear) over.push(...[this.ground, this.base, this.studs, this.grid].filter((o) => o.visible));
+    over.push(...[this.ground, this.base, this.studs, this.grid].filter((o) => o.visible));
     let pixels,
       spot = null;
     this.drawInto(this.scrap);
@@ -1546,8 +1563,8 @@ export class Workshop {
       camera.updateMatrixWorld();
       this.flat = view.projection === 'orthographic';
       // Out of reach and not away: without it every material would be another one.
-      Object.assign(fog, clear ? { near: 1e6, far: 2e6 } : { near: rig.fog[0], far: rig.fog[1] });
-      if (clear) scene.background = null;
+      Object.assign(fog, { near: 1e6, far: 2e6 });
+      scene.background = null;
       this.sheetHigh = height;
       this.framed = frames;
       this.layFrames();
@@ -1590,7 +1607,7 @@ export class Workshop {
       // The screen still shows what it did.
       this.dirty = dirty;
     }
-    return { width, height, data: await this.topDown(pixels, width, height, clear), spot };
+    return { width, height, data: await this.topDown(pixels, width, height, true), spot };
   }
   // Has what is drawn next go into a target, or to the screen again. The renderer keeps the last one as the target of every
   // later drawing, whatever is set as its output, so that is let go of too.

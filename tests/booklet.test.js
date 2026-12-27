@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COLORS, starter } from '../dist/src/model.js';
-import { bookletHtml, bookletPages } from '../dist/src/booklet.js';
+import { bookletHtml, bookletPages, pageView } from '../dist/src/booklet.js';
 import { resolveSteps } from '../dist/src/step-plan.js';
 
 const hex = (name) => COLORS.find(([called]) => called === name)[1],
@@ -140,4 +140,91 @@ test('a step with more kinds of parts than fit beside its picture has them under
     few = pagesOf();
   assert.match(bookletHtml(all, { steps: [] }), /<section class="step many">/);
   assert.doesNotMatch(bookletHtml(few, { steps: [] }), /<section class="step many">/);
+});
+
+// --- Where a page is seen from ---
+
+const FROM = { position: [20, 18, 24], target: [0, 1, 0], projection: 'perspective' };
+const stacked = (id, x, y, z) => ({ id, part: 'b22', x, y, z, r: 0, color: '#ef6454' });
+const around = ({ x, y, z }) => ({ x, y, z, x2: x + 2, y2: y + 3, z2: z + 2 });
+// How far out the corners of a box are in the picture, as a part of half its height and width: 1 is the edge.
+function reach({ position, target }, { x, y, z, x2, y2, z2 }, shape) {
+  const sub = (a, b) => a.map((v, i) => v - b[i]),
+    dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0),
+    cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    unit = (a) => a.map((v) => v / Math.hypot(...a)),
+    look = unit(sub(target, position)),
+    across = unit(cross(look, [0, 1, 0])),
+    up = cross(across, look),
+    half = Math.tan((38 * Math.PI) / 360);
+  let most = 0;
+  for (const px of [x, x2])
+    for (const py of [y, y2])
+      for (const pz of [z, z2]) {
+        const v = sub([px, py * 0.4, pz], position),
+          deep = dot(v, look);
+        most = Math.max(most, Math.abs(dot(v, across)) / deep / half / shape, Math.abs(dot(v, up)) / deep / half);
+      }
+  return most;
+}
+
+test('every step without a view of its own is seen from the same place, with all of the build in it', () => {
+  const bricks = [stacked('a', -10, 0, 0), stacked('b', 12, 0, 0), stacked('c', 12, 60, 0)],
+    list = resolveSteps(bricks, { steps: [{ ids: ['a'] }, { ids: ['b'] }, { ids: ['c'] }] }),
+    views = list.map((_, i) => pageView(list, i, bricks, FROM));
+  assert.deepEqual(views[1], views[0]);
+  assert.deepEqual(views[2], views[0]);
+  assert.equal(views[0].projection, 'perspective');
+  const out = Math.max(...bricks.map((b) => reach(views[0], around(b), 4 / 3)));
+  assert.ok(out < 0.9 && out > 0.86, `the outermost corner is at ${out}`);
+});
+
+test('a sub-build is seen in the middle, where it stands while it is built, and its join with the whole build', () => {
+  const bricks = [stacked('a', 0, 0, 0), stacked('r', 20, 30, 20), stacked('s', 20, 33, 20)],
+    list = resolveSteps(bricks, {
+      steps: [{ ids: ['a'] }, { ids: ['r'], sub: 'x' }, { ids: ['s'], sub: 'x' }, { attach: 'x', name: 'Roof' }],
+    }),
+    views = list.map((_, i) => pageView(list, i, bricks, FROM));
+  assert.deepEqual(views[2], views[1]);
+  // Six plates high, and lowered to the plate.
+  const near = Math.hypot(...views[1].target.map((v, i) => v - [21, 1.2, 21][i]));
+  assert.ok(near < 0.5, `it looks ${near} studs past the middle`);
+  assert.deepEqual(views[3], views[0]);
+});
+
+test('a build that leaves most of its box empty is drawn as large as its pieces allow', () => {
+  // One low piece on the left and one high up on the right: nothing is where the box round them is widest.
+  const bricks = [stacked('low', -4, 0, 12), stacked('high', 4, 60, -12)],
+    list = resolveSteps(bricks, { steps: [{ ids: ['low', 'high'] }] }),
+    view = pageView(list, 0, bricks, FROM),
+    out = Math.max(...bricks.map((b) => reach(view, around(b), 4 / 3)));
+  assert.ok(out < 0.9 && out > 0.86, `the outermost corner is at ${out}`);
+});
+
+test('a long low build is in the middle of the picture, with as much paper above it as below', () => {
+  const bricks = Array.from({ length: 8 }, (_, i) => stacked(`l${i}`, i * 4 - 16, 0, -8)),
+    { position, target } = pageView(resolveSteps(bricks), 0, bricks, FROM),
+    minus = (a, b) => a.map((v, i) => v - b[i]),
+    dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0),
+    look = minus(target, position),
+    // Upright in the picture, not to scale.
+    up = [-look[0] * look[1], look[0] ** 2 + look[2] ** 2, -look[2] * look[1]],
+    heights = bricks
+      .map(around)
+      .flatMap((b) => [b.x, b.x2].flatMap((x) => [b.y, b.y2].flatMap((y) => [b.z, b.z2].map((z) => [x, y * 0.4, z]))))
+      .map((at) => minus(at, position))
+      .map((v) => dot(v, up) / dot(v, look)),
+    [low, high] = [Math.min(...heights), Math.max(...heights)];
+  assert.ok(Math.abs(low + high) < (high - low) / 100, `from ${low} to ${high}`);
+});
+
+test('a kept view stays as it was kept, a flat one flat', () => {
+  const bricks = [stacked('a', 0, 0, 0)],
+    camera = { position: [9, 14, 20], target: [0, 1, 0], projection: 'orthographic' },
+    list = resolveSteps(bricks, { steps: [{ ids: ['a'], camera }] });
+  assert.deepEqual(pageView(list, 0, bricks, FROM), camera);
+  const { projection, ...eye } = camera;
+  assert.equal(projection, 'orthographic');
+  const seen = resolveSteps(bricks, { steps: [{ ids: ['a'], camera: eye }] });
+  assert.deepEqual(pageView(seen, 0, bricks, FROM), { ...eye, projection: 'perspective' });
 });

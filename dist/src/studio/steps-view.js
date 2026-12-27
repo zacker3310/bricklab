@@ -117,8 +117,8 @@ function tell() {
 }
 // What a step wants of the camera, as { key, view }, or null for nothing. The view that is kept for it goes first. A
 // sub-build is built far from where it goes, so it is brought into the middle of the picture. `from` is the view that it
-// is seen from the side of, `edges` what is covered of the picture, and `low` where a sub-build stands while it is built.
-export function wanted(step, list, from, edges, low = world.lowered) {
+// is seen from the side of, and `edges` what is covered of the picture.
+function wanted(step, list, from, edges) {
   const { sub, camera } = step;
   if (camera) {
     const projection = camera.projection === 'orthographic' ? 'orthographic' : 'perspective',
@@ -133,7 +133,9 @@ export function wanted(step, list, from, edges, low = world.lowered) {
     };
   }
   if (!sub) return null;
-  const all = list.findLast((s) => s.attach === sub).ids.map((id) => ({ ...model.piece(id), ...low.get(id) }));
+  const all = list
+    .findLast((s) => s.attach === sub)
+    .ids.map((id) => ({ ...model.piece(id), ...world.lowered.get(id) }));
   return {
     key: `sub:${sub}`,
     view: () => ({

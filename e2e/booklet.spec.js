@@ -2,8 +2,9 @@
 // none of its pictures, and that it goes to print on a press of its own. What the pages say is held to in
 // tests/booklet.test.js.
 import { expect } from './support/studio.js';
-import { test, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
-import { run, stair } from './support/steps.js';
+import { clickPiece } from './support/wheel.js';
+import { test, onPaper, printFrame, pressPrint, printedPages, progress, textSeen } from './support/panels.js';
+import { ON, run, stair } from './support/steps.js';
 import { call, listenForTools } from './support/tools.js';
 import { COLOR } from './support/studio.js';
 import { build, piece } from './support/phone.js';
@@ -200,6 +201,87 @@ test('it goes to print on a press of its own, once, and again after that', async
   await pressPrint(page);
   expect(await asked(page)).toBe(2);
   await expect(page.locator('iframe')).toHaveCount(1);
+});
+
+for (const renderer of BOTH)
+  test(`the pictures are the pieces on white paper, all as large, and the cover has the whole build (${renderer})`, async ({
+    studio,
+    page,
+  }) => {
+    await counted(page);
+    await studio.open({ project: stair(ASIDE), renderer });
+    await skipWithout(studio, renderer);
+    // Hidden by hand, and in the pictures all the same.
+    await studio.press('w');
+    await clickPiece(studio, 'cap');
+    await run(studio, 'Hide');
+    await studio.until((d) => d.hiddenByHand === 1, 'the cap to be hidden');
+    await studio.click('steps:open');
+    await studio.click('steps:print');
+    await pressPrint(page);
+    expect((await studio.diag()).booklet.size).toEqual([1600, 1200]);
+    const corners = [
+      { x: 3, y: 3 },
+      { x: 1597, y: 3 },
+      { x: 3, y: 1197 },
+      { x: 1597, y: 1197 },
+      { x: 800, y: 1180 },
+    ];
+    const pages = await printedPages(page, [...corners, onPaper(...ON.cap)]);
+    expect(pages).toHaveLength(5);
+    for (const { heading, pictures } of pages) {
+      expect(pictures, heading).toHaveLength(1);
+      expect([pictures[0].width, pictures[0].height], heading).toEqual([1600, 1200]);
+      for (const colour of pictures[0].colours.slice(0, 5)) expect(Math.min(...colour), heading).toBeGreaterThan(250);
+    }
+    const [cover, one, , , last] = pages,
+      // Of its own green, or that with the frame of the join over it. Paper is white.
+      there = ({ pictures }) => pictures[0].colours[5][2] < 150;
+    expect(cover.pictures[0].alt).toBe('Stair');
+    expect([cover, one, last].map(there), 'the cap on the cover, in the first step and in the last').toEqual([
+      true,
+      false,
+      true,
+    ]);
+    // The frames round what is new are in every step and not on the cover, whose yellow is that of a piece.
+    const amber = await printFrame(page)
+      .locator('img')
+      .evaluateAll((all) =>
+        all.map((image) => {
+          const ink = new OffscreenCanvas(1600, 1200).getContext('2d');
+          ink.drawImage(image, 0, 0);
+          const { data } = ink.getImageData(0, 0, 1600, 1200);
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (Math.abs(data[i] - 244) < 12 && Math.abs(data[i + 1] - 199) < 14 && Math.abs(data[i + 2] - 71) < 30)
+              n++;
+          return n;
+        }),
+      );
+    expect(amber[0], 'on the cover').toBeLessThan(amber[1] / 2);
+    for (const n of amber.slice(1)) expect(n).toBeGreaterThan(500);
+  });
+
+test('a white piece has a line round it on white paper', async ({ studio, page }) => {
+  await counted(page);
+  await studio.open({ project: build('White', [piece('a', 'b24', 0, 0, 0, COLOR.snow)]) });
+  await studio.click('steps:open');
+  await studio.click('steps:print');
+  await pressPrint(page);
+  // On the cover, which has no frames: how dark the first thing is that is met from each side, along the middle row.
+  const met = await printFrame(page)
+    .locator('img')
+    .first()
+    .evaluate((image) => {
+      const ink = new OffscreenCanvas(1600, 1200).getContext('2d');
+      ink.drawImage(image, 0, 0);
+      const { data } = ink.getImageData(0, 600, 1600, 1),
+        row = Array.from({ length: 1600 }, (_, x) => data[x * 4]),
+        first = row.findIndex((v) => v < 235),
+        last = row.findLastIndex((v) => v < 235);
+      return [Math.min(...row.slice(first, first + 6)), Math.min(...row.slice(last - 5, last + 1))];
+    });
+  for (const v of met) expect(v).toBeLessThan(150);
 });
 
 test('two presses at once make one booklet', async ({ studio, page }) => {
