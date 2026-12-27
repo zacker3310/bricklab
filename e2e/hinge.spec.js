@@ -17,6 +17,7 @@ import { arrowDrag, clickGround, clickPiece, hold, release } from './support/mov
 import { call, listenForTools } from './support/tools.js';
 import { picture } from './support/visual.js';
 import { chooseFile } from './support/files.js';
+import { openShelf } from './support/shelf.js';
 import { meets } from '../dist/src/pose.js';
 
 const said = (studio, words) => expect.poll(async () => (await textSeen(studio)).join(' ')).toContain(words);
@@ -303,6 +304,55 @@ test('an assistant turns a hinge, tries it first, and is told of what is in the 
   expect(await edit(turn(0))).toMatchObject({ ok: true });
   d = await studio.diag();
   expect(d.project).toEqual(before.project);
+});
+
+test('an assistant is told that a piece cannot leave the turned side, tried or for real, and may once it is closed', async ({
+  studio,
+}) => {
+  await listenForTools(studio.page);
+  await studio.open({
+    project: {
+      ...gate({ angle: 900, more: [{ ...block('t1', 3, 6, 0), assembly: 'leaf' }] }),
+      assemblies: [{ id: 'leaf', name: 'Leaf' }],
+      bricks: gate({ more: [block('t1', 3, 6, 0)] }).bricks.map((b) =>
+        ['arm', 't1'].includes(b.id) ? { ...b, assembly: 'leaf' } : b,
+      ),
+    },
+  });
+  const before = await studio.diag(),
+    out = { regroup: [{ pieces: ['t1'], to: null }] },
+    why = 'This would pull a turned hinge apart. Set the hinge to 0 first.';
+  expect(angleOf(before)).toBe(900);
+  expect(await call(studio, 'edit_brick_build', { ...out, dry_run: true })).toEqual({ ok: false, refused: why });
+  expect(await call(studio, 'edit_brick_build', out)).toEqual({ threw: expect.stringContaining(why) });
+  let d = await studio.diag();
+  expect([d.project, d.history.undo]).toEqual([before.project, before.history.undo]);
+  const name = { rename: [{ id: 'leaf', name: 'Door' }] };
+  expect(await call(studio, 'edit_brick_build', { ...name, dry_run: true })).toEqual({ ok: true, refused: null });
+  expect(await call(studio, 'edit_brick_build', name)).toMatchObject({ ok: true });
+  d = await studio.diag();
+  expect([d.project.assemblies[0].name, d.history.undo]).toEqual(['Door', before.history.undo + 1]);
+  await call(studio, 'edit_brick_build', { joints: [{ a: 'post', b: 'arm', angle: 0 }] });
+  expect(await call(studio, 'edit_brick_build', { ...out, dry_run: true })).toEqual({ ok: true, refused: null });
+  expect(await call(studio, 'edit_brick_build', out)).toMatchObject({ ok: true });
+  d = await studio.diag();
+  expect(d.project.bricks.find((b) => b.id === 't1').assembly).toBeUndefined();
+});
+
+test('the card in My Builds gets another picture when the hinge is turned', async ({ studio }) => {
+  await studio.open({ project: gate() });
+  await pick(studio);
+  const shelf = async (count) => {
+    await openShelf(studio);
+    await studio.until((d) => d.pictures.stored >= count, `${count} pictures to be stored`);
+    await studio.click('close');
+    await studio.until((d) => d.modal === null, 'My Builds to close');
+  };
+  await shelf(1);
+  await type(studio, '90');
+  await shelf(2);
+  await type(studio, '100');
+  await shelf(3);
 });
 
 test('with symmetry on the hinge in hand turns alone and says so', async ({ studio }) => {

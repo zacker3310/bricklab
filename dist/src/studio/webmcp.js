@@ -24,7 +24,7 @@ import { FOREIGN_STEPS, STEP_LIMITS, isJoin, isStep, isView } from '../instructi
 import { unheld } from '../step-plan.js';
 import { LibraryError } from '../library.js';
 import { isEmpty } from '../keep.js';
-import { arrange, arranged } from '../outline.js';
+import { arrange } from '../outline.js';
 import { buildName, displayName, isNewer, reasonText } from '../shelf.js';
 import { base64 } from '../exchange.js';
 import { model, state, hud, world } from './stage.js';
@@ -849,11 +849,8 @@ export function registerTools() {
             refuse = error || (features && changeDesign(model, { features }, label, ids, true));
           if (input.dry_run) return { ok: !refuse, refused: refuse || null };
           if (refuse) throw Error(refuse);
-          if (gone) model.dissolvePattern(gone, label);
-          else {
-            const err = changeDesign(model, { features }, label, ids);
-            if (err) throw Error(err);
-          }
+          const err = gone ? model.dissolvePattern(gone, label) : changeDesign(model, { features }, label, ids);
+          if (err) throw Error(err);
           hud.dirty = true;
           // One whose copies fell is no pattern any more.
           return {
@@ -864,10 +861,9 @@ export function registerTools() {
         }
         if (input?.rename !== undefined || input?.regroup !== undefined) {
           const label = String(input.label || 'Assistant edit').slice(0, 80),
-            bad = badGroups(input) || arranged(model, input).error || null;
+            bad = badGroups(input) || arrange(model, input, label, !!input.dry_run);
           if (input.dry_run) return { ok: !bad, refused: bad };
           if (bad) throw Error(bad);
-          arrange(model, input, label);
           hud.dirty = true;
           return { ok: true, pieces: model.bricks.length, added: [] };
         }

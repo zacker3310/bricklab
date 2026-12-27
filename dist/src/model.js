@@ -1070,6 +1070,20 @@ export class Model {
       throw err;
     }
   }
+  // Why an open hinge would not let such an edit be made, or null. Nothing changes.
+  refusal(fn) {
+    if (!this.joints.length) return null;
+    const old = this.snapshot();
+    try {
+      this.editing++;
+      fn();
+      return this.reopened(old).error ?? null;
+    } finally {
+      this.editing--;
+      this.restore(old);
+      this.spaceCache = null;
+    }
+  }
   // Turns a hinge: piece b, with its whole top-level group, stands `angle` tenths of a degree round from its closed place
   // about the line it shares with piece a. 0 closes it. Returns null, or why not.
   setJoint({ a, b, angle }, label = null, coalesce = null) {
@@ -1083,12 +1097,13 @@ export class Model {
     label ??= angle ? `Turn hinge to ${degrees(angle)}°` : 'Close hinge';
     return this.batch({ joints: angle ? [{ a, b, angle }] : [] }, label, coalesce);
   }
-  // The hinge that a selection is one whole side of, { a, b, angle, lo, hi } with b on the side that turns, or null. When it
-  // is open that is the hinge as it is open, whichever side is selected.
+  // The hinge that a selection is one whole side of, { a, b, angle, lo, hi } with b on the side that turns, or null. Where
+  // one of its hinges is open it is that one, as it is open, whichever side is selected.
   hingeOf(ids) {
     const some = new Set(ids),
       parts = [...some].map((id) => this.piece(id)).filter((b) => b && isHinge(b)),
       index = parts.length && columns(this.bricks);
+    let first = null;
     for (const b of parts) {
       const { id } = b;
       const mine = this.members(id);
@@ -1097,11 +1112,13 @@ export class Model {
         if (some.has(a.id) || a.feature || mine.some((o) => o.feature)) continue;
         const open = this.joints.find((j) => (j.a === a.id && j.b === id) || (j.a === id && j.b === a.id)),
           pair = open ?? { a: a.id, b: id, angle: 0 },
-          { lo, hi } = mateOf(this.piece(pair.a), this.piece(pair.b));
-        return { a: pair.a, b: pair.b, angle: pair.angle, lo, hi };
+          { lo, hi } = mateOf(this.piece(pair.a), this.piece(pair.b)),
+          found = { a: pair.a, b: pair.b, angle: pair.angle, lo, hi };
+        if (open) return found;
+        first ??= found;
       }
     }
-    return null;
+    return first;
   }
   // Whether the build as it stands is known to be wholly held: entry for entry, it is the list last seen to be.
   rests() {

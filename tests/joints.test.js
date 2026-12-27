@@ -323,6 +323,23 @@ test('no piece changes sides: not by grouping, ungrouping or the panel of groups
   const closed = open([BASE, { ...POST, assembly: 'leaf' }, { ...ARM, assembly: 'leaf' }], LEAF);
   refused(closed, () => turn(closed, 450), HINGE.together);
 });
+test('what the panel of groups would be refused is known before it is tried, and trying changes nothing', () => {
+  const m = leaf(),
+    out = { regroup: [{ pieces: ['top'], groups: [], to: null }] },
+    name = { rename: [{ id: 'leaf', name: 'Door' }] },
+    before = [file(m), m.bricks.map((b) => b), m.past.length, m.revision, m.joints, m.closed];
+  assert.equal(arrange(m, out, 'Move out', true), HINGE.apart);
+  assert.equal(arrange(m, name, 'Rename', true), null);
+  assert.equal(arrange(m, { rename: [{ id: 'gone', name: 'X' }] }, 'Rename', true), 'That group is gone');
+  assert.deepEqual([file(m), m.bricks.map((b) => b), m.past.length, m.revision, m.joints, m.closed], before);
+  // The next edit is judged as it would have been.
+  refused(m, () => arrange(m, out, 'Move out'), HINGE.apart);
+  assert.equal(arrange(m, name, 'Rename'), null);
+  assert.equal(m.assemblies[0].name, 'Door');
+  turn(m, 0);
+  assert.equal(arrange(m, out, 'Move out', true), null, 'with the hinge closed it may go');
+  assert.equal(m.piece('top').assembly, 'leaf');
+});
 test('a group inside the turning side comes and goes', () => {
   const m = leaf();
   assert.equal(m.group(['arm', 'top']), 'These pieces are already one group');
@@ -545,6 +562,29 @@ test('the hinge of a selection: one whole side of it, open or closed', () => {
   turn(m, 450);
   for (const ids of [['arm', 'top'], ['post']])
     assert.deepEqual(m.hingeOf(ids), { a: 'post', b: 'arm', angle: 450, lo: 0, hi: 1800 });
+});
+
+test('of two arms on one post the one that is open is the hinge of the post, wherever it is in the list', () => {
+  const second = at('second', 'ha14', -3, 3, -1, 2);
+  for (const bricks of [
+    [BASE, POST, ARM, second],
+    [BASE, POST, second, ARM],
+    [second, ARM, POST, BASE],
+  ])
+    for (const [id, angle] of [
+      ['arm', 450],
+      ['second', -450],
+    ]) {
+      const m = open(bricks),
+        { lo, hi } = m.hingeOf([id]);
+      assert.equal(turn(m, angle, 'post', id), null);
+      assert.deepEqual(m.hingeOf(['post']), { a: 'post', b: id, angle, lo, hi });
+      assert.equal(
+        m.hingeOf([id === 'arm' ? 'second' : 'arm']).angle,
+        0,
+        'the other arm has a hinge of its own, closed',
+      );
+    }
 });
 
 test('a turned build opens as it was saved, with gravity off and on', () => {
