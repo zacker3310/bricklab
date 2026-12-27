@@ -586,7 +586,8 @@ test.describe('the turntable', () => {
     const drawn = () =>
       studio.page.evaluate(async () => {
         const { world } = await import('./src/studio/stage.js');
-        return [world.outline.visible, world.measureLine.visible];
+        // The pieces of a step have frames, and those of Measure an outline.
+        return [world.outline.visible || world.frameMeshes.length > 0, world.measureLine.visible];
       });
     await studio.open({ project: PAIR });
     await studio.press('m');

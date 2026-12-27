@@ -58,6 +58,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #49             | `3baa0ee`                               | cad-49: a larger Concorde of 450 pieces on a plate of 64; wide builds whole on an upright screen                                                  | 0.12.44 |
 | #50             | `7300582`                               | cad-44: pictures at one, two and four times the size of the screen, with or without a background                                                  | 0.12.45 |
 | #51             | `9a60abc`                               | cad-45: a section plane with a closed cut, and an exploded view                                                                                   | 0.12.46 |
+| #52             | `79abacf`                               | cad-46: live symmetry, and fixes with a preview in Check                                                                                          | 0.12.47 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -67,7 +68,7 @@ Slice 0 is done but for two things: lane B's second half with lane A (tests for 
 machine.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (13:58 on 2026-12-26)
+## In flight (17:42 on 2026-12-26)
 
 The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
 takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
@@ -82,7 +83,7 @@ Nothing waits to land.
 
 | Worktree   | Step                                                                                                                                                                                               | Owns                      |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `cad-46-*` | several ghosts, fixes with a preview, live symmetry, cut from `cad-45-land`                                                                                                                        | scene, model              |
+| `cad-47-*` | sub-builds, notes, frames round new pieces and a kept view for a step, cut from `cad-46-land`                                                                                                      | scene, model, steps       |
 | `cad-50-*` | the hinge prototype, resting at `8971f3f` on the code of 0.12.44. Gate 1 passed again; its times on a quiet Mac are still to be taken. J4 (`design/slice-9-j4.md` there) and J6 wait for the scene | its own copy of the model |
 
 ## Next

@@ -105,9 +105,11 @@ export function validInstructions(raw, bricks) {
 // A text cut to a length. A character that takes two units is left out rather than cut in half.
 const cut = (v, max) => (v.length > max ? v.slice(0, max).replace(/[\ud800-\udbff]$/, '') : v);
 const text = (v, max) => (isText(v) ? cut(v, max) : null);
+// What somebody typed for a name or a note as an edit stores it: one line, cut to a length, or null for nothing.
+export const typed = (v, max) => text(typeof v === 'string' ? v.replace(/[\s\p{Cc}]+/gu, ' ').trim() : v, max);
 const places = (v) =>
   Array.isArray(v) ? v.map((n) => (typeof n === 'number' ? Math.round(n * 1e4) / 1e4 + 0 : n)) : v;
-function view(v) {
+export function rounded(v) {
   const out = { ...v, position: places(v?.position), target: places(v?.target) };
   return isView(out) ? out : null;
 }
@@ -135,7 +137,7 @@ export function withinLimits(records) {
         ...(isStep(rec) ? { sub: key(rec.sub) } : { attach: key(rec.attach), name: text(rec.name, STEP_LIMITS.name) }),
         note: text(rec.note, STEP_LIMITS.note),
         at: isText(rec.at) ? rec.at : null,
-        camera: view(rec.camera),
+        camera: rounded(rec.camera),
       },
       out = { ...rec, ...read };
     for (const k of Object.keys(read)) if (read[k] === null) delete out[k];

@@ -730,10 +730,13 @@ export class StudioUI {
         measure.font = font;
         const width = Math.ceil(measure.measureText(it.str).width) + 4,
           height = Math.ceil(it.size * 1.5);
-        const tex = this.texture(`text|${font}|${it.color}|${it.str}`, width, height, (c) => {
+        const tex = this.texture(`text|${font}|${it.color}|${it.rtl ? 'rtl' : ''}|${it.str}`, width, height, (c) => {
           c.font = font;
           c.fillStyle = it.color;
           c.textBaseline = 'middle';
+          // Which way a line is written decides where its numbers and its full stop stand.
+          c.textAlign = 'left';
+          c.direction = it.rtl ? 'rtl' : 'ltr';
           c.fillText(it.str, 2, height / 2);
         });
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;

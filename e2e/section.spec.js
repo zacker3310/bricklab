@@ -531,16 +531,16 @@ test('a place behind the plane says so before anything is placed there', async (
   expect((await studio.diag()).snapWhy).toMatch(/^Behind the section plane\. /);
 });
 
-test('Steps outlines and picks nothing behind the plane', async ({ studio, page }) => {
+test('Steps outlines and picks nothing behind the plane', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await open(studio);
   await studio.click('section:done');
   await studio.click('steps:open');
-  const outlined = () =>
-    page.evaluate(async () => {
-      const { world } = await import('./src/studio/stage.js');
-      return world.selectedIds;
-    });
+  const outlined = async () => {
+    const { outlined, framed } = (await studio.diag()).stepsView;
+    expect(framed.step + framed.pick).toBe(outlined.length);
+    return outlined;
+  };
   expect(await outlined()).toEqual(['left']);
   await studio.press('e');
   // One kind of piece in the step, and only one of the two in sight.

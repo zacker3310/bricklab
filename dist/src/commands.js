@@ -100,6 +100,7 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
         // A name needs more room than a number, and more than the row leaves it on a narrow phone.
         if (f.wide) Object.assign(input.style, { flex: '1', minWidth: '0', width: 'auto' });
         if (f.maxLength) input.maxLength = f.maxLength;
+        if (f.dir) input.dir = f.dir;
         return { f, input, row: el('label', {}, el('span', { textContent: f.label }), input) };
       }),
       error = el('p', { className: 'bl-error', role: 'alert' }),
@@ -107,7 +108,7 @@ export function askFields(title, fields, check = () => null, done = 'Apply', abo
         'form',
         { method: 'dialog' },
         el('h2', { textContent: title }),
-        ...(about ? [el('p', { textContent: about })] : []),
+        ...(about ? [el('p', { textContent: about, dir: 'auto' })] : []),
         ...inputs.map((i) => i.row),
         error,
         el(

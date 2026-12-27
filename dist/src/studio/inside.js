@@ -4,16 +4,7 @@
 import { UNIT } from '../model.js';
 import { boxOf } from '../cad.js';
 import { withGroups } from '../outline.js';
-import {
-  SPREAD_START,
-  cutAway,
-  defaultSection,
-  explodedBox,
-  outOfSight,
-  sectionAt,
-  stepSection,
-  stepSpread,
-} from '../view.js';
+import { SPREAD_START, cutAway, defaultSection, explodedBox, sectionAt, stepSection, stepSpread } from '../view.js';
 import { framed } from '../space.js';
 import { alongTrack, sectionBarShown, sectionLayout } from '../hud/inside.js';
 import { model, state, hud, world } from './stage.js';
@@ -24,7 +15,7 @@ import { closeWheel, stopSticky } from './wheel-actions.js';
 import { closeHistory } from './history-bar.js';
 import { closeViewPanel } from './view-actions.js';
 import { closeSteps } from './steps-view.js';
-import { notBuiltYet } from './visibility.js';
+import { isCutAway, notBuiltYet } from './visibility.js';
 import { setAim } from './aim.js';
 import { plural } from './transform.js';
 
@@ -184,12 +175,14 @@ export function dragSection(e) {
 
 // The pieces that are drawn.
 export function inSight() {
-  const unseen = outOfSight(state),
-    waiting = new Set(notBuiltYet());
-  return model.bricks.filter((b) => !unseen.has(b.id) && !waiting.has(b.id));
+  const waiting = new Set(notBuiltYet());
+  return model.bricks.filter((b) => !state.visOff.has(b.id) && !isCutAway(b.id) && !waiting.has(b.id));
 }
 // The box round pieces as they are drawn.
-export const shownBox = (list) => (state.view.explode ? explodedBox(list, state.view.explode.spread) : boxOf(list));
+export const shownBox = (list) =>
+  state.view.explode
+    ? explodedBox(list, state.view.explode.spread)
+    : boxOf(list.map((b) => ({ ...b, ...world.lowered.get(b.id) })));
 // What the camera looked at before, how far away it was, and where in x and z it was turned to in here.
 let before = null;
 function explode() {

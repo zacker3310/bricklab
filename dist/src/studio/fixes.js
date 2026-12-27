@@ -11,6 +11,7 @@ import { setAim } from './aim.js';
 import { updatePreview } from './build-tool.js';
 import { withFallen } from './transform.js';
 import { applyHidden } from './visibility.js';
+import { resumeSteps } from './steps-view.js';
 import { sectionBack } from './inside.js';
 
 // Does what a control or a command of the fixes asks for, and answers whether the id was one of those. `show` brings pieces
@@ -47,7 +48,8 @@ function fixFirst(show) {
 }
 function preview(finding, found, show) {
   const { tool, measure, sel, exact, picked, visOff, steps } = state,
-    was = { tool, measure, sel, exact, picked, visOff, steps, view: { ...state.view } };
+    // Leaving Steps clears what its record says of the camera, so a copy is kept.
+    was = { tool, measure, sel, exact, picked, visOff, steps: steps && { ...steps }, view: { ...state.view } };
   const changed = found.bricks.filter((b) => brickOf(b.id) && !same(b, brickOf(b.id))),
     ghosts = found.bricks.filter((b) => !brickOf(b.id)),
     ids = changed.length ? changed.map((b) => b.id) : finding.ids;
@@ -97,7 +99,8 @@ export function closeFix() {
   world.sync();
   updatePreview();
 }
-// Let go of by who asked for it, a fix gives back what it took to show it. The camera stays: it may have been moved since.
+// Let go of by who asked for it, a fix gives back what it took to show it. The camera stays, as it may have been moved
+// since, but for a step that has a view to be seen from.
 export function cancelFix() {
   if (!state.fix) return;
   const { view, ...was } = state.fix.was;
@@ -105,6 +108,7 @@ export function cancelFix() {
   applyHidden();
   sectionBack(view);
   closeFix();
+  resumeSteps();
 }
 // What diagnostics says of it.
 export const fixReport = () => ({

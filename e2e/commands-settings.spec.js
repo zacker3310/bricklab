@@ -87,6 +87,9 @@ const COMMANDS = [
   ['Move picked pieces to a step…', ''],
   ['Put picked pieces in a new step', ''],
   ['Join this step with the one before', ''],
+  ['Build this step or what is picked on its own, or in place', ''],
+  ['Name this sub-build…', ''],
+  ['Note on this step…', ''],
   ['Reset steps to the automatic order', ''],
   ['More parts of this step', ''],
   ['Undo', 'MOD+Z'],
@@ -107,6 +110,7 @@ const COMMANDS = [
   ['Turntable', ''],
   ['Save this view', ''],
   ['Saved views', ''],
+  ["Keep or free this step's view", ''],
   ['Toggle grid', ''],
   ['Build plate…', ''],
   ['My builds', ''],
@@ -153,9 +157,17 @@ const ABOUT = [
   ['circular', ['Linked copies around a point…']],
   ['symmetry', ['Symmetry across X', 'Symmetry across Z', 'Symmetry off', 'Linked mirror image…']],
   ['pattern', ['Array selection…', 'Linked copies around a point…', 'Linked mirror image…', 'Parameters and patterns']],
-  ['assembly', ['Select linked pieces', 'Group selection', 'Ungroup', 'Step through instructions']],
+  [
+    'assembly',
+    [
+      ...['Select linked pieces', 'Group selection', 'Ungroup', 'Step through instructions'],
+      ...['Build this step or what is picked on its own, or in place', 'Name this sub-build…'],
+    ],
+  ],
+  ['aside', ['Build this step or what is picked on its own, or in place']],
+  ['caption', ['Note on this step…']],
   ['protect', ['Lock selection']],
-  ['free', ['Unlock selection', 'Unlock all pieces']],
+  ['free', ['Unlock selection', 'Unlock all pieces', "Keep or free this step's view"]],
   ['eyedropper', ['Pick up a part and colour']],
   ['swap', ['Replace selection with the part in hand']],
   ['recolour', ['Paint selection with the colour in hand']],
@@ -396,7 +408,7 @@ test('typing in the palette filters the commands by their names and by what they
   await search(studio, 'view');
   const views = [
     ...['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'],
-    ...['Exploded view', 'Save this view', 'Saved views'],
+    ...['Exploded view', 'Save this view', 'Saved views', "Keep or free this step's view"],
   ];
   await expect(commands(page)).toHaveText(views);
   await expect(highlighted(page)).toHaveText(['Reset view']);

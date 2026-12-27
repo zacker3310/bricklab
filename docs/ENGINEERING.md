@@ -112,7 +112,7 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 | Assemblies                                | Nested, saved, select and move as one, group/ungroup                                                                               | B       | Hierarchy panel, reusable linked components, exploded views          | Hierarchy panel                |
 | Diagnostics                               | Floating (fact); loose, weak, overhang (estimates); separate structures; jump to pieces                                            | B       | Fix previews, reinforcement, seam analysis                           | Fix previews                   |
 | Parts list                                | Totals, by part and colour, CSV                                                                                                    | A       | Inventory, mass and price data: no source held, none invented        | Inventory CSV                  |
-| Instructions                              | Support-ordered steps, playback, printable pages                                                                                   | B       | Subassembly steps, callouts, step cameras                            | Step editor                    |
+| Instructions                              | Support-ordered steps, playback, printable pages, sub-builds, notes, a view kept for a step                                        | B       | Callouts, a cover, parts pages                                       | Step editor                    |
 | Parametric modelling                      | Parameters with expressions, loop detection, linked linear, circular and mirror patterns, feature list, deterministic regeneration | B       | Conditional parts, configurations, editing feature order             | Configurations                 |
 | Mechanisms and joints                     | None                                                                                                                               |         | Catalog has no moving parts                                          | Phase 3                        |
 | Physics                                   | Support and falling only                                                                                                           | C       | Mass, torque, tipping                                                | After mechanisms               |
@@ -219,8 +219,8 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
 - **Looking inside.** `slice.js` cuts a part's mesh and closes it with real faces. Pieces cut alike share one instanced batch, named
   `part|finish|axis:way:constant` (`batchOf`). Cut shapes are shared by every finish (`cutIn`) and freed with the last batch.
   `letGo` deletes WebGL's vertex arrays with each mesh; it reaches into Three.js's `backend.vaoCache`, `backend._getVaoKey` and
-  `_objects._renderObjects`, so check it when Three.js is updated. `state.view.section` and `state.view.explode` are never saved,
-  and `picture()` and `printSteps()` put them aside.
+  `_objects._renderObjects`, so check it when Three.js is updated. It also frees the buffers that a mesh alone has, which the renderer
+  does not. `state.view.section` and `state.view.explode` are never saved, and `picture()` and `printSteps()` put them aside.
 - **Pictures.** `Workshop.capture({ scale, clear })` draws a picture in tiles of the canvas's own size, in one task, then puts
   everything back and draws the studio again before it waits for the file. The limits are `EDGE`, `AREA` and `HANDHELD` in `view.js`.
   The last is for phones and was measured in Chromium on a Mac only.
@@ -289,7 +289,7 @@ review asked for.
   until Check or Parts is opened.
 - Group turn or mirror of a selection that includes pattern copies changes the source only; copies regenerate by their step.
 - With gravity on, a pattern that falls out of step dissolves itself rather than staying linked.
-- Selection and hidden state are not saved. Steps are worked out afresh until somebody edits them; notes and views of steps are kept but not shown.
+- Selection and hidden state are not saved. Steps are worked out afresh until somebody edits them.
 - The print path was checked up to the generated pages, not through a real printer dialog or PDF.
 - LDraw files from other programs are cut to the plate of 32 studs. Some sentences of the library say "on the plate" when there
   is only the table.

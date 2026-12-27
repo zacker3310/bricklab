@@ -2,6 +2,7 @@
 // lights. It knows no renderer and no page, so it runs in Node.
 import { UNIT, bounds } from './model.js';
 import { exactBox } from './cad.js';
+import { lowered, shownAt } from './step-plan.js';
 
 // What the camera looks at in every named view, and where it stands for each, on the default plate. `iso` is the one the
 // studio opens with. On a larger plate all of it is `K` times as far out, as spaceRig() in space.js has it.
@@ -148,6 +149,39 @@ export function keptBox(b, section) {
   const { axis, at, flip } = section;
   return { ...box, [flip ? axis : `${axis}2`]: at };
 }
+
+// --- The frames in Steps ---
+
+// What is framed at step i, as a list of { kind, boxes } with the kinds that have any: `step` for the pieces that it adds,
+// each in its own box, `join` for the one box round all of a sub-build that joins, and `pick` for the pieces that are
+// picked in the editor, as far as the step shows them. The boxes go round the pieces as they are drawn: on the plate while
+// a sub-build is built aside, and what the section plane leaves of them. The ids in `unseen` have none.
+export function frames(list, i, bricks, { pick = [], unseen = new Set(), section = null } = {}) {
+  const here = list[i];
+  if (!here) return [];
+  const low = lowered(list, i, bricks),
+    shown = shownAt(list, i),
+    picked = new Set(pick),
+    added = new Set(here.ids),
+    boxed = (wanted) =>
+      bricks
+        .filter((b) => wanted(b.id) && shown.has(b.id) && !unseen.has(b.id))
+        .map((b) => (low.has(b.id) ? keptBox({ ...b, ...low.get(b.id) }, null) : keptBox(b, section))),
+    fresh = boxed((id) => added.has(id) && (here.attach || !picked.has(id)));
+  return [
+    here.attach ? { kind: 'join', boxes: fresh.length ? [roundAll(fresh)] : [] } : { kind: 'step', boxes: fresh },
+    { kind: 'pick', boxes: boxed((id) => picked.has(id)) },
+  ].filter(({ boxes }) => boxes.length);
+}
+const roundAll = (boxes) =>
+  boxes.reduce((all, b) => ({
+    x: Math.min(all.x, b.x),
+    x2: Math.max(all.x2, b.x2),
+    y: Math.min(all.y, b.y),
+    y2: Math.max(all.y2, b.y2),
+    z: Math.min(all.z, b.z),
+    z2: Math.max(all.z2, b.z2),
+  }));
 
 // --- The exploded view ---
 //

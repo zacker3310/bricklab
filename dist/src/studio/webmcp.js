@@ -37,7 +37,7 @@ import { arrive, onPlate, putDown, refresh, showOpened } from './builds.js';
 import { showRestored } from './versions.js';
 import { duplicateBuild, pictureSoon } from './pictures.js';
 import { stepEdit } from './step-edit.js';
-import { stepsNow } from './steps-view.js';
+import { movedHome, stepsNow } from './steps-view.js';
 
 // A browser need not hold the input to the schema, and the model takes a patch as it is given: an id in one would leave
 // two pieces with the same id, and a file that does not open again. So this says what is there and should not be.
@@ -142,6 +142,7 @@ const FINISHES = ['solid', 'transparent', 'metallic'],
   MORE = { dx: OFF, dz: OFF, finish: { type: 'string', enum: FINISHES }, locked: { type: 'boolean' } },
   POINT = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' } },
   VIEW = ['id', 'name', 'position', 'target', 'projection'],
+  PROJECTIONS = ['perspective', 'orthographic'],
   VIEWS = {
     type: 'array',
     maxItems: VIEW_LIMIT,
@@ -152,7 +153,7 @@ const FINISHES = ['solid', 'transparent', 'metallic'],
         name: { type: 'string', maxLength: 60 },
         position: POINT,
         target: POINT,
-        projection: { type: 'string', enum: ['perspective', 'orthographic'] },
+        projection: { type: 'string', enum: PROJECTIONS },
       },
       required: ['name', 'position', 'target'],
       additionalProperties: false,
@@ -171,12 +172,24 @@ function savedViews(list) {
   return list.map((v) => ({ ...rest.get(v?.id), ...v }));
 }
 
+// A view that a step keeps.
+const STEP_VIEW = {
+  type: 'object',
+  properties: { position: POINT, target: POINT, projection: { type: 'string', enum: PROJECTIONS } },
+  required: ['position', 'target'],
+  additionalProperties: false,
+};
 // What each edit of the steps is told beside its label.
 const STEP_EDITS = {
   move: ['ids', 'to'],
   split: ['ids', 'before'],
   join: ['step'],
   order: ['step', 'to'],
+  sub: ['step', 'on'],
+  sub_build: ['ids', 'name'],
+  name: ['step', 'name'],
+  note: ['step', 'text', 'piece'],
+  view: ['step', 'camera'],
   reset: [],
   replace: ['steps'],
 };
@@ -189,6 +202,13 @@ function badIds(ids, named = new Set()) {
     named.add(id);
   }
   return null;
+}
+// Why a view cannot be kept as it is given, or null.
+function badView(camera) {
+  return (
+    foreign([camera], ['position', 'target', 'projection']) ||
+    ([undefined, ...PROJECTIONS].includes(camera.projection) ? null : `A projection is ${PROJECTIONS.join(' or ')}`)
+  );
 }
 // Why steps cannot be stored as they are given, or null. Reading them would drop what does not fit without a word, which
 // is right for a file and no answer for an assistant.
@@ -224,6 +244,8 @@ function badSteps(steps) {
     if (at !== undefined && !(note && (ids ?? subs.get(attach)).includes(at)))
       return `${step} points at something without a note, or at a piece it does not have`;
     if (camera !== undefined && !isView(camera)) return `${step} has a view that cannot be read`;
+    const bad = camera && badView(camera);
+    if (bad) return bad;
   }
   return null;
 }
@@ -248,7 +270,7 @@ function listSteps(input) {
   };
 }
 function changeSteps(input) {
-  const { op, label, dry_run: dry, step, to, before, ids, steps } = input ?? {},
+  const { op, label, dry_run: dry, step, to, before, ids, steps, on, name, text, piece, camera } = input ?? {},
     known = Object.hasOwn(STEP_EDITS, op ?? '') ? STEP_EDITS[op] : null,
     // Steps count from 1 here and from 0 in the plan.
     place = (n) => (Number.isInteger(n) ? n - 1 : undefined);
@@ -258,10 +280,31 @@ function changeSteps(input) {
   if (!refused && 'instructions' in model.extra) refused = FOREIGN_STEPS;
   if (!refused && known.includes('ids')) refused = badIds(ids);
   if (!refused && known.includes('steps')) refused = badSteps(steps);
+  if (!refused && known.includes('on') && typeof on !== 'boolean') refused = 'Supply on as true or false';
+  if (!refused && known.includes('name') && !(op === 'sub_build' && name === undefined))
+    if (typeof name !== 'string') refused = 'Supply name as a text';
+    else if (name.length > STEP_LIMITS.name)
+      refused = `Supply name as a text of at most ${STEP_LIMITS.name} characters`;
+  if (!refused && known.includes('text') && !(typeof text === 'string' && text.length <= STEP_LIMITS.note))
+    refused = `Supply text of at most ${STEP_LIMITS.note} characters`;
+  if (!refused && camera) refused = badView(camera);
   let done = null;
   if (!refused) {
     done = stepEdit(
-      { op, ids, steps, step: place(step), to: place(to), before: place(before) },
+      // A view that is left out is the one on screen.
+      {
+        op,
+        ids,
+        steps,
+        on,
+        name,
+        text,
+        at: piece,
+        camera: camera === undefined ? world.view() : camera,
+        step: place(step),
+        to: place(to),
+        before: place(before),
+      },
       { dryRun: !!dry, label: label && String(label).slice(0, 80) },
     );
     refused = done.error ?? null;
@@ -814,7 +857,10 @@ export function registerTools() {
         const refused = wrong || model.batch(ops, String(input?.label || 'Assistant edit').slice(0, 80));
         if (refused) throw Error(refused);
         // Another ground is seen from its own place, as when a person chooses it.
-        if (model.plate !== from) world.home();
+        if (model.plate !== from) {
+          world.home();
+          movedHome();
+        }
         hud.dirty = true;
         return {
           ok: true,
@@ -837,7 +883,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_steps',
       description:
-        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order, without its notes and views.',
+        'Change the order of the building steps that is kept in the file, as one undoable step. Steps count from 1. move puts ids in the step `to`; split puts ids in a new step before the step `before`, or at the end when that is one more than there are; join adds a step to the one before it; order moves a step to the place `to`; sub with on true builds a step on its own, away from the build, and with on false in place again, which on a step with attach takes the whole sub-build back; sub_build makes a sub-build called name of ids, which joins the build after the step that had the last of them; name renames the sub-build that a step is of; note writes text on a step, plain text that points at the piece `piece` of the step if one is given, and an empty text takes the note off; view keeps a camera for a step, the one on screen when camera is left out, and lets go of it with null; replace stores the steps given, and pieces they leave out follow in steps after them; reset goes back to the automatic order and keeps nothing of the steps. removed counts the notes, views, sub-builds and other things that go with an edit. replace also drops what a newer studio kept with the steps it replaces. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason. Steps in the studio plays this order with its notes and views.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -845,6 +891,11 @@ export function registerTools() {
           step: { type: 'integer', minimum: 1 },
           to: { type: 'integer', minimum: 1 },
           before: { type: 'integer', minimum: 1 },
+          on: { type: 'boolean' },
+          name: { type: 'string', maxLength: STEP_LIMITS.name },
+          text: { type: 'string', maxLength: STEP_LIMITS.note },
+          piece: { type: 'string' },
+          camera: { ...STEP_VIEW, type: ['object', 'null'] },
           ids: { type: 'array', maxItems: LIMIT, items: { type: 'string' } },
           steps: {
             type: 'array',
@@ -858,12 +909,7 @@ export function registerTools() {
                 name: { type: 'string', maxLength: STEP_LIMITS.name },
                 note: { type: 'string', maxLength: STEP_LIMITS.note },
                 at: { type: 'string' },
-                camera: {
-                  type: 'object',
-                  properties: { position: POINT, target: POINT },
-                  required: ['position', 'target'],
-                  additionalProperties: false,
-                },
+                camera: STEP_VIEW,
               },
               additionalProperties: false,
             },
