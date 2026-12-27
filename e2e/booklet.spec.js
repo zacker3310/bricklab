@@ -357,9 +357,9 @@ test('a ring stands on the piece that a note is about, and on no other page', as
   await studio.click('steps:open');
   await studio.click('steps:print');
   await pressPrint(page);
-  const { view } = (await studio.diag()).booklet,
+  const { views } = (await studio.diag()).booklet,
     // The middle of the top of the piece, and from there out to both sides.
-    { x, y } = project(view, PAPER, onPaper(-1, 3, 0)),
+    { x, y } = project(views[0], PAPER, onPaper(-1, 3, 0)),
     line = Array.from({ length: 101 }, (_, i) => ({ x: x + i - 50, y }));
   const dark = (step) => {
     const at = line.flatMap((_, i) => (Math.max(...step.pictures[0].colours[i]) < 60 ? [i - 50] : []));
