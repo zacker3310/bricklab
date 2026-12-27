@@ -24,6 +24,7 @@ import { closeSteps } from './steps-view.js';
 import { setAim } from './aim.js';
 import { edit, lockPieces, need, plural, withFallen } from './transform.js';
 import { trial } from './commit.js';
+import { wholeSel } from './whole.js';
 import { forgetSymmetry } from './symmetry.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
@@ -177,7 +178,8 @@ function toggleLock() {
   if (state.drag) return;
   const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
   if (state.carry) carry(null);
-  if (list.length) lockPieces(list, !allLocked(list));
+  // The control says what it does by the pieces in sight, and does it to the whole of a group.
+  if (list.length) lockPieces(state.wheel ? list : wholeSel(), !allLocked(list));
   else toast('Select some pieces with the Move Tool first');
 }
 function unlockAll() {
@@ -299,15 +301,42 @@ function pick(key, add) {
     setSel(row.ids, { exact: true, picked: named });
     return;
   }
+  addExactly(row.ids, named);
+}
+// The pieces that were taken out of a selection and the groups that are no longer picked for it, by the `picked` it has now.
+// A group that only lacked a piece would count as whole again as soon as that piece is hidden.
+const without = new WeakMap();
+// Adds just these pieces to the selection, or takes them out of it where all of them are in it.
+function addExactly(ids, named = []) {
   const on = new Set(state.sel),
-    before = state.exact ? state.picked : units().groups;
-  if (row.ids.every((id) => on.has(id) || unseen.has(id))) {
-    const gone = new Set(row.ids);
+    unseen = outOfSight(state),
+    before = state.exact ? state.picked : units().groups,
+    { out = new Set(), broken = [] } = without.get(state.picked) ?? {},
+    holdsAny = (group, some) => piecesIn(model, [group]).some((id) => some.has(id));
+  if (ids.every((id) => on.has(id) || unseen.has(id))) {
+    const gone = new Set(ids),
+      others = before.filter((id) => !named.includes(id)),
+      picked = others.filter((id) => !holdsAny(id, gone));
+    without.set(picked, {
+      out: new Set([...out, ...gone]),
+      broken: [...broken, ...others.filter((id) => !picked.includes(id))],
+    });
     setSel(
       state.sel.filter((id) => !gone.has(id)),
-      { exact: true, picked: before.filter((id) => id !== row.id) },
+      { exact: true, picked },
     );
-  } else setSel([...state.sel, ...row.ids], { exact: true, picked: [...before, ...named] });
+  } else {
+    const still = new Set([...out].filter((id) => !ids.includes(id))),
+      lacking = broken.filter((id) => holdsAny(id, still)),
+      picked = [...before, ...broken.filter((id) => !lacking.includes(id)), ...named];
+    without.set(picked, { out: still, broken: lacking });
+    setSel([...state.sel, ...ids], { exact: true, picked });
+  }
+}
+// One piece of a group, picked on the build.
+export function pickOne(id, add) {
+  if (add) addExactly([id]);
+  else setSel([id], { exact: true });
 }
 function fold(id) {
   const open = new Set(state.tree.open);
@@ -370,14 +399,15 @@ function regroup(to) {
     name = model.assemblies.find((a) => a.id === to)?.name,
     label = name === undefined ? `Move ${plural(n)} out of groups` : `Move ${plural(n)} to ${name}`,
     { revision } = model,
+    { sel } = state,
     err = arrange(model, { regroup: [{ pieces, groups, to }] }, label);
   if (err) {
     toast(err);
     return;
   }
   // The selection stays what was moved, and not the whole group it is in now.
-  state.exact = true;
-  state.picked = groups;
+  Object.assign(state, { sel: sel.filter(brickOf), exact: true, picked: groups });
+  showSelection();
   stopSticky();
   if (model.revision === revision) toast('They are there already');
   else {

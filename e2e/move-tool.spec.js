@@ -766,19 +766,19 @@ test.describe('with a finger', () => {
   });
 });
 
-test('a click on a handle of the gizmo does not reach the piece under it', async ({ studio }) => {
+test('a click on a handle of the gizmo picks the piece under it, as it does without the gizmo', async ({ studio }) => {
   await openWithMove(studio, [a, n]);
   await clickPiece(studio, a);
   const before = await studio.diag();
-  // A mouse points finely enough to miss the handle, so the handle keeps what hits it: here where it crosses `n`.
+  // Where the handle crosses `n`. Not dragged, the press is a click on the piece.
   const [tail, tip] = handle(before, 'x');
   const over = await studio.screen(5, 1.5, 1);
   const part = Math.hypot(over.x - tail.x, over.y - tail.y) / Math.hypot(tip.x - tail.x, tip.y - tail.y);
   await studio.mouseClick(tail.x + (tip.x - tail.x) * part, tail.y + (tip.y - tail.y) * part);
   const after = await studio.diag();
   expectUntouched(after, before);
-  expect(after.sel).toEqual(['a']);
-  // Without a selection there is no gizmo, and the same click picks the piece.
+  expect(after.sel).toEqual(['n']);
+  // Without a selection there is no gizmo, and the same click does the same.
   await studio.press('Escape');
   await studio.mouseClick(tail.x + (tip.x - tail.x) * part, tail.y + (tip.y - tail.y) * part);
   await expect.poll(() => selection(studio)).toEqual(['n']);

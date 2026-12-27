@@ -3,7 +3,7 @@
 // given the HUD, not methods of it. What the controls do is in ../studio/edit-actions.js.
 import { lockedIds, part, partTitle, titled } from '../model.js';
 import { colourName } from '../bom.js';
-import { thin, tree } from '../cad.js';
+import { exactBox, thin, tree } from '../cad.js';
 import { listWindow, sharedGroup } from '../outline.js';
 import { outOfSight } from '../view.js';
 import { displayName } from '../shelf.js';
@@ -197,7 +197,12 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     role: 'card',
   });
   // The whole row picks it, but for the controls that lie over it.
-  hud.zones.push({ id: pickId, label: `${called}, ${plural(row.ids.length, 'piece')}`, x, y: from, w, h: high });
+  // Pieces of one part have the same name, so each says its colour and where it stands, as the Move tool's panel does.
+  const piece = row.kind === 'piece' ? s.model.piece(row.id) : null,
+    corner = piece && exactBox([piece]),
+    stands = piece && `X ${corner.x}, Y ${corner.y}, Z ${corner.z}`,
+    about = piece ? `${called}, ${titled(colourName(piece.color))}, ${stands}` : called;
+  hud.zones.push({ id: pickId, label: `${about}, ${plural(row.ids.length, 'piece')}`, x, y: from, w, h: high });
   let left = x + indent + (fold ? size : 12);
   if (fold) {
     const id = `tree:fold:${row.id}`;
@@ -222,8 +227,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
   if (row.kind === 'piece') {
     // The piece's colour. It stands higher than the strips at the ends of the list, so a row that is cut off has none.
     if (whole) {
-      const color = s.model.piece(row.id)?.color;
-      hud.rr(left, middle - 6, 12, 12, 4, color, null, { role: 'card' });
+      hud.rr(left, middle - 6, 12, 12, 4, piece?.color, null, { role: 'card' });
     }
     left += 20;
   } else {
@@ -232,10 +236,12 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     right -= hud.textWidth(count, 12, 500) + 8;
   }
   const fs = size > 40 ? 14 : 13;
+  // It stands lower than the strips at the ends of the list allow, so a row that is cut off has none.
+  if (piece && whole) hud.text(clip(hud, stands, right - left - 4, 11), left, middle + 8, 11, C.muted, 400);
   hud.text(
     displayName(clip(hud, called, right - left - 4, fs, 600)),
     left,
-    middle,
+    piece && whole ? middle - 6 : middle,
     fs,
     picked ? C.yellow : gone ? '#677887' : C.text,
     600,

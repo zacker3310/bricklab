@@ -132,7 +132,8 @@ export function useSlot(slotId, id, keep = false) {
 export function paintFromWheel(color, keep) {
   const w = state.wheel;
   if (!w) return;
-  const err = change(brickOf(w.id), { color });
+  const { revision } = model,
+    err = change(brickOf(w.id), { color });
   if (err) {
     toast(err);
     return;
@@ -145,7 +146,10 @@ export function paintFromWheel(color, keep) {
     state.tool = 'select';
   }
   closeWheel();
-  toast(withFallen(`Painted ${COLORS.find((c) => c[1] === color)[0]}`, 'Painted'), 'undo');
+  toast(
+    withFallen(`Painted ${COLORS.find((c) => c[1] === color)[0]}`, 'Painted'),
+    model.revision !== revision && 'undo',
+  );
 }
 // A click on a piece while a sticky mode is on applies that mode straight away.
 export function applySticky(id) {

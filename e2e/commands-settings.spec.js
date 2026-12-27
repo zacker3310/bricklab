@@ -44,6 +44,7 @@ const COMMANDS = [
   ['Array Selection…', ''],
   ['Symmetry Across X', 'Y'],
   ['Symmetry Across Z', 'Y'],
+  ['Type the Symmetry Plane…', ''],
   ['Symmetry Off', 'Y'],
   ['Linked Copies Around a Point…', ''],
   ['Linked Mirror Image…', ''],
@@ -156,7 +157,10 @@ const ABOUT = [
   ['duplicate', ['Copy Selection', 'Duplicate Build']],
   ['repeat', ['Array Selection…']],
   ['circular', ['Linked Copies Around a Point…']],
-  ['symmetry', ['Symmetry Across X', 'Symmetry Across Z', 'Symmetry Off', 'Linked Mirror Image…']],
+  [
+    'symmetry',
+    ['Symmetry Across X', 'Symmetry Across Z', 'Type the Symmetry Plane…', 'Symmetry Off', 'Linked Mirror Image…'],
+  ],
   ['pattern', ['Array Selection…', 'Linked Copies Around a Point…', 'Linked Mirror Image…', 'Parameters and Patterns']],
   [
     'assembly',

@@ -30,6 +30,25 @@ function dropOpeningTap(dialog) {
       if (type === 'click') over.abort();
     });
 }
+// Drops a press that has just come down, with everything that comes of it. The browser sends the last of that a moment after
+// the press has ended. A key or another press is no part of it, and the click that a key makes of a button is not either.
+function dropWhole(e) {
+  const over = new AbortController(),
+    drop = (event) => {
+      // A click that no pointer made, as a screen reader's, is one of its own.
+      if (event.type === 'click' && !event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+  drop(e);
+  for (const type of ['pointerdown', 'keydown'])
+    window.addEventListener(type, () => over.abort(), { capture: true, signal: over.signal });
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(type, () => setTimeout(() => over.abort(), DOUBLE), { capture: true, signal: over.signal });
+  // After the listeners above, as it keeps the event from any that come later.
+  for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
+    window.addEventListener(type, drop, { capture: true, signal: over.signal });
+}
 // The second press of a double click on a button that closes a dialog lands on what is under it, and would put down a piece
 // that is in hand. It belongs to the button, so it is dropped with everything that comes of it. A press later than this
 // many ms, or this many px away, is one of its own: pointer.js takes as many for a double click on the build.
@@ -39,31 +58,37 @@ function dropSecondPress(dialog) {
   let last = null;
   // A click from the keyboard has no place, and a count of 0. One beside the dialog is on no button, and the next may be meant.
   dialog.addEventListener('click', (e) => (last = e.detail && e.target !== dialog ? e : null), true);
+  dropSecond(
+    () => last,
+    () => dialog.open,
+  );
+}
+// Drops the next press if it is the second of a double click whose first one is `first()`. While `busy()` it waits.
+function dropSecond(first, busy = () => false) {
   const waiting = new AbortController();
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (dialog.open) return;
+      if (busy()) return;
+      const last = first();
       waiting.abort();
       if (!last || e.timeStamp - last.timeStamp > DOUBLE) return;
       if (Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) >= NEAR) return;
-      const over = new AbortController(),
-        drop = (event) => {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        };
-      drop(e);
-      for (const type of ['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'])
-        window.addEventListener(type, drop, { capture: true, signal: over.signal });
-      window.addEventListener('pointerdown', () => over.abort(), { capture: true, signal: over.signal });
+      dropWhole(e);
     },
     { capture: true, signal: waiting.signal },
   );
   // A key in between says that the next press is meant.
-  window.addEventListener('keydown', () => dialog.open || waiting.abort(), { capture: true, signal: waiting.signal });
+  window.addEventListener('keydown', () => busy() || waiting.abort(), { capture: true, signal: waiting.signal });
+}
+let opening = () => {};
+// Has `fn` called just before a dialog opens.
+export function onDialog(fn) {
+  opening = fn;
 }
 // Shows a dialog that is on the page, and keeps the presses that open and close it from doing anything else.
 function show(dialog) {
+  opening();
   dropOpeningTap(dialog);
   dropSecondPress(dialog);
   dialog.showModal();
@@ -72,42 +97,93 @@ export const typing = () => !!document.querySelector('dialog[open], input.bl-inl
 // What a screen reader calls the box over a drawn field. A parameter's is named by its field, which says whose it is. The
 // example names no parameter, since in that parameter's own box it would be refused.
 const inlineLabel = ({ id, label }) =>
-  id.startsWith('param:')
-    ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
-    : 'Position: a number, +2 for relative, or a unit like 24mm';
-// A text box dropped over a drawn field, whose hit zone is `rect`. Enter commits, Esc or clicking away cancels. `commit`
-// returns an error to keep it open.
-export function inlineInput(rect, value, commit) {
+  id === 'sym:at'
+    ? 'Symmetry plane, in studs: a number, +2 for relative, or a unit like 24mm'
+    : id.startsWith('param:')
+      ? `${label.replace(/\. Click to type\.$/, '')}: a number, or arithmetic like 2*3`
+      : 'Position: a number, +2 for relative, or a unit like 24mm';
+// A text box dropped over a drawn field, whose hit zone is `rect`. What is typed is kept: Enter applies it, Tab and Shift+Tab
+// apply it and call `next` with 1 or -1, and a press anywhere else applies it and does nothing more. Esc drops it, and
+// so does the second press elsewhere on a value that was refused at the first: a phone has no Esc.
+// `commit` returns an error to keep the box open. `at` gives the zone as it is on screen now, and the box goes along with
+// it; where that zone is gone the box stays where it was, on the screen.
+export function inlineInput(rect, value, commit, { at = () => rect, next = () => {} } = {}) {
   document.querySelector('input.bl-inline')?.remove();
-  const input = el('input', {
-    className: 'bl-inline',
-    value: String(value),
-    inputMode: 'text',
-    autocomplete: 'off',
-    spellcheck: false,
-  });
+  const before = String(value),
+    input = el('input', {
+      className: 'bl-inline',
+      value: before,
+      inputMode: 'text',
+      autocomplete: 'off',
+      spellcheck: false,
+    }),
+    over = new AbortController();
   input.setAttribute('aria-label', inlineLabel(rect));
-  Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
-  let open = true;
+  let place = rect,
+    put = '';
+  const follow = () => {
+    if (over.signal.aborted) return;
+    place = at() ?? place;
+    const { w, h } = place,
+      x = Math.max(0, Math.min(place.x, innerWidth - w)),
+      y = Math.max(0, Math.min(place.y, innerHeight - h)),
+      now = [x, y, w, h].join();
+    if (now !== put) {
+      put = now;
+      Object.assign(input.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    }
+    requestAnimationFrame(follow);
+  };
   const close = () => {
-    if (!open) return;
-    open = false;
+    over.abort();
     input.remove();
     document.querySelector('#hud')?.focus({ preventScroll: true });
+  };
+  // Answers whether the box is closed. Left as it was, a value is not judged: it may be one that a file brought broken.
+  const apply = (leaving, more = '') => {
+    const err = leaving && input.value === before ? null : commit(input.value);
+    if (!err) {
+      close();
+      return true;
+    }
+    input.setCustomValidity(more ? `${err.replace(/\.$/, '')}. ${more}` : err);
+    input.reportValidity();
+    return false;
   };
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Escape') close();
-    else if (e.key === 'Enter') {
-      const err = commit(input.value);
-      if (err) {
-        input.setCustomValidity(err);
-        input.reportValidity();
-      } else close();
+    else if (e.key === 'Enter') apply(false);
+    else if (e.key === 'Tab') {
+      e.preventDefault();
+      if (apply(true)) next(e.shiftKey ? -1 : 1);
     } else input.setCustomValidity('');
   });
-  input.addEventListener('blur', close);
+  // The keyboard of a phone can be put away with a button of its own. A window that is left for another keeps the box.
+  input.addEventListener('blur', () => {
+    if (!over.signal.aborted && document.hasFocus()) apply(true);
+  });
+  // The value that a press elsewhere was refused with, and when.
+  let refused = null;
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target === input) return;
+      dropWhole(e);
+      const again = refused?.value === input.value;
+      // The second press of a double click comes before anyone has read a word.
+      if (again && e.timeStamp - refused.at < DOUBLE) return;
+      if (again) close();
+      else if (!apply(true, 'Press elsewhere again to let go of it.')) {
+        refused = { value: input.value, at: e.timeStamp };
+        return;
+      }
+      dropSecond(() => e);
+    },
+    { capture: true, signal: over.signal },
+  );
   document.body.append(input);
+  follow();
   input.focus();
   input.select();
 }
