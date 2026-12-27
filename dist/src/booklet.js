@@ -1,6 +1,6 @@
 // The printed booklet as text: what its pages say, and the document that a browser prints. It knows no renderer and no
 // page, so it runs in Node. The pictures come from studio/print.js.
-import { fullName, part } from './model.js';
+import { part, partTitle, titled } from './model.js';
 import { colourName, partsList } from './bom.js';
 import { exactBox } from './cad.js';
 import { PICTURE_SHAPE, closeDistances, closeView } from './space.js';
@@ -8,7 +8,7 @@ import { lowered } from './step-plan.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const line = (row) => ({
-  text: `${row.qty} × ${fullName(part(row.part))}, ${colourName(row.hex ?? row.color, row.finish)}`,
+  text: `${row.qty} × ${partTitle(part(row.part))}, ${titled(colourName(row.hex ?? row.color, row.finish))}`,
   color: row.hex ?? row.color,
 });
 // What the pages say, given the build and its steps as resolveSteps() lists them: the cover's name and count, the parts of
@@ -16,7 +16,7 @@ const line = (row) => ({
 // one of a sub-build, or that this joins the build in it. Nothing in here is markup.
 export function bookletPages({ name, bricks }, list) {
   return {
-    title: `${name}: instructions`,
+    title: `${name}: Instructions`,
     name,
     summary: `${plural(bricks.length, 'piece')} in ${plural(list.length, 'step')}`,
     parts: partsList(bricks).rows.map(line),
@@ -94,7 +94,7 @@ const STYLE = [
   '.many .what{display:block}.many figure{width:50%}.many ul{margin-top:4mm;font-size:9pt}',
   // Paper on its side has the room beside the picture and not under it.
   '@media (orientation:landscape){.many .what{display:grid;grid-template-columns:1fr 2fr}.many figure{width:auto}' +
-    '.many ul{margin:0}.many li{padding-bottom:.8mm}}',
+    '.many ul{margin:0}.many li{padding-bottom:.4mm}}',
   '.note{margin:2mm 0;padding:1mm 0 1mm 3mm;border-inline-start:1.2mm solid #f4c747;font-weight:600}',
   '.sub{margin:3mm 0;padding:3mm 4mm 0;border:.5mm solid #17202a;border-radius:3mm;' +
     '-webkit-box-decoration-break:clone;box-decoration-break:clone}',

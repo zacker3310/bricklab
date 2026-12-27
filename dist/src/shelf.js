@@ -193,12 +193,12 @@ export function momentText(time, now) {
 // Why a version was kept.
 export const whyText = (reason) =>
   ({
-    opened: 'Before you started',
-    auto: 'While you worked',
-    manual: 'Saved by you',
-    'before-restore': 'Before a restore',
-    elsewhere: 'Changed in another tab',
-  })[reason] ?? 'Kept earlier';
+    opened: 'Before You Started',
+    auto: 'While You Worked',
+    manual: 'Saved by You',
+    'before-restore': 'Before a Restore',
+    elsewhere: 'Changed in Another Tab',
+  })[reason] ?? 'Kept Earlier';
 
 // A typed name as a build can have it, or null when nothing is left of it. The model and the library cut a name at the
 // same place, so it does not come back shorter.

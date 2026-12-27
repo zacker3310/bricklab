@@ -120,11 +120,11 @@ test.describe('in', () => {
     expect(counts(await reported(studio))).toEqual([2, 1, 2, 1]);
     const said = await screen(studio);
     for (const words of [
-      'LDraw file opened',
+      'LDraw File Opened',
       'Placed 2 Brick 1 × 1 (2)',
       'Refused 1 Space is occupied (1): Line 3: 3005.dat',
-      'Unknown part 2 9999.dat (2)',
-      'Off the grid 1 Line 4: 3005.dat',
+      'Unknown Part 2 9999.dat (2)',
+      'Off the Grid 1 Line 4: 3005.dat',
       '1 piece took the nearest colour there is.',
     ])
       expect(said).toContain(words);
@@ -132,7 +132,7 @@ test.describe('in', () => {
     await expect.poll(() => textSeen(studio)).toContain('Report copied');
     const copied = await studio.page.evaluate(() => navigator.clipboard.readText());
     expect(copied.split(/\r?\n/).slice(0, 4)).toEqual([
-      'LDraw import: Mixed',
+      'LDraw Import: Mixed',
       'File: mixed.ldr',
       'Placed: 2',
       '  Brick 1 × 1 (2)',
@@ -150,7 +150,7 @@ test.describe('in', () => {
     await reported(studio);
     await studio.click('report:copy');
     await expect.poll(() => textSeen(studio)).toContain('Report copied');
-    expect(await studio.page.evaluate(() => navigator.clipboard.readText())).toContain('LDraw import: Little car');
+    expect(await studio.page.evaluate(() => navigator.clipboard.readText())).toContain('LDraw Import: Little car');
     // The keyboard still works after it.
     await studio.press('Escape');
     expect((await studio.diag()).modal).toBeNull();
@@ -174,7 +174,7 @@ test.describe('in', () => {
       await chooseFile(studio, given);
       await studio.until((d) => d.modal === 'report' && d.exchange.file === given.name, `the report on ${given.name}`);
       const said = await screen(studio);
-      expect(said, given.name).toContain('Nothing was opened');
+      expect(said, given.name).toContain('Nothing Was Opened');
       expect(said, given.name).toContain(words);
       expect(await kept(studio), given.name).toEqual(before);
       await studio.click('close');
@@ -205,7 +205,7 @@ test.describe('in', () => {
       await studio.press('ControlOrMeta+k');
       await expect(paletteInput(studio.page)).toBeFocused();
       await studio.page.keyboard.type('open a file');
-      await expect(commands(studio.page)).toHaveText(['Open a file…']);
+      await expect(commands(studio.page)).toHaveText(['Open a File…']);
       const [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), studio.press('Enter')]);
       await chooser.setFiles(given);
       await reported(studio);
@@ -317,7 +317,7 @@ test.describe('in', () => {
     const d = await reported(studio);
     expect(d.exchange.readBy).toBe('worker');
     expect(d.pieces).toBeGreaterThan(100);
-    expect(await textSeen(studio)).toEqual(expect.arrayContaining(['Reading the file', 'huge.ldr']));
+    expect(await textSeen(studio)).toEqual(expect.arrayContaining(['Reading the File', 'huge.ldr']));
     const { frames, gap } = await studio.page.evaluate(() => ({ frames: window.e2eReading, gap: window.e2eGap }));
     test.info().annotations.push({ type: 'reading', description: `${frames} frames, longest ${Math.round(gap)} ms` });
     expect(frames).toBeGreaterThan(3);
@@ -368,7 +368,7 @@ test.describe('a worker that fails, and Cancel', () => {
       const before = await kept(studio);
       await chooseFile(studio, file('car.ldr', CAR));
       await studio.until((d) => d.modal === 'reading', 'the reading to be announced');
-      expect(await screen(studio)).toContain('Reading the file car.ldr A large file takes a few seconds.');
+      expect(await screen(studio)).toContain('Reading the File car.ldr A large file takes a few seconds.');
       await leave(studio);
       await expect.poll(() => studio.page.evaluate(() => window.e2eLetGo)).toBe(1);
       await expect.poll(() => textSeen(studio)).toContain('Not opened. Your build is as it was.');
@@ -474,8 +474,8 @@ test.describe('out', () => {
   });
 
   for (const [id, name] of [
-    ['starter:studio', 'Sunshine studio'],
-    ['starter:tower', 'Colour tower'],
+    ['starter:studio', 'Sunshine Studio'],
+    ['starter:tower', 'Colour Tower'],
     ['marquee:concorde', CONCORDE.name],
   ])
     test(`${name} goes out as LDraw and comes in again, piece for piece`, async ({ studio }) => {
@@ -519,9 +519,9 @@ test.describe('out', () => {
       await expect(palette(studio.page)).toHaveCount(0);
     };
     expect((await download(studio, () => run('as ldraw', 'Export as LDraw'))).name).toBe('mine.ldr');
-    const glb = await download(studio, () => run('3d model', 'Export as a 3D model'));
+    const glb = await download(studio, () => run('3d model', 'Export as a 3D Model'));
     expect([glb.name, glb.bytes.toString('latin1', 0, 4)]).toEqual(['mine.glb', 'glTF']);
-    const [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), run('open a file', 'Open a file…')]);
+    const [chooser] = await Promise.all([studio.page.waitForEvent('filechooser'), run('open a file', 'Open a File…')]);
     await chooser.setFiles(file('car.mpd', `0 FILE car.ldr\n${CAR}`));
     expect((await reported(studio)).pieces).toBe(2);
   });
@@ -746,7 +746,7 @@ test('a finger opens a file, reads the report and copies it, on every size of ph
     await studio.tap('report:copy');
     await expect
       .poll(() => studio.page.evaluate(() => navigator.clipboard.readText()), where)
-      .toContain('Unknown part: 62');
+      .toContain('Unknown Part: 62');
     await studio.tap('close');
     expect((await studio.diag()).modal).toBeNull();
     expect(studio.unexpectedProblems(), where).toEqual([]);

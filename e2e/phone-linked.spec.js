@@ -26,7 +26,7 @@ test('Around and Mirror stand in the edit tools, and each makes its pattern', as
   const form = studio.page.locator(DIALOG);
   await studio.tap('edit:more');
   await studio.tap('xf:around');
-  await expect(form.locator('h2')).toHaveText('Copies around a point');
+  await expect(form.locator('h2')).toHaveText('Copies Around a Point');
   await typeOver(studio, `${DIALOG} input[name=count]`, '2');
   await form.locator('button[type=submit]').tap();
   let d = await viewWhen(studio, (now) => now.pieces === 2, 'the copy to be made');

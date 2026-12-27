@@ -25,112 +25,112 @@ import {
 // Every command, in the order the palette lists them, with the shortcut it shows beside it. Mirrors COMMANDS in
 // dist/src/studio/command-list.js. MOD stands for the key that shortcuts take on the platform: see hintsOn.
 const COMMANDS = [
-  ['Build tool', 'B'],
-  ['Select tool', 'V'],
-  ['Move tool', 'W'],
-  ['Measure two pieces', 'M'],
-  ['Select all', 'MOD+A'],
-  ['Invert selection', 'MOD+I'],
-  ['Clear selection', 'Esc'],
-  ['Select linked pieces', ''],
-  ['Select same part', ''],
-  ['Select same colour', ''],
-  ['Turn selection a quarter', 'R'],
-  ['Mirror selection in X', ''],
-  ['Mirror selection in Z', ''],
-  ['Mirror copy in X', ''],
-  ['Mirror copy in Z', ''],
-  ['Copy selection', 'MOD+D'],
-  ['Array selection…', ''],
-  ['Symmetry across X', 'Y'],
-  ['Symmetry across Z', 'Y'],
-  ['Symmetry off', 'Y'],
-  ['Linked copies around a point…', ''],
-  ['Linked mirror image…', ''],
-  ['Set position…', ''],
-  ['Move selection by…', ''],
-  ['Group selection', 'MOD+G'],
+  ['Build Tool', 'B'],
+  ['Select Tool', 'V'],
+  ['Move Tool', 'W'],
+  ['Measure Two Pieces', 'M'],
+  ['Select All', 'MOD+A'],
+  ['Invert Selection', 'MOD+I'],
+  ['Clear Selection', 'Esc'],
+  ['Select Linked Pieces', ''],
+  ['Select Same Part', ''],
+  ['Select Same Colour', ''],
+  ['Turn Selection a Quarter', 'R'],
+  ['Mirror Selection in X', ''],
+  ['Mirror Selection in Z', ''],
+  ['Mirror Copy in X', ''],
+  ['Mirror Copy in Z', ''],
+  ['Copy Selection', 'MOD+D'],
+  ['Array Selection…', ''],
+  ['Symmetry Across X', 'Y'],
+  ['Symmetry Across Z', 'Y'],
+  ['Symmetry Off', 'Y'],
+  ['Linked Copies Around a Point…', ''],
+  ['Linked Mirror Image…', ''],
+  ['Set Position…', ''],
+  ['Move Selection By…', ''],
+  ['Group Selection', 'MOD+G'],
   ['Ungroup', 'MOD+Shift+G'],
-  ['Lock selection', 'L'],
-  ['Unlock selection', 'L'],
-  ['Unlock all pieces', ''],
-  ['Delete selection', 'Del'],
-  ['Hide selection', ''],
-  ['Isolate selection', ''],
-  ['Show all pieces', ''],
-  ['Frame selection', ''],
-  ['Pieces and groups', 'G'],
-  ['Select by drawing a loop', 'J'],
-  ['Pick up a part and colour', 'I'],
-  ['Replace selection with the part in hand', ''],
-  ['Paint selection with the colour in hand', ''],
-  ['Set or clear the pivot', 'N'],
-  ['Type the pivot…', ''],
-  ['Search pieces…', '/'],
-  ['Recent pieces', ''],
-  ['Starred pieces', ''],
-  ['All colours…', ''],
-  ['Finish: solid', ''],
-  ['Finish: clear', ''],
-  ['Finish: metal', ''],
-  ['Star this piece', ''],
-  ['Next spot for the piece in hand', 'Tab'],
-  ['Parameters and patterns', ''],
-  ['Check the build', ''],
-  ['Fix what Check finds', ''],
-  ['Parts list', ''],
-  ['Download parts list as CSV', ''],
-  ['Step through instructions', ''],
-  ['Print instructions', ''],
-  ['Edit instruction steps', 'E'],
-  ['Move this step or what is picked earlier', '['],
-  ['Move this step or what is picked later', ']'],
-  ['Move picked pieces to a step…', ''],
-  ['Put picked pieces in a new step', ''],
-  ['Join this step with the one before', ''],
-  ['Build this step or what is picked on its own, or in place', ''],
-  ['Name this sub-build…', ''],
-  ['Note on this step…', ''],
-  ['Reset steps to the automatic order', ''],
-  ['More parts of this step', ''],
+  ['Lock Selection', 'L'],
+  ['Unlock Selection', 'L'],
+  ['Unlock All Pieces', ''],
+  ['Delete Selection', 'Del'],
+  ['Hide Selection', ''],
+  ['Isolate Selection', ''],
+  ['Show All Pieces', ''],
+  ['Frame Selection', ''],
+  ['Pieces and Groups', 'G'],
+  ['Select by Drawing a Loop', 'J'],
+  ['Pick Up a Part and Colour', 'I'],
+  ['Replace Selection with the Part in Hand', ''],
+  ['Paint Selection with the Colour in Hand', ''],
+  ['Set or Clear the Pivot', 'N'],
+  ['Type the Pivot…', ''],
+  ['Search Pieces…', '/'],
+  ['Recent Pieces', ''],
+  ['Starred Pieces', ''],
+  ['All Colours…', ''],
+  ['Finish: Solid', ''],
+  ['Finish: Clear', ''],
+  ['Finish: Metal', ''],
+  ['Star This Piece', ''],
+  ['Next Spot for the Piece in Hand', 'Tab'],
+  ['Parameters and Patterns', ''],
+  ['Check the Build', ''],
+  ['Fix What Check Finds', ''],
+  ['Parts List', ''],
+  ['Download Parts List as CSV', ''],
+  ['Step Through Instructions', ''],
+  ['Print Instructions', ''],
+  ['Edit Instruction Steps', 'E'],
+  ['Move This Step or What Is Picked Earlier', '['],
+  ['Move This Step or What Is Picked Later', ']'],
+  ['Move Picked Pieces to a Step…', ''],
+  ['Put Picked Pieces in a New Step', ''],
+  ['Join This Step with the One Before', ''],
+  ['Build This Step or What Is Picked on Its Own, or in Place', ''],
+  ['Name This Sub-build…', ''],
+  ['Note on This Step…', ''],
+  ['Reset Steps to the Automatic Order', ''],
+  ['More Parts of This Step', ''],
   ['Undo', 'MOD+Z'],
   ['Redo', 'MOD+Shift+Z'],
-  ['Undo steps', 'K'],
-  ['Reset view', 'F'],
-  ['Top view', 'T'],
-  ['Front view', ''],
-  ['Back view', ''],
-  ['Left view', ''],
-  ['Right view', ''],
-  ['View panel', ''],
-  ['Toggle orthographic camera', 'O'],
+  ['Undo Steps', 'K'],
+  ['Reset View', 'F'],
+  ['Top View', 'T'],
+  ['Front View', ''],
+  ['Back View', ''],
+  ['Left View', ''],
+  ['Right View', ''],
+  ['View Panel', ''],
+  ['Toggle Orthographic Camera', 'O'],
   ['Toggle X-ray', 'X'],
-  ['Section plane', ''],
-  ['Exploded view', ''],
+  ['Section Plane', ''],
+  ['Exploded View', ''],
   ['Lighting', ''],
   ['Turntable', ''],
-  ['Save this view', ''],
-  ['Saved views', ''],
-  ["Keep or free this step's view", ''],
-  ['Toggle grid', ''],
-  ['Build plate…', ''],
-  ['My builds', ''],
-  ['New build', ''],
-  ['Rename build', ''],
-  ['Duplicate build', ''],
-  ['Save a version', ''],
+  ['Save This View', ''],
+  ['Saved Views', ''],
+  ["Keep or Free This Step's View", ''],
+  ['Toggle Grid', ''],
+  ['Build Plate…', ''],
+  ['My Builds', ''],
+  ['New Build', ''],
+  ['Rename Build', ''],
+  ['Duplicate Build', ''],
+  ['Save a Version', ''],
   ['Versions', ''],
-  ['Share a link to this build', ''],
-  ['Delete build', ''],
-  ['Open the trash', ''],
-  ['Open a file…', ''],
-  ['Download project', 'MOD+S'],
+  ['Share a Link to This Build', ''],
+  ['Delete Build', ''],
+  ['Open the Trash', ''],
+  ['Open a File…', ''],
+  ['Download Project', 'MOD+S'],
   ['Export as LDraw', ''],
-  ['Export as a 3D model', ''],
-  ['Save a snapshot', ''],
-  ['Export options', ''],
-  ['Workshop settings', ''],
-  ['Half steps on or off', ''],
+  ['Export as a 3D Model', ''],
+  ['Save a Snapshot', ''],
+  ['Export Options', ''],
+  ['Workshop Settings', ''],
+  ['Half Steps On or Off', ''],
   ['Help', 'H'],
 ];
 const NAMES = COMMANDS.map(([name]) => name);
@@ -143,53 +143,53 @@ const hintsOn = (apple) =>
 
 // What commands are about beyond their names: a word to type, and every command it brings up.
 const ABOUT = [
-  ['everything', ['Select all']],
-  ['deselect', ['Clear selection']],
-  ['perspective', ['Toggle orthographic camera']],
-  ['connected', ['Select linked pieces']],
-  ['color', ['Select same colour', 'All colours…']],
-  ['transparent', ['Finish: clear']],
-  ['chrome', ['Finish: metal']],
-  ['rotate', ['Turn selection a quarter']],
-  ['flip', ['Mirror selection in X', 'Mirror selection in Z']],
-  ['twin', ['Mirror copy in X', 'Mirror copy in Z']],
-  ['duplicate', ['Copy selection', 'Duplicate build']],
-  ['repeat', ['Array selection…']],
-  ['circular', ['Linked copies around a point…']],
-  ['symmetry', ['Symmetry across X', 'Symmetry across Z', 'Symmetry off', 'Linked mirror image…']],
-  ['pattern', ['Array selection…', 'Linked copies around a point…', 'Linked mirror image…', 'Parameters and patterns']],
+  ['everything', ['Select All']],
+  ['deselect', ['Clear Selection']],
+  ['perspective', ['Toggle Orthographic Camera']],
+  ['connected', ['Select Linked Pieces']],
+  ['color', ['Select Same Colour', 'All Colours…']],
+  ['transparent', ['Finish: Clear']],
+  ['chrome', ['Finish: Metal']],
+  ['rotate', ['Turn Selection a Quarter']],
+  ['flip', ['Mirror Selection in X', 'Mirror Selection in Z']],
+  ['twin', ['Mirror Copy in X', 'Mirror Copy in Z']],
+  ['duplicate', ['Copy Selection', 'Duplicate Build']],
+  ['repeat', ['Array Selection…']],
+  ['circular', ['Linked Copies Around a Point…']],
+  ['symmetry', ['Symmetry Across X', 'Symmetry Across Z', 'Symmetry Off', 'Linked Mirror Image…']],
+  ['pattern', ['Array Selection…', 'Linked Copies Around a Point…', 'Linked Mirror Image…', 'Parameters and Patterns']],
   [
     'assembly',
     [
-      ...['Select linked pieces', 'Group selection', 'Ungroup', 'Step through instructions'],
-      ...['Build this step or what is picked on its own, or in place', 'Name this sub-build…'],
+      ...['Select Linked Pieces', 'Group Selection', 'Ungroup', 'Step Through Instructions'],
+      ...['Build This Step or What Is Picked on Its Own, or in Place', 'Name This Sub-build…'],
     ],
   ],
-  ['aside', ['Build this step or what is picked on its own, or in place']],
-  ['caption', ['Note on this step…']],
-  ['protect', ['Lock selection']],
-  ['free', ['Unlock selection', 'Unlock all pieces', "Keep or free this step's view"]],
-  ['eyedropper', ['Pick up a part and colour']],
-  ['swap', ['Replace selection with the part in hand']],
-  ['recolour', ['Paint selection with the colour in hand']],
-  ['remove', ['Delete selection']],
-  ['others', ['Isolate selection']],
-  ['unhide', ['Show all pieces']],
-  ['zoom', ['Frame selection']],
-  ['parametric', ['Parameters and patterns']],
-  ['floating', ['Check the build']],
-  ['bom', ['Parts list', 'Download parts list as CSV']],
-  ['playback', ['Step through instructions']],
-  ['starter', ['My builds']],
-  ['timeline', ['Parameters and patterns', 'Undo steps']],
+  ['aside', ['Build This Step or What Is Picked on Its Own, or in Place']],
+  ['caption', ['Note on This Step…']],
+  ['protect', ['Lock Selection']],
+  ['free', ['Unlock Selection', 'Unlock All Pieces', "Keep or Free This Step's View"]],
+  ['eyedropper', ['Pick Up a Part and Colour']],
+  ['swap', ['Replace Selection with the Part in Hand']],
+  ['recolour', ['Paint Selection with the Colour in Hand']],
+  ['remove', ['Delete Selection']],
+  ['others', ['Isolate Selection']],
+  ['unhide', ['Show All Pieces']],
+  ['zoom', ['Frame Selection']],
+  ['parametric', ['Parameters and Patterns']],
+  ['floating', ['Check the Build']],
+  ['bom', ['Parts List', 'Download Parts List as CSV']],
+  ['playback', ['Step Through Instructions']],
+  ['starter', ['My Builds']],
+  ['timeline', ['Parameters and Patterns', 'Undo Steps']],
   [
     'export',
-    ['Download parts list as CSV', 'Download project', 'Export as LDraw', 'Export as a 3D model', 'Export options'],
+    ['Download Parts List as CSV', 'Download Project', 'Export as LDraw', 'Export as a 3D Model', 'Export Options'],
   ],
-  ['ldraw', ['Open a file…', 'Export as LDraw']],
-  ['glb', ['Export as a 3D model']],
-  ['png', ['Save a snapshot']],
-  ['sound', ['Workshop settings']],
+  ['ldraw', ['Open a File…', 'Export as LDraw']],
+  ['glb', ['Export as a 3D Model']],
+  ['png', ['Save a Snapshot']],
+  ['sound', ['Workshop Settings']],
 ];
 
 // Three bricks standing apart on the plate.
@@ -237,7 +237,7 @@ async function openSettings(studio) {
 // is on, and then the note under them. The studio breaks a long sentence into lines to fit the dialog, and where a
 // line breaks depends on the font, so the lines are put back together here.
 async function settingsRead(studio) {
-  const said = after(await textShown(studio), 'Workshop settings');
+  const said = after(await textShown(studio), 'Workshop Settings');
   const switches = [];
   let from = 0;
   for (let i = 0; i < said.length && switches.length < 3; i++) {
@@ -256,9 +256,9 @@ async function settingsSaid(studio) {
 
 const GRAVITY_OFF = ['Gravity', 'Pieces stay wherever you put them, even in mid-air.', 'Off'];
 const GRAVITY_ON = ['Gravity', 'Pieces need something to hold them up, and unsupported pieces fall.', 'On'];
-const SOUND_ON = ['Brick sounds', 'A soft click when you place, paint or remove a piece.', 'On'];
+const SOUND_ON = ['Brick Sounds', 'A soft click when you place, paint or remove a piece.', 'On'];
 const SOUND_OFF = [...SOUND_ON.slice(0, 2), 'Off'];
-const HALF_OFF = ['Half steps', 'Moves go by whole studs. Pieces still snap to jumper plates.', 'Off'];
+const HALF_OFF = ['Half Steps', 'Moves go by whole studs. Pieces still snap to jumper plates.', 'Off'];
 // The note under the switches. It ends with the renderer in use, which the driver sets to WebGL 2.
 const SETTINGS_NOTE =
   'Turning gravity on drops floating pieces into place. Undo brings them back. Settings are saved in this browser. ' +
@@ -296,26 +296,26 @@ const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
 // back. The last two are reported rather than held in place here.
 // What Help says, with the shortcuts by the keys of Apple's keyboards or of any other.
 const helpOn = (apple) => [
-  ['Place a brick', 'Click the plate or a brick · Tab for the next spot'],
-  ['Look around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
+  ['Place a Brick', 'Click the plate or a brick · Tab for the next spot'],
+  ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
   ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
-  ['Change tools', 'B build · V select · J draw a loop · G groups and pieces'],
+  ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],
   [
-    'Act on a piece',
+    'Act on a Piece',
     expect.stringMatching(/^Click it with Select, or right-click it, for the wheel · 1.8 pick · I eyedropper$/),
   ],
-  ['Keep going', 'Hold Shift (or press and hold) when picking · Esc stops'],
+  ['Keep Going', 'Hold Shift (or press and hold) when picking · Esc stops'],
   ['Gravity', 'Off by default; turn it on in Settings · [ ] lower or raise'],
-  ['Undo / redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
-  ['Quick views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
-  ['Precise moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
-  ['Measure and search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
+  ['Undo / Redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
+  ['Quick Views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
+  ['Precise Moves', 'W for Move: handles, arrows or typed values · N turning point · L lock'],
+  ['Measure and Search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
   ['Brackets', 'Building sideways on them is not in the studio yet'],
-  ['Keep your work', 'Autosave is local to this browser and device'],
+  ['Keep Your Work', 'Autosave is local to this browser and device'],
 ];
 
 async function helpSaid(studio) {
-  const said = after(await textShown(studio), 'A little help. A lot of possibility.');
+  const said = after(await textShown(studio), 'A Little Help. A Lot of Possibility.');
   return helpOn(true).map((_, i) => said.slice(2 * i, 2 * i + 2));
 }
 const onApple = (page) => page.evaluate(() => /^(Mac|iP)/.test(navigator.platform));
@@ -326,7 +326,7 @@ test('the command palette opens with the keyboard shortcut and with the Commands
   await expect(palette(page)).toBeVisible();
   await expect(paletteInput(page)).toBeFocused();
   await expect(commands(page)).toHaveText(NAMES);
-  await expect(highlighted(page)).toHaveText(['Build tool']);
+  await expect(highlighted(page)).toHaveText(['Build Tool']);
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
 
@@ -408,23 +408,23 @@ test('typing in the palette filters the commands by their names and by what they
 
   await search(studio, 'view');
   const views = [
-    ...['Reset view', 'Top view', 'Front view', 'Back view', 'Left view', 'Right view', 'View panel'],
-    ...['Exploded view', 'Save this view', 'Saved views', "Keep or free this step's view"],
+    ...['Reset View', 'Top View', 'Front View', 'Back View', 'Left View', 'Right View', 'View Panel'],
+    ...['Exploded View', 'Save This View', 'Saved Views', "Keep or Free This Step's View"],
   ];
   await expect(commands(page)).toHaveText(views);
-  await expect(highlighted(page)).toHaveText(['Reset view']);
+  await expect(highlighted(page)).toHaveText(['Reset View']);
 
   // Workshop settings is about gravity and sound, though neither word is in its name.
   await retype('gravity');
-  await expect(commands(page)).toHaveText(['Workshop settings']);
+  await expect(commands(page)).toHaveText(['Workshop Settings']);
   for (const [word, found] of ABOUT) {
     await retype(word);
     await expect(commands(page)).toHaveText(found);
   }
   // Capitals, spacing and the order of the words don't matter.
   await retype('ALL   select');
-  await expect(commands(page)).toHaveText(['Select all']);
-  await expect(highlighted(page)).toHaveText(['Select all']);
+  await expect(commands(page)).toHaveText(['Select All']);
+  await expect(highlighted(page)).toHaveText(['Select All']);
 
   // Nothing matches, so there is nothing for Enter to run: the palette stays open and the studio is as it was.
   await retype('zzz');
@@ -444,10 +444,10 @@ test('typing in the palette filters the commands by their names and by what they
 test('Enter on a tool in the palette puts that tool in hand', async ({ studio }) => {
   await studio.open({ project: TRIO });
   const tools = [
-    ['measure', 'Measure two pieces', 'measure'],
-    ['select tool', 'Select tool', 'select'],
-    ['move tool', 'Move tool', 'transform'],
-    ['build tool', 'Build tool', 'build'],
+    ['measure', 'Measure Two Pieces', 'measure'],
+    ['select tool', 'Select Tool', 'select'],
+    ['move tool', 'Move Tool', 'transform'],
+    ['build tool', 'Build Tool', 'build'],
   ];
   for (const [text, command, tool] of tools) {
     await run(studio, text, command);
@@ -461,7 +461,7 @@ test('Enter on a tool in the palette puts that tool in hand', async ({ studio })
 
 test('Enter on Select all selects every piece with the Move tool', async ({ studio }) => {
   await studio.open({ project: TRIO });
-  await run(studio, 'select all', 'Select all');
+  await run(studio, 'select all', 'Select All');
   const d = await studio.diag();
   expect(d.tool).toBe('transform');
   expect([...d.sel].sort()).toEqual(['left', 'middle', 'right']);
@@ -470,13 +470,13 @@ test('Enter on Select all selects every piece with the Move tool', async ({ stud
 
 test('Enter on Top view looks straight down at the plate', async ({ studio }) => {
   await studio.open();
-  await run(studio, 'top', 'Top view');
+  await run(studio, 'top', 'Top View');
   await expectCamera(studio, TOP);
 });
 
 test('Enter on Workshop settings opens them', async ({ studio }) => {
   await studio.open();
-  await run(studio, 'workshop', 'Workshop settings');
+  await run(studio, 'workshop', 'Workshop Settings');
   const d = await studio.diag();
   expect(d.modal).toBe('settings');
   expect(zoneIds(d)).toEqual(['close', 'gravity', 'sound', 'half']);
@@ -491,10 +491,10 @@ test('Enter on Workshop settings opens them', async ({ studio }) => {
 test('the palette opens Design, Check, Parts, My builds, Help and Steps by name', async ({ studio }) => {
   await studio.open({ project: TRIO });
   const panels = [
-    ['parameters', 'Parameters and patterns', 'design'],
-    ['check', 'Check the build', 'check'],
-    ['parts list', 'Parts list', 'parts'],
-    ['my builds', 'My builds', 'projects'],
+    ['parameters', 'Parameters and Patterns', 'design'],
+    ['check', 'Check the Build', 'check'],
+    ['parts list', 'Parts List', 'parts'],
+    ['my builds', 'My Builds', 'projects'],
     ['help', 'Help', 'help'],
   ];
   for (const [text, command, modal] of panels) {
@@ -504,7 +504,7 @@ test('the palette opens Design, Check, Parts, My builds, Help and Steps by name'
     await studio.until((d) => d.modal === null, `${command} to close`);
   }
   // Steps is not a dialog: the build starts playing back, and its three bricks all go down in the first step.
-  await run(studio, 'instructions', 'Step through instructions');
+  await run(studio, 'instructions', 'Step Through Instructions');
   const playing = await studio.until((d) => d.steps !== null, 'Steps to open');
   expect(playing.steps).toEqual({ i: 0, n: 1 });
   expect(playing.modal).toBeNull();
@@ -516,33 +516,33 @@ test('the arrow keys choose a command in the palette, and wrap around at the end
   await search(studio, 'view');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  await expect(highlighted(page)).toHaveText(['Front view']);
+  await expect(highlighted(page)).toHaveText(['Front View']);
   await page.keyboard.press('ArrowUp');
-  await expect(highlighted(page)).toHaveText(['Top view']);
+  await expect(highlighted(page)).toHaveText(['Top View']);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(palette(page)).toHaveCount(0);
   await expectCamera(studio, FRONT);
 
   await studio.press('ControlOrMeta+K');
-  await expect(highlighted(page)).toHaveText(['Build tool']);
+  await expect(highlighted(page)).toHaveText(['Build Tool']);
   await page.keyboard.press('ArrowUp');
   await expect(highlighted(page)).toHaveText(['Help']);
   await page.keyboard.press('ArrowDown');
-  await expect(highlighted(page)).toHaveText(['Build tool']);
+  await expect(highlighted(page)).toHaveText(['Build Tool']);
 
   // Typing puts the highlight back on the first match, wherever it had got to.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  await expect(highlighted(page)).toHaveText(['Move tool']);
+  await expect(highlighted(page)).toHaveText(['Move Tool']);
   await page.keyboard.type('view');
-  await expect(highlighted(page)).toHaveText(['Reset view']);
+  await expect(highlighted(page)).toHaveText(['Reset View']);
 });
 
 test('clicking a command in the palette runs it', async ({ studio, page }) => {
   await studio.open();
   await studio.press('ControlOrMeta+K');
-  await palette(page).locator('li[role=option]', { hasText: 'Move tool' }).click();
+  await palette(page).locator('li[role=option]', { hasText: 'Move Tool' }).click();
   await expect(palette(page)).toHaveCount(0);
   expect((await studio.diag()).tool).toBe('transform');
 });
@@ -608,7 +608,7 @@ for (const [name, viewport] of [
 
       // The keyboard is ready: what is typed filters the list, and a tap runs a command.
       await page.keyboard.type('select all');
-      await expect(commands(page)).toHaveText(['Select all']);
+      await expect(commands(page)).toHaveText(['Select All']);
       await commands(page).first().tap();
       await expect(palette(page)).toHaveCount(0);
       const selected = await studio.until((d) => d.sel.length === 3, 'the tapped command to run');
@@ -727,7 +727,7 @@ test('the gravity and sound settings are still there after a reload', async ({ s
   await studio.reload();
 
   expect(await savedSettings(studio)).toEqual({ gravity: true, sound: false });
-  expect(await soundButtonSays(studio)).toBe('Sound off');
+  expect(await soundButtonSays(studio)).toBe('Sound Off');
   await openSettings(studio);
   expect(await settingsSaid(studio)).toEqual({ gravity: GRAVITY_ON, sound: SOUND_OFF });
   await expect.poll(() => lit(studio, 'gravity')).toBe(true);
@@ -800,7 +800,7 @@ test('an exported project file and the autosave hold the build but not the setti
 test('Brick sounds off silences the click of a piece going down', async ({ studio, page }) => {
   await countSounds(page);
   await studio.open();
-  expect(await soundButtonSays(studio)).toBe('Sound on');
+  expect(await soundButtonSays(studio)).toBe('Sound On');
   await studio.clickWorld(8, 0, 8);
   await studio.until((d) => d.pieces === 1, 'the first brick');
   expect(await soundsStarted(page)).toBe(1);
@@ -812,7 +812,7 @@ test('Brick sounds off silences the click of a piece going down', async ({ studi
   expect(await textSeen(studio)).toContain('Brick sounds off');
   await expect.poll(() => lit(studio, 'sound')).toBe(false);
   await studio.click('close');
-  expect(await soundButtonSays(studio)).toBe('Sound off');
+  expect(await soundButtonSays(studio)).toBe('Sound Off');
   await studio.clickWorld(-8, 0, 8);
   await studio.until((d) => d.pieces === 2, 'the second brick');
   expect(await soundsStarted(page)).toBe(1);
@@ -820,7 +820,7 @@ test('Brick sounds off silences the click of a piece going down', async ({ studi
   // The button at the foot of the screen is the same switch, and says which way it is.
   await studio.click('sound');
   await expect.poll(() => savedSettings(studio)).toEqual({ gravity: false, sound: true });
-  expect(await soundButtonSays(studio)).toBe('Sound on');
+  expect(await soundButtonSays(studio)).toBe('Sound On');
   expect(await textSeen(studio)).toContain('Brick sounds on');
   await studio.clickWorld(0, 0, -8);
   await studio.until((d) => d.pieces === 3, 'the third brick');

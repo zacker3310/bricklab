@@ -1,5 +1,5 @@
 // The WebMCP tools: what an assistant in the browser may read and change. They are registered only where the browser
-// offers document.modelContext. What an assistant asks of My builds goes the way a person's presses do, through the keeper.
+// offers document.modelContext. What an assistant asks of My Builds goes the way a person's presses do, through the keeper.
 import {
   CEILING,
   COLORS,
@@ -318,7 +318,7 @@ function changeSteps(input) {
   return { ok: true, ...answer };
 }
 
-// --- The builds of My builds ---
+// --- The builds of My Builds ---
 
 const ACTIONS = ['open', 'new', 'rename', 'duplicate', 'delete', 'restore', 'save_version', 'restore_version'],
   STARTERS = ['blank', 'studio', 'tower'],
@@ -541,7 +541,7 @@ export function registerTools() {
     register({
       name: 'inspect_brick_build',
       description:
-        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
+        'Read the current brick project, the build plate, the space that pieces have, the capacity, whether gravity is on, the view the person has now and which build of My Builds is on the plate. With catalog true, also the parts, colours and finishes there are. The size of a part is in studs and its height in plates. plate is how many studs wide the build plate is, or 0 for a bare table; a piece lies within bounds, in studs for x and z and in plates for y.',
       inputSchema: { type: 'object', properties: { catalog: { type: 'boolean' } }, additionalProperties: false },
       annotations: { readOnlyHint: true },
       execute: (input) => {
@@ -978,7 +978,7 @@ export function registerTools() {
     register({
       name: 'list_brick_builds',
       description:
-        'List the builds in My builds, newest change first, and the trash. With the id of a build, read that one without opening it. With versions_of, the id of a build, list the versions kept of it, newest first.',
+        'List the builds in My Builds, newest change first, and the trash. With the id of a build, read that one without opening it. With versions_of, the id of a build, list the versions kept of it, newest first.',
       inputSchema: {
         type: 'object',
         properties: { id: { type: 'string' }, versions_of: { type: 'string' } },
@@ -990,7 +990,7 @@ export function registerTools() {
     register({
       name: 'edit_brick_library',
       description:
-        'Open, make, rename, duplicate or delete a build in My builds, or restore one from the trash. save_version keeps the build on the plate as a version, with an optional label. restore_version puts a version back as one undo step, opens its build first if it is not on the plate, and keeps what the build was as a version. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
+        'Open, make, rename, duplicate or delete a build in My Builds, or restore one from the trash. save_version keeps the build on the plate as a version, with an optional label. restore_version puts a version back as one undo step, opens its build first if it is not on the plate, and keeps what the build was as a version. Without an id it is the build on the plate. Opening saves the build on the plate first, and undo goes back to it. Deleted builds stay in the trash for 30 days. With dry_run the edit is only judged. A refused edit changes nothing and returns the reason.',
       inputSchema: {
         type: 'object',
         properties: {

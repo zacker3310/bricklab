@@ -86,8 +86,8 @@ test('while Tab goes round, the hint says how to get to the controls, and a dial
 });
 
 for (const [name, id] of [
-  ['Select by drawing a loop', 'lasso'],
-  ['Set or clear the pivot', 'pivot'],
+  ['Select by Drawing a Loop', 'lasso'],
+  ['Set or Clear the Pivot', 'pivot'],
 ])
   test(`"${name}" asked for in Steps leaves them, and works`, async ({ studio }) => {
     await studio.open({ project: GROUPED });

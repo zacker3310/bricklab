@@ -2,7 +2,7 @@
 // it on touch screens, the Measure panel, instruction playback, and the Design panel that the Design dialog shows.
 // `selected` is the list of pieces the inspector describes. These functions run as HUD methods: hud.js attaches them to
 // HUD.prototype, so `this` is the HUD. `showAll` is not one: the layouts call it by name.
-import { part, fullName } from '../model.js';
+import { part, partTitle, fullName } from '../model.js';
 import { SLOTS, blockedSlots, stickyLabel } from '../wheel.js';
 import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
@@ -82,8 +82,8 @@ export function inspector() {
     one = list.length === 1,
     held = lockInHand(s).n,
     title =
-      (one ? fullName(part(list[0].part)) : `${list.length} pieces`) +
-      (held ? `, ${held < list.length ? `${held} ` : ''}locked` : ''),
+      (one ? partTitle(part(list[0].part)) : `${list.length} Pieces`) +
+      (held ? `, ${held < list.length ? `${held} ` : ''}Locked` : ''),
     sx = box.x2 - box.x,
     sz = box.z2 - box.z,
     sy = box.y2 - box.y,
@@ -145,11 +145,11 @@ export function inspector() {
       ['xf:connected', 'Linked'],
     ],
     [
-      ['xf:samepart', 'Same part'],
-      ['xf:samecolor', 'Same colour'],
-      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show all' : 'Isolate'],
+      ['xf:samepart', 'Same Part'],
+      ['xf:samecolor', 'Same Colour'],
+      [s.visOff.size ? 'xf:showall' : 'xf:isolate', s.visOff.size ? 'Show All' : 'Isolate'],
     ],
-    ...(links ? [linkTools(['Link around…', 'Link mirror…'])] : []),
+    ...(links ? [linkTools(['Link Around…', 'Link Mirror…'])] : []),
     ...(more ? [editTools(s), selectionTools(s)] : []),
   ];
   for (const row of grid) {
@@ -164,7 +164,7 @@ export function inspector() {
 export function showAll(hud, x, y, w, h) {
   const { model, visOff } = hud.s;
   if (visOff.size && model.bricks.some((b) => visOff.has(b.id)))
-    hud.button('xf:showall', 'Show all', x, y, w, h, { small: true, aria: 'Show all pieces' });
+    hud.button('xf:showall', 'Show All', x, y, w, h, { small: true, aria: 'Show All Pieces' });
 }
 // The same actions at finger size, sitting above the dock and as wide as it (or beside the rail, on one row where that
 // fits). On a tablet it stands in the middle.
@@ -231,7 +231,7 @@ export function measurePanel(touch) {
     { x, y } = touch ? clearSpot(top, room(this), solid(this)) || top : { x: this.w - pw - 72, y: 90 };
   this.rr(x, y, pw, 136, 16, '#172330f2');
   this.text('MEASURE', x + 14, y + 20, 11, C.muted, 700);
-  this.text(`Clear gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
+  this.text(`Clear Gap ${mm(m.mm.gap)}`, x + 14, y + 44, 16, C.text, 700);
   const axes = `X ${plural(m.gap.x, 'stud')} · Y ${plural(m.gap.y, 'plate')} · Z ${plural(m.gap.z, 'stud')}`;
   this.text(axes, x + 14, y + 68, this.fit(axes, pw - 28, 12, 400), C.muted);
   this.text(
@@ -257,10 +257,10 @@ export function stepsBar(touch) {
     { x, y, w: pw } = box;
   this.rr(x, y, pw, 84, 18, '#172330f7', null);
   const bw = 46;
-  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous step' });
+  this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step' });
   this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
     disabled: i === list.length - 1,
-    aria: 'Next step',
+    aria: 'Next Step',
   });
   this.button('steps:close', 'Done', x + pw - 10 - 54, y + 19, 54, 46, { small: true, aria: 'Leave instructions' });
   if (!touch)
@@ -361,20 +361,20 @@ export function designPanel(x, y, mw, mh) {
     yy += rh;
   });
   if (touch) {
-    this.button('param:add', 'Add parameter', x + mw - 176, y + 8, 116, 44, { small: true });
+    this.button('param:add', 'Add Parameter', x + mw - 176, y + 8, 116, 44, { small: true });
     yy += rows.length ? 10 : rh;
   } else {
-    this.button('param:add', 'Add parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
+    this.button('param:add', 'Add Parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
     yy += rows.length ? 46 : 82;
   }
   this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
   yy += touch ? 10 : 14;
   if (!m.features.length)
     this.text(
-      'Array with Keep linked makes one. Copies follow their source.',
+      'Array with Keep Linked makes one. Copies follow their source.',
       x + 24,
       yy + 18,
-      this.fit('Array with Keep linked makes one. Copies follow their source.', mw - 48, 13, 400),
+      this.fit('Array with Keep Linked makes one. Copies follow their source.', mw - 48, 13, 400),
       C.muted,
     );
   m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {

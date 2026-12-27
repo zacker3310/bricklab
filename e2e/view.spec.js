@@ -124,9 +124,9 @@ test.describe('the View panel', () => {
     let d = await studio.diag();
     expect(d.view.panel).toBe(false);
     expect(d.zones.find((zone) => zone.id === 'view').disabled).toBe(true);
-    await command(studio, 'View panel');
+    await command(studio, 'View Panel');
     d = await studio.diag();
-    expect(d.toast).toBe('Leave Steps to open the View panel');
+    expect(d.toast).toBe('Leave Steps to open the View Panel');
     expect(d.view.panel).toBe(false);
     expect(d.steps).not.toBeNull();
     await studio.press('Escape');
@@ -146,14 +146,14 @@ test.describe('the View panel', () => {
     await studio.press('Space');
     const closed = await studio.diag();
     expect([closed.view.panel, closed.focus]).toEqual([false, null]);
-    await command(studio, 'View panel');
+    await command(studio, 'View Panel');
     expect((await studio.diag()).view.panel).toBe(true);
   });
 
   test('it stays through opening another build', async ({ studio }) => {
     await studio.open({ project: PAIR });
     await studio.click('view');
-    await command(studio, 'New build');
+    await command(studio, 'New Build');
     const d = await studio.until((now) => now.pieces === 0, 'the empty plate');
     expect(d.view.panel).toBe(true);
   });
@@ -429,7 +429,7 @@ test('X with the wheel open still deletes, and the command turns X-ray on over S
 test('X-ray stays through opening another build and is gone after a reload', async ({ studio }) => {
   await studio.open({ project: PAIR });
   await studio.press('x');
-  await command(studio, 'New build');
+  await command(studio, 'New Build');
   await studio.until((d) => d.pieces === 0, 'the empty plate');
   expect((await studio.diag()).view.xray).toBe(true);
   await studio.reload();
@@ -617,7 +617,7 @@ test.describe('the turntable', () => {
     await studio.open({ project: PAIR });
     await command(studio, 'Turntable');
     await turning(studio);
-    await command(studio, 'Front view');
+    await command(studio, 'Front View');
     await expectCamera(studio, FRONT);
     expect((await studio.diag()).view.turntable).toBe(false);
   });
@@ -657,7 +657,7 @@ test.describe('the turntable', () => {
 
     // The file is chosen before the turntable starts, and what was in it is said once it has been read.
     const chooser = studio.page.waitForEvent('filechooser');
-    await command(studio, 'Open a file…');
+    await command(studio, 'Open a File…');
     const file = await chooser;
     await command(studio, 'Turntable');
     await turning(studio);

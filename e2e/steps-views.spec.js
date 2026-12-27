@@ -76,7 +76,7 @@ test('the same button lets a view go, and keeps another once the camera was move
   expect(near(await camera(studio), kept(AT))).toBe(true);
   await orbit(studio);
   const other = await camera(studio);
-  await run(studio, "Keep or free this step's view");
+  await run(studio, "Keep or Free This Step's View");
   expect(near(kept((await steps(studio))[0].camera), other)).toBe(true);
   expect(near(await camera(studio), other)).toBe(true);
   await studio.click('steps:view');
@@ -198,7 +198,7 @@ test('Steps opened again from the palette, and a view that was let go, still giv
   };
   await studio.press('ArrowRight');
   expect(near(await camera(studio), FLAT)).toBe(true);
-  await run(studio, 'Step through instructions');
+  await run(studio, 'Step Through Instructions');
   expect((await studio.diag()).steps.i).toBe(0);
   await same();
   // Let go on its step, where the camera stays until the next step or the end of Steps.
@@ -228,7 +228,7 @@ test('the command does nothing to a view that nobody has seen yet', async ({ stu
   await studio.click('tool:transform');
   await studio.clickWorld(-1, 4.5, 1);
   expect((await studio.diag()).sel).toEqual([MIDDLE]);
-  await run(studio, "Keep or free this step's view");
+  await run(studio, "Keep or Free This Step's View");
   const d = await studio.diag();
   expect([d.steps.i, d.history.undo]).toEqual([1, 0]);
   expect(d.stepsView.view).toEqual(AT);
@@ -314,7 +314,7 @@ test('a view that is kept in a narrow window stays exactly there when only the s
 
 test('another plate chosen in its dialog at a kept view is what the camera goes back to', async ({ studio }) => {
   await play(studio, stair([{ ...PLAIN[0], camera: AT }, PLAIN[1], PLAIN[2]]));
-  await run(studio, 'Build plate…');
+  await run(studio, 'Build Plate…');
   await studio.click('plate:64');
   const home = await camera(studio);
   expect(near(home, kept(AT))).toBe(false);

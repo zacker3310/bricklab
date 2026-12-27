@@ -38,7 +38,7 @@ export async function printSteps() {
     const { revision } = model,
       about = `It has ${list.length} steps, each with a picture. You can cancel at any time.`;
     asking = true;
-    const yes = await askFields('Make a long booklet?', [], undefined, 'Make it', about);
+    const yes = await askFields('Make a Long Booklet?', [], undefined, 'Make It', about);
     asking = false;
     if (!yes) return;
     if (model.revision !== revision) {
@@ -47,7 +47,7 @@ export async function printSteps() {
     }
   }
   putAway();
-  const progress = askProgress('Making the booklet', `${steps(list.length)} to draw`, 'Print'),
+  const progress = askProgress('Making the Booklet', `${steps(list.length)} to draw`, 'Print'),
     mine = { state: 'drawing', done: 0, of: list.length, view: null, views: null, cover: null, urls: [], progress };
   booklet = mine;
   progress.signal.addEventListener('abort', () => {
@@ -135,7 +135,7 @@ async function layOut(mine, list) {
     frame = document.createElement('iframe');
   mine.frame = frame;
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  frame.title = 'Printable instructions';
+  frame.title = 'Printable Instructions';
   frame.srcdoc = bookletHtml(bookletPages(model, list), { cover, steps: urls.slice(1) });
   await new Promise((resolve) => {
     frame.onload = resolve;
@@ -144,7 +144,7 @@ async function layOut(mine, list) {
   });
   if (progress.signal.aborted) return;
   mine.state = 'ready';
-  progress.ready('The booklet is ready', `A cover, the parts and ${steps(mine.of)}`, () => {
+  progress.ready('The Booklet Is Ready', `A cover, the parts and ${steps(mine.of)}`, () => {
     mine.state = 'sent';
     progress.close();
     toast('Opening the print dialog');

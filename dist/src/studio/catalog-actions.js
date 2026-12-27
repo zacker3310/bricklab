@@ -1,6 +1,6 @@
 // What the catalog does beyond picking from it: finding a piece by typing, and the shelf with the pieces used last and
 // the starred ones.
-import { PARTS, COLORS, part, fullName } from '../model.js';
+import { PARTS, COLORS, part, partTitle, fullName } from '../model.js';
 import { Shelf, searchParts } from '../catalog.js';
 import { openPalette } from '../commands.js';
 import { state, hud } from './stage.js';
@@ -8,7 +8,7 @@ import { toast } from './feedback.js';
 import { closeWheel } from './wheel-actions.js';
 import { action } from './actions.js';
 
-const row = (p) => ({ id: p.id, label: fullName(p) });
+const row = (p) => ({ id: p.id, label: partTitle(p) });
 // Lists the pieces that match what is typed. The one that is chosen is picked as its tile would pick it, and the catalog
 // opens where it is. Steps has no catalog to pick from, so there it does nothing.
 export function searchPieces() {
@@ -22,7 +22,7 @@ export function searchPieces() {
   state.menu = false;
   openPalette(find(''), pick, {
     placeholder: 'A name, a size or a shape',
-    label: 'Search pieces',
+    label: 'Search Pieces',
     none: 'No piece matches that',
     find,
   });

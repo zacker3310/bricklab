@@ -47,8 +47,8 @@ test('a view is saved, gone back to from anywhere in its own projection, and one
   expect(one).toEqual({ id: one.id, name: 'View 1', position: [34, 30, 42], target: [0, 2.2, 0] });
   await studio.press('Escape');
   await studio.press('o');
-  await command(studio, 'Left view');
-  await command(studio, 'Save this view');
+  await command(studio, 'Left View');
+  await command(studio, 'Save This View');
   d = await studio.diag();
   expect(d.project.cameras.map(({ name, projection }) => [name, projection])).toEqual([
     ['View 1', undefined],
@@ -126,7 +126,7 @@ test('a view is renamed, replaced and deleted on its page, each in one step, and
 
 test('the keyboard reaches every control of the dialog, and a saved view from Steps', async ({ studio, page }) => {
   await studio.open({ project: { ...PAIR, cameras: [DOOR] } });
-  await command(studio, 'Saved views');
+  await command(studio, 'Saved Views');
   const reached = [];
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Tab');
@@ -144,20 +144,20 @@ test('the keyboard reaches every control of the dialog, and a saved view from St
 
 test('views survive a reload, a copy of the build and a version', async ({ studio, page }) => {
   await studio.open({ project: { ...PAIR, cameras: [DOOR, PLAN] } });
-  await command(studio, 'Save this view');
+  await command(studio, 'Save This View');
   const kept = await views(studio);
   expect(kept).toHaveLength(3);
   await studio.autosaved();
   await studio.reload();
   expect(await views(studio)).toEqual(kept);
-  await command(studio, 'Duplicate build');
+  await command(studio, 'Duplicate Build');
   await until(async () => (await named(page)).map(([, doc]) => doc.cameras), 'the copy').toEqual([kept, kept]);
-  await command(studio, 'Save a version');
+  await command(studio, 'Save a Version');
   await applyForm(page);
   // Beside it there may be one that the library keeps by itself, of the build before its first change.
   const byHand = async () => (await everything(page)).versions.filter(({ reason }) => reason === 'manual');
   await until(async () => (await byHand()).length, 'the version').toBe(1);
-  await command(studio, 'Saved views');
+  await command(studio, 'Saved Views');
   await studio.click('cam:edit:door');
   await studio.click('cam:delete:door');
   expect(await views(studio)).toHaveLength(2);
@@ -216,7 +216,7 @@ test('views with extreme numbers never break the camera, and Reset view gets bac
     target.forEach((v, i) => expect(d.camera.target[i], id).toBeCloseTo(v, 6));
     await studio.page.mouse.move(700 + 1, 400);
     await studio.frames();
-    await command(studio, 'Reset view');
+    await command(studio, 'Reset View');
     near((await studio.settled()).camera, { position: [34, 30, 42], target: [0, 2.2, 0] });
   }
   expect((await studio.diag()).project.cameras).toEqual(cameras);
@@ -270,7 +270,7 @@ test('a camera that still glides stops at the view it is sent to', async ({ stud
 
 test('Edit and Delete by keyboard hand the focus on', async ({ studio, page }) => {
   await studio.open({ project: { ...PAIR, cameras: [DOOR, PLAN] } });
-  await command(studio, 'Saved views');
+  await command(studio, 'Saved Views');
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   expect((await studio.diag()).focus).toBe('cam:edit:door');
   await page.keyboard.press('Enter');

@@ -23,9 +23,9 @@ const PLATE = 'plate',
   ],
   STARTS = [
     ...MARQUEE.map((m) => [`marquee:${m.id}`, m.title, `Marquee build, ${m.pieces} pieces`, 6, 's13']),
-    ['starter:blank', 'Empty plate', 'Start with a clean canvas', 2, 'b24'],
-    ['starter:studio', 'Sunshine studio', 'A tiny place for big ideas', 1, 'b24'],
-    ['starter:tower', 'Colour tower', 'Build a little higher', 0, 'b22'],
+    ['starter:blank', 'Empty Plate', 'Start with a clean canvas', 2, 'b24'],
+    ['starter:studio', 'Sunshine Studio', 'A tiny place for big ideas', 1, 'b24'],
+    ['starter:tower', 'Colour Tower', 'Build a little higher', 0, 'b22'],
   ],
   // Why there is no library, in the place where the builds would be.
   NO_LIBRARY =
@@ -109,10 +109,10 @@ export function buildsDialog(hud) {
   if (tab === 'new') return starts(hud);
   grid(hud, tab === 'trash');
 }
-export function frame(hud, at, title = 'My builds') {
+export function frame(hud, at, title = 'My Builds') {
   const { x, y, w, h } = at.frame;
   hud.rr(x, y, w, h, 22, '#1a2734', '#4d6172');
-  hud.button('close', '×', at.close.x, at.close.y, at.close.w, at.close.h, { aria: 'Close My builds' });
+  hud.button('close', '×', at.close.x, at.close.y, at.close.w, at.close.h, { aria: 'Close My Builds' });
   if (!at.title) return;
   const size = at.wide ? 22 : 19;
   hud.text(named(hud, title, at.title.w, size, 750), at.title.x, at.title.y + at.title.h / 2, size, C.text, 750);
@@ -132,7 +132,7 @@ function grid(hud, trash) {
   tabs(hud, at);
   if (trash) {
     if (at.note) put(hud, 'Deleted builds are kept for 30 days.', at.note);
-    press(hud, 'lib:empty', 'Empty trash', at.empty, {
+    press(hud, 'lib:empty', 'Empty Trash', at.empty, {
       small: true,
       disabled: !count,
       aria: 'Empty the trash',
@@ -150,9 +150,12 @@ function grid(hud, trash) {
     else if (time) about.push(`${trash ? 'deleted ' : ''}${whenText(time, now)}`);
     hud.rr(card.x, card.y, card.w, card.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card', id });
     if (card.picture) picture(hud, onPlate ? (hud.s.library.project ?? PLATE) : build.id, card.picture);
-    const title = named(hud, build.name, text.w, 15, 650),
+    // A name that is a little too long for its card is written a little smaller, and only a longer one is cut.
+    const fits = hud.fit(name, text.w, 15, 650),
+      size = fits < 13 ? 15 : fits,
+      title = named(hud, build.name, text.w, size, 650),
       middle = card.y + card.h / 2;
-    hud.text(title, text.x, middle - (tall ? 19 : 9), 15, C.text, 650);
+    hud.text(title, text.x, middle - (tall ? 19 : 9), size, C.text, 650);
     if (tall) {
       const rows = [about[0], about[1] ?? ''];
       rows.forEach((row, k) =>
@@ -241,7 +244,7 @@ function starts(hud) {
     }
     hud.zones.push({ id, label: title, x, y, w, h });
   });
-  press(hud, 'import', 'Open project file', at.file);
+  press(hud, 'import', 'Open Project File', at.file);
 }
 function onePage(hud) {
   const { id, builds, project, reachable, said } = hud.s.library,
@@ -255,7 +258,7 @@ function onePage(hud) {
       reachable && (!onPlate || project) && ['versions', 'Versions'],
       reachable && (!onPlate || project) && ['duplicate', 'Duplicate'],
       ['share', 'Share'],
-      ['file', 'Download file'],
+      ['file', 'Download File'],
       reachable && (!onPlate || project) && ['delete', 'Delete'],
     ].filter(Boolean),
     at = libraryLayout(hud, { kind: 'page', buttons: actions.length });

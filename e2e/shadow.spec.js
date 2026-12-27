@@ -184,10 +184,10 @@ for (const [renderer, name] of [
 
       await studio.click('tool:transform');
       await studio.press('ControlOrMeta+a');
-      await command(studio, 'Hide selection');
+      await command(studio, 'Hide Selection');
       await studio.until((d) => d.visOff === 64, 'every brick to be hidden');
       await expectAsForced(studio, 'every brick hidden');
-      await command(studio, 'Show all pieces');
+      await command(studio, 'Show All Pieces');
       await studio.until((d) => d.visOff === 0, 'the bricks to come back');
       await expectAsForced(studio, 'every brick shown');
 

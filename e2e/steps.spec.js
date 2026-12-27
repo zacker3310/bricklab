@@ -450,7 +450,7 @@ test('Print lays out a cover and a page for each step, with its parts and a pict
   );
   expect(await textSeen(studio)).toContain('Opening the print dialog');
   await expect.poll(() => printsAsked(page)).toBe(1);
-  expect(await printedTitle(page)).toBe('Stair: instructions');
+  expect(await printedTitle(page)).toBe('Stair: Instructions');
   expect(pages.map(({ heading, summary, parts }) => ({ heading, summary, parts }))).toEqual([
     {
       heading: 'Stair',
@@ -499,8 +499,8 @@ test('Print covers the whole Sunshine studio: 157 pieces over 31 steps', async (
   await expect.poll(() => printsAsked(page)).toBe(1);
   const quantity = (parts) => parts.reduce((total, line) => total + Number(line.split(' × ')[0]), 0);
   const [cover, ...steps] = pages;
-  expect(await printedTitle(page)).toBe('Sunshine studio: instructions');
-  expect(cover.heading).toBe('Sunshine studio');
+  expect(await printedTitle(page)).toBe('Sunshine Studio: Instructions');
+  expect(cover.heading).toBe('Sunshine Studio');
   expect(cover.summary).toBe('157 pieces in 31 steps');
   expect(quantity(cover.parts)).toBe(SUNSHINE.pieces);
 

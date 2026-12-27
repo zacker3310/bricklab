@@ -744,7 +744,7 @@ export class Keeper {
       { name } = builds.find(({ id }) => id === project) ?? doc,
       copy = {
         ...doc,
-        name: copyName(buildName(name) ?? 'Untitled build', new Set(builds.map((build) => build.name))),
+        name: copyName(buildName(name) ?? 'Untitled Build', new Set(builds.map((build) => build.name))),
       };
     this.#versionReads(copy);
     return this.openNew(copy, { label: 'Open version', ...options });

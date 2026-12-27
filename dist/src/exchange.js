@@ -1,7 +1,7 @@
 // Files from and for other programs, apart from the studio: which kind a file is, reading an LDraw file in a worker or
 // where it is asked for, and what a report of it says. The formats themselves are in ldraw.js and gltf.js. Nothing here
 // names a Worker or the page, so all of it runs in plain Node.
-import { LIMIT, fullName, part } from './model.js';
+import { LIMIT, fullName, part, partTitle } from './model.js';
 import { LDRAW_PARTS, importLdraw, oneLine } from './ldraw.js';
 
 // The most a file may weigh, in bytes, before it is read at all.
@@ -23,7 +23,7 @@ export function titleOf(name) {
     .split(/[\\/]/)
     .pop()
     .replace(LDRAW_ENDING, '');
-  return oneLine(oneLine(last).slice(0, 60)) || 'Untitled build';
+  return oneLine(oneLine(last).slice(0, 60)) || 'Untitled Build';
 }
 const MAPPED = new Set(LDRAW_PARTS.map((row) => row.part));
 // The parts among these pieces that an LDraw file cannot name, with how many pieces each leaves out: the `skipped` of
@@ -169,7 +169,7 @@ export function reportRows({ doc, report }) {
       id: 'placed',
       label: 'Placed',
       count: report.placed,
-      names: [...placed].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${fullName(part(id))} (${number(n)})`),
+      names: [...placed].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${partTitle(part(id))} (${number(n)})`),
     },
     {
       id: 'refused',
@@ -185,20 +185,20 @@ export function reportRows({ doc, report }) {
     },
     {
       id: 'unknown',
-      label: 'Unknown part',
+      label: 'Unknown Part',
       count: report.unknownPlacements,
       names: [
         ...report.unknownParts.map((u) => `${u.file} (${number(u.count)})`),
         ...(report.otherNames ? [`and ${number(report.otherNames)} other names`] : []),
       ],
     },
-    { id: 'grid', label: 'Off the grid', count: off?.count || 0, names: off?.examples || [] },
+    { id: 'grid', label: 'Off the Grid', count: off?.count || 0, names: off?.examples || [] },
   ];
 }
 // A report as text to paste somewhere.
 export const reportText = ({ name, file, rows, notes }) =>
   [
-    `LDraw import: ${name}`,
+    `LDraw Import: ${name}`,
     `File: ${file}`,
     ...rows.flatMap((row) => [`${row.label}: ${number(row.count)}`, ...row.names.map((n) => '  ' + n)]),
     ...notes,

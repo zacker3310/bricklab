@@ -82,4 +82,4 @@ export function shareWords({ state, pieces, copied }) {
 }
 // What is said once a link is open. `kept`: the library has it. `over`: it took the place of a build that only undo has.
 export const opened = (name, { kept, over }) =>
-  `Opened ${displayName(name)} from a link.${kept ? ' It is in My builds.' : over ? ' Undo brings yours back.' : ''}`;
+  `Opened ${displayName(name)} from a link.${kept ? ' It is in My Builds.' : over ? ' Undo brings yours back.' : ''}`;

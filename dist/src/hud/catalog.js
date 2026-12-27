@@ -1,7 +1,7 @@
 // What the catalog on the desktop and the one on a phone have in common: which pieces a tab holds, which page of it is
 // open, and how the tabs, the pieces, the colours and the buttons that turn a page are drawn in the boxes that
 // catalog.js gives them. Nothing here is a method of the HUD: every function takes it as its first argument.
-import { PARTS, GROUPS, part, fullName } from '../model.js';
+import { PARTS, GROUPS, part, partTitle, titled, fullName } from '../model.js';
 import { pageOf } from '../catalog.js';
 import { C } from './theme.js';
 import { allColours, slotsOf } from './colours.js';
@@ -14,10 +14,13 @@ export const piecesOf = ({ category, shelved }) =>
   category in SHELF ? shelved.map(part) : PARTS.filter((p) => p.group === category);
 const shapes = (n) => `${n} shape${n === 1 ? '' : 's'}`;
 // What a tile says, a comma being the end of a line. The tab of a group says what kind its pieces are. Recent and Starred
-// hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words.
+// hold every kind, so there the tile says it too: before a bare size, and on a line of its own over a name with words or
+// where the kind takes two.
 const kindOf = (p) => (p.group === 'Studs' ? 'Studs' : fullName(p).slice(0, -p.name.length - 1));
 const tileName = (p, category) =>
-  !(category in SHELF) ? p.name : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) ? ' ' : ', ') + p.name;
+  !(category in SHELF)
+    ? p.name
+    : kindOf(p) + (/^\d+ × \d+(,|$)/.test(p.name) && !kindOf(p).includes(' ') ? ' ' : ', ') + p.name;
 const linesIn = (name) => name.split(', ').length;
 // How many lines the longest name in the open tab is written on.
 export const linesOf = (pieces, { category }) => Math.max(1, ...pieces.map((p) => linesIn(tileName(p, category))));
@@ -66,7 +69,7 @@ export function tiles(hud, pieces, layout, open, look) {
     const { x, y, w, h } = box,
       on = s.part === p.id,
       id = 'part:' + p.id,
-      name = tileName(p, s.category),
+      name = titled(tileName(p, s.category)),
       // label() sets the lines of a name this far apart when it writes them at their full size.
       first = y + h - look.foot - (linesIn(name) - 1) * (look.size + 1);
     hud.rr(x, y, w, h, look.round, on ? '#374238' : '#22313e', on ? C.yellow : look.line, { role: 'card', id });
@@ -83,14 +86,14 @@ export function tiles(hud, pieces, layout, open, look) {
     }
     hud.piece(p, x + w / 2, top, scale, s.color, s.finish);
     hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
-    hud.zones.push({ id, label: fullName(p), x, y, w, h });
+    hud.zones.push({ id, label: partTitle(p), x, y, w, h });
   });
 }
 // The star is about the piece in hand: filled where that piece is starred.
 export function star(hud, { x, y, w, h }) {
   const { s } = hud,
     on = s.starred.includes(s.part),
-    name = fullName(part(s.part)),
+    name = partTitle(part(s.part)),
     id = 'star';
   hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
   hud.icon(on ? 'starred' : 'star', x + w / 2, y + h / 2, on ? C.yellow : C.text);

@@ -19,10 +19,10 @@ export const VIEW_BUTTONS = [
     { aria: (s) => `Lighting: ${LIGHTS[s.view.light].name}. Press for the next` },
   ],
   ['xray', 'X-ray', { lit: (s) => s.view.xray }],
-  ['ortho', 'Ortho', { lit: (s) => s.view.ortho, aria: 'Orthographic camera' }],
-  ['cams', 'Views', { aria: 'Saved views' }],
-  ['section', 'Section', { lit: (s) => !!s.view.section, aria: 'Section plane' }],
-  ['explode', 'Explode', { aria: 'Exploded view' }],
+  ['ortho', 'Ortho', { lit: (s) => s.view.ortho, aria: 'Orthographic Camera' }],
+  ['cams', 'Views', { aria: 'Saved Views' }],
+  ['section', 'Section', { lit: (s) => !!s.view.section, aria: 'Section Plane' }],
+  ['explode', 'Explode', { aria: 'Exploded View' }],
   ['turntable', 'Turntable'],
   ['viewpanel:close', 'Done', { lit: () => true, aria: 'Close the View panel' }],
 ];
@@ -75,5 +75,5 @@ export function viewPanel(touch) {
 // All there is on screen while the turntable goes round, but for a message.
 export function turntableBar() {
   this.toastY = this.safe.t + 12;
-  this.button('turntable', 'Stop turntable', (this.w - 168) / 2, this.h - this.safe.b - 76, 168, 48);
+  this.button('turntable', 'Stop Turntable', (this.w - 168) / 2, this.h - this.safe.b - 76, 168, 48);
 }

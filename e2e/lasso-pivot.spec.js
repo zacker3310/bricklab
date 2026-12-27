@@ -208,7 +208,7 @@ test('the pivot needs a selection, can be typed, and is about one build', async 
   await studio.open({ project: ROW });
   await studio.press('n');
   let d = await studio.diag();
-  expect(d.toast).toBe('Select some pieces with the Move tool first');
+  expect(d.toast).toBe('Select some pieces with the Move Tool first');
   expect(d.sticky).toBeNull();
   await studio.press('w');
   await studio.press('ControlOrMeta+a');

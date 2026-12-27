@@ -77,7 +77,7 @@ function save() {
 }
 async function rename({ id, name }) {
   const typed = await askFields(
-    'Rename view',
+    'Rename View',
     [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
     (values) => (values.name.trim() ? null : 'Give the view a name'),
   );

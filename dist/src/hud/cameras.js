@@ -61,7 +61,7 @@ export function viewPage(mw) {
 // The view whose page is open, or undefined for the list: it may have gone since, by an undo.
 const opened = (s) => s.model.cameras.find((c) => c.id === s.viewOpen);
 // The title of the dialog in one line, `width` wide at most. Rename shows the whole name.
-export const viewsTitle = (hud, width, size) => clip(hud, opened(hud.s)?.name ?? 'Saved views', width, size, 750);
+export const viewsTitle = (hud, width, size) => clip(hud, opened(hud.s)?.name ?? 'Saved Views', width, size, 750);
 export function viewsHeight(hud, mw) {
   const { s, h } = hud;
   return opened(s) ? viewPage(mw).height : viewsLayout(mw, h - 32, s.model.cameras.length).height;
@@ -75,7 +75,7 @@ export function viewsDialog(hud, x, y, mw) {
     const { cells, note, all } = viewPage(mw),
       { id, name } = view;
     [
-      ['go', 'Look from here', `Look from ${name}`],
+      ['go', 'Look from Here', `Look from ${name}`],
       ['replace', 'Replace', `Replace ${name} with the view there is now`],
       ['rename', 'Rename', `Rename ${name}`],
       ['delete', 'Delete', `Delete ${name}`],
@@ -84,7 +84,7 @@ export function viewsDialog(hud, x, y, mw) {
     );
     const text = 'Replace puts the view you have now in its place.';
     hud.text(text, x + note.x, y + note.y + 6, hud.fit(text, mw - 2 * EDGE - 8, SIZE, 400), C.muted);
-    hud.button('cams', 'All views', ...at(all), { small: true });
+    hud.button('cams', 'All Views', ...at(all), { small: true });
     return;
   }
   const { rows, save, back, more } = viewsLayout(mw, hud.h - 32, cameras.length),
@@ -112,7 +112,7 @@ export function viewsDialog(hud, x, y, mw) {
     hud.zones.push({ id: zone, label: `Look from ${name}${flat ? ', orthographic' : ''}`, x: gx, y: gy, w: gw, h: gh });
     hud.button(`cam:edit:${id}`, 'Edit', ...at(edit), { small: true, aria: `Edit ${name}` });
   });
-  hud.button('cam:save', 'Save this view', ...at(save), { small: true, active: true });
+  hud.button('cam:save', 'Save This View', ...at(save), { small: true, active: true });
   if (back) {
     hud.button('page:prev', 'Back', ...at(back), { small: true, disabled: s.page === 0 });
     const from = back.x + back.w;

@@ -77,9 +77,9 @@ for (const [renderer, name] of [
   ['webgpu', 'WebGPU'],
 ])
   test.describe(`on ${name}`, () => {
-    for (const [word, finish] of [
-      ['clear', 'transparent'],
-      ['metal', 'metallic'],
+    for (const [word, finish, named] of [
+      ['clear', 'transparent', 'Finish: Clear'],
+      ['metal', 'metallic', 'Finish: Metal'],
     ])
       test(`a ${word} piece is drawn in its place after X where another one had the finish before`, async ({
         studio,
@@ -87,12 +87,12 @@ for (const [renderer, name] of [
         await openOn(studio, renderer, { project: FOUR });
         await studio.press('w');
         await clickPiece(studio, LEFT);
-        await command(studio, `Finish: ${word}`);
-        await command(studio, 'Finish: solid');
+        await command(studio, named);
+        await command(studio, 'Finish: Solid');
         await studio.press('x');
         await studio.press('Escape');
         await clickPiece(studio, RIGHT);
-        await command(studio, `Finish: ${word}`);
+        await command(studio, named);
         const d = await studio.until((now) => now.history.undo === 3, 'the three edits');
         expect(d.project.bricks.map((b) => b.finish)).toEqual([undefined, undefined, finish, undefined]);
         await expectAsOpened(studio, renderer);
@@ -105,7 +105,7 @@ for (const [renderer, name] of [
       await studio.press('x');
       await studio.press('w');
       await clickPiece(studio, RIGHT);
-      await command(studio, 'Finish: metal');
+      await command(studio, 'Finish: Metal');
       await expectAsOpened(studio, renderer);
       await studio.press('x');
       await expectAsOpened(studio, renderer);
@@ -145,7 +145,7 @@ for (const [renderer, name] of [
       await evening(studio);
       await studio.press('w');
       await clickPiece(studio, RIGHT);
-      await command(studio, 'Finish: metal');
+      await command(studio, 'Finish: Metal');
       const after = await shot(studio),
         { project } = await studio.diag();
       expect(await unlike(studio.page, [day, after]), 'evening').toBeGreaterThan(1000);

@@ -1,6 +1,6 @@
 // The desktop layout: everything that stays on screen in a window wide and tall enough for it. Its function runs as a
 // HUD method: hud.js attaches it to HUD.prototype, so `this` is the HUD.
-import { part, fullName } from '../model.js';
+import { part, partTitle, titled } from '../model.js';
 import { panelLayout } from '../catalog.js';
 import { shortcut } from '../commands.js';
 import { colourName } from '../bom.js';
@@ -25,26 +25,26 @@ export function desktop() {
     this.text(s.model.name, 216, 35, 14, C.text, 550);
     this.text(s.saved, 216, 53, 11, C.muted);
   }
-  this.button('settings', '', w - 378, 24, 36, 34, { icon: 'settings', aria: 'Workshop settings' });
+  this.button('settings', '', w - 378, 24, 36, 34, { icon: 'settings', aria: 'Workshop Settings' });
   this.button('palette', 'Commands', w - 476, 24, 92, 34, {
     small: true,
     aria: `Search all commands (${shortcut('K')})`,
   });
   if (w >= 1120) {
-    this.button('design', 'Design', w - 756, 24, 66, 34, { small: true, aria: 'Parameters and patterns' });
+    this.button('design', 'Design', w - 756, 24, 66, 34, { small: true, aria: 'Parameters and Patterns' });
     const issues = s.findings.filter((f) => f.severity !== 'info').length;
     this.button('steps:open', 'Steps', w - 540, 24, 58, 34, {
       small: true,
       aria: 'Step through the build as instructions',
     });
-    this.button('parts', 'Parts', w - 604, 24, 58, 34, { small: true, aria: 'Parts list' });
+    this.button('parts', 'Parts', w - 604, 24, 58, 34, { small: true, aria: 'Parts List' });
     this.button('check', issues ? `Check ${issues}` : 'Check', w - 684, 24, 74, 34, {
       small: true,
-      aria: issues ? `Check the build: ${issues} to look at` : 'Check the build',
+      aria: issues ? `Check the Build: ${issues} to look at` : 'Check the Build',
       active: s.findings.some((f) => f.severity === 'error'),
     });
   }
-  this.button('projects', 'My builds', w - 336, 24, 104, 34, { small: true });
+  this.button('projects', 'My Builds', w - 336, 24, 104, 34, { small: true });
   this.button('export', 'Export', w - 224, 24, 90, 34, { small: true });
   this.button('photo', 'Snapshot', w - 126, 24, 102, 34, { small: true });
   if (treeShown(s)) outlinePanel(this, false);
@@ -68,7 +68,7 @@ function catalog() {
     end = (box) => box.x + box.w;
   this.rr(panel.x, panel.y, panel.w, panel.h, 16, '#172330f2');
   this.text('PIECES', headings.pieces.x, middle(headings.pieces), 12, C.muted, 700);
-  this.button('pieces', 'Search pieces', end(headings.pieces) - 106, headings.pieces.y, 110, headings.pieces.h, {
+  this.button('pieces', 'Search Pieces', end(headings.pieces) - 106, headings.pieces.y, 110, headings.pieces.h, {
     small: true,
   });
   tabs(this, layout.tabs, open);
@@ -85,12 +85,12 @@ function catalog() {
   if (headings.colours) {
     const line = middle(headings.colours);
     this.text('COLOUR', headings.colours.x, line, 12, C.muted, 700);
-    this.text(colourName(s.color, s.finish), end(headings.colours), line, 12, C.text, 500, 'right');
+    this.text(titled(colourName(s.color, s.finish)), end(headings.colours), line, 12, C.text, 500, 'right');
   }
   colours(this, layout.colours, open);
   turners(this, layout);
   this.text('SELECTED PIECE', headings.selected.x, middle(headings.selected), 11, C.muted, 600);
-  const name = fullName(part(s.part));
+  const name = partTitle(part(s.part));
   this.text(name, selected.x, middle(selected), this.fit(name, selected.w - 38, 16, 600), C.text, 600);
   this.text(`${s.rotation * 90}°`, end(headings.selected), middle(headings.selected), 13, C.yellow, 600, 'right');
   star(this, { ...selected, x: end(selected) - selected.h, w: selected.h });
@@ -114,21 +114,21 @@ function controls() {
     if (plate) {
       this.text(`${plate} × ${plate}`, w - 142, 112, 13, C.text, 650);
       this.text('STUDS', w - 70, 112, 10, C.muted, 600);
-    } else this.text('Bare table', w - 90, 112, 13, C.text, 650, 'center');
-    const label = `Build plate: ${plate ? `${plate} × ${plate} studs` : 'none, the bare table'}. Change it`;
+    } else this.text('Bare Table', w - 90, 112, 13, C.text, 650, 'center');
+    const label = `Build Plate: ${plate ? `${plate} × ${plate} studs` : 'none, the bare table'}. Change it`;
     this.zones.push({ id: 'plate', label, ...chip });
   }
   ['home', 'plus', 'minus', 'grid'].forEach((v, i) =>
     this.button(v, '', w - 62, 150 + i * 47, 42, 40, {
       icon: v,
-      aria: { home: 'Reset view', plus: 'Zoom in', minus: 'Zoom out', grid: 'Toggle grid' }[v],
+      aria: { home: 'Reset View', plus: 'Zoom In', minus: 'Zoom Out', grid: 'Toggle Grid' }[v],
     }),
   );
   this.button('view', 'View', w - 62, 343, 42, 34, {
     small: true,
     active: panel,
     disabled: !!(s.steps || s.view.explode),
-    aria: 'View panel',
+    aria: 'View Panel',
   });
   // Symmetry goes with every tool, so its button stays, but not where nothing is edited. While nothing is selected Move has
   // a row with a wider one.
@@ -180,7 +180,7 @@ function controls() {
     this.button('edit:history', '', tx + tw * n + 171, ty, 43, th, {
       icon: 'history',
       active: !!s.history,
-      aria: 'Undo steps (K)',
+      aria: 'Undo Steps (K)',
     });
   const hint = this.hint();
   this.ctx.font = `400 13px ${FONT}`;
@@ -190,7 +190,7 @@ function controls() {
   this.text(plural(s.model.bricks.length, 'piece'), 26, h - 28, 13, C.text, 600);
   this.text('•', 116, h - 28, 12, C.muted);
   this.text(s.backend || 'Starting renderer', 132, h - 28, 12, C.muted);
-  this.button('sound', s.sound ? 'Sound on' : 'Sound off', w - 233, h - 46, 83, 31, { small: true });
+  this.button('sound', s.sound ? 'Sound On' : 'Sound Off', w - 233, h - 46, 83, 31, { small: true });
   this.text('Autosave', w - 70, h - 28, 12, C.muted, 400, 'right');
-  this.button('help', '?', w - 52, h - 49, 32, 32, { aria: 'Help and keyboard shortcuts' });
+  this.button('help', '?', w - 52, h - 49, 32, 32, { aria: 'Help and Keyboard Shortcuts' });
 }

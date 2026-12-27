@@ -17,7 +17,7 @@ const NOT_OPENED = 'A saved build could not be opened here. It is kept in your l
   NOT_OVER = 'Not saving over a build that could not be read',
   FAILED = 'Save failed. Export your work.',
   FULL = 'Device storage is full. Export your project to keep it.';
-const COMMAND = 'Download the build that could not be opened';
+const COMMAND = 'Download the Build That Could Not Be Opened';
 
 const mirror = (page) => page.evaluate((key) => localStorage.getItem(key), STORAGE);
 // Waits until the library has the build that is on the plate.
@@ -313,7 +313,7 @@ test('7: with nothing kept the palette has no such command', async ({ studio, pa
   await studio.open();
   await studio.press('ControlOrMeta+k');
   await page.keyboard.type('Download');
-  await expect(page.getByText('Download project')).toBeVisible();
+  await expect(page.getByText('Download Project')).toBeVisible();
   await expect(page.getByText(COMMAND)).toHaveCount(0);
 });
 

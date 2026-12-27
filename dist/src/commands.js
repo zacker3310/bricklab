@@ -256,7 +256,7 @@ export function openPalette(
   run,
   {
     placeholder = 'Type a command',
-    label = 'Search commands',
+    label = 'Search Commands',
     none = 'No command matches that',
     find = (query) => matches(commands, query),
   } = {},

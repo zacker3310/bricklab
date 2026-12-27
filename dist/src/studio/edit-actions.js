@@ -6,7 +6,7 @@
 // lists them.
 import { armed } from '../wheel.js';
 import { outOfSight } from '../view.js';
-import { finishOf, fullName, part, reach, unheld } from '../model.js';
+import { finishOf, fullName, part, reach, titled, unheld } from '../model.js';
 import { pivotAt, recoloured, replacedPart } from '../cad.js';
 import { colourName } from '../bom.js';
 import { askFields } from '../commands.js';
@@ -178,7 +178,7 @@ function toggleLock() {
   const list = state.wheel ? [brickOf(state.wheel.id)] : state.tool === 'transform' ? selBricks() : [];
   if (state.carry) carry(null);
   if (list.length) lockPieces(list, !allLocked(list));
-  else toast('Select some pieces with the Move tool first');
+  else toast('Select some pieces with the Move Tool first');
 }
 function unlockAll() {
   const list = model.bricks.filter((b) => b.locked === true);
@@ -342,7 +342,7 @@ async function rename() {
   }
   const { kind, id, name } = about,
     typed = await askFields(
-      `Rename ${kind}`,
+      `Rename ${titled(kind)}`,
       [{ name: 'name', label: 'Name', value: name, wide: true, maxLength: 60 }],
       (values) => (buildName(values.name) ? null : `A ${kind} needs a name`),
     );

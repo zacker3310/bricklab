@@ -10,7 +10,7 @@ const PLATE = 'plate',
   KEPT = 'Named ones stay, and the last 20 others.';
 const nameOf = ({ s }) => {
   const { id, builds } = s.library;
-  return id === PLATE ? s.model.name : (builds?.find((build) => build.id === id)?.name ?? 'This build');
+  return id === PLATE ? s.model.name : (builds?.find((build) => build.id === id)?.name ?? 'This Build');
 };
 
 export function versionsList(hud) {
@@ -19,7 +19,7 @@ export function versionsList(hud) {
     now = Date.now();
   frame(hud, at, `Versions of ${displayName(nameOf(hud))}`);
   press(hud, 'lib:back', 'Back', at.back, { small: true, aria: 'Back to the build' });
-  if (at.save) press(hud, 'lib:keep', 'Save a version', at.save, { small: true });
+  if (at.save) press(hud, 'lib:keep', 'Save a Version', at.save, { small: true });
   if (at.note) put(hud, KEPT, at.note);
   for (const [i, version] of items.entries()) {
     const card = at.cards[i],
@@ -64,6 +64,6 @@ export function oneVersion(hud) {
   rows
     .slice(0, said ? 2 : 4)
     .forEach((row, i) => hud.text(clip(hud, row, w, 13), x, y + 11 + i * 21, 13, i ? C.muted : C.text));
-  press(hud, `lib:revert:${which}`, 'Restore this version', at.buttons[0], { active: true });
-  press(hud, `lib:variant:${which}`, 'Open as a copy', at.buttons[1]);
+  press(hud, `lib:revert:${which}`, 'Restore This Version', at.buttons[0], { active: true });
+  press(hud, `lib:variant:${which}`, 'Open as a Copy', at.buttons[1]);
 }

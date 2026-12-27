@@ -97,7 +97,7 @@ for (const renderer of BOTH)
       await skipWithout(studio, renderer);
       if (looking !== 'as it opens') {
         for (const key of ['x', 'o']) await studio.press(key);
-        await run(studio, 'Section plane');
+        await run(studio, 'Section Plane');
         await studio.click('section:done');
         await run(studio, 'Lighting');
         await studio.click('light:next');
@@ -210,7 +210,7 @@ for (const [width, height] of [
     await studio.open({ project: stair() });
     const button = progress(page).getByRole('button', { name: 'Cancel' });
     await gate(page);
-    await run(studio, 'Print instructions');
+    await run(studio, 'Print Instructions');
     await arrives(page, 1);
     // With no picture, with one, and when it is ready.
     const places = [await button.boundingBox()];
@@ -234,7 +234,7 @@ test('it goes to print on a press of its own, once, and again after that', async
   await studio.click('steps:print');
   const go = progress(page).getByRole('button', { name: 'Print' });
   await expect(go).toBeVisible();
-  await expect(progress(page)).toContainText('The booklet is ready');
+  await expect(progress(page)).toContainText('The Booklet Is Ready');
   await expect(printFrame(page).locator('section')).toHaveCount(4);
   expect(await asked(page)).toBe(0);
   // With the keyboard: the button has the focus.
@@ -448,7 +448,7 @@ test('two presses at once make one booklet', async ({ studio, page }) => {
 test('the palette prints without Steps, and says when there is nothing to print', async ({ studio, page }) => {
   await counted(page);
   await studio.open({ project: stair() });
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   expect((await printedPages(page)).map(({ heading }) => heading)).toEqual([
     'Stair',
     'Step 1 of 3',
@@ -456,9 +456,9 @@ test('the palette prints without Steps, and says when there is nothing to print'
     'Step 3 of 3',
   ]);
   expect((await studio.diag()).steps).toBeNull();
-  await run(studio, 'New build');
+  await run(studio, 'New Build');
   await studio.until((d) => d.pieces === 0, 'an empty plate');
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   expect(await textSeen(studio)).toContain('There is nothing to build yet');
   await expect(progress(page)).toHaveCount(0);
 });
@@ -576,7 +576,7 @@ test('an edit while a long booklet is asked about ends it, and says so', async (
   await studio.click('steps:print');
   await expect(page.locator('dialog.bl-dialog')).toContainText('It has 201 steps');
   await page.evaluate(async () => (await import('./src/studio/stage.js')).model.remove('p200'));
-  await page.locator('dialog.bl-dialog').getByRole('button', { name: 'Make it' }).click();
+  await page.locator('dialog.bl-dialog').getByRole('button', { name: 'Make It' }).click();
   await expect(progress(page)).toHaveCount(0);
   expect(await textSeen(studio)).toContain('The build changed. Print again.');
 });
@@ -592,7 +592,7 @@ test('a long booklet is asked about first', async ({ studio, page }) => {
   await expect(question).toHaveCount(0);
   expect((await studio.diag()).booklet).toBeNull();
   await studio.click('steps:print');
-  await question.getByRole('button', { name: 'Make it' }).click();
+  await question.getByRole('button', { name: 'Make It' }).click();
   await expect(progress(page)).toContainText(/Step \d+ of 201/);
   await cancel(page);
   await expect(progress(page)).toHaveCount(0);
@@ -602,16 +602,16 @@ test('printing from the palette leaves a build that is pulled apart as it is', a
   await counted(page);
   await studio.open({ project: stair() });
   await studio.press('o');
-  await run(studio, 'Exploded view');
+  await run(studio, 'Exploded View');
   await studio.settled();
   const before = await everything(page);
   expect(before.view.explode).toBeTruthy();
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   await expect(progress(page).getByRole('button', { name: 'Print' })).toBeVisible();
   await cancel(page);
   await studio.settled();
   expect(await everything(page)).toEqual(before);
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   await pressPrint(page);
   await studio.settled();
   expect(await everything(page)).toEqual(before);
@@ -635,15 +635,15 @@ test('a double click on a button that closes a dialog builds nothing, and the ne
   const dialog = page.locator('dialog.bl-dialog');
   let at;
   for (const [command, name] of [
-    ['Print instructions', 'Cancel'],
-    ['Print instructions', 'Print'],
-    ['Rename build', 'Cancel'],
-    ['Rename build', 'Apply'],
+    ['Print Instructions', 'Cancel'],
+    ['Print Instructions', 'Print'],
+    ['Rename Build', 'Cancel'],
+    ['Rename Build', 'Apply'],
   ]) {
     await run(studio, command);
     const button = dialog.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
-    if (command.startsWith('Print')) await expect(progress(page)).toContainText('The booklet is ready');
+    if (command.startsWith('Print')) await expect(progress(page)).toContainText('The Booklet Is Ready');
     at = await middleOf(button);
     await page.mouse.dblclick(...at);
     await expect(dialog).toHaveCount(0);
@@ -652,14 +652,14 @@ test('a double click on a button that closes a dialog builds nothing, and the ne
   }
   // A command of the palette, whose second click is over the plate.
   await studio.press('ControlOrMeta+K');
-  await page.locator('dialog.bl-palette input').fill('Toggle grid');
+  await page.locator('dialog.bl-palette input').fill('Toggle Grid');
   const item = dialog.locator('li').first();
   await page.mouse.dblclick(...(await middleOf(item)));
   await expect(dialog).toHaveCount(0);
   await studio.frames(3);
   expect(await pieces(studio), 'after a command').toBe(4);
   // A press somewhere else right after a dialog is one of its own.
-  await run(studio, 'Rename build');
+  await run(studio, 'Rename Build');
   const button = dialog.getByRole('button', { name: 'Cancel' });
   at = await middleOf(button);
   const { x, y } = await studio.screen(8, 0, 8);
@@ -729,7 +729,7 @@ test('a piece that is in hand is on paper where it was taken from, and in hand a
   await studio.until((d) => d.carry?.mode === 'move', 'the cap to be picked up');
   const before = await everything(page);
   expect(before.inHand).toBe('cap');
-  await run(studio, 'Print instructions');
+  await run(studio, 'Print Instructions');
   const pages = await printedPages(page, [onPaper(...ON.cap)]);
   for (const { pictures } of [pages[0], pages.at(-1)]) {
     const [red, green] = pictures[0].colours[0];

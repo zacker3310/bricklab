@@ -39,8 +39,8 @@ export function plateCards(model) {
     const off = model.misfits(plate).length;
     return {
       plate,
-      name: plate ? `${plate} × ${plate}` : 'No plate',
-      about: off ? `${plural(off, 'piece')} off` : plate ? `${(plate * STUD_MM) / 10} cm` : 'Bare table',
+      name: plate ? `${plate} × ${plate}` : 'No Plate',
+      about: off ? `${plural(off, 'piece')} off` : plate ? `${(plate * STUD_MM) / 10} cm` : 'Bare Table',
       off,
       now: plate === model.plate,
     };
@@ -78,5 +78,5 @@ export function plateDialog(hud, x, y, mw) {
     hud.zones.push({ id, label: size + (now ? ', in use' : off ? `, ${about}` : ''), ...box });
   });
   lines.forEach((line, i) => hud.text(line, x + note.x, y + note.y + 9 + i * LINE, SIZE, refused ? C.yellow : C.muted));
-  if (show) hud.button('plate:show', 'Show them', x + button.x, y + button.y, button.w, button.h, { small: true });
+  if (show) hud.button('plate:show', 'Show Them', x + button.x, y + button.y, button.w, button.h, { small: true });
 }

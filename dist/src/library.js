@@ -34,7 +34,7 @@ const NAME_LIMIT = 60,
   ID_TRIES = 5,
   // The last moment a Date can hold. A clock reading past it is not a time.
   LATEST_TIME = 8.64e15;
-const UNTITLED = 'Untitled build',
+const UNTITLED = 'Untitled Build',
   EARLIER = ' (from an earlier version)';
 
 export class LibraryError extends Error {

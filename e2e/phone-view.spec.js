@@ -90,7 +90,7 @@ test('Show all stands clear of the View button and of everything else', async ({
   await studio.tapWorld(-3, 3, 1);
   await studio.until((now) => now.sel.length === 1, 'the piece to be selected');
   await menu(studio, 'palette');
-  await studio.page.locator('dialog.bl-palette li[role=option]', { hasText: 'Hide selection' }).tap();
+  await studio.page.locator('dialog.bl-palette li[role=option]', { hasText: 'Hide Selection' }).tap();
   const d = await viewWhen(studio, (now) => now.hiddenByHand === 1, 'the piece to be hidden');
   const all = zoneOf(d, 'xf:showall');
   for (const other of controls(d.zones).filter((zone) => zone !== all))
