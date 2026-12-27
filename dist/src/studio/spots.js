@@ -20,7 +20,7 @@ function find(asked) {
   // Pointed at nothing but a frame, it has no other place to go.
   if (asked.frameOnly) return [];
   const target = (asked.target && model.piece(asked.target.id)) || null;
-  return places(model, { ...asked, target, unseen: wouldBeCut }).filter((found) => found.ok);
+  return places(model, { ...asked, target, cutAway: wouldBeCut }).filter((found) => found.ok);
 }
 // Takes note of what the solver said, and answers what to go by: that, or the spot that Tab went on to.
 export function chosen(asked, found) {

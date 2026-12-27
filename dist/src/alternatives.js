@@ -257,7 +257,7 @@ function flush(model, asked, own) {
   }
 }
 // What Tab goes round: the answer of the solver, then the spots that are flush, and then the others, with none of the
-// `limit` that there are without the flush ones lost for them. `asked.unseen` says of a piece whether the section plane
+// `limit` that there are without the flush ones lost for them. `asked.cutAway` says of a piece whether the section plane
 // would hide it: a flush spot that is hidden comes last.
 export function places(model, asked, limit = 8) {
   const list = alternatives(model, asked, limit);
@@ -267,7 +267,7 @@ export function places(model, asked, limit = 8) {
     key = ({ spot }) => JSON.stringify([spot.x, spot.y, spot.z, spot.r, spot.dx ?? 0, spot.dz ?? 0]),
     taken = new Set(lined.map(key)),
     first = own.ok ? [own] : [],
-    hidden = ({ spot }) => !!asked.unseen?.({ part: asked.part, ...spot });
+    hidden = ({ spot }) => !!asked.cutAway?.({ part: asked.part, ...spot });
   return [
     ...first,
     ...lined.filter((f) => !hidden(f)),

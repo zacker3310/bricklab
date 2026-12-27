@@ -202,3 +202,27 @@ test('Undo Steps tells a build without steps of its own from having nothing to u
   await studio.press('k');
   await studio.until((now) => /^No steps in this build yet/.test(now.toast ?? ''), 'to be told what is true');
 });
+
+// The solver leaves out frames that are hidden, and Tab puts places behind the section plane last: two questions, each with
+// an answer of its own.
+for (const [frame, leaf] of [
+  ['wf43', 'wp43'],
+  ['df46', 'dl46'],
+])
+  test(`Tab works with ${leaf} in hand where the build has a frame, and the click still puts it in`, async ({
+    studio,
+  }) => {
+    await studio.open({ project: build([piece('frame', frame, 0, 0, 0, COLOR.stone)]) });
+    await studio.click('category:Walls');
+    await studio.click(`part:${leaf}`);
+    const { x, y } = await studio.worldPoint(2, 3, 1);
+    await studio.page.mouse.move(x, y);
+    await studio.until((d) => d.ghosts.length === 1, 'a ghost in the frame');
+    await studio.press('Tab');
+    await studio.press('Shift+Tab');
+    await studio.page.mouse.move(x + 2, y);
+    await studio.frames(2);
+    await studio.mouseClick(x + 1, y);
+    const d = await studio.until((now) => now.pieces === 2, 'the leaf to be placed');
+    expect(d.project.bricks[1].part).toBe(leaf);
+  });
