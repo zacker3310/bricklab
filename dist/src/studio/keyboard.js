@@ -4,7 +4,7 @@ import { typing } from '../commands.js';
 import { session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { carry, select, showSelection, setSel } from './selection.js';
-import { nudge, transformAction } from './transform.js';
+import { need, nudge } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
 import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
@@ -78,6 +78,26 @@ const tabGoesRound = () =>
   !lookOnly() &&
   !state.wheel &&
   (state.tool === 'build' || !!state.carry);
+// The keys of the edits that have one beside them in the command palette, with every tool in hand. Answers whether the key
+// was one of them. From a tool that does not show what is selected, Delete and Cut show it first, so that nothing goes that
+// nobody saw.
+function editKey(e, key) {
+  const cmd = e.ctrlKey || e.metaKey;
+  if (e.altKey) return false;
+  const verb = cmd
+    ? { a: 'all', i: 'invert', d: 'dup', g: e.shiftKey ? 'ungroup' : 'group', c: 'copy', x: 'cut', v: 'paste' }[key]
+    : { delete: 'delete', backspace: 'delete' }[key];
+  if (!verb) return false;
+  e.preventDefault();
+  if (e.repeat && ['copy', 'cut', 'paste'].includes(verb)) return true;
+  // The tool in hand stays where there is nothing to do.
+  if (!state.sel.length && !['all', 'invert', 'paste'].includes(verb)) need();
+  else if (['delete', 'cut'].includes(verb) && state.tool !== 'transform' && state.sel.length) {
+    action('tool:transform');
+    toast(`This is what is selected. Press ${verb === 'cut' ? 'it' : 'Delete'} again to ${verb} it.`);
+  } else action(`xf:${verb}`);
+  return true;
+}
 export function bindKeyboard() {
   // Besides every key: a press, for what changed by itself before it, such as a dialog that closed once its build had
   // loaded; a click on a control, once it has acted; and a command from the palette, which runs as the palette closes.
@@ -164,9 +184,9 @@ export function bindKeyboard() {
     }
     // With a dialog open over Steps, Esc is the only one of the keys below that acts: it closes the dialog.
     if (state.steps && state.modal && key !== 'escape') return;
-    if ((e.ctrlKey || e.metaKey) && key === 'z') {
+    if (((e.ctrlKey || e.metaKey) && key === 'z') || (e.ctrlKey && key === 'y')) {
       e.preventDefault();
-      action(e.shiftKey ? 'redo' : 'undo');
+      action(e.shiftKey || key === 'y' ? 'redo' : 'undo');
       return;
     }
     // Steps takes every other key, unless a dialog is open over it.
@@ -271,16 +291,8 @@ export function bindKeyboard() {
         nudge('y', (key === ']' || key === 'pageup' ? 1 : -1) * (e.shiftKey ? 3 : 1));
         return;
       }
-      const map = cmd
-        ? { a: 'all', i: 'invert', d: 'dup', g: e.shiftKey ? 'ungroup' : 'group' }
-        : { delete: 'delete', backspace: 'delete' };
-      if (map[key]) {
-        e.preventDefault();
-        transformAction(map[key]);
-        hud.dirty = true;
-        return;
-      }
     }
+    if (!w && !state.carry && !state.aim && editKey(e, key)) return;
     if (w && !w.ring) {
       if (/^[1-8]$/.test(key)) {
         e.preventDefault();

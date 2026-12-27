@@ -143,7 +143,7 @@ export function addSel(ids, first = null) {
   });
 }
 // Selects many pieces that nobody pointed at one by one, such as all of them or those in a box, and leaves locked ones
-// out, so that what is selected can be moved. With `add` they join the selection, which keeps a locked piece it had.
+// out, so that what is selected can be moved: how many is the answer. With `add` they join the selection, which keeps a locked piece it had.
 export function selectFree(ids, { add = false } = {}) {
   const before = add ? state.sel : [],
     had = new Set(before),
@@ -157,4 +157,5 @@ export function selectFree(ids, { add = false } = {}) {
   else if (add) addSel(ids);
   else setSel(ids);
   if (left) toast(`${left} locked piece${left === 1 ? '' : 's'} left out`);
+  return left;
 }

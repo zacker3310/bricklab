@@ -43,7 +43,7 @@ function setAxis(axis) {
   } else if (state.sym) {
     setPlane(null);
     toast('Symmetry off');
-  }
+  } else toast('Symmetry is off already');
 }
 // Where a typed number puts the plane. Throws what is wrong with it.
 function readAt(text, now) {

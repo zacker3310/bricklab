@@ -12,6 +12,8 @@ import { addSel, brickOf, selBricks, selectFree, setSel } from './selection.js';
 import { typeInto } from './fields.js';
 import { unseenOfSel, wentAlong } from './whole.js';
 import { copyInto } from '../copies.js';
+import { clipOf, pasteAt, pasteInto } from '../clip.js';
+import { leading } from '../symmetry.js';
 import { hideOthers, applyHidden } from './visibility.js';
 import { sectionOff } from './inside.js';
 import { patternFields } from './design.js';
@@ -77,6 +79,38 @@ export function nudge(axis, by) {
   if (edit({ update: moved(list, step) }, `Move ${plural(list.length)}`, 'nudge:' + state.sel.join()))
     tellAlong(along, 'Moved');
 }
+// --- Copy, Cut and Paste ---
+
+// The pieces that were copied last, for this visit: another build can be opened in between.
+let clip = null;
+function take(did) {
+  const whole = needWhole();
+  if (!whole) return;
+  const { list, along } = whole,
+    next = clipOf(model, list),
+    hidden = along ? `, ${along} of them hidden` : '';
+  if (did === 'cut' && !edit({ remove: list.map((o) => o.id) }, `Cut ${plural(list.length)}`)) return;
+  clip = next;
+  if (did === 'cut') toast(withFallen(`${plural(list.length)} cut${hidden}. Paste puts them down.`, 'Cut'), 'undo');
+  else toast(`${plural(list.length)} copied${hidden}. Paste puts them down.`);
+}
+function paste() {
+  if (!clip) {
+    toast('Copy or cut some pieces first');
+    return;
+  }
+  const { sym } = state,
+    list = sym ? leading(clip.bricks, clip.bricks, sym) : clip.bricks,
+    { add, error } = pasteAt(model, clip, trial, list);
+  if (error) {
+    toast(error);
+    return;
+  }
+  const make = (ops, label) => pasteInto(model, clip, ops, label, { list, sym });
+  if (!edit({ add }, `Paste ${plural(clip.bricks.length)}`, null, make)) return;
+  setSel(added());
+  toast(withFallen(`${plural(clip.bricks.length)} pasted`, 'Pasted'));
+}
 function copySel() {
   const whole = needWhole();
   if (!whole) return;
@@ -99,8 +133,11 @@ export const turnError = (err, list) =>
 function flip(axis) {
   const whole = needWhole();
   if (!whole) return;
-  const { list, along } = whole;
-  if (edit({ update: mirrored(list, axis) }, `Mirror ${plural(list.length)}`)) tellAlong(along, 'Mirrored');
+  const { list, along } = whole,
+    update = mirrored(list, axis);
+  if (update.every(({ patch }, i) => Object.entries(patch).every(([key, value]) => list[i][key] === value)))
+    toast('The mirror image is the same');
+  else if (edit({ update }, `Mirror ${plural(list.length)}`)) tellAlong(along, 'Mirrored');
 }
 function twin(axis) {
   const whole = needWhole();
@@ -312,10 +349,21 @@ export function lockPieces(list, locked) {
   )
     toast(withFallen(`${plural(asked.length)} ${locked ? '' : 'un'}locked`));
 }
-const selectWhere = (wanted) => {
+// Selects what a command is about. Where that is what was selected before, `same` says why nothing happens.
+function selectAsked(ids, same) {
+  const before = state.sel,
+    left = selectFree(ids);
+  if (!left && before.length === state.sel.length && before.every((id) => state.sel.includes(id))) toast(same);
+}
+const selectWhere = (wanted, same) => {
   const unseen = outOfSight(state);
-  selectFree(model.bricks.filter((o) => wanted(o) && !unseen.has(o.id)).map((o) => o.id));
+  selectAsked(
+    model.bricks.filter((o) => wanted(o) && !unseen.has(o.id)).map((o) => o.id),
+    model.bricks.length ? same : NO_PIECES,
+  );
 };
+const NO_PIECES = 'There are no pieces to select yet',
+  oneOf = (one, more) => (state.sel.length === 1 ? one : more);
 // One action per verb, so the toolbar, the panels, the keys and the command palette all do the same thing.
 export function transformAction(how) {
   const [verb, a, b] = how.split(':');
@@ -333,6 +381,8 @@ export function transformAction(how) {
   } else if (verb === 'mirror') flip(a);
   else if (verb === 'mirrorcopy') twin(a);
   else if (verb === 'dup') copySel();
+  else if (verb === 'copy' || verb === 'cut') take(verb);
+  else if (verb === 'paste') paste();
   else if (verb === 'array') arrayDialog();
   else if (verb === 'around') linkAround();
   else if (verb === 'reflect') linkMirror();
@@ -357,22 +407,34 @@ export function transformAction(how) {
     if (r) {
       model.ungroup(r.id);
       toast(`${r.name} ungrouped`);
-    }
-  } else if (verb === 'clear') setSel([]);
-  else if (verb === 'all') selectWhere(() => true);
+    } else if (need()) toast(oneOf('This piece is in no group', 'These pieces are not one group'));
+  } else if (verb === 'clear') {
+    if (!state.sel.length) toast('Nothing is selected');
+    setSel([]);
+  } else if (verb === 'all')
+    selectWhere(
+      () => true,
+      state.sel.length ? 'Every piece in sight is selected already' : 'No piece is in sight to select',
+    );
   else if (verb === 'invert') {
     const on = new Set(state.sel);
-    selectWhere((o) => !on.has(o.id));
+    selectWhere((o) => !on.has(o.id), 'No piece is in sight to select');
   } else if (verb === 'connected') {
-    if (need()) selectFree(joinedTo(model.bricks, state.sel));
+    if (need())
+      selectAsked(
+        joinedTo(model.bricks, state.sel),
+        `Nothing else is joined to ${oneOf('this piece', 'these pieces')}`,
+      );
   } else if (verb === 'samepart') {
     const parts = new Set((need() || []).map((o) => o.part));
-    selectWhere((o) => parts.has(o.part));
+    if (parts.size)
+      selectWhere((o) => parts.has(o.part), `No other piece is ${oneOf('that part', 'one of these parts')}`);
   } else if (verb === 'samecolor') {
     const colours = new Set((need() || []).map((o) => o.color));
-    selectWhere((o) => colours.has(o.color));
+    if (colours.size)
+      selectWhere((o) => colours.has(o.color), `No other piece has ${oneOf('that colour', 'one of these colours')}`);
   } else if (verb === 'isolate') {
-    if (need()) hideOthers();
+    if (need() && !hideOthers()) toast('There is nothing else to hide');
   } else if (verb === 'hide') {
     if (need()) {
       for (const id of state.sel) state.visOff.add(id);
@@ -380,6 +442,7 @@ export function transformAction(how) {
       applyHidden();
     }
   } else if (verb === 'showall') {
+    if (!state.visOff.size && !state.view.section) toast('Nothing is hidden');
     state.visOff = new Set();
     applyHidden();
     sectionOff();

@@ -295,14 +295,43 @@ export function askProgress(title, about, label) {
     close,
   };
 }
-// The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}.
+// The command palette: type to filter, arrows to move, Enter to run. `commands` is a list of {id,label,keys}, where `search`
+// has more words to find one by, and `also` other names it goes by, such as the one on its button.
+//
+// Capitals, accents and the dots of a command that asks for more make no difference, and neither does a hyphen: a word with
+// one is found with a space in its place and without either.
+const plain = (text) =>
+    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('×', 'x').replaceAll('…', '').trim(),
+  spellings = (text) => [plain(text).replaceAll('-', ' '), plain(text).replaceAll('-', '')];
 export function matches(commands, query) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = plain(query)
+    .split(/\s+|(?<=[a-z])-(?=[a-z])/)
+    .filter(Boolean);
   return commands.filter((c) => {
-    const hay = (c.label + ' ' + (c.search || '')).toLowerCase();
+    const text = `${c.label} ${c.also || ''} ${c.search || ''}`,
+      hay = [plain(text), ...spellings(text)].join(' ');
     return words.every((w) => hay.includes(w));
   });
 }
+// The same, best first: the exact name, names that begin with what was typed, names with words that do, and then those
+// found by any other word. Within one of these the order of the list stays.
+export function ranked(commands, query) {
+  const asked = spellings(query.replace(/\s+/g, ' '));
+  if (!asked[0]) return commands;
+  const rank = (c) => {
+    const names = [c.label, ...(c.also ? [c.also] : [])].flatMap(spellings),
+      some = (fits) => names.some((name) => asked.some((typed) => fits(name, typed)));
+    if (some((name, typed) => name === typed)) return 0;
+    if (some((name, typed) => name.startsWith(typed))) return 1;
+    return some((name, typed) => typed.split(' ').every((word) => ` ${name}`.includes(` ${word}`))) ? 2 : 3;
+  };
+  return matches(commands, query)
+    .map((c) => ({ c, at: rank(c) }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ c }) => c);
+}
+// What the search for a piece says when it finds none.
+export const NO_PIECE = 'No piece matches that. Try a size like "2x4" or a word like "roof".';
 // It lists other things as well: `placeholder` stands in its empty box, `label` is what a screen reader calls it, `none` is
 // the line for when nothing matches, and `find` answers a query with a list like `commands`.
 export function openPalette(
@@ -312,7 +341,7 @@ export function openPalette(
     placeholder = 'Type a command',
     label = 'Search Commands',
     none = 'No command matches that',
-    find = (query) => matches(commands, query),
+    find = (query) => ranked(commands, query),
   } = {},
 ) {
   // One that has closed stays on the page until the browser says so, and is no reason to keep the next one shut.

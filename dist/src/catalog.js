@@ -372,9 +372,9 @@ export function partWords(p) {
 }
 
 // The pieces in whose text every word of the query is found, in the order they are given, which is the catalog's. It is
-// the rule of the command palette (`matches` in commands.js), and the sign × is an x to it. A size with a height in it,
+// the rule of the command palette (`matches` in commands.js), and the sign × is an x to it, an accent nothing. A size with a height in it,
 // as 1x4x2, is looked for in the name. An empty query finds them all.
-const plain = (text) => text.toLowerCase().replaceAll('×', 'x');
+const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('×', 'x');
 export function searchParts(query = '', parts = PARTS) {
   // A hyphen in a word, as in upside-down, is a space.
   const words = plain(query).split(/\s+|(?<=[a-z])-(?=[a-z])/);

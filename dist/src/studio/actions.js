@@ -1,4 +1,5 @@
 // The dispatcher. Every control, key and palette command ends in action(id), so each verb is done in one place.
+import { titled } from '../model.js';
 import { boxOf } from '../cad.js';
 import { partsCsv } from '../bom.js';
 import { openPalette } from '../commands.js';
@@ -61,6 +62,14 @@ const onSelection = (id) =>
 // view, so it is left first.
 const WORK =
   /^(tool:|xf:(?!showall$)|edit:(?!tree$)|tree:(pick|rename|regroup|out|lock)|steps:(?!print$)|section|part:|slot:|wheel|aim:|rotate$|field:|finish:|check:(show|fix)|plate:|param:|pattern:|gravity$|half$)/;
+// Whether nothing is under way that taking up the same tool again would end.
+const idle = () =>
+  !['steps', 'carry', 'aim', 'wheel', 'sticky', 'sheet'].some((key) => state[key]) &&
+  !state.view.panel &&
+  !state.measure.length &&
+  !session.heightOffset;
+// Where the camera stands, as finely as anyone could see.
+const stand = () => JSON.stringify(world.view(), (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v));
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
@@ -175,6 +184,9 @@ export function action(id, { keep = false, add = false } = {}) {
   } else if (id === 'catalog:back') state.leaf = Math.max(0, hud.catalogPage.page - 1);
   else if (id === 'catalog:more') state.leaf = hud.catalogPage.page + 1;
   else if (id.startsWith('tool:')) {
+    // Pressed again it only ends what the tool was about.
+    if (state.tool === id.slice(5) && idle())
+      toast(`The ${state.tool === 'transform' ? 'Move' : titled(state.tool)} Tool is in hand already`);
     closeSteps();
     closeViewPanel();
     state.tool = id.slice(5);
@@ -251,9 +263,12 @@ export function action(id, { keep = false, add = false } = {}) {
           : `${id === 'undo' ? 'Undone' : 'Redone'}: ${label}`,
       );
     } else if (hidden) world.sync();
+    else if (!state.carry) toast(`There is nothing to ${id}`);
     carry(null);
   } else if (id === 'home') {
+    const before = stand();
     world.home();
+    if (stand() === before) toast('The view is at home already');
     updatePreview();
   } else if (id === 'plus') world.zoom(0.85);
   else if (id === 'minus') world.zoom(1.15);

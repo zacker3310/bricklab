@@ -2,10 +2,13 @@
 import { lowered, shownAt } from '../step-plan.js';
 import { model, state, hud, world } from './stage.js';
 
+// Answers whether that hid any that were in sight.
 export function hideOthers() {
-  const keep = new Set(state.sel);
+  const keep = new Set(state.sel),
+    before = state.visOff;
   state.visOff = new Set(model.bricks.filter((b) => !keep.has(b.id)).map((b) => b.id));
   applyHidden();
+  return [...state.visOff].some((id) => !before.has(id));
 }
 // The ids of the pieces that instruction playback does not draw: those it has not come to yet, and while a sub-build is
 // built by itself all the others.

@@ -2,7 +2,7 @@
 // the starred ones.
 import { PARTS, COLORS, part, partTitle, fullName } from '../model.js';
 import { Shelf, searchParts } from '../catalog.js';
-import { openPalette } from '../commands.js';
+import { NO_PIECE, openPalette } from '../commands.js';
 import { state, hud } from './stage.js';
 import { toast } from './feedback.js';
 import { closeWheel } from './wheel-actions.js';
@@ -23,7 +23,7 @@ export function searchPieces() {
   openPalette(find(''), pick, {
     placeholder: 'A name, a size or a shape',
     label: 'Search Pieces',
-    none: 'No piece matches that',
+    none: NO_PIECE,
     find,
   });
 }
