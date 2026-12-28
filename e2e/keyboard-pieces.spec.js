@@ -131,6 +131,32 @@ for (const [width, height] of [
 ])
   test.describe(`${width} by ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    for (const view of ['front', 'left', 'top'])
+      test(`seen from the ${view} the camera stays near and shows the piece of the row`, async ({ studio }) => {
+        const at = [-14, 0, 13],
+          bricks = at.flatMap((x) => at.map((z) => piece(`${x}/${z}`, 'b22', x, 0, z, COLOR.coral)));
+        await studio.open({ project: build('Tower', [...bricks, piece('high', 'b22', 5, 60, 5, COLOR.leaf)]) });
+        await studio.page.evaluate(async (id) => (await import('./src/studio/actions.js')).action(id), `view:${view}`);
+        await studio.settled();
+        const from = () => studio.page.evaluate(async () => (await import('./src/studio/stage.js')).world.view());
+        const { position, target } = await from(),
+          before = Math.hypot(...position.map((v, i) => v - target[i]));
+        await keys(studio, 'g', 'Tab', 'ArrowRight');
+        for (const { id, x, y, z } of [...bricks, { id: 'high', x: 5, y: 60, z: 5 }]) {
+          await studio.press('ArrowDown');
+          await studio.settled();
+          const d = await studio.diag(),
+            panel = d.zones.find((zone) => zone.id === 'tree:panel'),
+            p = await studio.screen(x + 1, y + 3, z + 1),
+            name = `${id} at ${p.x.toFixed()}, ${p.y.toFixed()}`;
+          expect(d.focus).toBe(`tree:pick:piece:${id}`);
+          const eye = (await from()).position,
+            to = [x + 1, (y + 3) * 0.4, z + 1];
+          expect(Math.hypot(...eye.map((v, i) => v - to[i])), name).toBeLessThan(1.6 * before);
+          expect(p.x > 0 && p.x < width && p.y > 0 && p.y < height, name).toBe(true);
+          expect(p.x > panel.x && p.x < panel.x + panel.w && p.y > panel.y, name).toBe(false);
+        }
+      });
     test('the piece of the row with the focus is beside the open list and not behind it', async ({ studio }) => {
       const at = [-14, 0, 13],
         bricks = at.flatMap((x) => at.map((z) => piece(`${x}/${z}`, 'b22', x, 0, z, COLOR.coral)));

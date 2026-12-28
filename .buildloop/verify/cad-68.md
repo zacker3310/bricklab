@@ -51,3 +51,11 @@ a refused spot.
 `dragging` of `render-growth.spec.js`, for the lit button of point 3; mended, and the specs with Undo and the pictures were run again after it.
 No stored picture changed. Left to the pull request: `answers`, `booklet`, `print`, `files`, `interchange`, `library*`, `move-tool`, `view`,
 `shadow`, `design`, `steps`, `starters`, `check-*`, `phone-*` but for those of the aim, the panel and the tools, `webmcp*`.
+
+## The second look
+
+All five mends held but one: with the panel's sheet open and the build seen level (Front, Left), the search for a place for the camera went off by
+hundreds of units, and the build was out of sight. It is no search any more: the camera looks right at the piece from as far as before and goes
+along the screen from there. `keyboard-pieces.spec.js` "seen from the front, left and top the camera stays near ..." at three sizes, six of nine
+failing before. The reviewer's own run, three builds at three sizes, usual and Front: no piece of 180 out of sight.
+840 clicks and taps give what 0.12.58 gives; 8,560 random steps with 1,334 Undos and 296 Redos each took one edit.

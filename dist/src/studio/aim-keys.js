@@ -100,31 +100,28 @@ export function intoSight(b) {
   const { position, target, projection } = world.view(),
     box = world.round([b]),
     // In the middle of the screen, or of what the sheet leaves of it.
-    over = [(box.x + box.x2) / 2 - target[0], 0, (box.z + box.z2) / 2 - target[2]],
-    by = sheet ? shiftTo(box, { x: (left + hud.w - right) / 2, y: (top + hud.h - foot) / 2 }, over) : over,
+    by = sheet
+      ? shiftTo(box, { x: (left + hud.w - right) / 2, y: (top + hud.h - foot) / 2 }, target)
+      : [(box.x + box.x2) / 2 - target[0], 0, (box.z + box.z2) / 2 - target[2]],
     moved = (from) => from.map((v, i) => v + by[i]);
   world.look({ position: moved(position), target: moved(target), projection });
   return true;
 }
-// How far the camera goes along x, y and z for the top of a box to be seen at a point of the screen, begun at `by`. Over the
-// ground as far as that will do it. Seen level it does not, and the camera goes up or down.
-function shiftTo(box, { x, y }, by) {
-  const at = (s) => world.pixelOf((box.x + box.x2) / 2 - s[0], box.y2 * UNIT - s[1], (box.z + box.z2) / 2 - s[2]),
-    readily = [1, 0.01, 1];
-  for (let n = 0; n < 5; n++) {
-    const p = at(by),
-      along = [0, 1, 2].map((i) => {
-        const q = at(by.map((v, j) => v + (i === j ? 0.01 : 0)));
-        return [(q.x - p.x) * 100, (q.y - p.y) * 100];
-      }),
-      sum = (a, b) => along.reduce((all, d, i) => all + readily[i] * d[a] * d[b], 0),
-      [xx, xy, yy] = [sum(0, 0), sum(0, 1), sum(1, 1)],
-      det = xx * yy - xy * xy,
-      [dx, dy] = [x - p.x, y - p.y],
-      [u, v] = [(yy * dx - xy * dy) / det, (xx * dy - xy * dx) / det];
-    by = by.map((s, i) => s + readily[i] * (along[i][0] * u + along[i][1] * v));
-  }
-  return by;
+// How far the camera goes along x, y and z for the top of a box to be seen at a point of the screen: so that it looks right at
+// it from as far as it looks now, and from there along the screen, which keeps the distance in every view.
+function shiftTo(box, { x, y }, target) {
+  const top = [(box.x + box.x2) / 2, box.y2 * UNIT, (box.z + box.z2) / 2],
+    by = top.map((v, i) => v - target[i]),
+    at = (s) => world.pixelOf(...top.map((v, i) => v - s[i])),
+    p = at(by),
+    // What a step along each of the three does on screen. In the middle of it, right and down are square to each other.
+    along = [0, 1, 2].map((i) => {
+      const q = at(by.map((v, j) => v + (i === j ? 0.01 : 0)));
+      return [(q.x - p.x) * 100, (q.y - p.y) * 100];
+    }),
+    size = (k) => along.reduce((sum, d) => sum + d[k] * d[k], 0),
+    [u, v] = [(x - p.x) / size(0), (y - p.y) / size(1)];
+  return by.map((s, i) => s + along[i][0] * u + along[i][1] * v);
 }
 
 // Called for every ghost of the keyboard that is shown: whether it may stand there, and in words why or on what.
