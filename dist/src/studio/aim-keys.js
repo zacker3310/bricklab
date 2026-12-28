@@ -1,10 +1,10 @@
 // Aiming with the keyboard: the ghost of touch placement (aim.js), put on the build, moved and put down with keys. What makes
 // it one of the keyboard is `keys` on it: the corner that the arrows have come to, in half studs, which the solver may have
 // answered with a spot beside it, as it does for a pointer. Where it comes down is worked out in ../walk.js.
-import { LIMIT, LIMIT_REACHED, bounds, fullName, offsetsOf, part } from '../model.js';
+import { LIMIT, LIMIT_REACHED, UNIT, bounds, fullName, offsetsOf, part } from '../model.js';
 import { solve } from '../snap.js';
 import { outOfSight } from '../view.js';
-import { comesDown, cornerOf, inside, landing, nextTo } from '../walk.js';
+import { askedAt, comesDown, cornerOf, inside, landing, nextTo } from '../walk.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { brickOf } from './selection.js';
@@ -85,13 +85,46 @@ function step(X, Z) {
 export function intoSight(b) {
   const { x, y } = world.screenOf(b),
     desk = hud.mode === 'desktop',
-    [left, right, top, foot] = desk ? [290, 90, 100, 170] : [24, 24, 90, 150];
+    // The sheet of a phone, from the bottom of the screen or, on its side, from the left. A piece reaches further down on
+    // screen than its top, which is what is looked at.
+    open = !desk && hud.zones.find(({ id }) => id === 'tree:panel' || id === 'sheet:panel'),
+    beside = open && hud.mode === 'landscape',
+    // On the smallest phones on their side it leaves no room for a piece.
+    sheet = open && !(beside && hud.w - open.x - open.w < 100) ? open : null,
+    left = desk ? 290 : beside && sheet ? sheet.x + sheet.w + 24 : 24,
+    right = desk ? 90 : 24,
+    // Beside the sheet the buttons of the view stand over all of the room there is.
+    top = desk ? 100 : beside && sheet ? 170 : 90,
+    foot = desk ? 170 : !sheet ? 150 : beside ? 60 : hud.h - sheet.y + 40;
   if (x >= left && x <= hud.w - right && y >= top && y <= hud.h - foot) return false;
   const { position, target, projection } = world.view(),
     box = world.round([b]),
-    to = [(box.x + box.x2) / 2, target[1], (box.z + box.z2) / 2];
-  world.look({ position: position.map((v, i) => v + to[i] - target[i]), target: to, projection });
+    // In the middle of the screen, or of what the sheet leaves of it.
+    over = [(box.x + box.x2) / 2 - target[0], 0, (box.z + box.z2) / 2 - target[2]],
+    by = sheet ? shiftTo(box, { x: (left + hud.w - right) / 2, y: (top + hud.h - foot) / 2 }, over) : over,
+    moved = (from) => from.map((v, i) => v + by[i]);
+  world.look({ position: moved(position), target: moved(target), projection });
   return true;
+}
+// How far the camera goes along x, y and z for the top of a box to be seen at a point of the screen, begun at `by`. Over the
+// ground as far as that will do it. Seen level it does not, and the camera goes up or down.
+function shiftTo(box, { x, y }, by) {
+  const at = (s) => world.pixelOf((box.x + box.x2) / 2 - s[0], box.y2 * UNIT - s[1], (box.z + box.z2) / 2 - s[2]),
+    readily = [1, 0.01, 1];
+  for (let n = 0; n < 5; n++) {
+    const p = at(by),
+      along = [0, 1, 2].map((i) => {
+        const q = at(by.map((v, j) => v + (i === j ? 0.01 : 0)));
+        return [(q.x - p.x) * 100, (q.y - p.y) * 100];
+      }),
+      sum = (a, b) => along.reduce((all, d, i) => all + readily[i] * d[a] * d[b], 0),
+      [xx, xy, yy] = [sum(0, 0), sum(0, 1), sum(1, 1)],
+      det = xx * yy - xy * xy,
+      [dx, dy] = [x - p.x, y - p.y],
+      [u, v] = [(yy * dx - xy * dy) / det, (xx * dy - xy * dx) / det];
+    by = by.map((s, i) => s + readily[i] * (along[i][0] * u + along[i][1] * v));
+  }
+  return by;
 }
 
 // Called for every ghost of the keyboard that is shown: whether it may stand there, and in words why or on what.
@@ -190,6 +223,42 @@ export function aimTab() {
 }
 // R and another piece in hand change what the ghost is over, so it comes down afresh.
 export const comeDown = () => step(0, 0);
+// Called before an Undo or a Redo with the ghost of the keys waiting, and otherwise answers null: gives what is to be done
+// after it. The ghost waits where the piece was that an Undo took away, and beside the one that a Redo put back. After any
+// other edit it stays where it is and is judged anew.
+export function waitsAgain(id) {
+  if (!state.aim?.keys) return null;
+  const before = model.bricks.slice(),
+    placing = /^Place /.test((id === 'undo' ? model.undoLabel : model.redoLabel) ?? '');
+  return () => {
+    const without = (list, those) => {
+        const ids = new Set(those.map((b) => b.id));
+        return list.filter((b) => !ids.has(b.id));
+      },
+      gone = without(before, model.bricks),
+      come = without(model.bricks, before),
+      one = placing && gone.length + come.length <= (state.sym ? 2 : 1);
+    // With symmetry the image comes after the piece itself.
+    if (one && gone.length) backTo(gone[0]);
+    else if (one && come.length) goOn(come[0]);
+    else setAim(state.aim);
+  };
+}
+// The ghost waits where a piece was: just there with the same one in hand, and with another one over the middle of it.
+function backTo({ part: was, x, y, z, r, dx, dz }) {
+  const { aim } = state,
+    spot = { x, y, z, r, ...offsetsOf({ dx, dz }) },
+    piece = { ...inHand(), r: aim.r },
+    { keys } = here();
+  if (was !== piece.part || r !== piece.r) {
+    land(piece, middled(piece, { part: was, shown: spot }), keys);
+    return;
+  }
+  const corner = cornerOf({ ...piece, ...spot }),
+    asked = askedAt(model, piece, corner, how(keys.lift));
+  setAim({ ...piece, ...spot, asked, keys: { ...keys, ...corner, part: piece.part, shown: spot, rest: resting() } });
+  if (intoSight(state.aim)) setAim(state.aim);
+}
 // The piece `a` has been put down. The next one waits beside it, the way the row went.
 export function goOn(a) {
   const { piece, keys } = here(),
@@ -201,10 +270,11 @@ export function goOn(a) {
     sides = [aside, back(aside)].sort((p, q) => q.X * near.X + q.Z * near.Z - (p.X * near.X + p.Z * near.Z)),
     next = nextTo(
       model,
-      { ...piece, x: a.x, y: a.y, z: a.z, ...offsetsOf(a) },
+      { part: a.part, r: a.r, x: a.x, y: a.y, z: a.z, ...offsetsOf(a) },
       [way, ...sides, back(way)],
       how(keys.lift),
       (spot) => !spotFor({ ...piece, ...spot }, ignoreId()).why,
+      piece,
     );
   land(piece, next, { ...keys, way: next.way });
 }
@@ -213,12 +283,13 @@ export const placedWords = ({ part: id, x, y, z }) => `Placed ${fullName(part(id
 // --- The mouse ---
 
 // The mouse moved, or a button or a finger went down. A mouse that is meant takes the ghost of the keyboard away, and a
-// finger takes it over.
+// finger takes it over, unless it is Undo or Redo that it presses.
 export function handOver(e, press = false) {
   const { aim } = state;
   if (!aim?.keys) return;
   if (e.pointerType !== 'mouse') {
-    if (press) setAim({ ...aim, keys: null });
+    const zone = press && hud.hit(e.clientX, e.clientY);
+    if (press && !zone?.told && !['undo', 'redo'].includes(zone?.id)) setAim({ ...aim, keys: null });
     return;
   }
   const { x, y } = (aim.keys.rest ??= { x: e.clientX, y: e.clientY });

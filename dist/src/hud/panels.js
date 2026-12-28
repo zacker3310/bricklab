@@ -70,8 +70,8 @@ const rowHint = (s) =>
     : 'Arrows walk the list and open groups  ·  Enter picks  ·  Shift+Enter adds  ·  A opens the wheel';
 // What the keys do for a ghost that waits, after why it may or may not stand there. The last of it goes where there is no room
 // for all of it on one line.
-function aimHint(hud, { keys, spots }) {
-  const says = [keys.why, 'Arrows move it', 'Enter places it'],
+function aimHint(hud, { keys, spots, ok }) {
+  const says = [keys.why, 'Arrows move it', ...(ok ? ['Enter places it'] : [])],
     more = [...(spots?.length > 1 ? ['Tab for the next spot'] : []), 'R turns it', '[ ] lower or raise'],
     line = (n) => [...says, ...more.slice(0, n), 'Esc'].join(GAP);
   let n = more.length;

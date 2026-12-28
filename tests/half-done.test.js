@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn } from './support/drawn.js';
 import { Model } from '../dist/src/model.js';
+import { halfDone, undoes } from '../dist/src/timeline.js';
 
 const PHONE = { coarse: true },
   words = (hud) => hud.items.filter((it) => it.kind === 'text').map((it) => it.str),
@@ -25,6 +26,30 @@ test('Undo can be pressed while something is half done, with no edit before it',
     assert.equal(zone(drawn(w, h, { model, carry, ...more }), 'redo').disabled, true, `${w}: nothing to redo`);
     if (more.coarse) assert.equal(zone(drawn(w, h, { model, aim, ...more }), 'undo').disabled, false, `${w}: aimed`);
   }
+});
+test('Undo is lit for what it would end or take back, and for nothing else', () => {
+  const aim = { part: 'b24', x: 0, y: 0, z: 5, r: 0, ok: true, screen: { x: 200, y: 300 } },
+    ghost = { ...aim, keys: { why: 'On the plate' } },
+    ring = { id: a, x: 500, y: 400, ring: true };
+  for (const [more, what, redo, lit = !!what] of [
+    [{}, null, null],
+    [{ aim: ghost }, null, null],
+    [{ aim }, 'aim', null],
+    [{ wheel: ring }, 'ring', null],
+    [{ wheel: { ...ring, ring: false } }, null, null],
+    // The mouse is held down for these, so only the key can end them, and the button does not light up.
+    [{ box: {} }, 'box', 'box', false],
+    [{ lasso: {} }, 'lasso', 'lasso', false],
+    [{ drag: {} }, 'drag', 'drag', false],
+    [{ carry: {}, aim }, 'carry', 'carry'],
+  ]) {
+    assert.equal(halfDone(more), what, JSON.stringify(more));
+    assert.equal(halfDone(more, 'redo'), redo, JSON.stringify(more));
+    assert.equal(undoes({ model, ...more }), lit, JSON.stringify(more));
+  }
+  assert.equal(undoes({ model, fix: {} }), true);
+  assert.equal(zone(drawn(1440, 900, { model, aim: ghost }), 'undo').disabled, true);
+  assert.equal(zone(drawn(1440, 900, { model, wheel: ring, tool: 'select' }), 'undo').disabled, false);
 });
 test('the piece button on a phone on its side has its name, whole and off the piece', () => {
   for (const [w, h] of [

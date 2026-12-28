@@ -430,7 +430,8 @@ function rounded(w, h, r) {
   s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
-// For how many redraws a tile that nothing shows is kept, so that what goes and comes back, as a dialog does, is there.
+// For how many redraws a tile or a line of words that nothing shows is kept, so that what goes and comes back, as a dialog
+// does, is there.
 const IDLE = 60;
 const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
@@ -647,7 +648,7 @@ export class StudioUI {
     this.cache.texture.delete(key);
     texture.dispose();
   }
-  // Lets go of the shapes that nothing has shown for a while, each with its meshes. A tile is as wide as the window or its
+  // Lets go of the shapes and the words that nothing has shown for a while, the shapes each with its meshes. A tile is as wide as the window or its
   // words make it, so while a window is resized every redraw needs new ones. The renderer keeps what it needs to draw a
   // mesh with its material, which others share, until it hears that the mesh itself is gone.
   dropIdle() {
@@ -663,6 +664,13 @@ export class StudioUI {
       this.pools.delete(geometry);
       this.cache.geometry.delete(key);
       geometry.dispose();
+    }
+    // Words are not all of a kind that comes back: a count or a place is new each time. The icons are few, and stay.
+    for (const [key, { userData }] of this.cache.texture) {
+      if (!key.startsWith('text|')) continue;
+      userData.idle = userData.used ? 0 : userData.idle + 1;
+      userData.used = false;
+      if (userData.idle >= IDLE) this.forget(key);
     }
   }
   update(items) {
@@ -842,6 +850,7 @@ export class StudioUI {
           c.fillText(it.str, 2, height / 2);
           if (DARK.has(it.color)) deepen(c);
         });
+        tex.userData.used = true;
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;
         // Between two pixels a stroke is spread over both, and a dark one is then too pale to read.
         const whole = (at, size) => (DARK.has(it.color) ? Math.round((at - size / 2) * DPR()) / DPR() + size / 2 : at);
@@ -870,7 +879,7 @@ export class StudioUI {
         this.print(tex, x + w / 2, y + h / 2, under(x + w / 2, y + h / 2) + 0.4, decal());
       }
     }
-    // Unlike words and icons, a picture is not likely to be shown again.
+    // Unlike words and icons, a picture is not likely to be shown again, so it goes at once.
     for (const key of this.pictures) if (!pictures.has(key)) this.forget(key);
     this.pictures = pictures;
     for (const pool of this.pools.values())

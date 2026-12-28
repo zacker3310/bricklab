@@ -13,8 +13,25 @@ export function timeline({ past, future, build }) {
     undone = own(future).reverse();
   return { at: done.length, n: done.length + undone.length, labels: [...done, ...undone] };
 }
-// Whether Undo has something to do: an edit to take back, or something half done to end before that.
-export const undoes = ({ model, carry, aim, fix }) => !!(model.past.length || carry || aim || fix);
+// What is half done, by name, or null. It is no edit yet, so it is what Undo ends first, and the edits before it stay as
+// they are. A Redo ends less: not a ghost or the ring of a wheel. The ghost of the keys waits again after every piece, so it
+// is no thing of its own to end.
+export function halfDone({ drag, carry, box, lasso, aim, wheel }, id = 'undo') {
+  if (drag) return 'drag';
+  if (carry) return 'carry';
+  if (box) return 'box';
+  if (lasso) return 'lasso';
+  if (id === 'redo') return null;
+  if (aim && !aim.keys) return 'aim';
+  return wheel?.ring ? 'ring' : null;
+}
+// What the mouse or a finger is held down for. Its button cannot be pressed then, so it does not light up for these.
+const HELD = new Set(['drag', 'box', 'lasso']);
+// Whether Undo has something to do: an edit to take back, or something half done or only shown to end before that.
+export function undoes(s) {
+  const what = halfDone(s);
+  return !!(s.model.past.length || s.fix || (what && !HELD.has(what)));
+}
 // The studio begins the label of a step with what was done.
 const KINDS = new Map(
   Object.entries({

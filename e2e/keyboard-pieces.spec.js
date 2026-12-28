@@ -124,3 +124,36 @@ test.describe('in a narrow window', () => {
     expect(d.tree).toBeNull();
   });
 });
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [844, 390],
+])
+  test.describe(`${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test('the piece of the row with the focus is beside the open list and not behind it', async ({ studio }) => {
+      const at = [-14, 0, 13],
+        bricks = at.flatMap((x) => at.map((z) => piece(`${x}/${z}`, 'b22', x, 0, z, COLOR.coral)));
+      await studio.open({ project: build('Nine', bricks) });
+      await keys(studio, 'g', 'Tab', 'ArrowRight');
+      for (const b of bricks) {
+        await studio.press('ArrowDown');
+        const d = await studio.diag(),
+          panel = d.zones.find((z) => z.id === 'tree:panel'),
+          { x, z } = b;
+        expect(d.focus).toBe(`tree:pick:piece:${b.id}`);
+        for (const corner of [
+          [x, 0, z],
+          [x + 2, 0, z],
+          [x, 0, z + 2],
+          [x + 2, 0, z + 2],
+          [x + 1, 3, z + 1],
+        ]) {
+          const p = await studio.screen(...corner),
+            name = `${b.id} at ${p.x.toFixed()}, ${p.y.toFixed()}`;
+          expect(p.x > 0 && p.x < width && p.y > 0 && p.y < height, name).toBe(true);
+          expect(p.x > panel.x && p.x < panel.x + panel.w && p.y > panel.y, name).toBe(false);
+        }
+      }
+    });
+  });

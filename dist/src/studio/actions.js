@@ -23,7 +23,8 @@ import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
-import { startByCommand } from './aim-keys.js';
+import { startByCommand, waitsAgain } from './aim-keys.js';
+import { halfDone } from '../timeline.js';
 import { updatePreview } from './build-tool.js';
 import { dropBox, endDrag } from './drag.js';
 import { dropLasso } from './lasso.js';
@@ -76,21 +77,18 @@ const stand = () => JSON.stringify(world.view(), (_, v) => (typeof v === 'number
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
-// Ends what is half done and answers whether something was: it is no edit yet, so it is what Undo takes back, and the edits
-// before it stay as they are. A redo is not taken for that with a ghost or a wheel up, only with a piece in hand.
+// Ends what is half done and answers whether something was.
 function endHalfDone(id) {
-  if (state.drag) endDrag(false);
-  else if (state.carry) {
+  const what = halfDone(state, id);
+  if (what === 'drag') endDrag(false);
+  else if (what === 'carry') {
     setAim(null);
     putBack();
-  } else if (state.box) dropBox();
-  else if (state.lasso) dropLasso();
-  else if (id === 'redo') return false;
-  // The ghost of the keys waits again after every piece, so it is no thing of its own to end.
-  else if (state.aim && !state.aim.keys) setAim(null);
-  else if (state.wheel?.ring) closeWheel();
-  else return false;
-  return true;
+  } else if (what === 'box') dropBox();
+  else if (what === 'lasso') dropLasso();
+  else if (what === 'aim') setAim(null);
+  else if (what === 'ring') closeWheel();
+  return !!what;
 }
 // `told` is for the button of a message, which is about what the message tells of.
 export function action(id, { keep = false, add = false, told = false } = {}) {
@@ -290,7 +288,8 @@ export function action(id, { keep = false, add = false, told = false } = {}) {
   else if (id === 'undo' || id === 'redo') {
     const label = id === 'undo' ? model.undoLabel : model.redoLabel,
       { hidden } = world,
-      choose = id === 'undo' && chosenBefore();
+      choose = id === 'undo' && chosenBefore(),
+      wait = waitsAgain(id);
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
     pictureBefore(id);
@@ -304,8 +303,9 @@ export function action(id, { keep = false, add = false, told = false } = {}) {
     } else if (hidden) world.sync();
     else if (!state.carry) toast(`There is nothing to ${id}`);
     carry(null);
+    if (wait) wait();
     // So that Place cannot put down what nobody aims any more.
-    if (id === 'undo') setAim(null);
+    else if (id === 'undo') setAim(null);
   } else if (id === 'home') {
     const before = stand();
     world.home();

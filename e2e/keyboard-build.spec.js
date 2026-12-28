@@ -290,6 +290,89 @@ test('a click where the mouse rests places there, with the ghost of the keys gon
   expect(d.project.bricks.map((b) => spot(b))).toEqual([[4, 0, 5]]);
 });
 
+// Four pieces of a row by Enter, and where the ghost waited before each of them and after the last.
+async function row(studio, start = 'Enter') {
+  await studio.press(start);
+  const waited = [];
+  for (let i = 0; i < 4; i++) {
+    waited.push(spot(await aim(studio)));
+    await studio.press('Enter');
+  }
+  waited.push(spot(await aim(studio)));
+  return waited;
+}
+for (const how of ['the key', 'the button reached with Tab'])
+  test(`Undo by ${how} takes one piece at a time, and the ghost waits where it was`, async ({ studio, page }) => {
+    await studio.open();
+    const waited = await row(studio),
+      undo = async () => {
+        if (how === 'the key') return studio.press('ControlOrMeta+z');
+        for (let i = 0; i < 90 && (await studio.diag()).focus !== 'undo'; i++) await studio.press('Shift+Tab');
+        expect((await studio.diag()).focus).toBe('undo');
+        await studio.press('Enter');
+      };
+    for (const left of [3, 2]) {
+      await undo();
+      const d = await studio.diag();
+      expect([d.pieces, d.aim && spot(d.aim), d.aim?.keys]).toEqual([left, waited[left], true]);
+    }
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await studio.frames(3);
+    let d = await studio.diag();
+    expect([d.pieces, spot(d.aim)]).toEqual([3, waited[3]]);
+    // Put right in the row: the wrong one goes, another part comes, and the row goes on beside it.
+    await studio.press('ControlOrMeta+z');
+    await press(studio, '/');
+    await page.keyboard.type('brick 2x2');
+    await page.keyboard.press('Enter');
+    await studio.until((now) => now.hand.part === 'b22', 'the other part');
+    await studio.press('ArrowLeft');
+    await studio.press('Enter');
+    d = await studio.diag();
+    expect([d.pieces, d.project.bricks.at(-1).part, d.project.bricks.at(-1).y]).toEqual([3, 'b22', 0]);
+  });
+test('with symmetry one Undo takes both halves, and the ghost waits where it was put down', async ({ studio }) => {
+  await studio.open();
+  await press(studio, 'y', 'Enter', 'Shift+ArrowRight', 'Shift+ArrowRight');
+  const was = spot(await aim(studio));
+  await press(studio, 'Enter', 'ControlOrMeta+z');
+  const d = await studio.diag();
+  expect([d.pieces, spot(d.aim)]).toEqual([0, was]);
+});
+test('where the undone edit placed no piece the ghost stays and is judged anew', async ({ studio }) => {
+  await studio.open({ project: WALL });
+  await studio.click('tool:select');
+  await press(studio, 'ControlOrMeta+a', 'Delete');
+  await studio.until((d) => d.pieces === 0, 'the wall to go');
+  // Where the wall was.
+  await press(studio, 'b', 'Enter', 'ArrowDown');
+  const was = spot(await aim(studio));
+  expect(was[1]).toBe(0);
+  await studio.press('ControlOrMeta+z');
+  let d = await studio.diag();
+  expect([d.pieces, spot(d.aim), d.aim.ok]).toEqual([2, was, false]);
+  // With nothing left to undo it stays as well, and the button says so.
+  await studio.press('ControlOrMeta+z');
+  d = await studio.diag();
+  expect([spot(d.aim), d.zones.find((z) => z.id === 'undo').disabled]).toEqual([was, true]);
+});
+test.describe('on a phone with keys', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('a tap on Undo takes the piece at once, and the ghost waits where it was', async ({ studio }) => {
+    await studio.open();
+    const waited = await row(studio);
+    await studio.tap('undo');
+    let d = await studio.diag();
+    expect([d.pieces, d.aim && spot(d.aim), d.aim?.keys]).toEqual([3, waited[3], true]);
+    // The Undo of the message does the same.
+    await studio.press('Enter');
+    const told = (await studio.diag()).zones.find((z) => z.id === 'undo' && z.y > 60);
+    if (told) await studio.page.touchscreen.tap(told.x + told.w / 2, told.y + told.h / 2);
+    else await studio.tap('undo');
+    d = await studio.until((now) => now.pieces === 3, 'the piece to go');
+    expect(spot(d.aim)).toEqual(waited[3]);
+  });
+});
 test('the hint says the keys on one line, from 1000 px on', async ({ studio, page }) => {
   await studio.open({ project: WALL });
   await studio.press('Enter');
@@ -300,10 +383,14 @@ test('the hint says the keys on one line, from 1000 px on', async ({ studio, pag
   ]) {
     await page.setViewportSize({ width, height });
     await studio.frames(4);
-    for (const why of [/^Locks \d+ studs onto /, /^Space is occupied by a brick 2 × 4/]) {
+    for (const [why, keys] of [
+      [/^Locks \d+ studs onto /, /Arrows move it {2}· {2}Enter places it.* {2}· {2}Esc$/],
+      // Enter does not place it there.
+      [/^Space is occupied by a brick 2 × 4/, /Arrows move it(?!.*Enter).* {2}· {2}Esc$/],
+    ]) {
       const { hint } = await studio.diag();
       expect(hint).toMatch(why);
-      expect(hint).toMatch(/Arrows move it {2}· {2}Enter places it.* {2}· {2}Esc/);
+      expect(hint).toMatch(keys);
       // The line is drawn whole, and not in parts below each other.
       expect(await textSeen(studio), `${width} px: ${hint}`).toContain(hint);
       await studio.press('[');

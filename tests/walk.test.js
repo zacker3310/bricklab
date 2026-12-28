@@ -111,6 +111,13 @@ test('the next one goes beside the last, the way the row went', () => {
   const down = nextTo(m, m.bricks[0], WAYS.toReversed());
   assert.deepEqual([down.X, down.Z], [-8, 0]);
 });
+test('a next one of another size goes right beside the last, on either side', () => {
+  const m = built(at('b24', 0, 0, 0)),
+    beside = (part, ways) => nextTo(m, m.bricks[0], ways, {}, undefined, at(part));
+  assert.deepEqual(beside('b11', WAYS), { X: 8, Z: 0, way: RIGHT });
+  assert.deepEqual(beside('b11', [WAYS[3]]), { X: -2, Z: 0, way: WAYS[3] });
+  assert.deepEqual(beside('b22', [WAYS[2]]), { X: 0, Z: -4, way: WAYS[2] });
+});
 test('a row turns at the edge of the plate and at what is in its way', () => {
   const edge = built(at('b24', 12, 0, 0)),
     wall = built(at('b24', 0, 0, 0), at('b24', 4, 0, 0));

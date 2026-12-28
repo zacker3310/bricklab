@@ -30,3 +30,24 @@ after Enter one always waits, so a piece would take two presses. In `endHalfDone
 ## Not checked
 
 A real screen reader, Safari, Firefox, a real tablet with a keyboard.
+
+## After the review of both lanes together
+
+1. Words that nothing has shown for 60 redraws are let go with the material that holds them, as tiles are: `tests/words-let-go.test.js`, and
+   `e2e/words-let-go.spec.js` with what the card keeps, on WebGL and WebGPU. The review's own count, 120 pieces by keys: the words were never let go
+   before, and now they take 6.8 MB at most at 2x and 4.6 at the end. After its hundreds of hovers no pixel of four views differs, on either.
+2. "Enter places it" is not said while the ghost is red, nor at 4,000 pieces.
+3. `halfDone()` in `timeline.js` says what Undo ends first, for the button and for the action: `tests/half-done.test.js`. A drag, a box and a
+   loop end by the key alone: the mouse is held down, and the stored `dragging` has the button grey.
+4. At 320x568, 390x844 and 844x390 every corner of the piece of a row is beside the open sheet: `e2e/keyboard-pieces.spec.js`. At 568x320 the sheet
+   takes nearly all of the width, so the piece can still be behind it there.
+5. Undo has the ghost wait where the piece was, Redo beside it, one press to a piece, by key, by the button with Tab and by a tap:
+   `e2e/keyboard-build.spec.js`. A mouse that goes to the button takes the ghost away on its way, as any move of it does.
+
+All of these were seen failing first, but for icons and words in use that stay. Changed: "the hint says the keys on one line" expects no Enter on
+a refused spot.
+
+`npm test`: 2,613 of 2,613, with Mac and with Linux key names. `npm run check`: clean. Browser, on a Mac: 1,048 tests of 43 specs. One failed, the stored
+`dragging` of `render-growth.spec.js`, for the lit button of point 3; mended, and the specs with Undo and the pictures were run again after it.
+No stored picture changed. Left to the pull request: `answers`, `booklet`, `print`, `files`, `interchange`, `library*`, `move-tool`, `view`,
+`shadow`, `design`, `steps`, `starters`, `check-*`, `phone-*` but for those of the aim, the panel and the tools, `webmcp*`.

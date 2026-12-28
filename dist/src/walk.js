@@ -66,14 +66,17 @@ export const landing = (model, piece, corner, how) => {
 };
 // The corner beside a piece that has just been put down, for the next one like it, with the way that leads there. The first
 // of `ways` is where the last ones went. A spot at the same height comes first, so that a row on a wall stays on the wall and
-// goes round a corner, and `free` has the last word on each. With none beside it the next one stays over it.
-export function nextTo(model, placed, ways, how, free = () => true) {
+// goes round a corner, and `free` has the last word on each. With none beside it the next one stays over it. `next` is there
+// when that is another piece.
+export function nextTo(model, placed, ways, how, free = () => true, next = placed) {
   const { X, Z, X2, Z2 } = bounds(placed),
+    { w, d } = bounds({ part: next.part, r: next.r, x: 0, y: 0, z: 0 }),
+    beside = (way, from, to, size) => (way > 0 ? to : way < 0 ? from - 2 * size : from),
     open = [];
   for (const way of ways) {
-    const corner = { X: X + way.X * (X2 - X), Z: Z + way.Z * (Z2 - Z) };
-    const { ok, spot } = landing(model, placed, corner, how),
-      there = ok && cornerOf({ part: placed.part, ...spot });
+    const corner = { X: beside(way.X, X, X2, w), Z: beside(way.Z, Z, Z2, d) },
+      { ok, spot } = landing(model, next, corner, how),
+      there = ok && cornerOf({ part: next.part, ...spot });
     if (!ok || there.X !== corner.X || there.Z !== corner.Z || !free(spot)) continue;
     if (spot.y === placed.y) return { ...corner, way };
     open.push({ ...corner, way });
