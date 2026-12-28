@@ -45,6 +45,8 @@ const isDark = (css) => {
   const { r, g, b } = parse(css).color;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.13;
 };
+// How thick a line is: a hairline between two grounds, or one that says something.
+const widthOf = (css) => (css === C.line ? 1 : 2);
 // `a` with some of `b` in it.
 const mixed = (a, b, share) => '#' + parse(a).color.lerp(parse(b).color, share).getHexString();
 // Gives the edges of dark words the cover that makes them as dark as they are meant to be.
@@ -457,9 +459,8 @@ function rounded(w, h, r) {
   return s;
 }
 // For how many redraws a tile or a line of words that nothing shows is kept, so that what goes and comes back, as a dialog
-// does, is there. A line round a tile is made in no time, so it goes much sooner.
-const IDLE = 60,
-  LINE_IDLE = 10;
+// does, is there.
+const IDLE = 60;
 export class StudioUI {
   // `shine` gives the room that metal reflects. `letGo` has the renderer drop what it noted of a mesh's buffers.
   constructor(geometries, shine, letGo) {
@@ -549,8 +550,43 @@ export class StudioUI {
       return new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
     });
   }
+  lined() {
+    return this.material('lined', () => new T.MeshBasicMaterial({ vertexColors: true }));
+  }
   tileGeometry(w, h, r) {
     return this.geometry(`tile${w.toFixed(1)}x${h.toFixed(1)}r${r}`, () => new T.ShapeGeometry(rounded(w, h, r), 8));
+  }
+  // A tile and the line round it as one mesh, which has its two colours in its shape. Made apart they would be two meshes
+  // to keep for every size that the window has had.
+  linedGeometry(w, h, r, fill, stroke) {
+    return this.geometry(`lined${w.toFixed(1)}x${h.toFixed(1)}r${r}|${fill}|${stroke}`, () => {
+      const by = widthOf(stroke),
+        s = rounded(w, h, r);
+      s.holes.push(rounded(w - 2 * by, h - 2 * by, Math.max(0, r - by)));
+      const parts = [
+          [new T.ShapeGeometry(rounded(w, h, r), 8), fill, 0],
+          [new T.ShapeGeometry(s, 8), stroke, 0.3],
+        ],
+        at = [],
+        colours = [],
+        index = [];
+      for (const [shape, css, z] of parts) {
+        const { position } = shape.attributes,
+          { color } = unmapped(css),
+          from = at.length / 3;
+        for (let i = 0; i < position.count; i++) {
+          at.push(position.getX(i), position.getY(i), z);
+          colours.push(color.r, color.g, color.b);
+        }
+        for (const i of shape.index.array) index.push(from + i);
+        shape.dispose();
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(at, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
+      g.setIndex(index);
+      return g;
+    });
   }
   // A wheel segment: a curved tile spanning `span` radians centred on angle 0, between radii r0 and r1, with a small gap each side.
   sectorGeometry(r0, r1, span) {
@@ -567,7 +603,7 @@ export class StudioUI {
   }
   // A line round a box, inside its edge. What marks a choice is wider than what only sets two grounds apart.
   outline(css, x, y, w, h, r, z) {
-    const width = css === C.line ? 1 : 2,
+    const width = widthOf(css),
       ring = (by, thick, color) =>
         this.mesh(this.ringGeometry(w - 2 * by, h - 2 * by, Math.max(0, r - by), thick), this.flat(color)).position.set(
           x + w / 2,
@@ -637,7 +673,7 @@ export class StudioUI {
     for (const [key, geometry] of this.cache.geometry) {
       const pool = this.pools.get(geometry);
       pool.idle = pool.used ? 0 : pool.idle + 1;
-      if (pool.idle < (key.startsWith('ring') ? LINE_IDLE : IDLE)) continue;
+      if (pool.idle < IDLE) continue;
       for (const m of pool.list) {
         this.letGo(m);
         this.scene.remove(m);
@@ -696,12 +732,13 @@ export class StudioUI {
           // A button has a colour of its own for the mouse; a card or a field darkens a little.
           share = it.pressed ? 0.12 : it.hover && it.role !== 'button' ? 0.06 : 0,
           fill = share ? mixed(it.fill, C.text, share) : it.fill;
-        this.mesh(this.tileGeometry(it.w, it.h, it.r), this.flat(fill)).position.set(
-          it.x + it.w / 2,
-          -(it.y + it.h / 2),
-          top,
-        );
-        if (it.stroke) this.outline(it.stroke, it.x, it.y, it.w, it.h, it.r, top + 0.3);
+        // What shows through cannot be one with its line.
+        const one = it.stroke && it.stroke !== C.focus && parse(fill).opacity === 1;
+        this.mesh(
+          one ? this.linedGeometry(it.w, it.h, it.r, fill, it.stroke) : this.tileGeometry(it.w, it.h, it.r),
+          one ? this.lined() : this.flat(fill),
+        ).position.set(it.x + it.w / 2, -(it.y + it.h / 2), top);
+        if (it.stroke && !one) this.outline(it.stroke, it.x, it.y, it.w, it.h, it.r, top + 0.3);
         stack.push({ x: it.x, y: it.y, w: it.w, h: it.h, top });
         continue;
       }
