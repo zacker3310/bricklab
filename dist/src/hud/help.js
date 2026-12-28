@@ -96,7 +96,7 @@ export function helpDialog(hud, x, y, mw, mh) {
     const left = x + EDGE + i * (wide + 20);
     let top = y + head;
     for (const { title, lines, high } of rows) {
-      hud.text(title, left, top + 8, HEAD, C.yellow, 600);
+      hud.text(title, left, top + 8, HEAD, C.text, 600);
       lines.forEach((line, k) => hud.text(line, left, top + TOP + 8 + k * LINE, SIZE, C.muted));
       top += high + GAP;
     }

@@ -333,7 +333,7 @@ const helpOn = (apple) => [
 ];
 
 async function helpSaid(studio) {
-  const said = after(await textShown(studio), 'A Little Help. A Lot of Possibility.');
+  const said = after(await textShown(studio), 'Help');
   return helpOn(true).map((_, i) => said.slice(2 * i, 2 * i + 2));
 }
 const onApple = (page) => page.evaluate(() => /^(Mac|iP)/.test(navigator.platform));

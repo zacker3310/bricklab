@@ -321,7 +321,7 @@ test('nothing is measured to a piece that is turned, and the panel says how to',
       .join(' ');
   for (const coarse of [false, true]) {
     const words = says(455, ['base', 'arm'], coarse);
-    assert.match(words, /MEASURE/);
+    assert.match(words, /Measure There is/);
     assert.match(words, /Close the hinge to measure to it\./);
     assert.doesNotMatch(words, /Clear Gap|Centres/);
     assert.match(says(455, ['base', 'post'], coarse), /Clear Gap/);

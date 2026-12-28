@@ -64,8 +64,8 @@ export function viewPanel(touch) {
   // The button of the light says that it is one, for which it has two places.
   const places = VIEW_BUTTONS.reduce((n, [, , { wide } = {}]) => n + (wide ? 2 : 1), 0),
     { x, y, w, h, cells } = viewPanelLayout(this.mode, this.w, this.dockY, this.safe, places);
-  this.rr(x, y, w, h, 16, touch ? '#172330f5' : '#172330f2', touch ? null : C.line);
-  if (!touch) this.text('VIEW', x + 14, y + 20, 11, C.muted, 700);
+  this.rr(x, y, w, h, 16, touch ? C.panel : C.panel, touch ? null : C.line);
+  if (!touch) this.text('View', x + 14, y + 20, 11, C.muted, 700);
   let at = 0;
   const buttons = VIEW_BUTTONS.map(([id, label, { lit = () => false, aria = null, wide = false } = {}]) => {
     const from = cells[at],

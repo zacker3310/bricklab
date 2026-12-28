@@ -213,15 +213,15 @@ for (const [renderer, name] of BOTH)
         paper.drawImage(document.querySelector('#world'), 0, 0, 144, 90);
         const { data } = paper.getImageData(0, 0, 144, 90);
         window.shown = data.filter((v, i) => i % 4 === 3 && v < 255).length;
-        // The yellow button of the tool in hand, which is drawn with the studio only.
-        window.lit = [...paper.getImageData(48, 80, 4, 4).data].slice(0, 3);
+        // The light bar of the tools, right of the last one, which is drawn with the studio only.
+        window.lit = [...paper.getImageData(94, 82, 1, 1).data].slice(0, 3);
         toBlob.apply(this, args);
       };
     });
     await shoot(studio);
     expect(await page.evaluate(() => window.shown)).toBe(0);
-    const [r, , b] = await page.evaluate(() => window.lit);
-    expect(r - b, 'the interface is there').toBeGreaterThan(80);
+    const lit = await page.evaluate(() => window.lit);
+    expect(Math.min(...lit), 'the interface is there').toBeGreaterThan(200);
   });
 
 test('a second press while one is being made makes no second one', async ({ studio, page }) => {

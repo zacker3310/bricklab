@@ -156,8 +156,9 @@ const partsShown = (d) =>
     .filter((id) => id.startsWith('part:'))
     .map((id) => id.slice(5));
 const apart = (a, b) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y;
-// The studio's yellow, on the button of the tool in hand and on Place. It is looked for just inside a button's left
-// edge, clear of the icon and the label.
+// The studio's yellow, on Place, and its ink, on the button of the tool in hand. They are looked for just inside a
+// button's left edge, clear of the icon and the label.
+const inked = ([red, green, blue]) => red < 20 && green < 30 && blue < 40;
 const yellow = ([red, green, blue]) => red > 180 && green > 140 && red - blue > 90;
 const insideEdge = (zone) => ({ x: Math.round(zone.x + 4), y: Math.round(zone.y + zone.h / 2) });
 const inside = (zone, frame) =>
@@ -320,14 +321,17 @@ test.describe('layout', () => {
     expect(ids(turned).sort()).toEqual([...HOME, ...AIM].sort());
     expect(turned.aim).toMatchObject({ x: 0, y: 0, z: 0, r: 0, ok: true });
     // The picture has turned with them: it fills the screen, a pixel for a pixel, and the buttons are drawn where a
-    // finger finds them. Build, at one end of the rail, and Place, over the ghost, are both yellow.
+    // finger finds them. Build, at one end of the rail, and Place, over the ghost, have grounds of their own.
     const canvas = studio.page.locator('#world');
     expect(await canvas.boundingBox()).toEqual({ x: 0, y: 0, ...side });
     await expect(canvas).toHaveAttribute('width', String(side.width));
     await expect(canvas).toHaveAttribute('height', String(side.height));
-    for (const id of ['tool:build', 'aim:place']) {
+    for (const [id, lit] of [
+      ['tool:build', inked],
+      ['aim:place', yellow],
+    ]) {
       const edge = insideEdge(zoneOf(turned, id));
-      const drawn = async () => yellow(await pixelAt(studio, edge.x, edge.y));
+      const drawn = async () => lit(await pixelAt(studio, edge.x, edge.y));
       await expect.poll(drawn, `${id} is drawn where its button is`).toBe(true);
     }
     await studio.tap('aim:place');
@@ -1171,11 +1175,11 @@ test.describe('menu and dialogs', () => {
       const pixel = picture.at(Math.round(top.x), Math.round(top.y));
       expect(colourOf(pixel, paint), `the top of the ${name} brick in the picture`).toBe(name);
     }
-    // It leaves the controls out. Build is the tool in hand, so its button is drawn yellow: just inside the button's
-    // left edge the screen is yellow, and the picture shows what is behind it.
+    // It leaves the controls out. Build is the tool in hand, so its button is drawn in ink: just inside the button's
+    // left edge the screen is dark, and the picture shows what is behind it.
     const edge = insideEdge(zoneOf(d, 'tool:build'));
-    expect(yellow(await pixelAt(studio, edge.x, edge.y)), 'on screen the Build button is yellow').toBe(true);
-    expect(yellow(picture.at(edge.x, edge.y)), 'the picture shows the Build button').toBe(false);
+    expect(inked(await pixelAt(studio, edge.x, edge.y)), 'on screen the Build button is ink').toBe(true);
+    expect(inked(picture.at(edge.x, edge.y)), 'the picture shows the Build button').toBe(false);
   });
 
   test('Workshop settings switches gravity and sound with a tap and remembers both', async ({ studio }) => {

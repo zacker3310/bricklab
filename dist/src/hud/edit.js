@@ -12,8 +12,8 @@ import { symmetryTool } from './symmetry.js';
 import { C, plural } from './theme.js';
 import { clip, evenLines, evenSize, pictureScale } from './primitives.js';
 
-const PANEL = '#172330',
-  SHEET = '#16212d';
+const PANEL = C.panel,
+  SHEET = C.panel;
 
 // Keeps what `work` answers until one of the things it was made from is another.
 export function remembered(work) {
@@ -101,7 +101,7 @@ export function outlinePanel(hud, touch) {
     { at, most, first, last } = listWindow({ rows: rows.length, high: list, row, at: s.tree.at });
   s.tree.at = at;
   if (touch) {
-    hud.items.push({ kind: 'scrim', color: '#080f1866' });
+    hud.items.push({ kind: 'scrim', color: C.veil });
     hud.zones.push({ id: 'sheet:close', label: 'Close the list', x: 0, y: 0, w: hud.w, h: hud.h });
   }
   // An upright sheet goes on below the edge of the screen, so its lower corners are not seen.
@@ -128,7 +128,7 @@ export function outlinePanel(hud, touch) {
     hud.rr(box.x + 1, box.y + 1, box.w - 2, head - 1, touch ? 25 : 15, fill, null, { role: 'toast' });
     hud.rr(box.x + 1, end, box.w - 2, foot + below - 1, touch ? 25 : 15, fill, null, { role: 'toast' });
     const thumb = Math.max(24, (list * list) / (rows.length * row));
-    hud.rr(box.x + box.w - 5, top + (at / most) * (list - thumb), 3, thumb, 1.5, '#4d6172', null, { role: 'card' });
+    hud.rr(box.x + box.w - 5, top + (at / most) * (list - thumb), 3, thumb, 1.5, C.edge, null, { role: 'card' });
   }
   heading(hud, box, head, touch);
   const armed = s.sticky?.id === 'regroup',
@@ -156,13 +156,13 @@ export function outlinePanel(hud, touch) {
 function heading(hud, box, head, touch) {
   const total = plural(hud.s.model.bricks.length, 'piece');
   if (touch) {
-    hud.rr(box.x + box.w / 2 - 24, box.y + 8, 48, 6, 3, '#4d6172', null, { role: 'card' });
+    hud.rr(box.x + box.w / 2 - 24, box.y + 8, 48, 6, 3, C.edge, null, { role: 'card' });
     hud.zones.push({ id: 'sheet:handle', label: 'Close the list', x: box.x + box.w / 2 - 60, y: box.y, w: 120, h: 44 });
     hud.text('Groups', box.x + 16, box.y + head - 20, 18, C.text, 800);
     hud.text(total, box.x + box.w - 16, box.y + head - 20, 13, C.muted, 400, 'right');
     return;
   }
-  hud.text('GROUPS', box.x + 16, box.y + 24, 12, C.muted, 700);
+  hud.text('Groups', box.x + 16, box.y + 24, 12, C.muted, 700);
   hud.text(total, box.x + box.w - 46, box.y + 24, 12, C.muted, 400, 'right');
   hud.button('tree:close', '×', box.x + box.w - 38, box.y + 9, 30, 30, { aria: 'Close, and show the pieces again' });
 }
@@ -186,17 +186,17 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
       {
         id: `tree:eye:${key}`,
         icon: gone ? 'eyeoff' : 'eye',
-        color: row.hidden === 'none' ? C.muted : gone ? '#677887' : C.yellow,
+        color: row.hidden === 'none' ? C.muted : gone ? C.off : C.on,
         label: `${gone ? 'Show' : 'Hide'} ${called}`,
       },
       {
         id: `tree:lock:${key}`,
         icon: row.locked === 'none' ? 'unlock' : 'lock',
-        color: { none: '#677887', some: C.muted, all: C.yellow }[row.locked],
+        color: { none: C.off, some: C.muted, all: C.on }[row.locked],
         label: `${row.locked === 'all' ? 'Unlock' : 'Lock'} ${called}${row.locked === 'some' ? ', locked in part' : ''}`,
       },
     ];
-  hud.rr(x, y + 1, w, h - 2, 8, picked ? '#374238' : hud.hover === pickId ? '#2b3b49' : '#22313e', null, {
+  hud.rr(x, y + 1, w, h - 2, 8, picked ? C.chosen : hud.hover === pickId ? C.hover : C.card, null, {
     role: 'card',
   });
   // The whole row picks it, but for the controls that lie over it.
@@ -246,7 +246,7 @@ function treeRow(hud, row, { x, y, w, h, from, to, size }) {
     left,
     piece && whole ? middle - 6 : middle,
     fs,
-    picked ? C.yellow : gone ? '#677887' : C.text,
+    picked ? C.on : gone ? C.off : C.text,
     600,
   );
 }
@@ -313,16 +313,16 @@ export function lassoLine(hud) {
     { x, y } = dots[0],
     back = Math.hypot(x - from.x, y - from.y),
     n = Math.min(40, Math.floor(back / 14));
-  for (const p of dots) dot(p, C.yellow, 6);
+  for (const p of dots) dot(p, C.brand, 6);
   for (let i = 1; i < n; i++)
-    dot({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n }, '#c9d3da', 4);
+    dot({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n }, C.trail, 4);
 }
 export function editRow(hud) {
   const tools = [...editTools(hud.s), pickTool(hud.s), symmetryTool(hud.s, 'Symmetry')],
     bw = 60,
     w = tools.length * (bw + 4) + 20,
     x = hud.w - 72 - w;
-  hud.rr(x, 142, w, 46, 16, '#172330f2');
+  hud.rr(x, 142, w, 46, 16, C.panel);
   const size = evenSize(
     hud,
     tools.map(([, label]) => label),
@@ -369,7 +369,7 @@ export function editBar(hud, above = null) {
     over = above ? step : 0,
     height = 6 + rows.length * step,
     y = hud.dockY - height - (land ? 4 : 6);
-  hud.rr(left, y - over, width, height + over, 16, '#172330f5', null);
+  hud.rr(left, y - over, width, height + over, 16, C.panel, null);
   if (above) above(left + 8, y + 6 - over, width - 16, high);
   rows.forEach((row, j) => {
     const bw = (width - 16 - (row.length - 1) * 4) / row.length,
@@ -395,7 +395,7 @@ export function replacePanel(hud, touch) {
     choice = ([what, label], x, y, w, h) => {
       const id = `edit:replace:${what}`,
         def = part(s.part);
-      hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
+      hud.rr(x, y, w, h, 10, hud.hover === id ? C.hover : C.button, null, { role: 'button', id });
       if (what === 'part') hud.piece(def, x + 26, y + h / 2 - 9, pictureScale(def, 9, 24), s.color, s.finish);
       else hud.rr(x + 15, y + h / 2 - 11, 22, 22, 11, s.color, null, { role: 'swatch' });
       hud.text(label, x + 50, y + h / 2, hud.fit(label, w - 58, 14, 600), C.text, 600);
@@ -404,7 +404,7 @@ export function replacePanel(hud, touch) {
   if (!touch) {
     const w = 212,
       x = hud.w - w - 72;
-    hud.rr(x, 90, w, 194, 16, '#172330f2');
+    hud.rr(x, 90, w, 194, 16, C.panel);
     hud.text(`Replace ${plural(s.sel.length, 'Piece')}`, x + 14, 112, 14, C.text, 700);
     choices.forEach((one, i) => choice(one, x + 12, 132 + i * 54, w - 24, 50));
     others.forEach(([id, label, options], i) =>
@@ -422,7 +422,7 @@ export function replacePanel(hud, touch) {
     small = one ? 64 : (width - 20) / 2,
     big = one ? (width - 16 - 2 * (small + 4) - 4) / 2 : small,
     under = one ? { x: left + 8 + 2 * (big + 4), y: y + 6 } : { x: left + 8, y: y + 58 };
-  hud.rr(left, y, width, one ? 58 : 110, 16, '#172330f5', null);
+  hud.rr(left, y, width, one ? 58 : 110, 16, C.panel, null);
   choices.forEach((it, i) => choice(it, left + 8 + i * (big + 4), y + 6, big, 46));
   others.forEach(([id, label, options], i) =>
     hud.button(id, label, under.x + i * (small + 4), under.y, small, 46, { small: true, ...options }),
@@ -435,8 +435,8 @@ export function lockedChip(hud, left, y) {
   if (!n) return;
   const words = `${n} locked`,
     w = 38 + hud.textWidth(words, 13, 650) + 10 + 74;
-  hud.rr(left, y, w, 52, 16, '#172330f5', null);
-  hud.icon('lock', left + 22, y + 26, C.yellow);
+  hud.rr(left, y, w, 52, 16, C.panel, null);
+  hud.icon('lock', left + 22, y + 26, C.on);
   hud.text(words, left + 38, y + 26, 13, C.text, 650);
   hud.button('xf:unlock', 'Unlock', left + w - 78, y + 4, 74, 44, { small: true });
 }

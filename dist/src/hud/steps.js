@@ -169,7 +169,7 @@ export function stepsStrip(hud, box, { pages }) {
     layout = (n) => stripLayout(box, n, beside(hud, box), edit ? null : 64),
     buttons = edit && hud.h < LOW ? oneRow(all, steps.tools ?? 0, layout) : all,
     { x, y, w, h, cells } = layout(buttons.length);
-  hud.rr(x, y, w, h, 16, '#172330f5', hud.mode === 'desktop' ? C.line : null);
+  hud.rr(x, y, w, h, 16, C.panel, hud.mode === 'desktop' ? C.line : null);
   buttons.forEach(([id, label, options], k) => {
     const cell = cells[k];
     hud.button(id, label, cell.x, cell.y, cell.w, cell.h, { small: true, ...options });
@@ -178,7 +178,7 @@ export function stepsStrip(hud, box, { pages }) {
   if (!edit || !loose) return;
   const words = `Nothing holds ${plural(loose, 'piece')} here yet`,
     wide = hud.textWidth(words, 12, 600) + 24;
-  hud.rr(x, y - 34, wide, 28, 14, '#172330f5', C.yellow);
+  hud.rr(x, y - 34, wide, 28, 14, C.panel, C.on);
   hud.text(words, x + 12, y - 20, 12, C.text, 600);
 }
 
@@ -187,8 +187,8 @@ const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && 
 // A dot with dark round its yellow, so that it is seen on a yellow piece too.
 function pin(hud, x, y, r) {
   const inner = r - Math.ceil(r / 4);
-  hud.rr(x - r, y - r, 2 * r, 2 * r, r, '#17202a', null, { role: 'card' });
-  hud.rr(x - inner, y - inner, 2 * inner, 2 * inner, inner, C.yellow, null, { role: 'card' });
+  hud.rr(x - r, y - r, 2 * r, 2 * r, r, C.brandInk, null, { role: 'card' });
+  hud.rr(x - inner, y - inner, 2 * inner, 2 * inner, inner, C.brand, null, { role: 'card' });
 }
 // The scripts that are written from right to left.
 const RTL =
@@ -251,10 +251,10 @@ export function stepNote(hud, bar) {
     for (let k = 1; k < n; k++) pin(hud, spot.x + ((to.x - spot.x) * k) / n, spot.y + ((to.y - spot.y) * k) / n, 3);
     pin(hud, spot.x, spot.y, 9);
   }
-  hud.rr(x, y, w, h, 12, C.yellow, null, { role: 'card' });
+  hud.rr(x, y, w, h, 12, C.brand, null, { role: 'card' });
   rows.forEach((row, k) => {
     const line = y + h / 2 + (k - (rows.length - 1) / 2) * (size + 5);
-    hud.text(row, rtl ? x + w - 14 : x + 14, line, size, '#17202a', 600, rtl ? 'right' : 'left');
+    hud.text(row, rtl ? x + w - 14 : x + 14, line, size, C.brandInk, 600, rtl ? 'right' : 'left');
     if (rtl) hud.items.at(-1).rtl = true;
   });
   hud.noteTile = { tile: { x, y, w, h }, words: rows.join(' ') };

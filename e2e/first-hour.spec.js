@@ -630,10 +630,10 @@ test.describe('11. a double click', () => {
   });
 });
 
-test('12. dark words on yellow have ink of 7 to 1 all the way through', async ({ studio, page }) => {
+test('12. dark words on a light bar have ink of 7 to 1 all the way through', async ({ studio, page }) => {
   await studio.open();
   await studio.pointerAway();
-  const { x, y, w, h } = await studio.zone('tool:build'),
+  const { x, y, w, h } = await studio.zone('tool:select'),
     rows = (await picture(page)).box({ x: x + 8, y: y + h - 22, w: w - 16, h: 18 }),
     light = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
     bright = ([r, g, b]) => 0.2126 * light(r / 255) + 0.7152 * light(g / 255) + 0.0722 * light(b / 255),

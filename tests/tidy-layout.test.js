@@ -147,7 +147,7 @@ test('one word for one thing: Rotate, Mirror Copy, Symmetry, Piece in Hand, and 
       words.filter((w) => /^(Turn|Twin.*|SELECTED PIECE|Workshop)$/.test(w)),
       [],
     );
-  assert.ok(all[0].includes('PIECE IN HAND'));
+  assert.ok(all[0].includes('Piece in Hand'));
   assert.ok(all[1].includes('Mirror Copy X'));
   assert.ok(all[2].includes('Light: Workshop'));
 });
@@ -208,7 +208,7 @@ test('in Parts no name runs into the colour or the count, at any width', () => {
   }
 });
 
-test('the page of the build on the plate has no yellow line round its picture', () => {
+test('the page of the build on the plate has no line of a choice round its picture', () => {
   const hud = drawn(1440, 900, {
     ...chosen(),
     modal: 'projects',
@@ -218,7 +218,7 @@ test('the page of the build on the plate has no yellow line round its picture', 
     // In front of the catalog, where the piece in hand has one.
     hud.items
       .slice(hud.items.findLastIndex((it) => it.kind === 'scrim'))
-      .filter((it) => it.kind === 'tile' && it.role === 'card' && it.stroke === C.yellow),
+      .filter((it) => it.kind === 'tile' && it.role === 'card' && it.stroke === C.on),
     [],
   );
 });

@@ -45,7 +45,7 @@ export function tabs(hud, boxes, open) {
     if (!open(boxes[i])) return;
     const active = hud.s.category === name,
       aria = active ? `${name}, ${shapes(piecesOf(hud.s).length)}` : name;
-    hud.button('category:' + name, name, x, y, w, h, { active, small: true, aria });
+    hud.button('category:' + name, name, x, y, w, h, { active, ghost: true, small: true, aria });
   });
 }
 export function colours(hud, boxes, open) {
@@ -77,7 +77,7 @@ export function tiles(hud, pieces, layout, open, look) {
       name = titled(tileName(p, s.category)),
       // label() sets the lines of a name this far apart when it writes them at their full size.
       first = y + h - look.foot - (linesIn(name) - 1) * (look.size + 1);
-    hud.rr(x, y, w, h, look.round, on ? '#374238' : '#22313e', on ? C.yellow : look.line, { role: 'card', id });
+    hud.rr(x, y, w, h, look.round, on ? C.chosen : C.card, on ? C.on : look.line, { role: 'card', id });
     // A picture that would lie over the name is made smaller, and stands in the middle of what is over the name.
     let scale = Math.min(look.most, look.wide / (p.w + p.d)) * Math.min(1, layout.scale),
       top = y + h * look.down;
@@ -90,7 +90,7 @@ export function tiles(hud, pieces, layout, open, look) {
       top = (from + to) / 2 - scale * 0.55;
     }
     hud.piece(p, x + w / 2, top, scale, s.color, s.finish);
-    hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.yellow : C.text);
+    hud.label(name, x + w / 2, first, w - look.edge, look.size, on ? C.on : C.text);
     hud.zones.push({ id, label: partTitle(p), x, y, w, h, ...(on && { on }) });
   });
 }
@@ -100,8 +100,8 @@ export function star(hud, { x, y, w, h }) {
     on = s.starred.includes(s.part),
     name = partTitle(part(s.part)),
     id = 'star';
-  hud.rr(x, y, w, h, 10, hud.hover === id ? '#344454' : '#24323f', null, { role: 'button', id });
-  hud.icon(on ? 'starred' : 'star', x + w / 2, y + h / 2, on ? C.yellow : C.text);
+  hud.rr(x, y, w, h, 10, hud.hover === id ? C.hover : C.button, null, { role: 'button', id });
+  hud.icon(on ? 'starred' : 'star', x + w / 2, y + h / 2, on ? C.on : C.text);
   hud.zones.push({ id, label: on ? `Unstar ${name}. It is starred` : `Star ${name}`, x, y, w, h, picture: true });
 }
 export function turners(hud, { prev, next, pages }) {

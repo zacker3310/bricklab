@@ -205,6 +205,10 @@ Quality: A solid and tested, B works with known gaps, C partial, none = not buil
   one named place, a name means what it meant (the module's own, the browser's or a local), and the entry runs the
   old statements in the old order.
 - **No fabricated data.** Parts lists show no price, mass or availability, and no third-party part numbers are claimed.
+- **The interface is flat and light, and the bricks are the only plastic.** Its colours are roles in `dist/src/hud/theme.js`,
+  with values from imprint's ice paper theme. What is chosen is ink; yellow, which people build with, is only the mark and
+  the next thing to do. The frame's tone mapping belongs to the build, so `studio-ui.js` draws each colour through its
+  inverse. `tests/theme.test.js` holds the colours, their contrast, and that no other HUD module writes a colour.
 - **Numbers and search are real HTML**, so soft keyboards and screen readers work; the rest of the UI stays drawn in 3D.
 - **The palette ranks by the name first** (`ranked` in `commands.js`): the exact name, names that begin with what was typed,
   a word that does, then the search words; within a rank the order of the list. `also` holds other words for the same thing.

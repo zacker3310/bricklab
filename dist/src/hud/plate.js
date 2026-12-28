@@ -66,7 +66,7 @@ export function plateDialog(hud, x, y, mw) {
       middle = box.x + box.w / 2,
       // Drawn as large beside each other as they are.
       scale = (4.2 * plate) / Math.max(...PLATES);
-    hud.rr(box.x, box.y, box.w, box.h, 12, hud.hover === id ? '#2e4252' : '#253644', now ? C.yellow : null, {
+    hud.rr(box.x, box.y, box.w, box.h, 12, hud.hover === id ? C.hover : C.card, now ? C.on : null, {
       role: 'card',
       id,
     });
@@ -77,6 +77,6 @@ export function plateDialog(hud, x, y, mw) {
     const size = plate ? `${name} studs, ${(plate * STUD_MM) / 10} cm` : 'No plate, the bare table';
     hud.zones.push({ id, label: size + (now ? ', in use' : off ? `, ${about}` : ''), ...box });
   });
-  lines.forEach((line, i) => hud.text(line, x + note.x, y + note.y + 9 + i * LINE, SIZE, refused ? C.yellow : C.muted));
+  lines.forEach((line, i) => hud.text(line, x + note.x, y + note.y + 9 + i * LINE, SIZE, refused ? C.on : C.muted));
   if (show) hud.button('plate:show', 'Show Them', x + button.x, y + button.y, button.w, button.h, { small: true });
 }

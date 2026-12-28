@@ -115,7 +115,7 @@ export function buildsDialog(hud) {
 }
 export function frame(hud, at, title = 'My Builds') {
   const { x, y, w, h } = at.frame;
-  hud.rr(x, y, w, h, 22, '#1a2734', '#4d6172');
+  hud.rr(x, y, w, h, 22, C.dialog, C.edge);
   hud.button('close', '×', at.close.x, at.close.y, at.close.w, at.close.h, { aria: 'Close My Builds' });
   if (!at.title) return;
   const size = at.wide ? 22 : 19;
@@ -152,7 +152,7 @@ function grid(hud, trash) {
       about = [plural(build.pieces, 'piece')];
     if (onPlate) about.push(`on the ${groundName(hud.s.model.plate)}`);
     else if (time) about.push(`${trash ? 'deleted ' : ''}${whenText(time, now)}`);
-    hud.rr(card.x, card.y, card.w, card.h, 12, '#253644', onPlate ? C.yellow : null, { role: 'card', id });
+    hud.rr(card.x, card.y, card.w, card.h, 12, C.card, onPlate ? C.on : null, { role: 'card', id });
     if (card.picture) picture(hud, onPlate ? (hud.s.library.project ?? PLATE) : build.id, card.picture);
     // A name that is a little too long for its card is written a little smaller, and only a longer one is cut.
     const fits = hud.fit(name, text.w, 15, 650),
@@ -163,11 +163,11 @@ function grid(hud, trash) {
     if (tall) {
       const rows = [about[0], about[1] ?? ''];
       rows.forEach((row, k) =>
-        hud.text(row, text.x, middle + 3 + k * 18, hud.fit(row, text.w, 12, 400), k && onPlate ? C.yellow : C.muted),
+        hud.text(row, text.x, middle + 3 + k * 18, hud.fit(row, text.w, 12, 400), k && onPlate ? C.on : C.muted),
       );
     } else {
       const row = about.join(' · ');
-      hud.text(row, text.x, middle + 11, hud.fit(row, text.w, 12, 400), onPlate ? C.yellow : C.muted);
+      hud.text(row, text.x, middle + 11, hud.fit(row, text.w, 12, 400), onPlate ? C.on : C.muted);
     }
     if (trash) press(hud, `lib:restore:${build.id}`, 'Restore', card.restore, { small: true, aria: `Restore ${name}` });
     else {
@@ -212,7 +212,7 @@ function foot(hud, at, trash, count, page, pages) {
     // A narrow phone has only room for the button, and what it takes back has just left the grid.
     if (left.w >= 60) put(hud, said.text, left, { color: C.text, align: undo ? 'left' : align });
     if (undo) press(hud, said.undo, 'Undo', undo, { small: true, active: true, aria: `Undo: ${said.text}` });
-  } else if (tired) put(hud, FULL, box, { color: C.yellow, align });
+  } else if (tired) put(hud, FULL, box, { color: C.on, align });
   else if (at.prev) {
     const which = `${page + 1} of ${pages}`;
     put(hud, box.w > 200 ? `${which} · ${plural(count, 'build')}` : which, box, { align });
@@ -231,8 +231,8 @@ function starts(hud) {
   at.cards.forEach((card, i) => {
     const [id, title, sub, col, icon] = STARTS[i],
       { x, y, w, h } = card,
-      edge = id.startsWith('marquee:') ? C.yellow : null;
-    hud.rr(x, y, w, h, 12, '#253644', edge, { role: 'card', id });
+      edge = id.startsWith('marquee:') ? C.on : null;
+    hud.rr(x, y, w, h, 12, C.card, edge, { role: 'card', id });
     if (card.beside) {
       if (!taken(hud, id, { x: x + 6, y: y + 6, w: 70, h: h - 12 }))
         hud.piece(part(icon), x + 40, y + h * 0.3, 7, COLORS[col][1]);
@@ -281,7 +281,7 @@ function onePage(hud) {
     tall = above ? Math.min(w / PICTURE_SHAPE, Math.max(120, h - 100)) : Math.min(h, 84 / PICTURE_SHAPE),
     seen = { x, y, w: above ? tall * PICTURE_SHAPE : 84, h: tall };
   if (above || beside) {
-    hud.rr(seen.x, seen.y, seen.w, seen.h, 12, '#253644', null, { role: 'card' });
+    hud.rr(seen.x, seen.y, seen.w, seen.h, 12, C.card, null, { role: 'card' });
     picture(hud, (onPlate ? project : id) ?? PLATE, seen);
   }
   const left = beside ? x + 96 : x,
@@ -294,7 +294,7 @@ function onePage(hud) {
       left,
       from + 11 + i * 21,
       13,
-      i || said ? (i === 3 && said ? C.yellow : C.muted) : C.text,
+      i || said ? (i === 3 && said ? C.on : C.muted) : C.text,
     ),
   );
   actions.forEach(([verb, label], i) =>

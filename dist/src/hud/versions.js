@@ -29,8 +29,8 @@ export function versionsList(hud) {
       about = `${momentText(version.time, now)} · ${plural(version.pieces, 'piece')}`,
       middle = card.y + card.h / 2,
       tall = card.h > 60 && version.label !== null,
-      edge = version.label === null ? null : C.yellow;
-    hud.rr(card.x, card.y, card.w, card.h, 12, '#253644', edge, { role: 'card', id });
+      edge = version.label === null ? null : C.on;
+    hud.rr(card.x, card.y, card.w, card.h, 12, C.card, edge, { role: 'card', id });
     hud.text(named(hud, title, text.w, 15, 650), text.x, middle - (tall ? 19 : 9), 15, C.text, 650);
     hud.text(about, text.x, middle + (tall ? 3 : 11), hud.fit(about, text.w, 12, 400), C.muted);
     if (tall) hud.text(whyText(version.reason), text.x, middle + 21, 12, C.muted);

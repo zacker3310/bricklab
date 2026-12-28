@@ -43,8 +43,8 @@ export function historyBar(hud) {
     side = narrow || !warning ? 0 : hud.textWidth(warning, 12) + 16,
     words = clip(hud, `${told} of ${n} · ${name(told)}`, box.w - 28 - (narrow ? 72 : side), 14, 700),
     line = narrow ? box.y + (warning ? 20 : 28) : box.y + 17;
-  hud.rr(box.x, box.y, box.w, box.h, 18, '#172330f7', null);
-  hud.text(displayName(words), box.x + 14, line, 14, told === at ? C.text : C.yellow, 700);
+  hud.rr(box.x, box.y, box.w, box.h, 18, C.panel, null);
+  hud.text(displayName(words), box.x + 14, line, 14, told === at ? C.text : C.on, 700);
   if (warning && narrow) hud.text(warning, box.x + 14, line + 18, 12, C.muted);
   else if (warning) hud.text(warning, box.x + box.w - 14, line, 12, C.muted, 400, 'right');
   const button = (what, label, r, options) => hud.button(`history:${what}`, label, r.x, r.y, r.w, r.h, options);
@@ -55,8 +55,8 @@ export function historyBar(hud) {
     const x = track.x + (i - first) * pitch + 2,
       w = pitch - 4,
       icon = i ? kindOf(labels[i - 1]) : 'home',
-      ink = i === at ? '#17202a' : i > at ? '#677887' : C.text,
-      fill = i === at ? C.yellow : hud.hover === id(i) ? '#344454' : i > at ? '#1b2733' : '#24323f';
+      ink = i === at ? C.onInk : i > at ? C.off : C.text,
+      fill = i === at ? C.on : hud.hover === id(i) ? C.hover : i > at ? C.card : C.button;
     hud.rr(x, track.y, w, track.h, 9, fill, null, { role: 'button', id: id(i) });
     if (icon) hud.icon(icon, x + w / 2, track.y + 22, ink);
     else hud.rr(x + w / 2 - 4, track.y + 18, 8, 8, 4, ink, null, { role: 'card' });
@@ -73,7 +73,7 @@ export function historyBar(hud) {
   // How far along the marks in sight are.
   if (n + 1 > fits) {
     const thumb = Math.max(24, (track.w * fits) / (n + 1));
-    hud.rr(track.x + (first / (n + 1 - fits)) * (track.w - thumb), track.y + 47, thumb, 3, 1.5, '#4d6172', null, {
+    hud.rr(track.x + (first / (n + 1 - fits)) * (track.w - thumb), track.y + 47, thumb, 3, 1.5, C.edge, null, {
       role: 'card',
     });
   }

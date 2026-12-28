@@ -36,7 +36,7 @@ export function fixBar(hud) {
               ? 'Its pieces stay where they are'
               : 'Not done yet',
     top = narrow ? y + 20 : y + h / 2 - (label.length * 18) / 2;
-  hud.rr(box.x, y, box.w, h, 18, '#172330f7', null);
+  hud.rr(box.x, y, box.w, h, 18, C.panel, null);
   label.forEach((line, i) => hud.text(line, box.x + 14, top + i * 18, hud.fit(line, room, size, 700), C.text, 700));
   hud.text(note, box.x + 14, top + label.length * 18, hud.fit(note, room, 12), C.muted);
   hud.button('fix:cancel', 'Cancel', box.x + box.w - 10 - 2 * bw - 8, by, bw, bh, { small: true });

@@ -75,12 +75,12 @@ test('the heading of the patterns stands where some of them are, and nowhere alo
     const pages = [0, 1, 2].map((page) => drawn([mirror('5')], w, mode, { parameters, page }));
     for (const [page, { words, boxes }] of pages.entries())
       assert.equal(
-        words.some((o) => o.text === 'PATTERNS'),
+        words.some((o) => o.text === 'Patterns'),
         boxes.some((o) => o.id.startsWith('pattern:edit:')),
         `${mode}, page ${page + 1}`,
       );
-    assert.ok(pages[0].words.some((o) => o.text === 'PATTERNS'));
+    assert.ok(pages[0].words.some((o) => o.text === 'Patterns'));
     // With none in the build it says how to make one.
-    assert.ok(drawn([], w, mode, { parameters, page: 1 }).words.some((o) => o.text === 'PATTERNS'));
+    assert.ok(drawn([], w, mode, { parameters, page: 1 }).words.some((o) => o.text === 'Patterns'));
   }
 });

@@ -253,13 +253,16 @@ export function covered(up, gone, zones) {
   return controls(zones.filter((zone, i) => differs(up, gone, zone, i < over ? lighter : undefined))).map((z) => z.id);
 }
 
-// The box round every pixel that is white in `after` and was not in `before`. Null when there is none.
+// The box round every pixel that has become white or ink in `after`: the mark is a white line with a dark one round it, so
+// that one of them shows on any ground. Null when there is none.
 function whitened(before, after) {
-  const white = (pixel) => pixel.every((level) => level > 235);
+  const white = (pixel) => pixel.every((level) => level > 235),
+    ink = (pixel) => pixel.every((level) => level < 45);
   const [xs, ys] = [[], []];
   for (let y = 0; y < after.height; y++) {
     for (let x = 0; x < after.width; x++) {
-      if (!white(after.at(x, y)) || white(before.at(x, y))) continue;
+      const [was, is] = [before.at(x, y), after.at(x, y)];
+      if (!(white(is) && !white(was)) && !(ink(is) && !ink(was))) continue;
       xs.push(x);
       ys.push(y);
     }

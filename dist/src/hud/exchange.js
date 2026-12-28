@@ -71,7 +71,7 @@ function exportLayout(hud, mw) {
             'Download LDraw (.ldr)',
             'LDraw (.ldr)',
             `${plural(left, 'piece')} ${left === 1 ? 'has' : 'have'} no LDraw part`,
-            C.yellow,
+            C.on,
           ]
         : [
             'ldraw:export',
@@ -257,7 +257,7 @@ function readingDialog(hud, l, { x, y, mw, mh }) {
 
 // --- The report ---
 
-const MARK = { placed: '#65a45b', refused: '#ef6454', unknown: '#f4c747', grid: '#f4c747' };
+const MARK = { placed: C.ok, refused: C.error, unknown: C.warning, grid: C.warning };
 // Four cards, each with a count and as many of its first names as there is room for. The names give way first, a line at a
 // time from whichever card has the most, then the notes, and on the lowest screens the line under the title. All of it is
 // in the copied text.
@@ -316,7 +316,7 @@ function reportDialog(hud, l, { x, y, mw, mh }) {
     const col = i % l.cols,
       h = l.high[Math.floor(i / l.cols)],
       xx = x + 20 + col * (l.cw + GAP);
-    hud.rr(xx, yy, l.cw, h, 12, '#253644', null, { role: 'card' });
+    hud.rr(xx, yy, l.cw, h, 12, C.card, null, { role: 'card' });
     hud.rr(xx + 12, yy + 10, 8, h - 20, 4, card.count ? MARK[card.id] : C.line, null, { role: 'card' });
     hud.text(card.label, xx + 32, yy + 18, 14, C.text, 650);
     hud.text(number(card.count), xx + l.cw - 14, yy + 18, 15, card.count ? C.text : C.muted, 700, 'right');

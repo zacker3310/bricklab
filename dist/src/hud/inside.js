@@ -81,7 +81,7 @@ export function sectionBar(hud) {
     unit = axis === 'y' ? 'plate' : 'stud',
     where = `${axis.toUpperCase()} at ${plural(at, unit)}`,
     gone = view.cut ? `${plural(view.cut, 'piece')} cut away` : 'No whole piece cut away';
-  hud.rr(box.x, box.y, box.w, box.h, 18, '#172330f7', null);
+  hud.rr(box.x, box.y, box.w, box.h, 18, C.panel, null);
   if (wide) {
     hud.text(where, box.x + 16, box.y + 22, 14, C.text, 700);
     hud.text(gone, box.x + 16, box.y + 42, 12, C.muted);
@@ -113,8 +113,8 @@ export function sectionBar(hud) {
   const part = range.max > range.min ? (at - range.min) / (range.max - range.min) : 0.5,
     knob = track.x + KNOB + Math.max(0, Math.min(1, part)) * (track.w - 2 * KNOB),
     middle = track.y + track.h / 2;
-  hud.rr(track.x + 4, middle - 3, track.w - 8, 6, 3, '#101a24', null, { role: 'card' });
-  hud.rr(knob - 11, middle - 15, 22, 30, 8, hud.hover === 'section:track' ? '#ffe085' : C.yellow, null, {
+  hud.rr(track.x + 4, middle - 3, track.w - 8, 6, 3, C.well, null, { role: 'card' });
+  hud.rr(knob - 11, middle - 15, 22, 30, 8, hud.hover === 'section:track' ? C.muted : C.on, null, {
     role: 'button',
     id: 'section:track',
   });
@@ -165,7 +165,7 @@ export function explodeBar(hud) {
       ['turntable', 'Turntable', 74, { small: true, aria: 'Turntable' }],
       ['explode:done', 'Done', 54, { small: true, active: true, aria: 'Put the build together again' }],
     ];
-  hud.rr(x, y, w, h, 18, '#172330f7', null);
+  hud.rr(x, y, w, h, 18, C.panel, null);
   hud.text(small ? 'Exploded' : 'Exploded View', x + 16, y + 32, 14, C.text, 700);
   hud.text(`${small ? '' : 'Spread '}${Math.round(spread * 100)}%`, x + 16, y + 54, 12, C.muted);
   let right = x + w - 10;

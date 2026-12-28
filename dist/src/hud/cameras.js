@@ -105,7 +105,7 @@ export function viewsDialog(hud, x, y, mw) {
       [gx, gy, gw, gh] = at(go),
       flat = projection === 'orthographic',
       middle = gy + gh / 2;
-    hud.rr(gx, gy, gw, gh, 12, hud.hover === zone ? '#2e4252' : '#253644', null, { role: 'card', id: zone });
+    hud.rr(gx, gy, gw, gh, 12, hud.hover === zone ? C.hover : C.card, null, { role: 'card', id: zone });
     hud.icon('camera', gx + 24, middle, C.muted);
     hud.text(clip(hud, name, gw - 60 - (flat ? 48 : 0), 14, 600), gx + 46, middle, 14, C.text, 600);
     if (flat) hud.text('Ortho', gx + gw - 14, middle, 12, C.muted, 500, 'right');

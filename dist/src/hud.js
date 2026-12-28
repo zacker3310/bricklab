@@ -126,7 +126,7 @@ export class HUD {
         Math.max(1, Math.abs(s.box.y1 - s.box.y0)),
         2,
         null,
-        '#ffffff',
+        C.focus,
       );
     // Before the bubble of an aimed ghost, which keeps off what is already there.
     const panel = viewPanelShown(s, touch);
@@ -205,7 +205,7 @@ function focusMark(hud, { x, y, w, h }) {
     top = Math.max(3, y - 3),
     right = Math.min(hud.w - 3, x + w + 3),
     bottom = Math.min(hud.h - 3, y + h + 3);
-  hud.rr(left, top, right - left, bottom - top, 12, null, '#ffffff');
+  hud.rr(left, top, right - left, bottom - top, 12, null, C.focus);
 }
 // The chip of an action that keeps going, and its Stop button. It is laid out before any message, so it does not move
 // under the finger or the pointer when one comes or goes. An open catalog or menu leaves less room: the chip then lies
@@ -233,9 +233,9 @@ function stopChip(hud, touch) {
     }
   }
   const { x, y } = spot || at(w, h);
-  hud.rr(x, y, w, h, h / 2, C.yellow, null, { role: 'toast' });
-  hud.text(label, x + 18, y + h / 2, 14, '#17202a', 650);
-  hud.button('sticky:stop', 'Stop', x + w - 74, y + (h - bh) / 2, 64, bh, { small: true, fill: '#24323f' });
+  hud.rr(x, y, w, h, h / 2, C.brand, null, { role: 'toast' });
+  hud.text(label, x + 18, y + h / 2, 14, C.brandInk, 650);
+  hud.button('sticky:stop', 'Stop', x + w - 74, y + (h - bh) / 2, 64, bh, { small: true, fill: C.button });
 }
 // Zones that are not controls: what a press lands on beside the catalog or the menu, and the catalog's own panel.
 const BACKDROP = [
@@ -297,7 +297,7 @@ function message(hud, touch) {
   }
   const { x, y, w, h, rows } = best,
     bh = touch ? 44 : 30;
-  hud.rr(x, y, w, h, 12, '#263a43', '#5f8586', { role: 'toast' });
+  hud.rr(x, y, w, h, 12, C.panel, C.line, { role: 'toast' });
   // A press reaches the build through a message, which comes and goes over it by itself.
   hud.items.at(-1).passes = true;
   const name = hud.zones.findIndex((z) => z.id === 'lib:rename'),

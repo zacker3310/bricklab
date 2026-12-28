@@ -74,7 +74,7 @@ const ORPHANED = build(
 const TILE = build('Tile', [piece('tile', 't24', 0, 0, 0, COLOR.stone)]);
 
 // The marker Check draws beside each kind of finding. Mirrors SEVERITY in dist/src/hud.js.
-const MARKER = { error: '#ef6454', warning: '#f4c747', info: '#98aab8' };
+const MARKER = { error: '#b4381a', warning: '#8a5a12', info: '#526d83' };
 
 // What the Check button in the top bar says, once the studio has looked the build over and found exactly `codes`.
 // The button sits between Parts and My builds.
@@ -426,7 +426,7 @@ test('Check reports a pattern that cannot regenerate, and Show selects the piece
   page,
 }) => {
   await studio.open({ project: ORPHANED });
-  const patternSays = async () => after(await textShown(studio), 'PATTERNS').slice(0, 2);
+  const patternSays = async () => after(await textShown(studio), 'Patterns').slice(0, 2);
   // The file opens as it was saved. That its pattern can't be worked out is a fact, so the button lights up.
   expect(await checkSays(studio, ['pattern', 'separate'])).toEqual(['Check 1']);
   expect((await studio.diag()).project).toEqual(ORPHANED);

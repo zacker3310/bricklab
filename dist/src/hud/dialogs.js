@@ -112,16 +112,16 @@ export function modal(type) {
     ),
     x = (w - mw) / 2,
     y = (h - mh) / 2;
-  this.items.push({ kind: 'scrim', color: '#080f18c7' });
+  this.items.push({ kind: 'scrim', color: C.shade });
   this.zones = [];
   if (type === 'projects') return buildsDialog(this);
-  this.rr(x, y, mw, mh, 22, '#1a2734', '#4d6172');
+  this.rr(x, y, mw, mh, 22, C.dialog, C.edge);
   if (touch) this.button('close', '×', x + mw - 52, y + 8, 44, 44);
   else this.button('close', '×', x + mw - 50, y + 16, 32, 32);
   // A title too long for the room beside Close takes two lines.
   const most = this.w < 500 ? 19 : 24;
   const titles = {
-    help: 'A Little Help. A Lot of Possibility.',
+    help: 'Help',
     new: 'Start Fresh?',
     settings: 'Workshop Settings',
     check: 'Check the Build',
@@ -154,7 +154,7 @@ export function modal(type) {
       f.slice(page * per, page * per + per).forEach((item, i) => {
         const yy = y + 70 + i * (high + 8),
           index = page * per + i;
-        this.rr(x + 20, yy, mw - 40, high, 12, '#253644', null, { role: 'card' });
+        this.rr(x + 20, yy, mw - 40, high, 12, C.card, null, { role: 'card' });
         this.rr(x + 32, yy + 14, 10, high - 28, 5, SEVERITY[item.severity], null, { role: 'card' });
         if (found) {
           const { head, why, fix } = found.cards[index],
@@ -221,7 +221,7 @@ export function modal(type) {
         def = part(r.part),
         name = titled(r.name),
         colour = titled(r.colour);
-      this.rr(x + 20, yy, mw - 40, 40, 10, '#253644', null, { role: 'card' });
+      this.rr(x + 20, yy, mw - 40, 40, 10, C.card, null, { role: 'card' });
       this.piece(def, x + 48, yy + 11, pictureScale(def, 6, 14), r.hex, r.finish);
       // On a narrow screen the colour goes under the name, because beside it there is no room.
       if (mw < 440) {
@@ -248,7 +248,7 @@ export function modal(type) {
       const xx = x + left,
         yy = y + down,
         room = wide - 2 * inset - toggle - 6;
-      this.rr(xx, yy, wide, height, 12, '#253644', null, { role: 'card' });
+      this.rr(xx, yy, wide, height, 12, C.card, null, { role: 'card' });
       this.text(label, xx + inset, yy + 26, this.fit(label, room, 16, 650), C.text, 650);
       lines.forEach((line, i) =>
         this.text(line, xx + inset, yy + (low ? 60 : 52) + i * size * (low ? 1.35 : 1.45), size, C.muted),

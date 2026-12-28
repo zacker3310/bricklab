@@ -65,6 +65,13 @@ export function hideSplash() {
   gone.addEventListener('transitionend', remove, { once: true });
   setTimeout(remove, 800);
 }
+// The words of the studio are measured and printed once, so the font has to be there first. One that does not come is not
+// waited for longer than this, in milliseconds, and the system's own is used.
+const FONT_WAIT = 1500;
+export function fontReady() {
+  const loaded = document.fonts?.load('600 14px Geist').catch(() => {});
+  return Promise.race([loaded, new Promise((done) => setTimeout(done, FONT_WAIT))]);
+}
 export let fallback = null;
 export function chooseRenderer() {
   // The renderer is WebGPU unless WebGPU has already failed in this browser: some phone GPUs reject pipelines desktop GPUs

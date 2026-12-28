@@ -9,7 +9,7 @@ import { leading } from '../symmetry.js';
 import { exactBox, measure, STUD_MM, PLATE_MM } from '../cad.js';
 import { patternCopies, patternWords, resolve } from '../params.js';
 import { shortcut, commandKey } from '../commands.js';
-import { mm, C, plural } from './theme.js';
+import { mm, AXIS, C, plural } from './theme.js';
 import { sectionKeys } from './inside.js';
 import { hingeInHand, hingeKeys, hingeRow } from './hinge.js';
 import { clip, solid, room, clearSpot, evenSize, pictureScale } from './primitives.js';
@@ -144,7 +144,7 @@ export function inspector() {
     turned = list.some((b) => s.model.turned?.has(b.id)),
     { rows, pitch, field, words, whole } = inspectorRows(this, top, hinge ? 4 : 3),
     ph = 56 + (field ? (hinge ? 4 : 3) * field : 0) + words + rows.length * pitch + 12;
-  this.rr(x, top, pw, ph, 16, '#172330f2');
+  this.rr(x, top, pw, ph, 16, C.panel);
   this.text(title, x + 14, top + 20, this.fit(title, pw - 28, 14, 700), C.text, 700);
   // What stands here of a side that is turned is what it has with the hinge closed.
   const size = `${turned ? 'Closed: ' : ''}${sx} × ${sz} studs, ${plural(sy, 'plate')}`;
@@ -158,7 +158,7 @@ export function inspector() {
       ['z', 'Z', from.z, 'studs'],
     ].forEach(([a, label, v, unit]) => {
       const by = s.half && a !== 'y' ? 'half a stud' : 'one';
-      this.text(label, x + 14, y + rh / 2, 13, { x: '#ef6454', y: '#65a45b', z: '#6ea3e6' }[a], 750);
+      this.text(label, x + 14, y + rh / 2, 13, AXIS[a], 750);
       this.button(`xf:nudge:${a}:-1`, '−', x + 30, y, rh, rh, { aria: `Move ${label} down ${by}` });
       this.field(
         'field:' + a,
@@ -314,9 +314,9 @@ export function transformBar() {
     // the place of the ones that nudge, which are behind More then.
     strip = hinge && !land ? 64 : 0;
   if (more) acts.push(['edit:more', 'More', MORE_BUTTON]);
-  this.rr(left, y0 - 6, width, height, 16, '#172330f5', null);
+  this.rr(left, y0 - 6, width, height, 16, C.panel, null);
   if (strip) {
-    this.rr(left, y0 - 6 - strip, width, 58, 16, '#172330f5', null);
+    this.rr(left, y0 - 6 - strip, width, 58, 16, C.panel, null);
     hingeKeys(this, hinge, left + 8, y0 - strip, room, 4);
   } else if (hinge) hingeKeys(this, hinge, left + 8, y0, 6 * top.bw + 5 * gap, gap);
   if (strip || !hinge) nudgeKeys(this, left + 8, y0, top.bw, gap);
@@ -348,8 +348,8 @@ export function measurePanel(touch) {
     pw = touch ? Math.min(this.w - 72, 300) : 250,
     top = { x: (this.w - pw) / 2, y: this.toastY, w: pw, h: 136 },
     { x, y } = touch ? clearSpot(top, room(this), solid(this)) || top : { x: this.w - pw - 72, y: 90 };
-  this.rr(x, y, pw, 136, 16, '#172330f2');
-  this.text('MEASURE', x + 14, y + 20, 11, C.muted, 700);
+  this.rr(x, y, pw, 136, 16, C.panel);
+  this.text('Measure', x + 14, y + 20, 11, C.muted, 700);
   if (turned) {
     this.lines('There is a turned piece in this. Close the hinge to measure to it.', pw - 28, 13).forEach((line, i) =>
       this.text(line, x + 14, y + 44 + i * 18, 13, C.text),
@@ -380,7 +380,7 @@ export function stepsBar(touch) {
     step = list[i],
     box = stepsBox(this),
     { x, y, w: pw } = box;
-  this.rr(x, y, pw, 84, 18, '#172330f7', null);
+  this.rr(x, y, pw, 84, 18, C.panel, null);
   const bw = 46;
   this.button('steps:prev', '‹', x + 10, y + 19, bw, 46, { disabled: i === 0, aria: 'Previous Step', keys: '←' });
   this.button('steps:next', '›', x + pw - 10 - bw - 58, y + 19, bw, 46, {
@@ -412,7 +412,7 @@ export function stepsBar(touch) {
     // While the steps are edited the words are where a sub-build gets its name.
     if (edit && (step.sub || step.attach)) {
       const name = { id: 'steps:name', x: x + 60, y: y + 12, w: Math.max(LEAST, words + 10), h: 60 };
-      this.rr(name.x, name.y, name.w, name.h, 10, '#22313e', C.line);
+      this.rr(name.x, name.y, name.w, name.h, 10, C.card, C.line);
       this.zones.push({ ...name, label: `Sub-build ${step.name}. Press to rename it.` });
     }
     this.text(count, x + 66, y + 26, 14, C.text, 700);
@@ -424,7 +424,7 @@ export function stepsBar(touch) {
     const px = from + k * 62,
       def = part(p.part);
     const { n, on } = pickedOf(this.s, p);
-    this.rr(px, y + 12, 56, 60, 10, '#22313e', on ? C.yellow : null, { role: 'card' });
+    this.rr(px, y + 12, 56, 60, 10, C.card, on ? C.on : null, { role: 'card' });
     this.piece(def, px + 28, y + 22, pictureScale(def, 9, 22), p.color, p.finish);
     this.text(on ? `${on} of ${n}` : `× ${p.qty}`, px + 28, y + 60, 12, C.text, 650, 'center');
     if (edit) {
@@ -459,7 +459,7 @@ export function designPanel(x, y, mw, mh) {
     perF = Math.max(1, Math.floor((room - perP * rh) / fh)),
     pages = Math.max(1, Math.ceil(Math.max(rows.length / perP, m.features.length / perF))),
     page = Math.min(s.page, pages - 1);
-  this.text('PARAMETERS', x + 24, top, 11, C.muted, 700);
+  this.text('Parameters', x + 24, top, 11, C.muted, 700);
   let yy = top + (touch ? 10 : 14);
   if (!rows.length)
     this.text(
@@ -482,7 +482,7 @@ export function designPanel(x, y, mw, mh) {
     this.field('param:edit:' + i, p.expr, ex, yy, ew, h, `Expression for ${p.name}. Click to type.`);
     const shown = err ? err : `= ${+values[p.name].toFixed(4)}`,
       vw = x + mw - 24 - 44 - 8 - (ex + ew + 10);
-    this.text(shown, ex + ew + 10, yy + h / 2, this.fit(shown, vw, err ? 12 : 14, 500), err ? '#ff9a8f' : C.text, 500);
+    this.text(shown, ex + ew + 10, yy + h / 2, this.fit(shown, vw, err ? 12 : 14, 500), err ? C.error : C.text, 500);
     this.button('param:remove:' + i, '×', x + mw - 24 - 44, yy, 44, h, { aria: `Remove ${p.name}` });
     yy += rh;
   });
@@ -495,7 +495,7 @@ export function designPanel(x, y, mw, mh) {
   }
   const patterns = m.features.slice(page * perF, page * perF + perF);
   // Not alone at the foot of a page that has only parameters.
-  if (patterns.length || !m.features.length) this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
+  if (patterns.length || !m.features.length) this.text('Patterns', x + 24, yy, 11, C.muted, 700);
   yy += touch ? 10 : 14;
   if (!m.features.length)
     this.text(
@@ -515,9 +515,9 @@ export function designPanel(x, y, mw, mh) {
       wide = above ? mw - 64 : mw - 230,
       line = above ? yy + 21 : yy + (fh - 4) / 2,
       middle = above ? yy + fh - 8 - h / 2 : line;
-    this.rr(x + 20, yy, mw - 40, fh - 4, 10, '#253644', null, { role: 'card' });
+    this.rr(x + 20, yy, mw - 40, fh - 4, 10, C.card, null, { role: 'card' });
     this.text(clip(this, head, wide, 13, 650), x + 32, line - 7, 13, C.text, 650);
-    this.text(clip(this, sub, wide, 11), x + 32, line + 9, 11, error ? '#ff9a8f' : C.muted);
+    this.text(clip(this, sub, wide, 11), x + 32, line + 9, 11, error ? C.error : C.muted);
     this.button('pattern:edit:' + i, 'Edit', x + mw - 186, middle - h / 2, 70, h, {
       small: true,
       aria: `Edit ${f.name}`,

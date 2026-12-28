@@ -49,12 +49,12 @@ const RESTORED = 'Restored on this device';
 // Everything the desktop studio writes with nothing open over it, in the order it lays it out: the top bar, the
 // catalog on its Bricks tab, the size of the plate, the toolbar and its hint, then the status line.
 const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate = '32 × 32' }) => [
-  'BRICKLAB',
+  'Bricklab',
   '/',
   name,
   saved,
   ...['Commands', 'Steps', 'Parts', check, 'Design', 'My Builds', 'Export', 'Snapshot'],
-  'PIECES',
+  'Pieces',
   'Search Pieces',
   ...[
     'Bricks',
@@ -71,13 +71,13 @@ const frame = ({ name, saved, check = 'Check', hint = HINT.build, pieces, plate 
     'Starred',
   ],
   ...['1 × 1', '1 × 2', '1 × 3', '1 × 4', '1 × 6', '1 × 8', '2 × 2', '2 × 3', '2 × 4', '2 × 6', '2 × 2', 'Corner'],
-  'COLOUR',
+  'Colour',
   'Sunflower',
-  'PIECE IN HAND',
+  'Piece in Hand',
   'Brick 2 × 4',
   '0°',
   plate,
-  'STUDS',
+  'Studs',
   'View',
   'Sym',
   ...['Build', 'Select', 'Move', 'Measure', 'Rotate'],

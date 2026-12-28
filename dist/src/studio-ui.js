@@ -1,12 +1,12 @@
 import { PICTURED, standing } from './mould.js';
 import * as T from 'three';
 import { materialOf } from './finishes.js';
-// Builds the HUD's display list out of the same plastic as the bricks: panels and buttons are moulded tiles, labels and
-// icons are printed decals, catalog pieces are real part geometry and colour swatches are round plates. It renders in
-// its own scene over the build, with an orthographic camera measured in CSS pixels so the HUD's layout maps 1:1.
-const FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, sans-serif',
-  DPR = () => Math.min(devicePixelRatio, 2);
-// Tile thickness in pixels by role; buttons stand proud of the panels they sit on.
+import { C, FONT } from './hud/theme.js';
+// Draws the HUD's display list: panels and buttons are flat, unlit tiles in exactly the colours of theme.js, labels and
+// icons are printed on them, and only what stands for a brick, the catalog's pieces and the swatches, is lit plastic. It
+// renders in its own scene over the build, with an orthographic camera measured in CSS pixels so the HUD's layout maps 1:1.
+const DPR = () => Math.min(devicePixelRatio, 2);
+// How far in pixels a tile stands above what it is on, by role. It only decides what lies over what.
 const DEPTH = { panel: 6, button: 7, card: 5, swatch: 5, toast: 7 };
 // Accepts #rgb, #rrggbb, #rrggbbaa or a CSS name; returns a colour and an opacity.
 function parse(css) {
@@ -18,9 +18,35 @@ function parse(css) {
     opacity: full.length === 8 ? parseInt(full.slice(6), 16) / 255 : 1,
   };
 }
-// Inks that are dark. What is half covered by one is mixed in linear light and comes out far nearer to the ground than to
-// the ink, so dark words on a yellow tile looked thin and pale where light ones on a dark tile do not.
-const DARK = new Set(['#17202a', '#202830']);
+// The whole frame goes through the Khronos Neutral tone mapping of the build, which darkens dark colours a good deal and
+// light ones a little. This is its inverse: the colour to draw for `css` to be what is seen.
+const FROM = 0.76,
+  SPAN = 1 - FROM;
+export function unmapped(css) {
+  const { color, opacity } = parse(css);
+  let peak = Math.max(color.r, color.g, color.b);
+  if (peak > FROM) {
+    const seen = Math.min(peak, 0.985),
+      before = SPAN ** 2 / (1 - seen) - SPAN + FROM,
+      grey = 1 - 1 / (0.15 * (before - seen) + 1);
+    for (const k of ['r', 'g', 'b']) color[k] = (Math.max(0, (color[k] - seen * grey) / (1 - grey)) * before) / seen;
+    peak = before;
+  }
+  const least = Math.min(color.r, color.g, color.b),
+    taken = least < 0.04 ? Math.sqrt(least / 6.25) - least : 0.04;
+  for (const k of ['r', 'g', 'b']) color[k] += taken;
+  return { color, opacity };
+}
+// The same as an ink for a canvas, which holds nothing brighter than white.
+const inkOf = (css) => '#' + unmapped(css).color.getHexString();
+// Whether an ink is dark. What is half covered by one is mixed in linear light and comes out far nearer to the ground than
+// to the ink, so dark words on a light tile looked thin and pale where light ones on a dark tile do not.
+const isDark = (css) => {
+  const { r, g, b } = parse(css).color;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.13;
+};
+// `a` with some of `b` in it.
+const mixed = (a, b, share) => '#' + parse(a).color.lerp(parse(b).color, share).getHexString();
 // Gives the edges of dark words the cover that makes them as dark as they are meant to be.
 function deepen(c) {
   const { canvas } = c,
@@ -433,7 +459,6 @@ function rounded(w, h, r) {
 // For how many redraws a tile or a line of words that nothing shows is kept, so that what goes and comes back, as a dialog
 // does, is there.
 const IDLE = 60;
-const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
   // `shine` gives the room that metal reflects. `letGo` has the renderer drop what it noted of a mesh's buffers.
   constructor(geometries, shine, letGo) {
@@ -443,16 +468,9 @@ export class StudioUI {
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
     this.camera.position.z = 2000;
-    // Balanced so a flat tile facing the viewer shows close to its designed colour (ambient ≈ 0.5, sun ≈ 0.45 of albedo),
-    // with the sun low and to the upper left so bevels shade and highlights skim off rather than glare across every face.
+    // The light on the pieces and the swatches, low and from the upper left. Nothing else in this scene takes light.
     this.scene.add(new T.AmbientLight('#ffffff', Math.PI * 0.5));
     this.sun = new T.DirectionalLight('#ffffff', 2.4);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.6;
-    // The UI only changes when it's rebuilt, so its shadows are re-rendered then rather than on every orbiting frame.
-    this.sun.shadow.autoUpdate = false;
     this.scene.add(this.sun, this.sun.target);
     this.cache = { geometry: new Map(), material: new Map(), texture: new Map() };
     this.pools = new Map();
@@ -466,13 +484,8 @@ export class StudioUI {
     this.h = h;
     Object.assign(this.camera, { left: 0, right: w, top: 0, bottom: -h });
     this.camera.updateProjectionMatrix();
-    // Light from the upper left and in front, so tiles shade like the bricks and cast short shadows down and to the right.
     this.sun.target.position.set(w / 2, -h / 2, 0);
     this.sun.position.set(w / 2 - 1300, -h / 2 + 1500, 1600);
-    const s = Math.max(w, h);
-    Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 5000 });
-    this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.needsUpdate = true;
   }
   geometry(key, make) {
     let g = this.cache.geometry.get(key);
@@ -491,7 +504,7 @@ export class StudioUI {
     return m;
   }
   // Meshes are pooled per geometry so a redraw (a hover, a toast) only moves and recolours what already exists.
-  mesh(geometry, material, { cast = false, receive = false } = {}) {
+  mesh(geometry, material) {
     let pool = this.pools.get(geometry);
     if (!pool) {
       pool = { list: [], used: 0, idle: 0 };
@@ -504,30 +517,12 @@ export class StudioUI {
       this.scene.add(m);
     }
     m.material = material;
-    m.castShadow = cast;
-    m.receiveShadow = receive;
     m.visible = true;
     m.position.set(0, 0, 0);
     m.rotation.set(0, 0, 0);
     m.scale.set(1, 1, 1);
     m.renderOrder = 0;
-    m.matrixAutoUpdate = true;
     return m;
-  }
-  // The shadow of a piece that is pictured, on what is `base` high. In its full depth a small picture would throw it out of
-  // its tile, so the piece throws none and one that is not seen, a good deal flatter, does it for it.
-  shadowOf({ geometry, position, quaternion, scale }, base) {
-    const m = this.mesh(
-        geometry,
-        this.material('shadow', () => new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })),
-        { cast: true },
-      ),
-      flatter = 0.35;
-    m.matrixAutoUpdate = false;
-    m.matrix
-      .makeScale(1, 1, flatter)
-      .multiply(new T.Matrix4().compose(new T.Vector3(), quaternion, scale))
-      .setPosition(position.x, position.y, base + (position.z - base) * flatter);
   }
   plastic(css) {
     return this.material('plastic' + css, () => {
@@ -549,54 +544,38 @@ export class StudioUI {
   }
   flat(css) {
     return this.material('flat' + css, () => {
-      const { color, opacity } = parse(css);
+      const { color, opacity } = unmapped(css);
       return new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
     });
   }
-  // A tile: a rounded slab with a soft bevel, its back face at z=0 and its face at z=depth.
-  tileGeometry(w, h, r, depth) {
-    const k = `tile${w.toFixed(1)}x${h.toFixed(1)}r${r}d${depth}`;
-    return this.geometry(k, () => {
-      const bevel = Math.min(1.6, depth / 3, w / 4, h / 4);
-      const g = new T.ExtrudeGeometry(rounded(w - bevel * 2, h - bevel * 2, Math.max(0, r - bevel)), {
-        depth: depth - bevel * 2,
-        bevelEnabled: true,
-        bevelThickness: bevel,
-        bevelSize: bevel,
-        bevelSegments: 2,
-        curveSegments: 6,
-      });
-      g.translate(0, 0, bevel);
-      return g;
-    });
+  tileGeometry(w, h, r) {
+    return this.geometry(`tile${w.toFixed(1)}x${h.toFixed(1)}r${r}`, () => new T.ShapeGeometry(rounded(w, h, r), 8));
   }
   // A wheel segment: a curved tile spanning `span` radians centred on angle 0, between radii r0 and r1, with a small gap each side.
-  sectorGeometry(r0, r1, span, depth) {
-    const k = `sector${r0}-${r1}-${span.toFixed(3)}d${depth}`;
-    return this.geometry(k, () => {
-      const bevel = 1.4,
-        gap = 2.5,
-        a0 = -span / 2 + gap / r0,
-        a1 = span / 2 - gap / r0,
-        b0 = -span / 2 + gap / r1,
-        b1 = span / 2 - gap / r1,
+  sectorGeometry(r0, r1, span) {
+    return this.geometry(`sector${r0}-${r1}-${span.toFixed(3)}`, () => {
+      const gap = 1.5,
+        a = span / 2 - gap / r0,
+        b = span / 2 - gap / r1,
         s = new T.Shape();
-      s.moveTo((r1 - bevel) * Math.cos(b0), (r1 - bevel) * Math.sin(b0));
-      s.absarc(0, 0, r1 - bevel, b0, b1, false);
-      s.lineTo((r0 + bevel) * Math.cos(a1), (r0 + bevel) * Math.sin(a1));
-      s.absarc(0, 0, r0 + bevel, a1, a0, true);
+      s.absarc(0, 0, r1, -b, b, false);
+      s.absarc(0, 0, r0, a, -a, true);
       s.closePath();
-      const g = new T.ExtrudeGeometry(s, {
-        depth: depth - bevel * 2,
-        bevelEnabled: true,
-        bevelThickness: bevel,
-        bevelSize: bevel,
-        bevelSegments: 2,
-        curveSegments: 10,
-      });
-      g.translate(0, 0, bevel);
-      return g;
+      return new T.ShapeGeometry(s, 24);
     });
+  }
+  // A line round a box, inside its edge. What marks a choice is wider than what only sets two grounds apart.
+  outline(css, x, y, w, h, r, z) {
+    const width = css === C.line ? 1 : 2,
+      ring = (by, thick, color) =>
+        this.mesh(this.ringGeometry(w - 2 * by, h - 2 * by, Math.max(0, r - by), thick), this.flat(color)).position.set(
+          x + w / 2,
+          -(y + h / 2),
+          z,
+        );
+    ring(width, width, css);
+    // Over the build the ground can be anything, so a white line has a dark one round it.
+    if (css === C.focus) ring(0, 1.5, C.on);
   }
   ringGeometry(w, h, r, width) {
     const k = `ring${w.toFixed(1)}x${h.toFixed(1)}r${r}w${width}`;
@@ -707,34 +686,25 @@ export class StudioUI {
       if (it.kind === 'tile') {
         const base = under(it.x + it.w / 2, it.y + it.h / 2);
         if (!it.fill) {
-          if (it.stroke && STROKES.has(it.stroke.toLowerCase()))
-            this.mesh(this.ringGeometry(it.w, it.h, it.r, 2), this.flat(it.stroke)).position.set(
-              it.x + it.w / 2,
-              -(it.y + it.h / 2),
-              base + 0.6,
-            );
+          if (it.stroke) this.outline(it.stroke, it.x, it.y, it.w, it.h, it.r, base + 0.6);
           continue;
         }
-        const depth = DEPTH[it.role] || DEPTH.panel,
-          lift = it.pressed ? -2.5 : it.hover ? 2 : 0,
-          z = base + lift;
-        const m = this.mesh(this.tileGeometry(it.w, it.h, it.r, depth), this.plastic(it.fill), {
-          cast: true,
-          receive: true,
-        });
-        m.position.set(it.x + it.w / 2, -(it.y + it.h / 2), z);
-        if (it.stroke && STROKES.has(it.stroke.toLowerCase()))
-          this.mesh(this.ringGeometry(it.w - 4, it.h - 4, Math.max(0, it.r - 2), 2), this.flat(it.stroke)).position.set(
-            it.x + it.w / 2,
-            -(it.y + it.h / 2),
-            z + depth + 0.3,
-          );
-        stack.push({ x: it.x, y: it.y, w: it.w, h: it.h, top: z + depth });
+        const top = base + (DEPTH[it.role] || DEPTH.panel),
+          // A button has a colour of its own for the mouse; a card or a field darkens a little.
+          share = it.pressed ? 0.12 : it.hover && it.role !== 'button' ? 0.06 : 0,
+          fill = share ? mixed(it.fill, C.text, share) : it.fill;
+        this.mesh(this.tileGeometry(it.w, it.h, it.r), this.flat(fill)).position.set(
+          it.x + it.w / 2,
+          -(it.y + it.h / 2),
+          top,
+        );
+        if (it.stroke) this.outline(it.stroke, it.x, it.y, it.w, it.h, it.r, top + 0.3);
+        stack.push({ x: it.x, y: it.y, w: it.w, h: it.h, top });
         continue;
       }
       if (it.kind === 'sector') {
         // The slots stand side by side on whatever is highest under any of them, and not each on the one before: that made a
-        // tower of them, whose shadow fell on the colours of the ring.
+        // tower of them, which hid the colours of the ring.
         if (wheel?.cx !== it.cx || wheel.cy !== it.cy)
           wheel = {
             cx: it.cx,
@@ -752,16 +722,14 @@ export class StudioUI {
                 .map((t) => t.top),
             ),
           };
-        const { base } = wheel,
-          lift = it.pressed ? -2.5 : it.hover ? 3 : 0,
-          depth = DEPTH.button,
-          m = this.mesh(this.sectorGeometry(it.r0, it.r1, it.span, depth), this.plastic(it.fill), {
-            cast: true,
-            receive: true,
-          });
-        m.position.set(it.cx, -it.cy, base + lift);
+        const top = wheel.base + DEPTH.button,
+          m = this.mesh(
+            this.sectorGeometry(it.r0, it.r1, it.span),
+            this.flat(it.pressed ? mixed(it.fill, C.text, 0.12) : it.fill),
+          );
+        m.position.set(it.cx, -it.cy, top);
         m.rotation.z = -it.angle;
-        stack.push({ x: it.cx - it.r1, y: it.cy - it.r1, w: it.r1 * 2, h: it.r1 * 2, top: base + lift + depth });
+        stack.push({ x: it.cx - it.r1, y: it.cy - it.r1, w: it.r1 * 2, h: it.r1 * 2, top });
         continue;
       }
       if (it.kind === 'swatch') {
@@ -789,18 +757,10 @@ export class StudioUI {
           }
           return merged;
         });
-        const m = this.mesh(g, it.finish ? this.finished(it.finish, it.color) : this.plastic(it.color), {
-          cast: true,
-          receive: true,
-        });
+        const m = this.mesh(g, it.finish ? this.finished(it.finish, it.color) : this.plastic(it.color));
         if (it.finish) m.renderOrder = layer * 3;
         m.position.set(it.x + it.w / 2, -(it.y + it.h / 2), base + lift);
-        if (it.selected)
-          this.mesh(this.ringGeometry(r * 2, r * 2, r, 2), this.flat('#ffffff')).position.set(
-            it.x + it.w / 2,
-            -(it.y + it.h / 2),
-            base + lift + 5.2,
-          );
+        if (it.selected) this.outline(C.focus, it.x - 1, it.y - 1, it.w + 2, it.h + 2, r + 2, base + lift + 5.2);
         stack.push({ x: it.x, y: it.y, w: it.w, h: it.h, top: base + lift + 7.5 });
         continue;
       }
@@ -823,14 +783,12 @@ export class StudioUI {
                       vertexColors: true,
                     }),
                 ),
-            { cast: false, receive: false },
           );
         if (it.finish) m.renderOrder = layer * 3;
         const { x, y, z, top } = standing(T, geometry, s, base);
         m.rotation.set(...PICTURED);
         m.scale.setScalar(s);
         m.position.set(it.x - x, -(it.y + it.scale * 0.55) - y, z);
-        this.shadowOf(m, base);
         highest = Math.max(highest, top);
         continue;
       }
@@ -842,25 +800,25 @@ export class StudioUI {
           height = Math.ceil(it.size * 1.5);
         const tex = this.texture(`text|${font}|${it.color}|${it.rtl ? 'rtl' : ''}|${it.str}`, width, height, (c) => {
           c.font = font;
-          c.fillStyle = it.color;
+          c.fillStyle = inkOf(it.color);
           c.textBaseline = 'middle';
           // Which way a line is written decides where its numbers and its full stop stand.
           c.textAlign = 'left';
           c.direction = it.rtl ? 'rtl' : 'ltr';
           c.fillText(it.str, 2, height / 2);
-          if (DARK.has(it.color)) deepen(c);
+          if (isDark(it.color)) deepen(c);
         });
         tex.userData.used = true;
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;
         // Between two pixels a stroke is spread over both, and a dark one is then too pale to read.
-        const whole = (at, size) => (DARK.has(it.color) ? Math.round((at - size / 2) * DPR()) / DPR() + size / 2 : at);
+        const whole = (at, size) => (isDark(it.color) ? Math.round((at - size / 2) * DPR()) / DPR() + size / 2 : at);
         this.print(tex, whole(x, width), whole(it.y, height), under(it.x, it.y) + 0.4, decal());
         continue;
       }
       if (it.kind === 'icon') {
         const tex = this.texture(`icon|${it.type}|${it.color}`, 24, 24, (c) => {
           c.translate(12, 12);
-          drawIcon(c, it.type, it.color);
+          drawIcon(c, it.type, inkOf(it.color));
         });
         this.print(tex, it.x, it.y, under(it.x, it.y) + 0.4, decal());
         continue;
@@ -885,6 +843,5 @@ export class StudioUI {
     for (const pool of this.pools.values())
       for (let i = pool.used; i < pool.list.length; i++) pool.list[i].visible = false;
     this.dropIdle();
-    this.sun.shadow.needsUpdate = true;
   }
 }

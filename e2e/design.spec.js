@@ -123,7 +123,7 @@ async function typeExpression(studio, i, text) {
 async function parametersListed(studio) {
   const rows = [];
   let row = [];
-  for (const label of after(await textShown(studio), 'PARAMETERS', 'Add Parameter')) {
+  for (const label of after(await textShown(studio), 'Parameters', 'Add Parameter')) {
     if (label === '×') {
       rows.push(row);
       row = [];
@@ -134,7 +134,7 @@ async function parametersListed(studio) {
 
 // What Design says under PATTERNS: each pattern's numbered name, what it makes and its two buttons. A message, when
 // one is showing, comes after them.
-const patternsListed = async (studio) => after(await textShown(studio), 'PATTERNS');
+const patternsListed = async (studio) => after(await textShown(studio), 'Patterns');
 
 // Which of the first `count` parameters have what is wrong with them printed in red, where a value would be: between
 // the row's expression field and its remove button. The pointer is parked on the dialog's title first, because a
@@ -162,7 +162,7 @@ async function complaintsShown(studio, count) {
 test('Add parameter asks for a name and a value, and Design lists what each one comes to', async ({ studio, page }) => {
   await studio.open({ project: FENCE });
   expect(zoneIds(await openDesign(studio))).toEqual(['close', 'param:add']);
-  expect(after(await textShown(studio), 'PARAMETERS', 'Add Parameter')).toEqual([NO_PARAMETERS]);
+  expect(after(await textShown(studio), 'Parameters', 'Add Parameter')).toEqual([NO_PARAMETERS]);
   expect((await patternsListed(studio))[0]).toBe(NO_PATTERNS);
 
   await studio.click('param:add');

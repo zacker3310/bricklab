@@ -23,7 +23,7 @@ export function shareView(hud) {
     // Near the words, also where the column is long.
     foot = Math.min(h, 110);
   put(hud, shareWords(share), { x, y, w, h: foot - line }, { size: 14, color: C.text, top: true });
-  if (said) put(hud, said.text, { x, y: y + foot - line, w, h: line }, { color: C.yellow });
+  if (said) put(hud, said.text, { x, y: y + foot - line, w, h: line }, { color: C.on });
   // While the link is being made there is nothing to press that would be something else a moment later.
   if (state !== 'making')
     buttons.forEach(([id, label], i) => press(hud, id, label, at.buttons[i], { active: i === 0 }));

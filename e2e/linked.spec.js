@@ -23,7 +23,7 @@ const tower = piece('tower', 'b22', -1, 0, 5, COLOR.coral);
 const TOWER = build([tower], { version: 2, parameters: [{ name: 'mid', expr: '0' }] });
 const spot = ({ id, part, x, z, r }) => [id.replace(/^[^/]*(?=\/)/, 'f'), part, x, z, r];
 const spots = (d) => d.project.bricks.map(spot);
-const patternsListed = async (studio) => after(await textShown(studio), 'PATTERNS');
+const patternsListed = async (studio) => after(await textShown(studio), 'Patterns');
 
 async function pick(studio, brick) {
   await studio.press('w');

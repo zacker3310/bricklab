@@ -40,14 +40,26 @@ export function swatch(id, name, col, x, y, w, h, selected, finish) {
   this.zones.push({ id, label: name, x, y, w, h, ...(selected && { on: true }) });
 }
 export function button(id, label, x, y, w, h, options = {}) {
-  // `lit` is for a switch that shows by its picture that it is on, and `keys` is the key that does the same.
-  const { active = false, disabled = false, icon = null, small = false, fill = null, lit = false, keys } = options;
-  const over = this.hover === id && !disabled;
-  this.rr(x, y, w, h, 10, fill || (active ? C.yellow : over ? '#344454' : '#24323f'), null, {
-    role: 'button',
-    id: disabled ? null : id,
-  });
-  const fg = disabled ? '#677887' : active ? '#17202a' : lit ? C.yellow : C.text;
+  // `lit` is for a switch that is on, `ghost` for a button on a bar, which has no ground of its own until the mouse is
+  // over it, `next` for the one thing the studio waits for, which is yellow, and `keys` is the key that does the same.
+  const {
+    active = false,
+    disabled = false,
+    icon = null,
+    small = false,
+    fill = null,
+    lit = false,
+    ghost = false,
+    next = false,
+    keys,
+  } = options;
+  const over = this.hover === id && !disabled,
+    chosen = active || lit,
+    rest = ghost ? C.bar : C.button,
+    under = ghost ? C.button : C.hover,
+    ground = next ? (over ? C.brandHover : C.brand) : chosen ? C.on : over ? under : rest;
+  this.rr(x, y, w, h, 10, fill || ground, null, { role: 'button', id: disabled ? null : id });
+  const fg = disabled ? C.off : next ? C.brandInk : chosen ? C.onInk : C.text;
   if (icon) {
     this.icon(icon, x + w / 2, y + 18, fg);
     if (label) this.text(label, x + w / 2, y + h - 13, small ? 11 : 12, fg, 550, 'center');
@@ -62,7 +74,7 @@ export function button(id, label, x, y, w, h, options = {}) {
     id,
     label: options.aria || label || id,
     ...{ x, y, w, h, disabled },
-    ...((active || lit) && { on: true }),
+    ...(chosen && { on: true }),
     // With no word on it, not even a number, nothing on the button says what it is.
     ...(!/[\p{L}\p{N}]/u.test(label) && { picture: true }),
     ...(keys && { keys }),
@@ -118,7 +130,7 @@ export function textWidth(str, size, weight = 400) {
 }
 // A value you can click to type. It's a drawn tile until then; main.js puts a real input over it.
 export function field(id, value, x, y, w, h, label) {
-  this.rr(x, y, w, h, 8, '#101a24', null, { role: 'card', id });
+  this.rr(x, y, w, h, 8, C.well, null, { role: 'card', id });
   this.text(value, x + w / 2, y + h / 2, 14, C.text, 600, 'center');
   this.zones.push({ id, label, value, x, y, w, h });
 }

@@ -34,7 +34,7 @@ export function wheel(b, mobile) {
       mid = (inner + outer) / 2,
       ix = cx + mid * Math.cos(a),
       iy = cy + mid * Math.sin(a),
-      fg = why ? '#5d6d7a' : lit ? '#17202a' : C.text;
+      fg = why ? C.off : lit ? C.onInk : C.text;
     this.items.push({
       kind: 'sector',
       cx,
@@ -43,7 +43,7 @@ export function wheel(b, mobile) {
       r1: outer,
       angle: a,
       span: SEGMENT,
-      fill: why ? '#1b2631' : lit ? C.yellow : '#24323f',
+      fill: why ? C.card : lit ? C.on : C.button,
       hover: lit,
       pressed: this.pressed === id,
     });
@@ -63,7 +63,7 @@ export function wheel(b, mobile) {
     });
   });
   const r = inner - 4;
-  this.rr(cx - r, cy - r, r * 2, r * 2, r, '#172330', null, { role: 'card' });
+  this.rr(cx - r, cy - r, r * 2, r * 2, r, C.panel, null, { role: 'card' });
   this.zones.push({
     id: 'wheel:close',
     label: 'Close the wheel',

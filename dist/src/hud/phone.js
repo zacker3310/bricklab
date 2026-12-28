@@ -32,7 +32,7 @@ export function phone() {
   if (!land) {
     const top = sf.t + 6;
     this.toastY = top + 66;
-    this.rr(8, top, w - 16, 56, 18, '#131e2bea', null);
+    this.rr(8, top, w - 16, 56, 18, C.bar, null);
     this.button('menu:toggle', '', 16, top + 6, 44, 44, { icon: 'menu', aria: 'Menu' });
     const tw = w - 70 - 120;
     buildsName(this, { x: 64, y: top + 6, w: tw + 6, h: 44 });
@@ -47,7 +47,7 @@ export function phone() {
       dw = Math.min(600, w),
       dx = (w - dw) / 2;
     this.coachY = dockY - 60;
-    this.rr(dx + 8, dockY, dw - 16, 76, 20, '#131e2bf5', null);
+    this.rr(dx + 8, dockY, dw - 16, 76, 20, C.bar, null);
     this.dockY = dockY;
     this.button('tool:build', 'Build', dx + 14, dockY + 10, 50, 56, {
       icon: 'build',
@@ -76,7 +76,7 @@ export function phone() {
       bx = x + 10;
     this.toastY = 12 + sf.t;
     this.coachY = h - sf.b - 64;
-    this.rr(x, 8, 76, h - 16 - sf.b, 20, '#131e2bf5', null);
+    this.rr(x, 8, 76, h - 16 - sf.b, 20, C.bar, null);
     this.dockY = h - sf.b;
     const step = Math.min(64, (h - sf.b - 36) / 5),
       size = Math.min(56, Math.max(step - 4, Math.min(44, step - 1)));
@@ -112,7 +112,7 @@ export function phone() {
       );
     // The wheel of a piece and what Measure reads out need the room, or they would stand further down over the build.
     if (!s.wheel && !(s.tool === 'measure' && s.measure.length === 2)) {
-      this.rr(nx, 12, nw, 44, 14, '#131e2bea', null);
+      this.rr(nx, 12, nw, 44, 14, C.bar, null);
       buildsName(this, { x: nx, y: 12, w: nw, h: 44 });
     }
   }
@@ -147,12 +147,12 @@ export function phone() {
       cx = (w - cw) / 2,
       // Move has the way to its edit tools down there.
       cy = (s.tool === 'transform' ? this.dockY - 62 : this.coachY + 46) - ch;
-    this.rr(cx, cy, cw, ch, 16, C.yellow, null, { role: 'toast', id });
+    this.rr(cx, cy, cw, ch, 16, C.brand, null, { role: 'toast', id });
     const tile = this.items.at(-1);
     rows.forEach((row, i) =>
       this.text(
         ...[row, w / 2, cy + ch / 2 + (i - (rows.length - 1) / 2) * 18],
-        ...[rows.length > 1 ? 13 : size, '#17202a', 650, 'center'],
+        ...[rows.length > 1 ? 13 : size, C.brandInk, 650, 'center'],
       ),
     );
     // The second piece may be under it, so a tap goes through.
@@ -168,7 +168,7 @@ export function buildsName(hud, box, { size = 15, weight = 750 } = {}) {
     room = w - 6,
     id = 'lib:rename',
     small = Math.max(12, hud.fit(s.model.name, room, size, weight));
-  if (hud.hover === id) hud.rr(x, y, w, h, 10, '#24323f', null, { role: 'button', id });
+  if (hud.hover === id) hud.rr(x, y, w, h, 10, C.button, null, { role: 'button', id });
   hud.text(clip(hud, s.model.name, room, small, weight), x + 6, y + h / 2 - 8, small, C.text, weight);
   hud.text(clip(hud, s.saved, room, 11), x + 6, y + h / 2 + 10, 11, C.muted);
   hud.zones.push({ id, label: `Rename This Build: ${s.model.name}`, ...box });
@@ -179,7 +179,7 @@ export function pieceChip(x, y, w, h, square) {
     p = part(s.part),
     id = 'sheet:toggle',
     colour = titled(colourName(s.color, s.finish));
-  this.rr(x, y, w, h, 16, this.hover === id ? '#22313e' : '#172330', null, { role: 'button', id });
+  this.rr(x, y, w, h, 16, this.hover === id ? C.card : C.panel, null, { role: 'button', id });
   if (square) {
     this.piece(p, x + w / 2, y + 14, pictureScale(p, 9, 22), s.color, s.finish);
     this.text('Piece', x + w / 2, y + h - 13, 11, C.text, 550, 'center');
@@ -219,7 +219,7 @@ export function sheet() {
   const s = this.s,
     w = this.w,
     h = this.h;
-  this.items.push({ kind: 'scrim', color: '#080f1866' });
+  this.items.push({ kind: 'scrim', color: C.veil });
   this.zones.push({ id: 'sheet:close', label: 'Close the catalog', x: 0, y: 0, w, h });
   const pieces = piecesOf(s),
     nameWidth = Math.max(...TABS().map((name) => this.textWidth(name, 12, 550))),
@@ -237,10 +237,10 @@ export function sheet() {
     open = openPage(this, layout, pieces),
     // On its side the panel runs down to the edge of the screen; upright its lower corners lie under it.
     below = this.mode === 'landscape' ? 0 : 30;
-  this.rr(panel.x, panel.y, panel.w, panel.h + below, 26, '#16212d', null);
+  this.rr(panel.x, panel.y, panel.w, panel.h + below, 26, C.panel, null);
   this.zones.push({ id: 'sheet:panel', label: 'Catalog', ...panel });
   const bar = Math.min(48, handle.w - 8);
-  this.rr(handle.x + (handle.w - bar) / 2, handle.y + 3, bar, 6, 3, '#4d6172', null, { role: 'card' });
+  this.rr(handle.x + (handle.w - bar) / 2, handle.y + 3, bar, 6, 3, C.edge, null, { role: 'card' });
   this.zones.push({ id: 'sheet:handle', label: 'Close the catalog', ...handle });
   this.text('Pieces', handle.x, handle.y + 27, this.fit('Pieces', handle.w, 18, 800), C.text, 800);
   this.button('pieces', 'Search Pieces', search.x, search.y, search.w, search.h, { small: true });
@@ -266,7 +266,7 @@ export function menu() {
     sf = this.safe,
     desk = this.mode === 'desktop',
     land = this.mode === 'landscape';
-  this.items.push({ kind: 'scrim', color: '#080f1844' });
+  this.items.push({ kind: 'scrim', color: C.veil });
   this.zones.push({ id: 'menu:close', label: 'Close the menu', x: 0, y: 0, w, h });
   const every = [
     ['projects', 'My Builds', 'Your builds, starters and files'],
@@ -312,12 +312,12 @@ export function menu() {
 function menuRows(hud, items, { x, y, w, cols, pitch, ih }) {
   const cw = (w - 16) / cols,
     rows = Math.ceil(items.length / cols);
-  hud.rr(x, y, w, rows * pitch + 16, 20, '#16212d', null);
+  hud.rr(x, y, w, rows * pitch + 16, 20, C.panel, null);
   items.forEach(([id, label, sub], i) => {
     const yy = y + 8 + Math.floor(i / cols) * pitch,
       xx = x + 8 + (i % cols) * cw,
       zid = 'menu:' + id;
-    hud.rr(xx, yy, cw - 4, ih, 12, hud.hover === zid ? '#24323f' : '#1b2733', null, { role: 'card', id: zid });
+    hud.rr(xx, yy, cw - 4, ih, 12, hud.hover === zid ? C.button : C.card, null, { role: 'card', id: zid });
     hud.text(label, xx + 14, yy + ih / 2 - 9, hud.fit(label, cw - 32, 15, 600), C.text, 600);
     // In a narrow column the longest of these do not fit, and the name has to do.
     const small = hud.fit(sub, cw - 24, 11, 400);
@@ -343,7 +343,7 @@ export function aimBubble() {
     ghost = { x: a.screen.x - 24, y: a.screen.y - 20, w: 48, h: 48 },
     taken = solid(this),
     { x, y } = clearSpot(above, room(this), [...taken, ghost]) || clearSpot(above, room(this), taken) || above;
-  this.rr(x, y, bw, bh, 18, '#172330f5', null, { role: 'toast' });
+  this.rr(x, y, bw, bh, 18, C.panel, null, { role: 'toast' });
   this.button('aim:rotate', '', x + edge, y + 6, 44, 44, { icon: 'rotate', aria: 'Rotate' });
   this.button('aim:raise', '', x + edge + step, y + 6, 44, 44, { icon: 'raise', aria: 'Raise one plate' });
   this.button('aim:lower', '', x + edge + 2 * step, y + 6, 44, 44, {
@@ -353,7 +353,7 @@ export function aimBubble() {
   });
   this.button('aim:place', 'Place', x + edge + 3 * step, y + 6, placeW, 44, {
     small: !wide,
-    active: a.ok,
+    next: a.ok,
     disabled: !a.ok,
     aria: a.ok ? 'Place it here' : "It can't go here",
   });

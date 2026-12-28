@@ -59,7 +59,7 @@ export function palettePage(hud) {
   hud.palettePage = { page, pages: layout.pages };
   hud.paletteNamed = layout.named;
   if (!desk) {
-    hud.items.push({ kind: 'scrim', color: '#080f1866' });
+    hud.items.push({ kind: 'scrim', color: C.veil });
     hud.zones.push({
       id: wheel ? 'colours:close' : 'sheet:close',
       label: 'Close the colours',
@@ -76,7 +76,7 @@ export function palettePage(hud) {
     panel.w,
     panel.h + (hud.mode === 'portrait' ? 30 : 0),
     desk ? 16 : 26,
-    desk ? '#172330f2' : '#16212d',
+    desk ? C.panel : C.panel,
     desk ? C.line : null,
   );
   hud.zones.push({ id: 'colours:panel', label: 'All Colours', ...panel, still: true });
