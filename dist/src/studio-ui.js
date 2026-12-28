@@ -457,8 +457,9 @@ function rounded(w, h, r) {
   return s;
 }
 // For how many redraws a tile or a line of words that nothing shows is kept, so that what goes and comes back, as a dialog
-// does, is there.
-const IDLE = 60;
+// does, is there. A line round a tile is made in no time, so it goes much sooner.
+const IDLE = 60,
+  LINE_IDLE = 10;
 export class StudioUI {
   // `shine` gives the room that metal reflects. `letGo` has the renderer drop what it noted of a mesh's buffers.
   constructor(geometries, shine, letGo) {
@@ -573,9 +574,11 @@ export class StudioUI {
           -(y + h / 2),
           z,
         );
-    ring(width, width, css);
-    // Over the build the ground can be anything, so a white line has a dark one round it.
-    if (css === C.focus) ring(0, 1.5, C.on);
+    if (css !== C.focus) return ring(width, width, css);
+    // The mark of the focus stands off what it is round. Over the build the ground can be anything, so its white line has
+    // a dark one round it.
+    ring(0, 2, css);
+    ring(-2, 1.5, C.on);
   }
   ringGeometry(w, h, r, width) {
     const k = `ring${w.toFixed(1)}x${h.toFixed(1)}r${r}w${width}`;
@@ -634,7 +637,7 @@ export class StudioUI {
     for (const [key, geometry] of this.cache.geometry) {
       const pool = this.pools.get(geometry);
       pool.idle = pool.used ? 0 : pool.idle + 1;
-      if (pool.idle < IDLE) continue;
+      if (pool.idle < (key.startsWith('ring') ? LINE_IDLE : IDLE)) continue;
       for (const m of pool.list) {
         this.letGo(m);
         this.scene.remove(m);

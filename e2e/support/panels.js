@@ -279,13 +279,14 @@ export function shows(rgb, hex) {
   return hueGap(seen.hue, wanted.hue) <= 15 && seen.saturation >= 0.35 && seen.value >= 0.3;
 }
 
-// Whether a button is drawn switched on, which the studio does by filling it with its yellow: the Check button while
+// Whether a button is drawn switched on, which the studio does by filling it with its ink: the Check button while
 // the build has a problem that is a fact, a Workshop settings switch that is on. The point looked at is on the
 // button's face, left of its label. Poll it: the picture is of the frame on screen, which may be a frame behind.
 export async function lit(studio, id) {
   const zone = await studio.zone(id);
   const shot = await picture(studio.page);
-  return shows(shot.at(zone.x + 7, zone.cy), '#f4c747');
+  const [r, g, b] = shot.at(zone.x + 7, zone.cy);
+  return Math.hypot(r - 11, g - 20, b - 28) < 6;
 }
 
 // The controls that the ring of the keyboard focus is drawn round. The studio draws it 3 px outside a control, in white
@@ -299,7 +300,8 @@ export async function ringed(studio) {
     shot
       .box({ x, y, w, h })
       .flat()
-      .some((rgb) => shows(rgb, '#ffffff'));
+      // The panels are nearly white themselves.
+      .some((rgb) => Math.min(...rgb) > 250);
   return zones
     .filter(({ x, y, w, h }) => {
       const [cx, cy] = [x + w / 2, y + h / 2];

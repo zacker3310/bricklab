@@ -65,7 +65,8 @@ export function button(id, label, x, y, w, h, options = {}) {
     if (label) this.text(label, x + w / 2, y + h - 13, small ? 11 : 12, fg, 550, 'center');
   } else {
     const rows = label.split('\n'),
-      size = small ? (options.size ?? evenSize(this, [label], w)) : 14;
+      // A sign on its own, as × on Close, is a small thing in the middle of its letter.
+      size = /^[×−+]$/.test(label) ? 20 : small ? (options.size ?? evenSize(this, [label], w)) : 14;
     rows.forEach((row, i) =>
       this.text(row, x + w / 2, y + h / 2 + (i - (rows.length - 1) / 2) * (size + 3), size, fg, 550, 'center'),
     );

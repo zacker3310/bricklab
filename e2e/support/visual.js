@@ -222,11 +222,11 @@ export async function letMessageGo(studio, words) {
 // The screen as it is now, as pixels.
 export const picture = async (studio) => decodePng(await studio.page.screenshot());
 
-// Whether any lettering shows inside a box of a picture. On a dialog nothing but letters is this light.
+// Whether any lettering shows inside a box of a picture. On a dialog nothing but letters is this dark.
 export function lettered(image, { x, y, w, h }) {
   for (let py = Math.ceil(y); py < Math.min(image.height, Math.floor(y + h)); py++) {
     for (let px = Math.ceil(x); px < Math.min(image.width, Math.floor(x + w)); px++) {
-      if (image.at(px, py).every((level) => level > 100)) return true;
+      if (image.at(px, py).some((level) => level < 170)) return true;
     }
   }
   return false;
@@ -253,16 +253,14 @@ export function covered(up, gone, zones) {
   return controls(zones.filter((zone, i) => differs(up, gone, zone, i < over ? lighter : undefined))).map((z) => z.id);
 }
 
-// The box round every pixel that has become white or ink in `after`: the mark is a white line with a dark one round it, so
-// that one of them shows on any ground. Null when there is none.
+// The box round every pixel that is white in `after` and was not in `before`. Null when there is none. The panels are
+// nearly white themselves.
 function whitened(before, after) {
-  const white = (pixel) => pixel.every((level) => level > 235),
-    ink = (pixel) => pixel.every((level) => level < 45);
+  const white = (pixel) => pixel.every((level) => level > 250);
   const [xs, ys] = [[], []];
   for (let y = 0; y < after.height; y++) {
     for (let x = 0; x < after.width; x++) {
-      const [was, is] = [before.at(x, y), after.at(x, y)];
-      if (!(white(is) && !white(was)) && !(ink(is) && !ink(was))) continue;
+      if (!white(after.at(x, y)) || white(before.at(x, y))) continue;
       xs.push(x);
       ys.push(y);
     }
@@ -276,7 +274,7 @@ function whitened(before, after) {
 // Whether a line lies across a stretch of pixels: any of them is white.
 const lineAcross = (image, x, y, dx, dy) =>
   Array.from({ length: 9 }, (_, i) => [x + dx * i, y + dy * i]).some(
-    ([px, py]) => px < image.width && py < image.height && image.at(px, py).every((level) => level > 235),
+    ([px, py]) => px < image.width && py < image.height && image.at(px, py).every((level) => level > 250),
   );
 
 // Moves keyboard focus over the controls on screen with Tab, from the first, and checks that each of those `among` lets

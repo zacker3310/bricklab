@@ -49,12 +49,14 @@ export async function labelOn(studio, zone, labels) {
   const middle = { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 };
   const clip = { x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2), width, height };
   const shot = decodePng(await studio.page.screenshot({ clip, scale: 'css' }));
-  // Whatever differs from the bare corner of the clip is lettering.
+  // Whatever differs from the bare corner of the clip is lettering. How much of a pixel it covers goes by its light, which
+  // is what the studio mixes, and not by its level: dark words on a light ground would look too thin.
+  const light = (level) => (level <= 10 ? level / 3295 : ((level / 255 + 0.055) / 1.055) ** 2.4);
   const bare = shot.at(0, 0);
   const seen = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      seen.push(Math.hypot(...shot.at(x, y).map((value, channel) => value - bare[channel])));
+      seen.push(Math.hypot(...shot.at(x, y).map((value, channel) => light(value) - light(bare[channel]))));
     }
   }
   // How much ink each label would put on each pixel of the clip, set in the middle of the control as every label is.
@@ -63,7 +65,8 @@ export async function labelOn(studio, zone, labels) {
       labels.map((label) => {
         const print = window.e2ePrintedOn.get(label);
         const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
-        if (print) context.drawImage(print, x - print.width / 2, y - print.height / 2);
+        // Dark words stand on whole pixels.
+        if (print) context.drawImage(print, Math.round(x - print.width / 2), Math.round(y - print.height / 2));
         return [...context.getImageData(0, 0, width, height).data].filter((_, i) => i % 4 === 3);
       }),
     { labels, width, height, x: middle.x - clip.x, y: middle.y - clip.y },

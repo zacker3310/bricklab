@@ -158,7 +158,7 @@ const partsShown = (d) =>
 const apart = (a, b) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y;
 // The studio's yellow, on Place, and its ink, on the button of the tool in hand. They are looked for just inside a
 // button's left edge, clear of the icon and the label.
-const inked = ([red, green, blue]) => red < 20 && green < 30 && blue < 40;
+const inked = ([red, green, blue]) => Math.hypot(red - 11, green - 20, blue - 28) < 4;
 const yellow = ([red, green, blue]) => red > 180 && green > 140 && red - blue > 90;
 const insideEdge = (zone) => ({ x: Math.round(zone.x + 4), y: Math.round(zone.y + zone.h / 2) });
 const inside = (zone, frame) =>
@@ -1300,7 +1300,7 @@ test.describe('menu and dialogs', () => {
   test('a finding with a reason of many lines keeps to its card, where three of them fit', async ({ studio }) => {
     // The count of this pattern is no whole number, and the reason quotes all of it. The other findings make a page or
     // two of their own.
-    const count = `2.5${' + 0'.repeat(60)}`;
+    const count = `2.5${' + 0'.repeat(90)}`;
     const project = { ...BUSY, version: 2, features: [{ ...DESIGNED.features[0], sources: ['a'], count, x: '4' }] };
     await openQuietly(studio, project);
     await menu(studio, 'check');
@@ -1320,7 +1320,8 @@ test.describe('menu and dialogs', () => {
       const close = zoneOf(await view(studio), 'close');
       const said = (await labels(studio)).join(' ');
       expect(said).toContain('No problems found. These are rules of thumb, not a guarantee.');
-      const margin = { x: right(close), y: bottom(close), w: 8, h: 80 };
+      // As far as the line round the dialog.
+      const margin = { x: right(close), y: bottom(close), w: 4, h: 80 };
       expect.soft(lettered(await picture(studio), margin), `${where}: words that run off the dialog`).toBe(false);
     }
   });
