@@ -434,11 +434,11 @@ function rounded(w, h, r) {
 const IDLE = 60;
 const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
-  // `shine` gives the room that metal reflects. `forget` has the renderer let go of what it noted of a mesh's buffers.
-  constructor(geometries, shine, forget) {
+  // `shine` gives the room that metal reflects. `letGo` has the renderer drop what it noted of a mesh's buffers.
+  constructor(geometries, shine, letGo) {
     this.geometries = geometries;
     this.shine = shine;
-    this.forget = forget;
+    this.letGo = letGo;
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
     this.camera.position.z = 2000;
@@ -656,7 +656,7 @@ export class StudioUI {
       pool.idle = pool.used ? 0 : pool.idle + 1;
       if (pool.idle < IDLE) continue;
       for (const m of pool.list) {
-        this.forget(m);
+        this.letGo(m);
         this.scene.remove(m);
         m.dispatchEvent({ type: 'dispose' });
       }

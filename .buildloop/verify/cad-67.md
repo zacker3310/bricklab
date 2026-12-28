@@ -39,3 +39,10 @@ A phone at 568x320, 844x390, 390x844 and 320x568, with the tip and the words of 
 - Not seen to pass since their last change: "a colour that a piece refuses ..." in `wheel.spec.js` and "Keep linked ..." in `move-tool.spec.js`.
 - `wheel.spec.js` past its first 7 tests, and the pictures of the phones, since `forgetArrays()` was added. Those of the desktop pass.
 - A real phone, a real screen reader, Safari and Firefox.
+
+## Joined with cad-68, the whole suite on twenty Linux machines
+
+Two faults, both mended. The leak's mend kept its helper under the name `forget` and so hid the method that lets go of textures: the pictures of
+builds were never released (`build-pictures.spec.js` "every new picture has a key of its own ..."). It is called `letGo` now, and no other class of
+`dist/src` has a field over a method of its own. And the new row of Help pushed "Look Around" off the first page of a tiny window
+(`phone-first-hour.spec.js` 3): it comes after that row, and the list in `commands-settings.spec.js` has that order.
