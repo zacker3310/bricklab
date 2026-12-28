@@ -164,10 +164,10 @@ test('Measure shows the clear gap, the gap along each axis and the distance betw
   await clickPiece(studio, a);
   await expect.poll(() => measured(studio)).toEqual(['a']);
   // One piece is not a measurement yet.
-  expect(await words(studio)).not.toContain('Measure');
+  // The heading says what the tool button always says, so the gap is what tells the panel is up.
+  expect((await words(studio)).filter((text) => text.startsWith('Clear Gap'))).toEqual([]);
 
   await clickPiece(studio, top);
-  await says(studio, 'Measure');
   // 3 studs, 3 plates and 4 studs of clear air are 24, 9.6 and 32 mm, which is 41.1 mm in a straight line.
   await says(studio, 'X 3 studs · Y 3 plates · Z 4 studs');
   await says(studio, 'Clear Gap 41.1 mm');
