@@ -5,6 +5,9 @@
 //
 // A part's pieces are drawn from a buffer that starts with room for 64 and doubles when it is full, so the builds here
 // sit on those edges: 64 pieces of one part, then one more, then enough to pass 128.
+//
+// The comparisons are soft: one that fails still fails its test, but the test goes on to the next picture. So a single CI
+// run draws every picture that has to be redrawn, not only the first of each test.
 import { test, expect, shape, project, COLOR, UNIT } from './support/studio.js';
 import { TIGHT, wall, still, coloursAt, screenColours, shows } from './support/render.js';
 
@@ -16,7 +19,7 @@ test('one part grows past 64 pieces with a click, then past 128 with a copy of t
   await studio.open({ project: seed });
   let d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
-  await expect(page).toHaveScreenshot('sixty-four.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('sixty-four.png', TIGHT);
 
   // The 65th piece goes on the open plate in front of the rows.
   await studio.clickWorld(2, 0, 5);
@@ -24,7 +27,7 @@ test('one part grows past 64 pieces with a click, then past 128 with a copy of t
   d = await still(studio);
   const first = [...seed.bricks.map(shape), { part: 'b24', x: 0, y: 0, z: 4, r: 0, color: COLOR.sunflower }];
   expect(d.project.bricks.map(shape)).toEqual(first);
-  await expect(page).toHaveScreenshot('sixty-five.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('sixty-five.png', TIGHT);
 
   // A copy of everything has no room beside the build, so it lands on top: 130 pieces.
   await studio.click('tool:transform');
@@ -36,7 +39,7 @@ test('one part grows past 64 pieces with a click, then past 128 with a copy of t
   await studio.until((now) => now.sel.length === 0, 'the selection to clear');
   d = await still(studio);
   expect(d.project.bricks.map(shape)).toEqual([...first, ...first.map((brick) => ({ ...brick, y: 3 }))]);
-  await expect(page).toHaveScreenshot('one-thirty.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('one-thirty.png', TIGHT);
 
   // Back to the first 64. Whatever the part was drawn from before it grew has to be gone too, and with it the pieces it
   // held. The picture is the one of the same 64 after an undo with the Build tool in hand, because the buttons look the
@@ -49,7 +52,7 @@ test('one part grows past 64 pieces with a click, then past 128 with a copy of t
   await studio.until((now) => now.pieces === 64, 'undo to take the 65th piece back');
   d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
-  await expect(page).toHaveScreenshot('brought-back.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('brought-back.png', TIGHT);
 });
 
 test('a piece in the middle of a full batch is repainted', async ({ studio, page }) => {
@@ -65,7 +68,7 @@ test('a piece in the middle of a full batch is repainted', async ({ studio, page
   const d = await still(studio);
   const repainted = seed.bricks.map((brick) => (brick === target ? { ...brick, color: COLOR.ink } : brick));
   expect(d.project.bricks).toEqual(repainted);
-  await expect(page).toHaveScreenshot('repainted.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('repainted.png', TIGHT);
 });
 
 test('a piece is deleted from the middle of a full batch, then brought back', async ({ studio, page }) => {
@@ -78,7 +81,7 @@ test('a piece is deleted from the middle of a full batch, then brought back', as
   await studio.until((d) => d.pieces === 63, 'the brick to go');
   let d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks.filter((brick) => brick !== target));
-  await expect(page).toHaveScreenshot('deleted.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('deleted.png', TIGHT);
 
   // The brick drawn last took the place of the one that went. Pointing at it still finds it, and not its neighbour.
   const last = seed.bricks[63];
@@ -92,7 +95,7 @@ test('a piece is deleted from the middle of a full batch, then brought back', as
   await studio.until((now) => now.pieces === 64, 'undo to bring the brick back');
   d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
-  await expect(page).toHaveScreenshot('brought-back.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('brought-back.png', TIGHT);
 });
 
 test('Steps hides the pieces not built yet, and Done shows them all again', async ({ studio, page }) => {
@@ -102,19 +105,19 @@ test('Steps hides the pieces not built yet, and Done shows them all again', asyn
   await studio.until((d) => d.steps, 'the steps to open');
   let d = await still(studio);
   expect(d.steps).toEqual({ i: 0, n: 8 });
-  await expect(page).toHaveScreenshot('steps-first.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('steps-first.png', TIGHT);
 
   await studio.click('steps:next');
   await studio.click('steps:next');
   await studio.until((now) => now.steps.i === 2, 'the third step');
   d = await still(studio);
-  await expect(page).toHaveScreenshot('steps-third.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('steps-third.png', TIGHT);
 
   await studio.click('steps:close');
   await studio.until((now) => !now.steps, 'the steps to close');
   d = await still(studio);
   expect(d.project.bricks).toEqual(seed.bricks);
-  await expect(page).toHaveScreenshot('steps-done.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('steps-done.png', TIGHT);
 });
 
 test('a piece follows a drag before the document changes, and stays where it is let go', async ({ studio, page }) => {
@@ -144,7 +147,7 @@ test('a piece follows a drag before the document changes, and stays where it is 
   // The document has not changed yet: the drag is a preview.
   expect(d.project.bricks).toEqual(seed.bricks);
   expect(d.history.undo).toBe(0);
-  await expect(page).toHaveScreenshot('dragging.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('dragging.png', TIGHT);
 
   await page.mouse.up();
   d = await studio.until((now) => now.history.undo === 1, 'the drag to land');
@@ -152,7 +155,7 @@ test('a piece follows a drag before the document changes, and stays where it is 
   expect(d.project.bricks).toEqual(landed);
   d = await still(studio);
   expect(d.project.bricks).toEqual(landed);
-  await expect(page).toHaveScreenshot('dragged.png', TIGHT);
+  await expect.soft(page).toHaveScreenshot('dragged.png', TIGHT);
 });
 
 // A 2 x 4 brick is four studs wide and two deep, and a quarter turn makes it two wide and four deep over the same corner.
