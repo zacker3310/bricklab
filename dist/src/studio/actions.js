@@ -7,7 +7,7 @@ import { model, session, state, hud, world } from './stage.js';
 import { saveSettings, dropCoach, dropTip, keptText } from './persist.js';
 import { runCheck } from './changes.js';
 import { count, hush, toast } from './feedback.js';
-import { carry, showSelection, selBricks, setSel } from './selection.js';
+import { carry, putBack, showSelection, selBricks, setSel } from './selection.js';
 import { chosenBefore } from './chosen.js';
 import { dropPress } from './press.js';
 import { applyHidden } from './visibility.js';
@@ -23,8 +23,11 @@ import { COMMANDS, defineCommands } from './command-list.js';
 import { openCatalog, openColours, openTab, searchPieces, toggleStar } from './catalog-actions.js';
 import { closeWheel, stopSticky, useSlot, paintFromWheel } from './wheel-actions.js';
 import { setAim, placeAim, adjustAim, nextSpot } from './aim.js';
+import { startByCommand, waitsAgain } from './aim-keys.js';
+import { halfDone } from '../timeline.js';
 import { updatePreview } from './build-tool.js';
-import { endDrag } from './drag.js';
+import { dropBox, endDrag } from './drag.js';
+import { dropLasso } from './lasso.js';
 import { viewAction, closeViewPanel, stopTurntable } from './view-actions.js';
 import { insideAction, leaveExploded, sectionOff } from './inside.js';
 import { cameraAction } from './cameras.js';
@@ -74,13 +77,29 @@ const stand = () => JSON.stringify(world.view(), (_, v) => (typeof v === 'number
 // What looks at the build another way, or goes with a fix. Anything else that is asked for ends the preview of one.
 const BESIDE_FIX =
   /^(fix:|home$|topview$|view:|plus$|minus$|ortho$|xray$|light$|grid$|sound$|menu:toggle$|menu:close$|coach:dismiss$)/;
-export function action(id, { keep = false, add = false } = {}) {
+// Ends what is half done and answers whether something was.
+function endHalfDone(id) {
+  const what = halfDone(state, id);
+  if (what === 'drag') endDrag(false);
+  else if (what === 'carry') {
+    setAim(null);
+    putBack();
+  } else if (what === 'box') dropBox();
+  else if (what === 'lasso') dropLasso();
+  else if (what === 'aim') setAim(null);
+  else if (what === 'ring') closeWheel();
+  return !!what;
+}
+// `told` is for the button of a message, which is about what the message tells of.
+export function action(id, { keep = false, add = false, told = false } = {}) {
   const { modal } = state,
     said = count(),
-    form = typing();
+    form = typing(),
+    fixed = !!state.fix;
   if (state.fix && !BESIDE_FIX.test(id)) {
     // These two only open over the build, so it goes back to how it was seen.
-    if (id === 'palette' || id === 'help') cancelFix();
+    // Undo takes back no more than that either.
+    if (id === 'palette' || id === 'help' || (id === 'undo' && !told)) cancelFix();
     else closeFix();
   }
   // Steps does not show that selection, and its editor would stay open over a change that nobody sees.
@@ -181,6 +200,8 @@ export function action(id, { keep = false, add = false } = {}) {
     session.heightOffset = 0;
     closeWheel();
     stopSticky();
+    // The handles of the Move tool go with it.
+    showSelection();
     if (state.aim)
       setAim({
         ...state.aim,
@@ -224,6 +245,7 @@ export function action(id, { keep = false, add = false } = {}) {
     const how = id.slice(4);
     if (how === 'place') placeAim();
     else if (how === 'next') nextSpot();
+    else if (how === 'keys') startByCommand();
     else if (how === 'cancel') {
       setAim(null);
       if (state.carry) carry(null);
@@ -261,13 +283,13 @@ export function action(id, { keep = false, add = false } = {}) {
       state.rotation = (state.rotation + 1) % 4;
       updatePreview();
     }
-  } else if ((id === 'undo' || id === 'redo') && state.drag) {
-    // The drag is not an edit yet, so it is what gets taken back, and the edits before it stay as they are.
-    endDrag(false);
-  } else if (id === 'undo' || id === 'redo') {
+  } else if (id === 'undo' && fixed && !told);
+  else if ((id === 'undo' || id === 'redo') && !told && endHalfDone(id));
+  else if (id === 'undo' || id === 'redo') {
     const label = id === 'undo' ? model.undoLabel : model.redoLabel,
       { hidden } = world,
-      choose = id === 'undo' && chosenBefore();
+      choose = id === 'undo' && chosenBefore(),
+      wait = waitsAgain(id);
     // A piece in hand goes back into the scene in the same redraw as the edit, or in its own when there is no edit.
     world.hidden = null;
     pictureBefore(id);
@@ -281,8 +303,9 @@ export function action(id, { keep = false, add = false } = {}) {
     } else if (hidden) world.sync();
     else if (!state.carry) toast(`There is nothing to ${id}`);
     carry(null);
+    if (wait) wait();
     // So that Place cannot put down what nobody aims any more.
-    if (id === 'undo') setAim(null);
+    else if (id === 'undo') setAim(null);
   } else if (id === 'home') {
     const before = stand();
     world.home();

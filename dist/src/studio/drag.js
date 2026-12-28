@@ -164,6 +164,13 @@ export function endDrag(commit) {
   if (commit && d.click && world.hit(d.click.x, d.click.y)?.id)
     clickWorld(d.click.x, d.click.y, false, { add: d.click.add });
 }
+// Ends the selection box that is being drawn, and selects nothing.
+export function dropBox() {
+  state.box = null;
+  world.controls.enabled = true;
+  session.start = null;
+  hud.dirty = true;
+}
 export function endBox() {
   const box = state.box;
   state.box = null;

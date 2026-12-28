@@ -25,9 +25,9 @@ import { pageOf } from '../hud/builds.js';
 import { model, session, state, hud, world } from './stage.js';
 import { keeper, talks } from './persist.js';
 import { toast, toastOpened } from './feedback.js';
-import { carry, select } from './selection.js';
+import { carry, select, showSelection } from './selection.js';
 import { applyHidden } from './visibility.js';
-import { closeWheel } from './wheel-actions.js';
+import { closeWheel, stopSticky } from './wheel-actions.js';
 import { setAim } from './aim.js';
 import { closeSteps } from './steps-view.js';
 import { download, openMarquee } from './files.js';
@@ -291,12 +291,22 @@ export async function openNew(doc, options) {
   arrive();
   return true;
 }
+// There is nothing on an empty plate yet for any other tool. The View panel stays, but the groups of nothing would stand in
+// front of the catalog.
+function buildInHand() {
+  state.tool = 'build';
+  if (hud.mode === 'desktop') state.sheet = false;
+  stopSticky();
+  showSelection();
+}
 async function openStarter(kind) {
   const wish = expect(`starter:${kind}`);
   if (!wish) return;
   try {
-    if (await openNew(starter(kind), { wanted: wish.wanted }))
+    if (await openNew(starter(kind), { wanted: wish.wanted })) {
+      if (kind === 'blank') buildInHand();
       toast(kind === 'blank' ? 'A fresh plate. What will you build?' : 'Ready for your own twist.');
+    }
   } finally {
     wish.done();
   }

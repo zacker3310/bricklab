@@ -9,6 +9,7 @@ import { C, plural } from './theme.js';
 import { clip } from './primitives.js';
 import { pickHint, withSection, showAll } from './panels.js';
 import { buildsName } from './phone.js';
+import { undoes } from '../timeline.js';
 import { viewPanelShown } from './view.js';
 import { TABS, colours, linesOf, openPage, piecesOf, star, tabs, tiles, turners } from './catalog.js';
 import { slotsFor } from './colours.js';
@@ -184,7 +185,7 @@ function controls() {
   this.button('rotate', 'Rotate', tx + tw * n + 5, ty, 57, th, { icon: 'rotate', aria: 'Rotate (R)' });
   this.button('undo', '', tx + tw * n + 73, ty, 43, th, {
     icon: 'undo',
-    disabled: !s.model.past.length,
+    disabled: !undoes(s),
     aria: 'Undo',
     keys: shortcut('Z'),
   });
@@ -201,7 +202,8 @@ function controls() {
       aria: 'Undo Steps (K)',
     });
   // On more lines where the window is too narrow for one.
-  const hints = this.lines(this.hint(), w - tx - 88, 13),
+  this.hintRoom = w - tx - 88;
+  const hints = this.lines(this.hint(), this.hintRoom, 13),
     // While the mouse is on a button with only a picture the line has its name. It stands where the hint does and as high, and
     // is no narrower, so that nothing moves.
     said = this.named ? [clip(this, this.named, w - tx - 88, 13)] : hints,

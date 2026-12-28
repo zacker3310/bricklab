@@ -13,6 +13,25 @@ export function timeline({ past, future, build }) {
     undone = own(future).reverse();
   return { at: done.length, n: done.length + undone.length, labels: [...done, ...undone] };
 }
+// What is half done, by name, or null. It is no edit yet, so it is what Undo ends first, and the edits before it stay as
+// they are. A Redo ends less: not a ghost or the ring of a wheel. The ghost of the keys waits again after every piece, so it
+// is no thing of its own to end.
+export function halfDone({ drag, carry, box, lasso, aim, wheel }, id = 'undo') {
+  if (drag) return 'drag';
+  if (carry) return 'carry';
+  if (box) return 'box';
+  if (lasso) return 'lasso';
+  if (id === 'redo') return null;
+  if (aim && !aim.keys) return 'aim';
+  return wheel?.ring ? 'ring' : null;
+}
+// What the mouse or a finger is held down for. Its button cannot be pressed then, so it does not light up for these.
+const HELD = new Set(['drag', 'box', 'lasso']);
+// Whether Undo has something to do: an edit to take back, or something half done or only shown to end before that.
+export function undoes(s) {
+  const what = halfDone(s);
+  return !!(s.model.past.length || s.fix || (what && !HELD.has(what)));
+}
 // The studio begins the label of a step with what was done.
 const KINDS = new Map(
   Object.entries({
@@ -42,22 +61,28 @@ export function kindOf(label) {
 
 // The catalog on the left of the desktop and the inspector on its right, each with the gap beside it.
 const CATALOG = 268,
-  INSPECTOR = 296;
+  INSPECTOR = 296,
+  // The buttons of the view, on its right as well.
+  VIEW = 70;
+// Where a bar 84 high begins that stands over the line of the desktop. In a window as narrow as this the line of Steps or
+// of its editor may take two rows, and the bar has room for both, so that it stays where it is from one to the other.
+export const overLine = ({ w, h, hintTop = h }) => Math.min(h - (w < 900 ? 254 : 236), hintTop - 95);
 // Where the bar, its buttons and its marks go for `n` steps: rectangles, `pitch` for the width of a mark and `fits` for how
 // many whole ones are in sight. There is a mark for the start as well, so n + 1 of them. `beside` says whether the bar
 // leaves the inspector its place. A narrow bar has the marks on a row of their own, and Undo and Redo of the top bar do
 // for the arrows.
-export function barLayout({ w, h, mode, safe, dockY }, n) {
+export function barLayout(hud, n) {
+  const { w, h, mode, safe, dockY } = hud;
   const desk = mode === 'desktop',
     beside = desk && w - CATALOG - INSPECTOR >= 420,
     from = desk ? CATALOG : mode === 'landscape' ? safe.l + 90 : 8,
-    to = w - (beside ? INSPECTOR : desk ? 16 : mode === 'landscape' ? safe.r + 8 : 8),
+    to = w - (beside ? INSPECTOR : desk ? VIEW : mode === 'landscape' ? safe.r + 8 : 8),
     bw = Math.min(to - from, mode === 'portrait' ? 584 : 720),
     middle = desk ? (w - bw) / 2 : from + (to - from - bw) / 2,
     x = Math.max(from, Math.min(to - bw, middle)),
     narrow = mode === 'portrait' && bw < 500,
     bh = narrow ? 108 : 84,
-    y = desk ? h - 236 : mode === 'landscape' ? h - safe.b - 92 : dockY - bh - 8,
+    y = desk ? overLine(hud) : mode === 'landscape' ? h - safe.b - 92 : dockY - bh - 8,
     row = y + bh - 54,
     space = narrow ? { x: x + 8, w: bw - 16 } : { x: x + 60, w: bw - 60 - 118 },
     least = desk ? 40 : 44,

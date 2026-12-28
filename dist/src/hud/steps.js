@@ -2,6 +2,7 @@
 // functions that are given the HUD, not methods of it. The bar itself is stepsBar() in panels.js.
 import { STEP_LIMITS, typed } from '../instructions.js';
 import { ofKind } from '../steps.js';
+import { overLine } from '../timeline.js';
 import { C, plural } from './theme.js';
 import { clearSpot, clip, leastSpot, room, solid } from './primitives.js';
 
@@ -13,8 +14,9 @@ const STRIP = 10;
 const LOW = 480;
 // The bar: in the middle of the screen, over the dock or beside the rail. In a narrow window it keeps off the catalog and
 // the buttons of the view.
-export function stepsBox({ mode, w, h, safe, dockY }) {
-  const land = mode === 'landscape',
+export function stepsBox(hud) {
+  const { mode, w, h, safe, dockY } = hud,
+    land = mode === 'landscape',
     desk = mode === 'desktop',
     left = land ? safe.l + 90 : 8,
     room = w - left - (land ? safe.r + 8 : 8),
@@ -22,7 +24,7 @@ export function stepsBox({ mode, w, h, safe, dockY }) {
     middle = left + (room - width) / 2;
   return {
     x: desk ? Math.max(264, middle) : middle,
-    y: desk ? h - 236 : land ? h - safe.b - 92 : dockY - 96,
+    y: desk ? overLine(hud) : land ? h - safe.b - 92 : dockY - 96,
     w: width,
     h: 84,
   };

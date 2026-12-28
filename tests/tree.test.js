@@ -51,6 +51,14 @@ test('closed groups are one row each with every piece beneath them, and one row 
     },
   ]);
 });
+test('the loose pieces open to one row each, one deeper, and stay a row for all of them', () => {
+  const rows = tree(HOUSE, { open: new Set([null]) });
+  assert.deepEqual(brief(rows).slice(-2), ['loose Loose pieces: b', '  piece Brick 1 × 1: b']);
+  assert.deepEqual(
+    rows.map((r) => r.open),
+    [false, false, true, false],
+  );
+});
 test('an open group shows its groups and then its own pieces, one deeper', () => {
   assert.deepEqual(brief(tree(HOUSE, { open: new Set(['house', 'walls']) })), [
     'group House: a d e f',

@@ -4,6 +4,7 @@ import { state, hud, world } from './stage.js';
 import { splashGone, hideSplash } from './boot.js';
 import { followWheel } from './wheel-actions.js';
 import { followAim } from './aim.js';
+import { followKeys } from './edit-actions.js';
 import { followNote, followView } from './steps-view.js';
 import { toastSeen } from './feedback.js';
 import { announce } from './live.js';
@@ -19,6 +20,7 @@ export function loop(t) {
   followNote();
   followView();
   hud.draw();
+  followKeys();
   if (world.ui && world.ui.version !== hud.version) {
     world.ui.update(hud.items);
     world.ui.version = hud.version;

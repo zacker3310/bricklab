@@ -7,6 +7,7 @@ import { session, state, canvas, hud, world } from './stage.js';
 import { toast } from './feedback.js';
 import { openWheel, closeWheel, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
+import { handOver } from './aim-keys.js';
 import { action } from './actions.js';
 import { covered, updatePreview, clickWorld } from './build-tool.js';
 import { dragTree, grabTree, letGoTree, wheelTree } from './edit-actions.js';
@@ -22,6 +23,8 @@ import { lookOnly, picking } from './view-actions.js';
 // busy machine it can run before a release that happened first is handled, and then the release takes it back.
 const LONG_PRESS = 450,
   FLICK = 22;
+// Controls that are grey for a reason a person can mend. Asked for then, what they do is refused and only says why.
+const SAYS_WHY = /^(aim:(place|next)|view|steps:(shift:-?1|split|join))$/;
 let activePointers = new Set(),
   multiGesture = false,
   pressTimer = 0;
@@ -37,6 +40,7 @@ export function bindPointer() {
     (e) => {
       canvas.focus({ preventScroll: true });
       lastPointerType = e.pointerType;
+      handOver(e, true);
       activePointers.add(e.pointerId);
       if (activePointers.size > 1) {
         multiGesture = true;
@@ -147,6 +151,7 @@ export function bindPointer() {
       session.clicked = null;
     lastPointerType = e.pointerType;
     session.noSnap = e.altKey;
+    handOver(e);
     if (state.drag) {
       moveDrag(e);
       return;
@@ -260,10 +265,11 @@ export function bindPointer() {
       } else if (!moved && !multiGesture && st.zone && zone?.id === st.zone) {
         if (zone.disabled) {
           if (zone.id.startsWith('slot:')) toast(zone.label.replace(', unavailable: ', ': '));
+          else if (SAYS_WHY.test(zone.id)) action(zone.id);
         } else {
           stopped =
             st.zone === 'turntable' && state.view.turntable ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
-          action(st.zone, { keep: st.shift || st.held, add: st.add });
+          action(st.zone, { keep: st.shift || st.held, add: st.add, told: zone.told });
         }
       } else if (
         !moved &&

@@ -80,10 +80,7 @@ const SPELLED = {
     'const mesh = this.batch(part, new Float32Array(room * 16), new Float32Array(room * 3), T.StaticDrawUsage);',
   ],
   // How high the camera and the evening sun stand on the default plate. They grow with the plate.
-  'timeline.js': [
-    "to = w - (beside ? INSPECTOR : desk ? 16 : mode === 'landscape' ? safe.r + 8 : 8),",
-    'space = narrow ? { x: x + 8, w: bw - 16 } : { x: x + 60, w: bw - 60 - 118 },',
-  ],
+  'timeline.js': ['space = narrow ? { x: x + 8, w: bw - 16 } : { x: x + 60, w: bw - 60 - 118 },'],
   'view.js': [
     "['front', [0, 16, 51]],",
     "['back', [0, 16, -51]],",

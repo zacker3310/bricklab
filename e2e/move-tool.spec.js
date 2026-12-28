@@ -556,7 +556,7 @@ test('undo, redo and letting go of a gizmo drag each redraw the build once', asy
   await release(studio);
   expect(await rebuilds(), 'letting go after Esc').toBe(0);
 
-  // Undo with a piece in hand puts the piece back into the scene and undoes the edit before it in the same redraw.
+  // Undo with a piece in hand puts the piece back into the scene and leaves the edit before it to the next Undo.
   await studio.press('Escape');
   await clickPiece(studio, b, { button: 'right' });
   await studio.until((d) => d.wheel?.id === 'b', 'the wheel to open');
@@ -565,8 +565,11 @@ test('undo, redo and letting go of a gizmo drag each redraw the build once', asy
   await rebuilds();
   await studio.press('ControlOrMeta+z');
   const back = await studio.until((d) => !d.carry, 'the piece to be put back');
-  expect(back.history.undo).toBe(0);
+  expect(back.history.undo).toBe(1);
   expect(await rebuilds(), 'undo with a piece in hand').toBe(1);
+  await studio.press('ControlOrMeta+z');
+  await studio.until((d) => d.history.undo === 0, 'the next undo to take the move back');
+  expect(await rebuilds(), 'the undo after it').toBe(1);
   await clickPiece(studio, b);
   await expect.poll(() => selection(studio)).toEqual(['b']);
 });
@@ -1180,7 +1183,7 @@ test('Keep linked makes the array a pattern, whose copies follow their source', 
   expect(d.project.features).toHaveLength(1);
   const [pattern] = d.project.features;
   const step = { count: '3', x: '4', y: '0', z: '0' };
-  expect(pattern).toEqual({ id: expect.any(String), name: 'Pattern', sources: ['a'], ...step });
+  expect(pattern).toEqual({ id: expect.any(String), name: 'Pattern 1', sources: ['a'], ...step });
   // A project with a pattern in it is a version 2 file.
   expect(d.project.version).toBe(2);
   const copies = d.project.bricks.filter((brick) => brick.feature === pattern.id);
@@ -1189,7 +1192,7 @@ test('Keep linked makes the array a pattern, whose copies follow their source', 
     { part: 'b24', x: 0, y: 0, z: 2, r: 0, color: COLOR.sunflower },
   ]);
   expect(d.project.bricks.filter((brick) => !brick.feature).map((brick) => brick.id)).toEqual(['a', 'b']);
-  expect(d.undoLabel).toBe('Add Pattern');
+  expect(d.undoLabel).toBe('Add Pattern 1');
   expect(d.history).toEqual({ undo: 1, redo: 0 });
   expect(d.sel).toEqual(['a']);
 

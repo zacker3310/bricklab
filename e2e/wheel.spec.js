@@ -1296,16 +1296,22 @@ test('a colour that a piece refuses is not taken in hand', async ({ studio }) =>
   await listenForWords(studio);
   await studio.open({ project: row() });
   // A piece from a pattern is never offered the colours. So bring them out for a piece that is on its own for now, its
-  // pattern dissolved, and then link the pattern again with an undo.
+  // pattern dissolved, and then link the pattern again with the Undo of the message that told of it: any other Undo puts
+  // the colours away first.
   await studio.click('design');
   await studio.click('pattern:dissolve:0');
   await studio.until((d) => !d.project.features, 'the pattern to dissolve');
+  // The message stays up for a slow machine too.
+  await studio.page.evaluate(async () => {
+    const { state } = await import('./src/studio/stage.js');
+    state.toastUntil = Infinity;
+  });
   await studio.click('close');
   await studio.click('tool:select');
   await openWheel(studio, copy.id);
   await pickSlot(studio, 'paint');
   await studio.until((d) => d.wheel?.ring, 'the colours to come out');
-  await studio.press('Control+z');
+  await studio.click('undo');
   const linked = await studio.until((d) => d.project.features, 'undo to link the pattern again');
   expect(linked.wheel).toMatchObject({ id: copy.id, ring: true });
 

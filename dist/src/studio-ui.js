@@ -430,12 +430,16 @@ function rounded(w, h, r) {
   s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
+// For how many redraws a tile or a line of words that nothing shows is kept, so that what goes and comes back, as a dialog
+// does, is there.
+const IDLE = 60;
 const STROKES = new Set(['#f4c747', '#ffffff']);
 export class StudioUI {
-  // `shine` gives the room that metal reflects.
-  constructor(geometries, shine) {
+  // `shine` gives the room that metal reflects. `letGo` has the renderer drop what it noted of a mesh's buffers.
+  constructor(geometries, shine, letGo) {
     this.geometries = geometries;
     this.shine = shine;
+    this.letGo = letGo;
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
     this.camera.position.z = 2000;
@@ -468,8 +472,6 @@ export class StudioUI {
     const s = Math.max(w, h);
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 5000 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    for (const g of this.cache.geometry.values()) g.dispose();
-    this.cache.geometry.clear();
     this.sun.shadow.needsUpdate = true;
   }
   geometry(key, make) {
@@ -492,7 +494,7 @@ export class StudioUI {
   mesh(geometry, material, { cast = false, receive = false } = {}) {
     let pool = this.pools.get(geometry);
     if (!pool) {
-      pool = { list: [], used: 0 };
+      pool = { list: [], used: 0, idle: 0 };
       this.pools.set(geometry, pool);
     }
     let m = pool.list[pool.used++];
@@ -645,6 +647,31 @@ export class StudioUI {
     this.cache.material.delete(decal);
     this.cache.texture.delete(key);
     texture.dispose();
+  }
+  // Lets go of the shapes and the words that nothing has shown for a while, the shapes each with its meshes. A tile is as wide as the window or its
+  // words make it, so while a window is resized every redraw needs new ones. The renderer keeps what it needs to draw a
+  // mesh with its material, which others share, until it hears that the mesh itself is gone.
+  dropIdle() {
+    for (const [key, geometry] of this.cache.geometry) {
+      const pool = this.pools.get(geometry);
+      pool.idle = pool.used ? 0 : pool.idle + 1;
+      if (pool.idle < IDLE) continue;
+      for (const m of pool.list) {
+        this.letGo(m);
+        this.scene.remove(m);
+        m.dispatchEvent({ type: 'dispose' });
+      }
+      this.pools.delete(geometry);
+      this.cache.geometry.delete(key);
+      geometry.dispose();
+    }
+    // Words are not all of a kind that comes back: a count or a place is new each time. The icons are few, and stay.
+    for (const [key, { userData }] of this.cache.texture) {
+      if (!key.startsWith('text|')) continue;
+      userData.idle = userData.used ? 0 : userData.idle + 1;
+      userData.used = false;
+      if (userData.idle >= IDLE) this.forget(key);
+    }
   }
   update(items) {
     for (const pool of this.pools.values()) pool.used = 0;
@@ -823,6 +850,7 @@ export class StudioUI {
           c.fillText(it.str, 2, height / 2);
           if (DARK.has(it.color)) deepen(c);
         });
+        tex.userData.used = true;
         const x = it.align === 'center' ? it.x : it.align === 'right' ? it.x - width / 2 + 2 : it.x + width / 2 - 2;
         // Between two pixels a stroke is spread over both, and a dark one is then too pale to read.
         const whole = (at, size) => (DARK.has(it.color) ? Math.round((at - size / 2) * DPR()) / DPR() + size / 2 : at);
@@ -851,11 +879,12 @@ export class StudioUI {
         this.print(tex, x + w / 2, y + h / 2, under(x + w / 2, y + h / 2) + 0.4, decal());
       }
     }
-    // Unlike words and icons, a picture is not likely to be shown again.
+    // Unlike words and icons, a picture is not likely to be shown again, so it goes at once.
     for (const key of this.pictures) if (!pictures.has(key)) this.forget(key);
     this.pictures = pictures;
     for (const pool of this.pools.values())
       for (let i = pool.used; i < pool.list.length; i++) pool.list[i].visible = false;
+    this.dropIdle();
     this.sun.shadow.needsUpdate = true;
   }
 }

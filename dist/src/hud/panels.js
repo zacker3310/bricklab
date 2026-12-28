@@ -50,7 +50,7 @@ export function withSection(s, touch, line, whole = false) {
 }
 // Whether the line says something that belongs to what is going on, and not what the tool says in general.
 const asks = (s) =>
-  !!(s.drag || s.view.explode || s.fix || s.steps || s.history || s.sticky || s.carry || s.wheel) ||
+  !!(s.aim?.keys || s.drag || s.view.explode || s.fix || s.steps || s.history || s.sticky || s.carry || s.wheel) ||
   (s.tool === 'measure' && s.measure.length === 1) ||
   (s.tool === 'build' && !!s.snapWhy);
 // Whether the line may give its place to the name of a button.
@@ -58,8 +58,25 @@ export const givesWay = (s) => !asks(s) && !sectionKeys(s, false);
 // The line above the toolbar says what a click will do right now.
 export function hint() {
   const { s } = this,
-    line = clickHint.call(this);
+    row = !s.wheel && !s.sticky && this.zones[this.focus]?.id.startsWith('tree:pick:');
+  if (row) return rowHint(s);
+  const line = clickHint.call(this);
   return withSection(s, this.mode !== 'desktop', line, asks(s) && line !== pickHint(s, s.tool));
+}
+// What the keys do on a row of the hierarchy panel.
+const rowHint = (s) =>
+  chooses(s) && s.sel.length
+    ? 'Enter picks  ·  Shift+Enter adds  ·  A opens the wheel  ·  W, then arrows move what is picked'
+    : 'Arrows walk the list and open groups  ·  Enter picks  ·  Shift+Enter adds  ·  A opens the wheel';
+// What the keys do for a ghost that waits, after why it may or may not stand there. The last of it goes where there is no room
+// for all of it on one line.
+function aimHint(hud, { keys, spots, ok }) {
+  const says = [keys.why, 'Arrows move it', ...(ok ? ['Enter places it'] : [])],
+    more = [...(spots?.length > 1 ? ['Tab for the next spot'] : []), 'R turns it', '[ ] lower or raise'],
+    line = (n) => [...says, ...more.slice(0, n), 'Esc'].join(GAP);
+  let n = more.length;
+  while (n && hud.textWidth(line(n), 13) > hud.hintRoom) n--;
+  return line(n);
 }
 function clickHint() {
   const s = this.s,
@@ -76,6 +93,7 @@ function clickHint() {
   if (s.sticky?.id === 'pivot') return 'Click the point to rotate about  ·  Esc stops';
   if (s.sticky?.id === 'pick') return 'Click a piece to pick it up  ·  Shift goes on  ·  Esc stops';
   if (s.sticky?.id === 'regroup') return 'Pick the group they go to  ·  Esc stops';
+  if (s.aim?.keys) return aimHint(this, s.aim);
   if (s.tool === 'measure')
     return s.measure.length === 1 ? 'Now click the second piece' : 'Click two pieces to measure  ·  Esc clears';
   if (!s.wheel && (s.tool === 'transform' || (chooses(s) && !s.sticky && !s.carry))) return pickHint(s, s.tool);
@@ -475,7 +493,9 @@ export function designPanel(x, y, mw, mh) {
     this.button('param:add', 'Add Parameter', x + 24, yy + (rows.length ? 0 : 36), 150, 34, { small: true });
     yy += rows.length ? 46 : 82;
   }
-  this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
+  const patterns = m.features.slice(page * perF, page * perF + perF);
+  // Not alone at the foot of a page that has only parameters.
+  if (patterns.length || !m.features.length) this.text('PATTERNS', x + 24, yy, 11, C.muted, 700);
   yy += touch ? 10 : 14;
   if (!m.features.length)
     this.text(
@@ -485,7 +505,7 @@ export function designPanel(x, y, mw, mh) {
       this.fit('Array with Keep Linked makes one. Copies follow their source.', mw - 48, 13, 400),
       C.muted,
     );
-  m.features.slice(page * perF, page * perF + perF).forEach((f, k) => {
+  patterns.forEach((f, k) => {
     const i = page * perF + k,
       sources = f.sources.map((id) => m.bricks.find((b) => b.id === id)).filter(Boolean),
       { copies, error } = patternCopies(f, sources, values, errors),

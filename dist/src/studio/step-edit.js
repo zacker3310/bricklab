@@ -3,7 +3,7 @@
 import { chooses } from '../wheel.js';
 import { FOREIGN_STEPS, STEP_LIMITS } from '../instructions.js';
 import { piecesIn } from '../outline.js';
-import { besideOrder, editSteps, placeOf, resolveSteps, shift, shownAt, unheld } from '../step-plan.js';
+import { besideOrder, editSteps, placeOf, resolveSteps, shift, unheld } from '../step-plan.js';
 import { ofKind } from '../steps.js';
 import { askFields } from '../commands.js';
 import { model, state, hud, world } from './stage.js';
@@ -43,10 +43,15 @@ export function stepEdit(op, { dryRun = false, label = null, coalesce = null } =
 // Does what a control, a key or a command asked for, and then shows the step it ended in. The pieces stay picked, so that
 // the same key takes them on. Presses in a row that go the same way are one undo step, as nudges are.
 function change(op, coalesce = null) {
-  const done = stepEdit(op, { coalesce });
+  const pick = state.steps?.pick,
+    done = stepEdit(op, { coalesce });
   if (done.error) toast(done.error);
   else if (op.op !== 'reset') {
-    if (state.steps) goStep(done.i);
+    if (state.steps) {
+      // The step that was showing may not have the moved pieces any more. The one they went to has.
+      state.steps.pick = pick;
+      goStep(done.i);
+    }
     // They go with a step that is joined or emptied, which is easily missed.
     if (done.removed) toast(`Removed ${losses(done.removed)} from the steps. Undo brings it back.`, 'undo');
   }
@@ -54,8 +59,8 @@ function change(op, coalesce = null) {
 }
 
 // Opens the editor, and Steps with it. The first time it begins with what the Move tool has selected. Where Steps was not
-// open it goes to the step in which the last of that is placed. Otherwise it stays at the step that is showing, and begins
-// with those of the pieces that are drawn there, because a key would move the others unseen.
+// open it goes to the step in which the last of that is placed, and otherwise it stays at the step that is showing. What is
+// not drawn there is let go of by showSelection().
 function startEditing() {
   const inside = !!state.steps;
   if (!inside) openSteps();
@@ -71,10 +76,8 @@ function startEditing() {
   if (!st.began && chooses(state) && state.sel.length) {
     const sel = new Set(state.sel);
     st.pick = [...sel];
-    if (inside) {
-      const shown = shownAt(st.list, st.i);
-      setPick(st.pick.filter((id) => shown.has(id) && !state.visOff.has(id) && !isCutAway(id)));
-    } else goStep(st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))));
+    if (inside) showSelection();
+    else goStep(st.list.findLastIndex((s) => !s.attach && s.ids.some((id) => sel.has(id))));
   }
   st.began = true;
   aimAgain();
@@ -113,9 +116,9 @@ function pickCard(k) {
       list[i].parts[k],
     )
       .map((b) => b.id)
-      .filter((id) => !isCutAway(id)),
+      .filter((id) => !isCutAway(id) && !state.visOff.has(id)),
     next = ids.find((id) => !pick.includes(id));
-  if (!ids.length) toast('These pieces are behind the section plane');
+  if (!ids.length) toast('These pieces are out of sight');
   setPick(next ? [...pick, next] : pick.filter((id) => !ids.includes(id)));
 }
 

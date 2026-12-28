@@ -22,21 +22,27 @@ export function carry(c) {
   if (!c) world.preview(null);
   hud.dirty = true;
 }
+// Lets go of the piece in hand without putting it down, and says so.
+export function putBack() {
+  const copying = state.carry.mode === 'copy';
+  carry(null);
+  toast(copying ? 'Copy cancelled' : 'Put back');
+}
 export function select(id) {
   state.selected = id;
   showSelection();
   hud.dirty = true;
 }
-// In Steps that is what the step adds, or in its editor what is picked, as far as the step shows it.
-export function stepSelection({ list, i, pick }) {
-  const seen = (id) => !isCutAway(id);
-  if (!pick.length) return list[i].ids.filter(seen);
-  const shown = shownAt(list, i);
-  return pick.filter((id) => shown.has(id) && seen(id));
+// In Steps that is what the step adds, or in its editor what is picked.
+export const stepSelection = ({ list, i, pick }) => (pick.length ? pick : list[i].ids.filter((id) => !isCutAway(id)));
+// Lets go of the picked pieces that are not drawn now, whatever took them out of sight: a key would move them unseen.
+function trimPick(steps) {
+  const shown = shownAt(steps.list, steps.i);
+  steps.pick = steps.pick.filter((id) => shown.has(id) && !state.visOff.has(id) && !isCutAway(id));
 }
 // Each of those pieces has a frame, yellow round what the step adds and white round what is picked. Returned is how many
 // there are of each kind.
-export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff' };
+export const FRAME = { step: '#f4c747', join: '#f4c747', pick: '#ffffff', no: '#ff485d' };
 export function frameStep({ list, i, pick }, section = state.view.section) {
   const cut = section ? [...state.behind].filter((id) => !world.lowered.has(id)) : [],
     groups = frames(list, i, model.bricks, {
@@ -50,13 +56,21 @@ export function frameStep({ list, i, pick }, section = state.view.section) {
 }
 const NONE = { step: 0, pick: 0, join: 0 };
 export let framed = NONE;
+// What the keyboard is on has a white frame, while nothing else is framed: the pieces of the row with the focus in the
+// hierarchy panel, or the ghost that the arrows move, which is red where it may not stand.
+export let keyFrame = null;
+export function frameKeys(box, color = FRAME.pick) {
+  keyFrame = box && { boxes: [box], color };
+  if (!state.steps) noFrames();
+}
 function noFrames() {
-  world.highlight(null);
+  world.highlight(keyFrame && [keyFrame]);
   framed = NONE;
 }
 // Draws whatever the current mode has selected. The wheel's piece wins; otherwise it's the Move tool's selection, the pieces
 // being measured, or the current instruction step.
 export function showSelection() {
+  if (state.steps) trimPick(state.steps);
   held = state.exact && model.assemblies.length ? unitsOf(model, { ...state, hidden: outOfSight(state) }).groups : [];
   // Replacing is about what the Move tool has selected.
   if (!state.sel.length || !chooses(state)) state.replacing = false;

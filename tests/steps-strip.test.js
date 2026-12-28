@@ -10,7 +10,7 @@ const box = (mode, w, h, safe = NONE) =>
 test('the bar stands in the middle of a wide window, and beside the catalog in a narrow one', () => {
   assert.deepEqual(box('desktop', 1440, 900), { x: 440, y: 664, w: 560, h: 84 });
   assert.deepEqual(box('desktop', 1024, 700), { x: 264, y: 464, w: 560, h: 84 });
-  assert.deepEqual(box('desktop', 760, 700), { x: 264, y: 464, w: 426, h: 84 });
+  assert.deepEqual(box('desktop', 760, 700), { x: 264, y: 446, w: 426, h: 84 });
   assert.deepEqual(box('portrait', 390, 844), { x: 8, y: 664, w: 374, h: 84 });
 });
 

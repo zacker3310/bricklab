@@ -3,18 +3,19 @@ import { SLOTS, armed, chooses } from '../wheel.js';
 import { typing } from '../commands.js';
 import { model, session, state, hud, world } from './stage.js';
 import { toast } from './feedback.js';
-import { brickOf, carry, select, showSelection, setSel } from './selection.js';
+import { brickOf, putBack, select, showSelection, setSel } from './selection.js';
 import { need, nudge, transformAction } from './transform.js';
 import { goStep, closeSteps } from './steps-view.js';
-import { closeWheel, stopSticky, useSlot } from './wheel-actions.js';
+import { closeWheel, openWheel, stopSticky, useSlot } from './wheel-actions.js';
 import { setAim } from './aim.js';
+import { aimKey, aimTab } from './aim-keys.js';
 import { action } from './actions.js';
 import { updatePreview } from './build-tool.js';
 import { closeViewPanel, lookOnly } from './view-actions.js';
 import { stepKey } from './step-edit.js';
 import { viewPanelShown } from '../hud/view.js';
 import { treeShown } from '../hud/edit.js';
-import { treeKey } from './edit-actions.js';
+import { focusRow, treeKey } from './edit-actions.js';
 import { historyKey } from './history-bar.js';
 import { explodeKey, sectionKey } from './inside.js';
 import { fixKey } from './fixes.js';
@@ -165,6 +166,7 @@ export function bindKeyboard() {
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     if (e.key === 'Tab') {
       e.preventDefault();
+      if (!e.shiftKey && !covered() && aimTab()) return;
       if (!e.shiftKey && tabGoesRound()) {
         // The build may have changed since the pointer moved.
         updatePreview();
@@ -175,6 +177,7 @@ export function bindKeyboard() {
       }
       // The key before this one may have changed the list and not been drawn yet.
       hud.draw();
+      if (!e.shiftKey && hud.focus < 0 && focusRow()) return;
       const n = hud.zones.length,
         menu = hud.zones.some(inMenu),
         passed = (zone) => zone?.still || (menu && !inMenu(zone));
@@ -196,7 +199,8 @@ export function bindKeyboard() {
       const z = hud.zones[hud.focus],
         before = focused;
       // A key held down does not go on opening the search or turning the star on and off.
-      if (z && !z.disabled && !(e.repeat && ONCE.has(z.id))) action(z.id, { keep: e.shiftKey, add: e.shiftKey });
+      if (z && !z.disabled && !(e.repeat && ONCE.has(z.id)))
+        action(z.id, { keep: e.shiftKey, add: e.shiftKey, told: z.told });
       // Unless the press gave the focus to another control, as Replace gives it to the first of its choices.
       if (focused === before) {
         follow(z?.id);
@@ -279,7 +283,7 @@ export function bindKeyboard() {
       !(key === 'escape' && hud.mode !== 'desktop' && (state.sheet || state.menu))
     ) {
       if (!e.ctrlKey && !e.metaKey && explodeKey(key)) e.preventDefault();
-      else if (e.ctrlKey || e.metaKey || !['f', 't', 'o', 'x', 'h'].includes(key)) return;
+      else if (e.ctrlKey || e.metaKey || !(['f', 't', 'o', 'x', 'h'].includes(key) || e.key === '?')) return;
     }
     // A tool that waits for a press has Esc first.
     if (
@@ -315,11 +319,8 @@ export function bindKeyboard() {
       else if (state.sheet && hud.mode !== 'desktop') state.sheet = false;
       else if (state.menu) state.menu = false;
       else if (state.aim) setAim(null);
-      else if (state.carry) {
-        const copying = state.carry.mode === 'copy';
-        carry(null);
-        toast(copying ? 'Copy cancelled' : 'Put back');
-      } else if (state.wheel) closeWheel();
+      else if (state.carry) putBack();
+      else if (state.wheel) closeWheel();
       else if (state.sticky) stopSticky();
       else if (state.sheet) state.sheet = false;
       else select(null);
@@ -327,6 +328,10 @@ export function bindKeyboard() {
       return;
     }
     if (over && !search) return;
+    if (aimKey(e, key)) {
+      e.preventDefault();
+      return;
+    }
     const w = state.wheel;
     // Select has nothing for the keys to work on until something is selected, but selects everything itself.
     const all = state.tool === 'select' && !state.sticky && key === 'a' && (e.ctrlKey || e.metaKey);
@@ -410,6 +415,15 @@ export function bindKeyboard() {
       y: 'edit:sym',
     };
     if (e.ctrlKey || e.metaKey) return;
+    // By the sign, like the slash: it is on another key from layout to layout.
+    if (e.key === '?') {
+      e.preventDefault();
+      action('help');
+      return;
+    }
+    // The wheel of the one piece that is selected, as a click on it opens it.
+    if (key === 'a' && !w && !state.carry && !state.sticky && chooses(state) && state.sel.length === 1)
+      openWheel(state.sel[0]);
     if (keys[key]) {
       e.preventDefault();
       // Held down, X would have the whole build flash and O have it jump, and L, I, K and Y would do and undo by turns.

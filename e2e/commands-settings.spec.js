@@ -81,6 +81,7 @@ const COMMANDS = [
   ['Finish: Clear', ''],
   ['Finish: Metal', ''],
   ['Star This Piece', ''],
+  ['Place a Piece with the Keys', 'Enter'],
   ['Next Spot for the Piece in Hand', 'Tab'],
   ['Parameters and Patterns', ''],
   ['Check the Build', ''],
@@ -311,6 +312,7 @@ const heights = (bricks) => Object.fromEntries(bricks.map((b) => [b.id, b.y]));
 const helpOn = (apple) => [
   ['Place a Brick', 'Click the plate or a brick · Tab for the next spot'],
   ['Look Around', 'Drag to pan · right-drag to orbit · scroll to zoom'],
+  ['Without a Mouse', 'Enter shows the piece, arrows move it, Enter places it · G, then Tab goes from piece to piece'],
   ['Touch', 'Tap to aim, tap Place · hold a piece for its wheel · pinch to zoom'],
   ['Change Tools', 'B build · V select · J draw a loop · G groups and pieces'],
   [
@@ -322,7 +324,10 @@ const helpOn = (apple) => [
   ['Undo / Redo', apple ? '⌘Z · ⇧⌘Z' : 'Ctrl+Z · Ctrl+Shift+Z'],
   ['Quick Views', expect.stringMatching(/^F .+ · O ortho · T top view · X X-ray · K undo steps · Esc cancel$/)],
   ['Precise Moves', 'W for Move: handles, arrows or typed values (24mm, +2) · N turning point · L lock'],
-  ['Measure and Search', `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command`],
+  [
+    'Measure and Search',
+    `M measures · / finds a piece · ${apple ? '⌘K' : 'Ctrl+K'} finds a command · H or ? opens Help`,
+  ],
   ['Brackets', 'Building sideways on them is not in the studio yet'],
   ['Keep Your Work', 'Autosave is local to this browser and device'],
 ];

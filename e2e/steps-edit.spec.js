@@ -311,15 +311,38 @@ test('presses in a row that go the same way are one undo step, and the other way
   expect((await studio.diag()).toast).toBe('This is the last step already');
 });
 
-test('picked pieces that a step does not show yet have no outline there, and are still picked', async ({ studio }) => {
+test('a step lets go of the picked pieces that it does not show, and going on does not pick them again', async ({
+  studio,
+}) => {
   await edit(studio, null, 2);
   await adding(studio, () => pick(studio, RIGHT));
   await adding(studio, () => pick(studio, CAP));
   expect((await studio.diag()).stepsView.outlined).toEqual([RIGHT, CAP]);
   await studio.press('ArrowLeft');
-  expect((await studio.diag()).stepsView).toMatchObject({ pick: [RIGHT, CAP], outlined: [RIGHT] });
+  expect((await studio.diag()).stepsView).toMatchObject({ pick: [RIGHT], outlined: [RIGHT] });
   await studio.press('ArrowRight');
-  expect((await studio.diag()).stepsView.outlined).toEqual([RIGHT, CAP]);
+  expect((await studio.diag()).stepsView).toMatchObject({ pick: [RIGHT], outlined: [RIGHT] });
+});
+
+test('Undo and Redo leave nothing picked that the step they come to does not show', async ({ studio }) => {
+  const four = [LEFT, RIGHT, MIDDLE, CAP].map((id) => ({ ids: [id] }));
+  await edit(studio, four, 3);
+  await adding(studio, () => pick(studio, MIDDLE));
+  await adding(studio, () => pick(studio, CAP));
+  await studio.press('[');
+  expect(await stored(studio)).toEqual([[LEFT], [RIGHT, MIDDLE, CAP]]);
+  // The pieces that were moved stay picked, wherever they went.
+  expect(await at(studio)).toEqual([[MIDDLE, CAP], 1, 2]);
+  const drawn = async () => {
+    const [picked, i] = await at(studio);
+    const shown = (await stored(studio)).slice(0, i + 1).flat();
+    expect(picked.filter((id) => !shown.includes(id))).toEqual([]);
+  };
+  await studio.press('ControlOrMeta+Z');
+  expect(await stored(studio)).toEqual([[LEFT], [RIGHT], [MIDDLE], [CAP]]);
+  await drawn();
+  await studio.press('ControlOrMeta+Shift+Z');
+  await drawn();
 });
 
 test('another build on the plate, or none, closes the editor', async ({ studio }) => {

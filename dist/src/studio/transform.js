@@ -193,7 +193,6 @@ async function arrayDialog() {
     plan = (v) => arrayed(copied, read(v.count), { x: read(v.x), y: read(v.y), z: read(v.z) }),
     feature = (v) => ({
       id: 'new',
-      name: 'Pattern',
       sources: list.map((o) => o.id),
       count: v.count,
       x: v.x,

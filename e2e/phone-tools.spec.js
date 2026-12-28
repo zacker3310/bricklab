@@ -777,10 +777,11 @@ test.describe('undo and redo', () => {
     expect(zoneOf(filled, 'aim:place').disabled).toBe(true);
 
     await tapUndo(studio);
-    // The ghost goes with it, so that Place cannot put down what nobody aims any more.
-    const emptied = await viewWhen(studio, (d) => d.pieces === 0, 'Undo to take the piece away again');
-    expect(emptied.aim).toBeNull();
-    expect(zoneOf(emptied, 'aim:place')).toBeUndefined();
+    // Only the ghost goes, so that Place cannot put down what nobody aims any more. The next Undo takes the piece.
+    const ended = await viewWhen(studio, (d) => !d.aim, 'Undo to take the ghost away');
+    expect([ended.pieces, zoneOf(ended, 'aim:place')]).toEqual([1, undefined]);
+    await tapUndo(studio);
+    await studio.until((d) => d.pieces === 0, 'Undo to take the piece away again');
   });
 
   test('building something new after Undo leaves nothing to redo', async ({ studio }) => {
