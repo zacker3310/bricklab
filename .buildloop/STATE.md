@@ -70,6 +70,7 @@ records of each step are in `.buildloop/{intent,spec,plan,claims,verify}/<cad-N>
 | #61             | `211943e`                               | cad-64: found, told and started (palette, failed starts, lost graphics, clipboard keys, screen readers, starter pictures)                         | 0.12.56 |
 | #62             | `9079135`                               | cad-65: the section plane drags without dropped frames                                                                                            | 0.12.57 |
 | #63             | `0667c16`                               | cad-66: flush roofs, frames first in the steps, wide LDraw files, named buttons                                                                   | 0.12.58 |
+| #64             | `a0b5673`                               | cad-67, cad-68: Undo ends what is half done, no leak at a resize, building with the keyboard alone                                                | 0.12.59 |
 
 (PR #1's title says "and its first performance record". That is wrong: the harness is in, the record is not.) Closed
 unmerged: #2. #5 was a throwaway trial of slice 1, closed unmerged.
@@ -78,63 +79,25 @@ Slice 0 is done but for one thing: lane B's second half with lane A (tests for b
 `lane-a.js`; after cad-21 to cad-24, which change the same files). The performance record of 0.12.0 is in `docs/perf/`.
 All designs (slices 2 to 7 and 9) are written, attacked and ruled on: `.claude/design/slice-N*.md`.
 
-## In flight (19:18 on 2026-12-27)
+## In flight
 
-The main checkout sits on a local branch `integrator`: main's history plus this file's latest text. Each landing branch
-takes this file from it. Workflow scripts and tools are in `.claude/cad6/`, specs in `.claude/design/`; both are ignored by
-git and exist only on this disk. The Mac was restarted at 11:47; the scratchpad was lost, so `land.sh` is in
-`.claude/cad6/tools/` now.
+Nothing. 0.12.59 is live and slices 0 to 10 are done. Next free number: cad-70.
 
-**Landing, in this order** (each stacked on the one before)
+**The final run against production** (52212993956, 27 December 21:55, 0.12.59): 2,292 tests passed and 2 failed, both "files that do not fit each
+other ..." in `start.spec.js`. The tests were wrong and not the studio. They gave a broken file out under the ETag of the real one, so that a server
+with ETags, as Vercel is and the server of the tests is not, called it unchanged when it was asked for again. Shown on a local server with
+production's cache rules: they fail there as they did, pass as mended in cad-69, and a file that really does not fit is put right by Try Again.
+They came with 0.12.56, after the full run before. No second full run was made: it needs a new yes from the owner.
 
-0.12.58 is live. The full run of 0.12.53 against production (52116347746) was green and the last after a release.
+## Known and left
 
-1. **cad-67 and cad-68** (0.12.59), joined on `cad-67-land`: Undo under a carried piece, the leak at each resize, grey controls that say why, and building with the keyboard alone. The whole suite ran on GitHub's machines and found two faults, both mended. The pull request is open; it is merged only after the review (`cad6/review-67/`).
-
-The power user's third pass (`cad6/polish-6/`) found one fault worth a release: each resize of the window leaked about 1.4 MB of HUD meshes (live since long); it is in cad-67. Then one review of both lanes together, 0.12.59, a look at what is new, and the one approved full live run.
-
-A lane's list of specs to run is made by grep over all of `e2e/`, the phone specs too: a fault in cad-66 passed two reviews because `phone-windows.spec.js` was not run.
-
-Before a push run `npm test` with Linux key names too: `PLAT="Linux x86_64" NODE_OPTIONS="--import <main checkout>/.claude/cad6/tools/plat.mjs" npm test`.
-
-Then the newcomer's and the power user's passes again, and the one full run against production.
-
-**Lanes running** (agents of this session; their rules are in `.claude/design/lane-rules.md`)
-
-| Worktree                    | Step                                                                                                                | Owns                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `cad-64-found-told-started` | the palette, failed starts, a lost WebGL 2 context, screen readers, `design/cad-64-spec.md`, cut from `cad-63-land` | commands, boot, messages |
-| `cad-65-smooth-cut`         | dragging the section plane without dropped frames                                                                   | the scene's drawing      |
-
-## Next
-
-The regrouped plan is `.claude/design/regroup.md`; next free number cad-69 (slice 10 is cad-57, cad-62 and on; what cad-64 is to do stands at the end of `design/slice-10-list.md`).
-
-- **The document model has one owner at a time:** its queue is done up to cad-36; cad-51 is the last of slice 3 that needs it.
-- **The scene has one owner at a time too:** cad-52, cad-44 (large and transparent pictures), cad-45, cad-46, cad-47, cad-48, cad-59.
-- Then cad-49 (the larger Concorde), cad-50 (the hinge prototype, on a branch), slice 10 and the final regression against
-  production (`gh workflow run ci.yml ... -f address=...`). The owner agreed to that one run on 27 December at 09:39: once, after the last release of slice 10. A second one needs a new yes.
-
-## What the next landings must not forget
-
-- **cad-23 or cad-22, whichever lands second:** on an upright phone the longer toast ("... deleted. 1 piece fell") puts its
-  Undo over the Home button, so a tap on Home undoes the delete (`dist/src/hud.js`, the toast's width and place).
-- **cad-22:** `keyboard.js` Escape with a copy in hand says "Copy cancelled"; README's and ENGINEERING's lines about a press
-  judged by a timer change; two tests import `stage.js` in the page only to count.
-- **cad-21:** two of its last runs used port 4382, which cad-22's reviewer also used: run its tests again when it lands.
-- **cad-17 and later:** the vault throws on a closed connection (try again up to three times), cleared site data means the
-  build is gone, a listener must not throw. `docs/ENGINEERING.md` is wrong that only assemblies make a version 2 file:
-  parameters and patterns do too.
-- **cad-16:** the places that spell the cap are `model.js` (`LIMIT` and four messages), `params.js` (`MAX_COPIES` and one),
-  `studio/webmcp.js` (two), `studio/files.js` (2 MB), `share.js` (`BYTE_LIMIT`), `studio/boot.js`, two browser tests, the
-  fixture `refused-too-many.bricklab`, README and ENGINEERING. Measure again the frame in which ten parts outgrow their
-  buffers (40 ms) and what a check worker that never answers does.
-- **cad-42 (wiring cad-25):** read a file in a worker (the worst takes about 2 s), and centre better when one piece stands
-  far away.
-- **To tell the owner at the end:** opening a starter or a file makes a new build while Undo still goes back; the View
-  button opens a panel; printing from a phone was not verified; the history bar shows icons, not pictures; some findings
-  have no one-click fix; the Concorde's name was not checked as a trademark; 19 parts have no LDraw file; mechanisms
-  beyond one hinge are unproven; a browser without Web Locks keeps no library; slopes give no grip.
+- Safari, Firefox, real phones and tablets, and real screen readers were never tried.
+- Choosing a colour takes 24 to 33 presses by keys alone, and Commands knows no colours by name.
+- One hinge can be open at a time, only its end place is checked, and mechanisms beyond it are unproven.
+- Dragging the section plane is not smooth at 4,000 pieces of 40 kinds. Clear pieces and X-ray cost frames on WebGL 2.
+- To tell the owner: opening a starter or a file makes a new build while Undo still goes back; printing from a phone was not verified; some findings
+  have no one-click fix; the Concorde's name was not checked as a trademark; 19 parts have no LDraw file; a browser without Web Locks keeps no
+  library; slopes give no grip.
 
 ## How this session works
 

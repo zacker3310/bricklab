@@ -224,23 +224,32 @@ for (const old of [false, true])
   test(`files that do not fit each other are not taken for a browser without WebGL${old ? ', in the page before this' : ''}`, async ({
     studio,
     page,
+    baseURL,
   }) => {
     studio.allowErrors(/./);
+    let pages = 0;
     if (old)
       await page.route(
-        (url) => url.pathname === '/',
-        (r) => r.fulfill({ contentType: 'text/html', path: 'e2e/fixtures/page-0.12.53.html' }),
+        (url) => url.pathname === new URL(baseURL).pathname,
+        (r) => {
+          pages++;
+          return r.fulfill({ contentType: 'text/html', path: 'e2e/fixtures/page-0.12.53.html' });
+        },
       );
     await page.route('**/src/scene.js', async (r) => {
       const answer = await r.fetch(),
         body = await answer.text(),
         after = '    this.renderer.setPixelRatio(';
       expect(body).toContain(after);
-      await r.fulfill({ response: answer, body: body.replace(after, `    this.notThereYet();\n${after}`) });
+      // Not kept under the tag of the real file: a server that is asked for that one again would call this one unchanged.
+      const { etag, ...headers } = answer.headers();
+      headers['cache-control'] = 'no-store';
+      await r.fulfill({ response: answer, headers, body: body.replace(after, `    this.notThereYet();\n${after}`) });
     });
     await go(page);
     await expect(again(page)).toBeVisible();
     await expect(words(page)).toHaveText('The studio did not start.');
+    expect(pages > 0).toBe(old);
     await page.unrouteAll();
     await again(page).click();
     await studio.ready();
