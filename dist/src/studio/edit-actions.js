@@ -286,6 +286,8 @@ function toggleTree() {
   state.modal = null;
   coast = null;
   closeWheel();
+  // The keys are for the list now, and with the ghost of a piece waiting they would go on moving and placing that.
+  if (open && state.aim?.keys) setAim(null);
   if (!open && state.sticky?.id === 'regroup') stopSticky();
 }
 const rowOf = (key) => treeRows(state).find((row) => rowKey(row) === key);

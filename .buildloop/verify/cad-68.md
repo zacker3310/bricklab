@@ -59,3 +59,8 @@ hundreds of units, and the build was out of sight. It is no search any more: the
 along the screen from there. `keyboard-pieces.spec.js` "seen from the front, left and top the camera stays near ..." at three sizes, six of nine
 failing before. The reviewer's own run, three builds at three sizes, usual and Front: no piece of 180 out of sight.
 840 clicks and taps give what 0.12.58 gives; 8,560 random steps with 1,334 Undos and 296 Redos each took one edit.
+
+A last look by somebody new, with 27 pieces built by keys: no fault worth another release. One was mended all the same: after a piece was placed the
+ghost waits, and G, then Tab, as Help says, moved that ghost and not to the list. Opening the panel takes the ghost of the keys away
+(`keyboard-pieces.spec.js` "G and then Tab go to the list straight after ..."). Left: choosing a colour takes 24 to 33 presses by keys alone, and
+Commands knows no colours by name.

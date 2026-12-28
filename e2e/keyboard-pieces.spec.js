@@ -183,3 +183,19 @@ for (const [width, height] of [
       }
     });
   });
+test('G and then Tab go to the list straight after a piece was placed with the keys', async ({ studio }) => {
+  await studio.open({ project: THREE });
+  await keys(studio, 'Enter', 'Enter');
+  let d = await studio.diag();
+  const { pieces } = d;
+  expect(d.aim).not.toBeNull();
+  await studio.press('g');
+  d = await studio.diag();
+  expect([d.tree !== null, d.aim]).toEqual([true, null]);
+  await studio.press('Tab');
+  d = await studio.diag();
+  expect(d.focus).toMatch(/^tree:/);
+  await keys(studio, 'ArrowDown', 'Enter');
+  d = await studio.diag();
+  expect(d.pieces).toBe(pieces);
+});
